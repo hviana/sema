@@ -430,11 +430,8 @@ export class SQliteStore extends AbstractStore implements Store {
     // With a WAL thread the writer never consolidates on a commit's account:
     // the thread does, and the writer only ends a log grown past its bound
     // ({@link boundWal}), waiting out the thread's pass if one is running.
-    db.exec(
-      this.opts.walThread
-        ? "PRAGMA wal_autocheckpoint = 0; PRAGMA busy_timeout = 60000;"
-        : "PRAGMA wal_autocheckpoint = 65536;",
-    );
+    this.consolidateOnCommit(db, !this.opts.walThread);
+    if (this.opts.walThread) db.exec("PRAGMA busy_timeout = 60000;");
     // Page cache for the DAG tables.  Content-addressed dedup (findLeaf /
     // findBranch), parent probes and contain appends are millions of point
     // queries per session against a file that outgrows SQLite's ~2 MiB
@@ -444,6 +441,11 @@ export class SQliteStore extends AbstractStore implements Store {
     const cacheKb = Math.max(0, Math.floor(this.sqliteCacheMb * 1024));
     if (cacheKb > 0) db.exec(`PRAGMA cache_size = -${cacheKb};`);
     return db;
+  }
+
+  /** Whether a commit consolidates its file's log once it holds 64 MiB. */
+  private consolidateOnCommit(db: DatabaseSync, on: boolean): void {
+    db.exec(`PRAGMA wal_autocheckpoint = ${on ? 65536 : 0};`);
   }
 
   protected async _dbOpen(): Promise<void> {
@@ -532,13 +534,23 @@ export class SQliteStore extends AbstractStore implements Store {
         },
       );
       // A store nobody closes must not hold the process open; and a thread
-      // that fails leaves the writer consolidating, as without one.
+      // that ends unasked leaves the writer consolidating, as without one.
       worker.unref();
       worker.on("error", (e) => {
-        this._wal = null;
         console.warn("sema: the WAL thread stopped; commits consolidate:", e);
       });
-      this._wal = { worker, flag };
+      const ended = new Promise<void>((done) =>
+        worker.once("exit", () => {
+          if (this._wal?.worker === worker) {
+            this._wal = null;
+            for (const db of [this.sqlite, this.derived]) {
+              if (db) this.consolidateOnCommit(db, true);
+            }
+          }
+          done();
+        })
+      );
+      this._wal = { worker, flag, ended };
     }
 
     // Ids are dense (0,1,2,…) and never deleted, so MAX(id)+1 IS the next id
@@ -1510,10 +1522,12 @@ export class SQliteStore extends AbstractStore implements Store {
 
   /** The WAL thread ({@link SQliteStoreOptions.walThread}) and the word the
    *  store asks it through. */
-  private _wal: { worker: Worker; flag: Int32Array } | null = null;
+  private _wal:
+    | { worker: Worker; flag: Int32Array; ended: Promise<void> }
+    | null = null;
 
-  /** Ask the WAL thread to pause or stop, and wait for its answer: it closes
-   *  its connections first, so the caller may replace or close the files. */
+  /** Ask the WAL thread to pause, and wait for its answer: it closes its
+   *  connections first, so the caller may replace the files. */
   private askWalThread(ask: number): void {
     const w = this._wal;
     if (w === null) return;
@@ -1522,14 +1536,17 @@ export class SQliteStore extends AbstractStore implements Store {
   }
 
   /** The store's connections close first, so the WAL thread's are the last:
-   *  leaving, they consolidate what is left and remove the logs. */
+   *  leaving, they consolidate what is left and remove the logs.  Closing
+   *  awaits the thread's end, which one that already failed has reached —
+   *  a blocking wait would also keep its 'exit' from being heard. */
   override async close(): Promise<void> {
     await super.close();
     const w = this._wal;
     if (w === null) return;
-    this.askWalThread(WAL_STOP);
     this._wal = null;
-    await w.worker.terminate();
+    w.worker.ref(); // the end is awaited: the process lives to see it
+    Atomics.store(w.flag, 0, WAL_STOP);
+    await w.ended;
   }
 
   /** {@link AbstractStore._dbEachBranch} */

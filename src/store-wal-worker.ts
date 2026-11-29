@@ -10,7 +10,7 @@
 //
 // The store asks through one shared word: RUN, PAUSE (close every connection —
 // a file is about to be replaced), STOP (close, and end).  Each is answered at
-// the next pass.
+// the next pass.  A pass that fails is retried, never the thread's end.
 
 import { DatabaseSync } from "node:sqlite";
 import { existsSync } from "node:fs";
@@ -41,6 +41,20 @@ function consolidate(files: string[], flag: Int32Array): void {
     for (const h of held.values()) h.db.close();
     held.clear();
   };
+  const hold = (file: string): Held => {
+    const db = new DatabaseSync(file);
+    try {
+      db.exec("PRAGMA synchronous = NORMAL;");
+      return {
+        db,
+        pass: db.prepare("PRAGMA wal_checkpoint(PASSIVE)"),
+        seen: "",
+      };
+    } catch (e) {
+      db.close();
+      throw e;
+    }
+  };
   const tick = (): void => {
     const asked = Atomics.load(flag, 0);
     if (asked === WAL_PAUSE || asked === WAL_STOP) {
@@ -52,23 +66,23 @@ function consolidate(files: string[], flag: Int32Array): void {
     let moved = false;
     if (Atomics.load(flag, 0) === WAL_RUN) {
       for (const file of files) {
-        let h = held.get(file);
-        if (h === undefined) {
-          // Never the first to open a file: its creator sets the page size.
-          if (!existsSync(file)) continue;
-          const db = new DatabaseSync(file);
-          db.exec("PRAGMA synchronous = NORMAL;");
-          h = {
-            db,
-            pass: db.prepare("PRAGMA wal_checkpoint(PASSIVE)"),
-            seen: "",
-          };
-          held.set(file, h);
+        try {
+          let h = held.get(file);
+          if (h === undefined) {
+            // Never the first to open a file: its creator sets the page size.
+            if (!existsSync(file)) continue;
+            held.set(file, h = hold(file));
+          }
+          const r = h.pass.get() as { log: number; checkpointed: number };
+          const now = `${r.log}:${r.checkpointed}`;
+          if (now !== h.seen) moved = true;
+          h.seen = now;
+        } catch {
+          // A pass that cannot run now — the file locked while the last
+          // other connection to it ends its log — runs at the next one.
+          held.get(file)?.db.close();
+          held.delete(file);
         }
-        const r = h.pass.get() as { log: number; checkpointed: number };
-        const now = `${r.log}:${r.checkpointed}`;
-        if (now !== h.seen) moved = true;
-        h.seen = now;
       }
     }
     setTimeout(tick, moved ? BUSY_MS : IDLE_MS);
