@@ -45,6 +45,14 @@ No weights. No gradients. No training loop. No neural network. No GPU.
 
 ---
 
+> [!IMPORTANT]
+> This project has no ideological motivation. It is simply an expression of my
+> dedication to what I love doing and have studied throughout my life. Its
+> purpose is neither to benefit nor to harm any side. Should it ever become
+> viable, the purpose for which it is used will be up to those who use it.
+
+---
+
 ## ✦ It chooses how to think
 
 A question can be answered in more than one way, and the ways are not
