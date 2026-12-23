@@ -1,0 +1,336 @@
+--- x/src/geometry.ts
++++ x/src/geometry.ts
+@@ -265,6 +265,7 @@
+    *  boundary scan never re-walks subtrees (the old per-level walk was
+    *  O(n log n) over the whole input). */
+   len: number;
++  q?: QH;
+ }
+ 
+ export interface Grid {
+@@ -275,6 +276,71 @@
+   dims?: number[];
+ }
+ 
++// ---- LAB ----
++export const LAB = {
++  cut: process.env.SEMA_CUT ?? "exact",
++  key: process.env.SEMA_KEY ?? "raw",
++  tie: process.env.SEMA_TIE ?? "first",
++  split: process.env.SEMA_SPLIT ?? "greedy",
++};
++const shiftOf = (m: string): number => m === "q4" ? 4 : m === "q2" ? 2 : 0;
++// scalar hierarchical tables: one coordinate of a window's bound gist, per seat
++const labTables: Float64Array[] = (() => {
++  let s = 0x1234567 >>> 0;
++  const r = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
++  const g = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
++  const a = Math.sqrt(0.35), b = Math.sqrt(0.65);
++  return Array.from({ length: 64 }, () => {
++    const c = Array.from({ length: 16 }, g);
++    const m = Array.from({ length: 64 }, (_, i) => a * c[i >> 2] + b * g());
++    return Float64Array.from({ length: 256 }, (_, i) => a * m[i >> 2] + b * g());
++  });
++})();
++function labScore(bytes: Uint8Array, i: number, bank = 0): number {
++  let x = 0;
++  for (let k = 0; k < 4; k++) x += labTables[bank * 4 + k][bytes[i - k]];
++  return x;
++}
++/** Byte-content polynomial hash over quantized bytes, concatenative. */
++interface QH { h: number; p: number }
++const QB = 0x01000193;
++const qhOf = (bytes: Uint8Array, from: number, to: number): QH => {
++  const sh = shiftOf(LAB.key);
++  let h = 0, p = 1;
++  for (let i = from; i < to; i++) { h = (Math.imul(h, QB) + (bytes[i] >>> sh) + 1) >>> 0; p = Math.imul(p, QB) >>> 0; }
++  return { h, p };
++};
++const qhCat = (xs: (QH | undefined)[]): QH => {
++  let h = 0, p = 1;
++  for (const x of xs) { const y = x ?? { h: 0, p: 1 }; h = (Math.imul(h, y.p) + y.h) >>> 0; p = Math.imul(p, y.p) >>> 0; }
++  return { h, p };
++};
++const qhKey = (q: QH | undefined): number => {
++  let m = Math.imul((q?.h ?? 0) ^ ((q?.h ?? 0) >>> 16), 0x85ebca6b) >>> 0;
++  m = Math.imul(m ^ (m >>> 13), 0xc2b2ae35) >>> 0;
++  return (m ^ (m >>> 16)) >>> 0;
++};
++const K1 = LAB.cut === "redraw" ? 0x9e3779b1 : LAB.cut === "redraw2" ? 0x27d4eb2f : 0x85ebca6b;
++const gmix = (h: number): number => {
++  let m = Math.imul(h ^ (h >>> 16), K1) >>> 0;
++  m = Math.imul(m ^ (m >>> 13), 0xc2b2ae35) >>> 0;
++  return (m ^ (m >>> 16)) >>> 0;
++};
++const gmask = (h: number): number =>
++  LAB.cut === "k3" ? h & 0xffffff : LAB.cut === "k2" ? h & 0xffff
++  : LAB.cut === "mix4" ? (h & 0xf0f0ffff) >>> 0 : LAB.cut === "mix2" ? (h & 0xfcfcffff) >>> 0
++  : LAB.cut === "mix43" ? (h & 0xf0f0f0ff) >>> 0 : h;
++export function cutKey(bytes: Uint8Array, at: number): number {
++  let h = 0; const sh = shiftOf(LAB.cut);
++  for (let i = Math.max(0, at - 4); i < at; i++) h = ((h << 8) | (bytes[i] >>> sh)) >>> 0;
++  if (SALT === 200) return gmix((gmask(h) ^ 0x9e3779b9) >>> 0);
++  if (SALT === 100) return gmix(gmix(gmask(h)));
++  if (SALT === 101) return (~gmix(gmix(gmask(h)))) >>> 0;
++  return SALT === 0 ? gmix(gmask(h)) : SALT === 1 ? (~gmix(gmask(h))) >>> 0 : gmix((gmask(h) ^ Math.imul(SALT, 0x9e3779b1)) >>> 0);
++}
++const SALT = Number(process.env.SEMA_SALT ?? 0) >>> 0;
++const byBytes = LAB.key[0] === "q";
++
+ // ---- folding ----
+ //
+ // The river fold is a hierarchical prefix network: each level contracts
+@@ -352,7 +418,7 @@
+  *  Levels are read from the hash the cut was ACCEPTED at, not recomputed, so
+  *  they cost nothing beyond the divisions already being done. */
+ 
+-function contentLevels(
++export function contentLevels(
+   space: Space,
+   bytes: Uint8Array,
+ ): { cuts: number[]; levels: number[] } {
+@@ -455,6 +521,7 @@
+   const k = 4;
+   const cuts: number[] = [];
+   const levels: number[] = [];
++  const qs = shiftOf(LAB.cut);
+   const n = bytes.length;
+   let h = 0;
+   let prev = 0;
+@@ -500,8 +567,62 @@
+     prev = at;
+   };
+ 
++  if (LAB.cut === "lmax" || LAB.cut === "edge" || LAB.cut === "hybrid") {
++    // LOCAL MAXIMA of a continuous score of the 4-byte window (radius 2):
++    // spacing >= 3, mean 5.  Level = local maximality among the cuts of the
++    // level below, radius 1..: nested by construction.
++    const sc = new Float64Array(n).fill(-Infinity);
++    for (let i = 3; i < n - 1; i++) {
++      if (LAB.cut === "edge") {
++        // contrast: how far byte i sits from its predecessor, in the alphabet
++        let c = 0;
++        for (let t = 0; t < 32; t++) c -= labTables[t][bytes[i]] * labTables[t][bytes[i - 1]];
++        sc[i] = c + 0.5 * labScore(bytes, i);
++      } else sc[i] = labScore(bytes, i);
++    }
++    const hits: number[] = [];
++    for (let i = 3; i < n - 1; i++) {
++      let ok = true;
++      for (let j = Math.max(3, i - 2); j <= Math.min(n - 2, i + 2) && ok; j++) {
++        if (j !== i && (sc[j] > sc[i] || (sc[j] === sc[i] && j < i))) ok = false;
++      }
++      if (ok) hits.push(i);
++    }
++    const lv = new Map<number, number>(hits.map((i) => [i, 0]));
++    let row = hits;
++    for (let L = 1; L < 24 && row.length > 1; L++) {
++      const bank = 1 + (L % 14);
++      const s2 = row.map((i) => labScore(bytes, i, bank));
++      const next: number[] = [];
++      for (let a = 0; a < row.length; a++) {
++        let ok = true;
++        for (let b = Math.max(0, a - 2); b <= Math.min(row.length - 1, a + 2) && ok; b++) {
++          if (b !== a && (s2[b] > s2[a] || (s2[b] === s2[a] && b < a))) ok = false;
++        }
++        if (ok) { next.push(row[a]); lv.set(row[a], L); }
++      }
++      if (next.length === row.length) break;
++      row = next;
++    }
++    for (const i of hits) emit(i + 1, lv.get(i)!);
++    while (n - prev > maxLen) { prev += maxLen; cuts.push(prev); levels.push(0); }
++    return { cuts, levels };
++  }
++  if (LAB.cut === "lsh") {
++    // SIGNS of independent projections: two bits per power of W.
++    let rec = 0;
++    for (let i = 3; i < n - 1; i++) {
++      let bits = 0;
++      while (bits < 30 && labScore(bytes, i, bits % 16) > 0) bits++;
++      const hit = bits >= 2;
++      if (hit && (rec & 3) === 0) emit(i + 1, (bits >> 1) - 1);
++      rec = ((rec << 1) | (hit ? 1 : 0)) & 3;
++    }
++    while (n - prev > maxLen) { prev += maxLen; cuts.push(prev); levels.push(0); }
++    return { cuts, levels };
++  }
+   for (let i = 0; i < n; i++) {
+-    h = ((h << 8) | bytes[i]) >>> 0;
++    h = ((h << 8) | (bytes[i] >>> qs)) >>> 0;
+     if (i + 1 >= n) break;
+     if (i < k - 1) continue;
+     // Two-round avalanche.  The window holds four RAW bytes, whose entropy may
+@@ -509,9 +630,7 @@
+     // one multiply leaves that structure partly intact and the boundary test
+     // inherits it.  A second round spreads every input bit across the word,
+     // which is what makes the rule behave the same on a ramp as on prose.
+-    let mixv = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+-    mixv = Math.imul(mixv ^ (mixv >>> 13), 0xc2b2ae35) >>> 0;
+-    mixv = (mixv ^ (mixv >>> 16)) >>> 0;
++    const mixv = gmix(gmask(h));
+     const hit = mixv % W === 0;
+     if (hit && (recent & GAPMASK) === 0) {
+       // Level: how many further powers of W divide the mixed value — level-L
+@@ -706,7 +825,7 @@
+     segs.push(flatFold(space, alphabet, span, edges[i], edges[i + 1]));
+   }
+   if (segs.length > 1) {
+-    return groupByLevel(vectorFold(space), space, segs, levels, 1);
++    return groupByLevel(vectorFold(space), space, segs, levels, 1, cuts.map((c) => cutKey(span, c)));
+   }
+   return segs[0];
+ }
+@@ -783,7 +902,7 @@
+     segs.push(hit ?? flatFold(space, alphabet, bytes, edges[i], edges[i + 1]));
+   }
+   const folded = segs.length > 1
+-    ? groupByLevel(vectorFold(space), space, segs, levels, 1)
++    ? groupByLevel(vectorFold(space), space, segs, levels, 1, cuts.map((c) => cutKey(bytes, c)))
+     : segs[0];
+   // THE ROOT IS NORMALIZED IN PLACE, A CACHED SEGMENT NEVER IS.  With one
+   // segment — or with a grouping that passes a lone item through — `folded`
+@@ -809,7 +928,8 @@
+  *  choose the same split — the property the whole fold rests on. */
+ const ITEM_KEY_COORDS = 8;
+ function itemKey(v: ArrayLike<number>): number {
+-  let h = 0x811c9dc5;
++  if (LAB.key === "coord") return v[0];
++  let h = (0x811c9dc5 ^ Math.imul(SALT, 0x9e3779b1)) >>> 0;
+   for (let d = 0; d < ITEM_KEY_COORDS; d++) {
+     h = Math.imul(h ^ ((v[d] * 8192) | 0), 0x01000193) >>> 0;
+   }
+@@ -832,7 +952,9 @@
+   items: T[],
+   levels: number[],
+   level: number,
++  keys: number[] = [],
+ ): T {
++  const groupKeys: number[] = [];
+   if (items.length === 1) return items[0];
+   const maxSeats = space.seats.length;
+   const groups: T[] = [];
+@@ -849,12 +971,32 @@
+   // the window bound keeps arity <= maxSeats so the seat algebra is untouched.
+   const emit = (from: number, to: number): void => {
+     let at = from;
++    if (LAB.split === "treap") {
++      const go = (a: number, b: number): void => {
++        if (b - a <= maxSeats) {
++          const part = items.slice(a, b);
++          groups.push(part.length === 1 ? part[0] : alg.join(part));
++          return;
++        }
++        let best = -1, mid = (a + b) / 2;
++        for (let j = a; j < b - 1; j++) {
++          if (best < 0 || levels[j] > levels[best] || (levels[j] === levels[best] &&
++            (keys[j] > keys[best] || (keys[j] === keys[best] && Math.abs(j + 1 - mid) < Math.abs(best + 1 - mid))))) best = j;
++        }
++        go(a, best + 1);
++        groupLevels.push(levels[best]);
++        groupKeys.push(keys[best]);
++        go(best + 1, b);
++      };
++      go(from, to);
++      return;
++    }
+     while (to - at > maxSeats) {
+       // Strongest cut in the window that still leaves a legal group.  Ties
+       // take the LATEST, so equal levels give the widest legal group rather
+       // than a degenerate spine of singletons.
+       let best = at + maxSeats - 1;
+-      let bestKey = -1;
++      let bestKey = -Infinity;
+       let bestLevel = -1;
+       for (let j = at; j < at + maxSeats && j < to - 1; j++) {
+         // Prefer a real level boundary; among equals — and inside an
+@@ -862,10 +1004,10 @@
+         // equal — fall back to the ITEMS' own content.  A group's gist is
+         // diverse where its cut level is not, so hashing it gives a
+         // content-determined split point where the level array has none.
+-        const key = alg.key(items[j]);
++        const key = LAB.key === "cut" ? keys[j] : alg.key(items[j]);
+         if (
+           levels[j] > bestLevel ||
+-          (levels[j] === bestLevel && key > bestKey)
++          (levels[j] === bestLevel && (LAB.tie === "last" ? key >= bestKey : key > bestKey))
+         ) {
+           bestLevel = levels[j];
+           bestKey = key;
+@@ -875,6 +1017,7 @@
+       const part = items.slice(at, best + 1);
+       groups.push(part.length === 1 ? part[0] : alg.join(part));
+       groupLevels.push(levels[best]);
++      groupKeys.push(keys[best]);
+       at = best + 1;
+     }
+     const slice = items.slice(at, to);
+@@ -885,16 +1028,16 @@
+     const atEnd = i === levels.length;
+     if (!atEnd && levels[i] < level) continue;
+     emit(start, i + 1);
+-    if (!atEnd) groupLevels.push(levels[i]);
++    if (!atEnd) { groupLevels.push(levels[i]); groupKeys.push(keys[i]); }
+     start = i + 1;
+   }
+   if (groups.length === items.length) {
+     // This level split nothing — climb rather than spin.
+     return level < 24
+-      ? groupByLevel(alg, space, items, levels, level + 1)
++      ? groupByLevel(alg, space, items, levels, level + 1, keys)
+       : riverFold(alg, space, items);
+   }
+-  return groupByLevel(alg, space, groups, groupLevels, level + 1);
++  return groupByLevel(alg, space, groups, groupLevels, level + 1, groupKeys);
+ }
+ 
+ /** Join a row of already-folded items as one unnormalized node — the same
+@@ -903,7 +1046,7 @@
+   const kids = items.map((it) => it.tree);
+   let len = 0;
+   for (const it of items) len += it.len;
+-  return { tree: sema(bindRow(space, kids.map((k) => k.v)), null, kids), len };
++  return { tree: sema(bindRow(space, kids.map((k) => k.v)), null, kids), len, q: byBytes ? qhCat(items.map((i) => i.q)) : undefined };
+ }
+ 
+ /** What the fold's SHAPE asks of the items it groups — see the note at the
+@@ -920,7 +1063,7 @@
+ function vectorFold(space: Space): FoldAlgebra<Folded> {
+   return vectorFolds.of(space, () => ({
+     join: (items) => joinFlat(space, items),
+-    key: (item) => itemKey(item.tree.v),
++    key: (item) => byBytes ? qhKey(item.q) : itemKey(item.tree.v),
+   }));
+ }
+ 
+@@ -1011,11 +1154,11 @@
+       };
+     },
+     key: (item) =>
+-      item.key ??= itemKey(
++      item.key ??= byBytes ? qhKey(qhOf(bytes, item.from, item.to)) : itemKey(
+         Array.from({ length: ITEM_KEY_COORDS }, (_, d) => item.coord(d)),
+       ),
+   };
+-  return groupByLevel(alg, space, segs, levels, 1).id;
++  return groupByLevel(alg, space, segs, levels, 1, cuts.map((c) => cutKey(bytes, c))).id;
+ }
+ 
+ /** One segment as a single unnormalized node: leaf per byte, each bound into
+@@ -1048,6 +1191,7 @@
+     return {
+       tree: sema(alphabet.vecs[b], bytes.slice(from, to), null),
+       len: 1,
++      q: byBytes ? qhOf(bytes, from, to) : undefined,
+     };
+   }
+   const kids = new Array<Sema>(n);
+@@ -1056,7 +1200,7 @@
+     kids[k] = sema(alphabet.vecs[b[0]], b, null);
+   }
+   const gist = bindRow(space, kids.map((k) => k.v));
+-  return { tree: sema(gist, null, kids), len: n };
++  return { tree: sema(gist, null, kids), len: n, q: byBytes ? qhOf(bytes, from, to) : undefined };
+ }
+ 
+ /** A fold's ROOT: ONE normalize per perception, at the root, exactly as

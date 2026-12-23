@@ -1,0 +1,7 @@
+// real HEAD build, real Mind; invariant = projection of the gist on the all-ones direction
+const B=(process.env.SEMA_LAB+"/base/dist/src/");const {Mind}=await import(B+"index.js");const {perceive}=await import(B+"mind/primitives.js");
+const {rng,mean,cosine}=await import("./lib.mjs");const {readFileSync,readdirSync}=await import("node:fs");
+const md=readdirSync(B+"../../docs/architecture").map(f=>readFileSync(B+"../../docs/architecture/"+f,"utf8")).join("\n").replace(/[`*|#>-]+/g," ").replace(/\s+/g," ");const T=new TextEncoder().encode(md);const D=1024;
+const seed=+process.argv[2];const m=new Mind(seed?{seed}:{});const R=rng(5);const V=m.alphabet.vecs;const h=new Float64Array(256);for(const x of T)h[x]+=1/T.length;let s=0;for(let x=0;x<256;x++)for(let d=0;d<D;d++)s+=h[x]*V[x][d];const eps=s*s/D;
+const out=[];for(const n of[500,2000,8000,32000]){const M=n>9000?4:6;const g=[];for(let i=0;i<M;i++){const o=Math.floor(i*(T.length-n)/(M-1));g.push(perceive(m,T.slice(o,o+n)).v)}const u=[],w=[];const nod=v=>{const q=mean([...v]);return v.map(x=>x-q)};const gn=g.map(nod);for(let i=0;i<M;i++)for(let j=i+1;j<M;j++){if(Math.abs(i-j)*(T.length-n)/(M-1)<n)continue;u.push(cosine(g[i],g[j]));w.push(cosine(gn[i],gn[j]))}out.push(`${n}: ${mean(u).toFixed(2)} prev ${(n*eps/(1+n*eps)).toFixed(2)} sem ${mean(w).toFixed(2)}`)}
+console.log("semente",seed||m.cfg?.seed||"padrão","ε",eps.toExponential(1),"|",out.join(" | "));process.exit(0)

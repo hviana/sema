@@ -1,0 +1,8 @@
+import {rel,balanced,ident,full,gen,rng,mean,cosine,build,cutsOf,al,D} from "./lib7.mjs";
+const n=+process.argv[2],M=+process.argv[3];const R=rng(77+n),ri=k=>Math.floor(R()*k);const T=b=>build(b.length,cutsOf(b)),F=full();
+const G={"atual":(t,b)=>F(t,b),"local x escala: só posições":(t,b)=>rel(t.cs,b,5,{part:balanced}),"  + âncora":(t,b)=>rel(t.cs,b,6,{part:balanced}),"  + âncora + ordem (V4)":(t,b)=>rel(t.cs,b,4,{part:balanced}),"  V4 partição original":(t,b)=>rel(t.cs,b,4,{part:ident})};
+const lvl=()=>{let l=0;while(R()<.25)l++;return l};const redraw=(cs,p)=>{const o=cs.filter(()=>R()>=p);for(let i=0;i<Math.round(cs.length*p);i++)o.push({c:1+ri(n-1),l:lvl(),r:ri(2**32)});o.sort((a,b)=>a.c-b.c);return o.filter((x,i)=>!i||x.c>o[i-1].c)};
+const cat=(...x)=>Uint8Array.from(x.flatMap(y=>[...y]));const own=c=>[T(c),c];
+const B=Array.from({length:M},()=>gen("text",n,R)),t0=B.map(T);const X={"árv33%":B.map((b,i)=>[build(n,redraw(t0[i].cs,.33)),b]),"sub5%":B.map(b=>own(b.map(x=>R()<.05?b[ri(n)]:x))),"indel1%":B.map(b=>{let c=[...b];for(let i=0;i<n/200;i++){c.splice(ri(c.length),0,b[ri(n)]);c.splice(ri(c.length),1)}return own(Uint8Array.from(c))}),"|metades":B.map(b=>own(cat(b.slice(n>>1),b.slice(0,n>>1)))),"|emb64":B.map(b=>{const k=[];for(let i=0;i<n;i+=64)k.push(b.slice(i,i+64));k.sort(()=>R()-.5);return own(cat(...k))})};
+const rows={};for(const m in G){const g=B.map((b,i)=>G[m](t0[i],b)),u=[];for(let i=0;i<M;i++)for(let j=i+1;j<M;j++)u.push(cosine(g[i],g[j]));rows[m]=[...Object.values(X).map(x=>mean(x.map(([t,c],i)=>cosine(g[i],G[m](t,c))))),mean(u),mean(g.map(v=>Math.hypot(...v)))/Math.sqrt(n)]}
+console.log(JSON.stringify({cols:[...Object.keys(X),"alheio","|g|/√n"],rows}));

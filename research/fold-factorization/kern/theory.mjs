@@ -1,0 +1,15 @@
+// orbits, invariant subspace, rank condition, Gram, spectrum — real HEAD seeds derivation
+const B=(process.env.SEMA_LAB+"/inv/dist/src/");const {makeKeyring,rng}=await import(B+"vec.js");const {Alphabet}=await import(B+"alphabet.js");const {transform,qrBasisProject}=await import(B+"labalpha.js");
+const [D,...seeds]=process.argv.slice(2).map(Number);
+const orbits=(ps)=>{const p=Int32Array.from({length:D},(_,i)=>i);const f=x=>{while(p[x]!==x)x=p[x]=p[p[x]];return x};for(const t of ps)for(let d=0;d<D;d++)p[f(d)]=f(t[d]);const c=new Map();for(let d=0;d<D;d++)c.set(f(d),(c.get(f(d))??0)+1);return[...c.values()].sort((a,b)=>b-a)};
+const dc=v=>{let s=0;for(const x of v)s+=x;return s/Math.sqrt(D)};
+const gram=V=>{const k=V.length,g=new Float64Array(k*k);for(let i=0;i<k;i++)for(let j=i;j<k;j++){let s=0;for(let d=0;d<D;d++)s+=V[i][d]*V[j][d];g[i*k+j]=g[j*k+i]=s}return g};
+// second singular value / spectral radius of the mean seat operator on the complement of the constants
+const spec=(ps)=>{const A=(x)=>{const o=new Float64Array(D);for(const t of ps)for(let d=0;d<D;d++)o[d]+=x[t[d]]/ps.length;return o},At=x=>{const o=new Float64Array(D);for(const t of ps)for(let d=0;d<D;d++)o[t[d]]+=x[d]/ps.length;return o};const cen=x=>{let s=0;for(const y of x)s+=y;s/=D;return x.map(y=>y-s)};const R=rng(9);let x=cen(Float64Array.from({length:D},()=>R()-.5));for(let i=0;i<150;i++){x=cen(At(A(x)));const n=Math.hypot(...x);x=x.map(y=>y/n)}const s2=Math.hypot(...A(x));let y=cen(Float64Array.from({length:D},()=>R()-.5)),l=0;const n0=Math.hypot(...y);y=y.map(q=>q/n0);for(let i=0;i<120;i++){y=cen(A(y));const n=Math.hypot(...y);if(i>=60)l+=Math.log(n);y=y.map(q=>q/n)}return[s2,Math.exp(l/60)]};
+for(const seed of seeds){const seats=makeKeyring(D,8,rng((seed^0x9e3779)>>>0)).map(p=>p.fwd);const V=new Alphabet(seed,D).vecs;
+ const o8=orbits(seats),o4=orbits([0,1,6,7].map(i=>seats[i])),o1=orbits([seats[0]]);
+ const {diag}=qrBasisProject(V,D,new Float64Array(D).fill(1/Math.sqrt(D)));const rk=diag.filter(x=>Math.abs(x)>1e-6).length;const G=gram(V);
+ const e=V.reduce((s,v)=>s+dc(v)**2,0)/256;let line=`D ${D} sem ${seed} | órbitas grupo ${o8.length} (4 assentos ${o4.length}; 1 assento ${o1.length}) | posto ${rk} minR ${Math.min(...diag.map(Math.abs)).toFixed(3)} cond ${rk<=D-o8.length?"OK":"FALHA"} | ε/byte ${e.toExponential(1)}`;
+ if(seed===seeds[0]){const[a,b]=spec(seats),[c,d]=spec([0,1,6,7].map(i=>seats[i]));line+=` | σ2 ${a.toFixed(2)} raio ${b.toFixed(2)} (4 ass.: ${c.toFixed(2)}, ${d.toFixed(2)})`}
+ for(const m of["proj","house","rand"]){let T;try{T=transform(V,D,m,"t"+seed+"|"+D,rng((seed^0x5eed)>>>0))}catch(x){line+=` | ${m}: ${x.message.slice(0,40)}`;continue}const H=gram(T);let mx=0,q=0;for(let i=0;i<G.length;i++){const z=Math.abs(G[i]-H[i]);mx=Math.max(mx,z);q+=z*z}let near=0;for(let i=0;i<256;i++){const am=(M)=>{let b=-2,k=0;for(let j=0;j<256;j++)if(j!==i&&M[i*256+j]>b){b=M[i*256+j];k=j}return k};if(am(G)!==am(H))near++}line+=` | ${m} ΔGram máx ${mx.toExponential(1)} rms ${Math.sqrt(q/G.length).toExponential(1)} viz≠${near} |dc|máx ${Math.max(...T.map(v=>Math.abs(dc(v)))).toExponential(1)}`}
+ console.log(line)}

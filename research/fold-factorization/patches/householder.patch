@@ -1,0 +1,80 @@
+--- x/src/alphabet.ts
++++ x/src/alphabet.ts
+@@ -5,6 +5,7 @@
+ // resonate; far-apart values are quasi-orthogonal.
+ 
+ import { addInto, copy, normalize, randomUnit, rng, Vec } from "./vec.js";
++import { transform } from "./labalpha.js";
+ import { type AlphabetConfig, DEFAULT_CONFIG } from "./config.js";
+ 
+ export class Alphabet {
+@@ -16,7 +17,7 @@
+       roughness: config?.roughness ?? DEFAULT_CONFIG.alphabet.roughness,
+       seedMask: config?.seedMask ?? DEFAULT_CONFIG.alphabet.seedMask,
+     };
+-    const rand = rng((seed ^ this.config.seedMask) >>> 0);
++    const rand = rng((seed ^ this.config.seedMask ^ Math.imul(+(process.env.SEMA_SALT ?? 0), 0x9e3779b1)) >>> 0);
+     const refine = (parent: Vec): Vec => {
+       const v = copy(parent);
+       for (let i = 0; i < v.length; i++) {
+@@ -30,5 +31,7 @@
+     const mid: Vec[] = [];
+     for (let i = 0; i < 64; i++) mid.push(refine(coarse[i >> 2]));
+     for (let b = 0; b < 256; b++) this.vecs.push(refine(mid[b >> 2]));
++    const mode = process.env.SEMA_ALPHA ?? "none";
++    this.vecs = transform(this.vecs, D, mode, `${process.env.SEMA_SALT ?? 0}|${seed}|${D}|${this.config.roughness}|${this.config.seedMask}`, rng((seed ^ 0x5eed) >>> 0));
+   }
+ }
+--- x/src/labalpha.ts
++++ x/src/labalpha.ts
+@@ -0,0 +1,50 @@
++// LAB ONLY: SEMA_ALPHA = none | proj | house | rand | worst
++export function qrBasisProject(vs: ArrayLike<number>[], D: number, u: Float64Array) {
++  // Householder QR of the D×k matrix [v]; returns u minus its projection on span(v), and |diag R|
++  const k = vs.length, A = vs.map((v) => Float64Array.from(v)), hs: (Float64Array | null)[] = [], diag: number[] = [];
++  const app = (h: Float64Array, x: Float64Array, s: number) => { let q = 0; for (let i = s; i < D; i++) q += h[i] * x[i]; q *= 2; for (let i = s; i < D; i++) x[i] -= q * h[i]; };
++  const m = Math.min(k, D);
++  for (let j = 0; j < m; j++) {
++    const a = A[j]; let n = 0; for (let i = j; i < D; i++) n += a[i] * a[i]; n = Math.sqrt(n); diag.push(n);
++    const h = new Float64Array(D); for (let i = j; i < D; i++) h[i] = a[i]; h[j] += a[j] >= 0 ? n : -n;
++    let z = 0; for (let i = j; i < D; i++) z += h[i] * h[i]; z = Math.sqrt(z);
++    if (z < 1e-300) { hs.push(null); continue; } for (let i = j; i < D; i++) h[i] /= z; hs.push(h);
++    for (let c = j; c < k; c++) app(h, A[c], j);
++  }
++  const x = Float64Array.from(u); for (let j = 0; j < m; j++) if (hs[j]) app(hs[j]!, x, j);
++  for (let i = 0; i < m; i++) x[i] = 0; for (let j = m - 1; j >= 0; j--) if (hs[j]) app(hs[j]!, x, j);
++  return { perp: x, diag };
++}
++const memo = new Map<string, Float32Array[]>();
++export function transform(vecs: Float32Array[], D: number, mode: string, key: string, R: () => number): Float32Array[] {
++  if (mode === "none") return vecs;
++  const K = key + "|" + mode; const hit = memo.get(K); if (hit) return hit;
++  const u = new Float64Array(D).fill(1 / Math.sqrt(D)); let out: Float32Array[];
++  if (mode === "proj") out = vecs.map((v) => { let s = 0; for (const x of v) s += x; s /= D; let n = 0; for (const x of v) n += (x - s) ** 2; n = Math.sqrt(n); return Float32Array.from(v, (x) => (x - s) / n); });
++  else {
++    let w: Float64Array;
++    if (mode === "house") { w = qrBasisProject(vecs, D, u).perp; let n = Math.hypot(...w); if (n < 1e-6 && process.env.SEMA_ALPHA_FB) return vecs; if (n < 1e-6) throw new Error(`posto do alfabeto ocupa D=${D}: sem complemento`); w = w.map((x) => x / n); }
++    else if (mode === "iso") {
++      // least-energy direction of the alphabet: exact complement when rank < D, smallest eigenvector of sum v v^T otherwise
++      w = qrBasisProject(vecs, D, u).perp;
++      if (vecs.length >= D || Math.hypot(...w) < 1e-6) w = leastDirection(vecs, D);
++      const n = Math.hypot(...w); w = w.map((x) => x / n);
++    } else if (mode === "rand") { w = new Float64Array(D); for (let d = 0; d < D; d++) w[d] = Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R()); const n = Math.hypot(...w); w = w.map((x) => x / n); }
++    else { w = new Float64Array(D); for (let b = 97; b < 123; b++) for (let d = 0; d < D; d++) w[d] += vecs[b][d]; const n = Math.hypot(...w); w = w.map((x) => x / n); }
++    const z = u.map((x, d) => x - w[d]); const nz = Math.hypot(...z); for (let d = 0; d < D; d++) z[d] /= nz;
++    out = vecs.map((v) => { let q = 0; for (let d = 0; d < D; d++) q += z[d] * v[d]; return Float32Array.from(v, (x, d) => x - 2 * q * z[d]); });
++  }
++  memo.set(K, out); return out;
++}
++
++/** smallest eigenvector of M = sum v v^T (D <= 256) by inverse iteration on a Cholesky-free Gaussian solve */
++export function leastDirection(vs: ArrayLike<number>[], D: number): Float64Array {
++  const M = Array.from({ length: D }, () => new Float64Array(D)); let tr = 0;
++  for (const v of vs) for (let i = 0; i < D; i++) for (let j = 0; j < D; j++) M[i][j] += v[i] * v[j];
++  for (let i = 0; i < D; i++) tr += M[i][i]; for (let i = 0; i < D; i++) M[i][i] += 1e-12 * tr;
++  const L = M; // in-place Cholesky
++  for (let j = 0; j < D; j++) { for (let k = 0; k < j; k++) for (let i = j; i < D; i++) L[i][j] -= L[i][k] * L[j][k]; const p = Math.sqrt(L[j][j]); for (let i = j; i < D; i++) L[i][j] /= p; }
++  let x = new Float64Array(D).map((_, i) => 1 + ((i * 7919) % 13) / 13);
++  for (let it = 0; it < 200; it++) { for (let i = 0; i < D; i++) { for (let k = 0; k < i; k++) x[i] -= L[i][k] * x[k]; x[i] /= L[i][i]; } for (let i = D - 1; i >= 0; i--) { for (let k = i + 1; k < D; k++) x[i] -= L[k][i] * x[k]; x[i] /= L[i][i]; } const n = Math.hypot(...x); x = x.map((y) => y / n); }
++  return x;
++}

@@ -1,0 +1,9 @@
+import * as l from "./lib5.mjs";export * from "./lib5.mjs";import {cutKey} from "../lab2/dist/src/geometry.js";
+const {D,BL,VIEW,makeKeyring,rng}=l;const POOL=512;const T=BL.map((B,L)=>makeKeyring(B.n,POOL,rng(500+L)).map(p=>p.fwd));
+const mix=x=>{x=Math.imul(x^x>>>16,0x45d9f3b);x=Math.imul(x^x>>>16,0x45d9f3b);return(x^x>>>16)>>>0};
+/** cells per scale: [start, name]. mode: cont = anchor content; glob = content + ordinal among equal names; pai = same ordinal, restarted at each cell of the next scale up (function of the enclosing subtree) */
+export function cellsOf(cs,b,mode){return BL.map((_,L)=>{const cnt=new Map();const o=[[0,0]];for(const x of cs){if(x.l<L)continue;if(mode==="pai"&&x.l>L)cnt.clear();const k=cutKey(b,x.c);let j=0;if(mode!=="cont"){j=cnt.get(k)??0;cnt.set(k,j+1)}o.push([x.c,mix(mix(k+1)+Math.imul(j,0x9e3779b9)>>>0)||1])}return o})}
+const nm=h=>[h?1+h%(POOL-1):0,h?(h>>>9)%10007:0];
+/** g = sum_i (+)_L S^s T_q R^off v : still ONE permutation of D coordinates per byte */
+export function ds(cs,b,mode="pai",view="none"){const V=VIEW[view],n=b.length,g=new Float32Array(D);cellsOf(cs,b,mode).forEach((an,L)=>{const B=BL[L],f=new Float64Array(B.n);for(let c=0;c<an.length;c++){const[a,h]=an[c],e=c+1<an.length?an[c+1][0]:n,[q,s]=nm(h);f.fill(0);for(let i=a;i<e;i++){const v=V[b[i]],x=(i-a)%B.a,y=(i-a)%B.b;let t=B.s;for(let d=0;d<B.a;d++)f[d]+=v[t+(d>=x?d-x:d-x+B.a)];t+=B.a;for(let d=0;d<B.b;d++)f[B.a+d]+=v[t+(d>=y?d-y:d-y+B.b)]}const p=T[L][q],r=s%B.n;for(let d=0;d<B.n;d++)g[B.s+(d+r)%B.n]+=f[p[d]]}});return g}
+export const opTable=(cs,b,mode,i)=>{const t=new Uint32Array(D);cellsOf(cs,b,mode).forEach((an,L)=>{const B=BL[L];let c=an[0];for(const z of an)if(z[0]<=i)c=z;const[q,s]=nm(c[1]),o=i-c[0],x=o%B.a,y=o%B.b,p=T[L][q],r=s%B.n;for(let d=0;d<B.n;d++){const k=p[d];t[B.s+(d+r)%B.n]=B.s+(k<B.a?(k-x+B.a)%B.a:B.a+(k-B.a-y+B.b)%B.b)}});return t};

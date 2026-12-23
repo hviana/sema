@@ -1,0 +1,5 @@
+const S=(process.env.SEMA_LAB+"/");const B=S+(process.argv[2])+"/dist/src/";process.env.SEMA_ALPHA=process.argv[3];const{Mind,SQliteStore}=await import(B+"index.js");const{perceive,storedGist}=await import(B+"mind/primitives.js");const{readFileSync}=await import("node:fs");const T=new Uint8Array(readFileSync(S+"base/docs/PHILOSOPHY.md"));
+const m=new Mind({store:new SQliteStore({path:":memory:"})});const cos=(a,b)=>{let s=0,p=0,q=0;for(let d=0;d<a.length;d++){s+=a[d]*b[d];p+=a[d]*a[d];q+=b[d]*b[d]}return s/Math.sqrt(p*q)};
+let R=1;const r=()=>(R=R*48271%2147483647)/2147483647;const o=[];for(let i=0;i<8;i++){const b=T.slice(i*900,i*900+800);const c=b.map(x=>r()<.05?T[Math.floor(r()*9000)]:x);o.push(cos(perceive(m,b).v,perceive(m,c).v))}
+for(const n of[60,1000,4000]){perceive(m,T.slice(0,n));let t=[];for(let i=0;i<15;i++){const b=T.slice(i*37,i*37+n);const z=performance.now();perceive(m,b);t.push(performance.now()-z)}t.sort((a,b)=>a-b);console.log(process.argv[2],process.argv[3],n,"ms",t[7].toFixed(2))}
+console.log("sub5",(o.reduce((a,b)=>a+b)/8).toFixed(3));process.exit(0)
