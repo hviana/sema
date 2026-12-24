@@ -17,14 +17,13 @@ import type { AncestorReach, MindContext, Recognition } from "./types.js";
 import type { AttentionRead } from "./types.js";
 import type { ExtensionHost } from "../extension.js";
 import type { Hit } from "../store.js";
-import type { Vec } from "../vec.js";
 import { indexOf } from "../bytes.js";
 import { dominates, phraseCap } from "../geometry.js";
-import { type Content, contentOf, likeness } from "../kernel.js";
+import { type Content, likeness } from "../kernel.js";
 import { windowIds } from "./canonical.js";
 import { Held } from "./held.js";
 import { spanBytes, unexplainedSpans } from "./derivation.js";
-import { read, resolve } from "./primitives.js";
+import { gistOf, read, resolve } from "./primitives.js";
 import {
   alignGraded,
   type FrameInstance,
@@ -33,7 +32,7 @@ import {
   skillExemplar,
 } from "./match.js";
 import { climbAttentionAll } from "./attention.js";
-import { sharedReachMemo } from "./traverse.js";
+import { contentAt, sharedReachMemo } from "./traverse.js";
 
 // ── Precomputed ──────────────────────────────────────────────────────────────
 //
@@ -64,8 +63,9 @@ export class Precomputed {
     readonly query: Uint8Array,
     /** Recognition result (structural + canonical). */
     readonly rec: Recognition,
-    /** The query's gist — the response-wide disambiguation guide. */
-    readonly guide: Vec,
+    /** The query as the kernel reads it (kernel.ts): what tells the response's
+     *  candidates apart. */
+    readonly content: Content,
     /** The whole question this one is a stretch of, when it is
      *  (`MindContext.groundStretch`). */
     readonly within?: Held,
@@ -135,27 +135,6 @@ export class Precomputed {
     return meter ? meter.time(phase, fn) : fn();
   }
 
-  private _content?: Content;
-  /** The query as the kernel reads it (kernel.ts). */
-  get content(): Content {
-    return this._content ??= contentOf(this.query);
-  }
-
-  private _contents = new Map<number, Content | null>();
-  /** A stored form as the kernel reads it, or null when it is longer than W
-   *  times the query: such a form holds at most 1/√W of the query's cosine,
-   *  under the reach bar, and is not read (bounded-reads.md). */
-  contentAt(id: number): Content | null {
-    let c = this._contents.get(id);
-    if (c === undefined) {
-      const cap = phraseCap(this.query.length, this.ctx.space.maxGroup);
-      const bytes = read(this.ctx, id, cap + 1);
-      c = bytes.length > cap ? null : contentOf(bytes);
-      this._contents.set(id, c);
-    }
-    return c;
-  }
-
   private _held?: Held;
   /** What the question holds of the experiences proposed to it (held.ts). */
   get held(): Held {
@@ -163,11 +142,12 @@ export class Precomputed {
   }
 
   /** THE VECTOR PROPOSES, THE BYTES DECIDE: the proposals in the order of the
-   *  exact inner product their gists estimate.  A form not read keeps its
-   *  estimate of the same quantity. */
+   *  exact inner product their gists estimate.  A form past the phrase scale is
+   *  not read (bounded-reads.md) and keeps its estimate of the same quantity. */
   private decided(hits: Hit[]): Hit[] {
+    const cap = phraseCap(this.query.length, this.ctx.space.maxGroup);
     return hits.map((h) => {
-      const c = this.contentAt(h.id);
+      const c = contentAt(this.ctx, h.id, cap);
       return c === null ? h : { ...h, score: likeness(this.content, c) };
     }).sort((a, b) => b.score - a.score || a.id - b.id);
   }
@@ -186,7 +166,9 @@ export class Precomputed {
     return this._resonance ??= this.shared(
       "resonance",
       async () =>
-        this.decided(await this.ctx.store.resonate(this.guide, this.k)),
+        this.decided(
+          await this.ctx.store.resonate(gistOf(this.ctx, this.query), this.k),
+        ),
     );
   }
 
@@ -308,7 +290,7 @@ export class Precomputed {
     if (p === undefined) {
       p = this.shared(
         "spanShaped",
-        () => skillExemplar(this.ctx, anchor, this.guide),
+        () => skillExemplar(this.ctx, anchor, this.content),
       );
       this._spanShaped.set(anchor, p);
     }

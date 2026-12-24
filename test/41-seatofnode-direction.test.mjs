@@ -31,7 +31,8 @@ import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { seatOfNode } from "../dist/src/mind/mechanisms/cast.js";
-import { gistOf, resolve } from "../dist/src/mind/primitives.js";
+import { resolve } from "../dist/src/mind/primitives.js";
+import { contentOf } from "../dist/src/kernel.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) => new TextDecoder().decode(b);
@@ -53,7 +54,7 @@ test("seatOfNode: a node with a strong forward identity is seated forward despit
   assert.ok(m.store.prevCount(id) > 0, "must have a coincidental predecessor");
   assert.ok(m.store.hasNext(id), "must have a forward continuation");
 
-  const guide = gistOf(m, enc("the question"));
+  const guide = contentOf(enc("the question"));
   const seat = await seatOfNode(m, id, guide, enc("fallback"));
   assert.equal(
     dec(seat),
@@ -73,7 +74,7 @@ test("seatOfNode: a node with NO forward identity still falls back to its revers
   assert.ok(id !== null, "corpus must resolve");
   assert.equal(m.store.hasNext(id), false, "must have no forward continuation");
 
-  const guide = gistOf(m, enc("the entity"));
+  const guide = contentOf(enc("the entity"));
   const seat = await seatOfNode(m, id, guide, enc("fallback"));
   assert.equal(
     dec(seat),

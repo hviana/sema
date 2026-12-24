@@ -227,10 +227,9 @@ test("a co-hyponym is no substitute; a shown equivalence is", async () => {
 // APART.  `sea-level` for `sea level` is the same question spelled otherwise;
 // `melting` for `boiling` is another question, though the parts are a window
 // each — because the corpus holds `What is the freezing point …` beside `…
-// boiling point …`: that position decides what the form says.  A part within
-// one window used to pass as identity wherever it stood (`identityBar`'s
-// tolerance read alone), and the melting point was answered with the boiling
-// point's degrees.
+// boiling point …`: that position decides what the form says.  Read by
+// tolerance alone, the melting point is answered with the boiling point's
+// degrees.
 test("one window of difference is identity only where the corpus never told the position apart", async () => {
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([

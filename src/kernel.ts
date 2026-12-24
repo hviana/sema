@@ -1,7 +1,7 @@
 // kernel.ts — the content fold's inner product, exactly, on the bytes.
 //
-// position.ts writes a span as a vector whose dot product ESTIMATES `inner`,
-// to the order of 1/√D.  The vector proposes; this decides
+// position.ts writes a span as a vector whose dot product ESTIMATES `inner`: to
+// the order of 1/√D, and to what neighbouring atoms resemble.  The vector proposes; this decides
 // (exact-vs-approximate.md).  Two spans meet at every gram they share, of each
 // scale, weighted by how new it is on either side and by how far apart the two
 // copies stand.
@@ -23,24 +23,38 @@ const KEPT = Float64Array.from({ length: FAR }, (_, d) => {
 
 /** Opens the key of a gram its span cut short: no byte. */
 const CUT = "\u0100";
+/** A gram's name: the number its bytes write where a double holds it exactly,
+ *  else its bytes. */
+type Gram = number | string;
+/** The longest gram a double names. */
+const NAMED = 6;
 
 /** A span as the kernel reads it: per scale, where each gram ends and how new
  *  it is there; `mass` is the span's own ‖g‖². */
 export interface Content {
   n: number;
-  grams: Array<Map<string, number[]>>;
+  grams: Array<Map<Gram, number[]>>;
   mass: number;
 }
+
+/** What a content holds in memory, in bytes: per scale, at most one gram a byte
+ *  — its name, its map entry and its list of places. */
+export const contentSize = (c: Content): number =>
+  c.n * SCALES.length * GRAM_BYTES;
+const GRAM_BYTES = 230;
 
 export function contentOf(bytes: Uint8Array): Content {
   const n = bytes.length;
   const grams = SCALES.map((m) => {
-    const at = new Map<string, number[]>();
+    const at = new Map<Gram, number[]>();
     for (let i = 0; i < n; i++) {
       // a gram the span's start cuts short is that start, and no gram else
-      let key = i < m - 1 ? CUT : "";
-      for (let j = Math.max(0, i - m + 1); j <= i; j++) {
-        key += String.fromCharCode(bytes[j]);
+      const whole = i >= m - 1;
+      let key: Gram = !whole ? CUT : m <= NAMED ? 0 : "";
+      for (let j = whole ? i - m + 1 : 0; j <= i; j++) {
+        key = typeof key === "number"
+          ? key * 256 + bytes[j]
+          : key + String.fromCharCode(bytes[j]);
       }
       let l = at.get(key);
       if (l === undefined) at.set(key, l = []);
@@ -87,7 +101,8 @@ export function inner(x: Content, y: Content): number {
 
 /** Whether a gram stands whole inside its span; a cut-short one is the start of
  *  that span, and says nothing of what a stretch of it would hold. */
-const isWhole = (gram: string): boolean => !gram.startsWith(CUT);
+const isWhole = (gram: Gram): boolean =>
+  typeof gram === "number" || !gram.startsWith(CUT);
 
 /** ⟨g(x), T_shift g(y)⟩ over the grams that stand whole in both, per scale. */
 function innerAt(x: Content, y: Content, shift: number): number[] {
@@ -146,6 +161,44 @@ export function placed(x: Content, y: Content): number[] {
 export function holding(x: Content, y: Content): number[] {
   const least = Math.min(total(magnitude(x)), total(magnitude(y)));
   return placed(x, y).map((v) => least > 0 ? v / least : 0);
+}
+
+/** HOW MUCH OF EACH OF TWO SPANS THE OTHER HOLDS, 0 to 1, wherever the one
+ *  stands in the other. */
+export function shares(x: Content, y: Content): [number, number] {
+  const said = total(placed(x, y));
+  return [x, y].map((c) => {
+    const own = total(magnitude(c));
+    return own > 0 ? Math.min(1, said / own) : 0;
+  }) as [number, number];
+}
+
+/** WHAT TWO SPANS EXPLAIN OF ONE ANOTHER, 0 to 1: the one share times the other.
+ *  Where they stand in place it is the square of their cosine over whole grams;
+ *  {@link likeness} counts the grams their ends cut short too. */
+export function mutual(x: Content, y: Content): number {
+  const [ofX, ofY] = shares(x, y);
+  return ofX * ofY;
+}
+
+/** HOW MUCH OF A SPAN STANDS INSIDE `spans` of it, 0 to 1 — its bytes counted by
+ *  how new each is there, over the scales, so a repeat weighs what it adds and
+ *  not what it takes up.  Diverse bytes are all equally new: their share is
+ *  their count. */
+export function shareOf(
+  x: Content,
+  spans: ReadonlyArray<readonly [number, number]>,
+): number {
+  let inside = 0, all = 0;
+  for (const grams of x.grams) {
+    for (const l of grams.values()) {
+      for (let i = 0; i < l.length; i += 2) {
+        all += l[i + 1];
+        if (spans.some(([s, e]) => s <= l[i] && l[i] < e)) inside += l[i + 1];
+      }
+    }
+  }
+  return all > 0 ? inside / all : 0;
 }
 
 /** The cosine of two spans. */

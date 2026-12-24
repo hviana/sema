@@ -7,6 +7,7 @@
 // project) live in match.ts — the elementary match-and-project operation.
 
 import { orderedRuns } from "./match.js";
+import { type Content, contentOf, mutual } from "../kernel.js";
 import { addInto, cosine, dot, normalize, Vec, zeros } from "../vec.js";
 import { LifeMemo, MemoMap } from "../memo.js";
 import {
@@ -21,7 +22,7 @@ import {
   significanceBar,
 } from "../geometry.js";
 import type { AncestorReach, MindContext, SaturationStop } from "./types.js";
-import { canonResolve, gistOf, perceive, read, resolve } from "./primitives.js";
+import { canonResolve, read, resolve } from "./primitives.js";
 import { flatId, windowAt, windowIds } from "./canonical.js";
 // Imported at the TOP, where every other import is.  They used to sit 800 lines
 // down under a note claiming the position mattered ("before trace module is
@@ -733,24 +734,6 @@ export function argmaxBy<T>(
   return best;
 }
 
-export function argmaxCosine<T>(
-  query: Vec,
-  items: Iterable<T>,
-  vecOf: (item: T) => Vec | null | undefined,
-  threshold: number,
-  strict: boolean = false,
-): { item: T; score: number } | null {
-  return argmaxBy(
-    items,
-    (item) => {
-      const v = vecOf(item);
-      return v ? cosine(query, v) : -Infinity;
-    },
-    threshold,
-    strict,
-  );
-}
-
 /** The guided-or-first continuation of a node, as answer-shaped bytes source:
  *  chooseNext under the response guide, falling back to the FIRST-inserted
  *  edge — the one no-guide convention chooseNext, project() and the search's
@@ -793,19 +776,18 @@ export function guidedNext(
  *  {@link askedContinuations}), then by distributional support.  NOTE the
  *  `guide` contract: its VALUE is deliberately unused —
  *  only its PRESENCE gates disambiguation (a null guide means no query is in
- *  flight, so structural walkers keep plain first-edge behaviour).  The
- *  gist-cosine of short answer candidates against a query guide is dominated
- *  by accidental byte-pattern correlations, not semantic relatedness, so the
+ *  flight, so structural walkers keep plain first-edge behaviour).  What a
+ *  short answer shares with the question is accident, not relatedness, so the
  *  evidence consulted is structural: each candidate's reverse-edge support
  *  count (see below).  Contrast {@link chooseAmong}, the REVERSE-direction
- *  disambiguator, whose candidates are whole learnt contexts — long enough
- *  that their perceived gists ARE semantically meaningful — and which
- *  therefore scores by guide cosine.  The two directions consult different
+ *  disambiguator, whose candidates are whole learnt contexts, questions of the
+ *  same kind, and which therefore scores by what each and the guide explain of
+ *  one another.  The two directions consult different
  *  halves of the evidence on purpose. */
 export function chooseNext(
   ctx: MindContext,
   id: number,
-  guide?: Vec | null,
+  guide?: Content | null,
 ): number | undefined {
   // CAPPED read: only the first √N continuations are ever candidates (the
   // documented hub trade), so only they are read — a hub context's full
@@ -816,10 +798,10 @@ export function chooseNext(
   if (nx.length === 1 || !guide) return nx[0];
 
   // THE EXACT TIER — the continuation the QUESTION names.  Every other
-  // disambiguation below reads popularity, and is right to refuse the gist (see
+  // disambiguation below reads popularity, and is right to refuse likeness (see
   // the doc above); but the corpus also wrote down, for each continuation,
-  // WHICH QUESTIONS IT ANSWERS — its establishing contexts — and a question is
-  // not a gist.  When one of them is witnessed by the asker's bytes plus the
+  // WHICH QUESTIONS IT ANSWERS — its establishing contexts — and what
+  // a question names is no likeness.  When one of them is witnessed by the asker's bytes plus the
   // node's own, that continuation is the one being asked for.  Measured on the
   // 31.7M-node store: `Who is the father of Frederick II?` answered the
   // citizenship fact (the most-poured of eight) while `Frederick II father` —
@@ -1750,23 +1732,9 @@ export function substitutes(
   return substitutionGrade(ctx, stored, asked, company) > 0;
 }
 
-/** IDENTITY OF TWO PARTS: the bytes where two spellings part are the same
- *  thing written differently — at most one window of foreign bytes
- *  (`identityBar`'s tolerance), parts of like size (`dominates`), and their
- *  own byte geometry at the concept bar.  Read on the RAW parts, never on bytes
- *  the two share: a shared run makes any two spans look alike (`argest ocean `
- *  against `argest planet `). */
-export function identicalParts(
-  ctx: MindContext,
-  a: Uint8Array,
-  b: Uint8Array,
-): boolean {
-  if (!withinTolerance(ctx, a, b)) return false;
-  return cosine(perceive(ctx, a).v, perceive(ctx, b).v) >=
-    conceptThreshold(ctx.store.D);
-}
-
-/** Parts within identity's tolerance: one window at most, of like size. */
+/** PARTS WITHIN IDENTITY'S TOLERANCE — the bytes where two spellings part may be
+ *  the same thing written differently only there: one window at most, of like
+ *  size.  Whether they ARE is the corpus's to say ({@link discriminates}). */
 function withinTolerance(
   ctx: MindContext,
   a: Uint8Array,
@@ -1817,9 +1785,9 @@ export function discriminates(
 }
 
 /** THE ONE IDENTITY READING OF A PART: `form[s, e)` read where the asker
- *  has `asked` is the same thing written differently when the two parts are
- *  identical (`identicalParts`), or within one window at a position the
- *  corpus never told apart (`discriminates`, over `proposals`). */
+ *  has `asked` is the same thing written differently when the two are within one
+ *  window (`withinTolerance`) at a position the corpus never told apart
+ *  (`discriminates`, over `proposals`). */
 export function identicalAt(
   ctx: MindContext,
   form: Uint8Array,
@@ -1830,7 +1798,6 @@ export function identicalAt(
   proposals: readonly number[],
 ): boolean {
   const part = form.subarray(s, e);
-  if (identicalParts(ctx, part, asked)) return true;
   return withinTolerance(ctx, part, asked) &&
     !discriminates(ctx, form, s, e, self, proposals);
 }
@@ -1839,7 +1806,7 @@ export function identicalAt(
  *  close — answers it only when the swap is an equivalence the corpus
  *  licenses (`substitutes`); otherwise it is another question, whatever
  *  fills the slot (`What is the largest planet in our solar system?` for
- *  `… largest ocean …`).  Identical parts (`identicalParts`) are no swap,
+ *  `… largest ocean …`).  Identical parts are no swap,
  *  nor parts within one window at a position the corpus never told apart
  *  (`discriminates`), nor parts of unlike size: a description in the slot
  *  asks about the frame's own subject.  Returns the two parted spans when the swap is
@@ -1928,10 +1895,7 @@ function* partsBetween(
     const [l, r] = [runs[i - 1], runs[i]];
     const stored: [number, number] = [l.cs + (l.qe - l.qs), r.cs];
     const asked: [number, number] = [l.qe, r.qs];
-    if (
-      isKnown(ctx, q.raw, asked) &&
-      !identicalParts(ctx, raw.subarray(...stored), q.raw.subarray(...asked))
-    ) yield { stored, asked };
+    if (isKnown(ctx, q.raw, asked)) yield { stored, asked };
   }
 }
 
@@ -2125,7 +2089,6 @@ function slipsOf(
         !kept.some((k) => k.qs <= x.start && x.end <= k.qe)
       )
     ) return false;
-    if (identicalParts(ctx, raw.subarray(s, e), asked)) continue;
     if (isKnown(ctx, q.raw, [a, b])) return false;
     if (
       !withinTolerance(ctx, raw.subarray(s, e), asked) ||
@@ -2207,7 +2170,6 @@ function byUse(
     ) return none();
     held = [h[0], h[1]];
   }
-  const at = held[0];
   // A window is evidence of a use only where the corpus holds it: one no
   // deposit holds has no company to read and no holder for the licence.
   const inCorpus = windowIds(ctx, q);
@@ -3339,7 +3301,7 @@ function leftOut(
       const most = Math.min(L - open - 1, q.length - at - open);
       // A close shorter than one window is no evidence of the form's close —
       // unless what is left out is itself within one window, the tolerance
-      // identity has everywhere (`identityBar`): the form's last mark, a
+      // a site has everywhere: the form's last mark, a
       // letter of its last word.
       for (let close = most; close >= 0; close--) {
         if (close < W && L - open - close > W) break;
@@ -5739,33 +5701,36 @@ export function heldEntity(
   return best;
 }
 
-/** The perceived gist of a candidate node, through the session gist cache.
- *  Re-gisting a candidate is a full river fold of its bytes — the measured
- *  recall bottleneck (a hub context offers up to √N continuations, EACH
- *  re-perceived per pick).  A node's bytes are immutable and perception is
- *  pure, so the cached gist is valid for the store's lifetime.  Exported for
- *  every "score node ids against a guide" decision (chooseAmong here, the
- *  bridge's junction pick) so they share ONE cache and one convention. */
-export function candidateGist(ctx: MindContext, c: number): Vec | null {
-  const hit = ctx._gistCache.get(c);
-  if (hit !== undefined) return hit;
-  const b = read(ctx, c);
-  if (b.length === 0) return null;
-  const g = gistOf(ctx, b);
-  ctx._gistCache.set(c, g);
-  return g;
+/** A stored node as the kernel reads it, or null when it is empty or longer
+ *  than `cap`.  Where the bytes of both sides are at hand nothing is asked of a
+ *  vector: the kernel is exact, and cheaper than the fold it would take. */
+export function contentAt(
+  ctx: MindContext,
+  id: number,
+  cap = Number.MAX_SAFE_INTEGER - 1,
+): Content | null {
+  let c = ctx._contentCache.get(id);
+  if (c === undefined) {
+    const b = read(ctx, id, cap + 1);
+    if (b.length === 0 || b.length > cap) return null;
+    ctx._contentCache.set(id, c = contentOf(b));
+  }
+  return c.n > cap ? null : c;
 }
 
+/** The candidate the guide and it say most of one another, the first of equals. */
 export function chooseAmong(
   ctx: MindContext,
   candidates: readonly number[],
-  guide: Vec,
+  guide: Content,
 ): { id: number; score: number } {
   const capped = hubCap(ctx, candidates);
-  const found = argmaxCosine(
-    guide,
+  const found = argmaxBy(
     capped,
-    (c) => candidateGist(ctx, c),
+    (c) => {
+      const content = contentAt(ctx, c);
+      return content === null ? -Infinity : mutual(guide, content);
+    },
     -Infinity,
     true,
   );

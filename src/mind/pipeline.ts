@@ -12,7 +12,8 @@
 import type { Held } from "./held.js";
 import type { MindContext } from "./types.js";
 import { PASS, STEP } from "./graph-search.js";
-import { gistOf, read, resolve } from "./primitives.js";
+import { read, resolve } from "./primitives.js";
+import { contentOf } from "../kernel.js";
 import { recognise } from "./recognition.js";
 import { fusionLayer, walkLayer } from "./reasoning.js";
 import {
@@ -117,7 +118,7 @@ export async function think(
 ): Promise<Thought | null> {
   if (query.length === 0) return null;
 
-  ctx._edgeGuide = gistOf(ctx, query);
+  ctx._edgeGuide = contentOf(query);
   {
     const asked = offsetCanon(ctx, query);
     ctx._edgeAsked = {

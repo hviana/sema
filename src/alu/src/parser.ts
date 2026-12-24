@@ -122,12 +122,11 @@ export class QueryParser {
   private readonly resonance: AluResonance;
 
   /** Session memo of a term's meaning-based op reading, keyed by its bytes.
-   *  `meaningOf` is a full river fold of the span — measured at ~a third of
-   *  a plain-English respond's latency, paid per WORD per query — and it is
-   *  a pure function of the bytes (perception is pure; the concept anchors
-   *  are fixed for the Alu's lifetime), so the reading never changes.
+   *  The host reads it once per WORD per query, against every anchor, and it is
+   *  a pure function of the bytes (the concept anchors are fixed for the Alu's
+   *  lifetime), so the reading never changes.
    *  Bounded: cleared wholesale when full (words recur; a rare clear only
-   *  re-pays folds, never changes a reading). */
+   *  re-pays readings, never changes one). */
   private readonly meaningMemo = new Map<string, readonly string[]>();
   private static readonly MEANING_MEMO_MAX = 4096;
 
@@ -430,8 +429,8 @@ export class QueryParser {
 
   /** Recognise and apply the operations the query's TERMS name — the generic,
    *  multimodal path.  A term may name an operation literally (its bytes are a
-   *  registered surface form — no resonance cost) or by RESONANCE (its gist
-   *  lands on an operation's concept, any modality).
+   *  registered surface form — no resonance cost) or by MEANING (the
+   *  host reads it as an operation's concept, any modality).
    *
    *  Recognition PROPOSES, application DISPOSES: a surface form may be shared
    *  by several operations ("zero" is both the constant and solve's

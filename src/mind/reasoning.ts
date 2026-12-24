@@ -24,6 +24,7 @@ import {
   type Continuation,
   type DerivationState,
   type Offer,
+  placeOf,
   restates,
   type Span,
   spanBytes,
@@ -196,7 +197,7 @@ export function walkLayer(
   // heaviest case in the suite — is green and no slower without it (27 s against
   // 30 s); and raising it from 12 to 200 changed neither the answer nor
   // `pivotSteps` on the chain fixtures.
-  const qv = pre.guide; // the response-wide guide IS the query's gist
+  const qv = pre.content;
   // NO PRODUCER OWNS THE NEXT STEP.  A grounding that declared what it voiced
   // (cast/join) used to MOVE through any further term inside its answer,
   // unasked — `Who is the director of The Jerk?` grounded by CAST walked on to
@@ -600,14 +601,11 @@ export function fusionLayer(
     // two, and answers for none of what it leaves around it.
     const W = ctx.space.maxGroup;
     const least = twoQuanta(W);
-    const at = state.accounted.reduce(
-      (longest, sp) => sp[1] - sp[0] > longest[1] - longest[0] ? sp : longest,
-      [query.length, query.length] as Span,
-    );
+    const at = placeOf(state.accounted, []);
     const left = unexplainedSpans(query.length, state.accounted);
     const owed = unexplainedSpans(
       query.length,
-      state.accounted.filter((sp) => sp === at || sp[1] - sp[0] >= least),
+      state.accounted.filter(([s, e]) => s === at?.[0] || e - s >= least),
     ).filter(([a, b]) =>
       b - a < query.length &&
       spanBytes(left.filter(([s, e]) => s >= a && e <= b)) >= least
@@ -615,15 +613,17 @@ export function fusionLayer(
     if (owed.length === 0) return null;
     // The pieces are read in the order the question posed them.
     const pieces: Array<{ start: number; bytes: Uint8Array }> = [
-      { start: at[0], bytes: primary },
+      { start: query.length, bytes: primary },
     ];
+    const whole = pre.within ?? pre.held;
+    const lent: Span[] = [];
     const t = ctx.trace?.enter("fuseAttention", [
       rItem(primary, "primary"),
       ...owed.map(([a, b]) => rItem(query.subarray(a, b), "unexplained")),
     ]);
     for (const [a, b] of owed) {
       if (ctx.meter) ctx.meter.topicGroundings++;
-      const g = await ctx.groundStretch(query, [a, b], pre.within ?? pre.held);
+      const g = await ctx.groundStretch(query, [a, b], whole);
       if (g === null || g.length === 0) continue;
       // Already answered: the question goes on to say it (an exchange's own
       // reply, or a fact it stands on) or what it leads to (the asker states an
@@ -651,6 +651,11 @@ export function fusionLayer(
         continue;
       }
       pieces.push({ start: a, bytes: g });
+      if (pre.within === undefined && asked !== null) {
+        for (const id of ctx.store.prevFirst(asked, hubBound(ctx))) {
+          lent.push(...pre.held.lent(id, [a, b]));
+        }
+      }
     }
     if (pieces.length === 1) {
       t?.done(
@@ -660,6 +665,9 @@ export function fusionLayer(
       return null;
     }
 
+    // What a stretch elides is written with the answer's own form, and places
+    // neither.
+    pieces[0].start = placeOf(state.accounted, lent)?.[0] ?? query.length;
     pieces.sort((a, b) => a.start - b.start);
     let out = pieces[0].bytes;
     for (let i = 1; i < pieces.length; i++) {

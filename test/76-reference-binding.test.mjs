@@ -63,9 +63,9 @@ import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { Precomputed } from "../dist/src/mind/pipeline-mechanism.js";
 import { recognise } from "../dist/src/mind/recognition.js";
-import { gistOf } from "../dist/src/mind/primitives.js";
 import { bindReference } from "../dist/src/mind/mechanisms/reference.js";
 import { frameSlots } from "../dist/src/mind/match.js";
+import { contentOf } from "../dist/src/kernel.js";
 
 const dec = new TextDecoder();
 const clean = (b) => dec.decode((b ?? new Uint8Array()).filter((x) => x !== 0));
@@ -175,7 +175,7 @@ test("the inventory is shared, lazy, and elects no frame", async () => {
   const q = new TextEncoder().encode("How do I compile main.c?");
   m.beginResponse(undefined, null);
   try {
-    m._edgeGuide = gistOf(m, q);
+    m._edgeGuide = contentOf(q);
     const pre = new Precomputed(m, q, recognise(m, q), m._edgeGuide);
     const inventory = await pre.frames();
     assert.ok(inventory.length >= 2, "no instances reported");
@@ -403,7 +403,7 @@ test("a referent may not be lifted out of the engine's OWN reply", async () => {
   const bind = async (answeredSpans) => {
     m.beginResponse(undefined, null);
     try {
-      m._edgeGuide = gistOf(m, q);
+      m._edgeGuide = contentOf(q);
       m.answeredSpans = answeredSpans;
       const pre = new Precomputed(m, q, recognise(m, q), m._edgeGuide);
       return await bindReference(m, q, pre);

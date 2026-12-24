@@ -19,7 +19,8 @@
 //   37.5 a shared preamble, in the store or in the question, is no topic;
 //   37.6 an answer is told though the question names what it speaks of;
 //   37.7 a fact the asker states is not asked, and neither is what it answers;
-//   37.8 an answer is already said only where the bytes shared are evidence.
+//   37.8 an answer is already said only where the bytes shared are evidence;
+//   37.9 a stretch may leave to the rest of the question what it shares of it.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -190,4 +191,62 @@ test("37.8 a short answer inside another is another answer", async () => {
     "414",
   );
   await m.store.close();
+});
+
+test("37.9 a stretch may leave to the rest of the question what it shares of it", async () => {
+  // Raw bytes: three forms of one opening and one close around a name.
+  const some = (n, s) =>
+    Uint8Array.from({ length: n }, (_, i) => (s + i * i * 37 + i * 11) & 255);
+  const join = (...parts) => Uint8Array.from(parts.flatMap((p) => [...p]));
+  const [open, close, joint] = [some(14, 3), some(6, 90), some(3, 201)];
+  const names = [some(9, 40), some(9, 127), some(9, 170)];
+  const told = [some(12, 7), some(12, 66), some(12, 150)];
+  const bytes = names.map((n, i) => [join(open, n, close), told[i]]);
+  const en = (s) => new TextEncoder().encode(s);
+  for (
+    const [corpus, ...cases] of [
+      [
+        [
+          ["Quem escreveu Dom Casmurro?", "Machado de Assis"],
+          ["Quem escreveu Grande Sertão?", "Guimarães Rosa"],
+          ["Quem pintou Abaporu?", "Tarsila do Amaral"],
+        ].map((f) => f.map(en)),
+        [
+          en("Quem escreveu Dom Casmurro e Grande Sertão?"),
+          [en("Machado de Assis"), en("Guimarães Rosa")],
+        ],
+        [
+          en("Quem escreveu Grande Sertão e Dom Casmurro?"),
+          [en("Guimarães Rosa"), en("Machado de Assis")],
+        ],
+        // What nothing stored writes is left unanswered.
+        [
+          en("Quem escreveu Dom Casmurro e Sagarana?"),
+          [en("Machado de Assis")],
+        ],
+      ],
+      [
+        // The names come first: what the first leaves out stands after it.
+        [
+          ["北京的人口是多少？", "两千万"],
+          ["呼和浩特的人口是多少？", "三百万"],
+          ["天空是什么颜色？", "蓝色"],
+        ].map((f) => f.map(en)),
+        [en("北京和呼和浩特的人口是多少？"), [en("两千万"), en("三百万")]],
+        // Each stands where its own name does, not where the shared close is.
+        [en("呼和浩特和北京的人口是多少？"), [en("三百万"), en("两千万")]],
+      ],
+      [
+        bytes,
+        [join(open, names[0], joint, names[1], close), [told[0], told[1]]],
+        [join(open, names[2], joint, names[0], close), [told[2], told[0]]],
+      ],
+    ]
+  ) {
+    const m = await mindOf(corpus);
+    for (const [q, want] of cases) {
+      assert.deepEqual([...(await m.respond(q)).bytes], [...join(...want)]);
+    }
+    await m.store.close();
+  }
 });

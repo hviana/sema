@@ -158,7 +158,7 @@ async function bindFrame(
     if (!distinct(fillers) || !distinct(referents)) {
       return fail("two slots name the same bytes — the binding is ambiguous");
     }
-    const cont = await follow(ctx, inst.id, pre.guide);
+    const cont = await follow(ctx, inst.id, pre.content);
     if (cont === null || cont.length === 0) {
       return fail("an instance of the frame leads nowhere");
     }
@@ -325,7 +325,7 @@ async function bindPrecedent(
 
   const votes: Array<{ bytes: Uint8Array; by: FrameInstance[] }> = [];
   for (const inst of precedents) {
-    const cont = await follow(ctx, inst.id, pre.guide);
+    const cont = await follow(ctx, inst.id, pre.content);
     if (cont === null || cont.length === 0) return null;
     const c = resolve(ctx, cont);
     for (const sl of inst.slots) {

@@ -283,10 +283,12 @@ test("near dedup folds a branch onto a form learnt WHOLE that it near-duplicates
   const s = memStore({ nearDedup: true });
   const next = vecs(5);
   const L = async (c) => s.putLeaf(enc(c), next());
-  const [p, q, r, t, u, v, x] = await Promise.all(
-    ["p", "q", "r", "t", "u", "v", "x"].map(L),
+  const long = (c) => c.repeat(40);
+  const [p, q, r, t, u, v, x, xxx] = await Promise.all(
+    [long("p"), "q", "r", "t", "u", long("v"), "x", "xxx"].map(L),
   );
-  // A WHOLE form of three chunks — `pq` `rt` `uv` — that a deposit learnt.
+  // A WHOLE form of three chunks — `pq` `rt` `uv` — that a deposit learnt: 84
+  // bytes, of which 1/√D is two.
   const k1 = await s.putBranch([p, q], next());
   const k2 = await s.putBranch([r, t], next());
   const k3 = await s.putBranch([u, v], next());
@@ -296,28 +298,28 @@ test("near dedup folds a branch onto a form learnt WHOLE that it near-duplicates
   s.indexTarget(whole);
 
   // A fresh branch reusing its first and last chunks, one byte apart in the
-  // middle (`rx` for `rt`), with a near gist: the same form, folded onto it.
-  const gNear = normalize(g.map((y, i) => y + (i === 0 ? 1e-4 : 0)));
+  // middle (`rx` for `rt`): the same form, whatever its vector says.
   const k2x = await s.putBranch([r, x], next());
-  const near = await s.putBranch([k1, k2x, k3], gNear);
-  assert.equal(near, whole, "one window apart, near gist: the same node");
+  const near = await s.putBranch([k1, k2x, k3], next());
+  assert.equal(near, whole, "one byte apart in 84: the same node");
 
-  // The same bytes with a FAR gist — one window apart can mean something
-  // else (`date of birth` / `date of death`): kept distinct.
-  const k2y = await s.putBranch([x, t], next());
-  const far = await s.putBranch([k1, k2y, k3], normalize(next()));
-  assert.notEqual(far, whole, "far gist: never folded, whatever the bytes");
+  // Three bytes for one — inside a window, past the budget: it can mean
+  // something else (`date of birth` / `date of death`), and is kept.
+  const k2y = await s.putBranch([xxx, t], next());
+  const far = await s.putBranch([k1, k2y, k3], g);
+  assert.notEqual(far, whole, "past the budget, though its gist be the same");
+
+  // One byte apart in a form shorter than √D bytes: no budget, two forms.
+  const short = await s.putBranch([k2, u], next());
+  await s.markWhole(short);
+  assert.notEqual(await s.putBranch([k2, x], next()), short);
 
   // A near form of something NO deposit learnt whole is not a target.
   const m1 = await s.putBranch([q, p], next());
   const m2 = await s.putBranch([t, r], next());
-  const gi = normalize(next());
-  const interior = await s.putBranch([m1, m2, k3], gi);
+  const interior = await s.putBranch([m1, m2, k3], next());
   const m2x = await s.putBranch([t, x], next());
-  const ontoInterior = await s.putBranch(
-    [m1, m2x, k3],
-    normalize(gi.map((y, i) => y + (i === 0 ? 1e-4 : 0))),
-  );
+  const ontoInterior = await s.putBranch([m1, m2x, k3], next());
   assert.notEqual(
     ontoInterior,
     interior,
@@ -377,9 +379,9 @@ test("near dedup is the same whatever the batch size or session, and `nearDedup:
   assert.equal(await run({ nearDedup: false }), 0, "disabled: both kept");
 });
 
-test("near dedup decides on the gists alone: nothing reaches the vector index before the batch does", async () => {
-  // Reading the bar from the content index meant flushing the write buffer
-  // into it first — one vector-index transaction per proposal.  On templated
+test("near dedup decides on the bytes alone: nothing reaches the vector index before the batch does", async () => {
+  // Asking the content index would mean flushing the write buffer into it
+  // first — one vector-index transaction per proposal.  On templated
   // facts (2Wiki: 18% of deposits propose) that wrote ~40 KB per ~77-byte
   // deposit where a batch writes nothing, and training fell to ~1 KB/s.
   // The decision must stand, and the index must see no row until the batch
@@ -412,8 +414,7 @@ test("near dedup decides on the gists alone: nothing reaches the vector index be
   store.meter = m;
   const twin = await mind.ingest(b);
   store.meter = null;
-  assert.ok(m.nearDedupNear >= 1, "the bar was read");
-  assert.equal(m.nearDedupMerges, 1, "and the one-window twin merged");
+  assert.equal(m.nearDedupMerges, 1, "the one-byte twin merged");
   assert.equal(rows(), before, "no vector-index write inside the batch");
   assert.equal(twin.id, first.id, "the twin was deposited onto the first");
   store.commit();
@@ -430,16 +431,17 @@ test("near dedup reads each end kid's wholes once — nothing above them", async
   const { Meter } = await import("../dist/src/index.js");
   const s = memStore({ nearDedup: true });
   const next = vecs(21);
-  const X = await s.putLeaf(enc("shared"), next());
+  const X = await s.putLeaf(enc("shared ".repeat(6)), next());
+  const twice = (i) => String.fromCharCode(97 + i).repeat(2); // two bytes apart
   for (let i = 0; i < 15; i++) {
     const P = await s.putBranch(
-      [X, await s.putLeaf(enc(`p${i}`), next())],
+      [X, await s.putLeaf(enc(twice(i)), next())],
       next(),
     );
     await s.markWhole(P);
     for (let j = 0; j < 15; j++) {
       const Q = await s.putBranch(
-        [P, await s.putLeaf(enc(`q${j}`), next())],
+        [P, await s.putLeaf(enc(twice(j)), next())],
         next(),
       );
       await s.markWhole(Q);
@@ -447,7 +449,7 @@ test("near dedup reads each end kid's wholes once — nothing above them", async
   }
   const m = new Meter();
   s.meter = m;
-  await s.putBranch([X, await s.putLeaf(enc("z1"), next())], next());
+  await s.putBranch([X, await s.putLeaf(enc("zz"), next())], next());
   s.meter = null;
   assert.equal(m.nearDedupParentReads, 2, "two end kids: two reads");
   assert.equal(m.nearDedupParentRows, 15, "the 15 wholes in the band only");
@@ -465,7 +467,7 @@ test("near dedup finds its target however many parents an end kid has", async ()
     await s.link(await L(`c${i}`), await L(`d${i}`));
   }
   const [p, q, r, t, u, v, x] = await Promise.all(
-    ["p", "q", "r", "t", "u", "v", "x"].map(L),
+    ["p".repeat(40), "q", "r", "t", "u", "v", "x"].map(L),
   );
   const k1 = await s.putBranch([p, q], next());
   for (let i = 0; i < 30; i++) {
@@ -473,56 +475,52 @@ test("near dedup finds its target however many parents an end kid has", async ()
   }
   const k2 = await s.putBranch([r, t], next());
   const k3 = await s.putBranch([u, v], next());
-  const g = normalize(next());
-  const whole = await s.putBranch([k1, k2, k3], g);
+  const whole = await s.putBranch([k1, k2, k3], next());
   await s.markWhole(whole);
   s.indexTarget(whole);
   // One byte apart in its LAST chunk: only the crowded first kid leads to it.
   const k3x = await s.putBranch([u, x], next());
-  const gNear = normalize(g.map((y, i) => y + (i === 0 ? 1e-4 : 0)));
-  const near = await s.putBranch([k1, k2, k3x], gNear);
+  const near = await s.putBranch([k1, k2, k3x], next());
   assert.equal(near, whole, "the 31st parent is still proposed, and merged");
   await s.close();
 });
 
 test("near dedup passes a template's shared chunk: its wholes are siblings, not duplicates", async () => {
-  // `filler-12` and `filler-13` are one window apart, and a short form's
-  // identity bar is low: through their shared `filler-` they merged, and the
-  // two facts became one.  An end held by more parents than the hub bound is
+  // `…filler-aa` and `…filler-ab` are one byte apart, within the budget of a
+  // form this long, and two facts.  An end held by more parents than the hub bound is
   // a template's chunk, passed by one probe.
   const { Meter } = await import("../dist/src/index.js");
   const s = memStore({ nearDedup: true });
   const next = vecs(25);
-  const X = await s.putLeaf(enc("filler-"), next());
-  const gists = [];
-  for (let i = 10; i < 30; i++) {
-    const g = normalize(next());
-    gists.push(g);
-    const w = await s.putBranch([X, await s.putLeaf(enc(`${i}`), next())], g);
+  const X = await s.putLeaf(enc("filler-".repeat(6)), next());
+  for (let i = 0; i < 20; i++) {
+    const w = await s.putBranch(
+      [X, await s.putLeaf(enc(String.fromCharCode(97 + i).repeat(2)), next())],
+      next(),
+    );
     await s.markWhole(w);
     s.indexTarget(w);
   }
   const m = new Meter();
   s.meter = m;
-  const near = normalize(gists[0].map((y, i) => y + (i === 0 ? 1e-4 : 0)));
   const sibling = await s.putBranch(
-    [X, await s.putLeaf(enc("31"), next())],
-    near,
+    [X, await s.putLeaf(enc("ab"), next())],
+    next(),
   );
   s.meter = null;
   assert.equal(m.nearDedupHubs, 1, "the shared chunk is a hub");
-  assert.equal(m.nearDedupMerges, 0, "filler-31 stays its own form");
+  assert.equal(m.nearDedupMerges, 0, "`filler-ab` stays its own form");
   assert.ok(sibling >= 0);
   await s.close();
 });
 
 test("near dedup keeps only wholes within its length budget", async () => {
-  // A whole longer than the branch + W is not its near-duplicate: the range
+  // A whole longer than the branch and its budget is no near-duplicate: the range
   // read returns none of them.
   const { Meter } = await import("../dist/src/index.js");
   const s = memStore({ nearDedup: true });
   const next = vecs(22);
-  const X = await s.putLeaf(enc("chunk"), next());
+  const X = await s.putLeaf(enc("chunk".repeat(10)), next());
   for (let i = 0; i < 10; i++) {
     const long = await s.putLeaf(
       enc(`a long tail of forty bytes, number ${i}..`),

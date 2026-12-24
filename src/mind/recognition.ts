@@ -10,7 +10,6 @@ import type { MindContext, Recognition, Segment } from "./types.js";
 import {
   canonResolve,
   foldTree,
-  gistOf,
   perceive,
   read,
   resolve,
@@ -215,8 +214,7 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
   const emit = (start: number, end: number, id: number) => {
     if (id < 0 && atomsAreHubs && !whole(start, end)) return;
     // A SITE MUST SPAN ONE RIVER WINDOW.  Below W, byte overlap is chance,
-    // not evidence — the principle identityBar already states ("below one
-    // river window, byte overlap is chance") and the store's attestation
+    // not evidence — the principle evidence.ts states and the store's attestation
     // already applies ("spans shorter than W carry no window of their own").
     // No new constant.
     //
@@ -440,9 +438,7 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
 
 /** Segment bytes using the geometry's own groupings — leaf-parent
  *  nodes from the perceived tree, with consecutive bare leaves merged
- *  into one segment.  Each segment's gist is perceived from its bytes
- *  IN ISOLATION, so the same content has the same gist regardless of
- *  where it appears. */
+ *  into one segment. */
 export function segment(ctx: MindContext, bytes: Uint8Array): Segment[] {
   const tree = perceive(ctx, bytes);
   const out: Segment[] = [];
@@ -454,7 +450,6 @@ export function segment(ctx: MindContext, bytes: Uint8Array): Segment[] {
       out.push({
         start: pendingStart,
         end: pendingEnd,
-        v: gistOf(ctx, bytes.subarray(pendingStart, pendingEnd)),
       });
     }
     pendingStart = -1;
@@ -472,7 +467,7 @@ export function segment(ctx: MindContext, bytes: Uint8Array): Segment[] {
       flush();
       let end = start;
       for (const c of n.kids) end += c.leaf?.length ?? 0;
-      out.push({ start, end, v: gistOf(ctx, bytes.subarray(start, end)) });
+      out.push({ start, end });
       return end;
     }
     flush();

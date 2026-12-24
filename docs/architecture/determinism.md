@@ -38,8 +38,8 @@ prevails only by evidence.
 - **`chooseNext` / `guidedFirst`** (`traverse.ts`) try three things in turn: a
   continuation the question names (`evidence.md`); then distributional support,
   `prevCount` and then halo mass; then first-inserted.
-- **`chooseAmong`** takes `argmaxCosine` over `candidateGist`, capped at
-  `hubCap`, and resolves ties by stable scan.
+- **`chooseAmong`** takes what the candidate and the question explain of one
+  another (`mutual`), over at most `hubCap`, and resolves ties by stable scan.
 - **Ties in the junction bridge** go to the shortest interior, then the lowest
   node id.
 

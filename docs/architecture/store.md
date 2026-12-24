@@ -30,18 +30,17 @@ with distinct content, and every span the fold produced is addressable.
 3. **Near dedup** (`nearDedup`, OFF by default), branches only, onto a form a
    deposit learnt whole (`learntWhole`), decided alike at any batch size, flush
    schedule or session (`nearDedupTarget`). **Proposed by structure:** a
-   near-duplicate reuses every chunk away from its one-window difference, so its
-   target is a learnt whole holding the branch's first or last existing kid,
-   within `W` of its length: an end past the hub bound is a template's chunk and
+   near-duplicate reuses every chunk away from its one difference, so its target
+   is a learnt whole holding the branch's first or last existing kid, within the
+   budget of its length: an end past the hub bound is a template's chunk and
    passed by one probe; any other reads that band once (`whole_kid`). **Decided
-   by bytes, then the bar:** identical except one span of at most `W` bytes
-   (`differsByOneWindow`), and the exact gists clear the length-aware
-   `identityBar` (`X date of birth` is not `X date of death`). This is the only
-   place two different contents share an id, and why it is opt-in: neither test
-   tells a repeat from another fact. On, it merged facts one digit, one letter
-   or one `not` apart, and answered 10 of 252 exact questions with a twin's
-   answer (0 of 252 off). Off, every distinct byte sequence is its own node,
-   near repeats included.
+   by bytes:** identical except one run within `identityBudget`
+   (`differsByOneWindow`; `thresholds.md`), so `X date of birth` is not
+   `X date of death`. This is the only place two different contents share an id,
+   and why it is opt-in: no count of bytes tells a repeat from another fact. On,
+   it merged facts one digit, one letter or one `not` apart, and answered 10 of
+   252 exact questions with a twin's answer (0 of 252 off). Off, every distinct
+   byte sequence is its own node, near repeats included.
 4. **Mint** a new id.
 
 Refuted: near targets from the unflushed write buffer (the flush schedule

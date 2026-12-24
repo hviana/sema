@@ -46,9 +46,10 @@ O(1) over a persistent cursor. It has two settings:
 
 ## Mind caches — the session
 
-- **`_gistCache`** (32 MB): node gists, kept for the session, never invalidated
-  (perception is pure). Company signatures (64 MB, `sema.ts`): re-drawn from the
-  id on a miss. The store's re-derived gists (16 MB): folded from stored kids.
+- **`_contentCache`** (32 MB): what a node's bytes say to the kernel
+  (`contentOf`), kept for the session, never invalidated: a node's bytes do not
+  change. Company signatures (64 MB, `sema.ts`): re-drawn from the id on a miss.
+  The store's re-derived gists (16 MB): folded from stored kids.
 - **`_depositTrees` / `_depositLens`**: up to 8 folds, keyed by their bytes,
   written only by conversational deposits, so a growing context re-folds only
   its suffix (`fold-contract.md`). Both reset past 64 lengths.

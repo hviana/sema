@@ -30,7 +30,7 @@
 
 import { addInto, copy, dot, normalize, Vec } from "./vec.js";
 import type { StoreConfig } from "./config.js";
-import { boundFor, chainReach, identityBar } from "./geometry.js";
+import { boundFor, chainReach, identityBudget } from "./geometry.js";
 import type { Meter } from "./meter.js";
 import { concatBytes, latin1, oneSpanApart } from "./bytes.js";
 
@@ -333,21 +333,12 @@ export interface Store {
   /** First `maxLen` bytes of a node, stopping early — far cheaper than
    *  `bytes()` for large branches when only a prefix is needed. */
   bytesPrefix(id: NodeId, maxLen: number): Uint8Array;
-  /** The CONTENT LENGTH of a node in bytes — under the linear river fold
-   *  this IS the node's gist magnitude, squared: seat permutations
-   *  decorrelate siblings, so ‖gist‖ = √(content bytes) up to decorrelation
-   *  noise.  The magnitude is therefore never persisted beside the vector
-   *  (that would duplicate what the content already determines; the ANN
-   *  index keeps unit directions), it is READ here in O(1) amortized — the
-   *  store-side half of angle+magnitude semantics.  Mechanisms use it to
-   *  convert a scale-free cosine into the absolute quantities the linear
-   *  geometry carries: shared bytes ≈ cos·√(lenA·lenB), fraction of A
-   *  explained ≈ cos·√(lenB/lenA).  `cap`, when given, SATURATES the walk:
-   *  the return value is exact below the cap and merely ≥ cap otherwise —
-   *  for decisions that stop caring past a bound (a fraction that caps at 1,
-   *  a weight that is sub-noise beyond a ratio), so one huge conversation
-   *  root never costs a full subtree walk.  Only complete walks are
-   *  memoized. */
+  /** The CONTENT LENGTH of a node in bytes: its extent, read in O(1) amortized,
+   *  never a magnitude (what the bytes say that is new is kernel.ts's).  `cap`,
+   *  when given, SATURATES the walk: the return value is exact below the cap and
+   *  merely ≥ cap otherwise — for decisions that stop caring past a bound, so
+   *  one huge conversation root never costs a full subtree walk.  Only complete
+   *  walks are memoized. */
   contentLen(id: NodeId, cap?: number): number;
   findLeaf(bytes: Uint8Array): NodeId | null;
   findBranch(kids: NodeId[]): NodeId | null;
@@ -1811,7 +1802,7 @@ export abstract class AbstractStore implements Store {
     let blen = 0;
     if (kids) { for (const k of kids) blen += this.contentLen(k); }
     if (leaf === null && this.nearDedup) {
-      const near = this.nearDedupTarget(kids!, gist, blen);
+      const near = this.nearDedupTarget(kids!, blen);
       if (near !== null) return near;
     }
 
@@ -1888,26 +1879,23 @@ export abstract class AbstractStore implements Store {
    *  times slower; scanning only the unflushed write buffer made the flush
    *  schedule decide identity.)
    *
-   *  DECIDED BY BYTES, THEN BY THE BAR.  A proposal must be a form a deposit
-   *  learnt WHOLE, identical but for one span of at most W bytes, and its gist
-   *  must clear the length-aware identity bar: bytes one window apart can
-   *  mean different things (`X date of birth` / `X date of death` merged
-   *  without it, and ten answers were lost).  The bar reads the two GISTS,
-   *  exactly ({@link gistOf}: a function of the content alone), never the
-   *  content index: reading the index meant flushing the write buffer into it
-   *  first, one vector-index transaction per proposal — on templated facts
-   *  (2Wiki: 18% of deposits) ~40 KB written and ~250 KB read per deposit,
-   *  where a batch writes nothing — and scoring by an estimator whose value
-   *  hung on the index's history. */
+   *  DECIDED BY BYTES.  A proposal must be a form a deposit learnt WHOLE,
+   *  identical but for one span within the {@link identityBudget} of its
+   *  length: a fixed window merges short forms that mean different things
+   *  (`X date of birth` / `X date of death`, and ten answers were lost).  No
+   *  vector is read: the bytes say all of it, whatever the index holds. */
   private nearDedupTarget(
     kids: NodeId[],
-    gist: Vec,
     blen: number,
   ): NodeId | null {
-    const W = this._maxGroup;
+    const W = identityBudget(this.D, this._maxGroup, blen);
+    if (W < 1) return null;
     const existing = kids.filter((k) => k >= 0 && this.get(k) !== null);
     if (existing.length === 0) return null;
-    const fan = Math.max(boundFor(this.edgeSourceCount()), chainReach(W));
+    const fan = Math.max(
+      boundFor(this.edgeSourceCount()),
+      chainReach(this._maxGroup),
+    );
     const found = new Set<NodeId>();
     for (const end of new Set([existing[0], existing[existing.length - 1]])) {
       if (this._dbParentsExceed(end, fan)) {
@@ -1924,17 +1912,8 @@ export abstract class AbstractStore implements Store {
       this.differsByOneWindow(kids, id, W)
     );
     if (near.length === 0) return null;
-    if (this.meter) this.meter.nearDedupNear += near.length;
-    const bar = identityBar(this.D, W, blen);
-    const v = normalize(copy(gist));
-    for (const id of near) {
-      const target = this.gistOf(id);
-      if (target !== null && dot(v, target) >= bar) {
-        if (this.meter) this.meter.nearDedupMerges++;
-        return id;
-      }
-    }
-    return null;
+    if (this.meter) this.meter.nearDedupMerges++;
+    return near[0];
   }
 
   /** A node's unit gist: its pending capture, else re-derived from its stored

@@ -147,6 +147,27 @@ test("a substitute the query NAMES may still be voiced", async () => {
   );
 });
 
+test("a stored question quoted by its opening is not the substitute", async () => {
+  // What the asker quotes is the opening of ANOTHER question about the same
+  // thing: its answer goes on about nothing quoted, and is not what is asked.
+  const mind = new Mind({ seed: 7 });
+  await mind.ingest([
+    ["Quem escreveu Zolipa?", "Marce Doy"],
+    ["Quem escreveu Trevafo?", "Luki Pasto"],
+    ["Quem escreveu Hanigo?", "Bexo Rul"],
+    ["Xefoの人口は？", "Cetelfozo Hasiyire"],
+    ["Nukeの人口は？", "Toce Kemo"],
+    ["Drazowaの人口は？", "Strike Zogonke"],
+    ["Wo liegt Vubano?", "Sige Lamu"],
+    ["Wo liegt Pelustri?", "Kadi Tomu"],
+  ]);
+  for (const asked of ["Quem escreveu Xefo?", "Wo liegt Drazowa?"]) {
+    assert.equal(await mind.respondText(asked), "", asked);
+  }
+  assert.equal(await mind.respondText("Xefoの人口は？"), "Cetelfozo Hasiyire");
+  await mind.store.close();
+});
+
 test("an analogy still transfers from a structure the query never names", async () => {
   // THE CAPABILITY THE GATE MUST NOT COST. "steel is frigid" names neither the
   // water context nor its property; transferring from it is exactly what CAST

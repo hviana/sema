@@ -212,9 +212,9 @@ export class Alu {
   }
 
   /** The operation CONCEPT anchors: the (canonical name, form bytes) pairs a
-   *  span's MEANING is resonated against, so an operation the bytes do not
+   *  span's MEANING is read against, so an operation the bytes do not
    *  literally spell (an integral, a derivative, a limit, …, in any modality)
-   *  is recognised by gist nearness to one of these forms.  This is what makes
+   *  is recognised as a writing of one of these forms.  This is what makes
    *  operation recognition generic and modality-agnostic rather than a fixed
    *  symbol table — and the ALU, not the host, decides which of its surface
    *  forms are anchors, using its own machinery:
@@ -222,18 +222,17 @@ export class Alu {
    *   • a form the SCANNER already reads in full (a pure operator symbol like
    *     "<=", a numeral like "0") is excluded — the literal path owns it, and
    *     its meaning-space image would only add noise;
-   *   • a form must be COMPOUND (≥ 2 runes): a single atom's gist is a
-   *     coordinate of the alphabet, not a distributional meaning, so there is
-   *     nothing for resonance to read.
+   *   • a form must be COMPOUND (≥ 2 runes): a single atom is a coordinate of
+   *     the alphabet and names nothing.
    *
-   *  Cached once; the stable array identity lets the host memoise whatever
-   *  representation (gists, indices) it derives from it. */
+   *  Cached once; the stable array identity lets the host memoise whatever it
+   *  derives from it. */
   conceptAnchors(): ReadonlyArray<ConceptAnchor> {
     if (this._anchors) return this._anchors;
     const enc = new TextEncoder();
     const out: ConceptAnchor[] = [];
     for (const { form, name } of this.registry.formEntries()) {
-      if ([...form].length < 2) continue; // a lone atom carries no gist
+      if ([...form].length < 2) continue; // a lone atom names nothing
       const bytes = enc.encode(form);
       // Fully claimed by the literal scanner → the literal path owns it.
       const { operands, operators } = this.scan(bytes);

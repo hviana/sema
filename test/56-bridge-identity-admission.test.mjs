@@ -13,13 +13,10 @@
 //
 // THE GAP THIS CLOSES (measured on the 17.9M-node trained store).  The query
 // `Who wrote Romeo and Juliet?` against the trained `Who wrote "Romeo and
-// Juliet"?` — two inserted quote characters — returned honest silence.  The
-// gist is a STRUCTURAL signature, so a mid-string insertion shifts every fold
-// boundary after it: the pair scored cos 0.377, BELOW unrelated neighbours
-// like "Who wrote the opera Carmen??" (0.603).  Recall's identity tier gates
-// on identityBar (0.969 at that length) and its reach tiers on 0.875, so no
-// gist-based tier could ever see it.  Only byte-exact alignment can — and the
-// bridge, which does exactly that, refused it for producing NO substitution.
+// Juliet"?` — two inserted quote characters — returned honest silence.  An
+// insertion moves everything after it, so no reading of the two in place sees
+// them as one.  Only byte-exact alignment does — and the bridge, which does
+// exactly that, refused it for producing NO substitution.
 //
 // WHAT MUST NOT REGRESS (the documented prefix trap, bridge.ts): when the
 // query is a strict byte-PREFIX of several candidates that continue

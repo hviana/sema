@@ -1,13 +1,5 @@
-import {
-  normalize,
-  Permutation,
-  permute,
-  randomUnit,
-  rng,
-  Vec,
-} from "./vec.js";
+import { Permutation, permute, randomUnit, rng, Vec } from "./vec.js";
 import { LifeMemo } from "./memo.js";
-import { bindContent } from "./position.js";
 
 /** The one structure. A node's vector is the gist of its whole subtree; it also
  *  carries the structure the DAG store interns — its leaf bytes, or its kids. */
@@ -93,39 +85,4 @@ export function companySignature(space: Space, id: number): Vec {
   if (cache.size * space.D * 4 >= SIG_CACHE_BYTES) cache.clear();
   cache.set(id, v);
   return v;
-}
-
-/** THE FOLD'S ONE BINDING, unnormalized.  Vectors that cover BYTES are bound by
- *  what those bytes are and where they stand (position.ts, `bindContent`), so
- *  the gist is a function of the bytes and not of how they were grouped.  A
- *  segment's gist is this over its bytes (geometry.ts `flatFold`), a group's
- *  over its items (`joinFlat`), a stored node's over its kids (`storedGist`), a
- *  window's ({@link fold}, normalized).
- *
- *  Abstract vectors, which cover no bytes, have no position but their seat:
- *  `gist[d] += v[seat[d]]`, two-ended (the first half low seats, the second
- *  half high ones), so interior items keep their seats when a leading or
- *  trailing item is perturbed. */
-export function bindRow(space: Space, row: ArrayLike<Vec>): Vec {
-  const content = bindContent(space.D, row);
-  if (content !== null) return content;
-  const n = row.length;
-  const gist = new Float32Array(space.D);
-  for (let k = 0; k < n; k++) {
-    const v = row[k];
-    const seat = space.seats[twoEndedSeat(space.seats.length, n, k)].fwd;
-    for (let d = 0; d < space.D; d++) gist[d] += v[seat[d]];
-  }
-  return gist;
-}
-
-/** fold — combine ordered children into one gist: {@link bindRow}, then the
- *  root's one normalize. */
-export function fold(space: Space, kids: Vec[]): Vec {
-  if (kids.length > space.seats.length) {
-    throw new Error(
-      `fold: ${kids.length} children but the keyring has only ${space.seats.length} seats`,
-    );
-  }
-  return normalize(bindRow(space, kids));
 }

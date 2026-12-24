@@ -4,12 +4,7 @@
 // index and grounds the learned form it holds: the question itself first, then
 // the forms the response proposes, each under the one law (held.ts).
 
-import {
-  identityBar,
-  phraseCap,
-  significanceBar,
-  twoQuanta,
-} from "../../geometry.js";
+import { phraseCap, significanceBar, twoQuanta } from "../../geometry.js";
 import type { MindContext } from "../types.js";
 import { read, resolve } from "../primitives.js";
 import { oneSpanApart } from "../../bytes.js";
@@ -222,13 +217,12 @@ export async function recallByResonance(
       moves,
     };
   };
-  const queryGist = pre.guide;
 
   // 0. Exact self-match — content-addressed, deterministic.
   const qId = pre.queryResolved;
   if (qId !== null) {
     const rev = ctx.store.prevFirst(qId, hubBound(ctx));
-    const g = reverseContext(ctx, qId, queryGist, rev);
+    const g = reverseContext(ctx, qId, pre.content, rev);
     if (g !== null) {
       return ground(
         g,
@@ -264,9 +258,8 @@ export async function recallByResonance(
     `resonate the whole-query gist → ${whole.length} nearest learnt form(s)`,
   );
 
-  // 1. Self-match.  The identity bar (`identityBar`, scale-aware: at most one
-  // river window of foreign bytes) PROPOSES the hits that may be the question
-  // itself; their bytes decide — never the bar alone (invariant 3).
+  // 1. Self-match.  The index proposes the hits that may be the question itself;
+  // their bytes decide (invariant 3).
   // A hit RESTATES the query when its bytes are the query's own — exactly,
   // or under the response's equivalence (a case/width twin).  Restating
   // hits may only conclude through disciplined reverse recall: voicing
@@ -279,12 +272,10 @@ export async function recallByResonance(
   // tier's own subspan tests further down — so the law is asked with `whole`.
   const restates = (b: Uint8Array): boolean =>
     lawRestates(query, b, 0, { equate: ctx.canon, whole: true });
-  const idBar = identityBar(ctx.store.D, ctx.space.maxGroup, query.length);
   // THE SAME TIER, PROPOSED AND DECIDED BY STRUCTURE FIRST (invariant 3: the
-  // exact reading before the estimate).  The gist is no witness here: one
-  // byte off the end of a stream regroups its last chunk, and the whole
-  // gist moves by more than the bar allows (measured 0.84–0.97 on three
-  // exchanges of ~100 bytes asked without their last mark).
+  // exact reading before the estimate).  No likeness is a witness here: how
+  // far one byte moves it depends on what the byte stands in, not on whether
+  // the exchange is the same.
   //
   // ONE exchange named answers; several are an ambiguity the exact reading
   // found, and the estimate below may not override it (tempting-but-wrong 12).
@@ -292,7 +283,7 @@ export async function recallByResonance(
     id !== qId && !restates(read(ctx, id))
   );
   for (const id of spelled.length === 1 ? spelled : []) {
-    const g = await project(ctx, id, queryGist);
+    const g = await project(ctx, id, pre.content);
     if (g !== null) {
       return ground(
         g,
@@ -321,7 +312,7 @@ export async function recallByResonance(
         h.id !== qId && !restates(own) &&
         writesTheQuestion(ctx, own, whole.map((x) => x.id))
       ) {
-        const g = await project(ctx, h.id, queryGist);
+        const g = await project(ctx, h.id, pre.content);
         if (g !== null) {
           return ground(
             g,
@@ -331,9 +322,9 @@ export async function recallByResonance(
           );
         }
       }
-      if (h.score >= idBar && (h.id === qId || restates(own))) {
+      if (h.id === qId || restates(own)) {
         const rev = ctx.store.prevFirst(h.id, hubBound(ctx));
-        const g = reverseContext(ctx, h.id, queryGist, rev);
+        const g = reverseContext(ctx, h.id, pre.content, rev);
         if (g !== null) {
           return ground(
             g,
@@ -368,7 +359,17 @@ export async function recallByResonance(
       top.id,
     ])
   ) {
-    const g = await project(ctx, id, queryGist);
+    const g = await project(ctx, id, pre.content);
+    // A form the whole question writes in full asks nothing of another's.
+    const elided = pre.within?.elided(id, query) ?? null;
+    if (g !== null && elided !== null) {
+      return ground(
+        g,
+        "the question writes this form in full, part of it outside this stretch",
+        elided.map((span): [number, number] => [...span]),
+        CONCEPT,
+      );
+    }
     // An equivalence the corpus shows is read before anything is weighed: the
     // question is asked as the form would say it, each such part a paid act.
     const as = licensedReading(ctx, read(ctx, id, most));

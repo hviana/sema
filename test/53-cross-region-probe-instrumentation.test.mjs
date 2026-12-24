@@ -93,7 +93,7 @@ const NO_BRIDGE_CORPUS = [
 // 1. ordinary-region contrastive rival.
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("1. an approximate region with a genuine rival reports contrastiveRival, and the margin matches score - rival.score", async () => {
+test("1. an approximate region with a genuine rival reports contrastiveRival, and the margin is what one holds of the region less what the other does", async () => {
   const m = mk(1);
   await m.ingest(ATTR_CORPUS);
   const { steps } = await trace(m, "blue then circle then square");
@@ -108,11 +108,12 @@ test("1. an approximate region with a genuine rival reports contrastiveRival, an
     assert.equal(typeof r.contrastiveRival.node, "number");
     assert.equal(typeof r.contrastiveRival.rank, "number");
     assert.equal(typeof r.contrastiveRival.score, "number");
+    assert.ok(r.contrastiveRival.held <= 1 && r.selected.held <= 1);
     assert.ok(
       Math.abs(
-        r.contrastiveMargin - (r.selected.score - r.contrastiveRival.score),
+        r.contrastiveMargin - (r.selected.held - r.contrastiveRival.held),
       ) < 1e-9,
-      "contrastiveMargin must equal selected.score - contrastiveRival.score",
+      "contrastiveMargin must equal selected.held - contrastiveRival.held",
     );
   }
 });
@@ -132,10 +133,10 @@ test("1b. a known region never carries a contrastiveRival (the contrast only app
     }
   }
   // And when a voted approximate region has NO rival at all, contrastiveMargin
-  // stays exactly selected.score, with no contrastiveRival field.
+  // stays exactly selected.held, with no contrastiveRival field.
   for (const r of regions) {
     if (r.outcome === "voted" && !r.known && r.contrastiveRival === undefined) {
-      assert.equal(r.contrastiveMargin, r.selected.score);
+      assert.equal(r.contrastiveMargin, r.selected.held);
     }
   }
 });
@@ -237,7 +238,7 @@ test("4b. a synonym junction the corpus refutes casts no vote", async () => {
 //    examined sequence, margin, noise floor, outcome.
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("6. structural-resonance: eligible probes report variants, merged proposals and an examined sequence with effectiveScore = annScore * semanticConfidence", async () => {
+test("6. structural-resonance: eligible probes report variants, merged proposals and an examined sequence with effectiveScore = held * semanticConfidence", async () => {
   const m = mk(1);
   await m.ingest(NO_BRIDGE_CORPUS);
   const { steps } = await trace(m, "red then square");
@@ -265,7 +266,7 @@ test("6. structural-resonance: eligible probes report variants, merged proposals
     assert.ok(Array.isArray(res.examined));
     for (const c of res.examined) {
       assert.ok(
-        Math.abs(c.effectiveScore - c.annScore * c.semanticConfidence) < 1e-9,
+        Math.abs(c.effectiveScore - c.held * c.semanticConfidence) < 1e-9,
       );
       assert.ok(
         [

@@ -61,6 +61,7 @@ import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { Meter } from "../dist/src/meter.js";
+import { contentOf } from "../dist/src/kernel.js";
 
 const ALL = 0x7fffffff;
 
@@ -446,7 +447,7 @@ test("the bridge memo keys the question's guide it picks by", async () => {
   const pick = async (guide, memo) => {
     m.beginResponse(undefined, null);
     if (memo) m.climbMemo = memo;
-    m._edgeGuide = gistOf(m, enc(guide));
+    m._edgeGuide = contentOf(enc(guide));
     const b = await bridge(m, enc("red"), enc("circle"));
     m.endResponse(0);
     return b === null ? null : new TextDecoder().decode(b);

@@ -29,16 +29,16 @@ import type {
 import {
   AGREEMENT,
   atomIsHub,
-  composeStructuralGist,
   consensusFloor,
   dominates,
   estimatorNoise,
-  type StructuralPart,
+  phraseCap,
 } from "../geometry.js";
 import { foldTree, gistOf, perceive, read, resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
 import { flatId, windowAt } from "./canonical.js";
 import {
+  contentAt,
   corpusN,
   edgeAncestors,
   heldWithin,
@@ -59,7 +59,8 @@ import {
   walkCache,
 } from "./junction.js";
 import type { Vec } from "../vec.js";
-import { indexOf, latin1, sharedEnds } from "../bytes.js";
+import { type Content, contentOf, shareOf, shares } from "../kernel.js";
+import { concatBytes, indexOf, latin1, sharedEnds } from "../bytes.js";
 import {
   restates,
   spansWithin,
@@ -116,6 +117,8 @@ export interface ConsensusContrastiveRivalTrace {
   node: number;
   rank: number;
   score: number;
+  /** How much of the region it holds: what the margin subtracts. */
+  held: number;
 }
 
 export interface ConsensusRegionTrace {
@@ -137,6 +140,8 @@ export interface ConsensusRegionTrace {
     node: number;
     rank?: number;
     score: number;
+    /** How much of the region it holds: what the margin starts from. */
+    held: number;
   };
 
   reachNode?: number;
@@ -271,6 +276,7 @@ export interface StructuralResonanceCandidateTrace {
   leftSiblingId?: number;
   rightSiblingId?: number;
   annScore: number;
+  held: number;
   semanticConfidence: number;
   effectiveScore: number;
   outcome:
@@ -900,8 +906,8 @@ export async function voteRegions(
     let { v, start, end } = regions[ri];
     const { chunk } = regions[ri];
     // BELOW ONE RIVER WINDOW, BYTE IDENTITY IS NOT EVIDENCE.  The same
-    // principle identityBar states and recognition's own `emit` already
-    // enforces on sites ("below one river window, byte overlap is chance"),
+    // principle recognition's own `emit` enforces on sites ("below one river
+    // window, byte overlap is chance"),
     // applied to what the climb calls EXACT.  It was unnecessary while the
     // fold grouped at fixed arity — every chunk was then exactly W bytes —
     // but content-defined cuts run from W-1 up to the keyring's seat count,
@@ -947,8 +953,8 @@ export async function voteRegions(
     //
     // Only the fully-addressed case is promoted here: every window resolving
     // is exact evidence about the content by the same content-addressing the
-    // whole-region test uses, just read at the window scale identityBar
-    // already calls the floor below which overlap is chance. The partial band
+    // whole-region test uses, just read at the window scale, the
+    // floor below which overlap is chance. The partial band
     // (43%) is deliberately NOT promoted — it is genuinely mixed evidence and
     // the margin is the right price for it.  Paid only when the cheap whole-
     // region test already failed, and bounded by the region's own length.
@@ -1048,10 +1054,14 @@ export async function voteRegions(
         : (regions[ri].id ?? null));
     let canonicalUsable = canonicalId !== null &&
       (ownDecides || heldWithin(ctx, canonicalId));
-    let hits: readonly Hit[] | null = null;
-    const ensureHits = async (): Promise<readonly Hit[]> => {
+    let hits: readonly Said[] | null = null;
+    const ensureHits = async (): Promise<readonly Said[]> => {
       if (hits === null) {
-        hits = await ctx.store.resonate(v, k);
+        hits = said(
+          ctx,
+          contentOf(query.subarray(start, end)),
+          await ctx.store.resonate(v, k),
+        );
         annQueried = true;
       }
       return hits;
@@ -1083,34 +1093,31 @@ export async function voteRegions(
     // test/17's vote-distribution and root-count assertions (428/1 → 424/5).
     //
     // Selection is by the SAME quantity the region's vote is weighted by —
-    // score² · idf — never by score alone: the scaffolding window `is i`
+    // what the span and the hit explain of one another, times idf — never by
+    // score alone: the scaffolding window `is i`
     // resonates at 0.832, far above `stee`, and is worth nothing because its
     // reach is the whole corpus.  Nothing new is being measured here; the
     // choice the code did not previously make is made with the criterion it
     // already uses.  The region's SPAN narrows with its gist, so breadth,
     // clusters and cross-region pairing all see where the evidence really sits.
     if (!canonicalUsable && chunk && !known && end - start > W) {
-      const weigh = (h: Hit): { w: number; id: number } | null => {
+      const weigh = (h: Said): { w: number; id: number } | null => {
         const r = edgeAncestors(ctx, h.id, N, reachMemo);
         if (r.saturated || r.roots.length === 0) return null;
         const idf = idfOf(r, N);
         if (idf <= 0) return null;
-        return { w: h.score * h.score * idf, id: h.id };
+        return { w: h.mutual * idf, id: h.id };
       };
       // The whole-segment candidate reuses the ranking the region needs
       // anyway, so only the two edge probes are new work.
-      const scoreOf = async (
-        gist: Vec,
-      ): Promise<{ w: number; id: number } | null> => {
-        const h = await ctx.store.resonate(gist, 1);
-        return h.length === 0 ? null : weigh(h[0]);
-      };
       const h0 = await ensureHits();
       let best = h0.length > 0 ? weigh(h0[0]) : null;
       let bestSpan: [number, number, Vec] | null = null;
       for (const s0 of [start, end - W]) {
-        const sub = gistOf(ctx, query.subarray(s0, s0 + W));
-        const cand = await scoreOf(sub);
+        const bytes = query.subarray(s0, s0 + W);
+        const sub = gistOf(ctx, bytes);
+        const h = said(ctx, contentOf(bytes), await ctx.store.resonate(sub, 1));
+        const cand = h.length === 0 ? null : weigh(h[0]);
         if (cand !== null && (best === null || cand.w > best.w)) {
           best = cand;
           bestSpan = [s0, s0 + W, sub];
@@ -1130,14 +1137,12 @@ export async function voteRegions(
       }
     }
 
-    let voterId: number;
-    let score: number;
-    let scoreId: number; // the node the score was measured against
+    let voter: Said;
     let selectedSource: "canonical" | "ann";
     if (canonicalUsable) {
-      voterId = canonicalId!;
-      score = 1;
-      scoreId = canonicalId!;
+      [voter] = said(ctx, contentOf(query.subarray(start, end)), [
+        { id: canonicalId!, score: 1 },
+      ]);
       selectedSource = "canonical";
     } else {
       const h = await ensureHits();
@@ -1145,68 +1150,47 @@ export async function voteRegions(
         recordRegion("no-ann-hit");
         continue;
       }
-      voterId = h[0].id;
-      score = h[0].score;
-      scoreId = h[0].id;
+      voter = h[0];
       selectedSource = "ann";
-      examinedIds?.add(voterId);
+      examinedIds?.add(voter.id);
     }
 
-    let reach = edgeAncestors(ctx, voterId, N, reachMemo);
-    // THE RANKING IS AN ESTIMATE, NOT EVIDENCE.  A region's vote must not die
-    // with its TOP hit: the hits below it are already fetched, and a top
-    // anchor that climbs to no context (an orphan) is an accident of the
-    // approximate order, not a sign the region relates to nothing — so the
-    // nearest hit that climbs votes instead.  And a SATURATED top hit (a hub,
-    // whose reach concludes nothing) may claim the region's abstention only
-    // when it is DISTINGUISHABLY nearest: within the estimator's noise of it
-    // (√2× the per-score error, ≈ 1/√D, `estimatorNoise`) two hits are the
-    // same rank, and the nearest tied hit that climbs somewhere unsaturated
-    // votes.  A known region's anchor is exact, not an estimate: only the
-    // orphan reading applies to it.
+    let reach = edgeAncestors(ctx, voter.id, N, reachMemo);
+    // A REGION'S VOTE DOES NOT DIE WITH ITS TOP HIT.  An anchor that climbs to no
+    // context (an orphan) is no sign the region relates to nothing: the next
+    // hit that climbs votes instead.  A SATURATED top hit (a hub, whose reach
+    // concludes nothing) claims the region's abstention only when no hit that
+    // climbs somewhere explains as much of the region as it does.
     if (reach.roots.length === 0 && !reach.saturated) {
       for (const h of await ensureHits()) {
-        if (h.id === voterId) continue;
+        if (h.id === voter.id) continue;
         const r2 = edgeAncestors(ctx, h.id, N, reachMemo);
         examinedIds?.add(h.id);
         if (r2.saturated || r2.roots.length > 0) {
           ctx.trace?.step(
             "anchorFallback",
-            [rNode(ctx, voterId, "orphan-anchor", score)],
+            [rNode(ctx, voter.id, "orphan-anchor", voter.score)],
             [rNode(ctx, h.id, "anchor", h.score)],
             "the top-ranked anchor climbs to no context — a lower-ranked hit votes instead",
           );
-          [reach, voterId, score, scoreId, selectedSource] = [
-            r2,
-            h.id,
-            h.score,
-            h.id,
-            "ann",
-          ];
+          [reach, voter, selectedSource] = [r2, h, "ann"];
           break;
         }
       }
     } else if (!canonicalUsable && reach.saturated) {
-      const band = estimatorNoise(ctx.store.D);
       for (const h of await ensureHits()) {
-        if (h.id === voterId) continue;
-        if (h.score < score - band) break; // hits are nearest-first
+        if (h.id === voter.id) continue;
+        if (h.mutual < voter.mutual) break;
         const r2 = edgeAncestors(ctx, h.id, N, reachMemo);
         examinedIds?.add(h.id);
         if (!r2.saturated && r2.roots.length > 0) {
           ctx.trace?.step(
             "anchorFallback",
-            [rNode(ctx, voterId, "saturated-anchor", score)],
+            [rNode(ctx, voter.id, "saturated-anchor", voter.score)],
             [rNode(ctx, h.id, "anchor", h.score)],
-            "the top-ranked anchor is a saturated hub tied within estimator noise — the tied hit votes instead",
+            "the top-ranked anchor is a saturated hub and another explains the region as well — that one votes instead",
           );
-          [reach, voterId, score, scoreId, selectedSource] = [
-            r2,
-            h.id,
-            h.score,
-            h.id,
-            "ann",
-          ];
+          [reach, voter, selectedSource] = [r2, h, "ann"];
           break;
         }
       }
@@ -1216,22 +1200,23 @@ export async function voteRegions(
       : (() => {
         const rank: number | undefined = selectedSource === "ann"
           ? (hits as readonly Hit[] | null)?.findIndex((h: Hit) =>
-            h.id === voterId
+            h.id === voter.id
           )
           : undefined;
         return {
           source: selectedSource,
-          node: voterId,
-          score,
+          node: voter.id,
+          score: voter.score,
+          held: voter.held,
           ...(rank !== undefined ? { rank } : {}),
         };
       })();
     if (reach.roots.length === 0) {
-      recordRegion("no-structural-reach", { selected, reachNode: voterId });
+      recordRegion("no-structural-reach", { selected, reachNode: voter.id });
       continue;
     }
     if (reach.saturated) {
-      recordRegion("saturated-abstention", { selected, reachNode: voterId });
+      recordRegion("saturated-abstention", { selected, reachNode: voter.id });
       continue;
     }
 
@@ -1243,36 +1228,26 @@ export async function voteRegions(
     if (wf <= 0) {
       recordRegion("nonpositive-df-weight", {
         selected,
-        reachNode: voterId,
+        reachNode: voter.id,
         idf,
         dfWeight: wf,
       });
       continue;
     }
 
-    // CONTRASTIVE-MARGIN GATE — the compensation the linear (byte-proportional)
-    // fold demands, applied to APPROXIMATE evidence only.  Under the linear
-    // fold a resonance score reads "fraction of aligned shared bytes", so a
-    // NOVEL span sharing a frame with several stored exemplars scores high
-    // against each of them without being evidence of ANY of them: the shared
-    // scaffolding, not the span's own content, carries the similarity.  Such a
-    // frame region resonates ~equally to every framed exemplar, so its top hit
-    // barely beats the best DIFFERENT-conclusion rival (a different climb
-    // root-set) — its discriminative margin, score MINUS that rival, collapses
-    // toward zero.  A region votes only when that margin clears the estimator's
-    // own noise floor (1/√D — see {@link estimatorNoise}); below it the margin
-    // is quantisation noise, not evidence.  A KNOWN region (content-addressed,
-    // exact) skips the contrast: it IS learnt content, not an approximation.
+    // CONTRASTIVE-MARGIN GATE, on APPROXIMATE evidence only.  A novel span
+    // sharing a frame with several stored forms is held by each of them and is
+    // evidence of none: the frame, not the span's own content, is what they
+    // share, and each holds the same share of it.  So the region votes only when
+    // its top proposal holds more of it than the best rival that concludes
+    // otherwise (a different climb root-set), by more than one coordinate of
+    // the fold resolves (1/√D, {@link estimatorNoise}).  A KNOWN region
+    // (content-addressed) IS learnt content and skips the contrast.
     //
     // The margin GATES; it does NOT scale the weight.  A surviving region votes
-    // at its genuine strength (score²·wf) — the SAME scale {@link
-    // consensusFloor} is derived for.  Using the margin as a MULTIPLIER
-    // (score·margin) conflated "discriminative" with "strong": a genuinely
-    // discriminative span whose frame-rival happened to score close got a tiny
-    // vote, systematically compressing correct scaffolding-dominated groundings
-    // (reordered / paraphrased queries) below the floor so they grounded
-    // nothing.  Gating at the noise floor keeps frame-echo suppression (a frame
-    // region's margin ≈ 0 is gated out) without penalising honest evidence.
+    // at its own strength, the scale {@link consensusFloor} is derived for:
+    // `discriminative` is not `strong`, and multiplying by the margin pressed
+    // reordered and paraphrased questions below the floor.
     let contrastiveMargin: number | undefined;
     let contrastiveRival: ConsensusContrastiveRivalTrace | undefined;
     if (!known) {
@@ -1280,8 +1255,8 @@ export async function voteRegions(
       // proposal as the candidate; the bar is the estimator's noise scaled by
       // what the region does NOT address (`cov`).
       const props = [
-        { id: voterId, score },
-        ...(await ensureHits()).filter((h) => h.id !== voterId),
+        voter,
+        ...(await ensureHits()).filter((h) => h.id !== voter.id),
       ];
       const appliedFloor = estimatorNoise(ctx.store.D) * (1 - cov);
       const el = electByMargin(ctx, N, reachMemo, props, appliedFloor, {
@@ -1292,19 +1267,16 @@ export async function voteRegions(
       });
       contrastiveMargin = el.margin;
       if (td && el.rival !== null) {
-        const h = props[el.rival];
-        contrastiveRival = {
-          node: h.id,
-          rank: (hits as readonly Hit[] | null)?.findIndex((x: Hit) =>
-            x.id === h.id
-          ) ?? -1,
-          score: h.score,
-        };
+        const { id, score, held } = props[el.rival];
+        const rank = (hits as readonly Hit[] | null)?.findIndex((x: Hit) =>
+          x.id === id
+        ) ?? -1;
+        contrastiveRival = { node: id, rank, score, held };
       }
       if (!el.elected) {
         recordRegion("contrastive-margin-rejection", {
           selected,
-          reachNode: voterId,
+          reachNode: voter.id,
           idf,
           dfWeight: wf,
           contrastiveMargin: el.margin,
@@ -1315,9 +1287,8 @@ export async function voteRegions(
       }
     }
 
-    const mutual = mutualWeight(ctx, scoreId, end - start, score);
-    const w = (mutual * wf) / reach.roots.length;
-    const wFocus = (mutual * idf) / reach.roots.length;
+    const w = (voter.mutual * wf) / reach.roots.length;
+    const wFocus = (voter.mutual * idf) / reach.roots.length;
     regionVotes.push({
       start,
       end,
@@ -1328,11 +1299,11 @@ export async function voteRegions(
       ...(regions[ri].corroborating ? { corroborating: true } : {}),
     });
     if (ctx.trace) {
-      regionVoter[ri] = { id: voterId, score, w: wf };
+      regionVoter[ri] = { id: voter.id, score: voter.score, w: wf };
     }
     recordRegion("voted", {
       selected,
-      reachNode: voterId,
+      reachNode: voter.id,
       idf,
       dfWeight: wf,
       ...(contrastiveMargin !== undefined
@@ -1347,7 +1318,7 @@ export async function voteRegions(
           ...(contrastiveRival ? { contrastiveRival } : {}),
         }
         : {}),
-      mutualWeight: mutual,
+      mutualWeight: voter.mutual,
       voteWeightPerRoot: w,
       focusWeightPerRoot: wFocus,
     });
@@ -1999,30 +1970,29 @@ export function commitVotes(
   return { roots, ranked };
 }
 
-/** MUTUAL-EXPLANATION WEIGHT (angle + magnitude) of a span of `len` bytes
- *  read as node `id` with cosine (or confidence) `c` — one formula for a
- *  region's vote and every junction tier.  Under the linear fold
- *  cos = shared/(‖r‖·‖h‖) with ‖·‖² = content bytes, so score² is implicitly
- *  (shared/len_r)·(shared/len_h): the fraction of the SPAN the node explains
- *  times the fraction of the NODE the span pins down.  Made explicit, each
- *  factor comes from the two magnitudes (the span's own length; the node's,
- *  read from the store — contentLen, √bytes being the fold's gist norm) and
- *  is CAPPED at 1: an estimated cosine can imply more shared content than the
- *  smaller side even holds.  Uncapped this is exactly c², the scale
- *  {@link consensusFloor} is derived for.  The magnitude read is capped at
- *  len·D: past it c/ratio ≤ c/√D, below the estimator's noise, so the weight
- *  is ~0 regardless and no huge node is walked. */
-function mutualWeight(
-  ctx: MindContext,
-  id: number,
-  len: number,
-  c: number,
-): number {
-  const lenR = Math.max(1, len);
-  const ratio = Math.sqrt(
-    Math.max(1, ctx.store.contentLen(id, lenR * ctx.store.D)) / lenR,
-  );
-  return Math.min(1, c * ratio) * Math.min(1, c / ratio);
+/** A node a vector proposed for a span, read on the bytes. */
+interface Said extends Hit {
+  /** How much of the span the node holds: what elects it over a rival. */
+  held: number;
+  /** What the two explain of one another: what its vote weighs. */
+  mutual: number;
+}
+
+/** THE INDEX PROPOSES, THE BYTES DECIDE (`shares`, kernel.ts): the proposals for
+ *  a span, the one that explains most of it, and it of the one, first.  Past √D
+ *  times the span a node's share is under the estimator's own noise and it is
+ *  not read: its score, the estimate of the same quantity, stands
+ *  (bounded-reads.md).  A CONFIDENCE is not a score: a tier that holds one
+ *  multiplies by it. */
+function said(ctx: MindContext, span: Content, hits: readonly Hit[]): Said[] {
+  const cap = Math.ceil(span.n * Math.sqrt(ctx.store.D));
+  return hits.map((h) => {
+    const node = contentAt(ctx, h.id, cap);
+    const [held, back] = node === null
+      ? [h.score, h.score]
+      : shares(span, node);
+    return { ...h, held, mutual: held * back };
+  }).sort((a, b) => b.mutual - a.mutual);
 }
 
 /** THE CONTRASTIVE ELECTION — the one admission of every APPROXIMATE
@@ -2030,15 +2000,15 @@ function mutualWeight(
  *  structural-resonance tier's merged proposals.  Proposals arrive best first.
  *  The candidate is the first whose reach CONCLUDES (roots, not saturated,
  *  idf > 0, not `excluded`) — or, with `firstOnly`, the first proposal itself,
- *  a region's own reading.  Its margin is its score less that of the first
- *  later proposal concluding DIFFERENTLY (its own score when none does); it is
+ *  a region's own reading.  Its margin is what it holds of the span less what the first
+ *  later proposal concluding DIFFERENTLY holds (all of it when none does); it is
  *  elected when the margin clears `floor`.  `examined` sees every reach read,
  *  for the trace. */
 function electByMargin(
   ctx: MindContext,
   N: number,
   reachMemo: Map<number, AncestorReach> | undefined,
-  proposals: ReadonlyArray<{ id: number; score: number }>,
+  proposals: ReadonlyArray<{ id: number; held: number }>,
   floor: number,
   opts: {
     excluded?: (roots: readonly number[]) => boolean;
@@ -2078,7 +2048,7 @@ function electByMargin(
   }
   const margin = reach === null
     ? -Infinity
-    : proposals[at].score - (rival === null ? 0 : proposals[rival].score);
+    : proposals[at].held - (rival === null ? 0 : proposals[rival].held);
   return { at, reach, idf, margin, rival, elected: margin > floor };
 }
 
@@ -2251,13 +2221,11 @@ export function naturalBreak(votes: number[]): number {
 // ── Structural-resonance — the FINAL approximate tier ──────────────────────
 //
 // Reached only when every DAG junction tier (exact, single-synonym) found no
-// container.  Composes a hypothetical structural gist from
-// ALREADY-EXISTING structural vectors — the two endpoint regions' own gists
-// (or, per variant, a halo sibling's stored gist occupying the same slot)
-// plus the REAL middle-query structure between them — and asks the ANN index
-// what already-learnt whole resembles that composition.  It never perceives
-// concatenated endpoint bytes and never fabricates a rewritten query string;
-// see {@link composeStructuralGist}.
+// container.  Spells a hypothetical whole — the two endpoint regions' bytes (or,
+// per variant, those of a halo sibling the corpus licenses there) with the
+// question's own bytes between them — and asks the index what learnt whole is
+// near it; the bytes of what it finds weigh and elect it (`said`).  All of the
+// whole is at hand, so its gist is the fold of its bytes, joints included.
 
 export type CrossRegionTier =
   | "exact"
@@ -2266,8 +2234,9 @@ export type CrossRegionTier =
   | "structural-resonance";
 
 export interface StructuralVariant {
-  left: StructuralPart;
-  right: StructuralPart;
+  /** The bytes standing on either side: the region's own, or a sibling's. */
+  left: Uint8Array;
+  right: Uint8Array;
   kind:
     | "exact-exact"
     | "left-synonym"
@@ -2281,8 +2250,13 @@ export interface StructuralVariant {
 export interface StructuralResonanceProposal {
   id: number;
   annScore: number;
+  /** How much of the whole the variant spells the candidate holds. */
+  held: number;
   semanticConfidence: number;
+  /** `held`, and what the two explain of one another, each times the
+   *  variant's confidence. */
   effectiveScore: number;
+  mutual: number;
   variant: StructuralVariant["kind"];
   leftSiblingId?: number;
   rightSiblingId?: number;
@@ -2295,88 +2269,21 @@ const VARIANT_KIND_ORDER: Record<StructuralVariant["kind"], number> = {
   "double-synonym": 2,
 };
 
-/** A sibling gist cached in the shared, climb-wide memo alongside the
- *  COMPLETE stored byte length it was reconstructed from — the length is
- *  required to tell whether a cache hit is still valid under a probe whose
- *  `maxSiblingBytes` bound is smaller than the one that first cached it. */
-interface CachedSiblingGist {
-  gist: Vec;
-  length: number;
-}
-
-/** A halo sibling's structural gist, bounded to `maxBytes` of stored content
- *  and reused across the whole climb.  `positiveMemo` (shared across every
- *  probe in the climb, passed in by the caller) remembers only successfully
- *  reconstructed complete gists together with their complete byte length —
- *  a sibling rejected here for being too large for THIS pair's phrase-scale
- *  bound may still be admissible for a larger-spanning pair later, so a
- *  rejection is never memoized globally, and a sibling cached by a LARGER
- *  probe is only reused here when its length still fits THIS probe's
- *  (possibly smaller) bound — eligibility must never depend on which probe
- *  happened to cache the sibling first.  `localMemo` is scoped to one
- *  `buildStructuralVariants` call, where every variant shares the same
- *  bound, so a `null` there is safe to reuse. */
-function loadBoundedSiblingGist(
-  ctx: MindContext,
-  id: number,
-  maxBytes: number,
-  positiveMemo: Map<number, CachedSiblingGist>,
-  localMemo: Map<number, Vec | null>,
-): Vec | null {
-  if (localMemo.has(id)) {
-    return localMemo.get(id) ?? null;
-  }
-
-  const cached = positiveMemo.get(id);
-  if (cached !== undefined) {
-    const result = cached.length <= maxBytes ? cached.gist : null;
-    localMemo.set(id, result);
-    return result;
-  }
-
-  const length = ctx.store.contentLen(id, maxBytes + 1);
-  if (length <= 0 || length > maxBytes) {
-    localMemo.set(id, null);
-    return null;
-  }
-
-  const bytes = read(ctx, id, maxBytes + 1);
-  if (bytes.length === 0 || bytes.length > maxBytes) {
-    localMemo.set(id, null);
-    return null;
-  }
-
-  const gist = gistOf(ctx, bytes);
-  positiveMemo.set(id, { gist, length });
-  localMemo.set(id, gist);
-  return gist;
-}
-
 /** Build, bound and order every mandatory structural variant: the
  *  exact/exact composition is always kept; up to `ctx.cfg.haloQueryK`
  *  synonym variants (single- and double-synonym combined, one shared
  *  budget) are appended, ordered by confidence, then kind, then sibling id.
- *  Only licensed replacements are variants ({@link licensedVariants}); a
- *  sibling's gist is perceived
- *  only for specs actually retained, and at most once per sibling id per
- *  climb via `siblingGistMemo`. */
+ *  Only licensed replacements are variants ({@link licensedVariants}), and only
+ *  a sibling of the phrase scale is read. */
 export function buildStructuralVariants(
   ctx: MindContext,
   ra: Region,
   rb: Region,
   sides: JunctionSynonymSides,
-  siblingGistMemo: Map<number, CachedSiblingGist>,
   query: Uint8Array,
-): {
-  variants: StructuralVariant[];
-  exactLeft: StructuralPart;
-  exactRight: StructuralPart;
-} {
-  const leftLen = ra.end - ra.start;
-  const rightLen = rb.end - rb.start;
-
-  const exactLeft: StructuralPart = { v: ra.v, len: leftLen };
-  const exactRight: StructuralPart = { v: rb.v, len: rightLen };
+): StructuralVariant[] {
+  const exactLeft = query.subarray(ra.start, ra.end);
+  const exactRight = query.subarray(rb.start, rb.end);
 
   const variants: StructuralVariant[] = [
     {
@@ -2392,51 +2299,36 @@ export function buildStructuralVariants(
   // not materialized as a structural-resonance endpoint, keeping sibling
   // reconstruction phrase-scale even for a large deposit or conversation
   // root that merely appeared in a halo result.
-  const maxSiblingBytes = (leftLen + rightLen) * ctx.space.maxGroup;
+  const maxSiblingBytes = phraseCap(
+    exactLeft.length + exactRight.length,
+    ctx.space.maxGroup,
+  );
 
   // Only LICENSED replacements compose a variant (junction.ts,
   // `licensedVariants`): a sibling the corpus refutes is no spelling of the side.
   const specs = licensedVariants(
     ctx,
     sides,
-    query.subarray(ra.start, ra.end),
-    query.subarray(rb.start, rb.end),
+    exactLeft,
+    exactRight,
     true,
     maxSiblingBytes,
   );
-  const localGistMemo = new Map<number, Vec | null>();
+  /** The side as `id` writes it, the region's own where no sibling stands, null
+   *  where the sibling is empty or past the phrase scale. */
+  const side = (id: number | undefined, own: Uint8Array): Uint8Array | null => {
+    if (id === undefined) return own;
+    const b = read(ctx, id, maxSiblingBytes + 1);
+    return b.length === 0 || b.length > maxSiblingBytes ? null : b;
+  };
   let retainedSynonyms = 0;
 
   for (const spec of specs) {
     if (retainedSynonyms >= ctx.cfg.haloQueryK) break;
 
-    let left = exactLeft;
-    let right = exactRight;
-
-    if (spec.leftId !== undefined) {
-      const gist = loadBoundedSiblingGist(
-        ctx,
-        spec.leftId,
-        maxSiblingBytes,
-        siblingGistMemo,
-        localGistMemo,
-      );
-      if (gist === null) continue;
-      left = { v: gist, len: leftLen };
-    }
-
-    if (spec.rightId !== undefined) {
-      const gist = loadBoundedSiblingGist(
-        ctx,
-        spec.rightId,
-        maxSiblingBytes,
-        siblingGistMemo,
-        localGistMemo,
-      );
-      if (gist === null) continue;
-      right = { v: gist, len: rightLen };
-    }
-
+    const left = side(spec.leftId, exactLeft);
+    const right = side(spec.rightId, exactRight);
+    if (left === null || right === null) continue;
     variants.push({
       left,
       right,
@@ -2448,19 +2340,17 @@ export function buildStructuralVariants(
     retainedSynonyms++;
   }
 
-  return { variants, exactLeft, exactRight };
+  return variants;
 }
 
 /** Deterministic best-of tie-break for two proposals ranked for the SAME
- *  candidate id — effectiveScore, then annScore, then semanticConfidence,
+ *  candidate id — what they explain, then annScore, then semanticConfidence,
  *  then variant kind, then sibling ids. */
 function betterProposal(
   a: StructuralResonanceProposal,
   b: StructuralResonanceProposal,
 ): boolean {
-  if (a.effectiveScore !== b.effectiveScore) {
-    return a.effectiveScore > b.effectiveScore;
-  }
+  if (a.mutual !== b.mutual) return a.mutual > b.mutual;
   if (a.annScore !== b.annScore) return a.annScore > b.annScore;
   if (a.semanticConfidence !== b.semanticConfidence) {
     return a.semanticConfidence > b.semanticConfidence;
@@ -2502,7 +2392,6 @@ export async function structuralResonance(
   ra: Region,
   rb: Region,
   sides: JunctionSynonymSides,
-  siblingGistMemo: Map<number, CachedSiblingGist>,
   k: number,
   N: number,
   reachMemo: Map<number, AncestorReach>,
@@ -2512,36 +2401,30 @@ export async function structuralResonance(
    *  premise: recover a JOINT context neither side votes for alone).  A
    *  candidate whose reach is exactly one side's own conclusion is not new
    *  evidence of a joint whole; it is that side's resonance rediscovering
-   *  itself through a synthetic gist still dominated by its own direction. */
+   *  itself through a whole still mostly its own bytes. */
   ownRootsA: readonly number[] | undefined,
   ownRootsB: readonly number[] | undefined,
   trace?: StructuralResonanceTrace,
 ): Promise<
-  | { proposal: StructuralResonanceProposal; reach: AncestorReach; idf: number }
+  | {
+    proposal: StructuralResonanceProposal;
+    reach: AncestorReach;
+    idf: number;
+  }
   | null
 > {
-  const { variants } = buildStructuralVariants(
-    ctx,
-    ra,
-    rb,
-    sides,
-    siblingGistMemo,
-    query,
-  );
+  const variants = buildStructuralVariants(ctx, ra, rb, sides, query);
   if (trace) trace.variantBudget = ctx.cfg.haloQueryK;
 
   const middleBytes = query.subarray(ra.end, rb.start);
-  const middlePart: StructuralPart | null = middleBytes.length === 0
-    ? null
-    : { v: perceive(ctx, middleBytes).v, len: middleBytes.length };
-
   const proposals = new Map<number, StructuralResonanceProposal>();
   for (const variant of variants) {
-    const parts: StructuralPart[] = [variant.left];
-    if (middlePart) parts.push(middlePart);
-    parts.push(variant.right);
-    const synthetic = composeStructuralGist(ctx.space, parts);
-    const hits = await ctx.store.resonate(synthetic, k);
+    const spelled = concatBytes([variant.left, middleBytes, variant.right]);
+    const hits = said(
+      ctx,
+      contentOf(spelled),
+      await ctx.store.resonate(gistOf(ctx, spelled), k),
+    );
     if (trace) {
       trace.variants.push({
         kind: variant.kind,
@@ -2555,8 +2438,10 @@ export async function structuralResonance(
       const candidate: StructuralResonanceProposal = {
         id: hit.id,
         annScore: hit.score,
+        held: hit.held,
         semanticConfidence: variant.semanticConfidence,
-        effectiveScore: hit.score * variant.semanticConfidence,
+        effectiveScore: hit.held * variant.semanticConfidence,
+        mutual: hit.mutual * variant.semanticConfidence,
         variant: variant.kind,
         leftSiblingId: variant.leftSiblingId,
         rightSiblingId: variant.rightSiblingId,
@@ -2577,7 +2462,7 @@ export async function structuralResonance(
   }
 
   const sorted = [...proposals.values()].sort((a, b) =>
-    b.effectiveScore - a.effectiveScore || a.id - b.id
+    b.mutual - a.mutual || a.id - b.id
   );
 
   // One shared shape for every `examined` entry: only `outcome`
@@ -2594,6 +2479,7 @@ export async function structuralResonance(
       leftSiblingId: p.leftSiblingId,
       rightSiblingId: p.rightSiblingId,
       annScore: p.annScore,
+      held: p.held,
       semanticConfidence: p.semanticConfidence,
       effectiveScore: p.effectiveScore,
       outcome,
@@ -2601,11 +2487,11 @@ export async function structuralResonance(
   };
 
   // ── ADMISSION BY MARGIN, not by votes (see voteRegions' note) ─────────
-  // What this site measures: how far the best ANN proposal's effective score
-  // (score × semanticConfidence) stands above the runner-up's, against
+  // What this site measures: how much more of the whole its variant spells the
+  // best proposal holds (times its confidence) than the runner-up, against
   // `estimatorNoise(D)`.  What it does NOT measure: how many regions voted,
   // or whether the query's regions agree — that is voteRegions' question, and
-  // here a synthetic gist has already replaced them.  The two bars are both
+  // here an imagined whole has already replaced them.  The two bars are both
   // derived (thresholds.md), and neither is a tuning of the other.
   // The one contrastive election (`electByMargin`).  The self-evidence
   // backstop (see the param doc above) excludes a candidate that is exactly
@@ -2615,7 +2501,7 @@ export async function structuralResonance(
     ctx,
     N,
     reachMemo,
-    sorted.map((p) => ({ id: p.id, score: p.effectiveScore })),
+    sorted.map((p) => ({ id: p.id, held: p.effectiveScore })),
     estimatorNoise(ctx.store.D),
     {
       excluded: (roots) =>
@@ -2653,9 +2539,13 @@ export async function structuralResonance(
       ? "accepted"
       : "margin-rejected";
   }
-  return !won.elected || won.reach === null
-    ? null
-    : { proposal: sorted[won.at], reach: won.reach, idf: won.idf };
+  if (!won.elected || won.reach === null) return null;
+  const proposal = sorted[won.at];
+  return {
+    proposal,
+    reach: won.reach,
+    idf: won.idf,
+  };
 }
 
 async function crossRegionVotes(
@@ -2707,10 +2597,6 @@ async function crossRegionVotes(
   // discipline the between-region gate below already states: an approximate
   // region climbing "somewhere" is ordinary noise, not evidence.
   //
-  // Shared across every cross-region probe in this climb: a sibling
-  // successfully reconstructed while probing one pair must not be read and
-  // perceived again while probing another pair in the same climb.
-  const siblingGistMemo = new Map<number, CachedSiblingGist>();
   // ── ADMISSION BY STRUCTURE, not by a bar (see voteRegions' note) ──────
   // What this site decides: WHICH regions may pair at all — a region that
   // already voted (individually discriminative), or a KNOWN non-voting one as
@@ -2949,13 +2835,13 @@ async function crossRegionVotes(
         }
         | null = null;
       if (containers.length === 0) {
-        // Structural-resonance composes each side's OWN gist directly (no
+        // Structural-resonance spells a whole nothing stored holds (no
         // byte-containment truth backs it, unlike the DAG tiers) — so, unlike
         // the DAG ladder (which tolerates one approximate side because byte
         // containment cannot lie), the ANN tier requires BOTH sides to be
         // KNOWN (content-addressed, exact identities): an approximate chunk
         // fragment's own resonance is noise at any tier, and composing noise
-        // into a synthetic gist only manufactures a plausible-looking but
+        // into an imagined whole only manufactures a plausible-looking but
         // spurious ANN neighbour, not evidence of a genuine joint whole.
         // PHRASE-SCALE CONTRACT — the same one the DAG tiers hold their glue
         // to (see maxInterior above): a junction, exact or approximate, is a
@@ -2968,7 +2854,7 @@ async function crossRegionVotes(
         // voted — `strong`, not merely a content-addressed `known` chunk):
         // a shared, non-discriminative scaffolding run (a repeated system
         // preamble) can be `known` without ever being distinctive evidence
-        // of anything, and composing its own gist into a synthetic query
+        // of anything, and spelling an imagined whole with it
         // manufactures a plausible-looking but spurious ANN neighbour.  The
         // DAG tiers can tolerate one merely-`known` side because byte
         // containment cannot lie; structural-resonance has no such
@@ -3026,7 +2912,6 @@ async function crossRegionVotes(
             ra,
             rb,
             sides,
-            siblingGistMemo,
             k,
             N,
             reachMemo,
@@ -3050,6 +2935,7 @@ async function crossRegionVotes(
       let reach: AncestorReach;
       let idf: number;
       let confidence: number;
+      let mutual: number;
 
       if (structuralPick !== null) {
         // A resonance proposal is NOT a Junction — there is no container to
@@ -3063,6 +2949,7 @@ async function crossRegionVotes(
         reach = structuralPick.reach;
         idf = structuralPick.idf;
         confidence = structuralPick.proposal.effectiveScore;
+        mutual = structuralPick.proposal.mutual;
       } else {
         // Aggregate structural-tier trace — one per DAG tier that
         // returned at least one container (exact or single-synonym); only aggregate counts and the final outcome are
@@ -3175,12 +3062,24 @@ async function crossRegionVotes(
         // single-synonym = the sibling's score, carried on the
         // SynonymJunction the ladder selected.
         confidence = "confidence" in best ? best.confidence : 1;
+        // The container spells every part, so what is left to weigh is how much
+        // of the container the parts are.
+        const whole = cachedRead(ctx, cache, best.id, cap);
+        const parts = [
+          ...("sides" in best ? best.sides : [left, right]),
+          ...bestExtras.map((ei) =>
+            query.subarray(regions[ei].start, regions[ei].end)
+          ),
+        ];
+        mutual = confidence * shareOf(
+          contentOf(whole),
+          parts.map((p): [number, number] => {
+            const at = indexOf(whole, p, 0);
+            return [at, at + p.length];
+          }),
+        );
       }
 
-      // The same mutual weight as a region's, `confidence` collapsed to
-      // certainty (1) for exact evidence; for structural-resonance it is
-      // already annScore·semanticConfidence — never multiplied a second time.
-      const mutual = mutualWeight(ctx, best.id, bestCov, confidence);
       const w = (mutual * idf) / reach.roots.length;
       let spanStart = ra.start;
       let spanEnd = rb.end;
@@ -3320,16 +3219,15 @@ async function crossRegionVotes(
             : ` (interior "${dec(best.interior)}")`) +
           ", by content-addressed ascent"
         : tier === "structural-resonance"
-        ? `structurally-composed ANN proposal, node ${best.id} — the query ` +
-          `structurally composed the endpoint regions, the real middle-` +
-          `query structure, and the selected halo-sibling endpoint ` +
-          `direction(s) (variant ${structuralPick!.proposal.variant}, ` +
-          `annScore ${structuralPick!.proposal.annScore.toFixed(3)} × ` +
+        ? `imagined whole, node ${best.id} — the endpoint regions, or the ` +
+          `siblings the corpus licenses there, spelled with the question's ` +
+          `bytes between them (variant ${structuralPick!.proposal.variant}, ` +
+          `held ${structuralPick!.proposal.held.toFixed(3)} × ` +
           `semanticConfidence ${
             structuralPick!.proposal.semanticConfidence.toFixed(3)
           } = effectiveScore ${
             structuralPick!.proposal.effectiveScore.toFixed(3)
-          }); it did not concatenate endpoint bytes or rewrite the query`
+          })`
         : `${tier} junction node ${best.id}` +
           (best.interior.length === 0
             ? " (adjacent)"

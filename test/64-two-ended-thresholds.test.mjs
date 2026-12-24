@@ -5,13 +5,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   estimatorNoise,
-  identityBar,
-  mergeThreshold,
+  identityBudget,
   reachByScale,
   reachThreshold,
   significanceBar,
 } from "../dist/src/geometry.js";
-import { fold } from "../dist/src/sema.js";
+import { bindSeat, twoEndedSeat } from "../dist/src/sema.js";
 import { contentOf, likeness } from "../dist/src/kernel.js";
 import { SCALES } from "../dist/src/position.js";
 import { cosine, makeKeyring, randomUnit, rng } from "../dist/src/vec.js";
@@ -24,6 +23,14 @@ const space = {
   rand: rng(2),
   maxGroup: W,
 };
+
+/** The abstract binding: each child in its two-ended seat, superposed. */
+const bound = (children) =>
+  children
+    .map((v, i) =>
+      bindSeat(space, v, twoEndedSeat(space.seats.length, children.length, i))
+    )
+    .reduce((sum, v) => sum.map((x, d) => x + v[d]));
 
 const mean = (xs) => xs.reduce((sum, x) => sum + x, 0) / xs.length;
 
@@ -38,8 +45,8 @@ test("the two-ended coordinate frame preserves the one-child overlap law", () =>
     changed[trial % W] = randomUnit(D, rand);
     const other = Array.from({ length: W }, () => randomUnit(D, rand));
 
-    replacements.push(cosine(fold(space, original), fold(space, changed)));
-    unrelated.push(cosine(fold(space, original), fold(space, other)));
+    replacements.push(cosine(bound(original), bound(changed)));
+    unrelated.push(cosine(bound(original), bound(other)));
   }
 
   const oneChildOverlap = 1 - 1 / W;
@@ -49,7 +56,7 @@ test("the two-ended coordinate frame preserves the one-child overlap law", () =>
   );
   assert.ok(
     Math.abs(mean(unrelated)) < estimatorNoise(D),
-    "unrelated folds must remain centred on zero",
+    "unrelated bindings must remain centred on zero",
   );
   assert.ok(
     unrelated.every((score) => Math.abs(score) < significanceBar(D)),
@@ -58,7 +65,6 @@ test("the two-ended coordinate frame preserves the one-child overlap law", () =>
 });
 
 test("identity, reach, and significance remain derived laws", () => {
-  assert.equal(mergeThreshold(D), 1 - 1 / Math.sqrt(D));
   // A gram of m symbols survives when all of them do, so the bar is the mean
   // of (1 - 1/2W)^m over the scales the fold reads.
   assert.deepEqual(
@@ -70,20 +76,11 @@ test("identity, reach, and significance remain derived laws", () => {
     reachByScale(W).reduce((a, b) => a + b, 0) / SCALES.length,
   );
   assert.equal(significanceBar(D), 3 / Math.sqrt(D));
-  // One changed run of 64/sqrt(D) = 2 bytes breaks the 2 + m - 1 grams of m it
-  // touches.
-  assert.ok(
-    Math.abs(
-      identityBar(D, W, 64) -
-        SCALES.reduce((sum, m) => sum + 1 - (m + 1) / 64, 0) / SCALES.length,
-    ) < 1e-12,
-  );
-
-  const rand = rng(1234);
-  const children = Array.from({ length: W }, () => randomUnit(D, rand));
-  assert.ok(
-    cosine(fold(space, children), fold(space, children)) >= mergeThreshold(D),
-    "an identical structural form must still clear the identity floor",
+  // Identity tolerates one run of at most a window and 1/sqrt(D) of the span:
+  // none below sqrt(D) bytes, and never more than the window however long.
+  assert.deepEqual(
+    [8, 31, 32, 64, 127, 128, 4096].map((len) => identityBudget(D, W, len)),
+    [0, 0, 1, 2, 3, 4, 4],
   );
 });
 

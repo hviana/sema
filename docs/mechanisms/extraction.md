@@ -22,10 +22,10 @@ answer embeds in its context in order:
 
 For each piece, the bytes just before it (and just after it, or before the next
 piece), bounded at `W`, are located in the question (`locate`). The located
-frames fix the read's start and end. A relaxed tier of `locate` (halo role, gist
-segment) finds a span playing the frame's part, so the border is that span's
-end, never the frame's length (`test/68` 4). Multi-piece skills concatenate
-their reads in order. Results shorter than one quantum are skipped.
+frames fix the read's start and end. The relaxed tier of `locate` (halo role)
+finds a span playing the frame's part, so the border is that span's end, never
+the frame's length (`test/68` 4). Multi-piece skills concatenate their reads in
+order. Results shorter than one quantum are skipped.
 
 ## Gate and accounting — both borders, or nothing
 

@@ -237,7 +237,7 @@ function buildFromExemplar(
   // THE EXEMPLAR IS LAID ON THE QUESTION WHOLE, and its answer's borders fall
   // where the alignment puts them: a frame is a place in a structure, not the
   // first copy of a few bytes.  A border no run holds is looked for by its role
-  // or its gist ({@link locate}), unless the question writes its bytes out of
+  // ({@link locate}), unless the question writes its bytes out of
   // the exemplar's order.
   const W = ctx.space.maxGroup;
   const runs = orderedRuns(ctx, query, contextBytes);

@@ -5,13 +5,19 @@
 //   (The graded locate() matcher formerly here lives in match.ts.)
 import { rItem } from "./trace.js";
 
-import { cosine, Vec } from "../vec.js";
+import { mutual } from "../kernel.js";
 import { LifeMemo } from "../memo.js";
-import { mergeThreshold } from "../geometry.js";
-import { concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
+import { identityBudget } from "../geometry.js";
+import {
+  concat2,
+  concatBytes,
+  indexOf,
+  latin1,
+  oneSpanApart,
+} from "../bytes.js";
 import type { MindContext } from "./types.js";
 import { gistOf, read, resolve } from "./primitives.js";
-import { argmaxCosine, candidateGist, hubBound } from "./traverse.js";
+import { contentAt, hubBound } from "./traverse.js";
 import {
   cachedRead,
   type Junction,
@@ -45,8 +51,8 @@ import { thingsIn } from "./recognition.js";
 //      links absent or saturated, the ANN may still surface a container.
 //
 // Selection among several junctions: the response guide (ctx._edgeGuide — the
-// same disambiguator every projection uses) picks by gist resonance through
-// the session gist cache; ties prefer the SHORTEST interior (a junction
+// same disambiguator every projection uses) picks the container the question
+// and it say most of one another (kernel.ts, `mutual`); ties prefer the SHORTEST interior (a junction
 // should not insert unnecessary glue), then the lowest node id
 // (deterministic, a property of the corpus, not the seed).  An EMPTY interior
 // found by evidence is a confirmed adjacency — returned as such, never
@@ -62,8 +68,11 @@ function pickJunction(
   if (cands.length === 1) return cands[0];
   const guide = ctx._edgeGuide;
   const scored = cands.map((c) => {
-    const g = guide !== null ? candidateGist(ctx, c.id) : null;
-    return { ...c, score: g !== null && guide !== null ? cosine(guide, g) : 0 };
+    const content = guide === null ? null : contentAt(ctx, c.id);
+    return {
+      ...c,
+      score: content === null ? 0 : mutual(guide!, content),
+    };
   });
   scored.sort((a, b) =>
     b.score - a.score ||
@@ -355,27 +364,15 @@ export async function pivotInto(
   return null;
 }
 
-/** Which of the given labelled forms a span MEANS — generic resonance over
- *  perceived gists.  Each anchor form's gist is memoised; the span's gist
- *  is matched against them.  Returns null when nothing resonates closely
- *  enough — the caller declines rather than guessing. */
-const anchorGists = new LifeMemo<Array<{ name: string; v: Vec }>>();
-export async function meaningOf(
+/** Which of the given labelled forms a span IS: the first it spells exactly, or
+ *  to one run within the identity budget.  null when it is none of them — the
+ *  caller declines rather than guessing. */
+export function meaningOf(
   ctx: MindContext,
   bytes: Uint8Array,
   anchors: ReadonlyArray<{ name: string; form: Uint8Array }>,
-): Promise<string | null> {
-  if (bytes.length === 0 || anchors.length === 0) return null;
-  const gists = anchorGists.of(
-    anchors,
-    () => anchors.map((a) => ({ name: a.name, v: gistOf(ctx, a.form) })),
-  );
-  const qv = gistOf(ctx, bytes);
-  const found = argmaxCosine(
-    qv,
-    gists,
-    (g) => g.v,
-    mergeThreshold(ctx.store.D),
-  );
-  return found?.item.name ?? null;
+): string | null {
+  const budget = identityBudget(ctx.store.D, ctx.space.maxGroup, bytes.length);
+  return anchors.find((a) => oneSpanApart(bytes, a.form, budget) !== null)
+    ?.name ?? null;
 }

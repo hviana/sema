@@ -90,9 +90,9 @@ built by refinement (16 coarse directions, then 64, then 256), so neighbouring
 values resemble each other. A node's gist binds each child to its position, by a
 fixed permutation per seat, counted from both ends so that growth at one edge
 keeps the other edge's coordinates, and then adds them up. The fold is linear,
-so the cosine of two gists reads how many bytes they share in place. The gist
-exists at birth: it is computed from the bytes alone. It puts `colour` near
-`colours`.
+so the cosine of two gists estimates how much of what each says, repeats
+discounted, the two say in place. The gist exists at birth: it is computed from
+the bytes alone. It puts `colour` near `colours`.
 
 **The halo: nearness of use.** Each time a fact is deposited, two pours happen:
 
@@ -138,18 +138,20 @@ between spans stands on the record too, licensed by a stored minimal pair or
 convergence (`exact-vs-approximate.md`).
 
 **How the three readings are ordered.** Where Sema looks for a span, it tries
-exact bytes first, then the halo's role, then the gist (`match.ts`). A form
-counts as knowledge only if it _leads somewhere_: it has a continuation, or it
-has a halo. Something that never led anywhere is not used.
+exact bytes first, then the halo's role (`match.ts`); where it looks for a
+stored form, the gist proposes and the bytes decide. A form counts as knowledge
+only if it _leads somewhere_: it has a continuation, or it has a halo. Something
+that never led anywhere is not used.
 
 **What the vectors add to reasoning.** They add three things:
 
 - **Paraphrase:** a question one byte off its stored twin is found by its gist.
 - **Substitution:** a form with no continuation of its own may borrow a halo
   sibling's, at the price of a concept hop.
-- **Imagination, bounded:** binding stored parts gives the gist of a whole never
-  seen, which can be searched for. That search is the most approximate tier of
-  all, and is gated hardest, because nothing about it is contained in bytes.
+- **Imagination, bounded:** spelling stored parts together gives the gist of a
+  whole never seen, which can be searched for. That search is the most
+  approximate tier of all, and is gated hardest, because nothing about it is
+  contained in bytes.
 
 ## 3. A question arrives
 
@@ -168,8 +170,9 @@ attention's job, the consensus climb (`attention.ts`).
 1. **Regions.** Every node of the question's tree is a region, and so, as
    corroborating evidence, is every stored window its cut split.
 2. **Lookup.** A region that is a stored form looks itself up exactly. Any other
-   region searches by gist, and pays a margin: it must beat the best rival
-   conclusion by the noise floor, scaled by how much of it is not stored.
+   region searches by gist, is weighed on the bytes of what it finds, and pays a
+   margin: what it finds must hold more of it than the best rival conclusion
+   does, by the noise floor, scaled by how much of it is not stored.
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
    stored contexts it reaches. The climb stops at a named saturation when a node
    reaches more than `√N` contexts, because past that point reading further

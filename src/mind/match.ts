@@ -9,9 +9,9 @@
 //   ─────────────────── ────────────────────────────── ───────────── ────────────────
 //   cover follow-edge   exact (content-addressed)      forward       —
 //   concept hop         halo sibling                   forward       conceptThreshold
-//   recall tier 0–1     identity / whole-query gist    fwd/reverse   identityBar
-//   skill extraction    locate() ladder (exact→halo→   read-out      per-step gates
-//                       gist) on the exemplar's frames
+//   recall tier 0–1     identity / the query's forms    fwd/reverse   bytes
+//   skill extraction    locate() ladder (exact→halo)   read-out      per-step gates
+//                       on the exemplar's frames
 //   CAST substitution   alignGraded() (graded ladder:  insert        frame shapes
 //                       literal W-grams → halo sites)
 //   CAST comparison     analogyStrength() (halo,       juxtapose     conceptThreshold
@@ -30,32 +30,27 @@
 // threshold — isSpanShaped — lives here beside the matchers it gates.
 
 import { cosine, Vec } from "../vec.js";
+import type { Content } from "../kernel.js";
 import { LifeMemo } from "../memo.js";
 import type { Hit } from "../store.js";
-import {
-  conceptThreshold,
-  dominates,
-  identityBar,
-  phraseCap,
-} from "../geometry.js";
+import { conceptThreshold, dominates, phraseCap } from "../geometry.js";
 import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
 import type { MindContext } from "./types.js";
 import { windowAt } from "./canonical.js";
-import { foldTree, gistOf, perceive, read, resolve } from "./primitives.js";
+import { foldTree, perceive, read, resolve } from "./primitives.js";
 import {
-  argmaxCosine,
+  argmaxBy,
   chainNext,
   chooseAmong,
   chooseNext,
   guidedFirst,
   hubBound,
   hubCap,
-  identicalParts,
   spanHalo,
   substitutes,
   substitutionGrade,
 } from "./traverse.js";
-import { recognise, segment } from "./recognition.js";
+import { recognise } from "./recognition.js";
 import type { Site } from "./graph-search.js";
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -65,8 +60,7 @@ import type { Site } from "./graph-search.js";
 /** Where {@link locate} found a needle: the span the HAYSTACK holds there,
  *  with its own start and end, and whether its bytes ARE the needle's.  A
  *  relaxed tier finds a span that plays the needle's part — a query form
- *  whose distributional role matches it, or a segment whose gist does — not
- *  the needle's bytes, so its length is the span's, never the needle's, and
+ *  whose distributional role matches it — not the needle's bytes, so its length is the span's, never the needle's, and
  *  `exact: false` says an equivalence, not identity, made it correspond. */
 export interface Located {
   start: number;
@@ -82,10 +76,6 @@ export interface Located {
  *  1. exact    — literal byte match (the fast path).
  *  2. halo     — the needle's distributional role matches a recognised query
  *                form (`sites`, in the haystack's own positions).
- *  3. gist     — the needle's perceived gist proposes a haystack segment
- *                (gate: identityBar — scale-aware), and the segment's bytes
- *                decide: the parts where it and the needle differ must be
- *                identical (`identicalParts`).
  *
  *  Returns the span found, in the haystack's positions, or null. */
 export function locate(
@@ -132,41 +122,6 @@ export function locate(
         }
       }
     }
-  }
-
-  // 3. Gist resonance: the frame's perceived gist against haystack segments.
-  const frameGist = gistOf(ctx, needle);
-  const segments = segment(ctx, haystack.subarray(fromPos));
-  // The gist tier claims the WHOLE needle corresponds to a segment — an
-  // identity claim over `needle.length` bytes, so its bar is the scale-aware
-  // {@link identityBar} (one river window of tolerated foreign bytes), not
-  // the fixed estimator floor.  For quantum-sized frames the two coincide;
-  // for long needles the fixed bar accepted segments that differed by whole
-  // windows.
-  const bestSeg = argmaxCosine(
-    frameGist,
-    segments,
-    (s) => s.v,
-    identityBar(ctx.store.D, ctx.space.maxGroup, needle.length),
-    true,
-  );
-  // The gist PROPOSES the segment; its bytes decide.  The segment is the
-  // frame written differently only where the two part (`sharedEnds`) and the
-  // parts are identical by the one identity reading (`identicalParts`: one
-  // window at most, like size, raw geometry at the concept bar) — the vector
-  // alone never fixes a border.
-  if (bestSeg !== null) {
-    const start = fromPos + bestSeg.item.start;
-    const end = fromPos + bestSeg.item.end;
-    const seg = haystack.subarray(start, end);
-    const [p, q] = sharedEnds(seg, needle);
-    if (
-      identicalParts(
-        ctx,
-        seg.subarray(p, seg.length - q),
-        needle.subarray(p, needle.length - q),
-      )
-    ) return { start, end, exact: false };
   }
 
   return null;
@@ -840,7 +795,7 @@ export function instancesOf(
  *     dominate the query, or the query is not a variant of the anchor at all
  *     and the anchor's occupant of anything is beside the point;
  *  2. both sides of the position must reach one river window — below it byte
- *     overlap is chance, not evidence (the floor identityBar draws);
+ *     overlap is chance, not evidence (evidence.ts);
  *  3. the projection must voice the anchor's filler and NOT the query's
  *     referent.  Voicing both is a projection that carried the asker's own
  *     occupant through, which is exactly what a licensed reference does and
@@ -862,7 +817,7 @@ export function instancesOf(
  *  about what was asked.  `Run gcc hello.c` against `How do I compile main.c?`
  *  shares nothing but `.c` — two bytes, below the window where overlap stops
  *  being chance — so it is not about what was asked at all.  No new constant:
- *  W is the same floor identityBar and the site test already draw. */
+ *  W is the same floor the site test draws. */
 export function voicesDisplacedFiller(
   ctx: MindContext,
   query: Uint8Array,
@@ -957,7 +912,10 @@ export function bestHaloMate<T>(
   items: Iterable<T>,
   haloOf: (item: T) => Vec | null | undefined,
 ): { item: T; score: number } | null {
-  return argmaxCosine(halo, items, haloOf, conceptThreshold(ctx.store.D));
+  return argmaxBy(items, (item) => {
+    const h = haloOf(item);
+    return h ? cosine(halo, h) : -Infinity;
+  }, conceptThreshold(ctx.store.D));
 }
 
 /** The HALO-SIBLING matcher: the nodes that keep the same distributional
@@ -1174,7 +1132,7 @@ export async function conceptHop(
 export async function follow(
   ctx: MindContext,
   id: number,
-  guide?: Vec | null,
+  guide?: Content | null,
   chain = false,
 ): Promise<Uint8Array | null> {
   const seen = new Set<number>([id]);
@@ -1203,12 +1161,12 @@ export async function follow(
 
 /** REVERSE projection: the context a learnt continuation follows, voiced as
  *  bytes.  A common continuation ("Yes.") follows MANY contexts; with a
- *  `guide` the context whose gist resonates with the query wins (seat
+ *  `guide` the context that most explains it, and it of the context, wins (seat
  *  symmetry) — without one, the most-corroborated context wins (poured halo
  *  MASS, the direct measure of how many episodes established it), falling
  *  back to first-learnt on equal mass.  Among many predecessors RECIPROCAL
  *  ones (mutual edges) are preferred when any exist (RC5).  Callers that
- *  HAVE a query gist must pass it, or they silently change disambiguation
+ *  HAVE the question must pass it, or they silently change disambiguation
  *  regime.
  *
  *  `rev`, when the caller has already materialised prevOf (one read per
@@ -1220,7 +1178,7 @@ export async function follow(
 export function reverseContext(
   ctx: MindContext,
   id: number,
-  guide?: Vec | null,
+  guide?: Content | null,
   rev?: readonly number[],
 ): Uint8Array | null {
   // CAPPED default read: only the first √N predecessors are ever candidates
@@ -1234,8 +1192,7 @@ export function reverseContext(
   // can carry (bidirectional training deposits both directions of a genuine
   // pair).  A bare predecessor is one episode's adjacency; guide-resonance
   // over bare predecessors favours whichever stored document merely
-  // CONTAINS the query's bytes (the linear fold's cosine is byte overlap —
-  // the observed "merci → unrelated French document" failure).  One capped
+  // CONTAINS the query's bytes.  One capped
   // forward read decides; when no reciprocal exists, behaviour is unchanged
   // — bare predecessors ARE the honest answer for a shared deposited
   // continuation (two questions → one answer; audited by 31-audit C1), and
@@ -1282,7 +1239,7 @@ function pickByMass(ctx: MindContext, ids: readonly number[]): number {
 export async function project(
   ctx: MindContext,
   id: number,
-  guide?: Vec | null,
+  guide?: Content | null,
 ): Promise<Uint8Array | null> {
   const fc = await follow(ctx, id, guide);
   if (fc) return fc;
@@ -1319,7 +1276,7 @@ export async function project(
 export async function skillExemplar(
   ctx: MindContext,
   anchor: number,
-  guide?: Vec | null,
+  guide?: Content | null,
 ): Promise<{ contextBytes: Uint8Array; answerBytes: Uint8Array } | null> {
   if (ctx.store.hasNext(anchor)) {
     const contextBytes = read(ctx, anchor);
@@ -1344,11 +1301,9 @@ export async function skillExemplar(
   }
   if (spanShaped.length === 0) return null;
   // Among span-shaped contexts, the longest wins (the smallest spanning frame
-  // heuristic's dual: more frame to locate in the query); the query gist,
+  // heuristic's dual: more frame to locate in the query); the question,
   // when given, breaks LENGTH TIES via chooseAmong — the same reverse-regime
-  // disambiguator every context pick uses, whose gist cache spares the
-  // re-fold this block once paid per tied candidate.  Same strict first-seen
-  // tie-break as the hand loop it replaces.
+  // disambiguator every context pick uses.
   const maxLen = Math.max(...spanShaped.map((s) => s.bytes.length));
   const longest = spanShaped.filter((s) => s.bytes.length === maxLen);
   let contextBytes = longest[0].bytes;

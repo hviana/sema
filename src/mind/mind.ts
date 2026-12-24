@@ -10,7 +10,8 @@
 // Implementation split across src/mind/*.ts — this file assembles the Mind class.
 
 import type { Held } from "./held.js";
-import { makeKeyring, rng, setVecConfig, Vec } from "../vec.js";
+import { type Content, contentSize } from "../kernel.js";
+import { cosine, makeKeyring, rng, setVecConfig, Vec } from "../vec.js";
 import { Sema, Space } from "../sema.js";
 import { sampleCorpus, searchCorpus } from "./corpus.js";
 import type { CorpusPair, CorpusResult } from "./corpus.js";
@@ -343,12 +344,12 @@ export class Mind implements MindContext {
   answeredSpans: ReadonlyArray<readonly [number, number]> = [];
   currentTurnStart = 0;
 
-  /** The perceived gist of the query currently being answered.  Set by `think`
+  /** The question being answered, as the kernel reads it.  Set by `think`
    *  before the graph search runs; `chooseNext` consults it as a gate (a null
    *  guide means no query is in flight, so structural walkers keep plain
    *  first-edge behaviour) and the reverse projection uses it for
    *  reverse-recall disambiguation via `chooseAmong`. */
-  _edgeGuide: Vec | null = null;
+  _edgeGuide: Content | null = null;
   /** See {@link MindContext._edgeAsked}. */
   _edgeAsked: MindContext["_edgeAsked"] = null;
   /** Per-response memo of {@link chooseNext} picks — ensures every mechanism
@@ -359,12 +360,12 @@ export class Mind implements MindContext {
   /** Previous deposit's seen node ids for incremental change detection. */
   _prevSeen: Set<number> | null = null;
 
-  /** Session cache of node-id → perceived gist for candidate scoring — see
-   *  {@link MindContext._gistCache}.  32 MB ≈ 8K gists at D=1024; hub
-   *  candidate sets (√N at most) fit comfortably and recur across queries. */
-  _gistCache: BoundedMap<number, Vec> = new BoundedMap<number, Vec>(
+  /** Session cache of node-id → content — see
+   *  {@link MindContext._contentCache}.  Hub candidate sets (√N at most) recur
+   *  across queries and fit comfortably. */
+  _contentCache: BoundedMap<number, Content> = new BoundedMap<number, Content>(
     32_000_000,
-    (v) => v.byteLength,
+    contentSize,
   );
   // Deposit-path fold-pyramid cache (see MindContext) — ENTRY-count
   // bounded: a pyramid costs ~KB per content byte (one D-float gist per
@@ -1197,21 +1198,33 @@ export class Mind implements MindContext {
     return (await this.respond(input)).v;
   }
 
-  /** Kinship note: the vector arm below is a miniature of recall's tier 3
-   *  (resonate → reach gate → read out the nearest form's bytes) — the
-   *  read-out direction of the same operation, without recall's grounding
-   *  ladder.  If either side's acceptance rule changes, revisit the other. */
+  /** THE BYTES A VECTOR SAYS, or none.  A vector is all there is to read here, so
+   *  the law by which a question holds a form (held.ts) is asked of cosines: the
+   *  index proposes, each proposal's own gist is read whole, and the nearest is
+   *  voiced where the vector stands apart from every other by what the reach
+   *  bar would leave of what tells the two:
+   *
+   *      cos(v,x) − cos(v,y) ≥ reach · (1 − cos(x,y))      with no other,  y = 0
+   *
+   *  Nearest is not near, and near two forms is neither. */
   async express(idOrV: number | Vec): Promise<Uint8Array> {
     if (typeof idOrV === "number") return this.store.bytes(idOrV);
-    const [hit] = await this.store.resonate(idOrV, 1);
-    // The same confidence floor recall uses: a vector whose nearest stored
-    // form sits below the reach threshold relates to NOTHING in the store —
-    // returning that form's bytes anyway would fabricate an answer from an
-    // unrelated neighbour.  Silence is the honest read-out.
-    if (hit && hit.score >= reachThreshold(this.space.maxGroup)) {
-      return this.store.bytes(hit.id);
-    }
-    return new Uint8Array(0);
+    const silence = new Uint8Array(0);
+    const said = (await this.store.resonate(idOrV, this.cfg.recallQueryK))
+      .map(({ id }) => {
+        const bytes = this.store.bytes(id);
+        const gist = gistOf(this, bytes);
+        return { id, bytes, gist, near: cosine(idOrV, gist) };
+      })
+      .sort((a, b) => b.near - a.near || a.id - b.id);
+    if (said.length === 0) return silence;
+    const [x, ...others] = said;
+    const reach = reachThreshold(this.space.maxGroup);
+    const apart = others.every((y) =>
+      bytesEqual(x.bytes, y.bytes) ||
+      x.near - y.near >= reach * (1 - cosine(x.gist, y.gist))
+    );
+    return x.near >= reach && apart ? x.bytes : silence;
   }
 
   // ── Learning ─────────────────────────────────────────────────────────────
@@ -1245,7 +1258,7 @@ export class Mind implements MindContext {
   private extensionHost(): ExtensionHost {
     const mind = this;
     return {
-      meaningOf: (bytes, anchors) => meaningOf(this, bytes, anchors),
+      meaningOf: async (bytes, anchors) => meaningOf(this, bytes, anchors),
       continuation: (bytes) => this.groundedContinuation(bytes),
       segment: (bytes) =>
         segment(this, bytes).map((s) => ({ i: s.start, j: s.end })),

@@ -8,7 +8,8 @@ what it is, so anything that explains more beats it.
 ## Supply and budget
 
 All readings share the response's single top-`k` resonance (`pre.resonance()`,
-`k = 2·recallQueryK`), guided by the query gist.
+`k = 2·recallQueryK`), guided by what each and the question explain of one
+another.
 
 ## The question itself, first
 
@@ -16,8 +17,8 @@ A question's sole edge-source constituent, its continuation followed, is the
 cover's site, not recall's (`cover.md`). At `STEP`, recall reads the question as
 a stored form:
 
-- **exact identity:** the question resolves, and reverse-recall takes its
-  best-resonating predecessor;
+- **exact identity:** the question resolves, and reverse-recall takes the
+  predecessor it and the question most explain of one another;
 - **self-match:** a hit above chance (`significanceBar`) restates the question
   (reverse-recall), or writes it with identical parts only
   (`writesTheQuestion`), and is `project`ed.
@@ -56,7 +57,11 @@ the experience accounts for, something the store knows and the experience does
 not write (`Held.asksPast`).
 
 **A stretch of a question** (`closure.md`) is a topic of its own when it says
-most of a form or what the form is about: `Thank you very much!` closes many.
+most of a form or what the form is about: `Thank you very much!` closes many. It
+may leave to the rest of the question what the two share:
+`… of Italy and
+France?` writes `What is the capital of France?` in full and in
+order, and the stretch writes nothing else (`Held.elided`, `test/37` 37.9).
 
 **Said another way.** Where the corpus shows the question's part and the form's
 to stand for one another (`exact-vs-approximate.md`), the question is read as

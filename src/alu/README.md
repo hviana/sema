@@ -88,7 +88,7 @@ only the paths that depend on meaning stay silent.
   of any chunking. One numeral grammar (`numeralEnd`) serves the scanner, the
   evaluator and `parseValue`; a sign is the numeral's where an operand is
   expected (`-3+5`, `2^-1`).
-- **Operations named by meaning,** where a term's gist lands on a learnt anchor
+- **Operations named by meaning,** where the host reads a term as a form
   registered as an operation's meaning. A term is a whole token: what a numeral
   was cut from (the `nd` of `2nd`) names nothing. Over symbols alone, a result
   no resonance grounded is no computation, nor is a value that is no number.

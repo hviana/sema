@@ -4,7 +4,8 @@
 //   Read     — node → bytes   (read)
 
 import { Vec } from "../vec.js";
-import { bindRow, Sema } from "../sema.js";
+import type { Sema } from "../sema.js";
+import { bindRow } from "../position.js";
 import {
   bytesToTree,
   contentFoldIncremental,
@@ -198,7 +199,7 @@ export function storedGist(
   const kids = ctx.store.get(id)?.kids ?? null;
   const v = kids === null || kids.length > ctx.space.seats.length
     ? perceive(ctx, ctx.store.bytes(id)).v
-    : bindRow(ctx.space, kids.map((k) => storedGist(ctx, k, memo)));
+    : bindRow(kids.map((k) => storedGist(ctx, k, memo)));
   memo.set(id, v);
   return v;
 }

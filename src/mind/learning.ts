@@ -22,7 +22,7 @@ import {
   profileCapacity,
   twoQuanta,
 } from "../geometry.js";
-import { fold as foldVecs } from "../sema.js";
+import { bindRow } from "../position.js";
 
 /** Intern a perceived tree into node ids, bottom-up, sharing equal subtrees.
  *  Returns the root node id and a map from tree nodes to their ids.
@@ -117,7 +117,7 @@ async function indexWindows(
       const flatId = ctx.store.findBranch(winIds) ??
         (st.vecs === null ? null : await ctx.store.putBranch(
           winIds,
-          foldVecs(ctx.space, st.vecs.slice(off, off + len)),
+          normalize(bindRow(st.vecs.slice(off, off + len))),
         ));
       if (flatId === null) continue;
       for (let i = off; i < off + len; i++) {

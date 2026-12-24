@@ -6,18 +6,14 @@
 // what followed it.  Everything is read under the response's equivalence.
 
 import { bytesEqual, concat2, indexOf, sharedEnds } from "../bytes.js";
-import {
-  dominates,
-  phraseCap,
-  reachByScale,
-  reachThreshold,
-} from "../geometry.js";
+import { dominates, phraseCap, reachByScale, twoQuanta } from "../geometry.js";
 import {
   type Content,
   contentOf,
   holding,
   magnitude,
   placed,
+  shareOf,
   total,
 } from "../kernel.js";
 import { type Span, spanBytes, unexplainedSpans } from "./derivation.js";
@@ -237,11 +233,10 @@ export class Held {
       ) return null;
     }
     if (framing(ctx, x.raw.subarray(s, e))) return null;
-    const { share, spans } = this.written(x);
-    if (share === 1) return true;
+    const { whole, most, spans } = this.written(x);
+    if (whole) return true;
     const { maxGroup: W } = ctx.space;
-    const reach = reachThreshold(W);
-    if (share >= reach) {
+    if (most) {
       // A window or more in place of one the store tells of elsewhere is another
       // thing (`Peru` for `Japan`), neither damage nor another wording.
       if (
@@ -257,7 +252,7 @@ export class Held {
           )
         ) return true;
         const other = this.written(y);
-        return other.share >= reach &&
+        return other.most &&
           other.spans.some(([a, b]) =>
             spans.some(([c, d]) =>
               a <= d && c <= b && (b - d >= W || c - a >= W)
@@ -275,7 +270,7 @@ export class Held {
       if (r.cs + (r.qe - r.qs) <= s) from = r.qe;
       if (r.cs >= e) to = Math.min(to, r.qs);
     }
-    return to - from - share * (e - s) < W ? null : false;
+    return to - from - spanBytes(spans) < W ? null : false;
   }
 
   /** Whether the question writes something the store knows in place of any
@@ -290,23 +285,44 @@ export class Held {
       );
   }
 
+  /** Whether what followed the form goes on about its first `n` bytes. */
+  tellsOf(id: number, n: number): boolean {
+    const x = this.at(id);
+    const about = x === null ? null : this.subject(x);
+    return about !== null &&
+      Math.min(about[1], n) - about[0] >= this.ctx.space.maxGroup;
+  }
+
   /** Where the form says what it is about; null when it does not. */
   private subject(x: Experience): Span | null {
     const about = longestShared(this.ctx, x.form, x.followed);
     return about[1] > about[0] ? about : null;
   }
 
-  /** What the question writes of what the experience is about, in whatever
-   *  order, and the share of it that is; 1 when it writes it as it stands. */
-  private written(x: Experience): { share: number; spans: Span[] } {
+  /** WHAT THE QUESTION WRITES OF WHAT THE EXPERIENCE IS ABOUT, in whatever
+   *  order: `whole` as it stands, or `most` of it — more than half, its bytes
+   *  counted by how new they are there (`shareOf`).  Naming part of a thing
+   *  (`Newton`) is coverage, not damage: the reach bar does not price it. */
+  private written(
+    x: Experience,
+  ): { whole: boolean; most: boolean; spans: Span[] } {
     const about = this.subject(x);
-    if (about === null) return { share: 0, spans: [] };
+    if (about === null) return { whole: false, most: false, spans: [] };
     const said = x.form.subarray(...about);
     const at = indexOf(this.asked, said, 0);
-    if (at >= 0) return { share: 1, spans: [[at, at + said.length]] };
-    const spans = alignRuns(this.ctx, this.asked, said)
-      .map(({ qs, qe }): Span => [qs, qe]);
-    return { share: spanBytes(spans) / said.length, spans };
+    if (at >= 0) {
+      return { whole: true, most: true, spans: [[at, at + said.length]] };
+    }
+    const runs = alignRuns(this.ctx, this.asked, said);
+    const share = shareOf(
+      contentOf(said),
+      runs.map(({ qs, qe, cs }): Span => [cs, cs + qe - qs]),
+    );
+    return {
+      whole: false,
+      most: share > 1 / 2,
+      spans: runs.map(({ qs, qe }): Span => [qs, qe]),
+    };
   }
 
   /** What the question writes between two parts of the form, or after the last,
@@ -393,6 +409,56 @@ export class Held {
       [q, c] = [r.qe, r.cs + (r.qe - r.qs)];
     }
     return spans;
+  }
+
+  /** What a stretch cut from this question writes of a form the question writes
+   *  in full, in order, the rest of it standing outside: `and France?` asks
+   *  what the capital is where `What is the capital of Italy` opened.  The spans
+   *  are the stretch's own; null when it leaves enough beside them to ask
+   *  something else, or what it writes tells no form. */
+  elided(id: number, stretch: Uint8Array): Span[] | null {
+    const { ctx, ctx: { space: { maxGroup: W } } } = this;
+    const at = indexOf(this.asked, offsetCanon(ctx, stretch), 0);
+    const x = this.at(id);
+    const parts = x === null || at < 0 ? null : this.whole(x);
+    if (parts === null) return null;
+    const own = parts
+      .map(([s, e]): Span => [
+        Math.max(s - at, 0),
+        Math.min(e - at, stretch.length),
+      ])
+      .filter(([s, e]) => e > s);
+    const [s, e] = own.reduce(
+      (long, part) => part[1] - part[0] > long[1] - long[0] ? part : long,
+      [0, 0],
+    );
+    return e - s < W || stretch.length - spanBytes(own) >= twoQuanta(W) ||
+        framing(ctx, stretch.subarray(s, e))
+      ? null
+      : own;
+  }
+
+  /** What the question writes of a form outside the stretch `[a, b)` that
+   *  elides it; empty when the stretch elides none of it. */
+  lent(id: number, [a, b]: Span): Span[] {
+    const x = this.at(id);
+    return x === null || this.elided(id, this.question.subarray(a, b)) === null
+      ? []
+      : (this.whole(x) ?? []).flatMap(([s, e]): Span[] => [
+        [s, Math.min(e, a)],
+        [Math.max(s, b), e],
+      ]).filter(([s, e]) => e > s);
+  }
+
+  /** Whether the form only says the question back: the question holds it from
+   *  end to end — within a window of either, a byte changed there leaving no run
+   *  to stand on. */
+  echoes(id: number): boolean {
+    const x = this.at(id);
+    if (x === null || this.holds(id, []) === null) return false;
+    const W = this.ctx.space.maxGroup;
+    const { from, to } = this.stands(x);
+    return from <= W && to >= x.form.length - W;
   }
 
   /** Whether the question stands on most of the form. */

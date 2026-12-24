@@ -9,7 +9,7 @@
 
 **Match: where the question sits in a learnt form.**
 
-- `locate` — the graded ladder, exact bytes → halo role → gist
+- `locate` — the graded ladder, exact bytes → halo role
   (`exact-vs-approximate.md`), returning the span found and whether it is the
   needle's (`Located`).
 - `alignRuns` — literal `W`-gram runs, the weave.

@@ -5,21 +5,29 @@
 //   189.2 the vector's cosine estimates the kernel's, within two noise units (1/√D: numerator and norm);
 //   189.3 a repeat counts for what it adds: ‖g‖² is the content that is new;
 //   189.4 the question names a stored form only where it holds what tells that
-//         form from its rivals.
+//         form from its rivals;
+//   189.5 a vector no byte is known of is refused, never bound another way;
+//   189.6 what a span weighs is what it says that is new, never its length;
+//   189.7 a stretch holds and is held by the direction it is read in.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Alphabet } from "../dist/src/alphabet.js";
-import { bindRow } from "../dist/src/sema.js";
-import { contentOf, likeness } from "../dist/src/kernel.js";
-import { cosine, rng } from "../dist/src/vec.js";
+import { bindRow, sameNode } from "../dist/src/position.js";
+import {
+  contentOf,
+  likeness,
+  mutual,
+  shareOf,
+  shares,
+} from "../dist/src/kernel.js";
+import { cosine, normalize, randomUnit, rng } from "../dist/src/vec.js";
 import { Mind } from "../dist/src/index.js";
 
 const D = 1024;
 const alphabet = new Alphabet(7, D);
-const space = { D, seats: [], maxGroup: 4 };
 const enc = (s) => new TextEncoder().encode(s);
-const flat = (b) => bindRow(space, Array.from(b, (x) => alphabet.vecs[x]));
+const flat = (b) => bindRow(Array.from(b, (x) => alphabet.vecs[x]));
 const norm = (v) => Math.sqrt(v.reduce((s, x) => s + x * x, 0));
 
 /** The same bytes under a random tree. */
@@ -31,7 +39,6 @@ function grouped(b, ri) {
   }
   const e = [...cuts].sort((x, y) => x - y);
   return bindRow(
-    space,
     e.slice(0, -1).map((from, i) => grouped(b.subarray(from, e[i + 1]), ri)),
   );
 }
@@ -86,4 +93,42 @@ test("189.4 a damaged question is its form; one that lacks what tells two apart 
   for (const i of [9, 30, 52, 70]) asked[i] = asked[i] === "A" ? "B" : "A";
   assert.equal(await m.respondText(asked.join("")), "answer 4");
   await m.store.close();
+});
+
+test("189.5 composition is of content: a vector no byte is known of is refused", () => {
+  const parts = [enc("melting "), enc("point")].map(flat);
+  const whole = flat(enc("melting point"));
+  const near = (v) => cosine(v, whole);
+  assert.ok(near(bindRow(parts)) > 1 - 1e-6);
+  // A copy or a normalized vector declared the same node composes the same: its
+  // borders and magnitude are the bytes', not the array's.
+  const copies = parts.map((v) => sameNode(normalize(Float32Array.from(v)), v));
+  assert.ok(near(bindRow(copies)) > 1 - 1e-6);
+  // An undeclared one, or one that is no content, has no borders to join.
+  assert.throws(() => bindRow([Float32Array.from(parts[0]), parts[1]]));
+  assert.throws(() => bindRow([parts[0], randomUnit(D, rng(4))]));
+});
+
+test("189.6 same length, other recurrence: a span weighs what it says that is new", () => {
+  const text = "a quick brown fox jumps over it.", run = "=".repeat(32);
+  const both = contentOf(enc(text + run));
+  const half = shareOf(both, [[0, 32]]), rest = shareOf(both, [[32, 64]]);
+  assert.ok(half > 0.7 && rest < 0.3, `text ${half}, run ${rest}`);
+  assert.ok(Math.abs(half + rest - 1) < 1e-9, "the two are all of it");
+  // Diverse bytes are all equally new: there the share is the length's.
+  const plain = contentOf(enc("abcdefghijklmnopqrstuvwxyz012345"));
+  assert.ok(Math.abs(shareOf(plain, [[0, 8]]) - 1 / 4) < 0.05);
+  // Near magnitudes, other lengths: the run three times as long says no more.
+  const [short, long] = [32, 96].map((n) => contentOf(enc("=".repeat(n))));
+  assert.ok(long.mass < 2 * short.mass, `${long.mass} against ${short.mass}`);
+});
+
+test("189.7 a stretch is held whole by what contains it, which it holds in part", () => {
+  const part = contentOf(enc("largest ocean"));
+  const whole = contentOf(enc("What is the largest ocean on this planet?"));
+  const [ofPart, ofWhole] = shares(part, whole);
+  assert.ok(ofPart > 0.95 && ofWhole < 0.5, `${ofPart}, ${ofWhole}`);
+  assert.deepEqual(shares(whole, part), [ofWhole, ofPart]);
+  assert.equal(mutual(part, whole), mutual(whole, part));
+  assert.ok(Math.abs(mutual(part, part) - 1) < 1e-9);
 });

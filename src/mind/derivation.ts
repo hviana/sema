@@ -179,6 +179,24 @@ export function unexplainedSpans(
   return gaps;
 }
 
+/** WHERE ONE OF SEVERAL ANSWERS STANDS in the question: the longest run it
+ *  accounts for of what the others do not, else its longest.  A frame several
+ *  are asked in places none of them.  null when it accounts for nothing. */
+export function placeOf(
+  accounted: ReadonlyArray<Span>,
+  others: ReadonlyArray<Span>,
+): Span | null {
+  const longest = (spans: ReadonlyArray<Span>): Span | null =>
+    spans.reduce<Span | null>(
+      (long, sp) =>
+        long === null || sp[1] - sp[0] > long[1] - long[0] ? sp : long,
+      null,
+    );
+  return longest(
+    accounted.flatMap(([s, e]) => unexplainedSpans(e, [[0, s], ...others])),
+  ) ?? longest(accounted);
+}
+
 /** THE REMAINDER: what no step has accounted for, with every span below one
  *  river-fold quantum dropped.  `W` is the mind's own line between bridging
  *  punctuation and a substantive phrase — the same floor `liftedScaffolding`
@@ -255,8 +273,7 @@ export function carries(
  *  missing, not that it should dispatch.
  *
  *  `floor` is one river-fold quantum: below it, byte overlap is chance, not
- *  evidence — the same line `identityBar` and recognition's site floor
- *  draw.  `0` disables the floor, which is the
+ *  evidence — the same line recognition's site floor draws.  `0` disables the floor, which is the
  *  reading the callers that ask before any structure exists use.
  *
  *  THE THREE READINGS the callers need, and why each is a witness rather than a

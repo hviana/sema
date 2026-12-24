@@ -2,7 +2,7 @@
 // ladder (exact → single-synonym → structural-resonance ANN)
 // specified this session.  See junction.ts (junctionSynonyms,
 // loadJunctionSynonymSides) and attention.ts (crossRegionVotes,
-// structuralResonance) plus geometry.ts (composeStructuralGist).
+// structuralResonance).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -19,8 +19,6 @@ import {
   junctionSynonyms,
   loadJunctionSynonymSides,
 } from "../dist/src/mind/junction.js";
-import { composeStructuralGist, riverFoldRaw } from "../dist/src/geometry.js";
-import { normalize } from "../dist/src/vec.js";
 import { corpusN } from "../dist/src/mind/traverse.js";
 
 const enc = (s) => new TextEncoder().encode(s);
@@ -206,55 +204,27 @@ test("5. loadJunctionSynonymSides is reusable — a failed junction does not emp
 
 // ── 6-10, 13. structural-resonance variant generation + ANN per variant ──
 
-test("6-10. composeStructuralGist: deterministic, preserves slot length, never concatenates bytes", async () => {
+test("6-10. a variant spells the whole it imagines: what the index is asked is what a deposit of it holds", async () => {
+  // Both sides and the bytes between them are at hand, so the whole is folded
+  // and not estimated from its parts' vectors: its joints are the stored
+  // form's own, and the form it spells is held in full.
   const m = mk();
-  await m.ingest(ATTR_CORPUS);
-  const redV = m.store.bytesPrefix ? null : null; // placeholder, unused
-  const redTree = (await import("../dist/src/mind/primitives.js")).perceive(
+  await m.ingest([["red square", "answer beta"], ["blue circle", "gamma"]]);
+  const q = enc("red square");
+  const asked = await structuralResonance(
     m,
-    enc("red"),
+    q,
+    regionFor(m, "red", 0),
+    regionFor(m, "square", 4),
+    { leftSiblings: [], rightSiblings: [] },
+    12,
+    corpusN(m),
+    new Map(),
+    undefined,
+    undefined,
   );
-  const circleTree = (await import("../dist/src/mind/primitives.js")).perceive(
-    m,
-    enc("circle"),
-  );
-
-  const parts = [
-    { v: redTree.v, len: 3 },
-    { v: circleTree.v, len: 6 },
-  ];
-  const g1 = composeStructuralGist(m.space, parts);
-  const g2 = composeStructuralGist(m.space, parts);
-  assert.deepEqual(
-    Array.from(g1),
-    Array.from(g2),
-    "composition must be deterministic",
-  );
-
-  // The composed vector is NOT byte-identical to gistOf(concat(left,right)):
-  // no endpoint-byte concatenation ever happens.
-  const { gistOf } = await import("../dist/src/mind/primitives.js");
-  const concatGist = gistOf(m, enc("redcircle"));
-  let same = g1.length === concatGist.length;
-  if (same) {
-    for (let i = 0; i < g1.length; i++) {
-      if (Math.abs(g1[i] - concatGist[i]) > 1e-6) {
-        same = false;
-        break;
-      }
-    }
-  }
-  assert.ok(
-    !same,
-    "composeStructuralGist must NOT reproduce gistOf(concat(left,right))",
-  );
-
-  // A zero-length part contributes nothing (never divides by zero / NaNs).
-  const withEmpty = composeStructuralGist(m.space, [
-    { v: redTree.v, len: 0 },
-    { v: circleTree.v, len: 6 },
-  ]);
-  assert.ok(withEmpty.every((x) => Number.isFinite(x)));
+  assert.equal(dec(m.store.bytes(asked.proposal.id)), "red square");
+  assert.equal(asked.proposal.held, 1, "the stored whole holds all of it");
   await m.store.close();
 });
 
@@ -319,27 +289,6 @@ test("21. the full ladder (attention) is deterministic across repeated calls and
   assert.deepEqual(results[0], results[1]);
 });
 
-// ── 20. no endpoint-byte concatenation / rewritten-query gist anywhere ──
-
-test("20. composeStructuralGist's raw building block (riverFoldRaw) is reused, not duplicated", async () => {
-  const m = mk();
-  await m.ingest(ATTR_CORPUS);
-  // riverFoldRaw is EXPORTED and reused by composeStructuralGist rather than
-  // a second copy of the fold's mathematics — assert both are callable and
-  // agree on a trivial single-item fold (structural sanity, not a full
-  // fold-equivalence proof).
-  const { gistOf } = await import("../dist/src/mind/primitives.js");
-  const v = gistOf(m, enc("red"));
-  const dir = Float32Array.from(v);
-  normalize(dir);
-  const folded = riverFoldRaw(m.space, [{
-    tree: { v: dir, leaf: null, kids: null },
-    len: 3,
-  }]);
-  assert.equal(folded.len, 3);
-  await m.store.close();
-});
-
 // ── 7, 8, 9. structural-resonance variant generation (mandatory classes) ─
 
 function regionFor(m, text, start) {
@@ -367,18 +316,17 @@ test("7/8/9. buildStructuralVariants includes exact-exact and every LICENSED syn
   );
   assert.ok(sides.leftSiblings.length > 0, "sanity: crimson has halo siblings");
 
-  const { variants, exactLeft, exactRight } = buildStructuralVariants(
+  const variants = buildStructuralVariants(
     m,
     ra,
     rb,
     sides,
-    new Map(),
     q,
   );
   assert.equal(variants[0].kind, "exact-exact");
   assert.equal(variants[0].semanticConfidence, 1);
-  assert.equal(variants[0].left, exactLeft);
-  assert.equal(variants[0].right, exactRight);
+  assert.equal(dec(variants[0].left), "crimson");
+  assert.equal(dec(variants[0].right), "square");
   assert.ok(
     variants.some((v) =>
       v.kind === "left-synonym" && v.leftSiblingId === redId
@@ -396,9 +344,8 @@ test("7/8/9. buildStructuralVariants includes exact-exact and every LICENSED syn
     regionFor(r, "crimson", 0),
     regionFor(r, "square", 13),
     await loadJunctionSynonymSides(r, enc("crimson"), enc("square")),
-    new Map(),
     q,
-  ).variants;
+  );
   const red = resolve(r, enc("red"));
   assert.ok(
     !refuted.some((v) => v.leftSiblingId === red),
@@ -419,57 +366,36 @@ test("11. synonym variants are bounded to haloQueryK, in addition to the always-
     enc("crimson"),
     enc("square"),
   );
-  const { variants } = buildStructuralVariants(
+  const variants = buildStructuralVariants(
     m,
     ra,
     rb,
     sides,
-    new Map(),
     enc("crimson then square"),
   );
   assert.ok(variants.length <= 1 + m.cfg.haloQueryK);
   await m.store.close();
 });
 
-// ── 12. synonym variants preserve ORIGINAL endpoint slot lengths, never
-//    replace query bytes ─────────────────────────────────────────────────
+// ── 12. a sibling stands in its region's place as the corpus writes it ───
 
-test("12. a sibling's structural part keeps the ORIGINAL query-region slot length", async () => {
+test("12. a sibling is spelled as it is stored, whatever its region's length", async () => {
   const m = mk();
-  await m.ingest(SYN_ATTR_CORPUS);
-  const ra = regionFor(m, "crimson", 0); // 7 bytes
-  const rb = regionFor(m, "square", 13); // 6 bytes
-  const sides = await loadJunctionSynonymSides(
+  await m.ingest(LICENSED_SYN_CORPUS);
+  const variants = buildStructuralVariants(
     m,
-    enc("crimson"),
-    enc("square"),
-  );
-  const { variants } = buildStructuralVariants(
-    m,
-    ra,
-    rb,
-    sides,
-    new Map(),
+    regionFor(m, "crimson", 0),
+    regionFor(m, "square", 13),
+    await loadJunctionSynonymSides(m, enc("crimson"), enc("square")),
     enc("crimson then square"),
   );
-  for (const v of variants) {
-    assert.equal(
-      v.left.len,
-      ra.end - ra.start,
-      "left slot length must stay the ORIGINAL region length",
-    );
-    assert.equal(
-      v.right.len,
-      rb.end - rb.start,
-      "right slot length must stay the ORIGINAL region length",
-    );
-  }
-  // And the sibling's own vector is genuinely different content from the
-  // exact endpoint direction (a real substitution of DIRECTION only).
-  const leftSynonym = variants.find((v) => v.kind === "left-synonym");
-  if (leftSynonym) {
-    assert.notDeepEqual(Array.from(leftSynonym.left.v), Array.from(ra.v));
-  }
+  const swapped = variants.find((v) => v.kind === "left-synonym");
+  assert.equal(
+    dec(swapped.left),
+    dec(m.store.bytes(swapped.leftSiblingId)),
+    "the sibling's own bytes, neither cut nor stretched to the region's",
+  );
+  assert.equal(dec(swapped.right), "square");
   await m.store.close();
 });
 
@@ -506,7 +432,6 @@ test("13/18. structuralResonance composes the real middle query bytes and applie
     ra,
     rb,
     sides,
-    new Map(),
     12,
     N,
     new Map(),
@@ -521,11 +446,11 @@ test("13/18. structuralResonance composes the real middle query bytes and applie
     assert.ok(result.idf > 0);
     assert.ok(result.reach.roots.length > 0);
     assert.ok(!result.reach.saturated);
-    // effectiveScore = annScore * semanticConfidence (item 14).
+    // effectiveScore = held * semanticConfidence (item 14).
     assert.ok(
       Math.abs(
         result.proposal.effectiveScore -
-          result.proposal.annScore * result.proposal.semanticConfidence,
+          result.proposal.held * result.proposal.semanticConfidence,
       ) < 1e-9,
     );
   }
@@ -544,12 +469,11 @@ test("15. two variants proposing the SAME candidate keep only the higher-effecti
     enc("crimson"),
     enc("square"),
   );
-  const { variants } = buildStructuralVariants(
+  const variants = buildStructuralVariants(
     m,
     ra,
     rb,
     sides,
-    new Map(),
     enc("crimson then square"),
   );
   // Directly exercise the merge logic's contract: build two synthetic
@@ -564,7 +488,6 @@ test("15. two variants proposing the SAME candidate keep only the higher-effecti
     ra,
     rb,
     sides,
-    new Map(),
     12,
     N,
     new Map(),

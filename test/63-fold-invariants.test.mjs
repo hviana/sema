@@ -28,15 +28,14 @@ import {
   bytesToTree,
   contentBoundaries,
   estimatorNoise,
-  identityBar,
-  mergeThreshold,
+  identityBudget,
   reachThreshold,
   significanceBar,
 } from "../dist/src/geometry.js";
 import { contentOf, likeness } from "../dist/src/kernel.js";
-import { SCALES } from "../dist/src/position.js";
+import { bindRow, SCALES } from "../dist/src/position.js";
 import { Alphabet } from "../dist/src/alphabet.js";
-import { fold, sema } from "../dist/src/sema.js";
+import { sema } from "../dist/src/sema.js";
 import { cosine, makeKeyring, normalize, rng } from "../dist/src/vec.js";
 
 const D = 1024;
@@ -192,35 +191,34 @@ test("a node's gist does not depend on its ROLE — the stable-prefix contract",
   }
 });
 
-test("linearity: interior gists stay raw, |v| ∝ √len, and only the root is normalized", () => {
-  // identityBar converts a cosine into a tolerated BYTE budget using this
-  // norm, so drift here silently changes what counts as identity.  A rule
-  // emitting more than one term per child (any n-gram or pair superposition)
-  // breaks it.
+test("magnitude: an interior gist stays raw, at what its bytes say that is new, and only the root is normalized", () => {
+  // Same length, any recurrence: the norm is the kernel's own mass, never the
+  // span's length, so nothing that reads one may stand in for the other.
+  // (`lowent` is apart, as below: alphabet neighbours are alike by design.)
   const R = rng(6);
-  let worst = 0;
-  for (const kind of ["uniform", "records", "lowent", "ramp"]) {
-    const root = tree(gen(kind, R, 400));
+  let worst = 0, apart = 0;
+  const streams = ["uniform", "records", "ramp"].map((k) => gen(k, R, 400));
+  for (const stream of [...streams, new Uint8Array(400).fill(65)]) {
+    const root = tree(stream);
     assert.ok(
       Math.abs(mag(root.v) - 1) < 1e-5,
       "the root, and only the root, is normalized",
     );
-    const seen = new Map();
+    const bytesOf = (n) => n.kids ? cat(...n.kids.map(bytesOf)) : n.leaf;
     const walk = (n) => {
       if (!n.kids) return;
-      const s = span(n);
-      if (!seen.has(s)) seen.set(s, mag(n.v) / Math.sqrt(s));
+      const own = mag(n.v), bytes = bytesOf(n);
+      worst = Math.max(
+        worst,
+        Math.abs(own / Math.sqrt(contentOf(bytes).mass) - 1),
+      );
+      apart = Math.max(apart, Math.abs(own / Math.sqrt(bytes.length) - 1));
       n.kids.forEach(walk);
     };
     root.kids.forEach(walk);
-    for (const r of seen.values()) worst = Math.max(worst, Math.abs(r - 1));
   }
-  assert.ok(
-    worst < 0.25,
-    `interior |v|/√len drifts by ${
-      worst.toFixed(4)
-    } — the linear-fold norm is gone`,
-  );
+  assert.ok(worst < 0.4, `|v| drifts by ${worst.toFixed(4)} off the mass`);
+  assert.ok(apart > 0.7, "length is not what the norm reads");
 });
 
 test("order-bearing: permuting children changes the gist, for bytes as well as prose", () => {
@@ -253,7 +251,7 @@ test("order-bearing: permuting children changes the gist, for bytes as well as p
 test("repetition is not erased: a repeated unit differs from the unit", () => {
   // normalize(n·v) = v̂ for every n, so a superposition cannot see repeats and
   // "ab" interned as the same node as "abab".
-  const bar = mergeThreshold(D);
+  const bar = 1 - estimatorNoise(D);
   const pairs = [["ab", "abab"], ["aaaa", "aaaaaaaa"], ["aaaa", "aaaaaa"], [
     "xyz",
     "xyzxyz",
@@ -262,7 +260,7 @@ test("repetition is not erased: a repeated unit differs from the unit", () => {
     const c = cosine(gist(a), gist(b));
     assert.ok(
       c < bar,
-      `"${a}" vs "${b}": cos ${c.toFixed(5)} ≥ mergeThreshold ${
+      `"${a}" vs "${b}": cos ${c.toFixed(5)} ≥ 1 − 1/√D = ${
         bar.toFixed(4)
       } — interned as ONE node`,
     );
@@ -279,7 +277,7 @@ test("seats are injective: no two positions in a node alias onto one key", () =>
   const b = Uint8Array.of(1, 1, 3, 1, 1);
   assert.notDeepEqual(Array.from(gist(a)), Array.from(gist(b)));
   assert.ok(
-    cosine(gist(a), gist(b)) < mergeThreshold(D),
+    cosine(gist(a), gist(b)) < 1 - estimatorNoise(D),
     "a positional swap is not geometric identity",
   );
 
@@ -290,7 +288,7 @@ test("seats are injective: no two positions in a node alias onto one key", () =>
       gist(new Uint8Array(n).fill(97)),
     );
     assert.ok(
-      c < mergeThreshold(D),
+      c < 1 - estimatorNoise(D),
       `${m} vs ${n} equal bytes collapsed (cos ${c.toFixed(5)})`,
     );
   }
@@ -304,7 +302,9 @@ test("the public fold and the perceived fold share ONE positional algebra", () =
     if (contentBoundaries(space, bytes).length !== 0) continue; // only flat cases
     assert.deepEqual(
       Array.from(gist(bytes)),
-      Array.from(fold(space, Array.from(bytes, (b) => alphabet.vecs[b]))),
+      Array.from(
+        normalize(bindRow(Array.from(bytes, (b) => alphabet.vecs[b]))),
+      ),
       `flat ${n}-item nodes must have one geometry`,
     );
   }
@@ -336,15 +336,12 @@ test("separation: unrelated streams stay inside the noise the derived bars assum
 });
 
 test("the derived bars stay derived — no tuned constants creep in", () => {
-  assert.equal(mergeThreshold(D), 1 - 1 / Math.sqrt(D));
   const mean = (of) =>
     SCALES.reduce((sum, m) => sum + of(m), 0) / SCALES.length;
   assert.equal(reachThreshold(W), mean((m) => (1 - 1 / (2 * W)) ** m));
   assert.equal(estimatorNoise(D), 1 / Math.sqrt(D));
   assert.equal(significanceBar(D), 3 / Math.sqrt(D));
-  assert.ok(
-    Math.abs(identityBar(D, W, 64) - mean((m) => 1 - (m + 1) / 64)) < 1e-12,
-  );
+  assert.equal(identityBudget(D, W, 64), 64 / Math.sqrt(D));
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

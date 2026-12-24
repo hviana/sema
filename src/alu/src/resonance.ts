@@ -9,12 +9,10 @@
 //     literally spelled.  "2+2" carries a "+", but "the integral of …", "the
 //     limit as …", "the derivative of …", or the analogous request expressed as
 //     an image / audio gesture carry NO operator symbol at all.  The operation
-//     must be recognised from the span's GIST resonating with the operation's
-//     CONCEPT.  This is the primary, generic recognition path; the literal
+//     must be recognised from what the host reads the span as: one of the
+//     operation's CONCEPT forms.  This is the primary, generic recognition path; the literal
 //     symbol scan (alu.ts `scan`) is merely the easy special case layered under
-//     it.  Recognition is by gist, so it is modality-agnostic: a "+" drawn, a
-//     "plus" spoken, and the byte "+" all resonate toward the same `add`
-//     concept.
+//     it.  The host reads bytes, so it is modality-agnostic.
 //
 //   • the polymorphic inverse — the opposite of a SYMBOL (the bytes of a learnt
 //     form, any modality) is its RESONANT opposite, found in the resonance
@@ -35,7 +33,7 @@
 // into synchronous lookups for a known set of spans; the host calls them during
 // its pre-resolution pass.  This file is the ENTIRE coupling surface to SEMA —
 // ALU imports nothing from the mind or store; the host supplies a AluResonance
-// built over its own perception + resonance (gist nearness to the operation
+// built over its own reading (which spans write one of the operation
 // vocabulary ALU exposes via `conceptForms`, and halo resonance for the
 // opposite).
 
@@ -59,9 +57,9 @@ export interface AluResonance {
   /** The canonical operation a span's MEANING names, found by resonance over the
    *  operation concepts — the GENERIC, modality-agnostic recognition path.  This
    *  is how an operation that is NOT literally spelled (no "∫" for an integral,
-   *  no "+" for a sum drawn or spoken) is still recognised: the span's gist
-   *  resonates with the operation's concept.  Returns the canonical op name, or
-   *  null when nothing resonates above threshold. */
+   *  no "+" for a sum drawn or spoken) is still recognised: the
+   *  span writes one of the operation's concept forms.  Returns the canonical
+   *  op name, or null when it writes none. */
   recogniseOp(bytes: Uint8Array): Promise<string | null>;
   /** The resonant opposite of a symbol's bytes (its antonym / inverse in the
    *  resonance space, any modality), or null.  The host finds it by halo
@@ -180,11 +178,11 @@ export async function prefetchResonance(
 }
 
 /** Pre-resolve, for each candidate span, the operation its MEANING names —
- *  awaiting the host's async gist resonance once per distinct span — and return
+ *  awaiting the host's reading once per distinct span — and return
  *  a synchronous map keyed by the span's latin1 bytes → canonical op name.  This
  *  is the async→sync bridge for the GENERIC operation-recognition path: a span
- *  the literal scan could not classify (no operator symbol) but whose gist
- *  resonates with an operation's concept.  Spans that resonate with nothing are
+ *  the literal scan could not classify (no operator symbol) but the
+ *  host reads as an operation's concept.  Spans that resonate with nothing are
  *  omitted, so the caller treats a miss as "not an operation". */
 export async function prefetchRecognisedOps(
   resonance: AluResonance,

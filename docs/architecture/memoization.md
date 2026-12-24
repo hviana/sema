@@ -15,7 +15,7 @@ shared evidence lives.
 **Eager**, populated before any `floor` or `run`:
 
 - `rec`, the recognition;
-- `guide`, the query gist;
+- `content`, the question as the kernel reads it;
 - `k = 2·recallQueryK`.
 
 **Lazy**, cached by promise, so the first caller starts the work and every later

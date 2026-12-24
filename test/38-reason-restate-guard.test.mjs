@@ -28,7 +28,8 @@ import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { reason } from "../dist/src/mind/reasoning.js";
-import { gistOf, resolve } from "../dist/src/mind/primitives.js";
+import { resolve } from "../dist/src/mind/primitives.js";
+import { contentOf } from "../dist/src/kernel.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) => new TextDecoder().decode(b);
@@ -53,7 +54,7 @@ test("reason(): a forward hop landing on bytes already present in the query is r
   const query = enc("Hello, ask topic what happens next");
   const answer = enc("bridge context");
   const pre = {
-    guide: gistOf(m, query),
+    content: contentOf(query),
     queryResolved: resolve(m, query),
   };
 
@@ -91,7 +92,7 @@ test("reason(): an ordinary forward hop onto genuinely new content is unaffected
   const query = enc("Hello, ask topic what happens next");
   const answer = enc("bridge context");
   const pre = {
-    guide: gistOf(m, query),
+    content: contentOf(query),
     queryResolved: resolve(m, query),
   };
 

@@ -15,7 +15,8 @@
 //
 // g is a function of the BYTES, linear in the units, and ‖g‖² is the amount of
 // content the span holds that is not a repeat.  Its inner product estimates
-// kernel.ts's `inner`, to the order of 1/√D.
+// kernel.ts's `inner`, to the order of 1/√D between unlike atoms; neighbours of
+// the alphabet resemble each other, and what they add is no shared content.
 //
 // COMPOSED, NEVER READ AGAIN.  A parent turns each child's core (its units
 // whose context is whole) to its place and touches only the units within
@@ -54,16 +55,14 @@ interface Medium {
   shuffle: Uint32Array;
   scales: Array<{ base: number; size: number; a: Uint32Array; z: Uint32Array }>;
 }
-/** What composition needs of a node: its length and, when every byte under it
- *  is an atom of one medium, its core and its borders. */
-export interface Extent {
+/** What composition needs of a node: the medium its bytes are read through, its
+ *  length, its core and its borders. */
+interface Extent {
   n: number;
-  known: {
-    medium: Medium;
-    head: Uint8Array;
-    tail: Uint8Array;
-    core: Vec | null;
-  } | null;
+  medium: Medium;
+  head: Uint8Array;
+  tail: Uint8Array;
+  core: Vec | null;
 }
 
 const extents = new LifeMemo<Extent>();
@@ -151,10 +150,7 @@ export function registerAtoms(vecs: readonly Vec[], D: number, seed: number) {
   }
   vecs.forEach((v, b) => {
     const own = Uint8Array.of(b);
-    extents.put(v, {
-      n: 1,
-      known: { medium, head: own, tail: own, core: null },
-    });
+    extents.put(v, { n: 1, medium, head: own, tail: own, core: null });
   });
 }
 
@@ -291,7 +287,7 @@ function compose(medium: Medium, row: readonly Extent[]): Vec {
   };
 
   row.forEach((s, c) => {
-    const { head, tail, core: own } = s.known!;
+    const { head, tail, core: own } = s;
     if (own !== null) addTurned(core, p, own, at, n - at - s.n);
     const long = s.n > EDGE;
     // a long first child has nothing before it: only its far border matters
@@ -332,19 +328,14 @@ function compose(medium: Medium, row: readonly Extent[]): Vec {
   });
 
   // what the node's own start cuts short: read in every node, held by no core
-  const known = {
-    medium,
-    head: border(row, n, true),
-    tail: border(row, n, false),
-    core,
-  };
+  const head = border(row, n, true), tail = border(row, n, false);
   const gist = Float32Array.from(core);
   for (let k = 0; k < S; k++) {
     for (let i = 0; i < Math.min(SCALES[k] - 1, n); i++) {
-      addUnit(gist, medium, k, known.head, i, i, i, n - 1 - i, 1);
+      addUnit(gist, medium, k, head, i, i, i, n - 1 - i, 1);
     }
   }
-  extents.put(gist, { n, known });
+  extents.put(gist, { n, medium, head, tail, core });
   return gist;
 }
 
@@ -353,7 +344,7 @@ function border(row: readonly Extent[], n: number, first: boolean): Uint8Array {
   const out = new Uint8Array(Math.min(n, EDGE));
   let left = out.length;
   for (let c = 0; left > 0; c++) {
-    const { head, tail } = row[first ? c : row.length - 1 - c].known!;
+    const { head, tail } = row[first ? c : row.length - 1 - c];
     if (first) {
       const part = head.subarray(0, left);
       out.set(part, out.length - left);
@@ -367,37 +358,29 @@ function border(row: readonly Extent[], n: number, first: boolean): Uint8Array {
   return out;
 }
 
-/** The raw gist of a row by the content fold, or null when no child covers
- *  bytes: a row of abstract vectors has no positions but its seats
- *  (sema.ts, `bindRow`).  A row holding a composed vector, whose bytes are not
- *  known, turns each child to its place and reads no context across a joint. */
-export function bindContent(D: number, row: ArrayLike<Vec>): Vec | null {
+/** THE FOLD'S ONE BINDING, unnormalized: the gist of the bytes under a row,
+ *  whatever the grouping.  A segment's gist is this over its bytes, a group's
+ *  over its items (geometry.ts), a stored node's over its kids
+ *  (`storedGist`).
+ *
+ *  Composition needs what no vector carries — each child's length and the bytes
+ *  at its borders — so a vector no byte is known of has no place here, and is
+ *  refused: bound any other way it would name content it does not hold.  What
+ *  covers no bytes (a halo, a signature) is bound to a SEAT (sema.ts,
+ *  `bindSeat`). */
+export function bindRow(row: ArrayLike<Vec>): Vec {
   const ext: Extent[] = [];
-  let medium: Medium | null = null, whole = true, n = 0;
   for (let k = 0; k < row.length; k++) {
     const e = extents.peek(row[k]);
-    if (e === undefined) return null;
+    if (e === undefined || e.medium !== ext[0]?.medium && k > 0) {
+      throw new Error(
+        `bindRow: child ${k} covers no byte of the row's alphabet`,
+      );
+    }
     ext.push(e);
-    n += e.n;
-    if (e.known === null) whole = false;
-    else if (medium === null) medium = e.known.medium;
-    else if (medium !== e.known.medium) whole = false;
   }
-  if (medium !== null && whole) return compose(medium, ext);
-  const out = new Float32Array(D), p = planes(D);
-  let at = 0;
-  ext.forEach((e, k) => {
-    addTurned(out, p, row[k], at, n - at - e.n);
-    at += e.n;
-  });
-  extents.put(out, { n, known: null });
-  return out;
-}
-
-/** Say that `v` stands for a span of `len` bytes no one has read. */
-export function standsFor(v: Vec, len: number): Vec {
-  extents.put(v, { n: len, known: null });
-  return v;
+  if (ext.length === 0) throw new Error("bindRow: an empty row");
+  return compose(ext[0].medium, ext);
 }
 
 /** A copy of a node's vector is the same node. */

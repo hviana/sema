@@ -12,7 +12,7 @@
 // juxtapose.
 
 import type { MindContext } from "../types.js";
-import type { Vec } from "../../vec.js";
+import type { Content } from "../../kernel.js";
 import { read } from "../primitives.js";
 import { windowIds } from "../canonical.js";
 import {
@@ -47,13 +47,13 @@ import {
   twoQuanta,
 } from "../../geometry.js";
 import {
+  placeOf,
   restates,
   unexplainedSpans,
   unionSpans,
   windowSpans,
 } from "../derivation.js";
 import { rItem, rNode } from "../trace.js";
-import { witness } from "../evidence.js";
 
 // ── CAST gates ────────────────────────────────────────────────────────────
 //
@@ -159,7 +159,7 @@ export interface CastResult {
 export async function seatOfNode(
   ctx: MindContext,
   id: number,
-  guide: Vec | null | undefined,
+  guide: Content | null | undefined,
   fallback: Uint8Array,
   allowForward = true,
 ): Promise<Uint8Array> {
@@ -470,7 +470,7 @@ export async function counterfactualTransfer(
     "the independent learnt structures the query weaves, by graded alignment",
   );
   const lastRun = (p: Point) => p.runs[p.runs.length - 1];
-  const qv = pre.guide;
+  const qv = pre.content;
   // NO TRANSFER THROUGH ANOTHER INSTANCE OF THE QUESTION.  A co-instance
   // (traverse.ts, `otherInstance`) is the question's frame around another
   // filler: what it shares with the query is frame, and its seat is that
@@ -495,6 +495,27 @@ export async function counterfactualTransfer(
     }
     return v;
   };
+
+  // NOR THROUGH A QUESTION THE ASKER DOES NOT ASK, cited by a comparison or
+  // followed by a redirection: one about something the asker writes otherwise
+  // (held.ts) — `How much sugar goes in rice?` cites none of jam's sugar — nor
+  // one it neither names nor holds from end to end: `How tall is Big Ben?` is
+  // half of two.  What something leads to states, and is no question, as is a
+  // form that holds what it leads to (`Ice is cold`) or a redirection's whose
+  // fact goes on about the opening quoted (`Lyon is a city in France`).
+  const compared = points.map((p) => p.anchor);
+  const leadsElsewhere = (anchor: number): boolean => {
+    const next = guidedFirst(ctx, anchor);
+    return next !== undefined &&
+      indexOf(read(ctx, anchor), read(ctx, next), 0) < 0;
+  };
+  const isOfAnother = (anchor: number): boolean =>
+    isCoInstance(anchor) ||
+    (leadsElsewhere(anchor) && pre.held.names(anchor, compared) === false);
+  const isUnasked = (anchor: number): boolean =>
+    leadsElsewhere(anchor) &&
+    ctx.store.prevFirst(anchor, 1).length === 0 &&
+    pre.held.names(anchor, compared) !== true && !pre.held.echoes(anchor);
 
   // TWO THINGS NAMED.  A comparison voices two structures, so the question
   // must name EACH with material of its own: W-windows of the question the
@@ -868,6 +889,9 @@ export async function counterfactualTransfer(
   if (
     last !== undefined && last.point !== dominant &&
     voiceable(last.point) && !stranger && displaced &&
+    !isCoInstance(last.point.anchor) &&
+    (pre.held.tellsOf(last.point.anchor, last.run.qe - last.run.qs) ||
+      !isUnasked(last.point.anchor)) &&
     !(whole(dominant) && whole(last.point))
   ) {
     const g = await project(ctx, last.point.anchor, qv);
@@ -1050,7 +1074,7 @@ export async function counterfactualTransfer(
     const hit = estMemo.get(id);
     if (hit !== undefined) return hit;
     const own = read(ctx, id);
-    const rev = reverseContext(ctx, id, pre.guide);
+    const rev = reverseContext(ctx, id, pre.content);
     const out = rev !== null && indexOf(rev, own, 0) >= 0 ? rev : own;
     estMemo.set(id, out);
     return out;
@@ -1239,22 +1263,11 @@ export async function counterfactualTransfer(
     }
     return false;
   });
-  // …and both analogs must be something the question is ABOUT (`isCoInstance`):
+  // …and both analogs must be something the question is ABOUT (`isOfAnother`):
   // `Where was the performer of song God (Lennon Song) born?` compared `Where
   // was Shakira (Shakira Song) born?` with `John Lennon` and voiced Shakira's
   // birthplace; an analog `Where was Robert, 1st Earl of Gloucester … born?`
   // was voiced whole beside the first hop of `Where was the father of …?`.
-  // Nor a question about something the asker writes otherwise (held.ts): `How
-  // much sugar goes in rice?` cites no question of jam's sugar.  A form that
-  // holds what it leads to (`Ice is cold`) asks nothing.
-  const compared = points.map((p) => p.anchor);
-  const isOfAnother = (anchor: number): boolean => {
-    if (isCoInstance(anchor)) return true;
-    const next = guidedFirst(ctx, anchor);
-    return next !== undefined &&
-      indexOf(read(ctx, anchor), read(ctx, next), 0) < 0 &&
-      pre.held.names(anchor, compared) === false;
-  };
   const coInstanceAnalog = isOfAnother(dominant.anchor) ||
     (bestAnalog !== null && isOfAnother(bestAnalog.anchor));
   // …and neither is the question ITSELF: a structure whose bytes are the
@@ -1279,7 +1292,8 @@ export async function counterfactualTransfer(
     !cmpDismisses &&
     cmpMaxGap < dominant.ctx.length &&
     analogNamedApart() &&
-    dominantNamedApart()
+    dominantNamedApart() &&
+    ![dominant.anchor, bestAnalog.anchor].some(isUnasked)
   ) {
     ctx.trace?.step(
       "validateAnalogy",
@@ -1295,7 +1309,7 @@ export async function counterfactualTransfer(
         : "no similarity read — the question names both analogs, and that is the comparison's warrant",
     );
     const seats = frameSeats.get(bestAnalog);
-    const a = seats !== undefined ? seats[0] : await seatOf(dominant);
+    let a = seats !== undefined ? seats[0] : await seatOf(dominant);
     // The analog is only being CITED for comparison — the query never asked
     // about it — so its seat never chases a FORWARD continuation (see
     // seatOfNode's `allowForward`): only reverse (if a predecessor genuinely
@@ -1353,23 +1367,29 @@ export async function counterfactualTransfer(
     // injected canonicalizer (a substring-monotone function is the usual case,
     // not a guarantee), and the two readings are OR-ed here exactly as they were
     // before this became one definition.
-    // …and a seat the question holds WINDOW FOR WINDOW echoes it as surely
-    // as one it holds contiguously: a conjunction elides what its parts share
-    // (`What is the capital of France and the largest planet?` holds every
-    // window of `What is the largest planet?`, none of it in one run), and
-    // the comparison voiced the stored question as the analog's role
-    // (`…Paris.What is the largest planet?`, every version).  The witness
-    // reading, under the response's equivalence (evidence.md).
     const echoesQuery = (x: Uint8Array): boolean =>
       restates(query, x, 0, { proper: true }) ||
       (ctx.canon !== null &&
-        restates(query, x, 0, { equate: ctx.canon, proper: true })) ||
-      (asked !== null && x.length < asked.bytes.length &&
-        witness(offsetCanon(ctx, x), [asked.index], quantum).complete);
-    if (echoesQuery(b)) {
-      const fwd = await follow(ctx, bestAnalog.anchor, qv);
-      if (fwd !== null && fwd.length > 0 && !echoesQuery(fwd)) b = fwd;
-    }
+        restates(query, x, 0, { equate: ctx.canon, proper: true }));
+    // …and a stored form the question HOLDS from end to end (`echoes`, held.ts)
+    // echoes it as surely, elided or damaged: `What is the capital of France
+    // and the largest planet?` writes all of `What is the largest planet?`,
+    // none of it in one run.  A question is no role for the dominant either.
+    // What an echo gives way to is the point it establishes, or, where that
+    // echoes too, what follows it.
+    const voice = async (anchor: number, seat: Uint8Array) => {
+      const own = read(ctx, anchor);
+      const echoes = (x: Uint8Array): boolean =>
+        echoesQuery(x) || (bytesEqual(x, own) && pre.held.echoes(anchor));
+      if (!echoes(seat)) return seat;
+      if (!echoes(own)) return own;
+      const fwd = await follow(ctx, anchor, qv);
+      return fwd !== null && fwd.length > 0 ? fwd : seat;
+    };
+    [a, b] = [
+      await voice(dominant.anchor, a),
+      await voice(bestAnalog.anchor, b),
+    ];
     // VOICED IN THE ORDER THE QUERY POSED THEM.  `a` is the DOMINANT point
     // and `b` the analog, which is a ranking by consensus strength — not by
     // where either was asked about.  Reading the pair out in that ranking
@@ -1378,19 +1398,15 @@ export async function counterfactualTransfer(
     // the same sentence: measured on test/57, "What is the largest planet?
     // And what is the capital of France?" answered "The capital of France is
     // Paris.The largest planet is Jupiter." — both halves right, the order
-    // backwards, because France was the dominant point (accounted [[33,62],
-    // [0,27]] — the runs are literally in reverse query order).
-    //
-    // This is the SAME rule fuseAttention already applies one layer up ("a
-    // multi-topic answer should read in the order the question posed its
-    // topics"), applied to the pair a single comparison voices itself.  Each
-    // point's position is the earliest query byte its own aligned runs stand
-    // on — the same runs `cmpAccounted` prices the schema by, so order and
-    // cost read one source.
-    const earliest = (p: Point): number =>
-      runSpans(p).reduce((m, [s]) => Math.min(m, s), Infinity);
-    const analogPoint = bestAnalog.point ?? bestAnalog.src;
-    const swap = earliest(analogPoint) < earliest(dominant);
+    // backwards, because France was the dominant point.  Each stands where what
+    // it alone accounts for does (`placeOf`), as a fused answer does.
+    const [dominantRuns, analogRuns] = [
+      dominant,
+      bestAnalog.point ?? bestAnalog.src,
+    ]
+      .map(runSpans);
+    const swap = placeOf(analogRuns, dominantRuns)![0] <
+      placeOf(dominantRuns, analogRuns)![0];
     const answer = swap
       ? await joinWithBridge(ctx, b, a)
       : await joinWithBridge(ctx, a, b);
@@ -1436,8 +1452,10 @@ export async function counterfactualTransfer(
         ? `the question evidences the analog only with windows the dominant ` +
           `holds, the corpus' scaffolding, or runs another context holds too ` +
           `— it names one structure, not two, so there is nothing to compare`
-        : `the question evidences the dominant only with runs another context ` +
-          `holds too — it names a frame, not the structure compared from`,
+        : !dominantNamedApart()
+        ? `the question evidences the dominant only with runs another context ` +
+          `holds too — it names a frame, not the structure compared from`
+        : `an analog is a stored question the asker's holds only a part of`,
     );
   }
   t?.done(

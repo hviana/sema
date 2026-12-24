@@ -38,6 +38,8 @@ export interface SynonymJunction extends Junction {
   tier: SynonymJunctionTier;
   /** The substituted sibling's score. */
   confidence: number;
+  /** The two sides as the container spells them. */
+  sides: [Uint8Array, Uint8Array];
 }
 
 /** The exact node ids and halo siblings resolved for one junction call's two
@@ -545,10 +547,11 @@ export async function junctionSynonyms(
     j: Junction,
     tier: SynonymJunctionTier,
     confidence: number,
+    sides: [Uint8Array, Uint8Array],
   ) => {
     const prev = map.get(j.id);
     if (prev === undefined || confidence > prev.confidence) {
-      map.set(j.id, { ...j, tier, confidence });
+      map.set(j.id, { ...j, tier, confidence, sides });
     }
   };
 
@@ -580,7 +583,7 @@ export async function junctionSynonyms(
       unordered,
     );
     for (const c of containers) {
-      keepBest(singleOut, c, "single-synonym", v.confidence);
+      keepBest(singleOut, c, "single-synonym", v.confidence, [l, r]);
     }
   }
 
@@ -610,7 +613,7 @@ export async function junctionSynonyms(
       unordered,
     );
     for (const c of containers) {
-      keepBest(doubleOut, c, "double-synonym", v.confidence);
+      keepBest(doubleOut, c, "double-synonym", v.confidence, [l, r]);
     }
   }
   return [...doubleOut.values()];

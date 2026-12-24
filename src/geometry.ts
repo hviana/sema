@@ -7,9 +7,9 @@
 //      identically regardless of what follows — pure structural stability.
 //   3. The same rule recurses level after level until one root remains.
 
-import { addInto, copy, normalize, Vec, zeros } from "./vec.js";
-import { bindRow, Sema, sema, Space, twoEndedSeat } from "./sema.js";
-import { sameNode, SCALES, standsFor } from "./position.js";
+import { normalize } from "./vec.js";
+import { Sema, sema, Space, twoEndedSeat } from "./sema.js";
+import { bindRow, sameNode, SCALES } from "./position.js";
 import { Alphabet } from "./alphabet.js";
 import { LifeMemo } from "./memo.js";
 
@@ -19,44 +19,26 @@ import { LifeMemo } from "./memo.js";
 // dimension D, maxGroup, etc. — never a tuned magic number.  They live here
 // (not in a config file) because they follow from the structure itself.
 //
-// MEASUREMENT CAVEAT: these thresholds are compared against RaBitQ-ESTIMATED
+// MEASUREMENT CAVEAT: the cosine bars are compared against RaBitQ-ESTIMATED
 // cosines (1-bit stored codes scored against an 8-bit-quantized query; the
-// index never reranks with exact vectors) — all but the near dedup's, which
-// scores the two gists exactly (store.ts `nearDedupTarget`).  The derivations assume an exact
-// cosine; the estimator adds a small, rotation-uniformised error the bars do
-// not model.  This is benign for the inequality thresholds (they gate broad
-// regions), but it means NO decision may treat an estimated score as exact —
-// identity in particular is decided by content-addressed resolve(), never by
-// `score >= 1` (see recallByResonance tier 0).
+// index never reranks with exact vectors), and the small, rotation-uniformised
+// error of the estimate is not in them.  Benign for inequality gates over broad
+// regions, and why NO bar decides identity: the bytes do, by content-addressed
+// resolve() or within {@link identityBudget}.
 
-/** The store's geometric identity bar: cosine ≥ 1 − 1/√D, the space's own
- *  crosstalk (1/√D) away from identical, the floor at which `intern`'s near
- *  dedup treats two gists as the SAME node.  Recall reuses it
- *  to accept a near-identical query, and the climb to accept a containing form —
- *  one derived constant, never a tuned threshold.  NOTE: this fixed bar is
- *  the ESTIMATOR floor of an identity claim; a whole-span claim over a span
- *  longer than the perception quantum must use the scale-aware
- *  {@link identityBar}, which converts the tolerated fraction into bytes. */
-export function mergeThreshold(D: number): number {
-  return 1 - 1 / Math.sqrt(D);
-}
-
-/** The scale-aware IDENTITY bar for a whole-span resonance claim over a span
- *  of `len` bytes.  An identity claim may tolerate at most ONE river window W of
- *  foreign bytes — the perception quantum, the single-window budget near-dedup's
- *  `differsByOneWindow` grants — nor more than 1/√D of the span, the share the
- *  space's own crosstalk covers ({@link mergeThreshold}).  A FIXED cosine cannot
- *  say it: the fold reads grams of the lengths {@link SCALES}, and one changed
- *  run of w bytes breaks the w + m − 1 grams of length m it touches, so the bar
- *  is the mean share left.  Derived from W, D and the span; never tuned. */
-export function identityBar(D: number, maxGroup: number, len: number): number {
-  const run = Math.min(maxGroup, len / Math.sqrt(D));
-  // a run of w changed bytes breaks the w + m − 1 grams of length m it touches
-  let left = 0;
-  for (const m of SCALES) {
-    left += 1 - Math.min(1, (run + m - 1) / Math.max(1, len));
-  }
-  return left / SCALES.length;
+/** THE IDENTITY BUDGET: how many foreign bytes, in one run, a span of `len`
+ *  bytes may hold and still be the same span written differently — at most one
+ *  window W, the perception quantum, and at most the 1/√D of the span the
+ *  representation's own crosstalk covers.  Under √D bytes it is none: one mark
+ *  there tells two forms apart.  Counted on bytes (`oneSpanApart`), never read
+ *  off a cosine: a changed run breaks as many grams as stand on it, fewer at a
+ *  span's end than inside it.  Derived from W, D and the span; never tuned. */
+export function identityBudget(
+  D: number,
+  maxGroup: number,
+  len: number,
+): number {
+  return Math.floor(Math.min(maxGroup, len / Math.sqrt(D)));
 }
 
 /** The reach bar: what is left of a form when half a window's share of its
@@ -84,10 +66,10 @@ export function reachByScale(maxGroup: number): number[] {
  *  cosine between two independent random vectors in D dimensions (the same σ
  *  {@link significanceBar} takes three of).  It is the smallest difference in
  *  cosine that is distinguishable from the rotation-uniformised RaBitQ
- *  estimation error (see the MEASUREMENT CAVEAT above): a contrastive margin
- *  below it is quantisation noise, not evidence.  The consensus climb gates a
- *  region's vote on its discriminative margin clearing this floor — the
- *  minimal "above noise" bar, one σ, not the stricter 3σ relatedness bar.
+ *  estimation error (see the MEASUREMENT CAVEAT above).  It is also the share
+ *  of a span that tells no two forms apart ({@link identityBudget}), so the
+ *  consensus climb asks of a region's contrastive margin, read on the bytes,
+ *  that it clear this floor.
  *  Derived, never tuned. */
 export function estimatorNoise(D: number): number {
   return 1 / Math.sqrt(D);
@@ -298,16 +280,9 @@ export interface Grid {
 // and over the identity fold ({@link contentIdentity}), which can therefore
 // never disagree about the tree.
 //
-// LINEAR fold — intermediate gists are NOT normalized; only the final root is
-// (`rootOf`'s single normalize).  This is a deliberate change of similarity
-// semantics from the original per-group normalize, not a cached optimization:
-// the fold is now a pure linear operator — a superposition of positionally-
-// bound leaf vectors — so an interior node carries its span's natural
-// magnitude and a resonance score reads as byte-proportional overlap rather
-// than a scale-free cosine.  The mechanisms that depend on that reading
-// compensate for it EXPLICITLY, never silently: the contrastive margin on
-// approximate votes (voteRegions), company signatures decoupling halo company
-// from gist content (sema.ts), and the shared-frame analogy tier (match.ts).
+// Interior gists are NOT normalized; only the final root is (`rootOf`).  A node
+// keeps the magnitude of what its bytes say that is new (position.ts), which
+// its parent composes and no length stands in for.
 
 /** Fold `items[start .. start+count)` in groups of `mg` into `out`.
  *
@@ -790,7 +765,7 @@ export function contentFoldIncremental(
   // THE ROOT IS NORMALIZED IN PLACE, A CACHED SEGMENT NEVER IS.  With one
   // segment — or with a grouping that passes a lone item through — `folded`
   // IS a cached seg, and a later turn will reuse it as an interior node whose
-  // magnitude must stay byte-proportional.  Copy before normalizing, exactly
+  // magnitude is its bytes' own.  Copy before normalizing, exactly
   // as the stable-prefix twin does.  A single LEAF is copied too: its vector
   // is the shared alphabet entry and must never be written.
   const aliased = segs.some((s) => s.tree === folded.tree);
@@ -905,7 +880,7 @@ function joinFlat(space: Space, items: Folded[]): Folded {
   const kids = items.map((it) => it.tree);
   let len = 0;
   for (const it of items) len += it.len;
-  return { tree: sema(bindRow(space, kids.map((k) => k.v)), null, kids), len };
+  return { tree: sema(bindRow(kids.map((k) => k.v)), null, kids), len };
 }
 
 /** What the fold's SHAPE asks of the items it groups — see the note at the
@@ -1070,7 +1045,7 @@ function flatFold(
     const b = bytes.slice(from + k, from + k + 1);
     kids[k] = sema(alphabet.vecs[b[0]], b, null);
   }
-  const gist = bindRow(space, kids.map((k) => k.v));
+  const gist = bindRow(kids.map((k) => k.v));
   return { tree: sema(gist, null, kids), len: n };
 }
 
@@ -1189,7 +1164,7 @@ export function stablePrefixFoldIncremental(
     const only = segs[0].tree;
     const tree = only.kids === null
       ? only
-      : sema(Float32Array.from(only.v), null, only.kids);
+      : sema(sameNode(Float32Array.from(only.v), only.v), null, only.kids);
     if (tree.kids !== null) normalize(tree.v);
     return { tree, fold: { edges, segs } };
   }
@@ -1205,20 +1180,6 @@ function fold2(space: Space, a: Folded, b: Folded): Folded {
   return joinFlat(space, [a, b]);
 }
 
-/** Plain river fold WITHOUT the final root normalize — the segment-level
- *  building block of {@link stablePrefixFold} (interiors must keep their
- *  byte-proportional magnitude; only the whole perception's root is ever
- *  normalized).  Exported so callers that COMPOSE already-existing structural
- *  parts into a hypothetical synthetic root (see {@link composeStructuralGist})
- *  can feed the same raw primitive instead of duplicating its mathematics. */
-export function riverFoldRaw(space: Space, row: Folded[]): Folded {
-  if (row.length === 0) {
-    const z = new Float32Array(space.D);
-    return { tree: sema(z, new Uint8Array(0), null), len: 0 };
-  }
-  return riverFold(vectorFold(space), space, row);
-}
-
 /** The river's fixed-arity shape over any fold algebra: groups of maxGroup,
  *  the trailing partial group forced, level after level to one root. */
 function riverFold<T>(alg: FoldAlgebra<T>, space: Space, row: T[]): T {
@@ -1229,56 +1190,6 @@ function riverFold<T>(alg: FoldAlgebra<T>, space: Space, row: T[]): T {
     level = next;
   }
   return level[0];
-}
-
-// ---- structural composition (synthesize from EXISTING structural parts) ----
-
-/** One already-existing structural vector to compose, paired with the byte
- *  span (query-slot) length it stands in for.  `len`, not the vector's own
- *  magnitude, is what {@link composeStructuralGist} restores — the composed
- *  slot's NATURAL span, exactly as the linear river fold would carry it. */
-export interface StructuralPart {
-  v: Vec;
-  len: number;
-}
-
-/** Synthesize a hypothetical internal structure from already-existing
- *  structural vectors — NOT from bytes.  This is the raw positional
- *  composition the linear river fold already uses (see the folding header
- *  above): each part is positionally bound into its own seat, its natural
- *  span magnitude is preserved, the parts are linearly superposed, and only
- *  the final synthetic root is normalized.  It never calls {@link gistOf}
- *  (there is no `gistOf` here — geometry.ts has no store), never perceives a
- *  concatenated byte string, and never interns or stores a new node: the
- *  result is an opaque, ungrounded Vec for an ANN probe only. */
-export function composeStructuralGist(
-  space: Space,
-  parts: readonly StructuralPart[],
-): Vec {
-  const foldedParts: Folded[] = [];
-
-  for (const part of parts) {
-    if (part.len <= 0) continue;
-
-    const direction = copy(part.v);
-    normalize(direction);
-
-    const scaled = zeros(space.D);
-    addInto(scaled, direction, Math.sqrt(part.len));
-
-    foldedParts.push({
-      tree: sema(standsFor(scaled, part.len)),
-      len: part.len,
-    });
-  }
-
-  if (foldedParts.length === 0) return zeros(space.D);
-
-  const rawRoot = riverFoldRaw(space, foldedParts);
-
-  const result = copy(rawRoot.tree.v);
-  normalize(result);
-  return result;
 }
 
 // ---- n-D Hilbert curve ----

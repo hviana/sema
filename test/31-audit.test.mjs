@@ -94,6 +94,25 @@ test("B1: express of a related embedding returns bytes; of an unrelated vector, 
   await m.store.close();
 });
 
+test("B2: a vector near two forms alike expresses neither, and each form's own expresses it", async () => {
+  // The nearest form is far above the reach bar here, and so is its twin: what
+  // the vector says is their common stretch, and naming either invents the rest.
+  const m = newMind();
+  const twins = [
+    "the archive of the north tower opens on monday",
+    "the archive of the north tower opens on friday",
+  ];
+  await m.ingest(twins.map((t, i) => [t, `answer ${i}`]));
+  const { gistOf } = await import("../dist/src/mind/primitives.js");
+  const express = async (text) =>
+    new TextDecoder().decode(
+      await m.express(gistOf(m, new TextEncoder().encode(text))),
+    );
+  assert.equal(await express("the archive of the north tower opens on "), "");
+  for (const t of twins) assert.equal(await express(t), t);
+  await m.store.close();
+});
+
 // ═══════════════════════════════════════════════════════════════════════
 // Section C — perfect self-match with multiple predecessors
 // ═══════════════════════════════════════════════════════════════════════

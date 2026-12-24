@@ -5,6 +5,7 @@
 
 import type { Held } from "./held.js";
 import type { Vec } from "../vec.js";
+import type { Content } from "../kernel.js";
 import type { Sema } from "../sema.js";
 import type { BoundedMap, Store } from "../store.js";
 import type { Space } from "../sema.js";
@@ -202,11 +203,10 @@ export interface AttentionRead {
   ranked: Attention[];
 }
 
-/** A positioned region of a byte stream paired with its gist. */
+/** A span of a byte stream the geometry groups. */
 export interface Segment {
   start: number;
   end: number;
-  v: Vec;
 }
 
 /** A region of the query's perceived tree for the consensus climb. */
@@ -217,9 +217,8 @@ export interface Region {
   chunk: boolean;
   /** Whether the region's bytes resolve to a KNOWN node (content-addressed,
    *  exact).  Exact regions vote with full weight; approximate ones pay the
-   *  contrastive margin (see voteRegions) — under the linear fold a raw
-   *  resonance score is byte-overlap, evidence only in excess of its best
-   *  rival conclusion. */
+   *  contrastive margin (see voteRegions): what a node holds of the region is
+   *  evidence only in excess of what its best rival conclusion holds. */
   known: boolean;
   /** The stored node this region's bytes ARE, when the region came from a
    *  recognised SITE — content-addressed and exact, so the climb has no
@@ -399,7 +398,8 @@ export interface MindContext extends GraphSearchHost {
   /** Start offset of the user turn currently being answered. Zero for an
    *  ordinary respond() and for the first turn of a conversation. */
   currentTurnStart: number;
-  _edgeGuide: Vec | null;
+  /** The question as the kernel reads it, while one is being answered. */
+  _edgeGuide: Content | null;
   /** The question currently being answered, as the material `chooseNext`'s
    *  exact tier witnesses a continuation's establishing contexts against —
    *  its bytes (canonical when the response's canon preserves offsets) and
@@ -434,17 +434,11 @@ export interface MindContext extends GraphSearchHost {
     run: readonly [number, number],
     whole: Held,
   ): Promise<Uint8Array | null>;
-  /** Session cache of node-id → perceived gist, for candidate scoring
-   *  ({@link chooseAmong} in the reverse projection's recall path re-gists up to
-   *  √N contexts per pick — the measured bottleneck there).  `chooseNext` does
-   *  NOT use this cache; forward-edge disambiguation uses prevOf counts
-   *  (distributional evidence) instead of gist comparison, because for short
-   *  answer candidates the gist is dominated by accidental byte-pattern
-   *  correlations.  A node's bytes are immutable and perception is a pure
-   *  function of bytes, so an entry stays valid for the store's lifetime —
-   *  never invalidated.  Bounded LRU (byte-sized); a miss only re-perceives,
-   *  never a correctness risk. */
-  _gistCache: BoundedMap<number, Vec>;
+  /** Session cache of node-id → content as the kernel reads it (`contentAt`,
+   *  traverse.ts).  A node's bytes are immutable and the reading is a pure
+   *  function of them, so an entry is never invalidated.  Bounded LRU
+   *  (byte-sized); a miss only reads again, never a correctness risk. */
+  _contentCache: BoundedMap<number, Content>;
   /** DEPOSIT-path perception cache: content key (latin1) of a deposited
    *  input → its reusable content-fold state ({@link DepositCacheEntry}).  A
    *  deposit whose bytes extend a cached entry reuses that entry's
@@ -493,8 +487,7 @@ export function spliceAll(segs: Seg[]): Uint8Array | null {
  *  continuation, but that continuation is something the asker already said
  *  moments later in the SAME query, not a new answer.  Below one river
  *  window, byte overlap is chance, not evidence — the same floor
- *  identityBar and reachThreshold hold every other structural-overlap claim
- *  to. */
+ *  every other structural-overlap claim is held to. */
 export function segRestatesQuery(
   s: Seg,
   query: Uint8Array,
@@ -590,7 +583,7 @@ export function liftAnswerParts(
  *
  *  W is the line between them, and it is the same line the rest of the mind
  *  already draws: below one river window byte overlap is chance, not evidence
- *  (see identityBar and recognition's site floor).
+ *  (see recognition's site floor).
  *  Counting every scaffolding byte instead — which is what this did first —
  *  made punctuation preservation lose a tie it should win, and test/00's
  *  "period preserved" / "question mark preserved" caught it immediately. */

@@ -186,3 +186,79 @@ test("a part another part already voices is not voiced again", async () => {
   assert.equal(a.split("The largest planet is Jupiter.").length - 1, 1, a);
   await mind.store.close();
 });
+
+test("no half of a comparison says the question back, elided, damaged or offering its answer", async () => {
+  // The dominant's seat as much as the analog's: a stored question the asker's
+  // holds is no role.  A misspelled name leaves no run at the form's end, and
+  // an answer the question offers (`a fruit or a vegetable`) is still one.
+  const { Mind } = await import("../dist/src/index.js");
+  const mind = new Mind({ seed: 7 });
+  await mind.ingest([
+    ["What is the capital of France?", "The capital of France is Paris."],
+    ["What is the capital of Germany?", "The capital of Germany is Berlin."],
+    ["What is the capital of Japan?", "The capital of Japan is Tokyo."],
+    ["Who wrote Hamlet?", "Hamlet was written by William Shakespeare."],
+    ["Who wrote Faust?", "Faust was written by Goethe."],
+    ["Who painted the Mona Lisa?", "Leonardo da Vinci"],
+    ["Is a tomato a fruit or a vegetable?", "a fruit"],
+    ["What is the largest planet?", "Jupiter is the largest planet."],
+    ["What colour is the sky?", "blue"],
+  ]);
+  for (
+    const [asked, ...said] of [
+      ["Who wrote Hamlet and Faust?", "Shakespeare", "Goethe"],
+      [
+        "What is the capital of Germnay and who wrote Hamlt?",
+        "Berlin",
+        "Shakespeare",
+      ],
+      [
+        "Who painted the Mona Lisa and is a tomato a fruit or a vegetable?",
+        "Leonardo da Vinci",
+        "a fruit",
+      ],
+    ]
+  ) {
+    const answer = await mind.respondText(asked);
+    for (const part of said) {
+      assert.ok(answer.includes(part), `${asked} → ${answer}`);
+    }
+    assert.ok(!answer.includes("?"), `${asked} → ${answer}`);
+  }
+  await mind.store.close();
+});
+
+test("a comparison cites no question the asker writes only a part of", async () => {
+  const { Mind } = await import("../dist/src/index.js");
+  // Two halves of two questions ask neither, and saying both back is no answer;
+  // a thing the asker writes otherwise is not asked about, whatever of its
+  // frame the question holds.
+  for (
+    const [corpus, asked, said] of [
+      [
+        [
+          ["How tall is the Eiffel Tower?", "330 metres"],
+          ["When was Big Ben built?", "1859"],
+          ["Who wrote Hamlet?", "William Shakespeare"],
+        ],
+        "How tall is Big Ben?",
+        "",
+      ],
+      [
+        [
+          ["フランスの首都は？", "パリです"],
+          ["ドイツの首都は？", "ベルリンです"],
+          ["イタリアの首都は？", "ローマです"],
+          ["空は何色ですか？", "青です"],
+        ],
+        "スペインとドイツの首都は？",
+        "ベルリンです",
+      ],
+    ]
+  ) {
+    const mind = new Mind({ seed: 7 });
+    await mind.ingest(corpus);
+    assert.equal(await mind.respondText(asked), said);
+    await mind.store.close();
+  }
+});

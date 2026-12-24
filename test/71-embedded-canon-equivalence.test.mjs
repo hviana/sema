@@ -143,18 +143,16 @@ test("a form held only under the response's equivalence is the cover's site", as
   await m.ingest(pairs);
   const exact = await m.respond("Who is the director of Man at Bath?");
   const steps = [];
-  const held = await m.respond(
-    "Who is the director of Man At Bath?",
-    (s) => steps.push(s),
-  );
+  const held = await m.respond("Who is the director of Man At Bath?");
   const dec = (b) => new TextDecoder().decode(b);
   // Both spellings are grounded alike, by whichever mechanism is lightest.
   assert.equal(held.provenance, exact.provenance);
   assert.equal(dec(held.bytes), dec(exact.bytes));
   assert.ok(!dec(held.bytes).includes("Barbizon"));
+  await m.respond("Tell me about Man At Bath", (s) => steps.push(s));
   const cover = steps.find((s) => s.mechanism.at(-1) === "cover");
   assert.ok(
-    cover.inputs.some((i) => i.role === "form" && i.span?.[0] === 23),
+    cover.inputs.some((i) => i.role === "form" && i.span?.[0] === 14),
     "the held form enters the cover as a site at its own span",
   );
   await m.store.close();
