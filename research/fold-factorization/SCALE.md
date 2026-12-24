@@ -217,6 +217,18 @@ twelve further unopened sources (`corp10.mjs`), seeds 41 and 42, arms B, Bs, Is,
 unanswerable questions doubled, criterion 1 unchanged on sentences and unanswerable
 questions, judged on the replication alone.
 
+### Result of the replication (`ev/replication.txt`): criterion 1 fails
+
+| right % (false %) | B | Bs | Is | Ms |
+| --- | --- | --- | --- | --- |
+| sentences | 80.3 (12.5) | 80.5 (13.0) | 81.4 (11.8) | 82.2 (12.1) |
+| unanswerable: answered | 78.8 | 77.1 | 78.3 | 79.3 |
+
+Ms − Bs +1.7 ± 0.5 (p 0.007), as before. Ms − Is +0.7 ± 0.4, **p 0.082**. False answers
+to the unanswerable, Ms − Bs **+2.2** ± 0.5 (limit 2). Both parts the first run passed by
+a hair fail here. **The present fold stays.** Criterion 2 holds again: Bs − B +0.2 on
+sentences, −1.7 ± 0.6 (p 0.004) on the unanswerable.
+
 ### One law instead of three rules (written while the replication ran, its results unread)
 
 The suite showed what the frozen decision breaks: beyond failures of the laboratory
