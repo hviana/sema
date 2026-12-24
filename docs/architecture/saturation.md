@@ -86,8 +86,8 @@ A preamble every deposit carries (a system prompt) is hash-consed into one
 structure, so structural counts miss it, but the climb sees it: bytes every
 ranked anchor begins with distinguish none. A further point focused there is no
 root (`leading-scaffolding`; the dominant is exempt, `test/17`), the votes of
-regions inside it are dropped, and fusion skips a point whose strongest evidence
-is under a window (`reasoning.ts`).
+regions inside it are dropped. The join refuses a meet no window of which
+reaches less than every form.
 
 ## The ranking is an estimate
 

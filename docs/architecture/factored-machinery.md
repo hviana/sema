@@ -36,7 +36,7 @@ Each row is a contract that broke at least once when it existed twice:
   other forms, several or only inherited continuations, the question partly
   outside (`evidence.md`).
 - `otherInstance` (`mind/traverse.ts`): another instance of the question,
-  refused by recall's anchor and bridge, fusion, CAST and the join
+  refused by recall, fusion, CAST and the join
   (`evidence.md`).
 - `heldWithin` (`mind/traverse.ts`): the piece: a node a larger form holds
   (parents or containers); its negation is a deposited top.
@@ -51,13 +51,13 @@ Each row is a contract that broke at least once when it existed twice:
 - `pairVariants` (`mind/junction.ts`): a pair up to synonyms: each side or both
   a halo sibling; `licensedVariants` keeps each side's best grade.
 - `junctionContainersFrom` + `WalkCache` (`mind/junction.ts`): the
-  content-addressed ascent of the bridge and attention.
+  content-addressed ascent of the junction and attention.
 - `joinWithBridge` (`mind/resonance.ts`): joining two results outside the
   search: `bridge(left, right)`, or a bare join traced as `bridgeMiss`.
 - `bytesKey` (`bytes.ts`): the content key of a sequence of byte strings,
   length-prefixed, so injective for arbitrary bytes (`test/02`).
-- `dismissedKnownContent` (`mind/bridge.ts`): the gap guard shared by
-  substitution and CAST: no dismissed window may resolve as known content.
+- `Held` (`mind/held.ts`): what the question holds of a stored experience, read
+  by the exact kernel (`recall.md`).
 - `locate` / `alignGraded` / `frameSlots` / `project` (`mind/match.ts`): the
   matcher family; gates belong to the consumers (`match-project.md`).
 - `witness` / `windowIndex` (`mind/evidence.ts`): order-free W-window coverage,

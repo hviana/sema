@@ -20,7 +20,7 @@ the container-as-hub saturation in `saturation.md`).
 - Cut: `dominates(reach, N)`. A majority is scaffolding, and a minority
   discriminates. The climb reads the graded form of the same cut, weighing a
   region by `ln(N/c)`.
-- Read by the consensus climb, `confluence`'s gate and the substitution bridge.
+- Read by the consensus climb, `confluence`'s gate and recall (`Held`).
 
 **The cohort: the structures aligned to this question.**
 
@@ -39,7 +39,7 @@ the container-as-hub saturation in `saturation.md`).
 - Cut: `0` anchors nothing, `≥ 2` marks reuse, and past the hub bound,
   scaffolding.
 - Read by `hubWindows`, `scaffoldExtents`, `allWindowsAreScaffolding` and every
-  rarest-window choice (the bridge's anchors, a frame's siblings).
+  rarest-window choice (a frame's siblings).
 
 **Scaffolding is nobody's evidence and nobody's debt.** A window in more than
 `√N` places explains nothing, because every fact holds it. So a step cannot pay
@@ -59,6 +59,6 @@ discriminates nothing and abstracts nothing.
 - `test/17` — the weave-local frame, `AGREEMENT` and `dominates`, against corpus
   reach (the reorder probe).
 - `test/34` — containment and reach-driven disambiguation.
-- `test/73` — a question made only of scaffolding is abstained from by the
-  bridge; places are counted on both surfaces.
+- `test/73` — a question made only of scaffolding is abstained from;
+  places are counted on both surfaces.
 - `test/22` — the hub floor on small stores.

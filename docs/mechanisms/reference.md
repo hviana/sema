@@ -38,8 +38,7 @@ a carriage or a fact about it: the reading abstains (`Run gcc hello.c`,
 and so is a subject's answer to another question when the precedents share no
 window beyond it (`answersUnasked`). `AGREEMENT` votes or more derive it
 (`reference`); one precedent cannot show that what varies does not decide the
-answer (France says nothing about Peru): said as the nearest stored form
-(`recall`) if near.
+answer (France says nothing about Peru), and says nothing.
 
 ## Cost
 
@@ -52,7 +51,7 @@ before `frames()`.
 
 ## Provenance
 
-`reference` (or `recall` for one precedent), with the trace steps
+`reference`, with the trace steps
 `bindReferent`, `referenceLicence`, `bindPrecedent` (every precedent, for and
 against, and the vote), `precedentLicence` and `unaskedPrecedent`.
 

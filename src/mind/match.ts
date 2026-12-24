@@ -183,6 +183,24 @@ export function alignRuns(
   query: Uint8Array,
   ct: Uint8Array,
 ): Array<{ qs: number; qe: number; cs: number }> {
+  const runs: Array<{ qs: number; qe: number; cs: number }> = [];
+  for (const r of sharedStretches(ctx, query, ct)) {
+    const clash = runs.some((o) =>
+      (r.qs < o.qe && o.qs < r.qe) ||
+      (r.cs < o.cs + (o.qe - o.qs) && o.cs < r.cs + r.len)
+    );
+    if (!clash) runs.push({ qs: r.qs, qe: r.qe, cs: r.cs });
+  }
+  return runs.sort((a, b) => a.qs - b.qs);
+}
+
+/** Every maximal stretch the two streams share, longest first, by
+ *  seed-and-extend over windows of `space.maxGroup`. */
+function sharedStretches(
+  ctx: MindContext,
+  query: Uint8Array,
+  ct: Uint8Array,
+): Array<{ qs: number; qe: number; cs: number; len: number }> {
   if (ctx.meter) {
     ctx.meter.alignments++;
     // The alignment family's honest unit: the seed index is O(|query|) but
@@ -227,16 +245,40 @@ export function alignRuns(
       found.push({ qs: i, qe: i + len, cs: j, len });
     }
   }
-  found.sort((a, b) => b.len - a.len);
+  return found.sort((a, b) => b.len - a.len);
+}
+
+/** The runs two streams share in ONE order: the longest stretch they share, and
+ *  the same of what stands before it on both sides and of what stands after.  A
+ *  stretch that reaches into one already kept is cut there, not dropped: two
+ *  parts often share the byte they meet at. */
+export function orderedRuns(
+  ctx: MindContext,
+  query: Uint8Array,
+  ct: Uint8Array,
+): Array<{ qs: number; qe: number; cs: number }> {
   const runs: Array<{ qs: number; qe: number; cs: number }> = [];
-  for (const r of found) {
-    const clash = runs.some((o) =>
-      (r.qs < o.qe && o.qs < r.qe) ||
-      (r.cs < o.cs + (o.qe - o.qs) && o.cs < r.cs + r.len)
+  const least = Math.min(ctx.space.maxGroup, ct.length);
+  const within = (
+    all: ReturnType<typeof sharedStretches>,
+    [q0, q1]: [number, number],
+    [c0, c1]: [number, number],
+  ): void => {
+    const cut = all.map((r) => {
+      const a = Math.max(0, q0 - r.qs, c0 - r.cs);
+      const b = Math.min(r.len, q1 - r.qs, c1 - r.cs);
+      return { qs: r.qs + a, qe: r.qs + b, cs: r.cs + a, len: b - a };
+    }).filter((r) => r.len >= least);
+    if (cut.length === 0) return;
+    const r = cut.reduce((a, b) =>
+      b.len > a.len || (b.len === a.len && b.qs < a.qs) ? b : a
     );
-    if (!clash) runs.push({ qs: r.qs, qe: r.qe, cs: r.cs });
-  }
-  return runs.sort((a, b) => a.qs - b.qs);
+    within(cut, [q0, r.qs], [c0, r.cs]);
+    runs.push({ qs: r.qs, qe: r.qe, cs: r.cs });
+    within(cut, [r.qe, q1], [r.cs + r.len, c1]);
+  };
+  within(sharedStretches(ctx, query, ct), [0, query.length], [0, ct.length]);
+  return runs;
 }
 
 /** A run from {@link alignGraded} — the ALIGNED matcher extended with the
@@ -367,8 +409,8 @@ export function alignGraded(
 //
 //     "these bytes occupy a place the corpus keeps open"   (bind).
 //
-// Both arrive as unaligned residue. That single missing distinction is why the
-// substitution bridge refuses on `attestedQ`, why the cover charges PASS over a
+// Both arrive as unaligned residue. That single missing distinction is why
+// recall refuses a swap the corpus never showed, why the cover charges PASS over a
 // slot, and why CAST reads a filler as noise rather than as the variable it is.
 // The family below supplies it, and it lives HERE — not in any mechanism —
 // because it is the ordinary (matcher, projection, gate) triple of
@@ -390,16 +432,8 @@ export function alignGraded(
 /** One place two byte streams DISAGREE, between runs where they agree: the
  *  query span `[qs,qe)` standing where the candidate's `[cs,ce)` stands.
  *
- *  Two mechanisms read the same gap and ask OPPOSITE questions of it, which is
- *  why the shape lives here rather than in either of them:
- *
- *    • the substitution bridge asks whether the two sides MEAN THE SAME, and
- *      so EXPANDS the gap (absorbing flanking matched bytes) until the query
- *      side is corpus-attested and the pair clears the concept bar;
- *    • the frame reading asks WHERE THE SLOT IS, and so CONTRACTS it
- *      ({@link contractGap}) until the two sides share nothing at all.
- *
- *  Neither reading is derivable from the other, and both need the same gap. */
+ *  The frame reading asks WHERE THE SLOT IS, and so CONTRACTS the gap
+ *  ({@link contractGap}) until the two sides share nothing at all. */
 export interface AlignGap {
   qs: number;
   qe: number;
@@ -425,9 +459,7 @@ export interface AlignGap {
  *
  *  Gaps come back in SWEEP order (right sweep, then left), not query order,
  *  and only the INTERIOR ones are reported — a consumer that needs the query's
- *  unmatched head or tail derives it from `matched`.  Both are the bridge's
- *  contract, which prices its edges separately (see its matchStart/matchEnd
- *  window test); {@link frameSlots} takes the other reading. */
+ *  unmatched head or tail derives it from `matched`. */
 export function alignAround(
   ctx: MindContext,
   q: Uint8Array,
@@ -754,7 +786,7 @@ export function frameSlots(
 
 /** Every proposed form read as an instance of the query (`frameSlots`) — the
  *  inventory `Precomputed.frames` keeps for a response and every reader of a
- *  pairing (reference, the substitution bridge) judges.
+ *  pairing (reference) judges.
  *
  *  PHRASE SCALE, the one bound applied: a form an order of magnitude longer
  *  than the query is not a candidate for BEING it with a span replaced, and
@@ -808,8 +840,7 @@ export function instancesOf(
  *     dominate the query, or the query is not a variant of the anchor at all
  *     and the anchor's occupant of anything is beside the point;
  *  2. both sides of the position must reach one river window — below it byte
- *     overlap is chance, not evidence (the floor identityBar and the bridge's
- *     attestedQ both draw);
+ *     overlap is chance, not evidence (the floor identityBar draws);
  *  3. the projection must voice the anchor's filler and NOT the query's
  *     referent.  Voicing both is a projection that carried the asker's own
  *     occupant through, which is exactly what a licensed reference does and
@@ -945,7 +976,7 @@ export async function haloSiblings(
   bar: number = conceptThreshold(ctx.store.D),
 ): Promise<Hit[]> {
   // Per-response memo for the DEFAULT-ARGUMENT reading (the one the concept
-  // hop, the bridge's synonym tier, and reasoning's synonym expansion all
+  // hop, the junction's synonym tier, and reasoning's synonym expansion all
   // use): the same node's siblings are asked for repeatedly within one
   // response (bridge pairs share sides), each a full halo-ANN query, and the
   // store is read-only while a response is in flight.  Keyed by the response

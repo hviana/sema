@@ -50,8 +50,10 @@ const TWO_HOP = "What is the capital of the country of Eiffel Tower?";
 // 50 up, across seeds 7/42/99 and D 512/1024, and survives a full entity
 // rename — so it is a structural fixture, not a byte-pattern one.
 //
-// ONE deposit opens with the question's `What is the`.  The fixture once gave
-// all fifty that opening, and the substitution then took its subject from a
+// ONE deposit opens with the question's `What is the`, and leads elsewhere by
+// nothing else the question writes: `What is the status of my request 0?` is
+// the question with known parts swapped (`unlicensedSwap`), and no weave is
+// built on it.  The fixture once gave all fifty that opening, and the substitution then took its subject from a
 // filler deposit the question names by nothing of its own (`What is the` opens
 // fifty contexts) — the separate defect a substitution subject named apart
 // closes (test/29).  With the opening the subject's alone, the substitution
@@ -59,7 +61,7 @@ const TWO_HOP = "What is the capital of the country of Eiffel Tower?";
 // still `France capital`, uncommitted.
 const filler = (i) => [
   i === 0
-    ? `What is the status of my request ${i}?`
+    ? "What is the weather for today"
     : `Status of request ${i}?`,
   `I have token number ${i} waiting.`,
 ];
@@ -171,4 +173,20 @@ test("an analogy still transfers from a structure the query never names", async 
     /freezing/i.test(got),
     `property transfer lost — expected "freezing", got ${JSON.stringify(got)}`,
   );
+});
+
+test("a question that writes two structures out displaces neither", async () => {
+  // Redirection read the second as what replaces the first, accounted for both,
+  // and voiced `4` alone.
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  await m.ingest([
+    ["What is the capital of France?", "The capital of France is Paris."],
+    ["What is the capital of Japan?", "The capital of Japan is Tokyo."],
+    ["What is 2+2?", "4"],
+  ]);
+  assert.equal(
+    await m.respondText("What is the capital of France? What is 2+2?"),
+    "The capital of France is Paris. 4",
+  );
+  await m.store.close();
 });

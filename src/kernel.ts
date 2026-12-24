@@ -20,6 +20,9 @@ const KEPT = Float64Array.from({ length: FAR }, (_, d) => {
   return s / RATES.length;
 });
 
+/** Opens the key of a gram its span cut short: no byte. */
+const CUT = "\u0100";
+
 /** A span as the kernel reads it: per scale, where each gram ends and how new
  *  it is there; `mass` is the span's own ‖g‖². */
 export interface Content {
@@ -34,7 +37,7 @@ export function contentOf(bytes: Uint8Array): Content {
     const at = new Map<string, number[]>();
     for (let i = 0; i < n; i++) {
       // a gram the span's start cuts short is that start, and no gram else
-      let key = i < m - 1 ? "^" : "";
+      let key = i < m - 1 ? CUT : "";
       for (let j = Math.max(0, i - m + 1); j <= i; j++) {
         key += String.fromCharCode(bytes[j]);
       }
@@ -79,6 +82,69 @@ export function inner(x: Content, y: Content): number {
     }
   }
   return sum / SCALES.length;
+}
+
+/** Whether a gram stands whole inside its span; a cut-short one is the start of
+ *  that span, and says nothing of what a stretch of it would hold. */
+const isWhole = (gram: string): boolean => !gram.startsWith(CUT);
+
+/** ⟨g(x), T_shift g(y)⟩ over the grams that stand whole in both, per scale. */
+function innerAt(x: Content, y: Content, shift: number): number[] {
+  return x.grams.map((grams, s) => {
+    let sum = 0;
+    for (const [gram, l] of grams) {
+      const r = isWhole(gram) ? y.grams[s].get(gram) : undefined;
+      if (r !== undefined) sum += pairs(l, r, shift);
+    }
+    return sum;
+  });
+}
+
+/** What the scales say together. */
+export const total = (byScale: readonly number[]): number =>
+  byScale.reduce((a, b) => a + b, 0);
+
+/** A span's own magnitude over its whole grams, per scale. */
+export const magnitude = (x: Content): number[] => innerAt(x, x, 0);
+
+/** WHAT TWO SPANS SAY TOGETHER, when either may stand anywhere in the other: max
+ *  over shifts of the transported product, per scale.  The shifts tried are the ones most
+ *  new grams agree on: a repeat proposes no place of its own, so a periodic
+ *  span costs its length. */
+export function placed(x: Content, y: Content): number[] {
+  const votes = new Map<number, number>();
+  for (let s = 0; s < SCALES.length; s++) {
+    for (const [gram, l] of x.grams[s]) {
+      const r = isWhole(gram) ? y.grams[s].get(gram) : undefined;
+      if (r === undefined) continue;
+      for (let i = 0; i < l.length; i += 2) {
+        if (l[i + 1] < 1) continue;
+        for (let j = 0; j < r.length; j += 2) {
+          if (r[j + 1] < 1) continue;
+          const at = l[i] - r[j];
+          votes.set(at, (votes.get(at) ?? 0) + 1);
+        }
+      }
+    }
+  }
+  const shifts = [...votes].sort((a, b) =>
+    b[1] - a[1] || Math.abs(a[0]) - Math.abs(b[0]) || a[0] - b[0]
+  ).slice(0, W);
+  let best = SCALES.map(() => 0);
+  for (const [shift] of shifts) {
+    const at = innerAt(x, y, shift);
+    if (total(at) > total(best)) best = at;
+  }
+  return best;
+}
+
+/** HOW MUCH OF ONE THE OTHER HOLDS, per scale: {@link placed} over the smaller of
+ *  the two magnitudes.  In all, 1 when either is a stretch of the other; spans
+ *  that share words but not their order, or nothing but their language, hold
+ *  little of one another. */
+export function holding(x: Content, y: Content): number[] {
+  const least = Math.min(total(magnitude(x)), total(magnitude(y)));
+  return placed(x, y).map((v) => least > 0 ? v / least : 0);
 }
 
 /** The cosine of two spans. */

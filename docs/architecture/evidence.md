@@ -251,8 +251,8 @@ answers nothing more. They still count as forms that share a frame when the
 question-entity fallback asks whether its hypothesis shows.
 
 **The proposals are one inventory, and their siblings.** The climb's points and
-the response's resonance inventory — the forms `reference` and the substitution
-bridge read as instances — are taken alternately under one budget
+the response's resonance inventory — the forms `reference` reads as
+instances — are taken alternately under one budget
 (`instanceProposals`, `chainReach(W)`); the points alone miss co-instances the
 resonance ranks. One region votes for one context, so the climb's points hold
 one instance of a frame several share. Once a co-instance has shown the frame,
@@ -289,8 +289,8 @@ filler. A form witnessing all the question's slot says the question and more
 
 - recall's consensus anchor refuses it, else
   `Where was Nicki Minaj (Nicki Minaj Song) born?` answers another performer's
-  question, as does the substitution bridge;
-- fusion does not fuse it as another topic;
+  question;
+- no stretch of the question is answered by it;
 - no CAST schema transfers through it, else Shakira's birthplace is set against
   `John Lennon`;
 - the join takes it for no constraint: it binds the frame, and its evidence
@@ -360,7 +360,7 @@ whole (`learntWhole`): every continuation it holds is inherited. Suffix
 inheritance admits a reused piece once two deposits share it, so `ther` carries
 only the fact of the first `… mother` context deposited after that, and cover
 would voice `Otto the Great`'s mother for `Anne of Kiev's grandmother`. A form
-learnt whole keeps its one continuation (the definition, bridge and ALU suites
+learnt whole keeps its one continuation (the definition and ALU suites
 fail without that exception), unless every window of it is scaffolding: the song
 `What` names nothing in `What country is Jerry Bock a citizen of?`
 (`test/154.20`). On the 2Wiki fixtures the rule costs one answer, a title
@@ -397,8 +397,7 @@ fragments with several.
   cover, CAST, recall, reference.
 - `bindPrecedent`: with no form near the question, the tops it mostly witnesses
   are precedents.
-- recall's anchor, fusion roots, CAST schemas: a co-instance is never voiced or
-  fused; a comparison names each side by a run no other context holds.
+- recall's anchor, CAST schemas: a co-instance is never voiced; a comparison names each side by a run no other context holds.
 
 ## What the question owes
 

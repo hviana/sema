@@ -31,10 +31,9 @@
  *
  *  PHASES NEST, AND ARE NOT DISJOINT.  `think` contains every mechanism
  *  phase; a mechanism's `floor` contains whatever shared analysis it
- *  first-touched (`attention`, `weave`); `recall.run` contains
- *  `substitutionBridge`.  Read a
- *  phase as "wall-clock spent inside this, inclusive" — never sum them and
- *  expect the total.  `CostReport.elapsedMs` is the only whole.
+ *  first-touched (`attention`, `weave`).  Read a phase as "wall-clock
+ *  spent inside this, inclusive" — never sum them and expect the total.
+ *  `CostReport.elapsedMs` is the only whole.
  *
  *  Shared analyses are charged to THEMSELVES, not to the mechanism that
  *  first-touched them: the first toucher pays the wall clock, but every

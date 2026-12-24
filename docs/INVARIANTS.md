@@ -12,7 +12,7 @@ the tests that fail when they break.
 | 4  | One cost currency      | `graph-search.ts` (`MICRO`…`PASS`), `src/derive` (min, +), `attention.ts` (`poolVotes`, +, +), `pipeline.ts` (`weigh`)                            | `test/04`, `test/55`, `test/151`                  |
 | 5  | Match → project → gate | `match.ts`                                                                                                                                        | `test/31`, `test/47`, `test/76-reference-binding` |
 | 6  | Inference isonomy      | `mechanisms.ts`, `pipeline-mechanism.ts` (`PipelineMechanism`, `Precomputed`), `pipeline.ts` (`think`, `worthRunning`), `composition.ts`          | `test/04`, `test/93`, `test/153`, `test/160`      |
-| 7  | Commonality            | `traverse.ts` (`reachOf`, `hubWindows`), `geometry.ts` (`dominates`, `AGREEMENT`), `cast.ts` (`depth[]`), `bridge.ts` (rarity)                    | `test/17`, `test/34`, `test/73`                   |
+| 7  | Commonality            | `traverse.ts` (`reachOf`, `hubWindows`), `geometry.ts` (`dominates`, `AGREEMENT`), `cast.ts` (`depth[]`), `held.ts` (`framing`)                   | `test/17`, `test/34`, `test/73`                   |
 | 8  | Bounded reads          | `store.ts` (`*First`, `containersSlice`, `has*`, `bytesPrefix`, `chainRun`), `traverse.ts` (`hubBound`, `hubCap`)                                 | `test/14`, `test/89`, `test/90`, `test/119`       |
 | 9  | Store                  | `store.ts` (`AbstractStore`, `intern`), `store-sqlite.ts`, `mind.ts` (`rebuildDerived`)                                                           | `test/02`, `test/08`, `test/36-bloom`             |
 | 10 | Fold contract          | `geometry.ts` (`contentLevels`, `contentIdentity`), `primitives.ts` (`branchNaming`), `canonical.ts`, `canon.ts`                                  | `test/59`, `test/63`, `test/148`, `test/152`      |
@@ -30,7 +30,7 @@ answer): `test/91`, `test/96`.
 Every law above serves one contract the code cites by this file's name: **when
 the evidence does not decide, say less, never something invented.** A budget
 that runs out abstains and is counted (`junctionBudgetExhausted`). A question
-whose every window is scaffolding is not bridged. When nothing accounts for the
+whose every window is scaffolding names no form. When nothing accounts for the
 question, the price makes silence the lightest answer, and an answer that is
 only near says so. A gap is honest; an assembly of content the evidence did not
 license is a fabrication. Pinned by `test/28`, `test/73` and `test/84`.

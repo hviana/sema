@@ -320,11 +320,11 @@ test("137.5 the positional reading is the law's, and the offset caller asks it",
   );
   assert.match(
     reasoning,
-    /restates\(query, cont, 0, \{ from: root\.end \}\)/,
+    /restates\(query, g, 0, \{ from: a \}\)/,
     "the alreadyAnswered guard must ask the law's positional reading",
   );
   assert.ok(
-    !/indexOf\(query, cont, root\.end\)/.test(reasoning),
+    !/indexOf\(query, g\b/.test(reasoning),
     "the containment is spelled inline again: the offset reading belongs to the law",
   );
 });

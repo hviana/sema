@@ -52,14 +52,15 @@ Further competence checks:
   `The`), after what it displaces. A substitute that is a fragment answering
   other questions (`ong)?`, of every `… (… Song)?` question) is refused, and so
   is a redirection of a dominant the question does not displace: a question
-  restating one of its continuations keeps that answer (`test/29` D2).
+  restating one of its continuations keeps that answer (`test/29` D2), and one
+  writing both structures out asks two things (`test/86`).
 - **Comparison.** The dominant is seated against one analog (`seatOfNode`),
   corroborated by `analogyStrength`: halo company at `conceptThreshold`, else
   the frame tier (`test/47`). The question names each with a run it holds apart
   from the other's (its runs, its form, the fact it voices), not scaffolding,
   held by no other context (`heldElsewhere`), or a stranger's fact is glued to
-  the answer. A frame-tier analog dismisses no stored content
-  (`dismissedKnownContent`), the largest gap is smaller than the dominant's
+  the answer. A frame-tier analog leaves no stored window of the
+  question unexplained, the largest gap is smaller than the dominant's
   context, and the climb committed one root: several roots are several things
   asked (`test/32` C1). Past the similarity gates, the analog is the candidate
   holding the most question bytes (`namedBytes`), none on a tie (`test/29` C5).

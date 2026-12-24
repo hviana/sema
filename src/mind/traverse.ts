@@ -6,7 +6,7 @@
 // The PROJECTIONS built on these walks (follow, conceptHop, reverseContext,
 // project) live in match.ts — the elementary match-and-project operation.
 
-import { alignRuns } from "./match.js";
+import { orderedRuns } from "./match.js";
 import { addInto, cosine, dot, normalize, Vec, zeros } from "../vec.js";
 import { LifeMemo, MemoMap } from "../memo.js";
 import {
@@ -933,13 +933,30 @@ export function chainNext(ctx: MindContext, id: number): number | undefined {
 
 /** The response canonicalizer's reading of `bytes` when it keeps every offset
  *  — so a window found in the canonical bytes sits at the same place in the
- *  asker's — else the bytes themselves.  Text canon is offset-preserving on
- *  ASCII without interior whitespace runs; where it is not, the raw bytes are
- *  read and a case-variant window simply does not match. */
+ *  asker's.  Text canon is offset-preserving on ASCII without interior
+ *  whitespace runs; where a stretch is not, that stretch is read raw and only a
+ *  variant window of its own does not match: the bytes are halved until what
+ *  moves the offsets stands alone, and the reading is kept only where it is the
+ *  same content (one canonical form). */
 export function offsetCanon(ctx: MindContext, bytes: Uint8Array): Uint8Array {
-  if (ctx.canon === null) return bytes;
-  const c = ctx.canon(bytes);
-  return c.length === bytes.length ? c : bytes;
+  const { canon } = ctx;
+  if (canon === null) return bytes;
+  const whole = canon(bytes);
+  if (whole.length === bytes.length) return whole;
+  const out = bytes.slice();
+  const read = (s: number, e: number): void => {
+    const c = canon(bytes.subarray(s, e));
+    if (c.length === e - s) out.set(c, s);
+    else if (e - s > ctx.space.maxGroup) {
+      const mid = (s + e) >> 1;
+      read(s, mid);
+      read(mid, e);
+    }
+  };
+  const mid = bytes.length >> 1;
+  read(0, mid);
+  read(mid, bytes.length);
+  return bytesEqual(canon(out), whole) ? out : bytes;
 }
 
 /** A FRAGMENT ANSWERS OTHER QUESTIONS.  A recognised form that sits inside
@@ -1354,7 +1371,7 @@ function sampledWindows(from: number, to: number, W: number): number[] {
  *  on.  Components are normalized before bundling, so one context's mass is
  *  not a weight on the span.  Null where nothing keeps company.  It is the
  *  query-time counterpart of the write-side halo pours: the use of a run a step
- *  is named by (`useOf`), the substitution bridge's synonym tier and the analog
+ *  is named by (`useOf`), a swap's licence (`licensed`) and the analog
  *  tests read this one object (a second reading — each window's own halo
  *  with the roots of its voter climb — answered the same on the suite and on
  *  900 fresh queries). */
@@ -1679,17 +1696,18 @@ function minimalPairs(
   return shown ? "shown" : "unread";
 }
 
-/** The company of the bytes where two spellings PART: the span halo of the
- *  windows that touch `[s, e)` — at least one window, inside `bytes`.  The
- *  bytes the two share are left out, because so is their company: read in,
- *  a shared `est ` lent `est ocean ` the company of `est planet `. */
-export function partingHalo(
+/** The company of the bytes where two spellings PART: the span halo of
+ *  `[s, e)`, or, below one window, of the windows that touch it.  The bytes the
+ *  two share are left out, because so is their company: read in, a shared `est `
+ *  lent `est ocean ` the company of `est planet `. */
+function partingHalo(
   ctx: MindContext,
   bytes: Uint8Array,
   s: number,
   e: number,
 ): Vec | null {
   const W = ctx.space.maxGroup;
+  if (e - s >= W) return spanHalo(ctx, bytes, s, e);
   const a = Math.max(0, s - W + 1);
   const b = Math.min(bytes.length, Math.max(e + W - 1, a + W));
   return spanHalo(ctx, bytes, a, b);
@@ -1840,29 +1858,156 @@ function swapOf(
   raw: Uint8Array,
 ): { stored: [number, number]; asked: [number, number] } | null {
   const part = partedFrom(ctx, raw);
-  if (part === null || part.identical) return null;
+  if (part === null) return knownElsewhere(ctx, raw);
+  if (part.identical) return null;
   const { a, fe, qe, storedPart, askedPart } = part;
   const W = ctx.space.maxGroup;
-  const q = ctx._edgeAsked!;
-  // …and parts that share a window are a rewording around common content
-  // (several gaps — the substitution bridge's alignment), not one piece for
-  // another.
+  // …and parts that share a window are several gaps around common content, each
+  // read on its own.
   const parts = windowIndex(offsetCanon(ctx, storedPart), W);
   const askedCanon = offsetCanon(ctx, askedPart);
   for (let o = 0; o + W <= askedCanon.length; o++) {
-    if (parts.has(latin1(askedCanon.subarray(o, o + W)))) return null;
+    if (parts.has(latin1(askedCanon.subarray(o, o + W)))) {
+      return knownElsewhere(ctx, raw);
+    }
   }
-  const hs = partingHalo(ctx, raw, a, fe);
-  const hq = partingHalo(ctx, q.raw, a, qe);
-  const company = hs !== null && hq !== null ? cosine(hs, hq) : 0;
-  return substitutes(ctx, storedPart, askedPart, company)
+  return licensed(ctx, raw, [a, fe], [a, qe])
     ? null
     : { stored: [a, fe], asked: [a, qe] };
 }
 
+/** Whether the corpus SHOWS the question's part and the form's to stand for one
+ *  another ({@link substitutionGrade} 2).  Company alone would license any two
+ *  parts of one stored context. */
+function licensed(
+  ctx: MindContext,
+  raw: Uint8Array,
+  stored: [number, number],
+  asked: [number, number],
+): boolean {
+  if (!balanced(stored, asked)) return false;
+  const q = ctx._edgeAsked!.raw;
+  const hs = partingHalo(ctx, raw, ...stored);
+  const hq = partingHalo(ctx, q, ...asked);
+  return hs !== null && hq !== null &&
+    substitutionGrade(
+        ctx,
+        raw.subarray(...stored),
+        q.subarray(...asked),
+        cosine(hs, hq),
+      ) === 2;
+}
+
+/** WHAT THE FORM DOES NOT EXPLAIN IS DAMAGE ONLY WHERE MEMORY DOES NOT KNOW IT.
+ *  Between two runs the question and `raw` share in order, the question holds
+ *  something of its own.  Geometry cannot say whether that is noise; memory can:
+ *  noise falls on no form, while bytes that stand in windows the store holds are
+ *  something it was told elsewhere, and the question says it here.  Returns the
+ *  first such part, or null. */
+function knownElsewhere(
+  ctx: MindContext,
+  raw: Uint8Array,
+): { stored: [number, number]; asked: [number, number] } | null {
+  for (const { stored, asked } of partsBetween(ctx, raw)) {
+    if (!licensed(ctx, raw, stored, asked)) return { stored, asked };
+  }
+  return null;
+}
+
+/** The parts, between two runs the question and `raw` share in order, where the
+ *  question says something else the store knows. */
+function* partsBetween(
+  ctx: MindContext,
+  raw: Uint8Array,
+): Generator<{ stored: [number, number]; asked: [number, number] }> {
+  const q = ctx._edgeAsked;
+  if (q === null) return;
+  const runs = orderedRuns(ctx, q.bytes, offsetCanon(ctx, raw));
+  for (let i = 1; i < runs.length; i++) {
+    const [l, r] = [runs[i - 1], runs[i]];
+    const stored: [number, number] = [l.cs + (l.qe - l.qs), r.cs];
+    const asked: [number, number] = [l.qe, r.qs];
+    if (
+      isKnown(ctx, q.raw, asked) &&
+      !identicalParts(ctx, raw.subarray(...stored), q.raw.subarray(...asked))
+    ) yield { stored, asked };
+  }
+}
+
+/** THE QUESTION AS `raw` WOULD SAY IT: every part of it the corpus licenses for
+ *  the form's own stands as the form writes it, and `back` reads a span of that
+ *  reading in the question.  null when nothing is licensed. */
+export function licensedReading(ctx: MindContext, raw: Uint8Array): {
+  bytes: Uint8Array;
+  parts: number;
+  back: (span: readonly [number, number]) => [number, number];
+} | null {
+  const q = ctx._edgeAsked;
+  if (q === null) return null;
+  const parts = [...partsBetween(ctx, raw)]
+    .filter(({ stored, asked }) => licensed(ctx, raw, stored, asked));
+  if (parts.length === 0) return null;
+  const pieces: Uint8Array[] = [];
+  /** Where each part starts in the reading, and how much longer it is there. */
+  const moved: Array<[number, number, number]> = [];
+  let at = 0, length = 0;
+  for (const { stored, asked } of parts) {
+    const kept = q.raw.subarray(at, asked[0]);
+    const said = raw.subarray(...stored);
+    pieces.push(kept, said);
+    length += kept.length;
+    moved.push([length, said.length, asked[1] - asked[0]]);
+    length += said.length;
+    at = asked[1];
+  }
+  pieces.push(q.raw.subarray(at));
+  /** A place in the reading, in the question; inside a part, its near edge. */
+  const place = (o: number, end: boolean): number => {
+    let shift = 0;
+    for (const [from, there, here] of moved) {
+      if (o <= from) break;
+      if (o < from + there) return from + shift + (end ? here : 0);
+      shift += here - there;
+    }
+    return o + shift;
+  };
+  return {
+    bytes: concatBytes(pieces),
+    parts: parts.length,
+    back: ([s, e]) => [place(s, false), place(e, true)],
+  };
+}
+
+/** Whether two parts are of like size. */
+function balanced(a: [number, number], b: [number, number]): boolean {
+  const [la, lb] = [a[1] - a[0], b[1] - b[0]];
+  return dominates(Math.min(la, lb), Math.max(la, lb));
+}
+
+/** Whether every byte of `bytes[s, e)` stands in a window the store holds, and
+ *  some of them is not scaffolding.  A window may borrow ONE byte of what
+ *  stands beside the part: one that needs a byte from both sides is the frame's
+ *  as much as the part's, and vouches for neither. */
+export function isKnown(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  [s, e]: [number, number],
+): boolean {
+  const W = ctx.space.maxGroup;
+  if (e - s < W - 1) return false;
+  const held = windowIds(ctx, bytes), hub = hubWindows(ctx, bytes);
+  let says = false, reached = s;
+  for (let o = s - 1; o + W <= e + 1 && o <= reached; o++) {
+    if (!held.has(o)) continue;
+    reached = o + W;
+    says ||= !hub[o];
+  }
+  return says && reached >= e;
+}
+
 /** THE FORM AND THE QUESTION, PARTED: the same opening and close (at least one
  *  window together, under the response's equivalence) around one part each, of
- *  like size (the bridge's balance, `dominates` — a description in the slot is
+ *  like size (`balanced` — a description in the slot is
  *  the frame's own subject asked about, `coInstanceFiller`), and whether the
  *  two parts are the same thing written differently (`identicalAt`).  null
  *  when the form is not the question with one part apart.  Read once for both
@@ -1886,8 +2031,7 @@ function partedFrom(
   const [a, b] = sharedEnds(offsetCanon(ctx, raw), q.bytes);
   const fe = raw.length - b, qe = q.raw.length - b;
   if (a + b < W || fe <= a || qe <= a) return null;
-  const [ls, la] = [fe - a, qe - a];
-  if (!dominates(Math.min(ls, la), Math.max(ls, la))) return null;
+  if (!balanced([a, fe], [a, qe])) return null;
   const storedPart = raw.subarray(a, fe), askedPart = q.raw.subarray(a, qe);
   const identical = identicalAt(ctx, raw, a, fe, askedPart, resolve(ctx, raw), [
     ...(q.points ?? []),
@@ -1920,11 +2064,7 @@ function slipsOf(ctx: MindContext, raw: Uint8Array, read: readonly number[]): bo
   const q = ctx._edgeAsked;
   if (q === null) return false;
   const own = offsetCanon(ctx, raw), ask = q.bytes, n = ask.length, m = own.length;
-  const kept: Array<{ qs: number; qe: number; cs: number }> = [];
-  for (const r of alignRuns(ctx, ask, own).sort((x, y) => (y.qe - y.qs) - (x.qe - x.qs) || x.qs - y.qs)) {
-    if (kept.every((o) => r.qe <= o.qs ? r.cs + (r.qe - r.qs) <= o.cs : r.cs >= o.cs + (o.qe - o.qs))) kept.push(r);
-  }
-  kept.sort((x, y) => x.qs - y.qs);
+  const kept = orderedRuns(ctx, ask, own);
   let shared = 0;
   for (const r of kept) shared += r.qe - r.qs;
   if (!dominates(shared, Math.max(n, m))) return false;
@@ -1947,6 +2087,7 @@ function slipsOf(ctx: MindContext, raw: Uint8Array, read: readonly number[]): bo
     // what the question spells there is a form the store LEARNT: known exactly, it misspells nothing
     if (q.sites?.some((x) => x.start < b && a < x.end && x.end - x.start >= ctx.space.maxGroup && !kept.some((k) => k.qs <= x.start && x.end <= k.qe))) return false;
     if (identicalParts(ctx, raw.subarray(s, e), asked)) continue;
+    if (isKnown(ctx, q.raw, [a, b])) return false;
     if (!withinTolerance(ctx, raw.subarray(s, e), asked) || toldApart(ctx, own, s, e, self, forms)) return false;
   }
   return true;
@@ -2359,7 +2500,9 @@ function instanceEntity(
  *  refusals take: its frame around a filler of its own, unless the form
  *  witnesses all the question's slot holds.  Such a form says what the
  *  question says, and more (`Hey, buddy. What's up? …` for `hey, what's
- *  up? …`): no other filler stands where the question's does. */
+ *  up? …`): no other filler stands where the question's does.  Nor does one
+ *  where the question's slot writes all of the form's, or is the form's,
+ *  damaged ({@link sameDamaged}). */
 export function otherInstance(
   ctx: MindContext,
   raw: Uint8Array,
@@ -2372,8 +2515,41 @@ export function otherInstance(
   if (co === null) return null;
   const W = ctx.space.maxGroup;
   const slot = asked.bytes.subarray(co.open, asked.bytes.length - co.close);
-  const form = windowIndex(offsetCanon(ctx, raw), W);
-  return witness(slot, [form], W).complete ? null : co;
+  const own = offsetCanon(ctx, raw);
+  const mine = own.subarray(co.open, own.length - co.close);
+  if (indexOf(slot, mine, 0) >= 0) return null;
+  if (witness(slot, [windowIndex(own, W)], W).complete) return null;
+  return sameDamaged(ctx, raw, co) ? null : co;
+}
+
+/** Whether the question's slot is the form's own, damaged in several places:
+ *  what the two write there in one order is most of both, and every part they
+ *  differ in is within one window and is nothing the store knows. */
+function sameDamaged(
+  ctx: MindContext,
+  raw: Uint8Array,
+  frame: { open: number; close: number },
+): boolean {
+  const q = ctx._edgeAsked!;
+  const W = ctx.space.maxGroup;
+  const mine = raw.subarray(frame.open, raw.length - frame.close);
+  const end = q.bytes.length - frame.close;
+  const runs = orderedRuns(
+    ctx,
+    q.bytes.subarray(frame.open, end),
+    offsetCanon(ctx, mine),
+  );
+  const shared = spanBytes(runs.map(({ qs, qe }): [number, number] => [qs, qe]));
+  if (!dominates(shared, Math.max(mine.length, end - frame.open))) return false;
+  let qa = 0, ca = 0;
+  for (
+    const r of [...runs, { qs: end - frame.open, qe: 0, cs: mine.length }]
+  ) {
+    if (Math.max(r.qs - qa, r.cs - ca) > W) return false;
+    if (isKnown(ctx, q.raw, [frame.open + qa, frame.open + r.qs])) return false;
+    [qa, ca] = [r.qe, r.cs + (r.qe - r.qs)];
+  }
+  return true;
 }
 
 /** The FRAME half of {@link coInstanceFiller}: the opening and close `raw`
@@ -2973,6 +3149,7 @@ function heldPointsOf(
       discriminates(ctx, raw, lo.open, raw.length - lo.close, id, [
         ...asked.points,
         ...(asked.forms ?? []),
+        ...framedAlike(ctx, raw, lo),
       ])
     ) continue;
     short.push({
@@ -3066,8 +3243,29 @@ export function omissionToldApart(
     lo.open,
     raw.length - lo.close,
     id,
-    proposals,
+    [...proposals, ...framedAlike(ctx, raw, lo)],
   );
+}
+
+/** The forms the windows of `raw`'s opening and close reach: whatever opens and
+ *  closes as it does holds every one of them, so the first window that climbs to
+ *  its end reaches them all, and past the hub bound they are a sample.  Neither
+ *  votes nor vectors need propose a form for it to tell a position apart. */
+function framedAlike(
+  ctx: MindContext,
+  raw: Uint8Array,
+  { open, close }: { open: number; close: number },
+): Iterable<number> {
+  const W = ctx.space.maxGroup;
+  const reached = new Set<number>();
+  for (const [o, id] of windowIds(ctx, raw)) {
+    if (o + W > open && o < raw.length - close) continue;
+    const { roots, saturated } = edgeAncestors(ctx, id, corpusN(ctx));
+    if (!saturated) return roots;
+    for (const r of roots) reached.add(r);
+    if (reached.size > hubBound(ctx)) break;
+  }
+  return reached;
 }
 
 /** WHERE `q` HOLDS `form` WITH ONE SPAN LEFT OUT: the form's opening and its
@@ -3117,8 +3315,7 @@ function leftOut(
 
 /** ONE INVENTORY.  The forms proposed as instances of the question: the
  *  climb's points and the response's resonance inventory — the forms
- *  `reference` and the substitution bridge read as instances
- *  (`Precomputed.frames`) — taken alternately, each most corroborated first,
+ *  `reference` reads as instances (`Precomputed.frames`) — taken alternately, each most corroborated first,
  *  forms that lead somewhere only, at most `chainReach(W)` of them: the exact
  *  tier's own floor.  Reading only the points missed co-instances the
  *  resonance ranked (measured: +7/−0 answers over three 2Wiki fixtures,
@@ -5189,7 +5386,7 @@ export function convergenceMeets(
  *  of one form and as a run across chunks of another, so either surface alone
  *  under-counts (`'s dad` reached one of the two forms that spell it,
  *  test/157).  The one reading behind every "rarest window" choice: the
- *  bridge's anchors, the forms a question opens, a frame's siblings. */
+ *  forms a question opens, a frame's siblings. */
 export function windowRarity(
   ctx: MindContext,
   id: number,
@@ -5634,7 +5831,7 @@ export function scaffoldSpans(
 /** The EXTENTS of the query's SCAFFOLDING windows, merged: every byte some
  *  W-window reaches that is a stored form in more than √N places —
  *  corpus-global commonality (commonality.md), the same "hub" reading as
- *  {@link allWindowsAreScaffolding} and the bridge's `explainedSpan`.  A window
+ *  {@link allWindowsAreScaffolding}.  A window
  *  the store never saw is NOT scaffolding.  The extent, not the core, is what
  *  a coverage test needs: a span that still holds one hub window can be
  *  "carried" by any fact that holds that window. */

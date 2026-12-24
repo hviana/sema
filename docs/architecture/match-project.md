@@ -15,7 +15,9 @@
 - `alignRuns` — literal `W`-gram runs, the weave.
 - `alignGraded` — literal runs plus halo-matched sites and climb proposals.
 - `alignAround` / `frameSlots` — one monotone chain from the origin, gaps
-  contracted to their varying core: what `reference` and the bridge judge.
+  contracted to their varying core: what `reference` judges.
+- `orderedRuns` — runs in one order on both sides, each clipped where two meet:
+  what `held.ts` and `extraction` place a whole form by.
 - `bestHaloMate` — the best halo match within a list.
 - `analogyStrength` / `sharedFrameStrength` — distributional and structural
   analogy.
@@ -61,8 +63,7 @@ consumer owns its own refusal:
 - `reference`'s frame reading requires dominance, substitutions only, a shared
   window, agreement on the outcome, and voiced referents of at least `W` that
   are a minority of the question; its precedents, a majority.
-- `recall`'s substitution bridge applies its own gates to the same reading
-  (`recall.md`).
+- `recall` reads no frame: it asks what the question holds (`recall.md`).
 
 ## Pins
 

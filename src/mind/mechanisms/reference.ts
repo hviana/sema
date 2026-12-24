@@ -29,12 +29,11 @@
 // the question witnesses most of — vote for their own continuations, said
 // verbatim and only when they hold nothing the precedent varies in — nothing is
 // carried, so the frame's positions do not matter.  A majority of AGREEMENT or
-// more is a derivation; a lone near precedent is the nearest stored form and is
-// said as that, under recall's provenance; no majority is silence
-// (`bindPrecedent`).
+// more is a derivation; anything less is silence (`bindPrecedent`), and the
+// nearest form alone is recall's to say, under the law it holds (held.ts).
 //
-// WHAT KIND OF ACT THIS IS.  bridge.ts refuses this shape and is right to:
-// `attestedQ` demands the query-side span be corpus-attested, because a
+// WHAT KIND OF ACT THIS IS.  Recall refuses this shape and is right to:
+// `licensedReading` demands that the corpus show the swap, because a
 // SUBSTITUTION asserts equivalence ("these two spans mean the same").  A
 // REFERENCE asserts POSITION — "this is the thing you named, where the corpus
 // keeps one" — and the bytes come from the asker, so voicing them cannot
@@ -267,9 +266,8 @@ async function bindFrame(
  *  the one a majority leads to (`dominates`).  Without one, what varies
  *  evidently decides the answer: silence.  AGREEMENT or more votes is the
  *  corpus showing that what varies does not decide it, and is a derivation; a
- *  lone precedent shows nothing of the kind (`What is the capital of France?`
- *  says nothing about Peru), and is said as the nearest stored form: recall's
- *  provenance, near, not derived.
+ *  lone precedent shows nothing of the kind: `What is the capital of France?`
+ *  says nothing about Peru.
  *
  *  THE PRICE is the floor's shape, one binding and one edge followed; what no
  *  winning precedent matched stays unexplained and pays PASS per byte.  It
@@ -356,12 +354,12 @@ async function bindPrecedent(
     );
     return null;
   }
-  if (winner.by.length < AGREEMENT && nearest.length === 0) {
+  if (winner.by.length < AGREEMENT) {
     ctx.trace?.step(
       "precedentLicence",
       [rItem(winner.bytes, "proposed by 1")],
       [],
-      "refused — a lone precedent the question holds but does not resemble",
+      "refused — a lone precedent shows nothing of what varies: the nearest form is recall's to say",
     );
     return null;
   }
@@ -404,7 +402,6 @@ async function bindPrecedent(
   return {
     bytes: winner.bytes,
     accounted: winner.by.flatMap((p) => p.matched.filter(([a, b]) => b > a)),
-    ...(winner.by.length >= AGREEMENT ? {} : { provenance: "recall" }),
     moves: STEP + STEP,
     // A stored continuation, but the question is not its context: nothing is
     // walked on from it as though it were.

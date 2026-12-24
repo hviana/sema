@@ -3,6 +3,7 @@
 // GraphSearchHost is defined first (minimal imports) so GraphSearch can import
 // it without pulling in the full MindContext.
 
+import type { Held } from "./held.js";
 import type { Vec } from "../vec.js";
 import type { Sema } from "../sema.js";
 import type { BoundedMap, Store } from "../store.js";
@@ -126,8 +127,6 @@ export type DFMode = "inverse" | "direct" | "combined";
 
 /** One POINT OF ATTENTION the consensus climb resolved. */
 export interface Attention {
-  /** The IDF vote on independent evidence only (attention.ts, heldByJoint). */
-  independent?: number;
   /** The learnt context this point resolves to. */
   anchor: number;
   /** IDF-weighted consensus vote — the strength that orders points. */
@@ -200,9 +199,7 @@ export interface Attention {
    *
    *  Read from the VOTES, this is a lossy witness: a region votes once, for its
    *  top anchor, so a place can be lost to a tie or won through an accident.
-   *  Fusion therefore also asks the root's CONTEXT the same question at window
-   *  scale (reasoning.ts `sharedPlaces`) and trusts a root that either reading
-   *  finds in two places. */
+   *  It proposes a weave (cast.ts); no topic is answered by it (reasoning.ts). */
   clusters: number;
 }
 
@@ -436,12 +433,13 @@ export interface MindContext extends GraphSearchHost {
   /** THE MARKET'S ANSWER TO A RUN `[a, b)` of the question in flight: the
    *  same `think`, the same mechanisms, under a question state of its own, the
    *  outer question's restored after; the run's recognition and climb are the
-   *  question's within it, never read again.  A run's answer is a function of
-   *  its bytes alone, whatever mechanism grounds it — how a further topic of
-   *  the question is answered (reasoning.ts, `fusionLayer`). */
+   *  question's within it, never read again.  Whatever mechanism grounds it,
+   *  a run answers for the `whole` question it was cut from — how a further
+   *  topic of the question is answered (reasoning.ts, `fusionLayer`). */
   groundStretch(
     query: Uint8Array,
     run: readonly [number, number],
+    whole: Held,
   ): Promise<Uint8Array | null>;
   /** Session cache of node-id → perceived gist, for candidate scoring
    *  ({@link chooseAmong} in the reverse projection's recall path re-gists up to
@@ -599,7 +597,7 @@ export function liftAnswerParts(
  *
  *  W is the line between them, and it is the same line the rest of the mind
  *  already draws: below one river window byte overlap is chance, not evidence
- *  (see identityBar, the bridge's attestedQ, and recognition's site floor).
+ *  (see identityBar and recognition's site floor).
  *  Counting every scaffolding byte instead — which is what this did first —
  *  made punctuation preservation lose a tie it should win, and test/00's
  *  "period preserved" / "question mark preserved" caught it immediately. */

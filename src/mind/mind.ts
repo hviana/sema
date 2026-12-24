@@ -9,6 +9,7 @@
 // Architecture: 4 primitives × 2 patterns = all inference.
 // Implementation split across src/mind/*.ts — this file assembles the Mind class.
 
+import type { Held } from "./held.js";
 import { makeKeyring, rng, setVecConfig, Vec } from "../vec.js";
 import { Sema, Space } from "../sema.js";
 import { sampleCorpus, searchCorpus } from "./corpus.js";
@@ -737,6 +738,7 @@ export class Mind implements MindContext {
   async groundStretch(
     query: Uint8Array,
     [a, b]: readonly [number, number],
+    whole: Held,
   ): Promise<Uint8Array | null> {
     // THE RUN IS READ WITH THE QUESTION, never again: its recognition and its
     // climb are the question's within it (`recognitionWithin`,
@@ -784,7 +786,7 @@ export class Mind implements MindContext {
     this._edgeChoice = new Map();
     this._prevSeen = null;
     try {
-      return (await think(this, stretch, this.mechanisms, false))?.bytes ??
+      return (await think(this, stretch, this.mechanisms, whole))?.bytes ??
         null;
     } finally {
       Object.assign(this, outer);

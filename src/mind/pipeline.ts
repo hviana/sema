@@ -9,6 +9,7 @@
 // each); the shared pre-computation they read lives in Precomputed
 // (pipeline-mechanism.ts).
 
+import type { Held } from "./held.js";
 import type { MindContext } from "./types.js";
 import { PASS, STEP } from "./graph-search.js";
 import { gistOf, read, resolve } from "./primitives.js";
@@ -111,11 +112,8 @@ export async function think(
   ctx: MindContext,
   query: Uint8Array,
   mechanisms: readonly PipelineMechanism[],
-  /** False when `query` is a further topic's run of a question already being
-   *  fused (`MindContext.groundStretch`): that run's own further topics are
-   *  points of the question that asked it, which its fusion reads once.  Read
-   *  again inside, each is fused twice and the nesting deepens per topic. */
-  fuses = true,
+  /** The question `query` is a stretch of (`MindContext.groundStretch`). */
+  within?: Held,
 ): Promise<Thought | null> {
   if (query.length === 0) return null;
 
@@ -164,7 +162,7 @@ export async function think(
   // itself is trivial (it only derives `k`), so a phase here would add a
   // zero-work entry to every profiled report — the meter attributes WORK
   // (meter.md); the trace already represents structure.
-  const pre = new Precomputed(ctx, query, rec, ctx._edgeGuide);
+  const pre = new Precomputed(ctx, query, rec, ctx._edgeGuide, within);
 
   // ── Grounding: ONE lightest-derivation choice among the mechanisms ────
 
@@ -181,6 +179,7 @@ export async function think(
      *  recognised — query words carried through verbatim (see
      *  {@link liftedScaffolding}).  Absent means none/unreported. */
     scaffolding?: number;
+    premise?: boolean;
   }
   const grade = (w: number) => Math.floor(w / STEP);
   const unaccounted = (spans: ReadonlyArray<[number, number]>): number =>
@@ -192,9 +191,16 @@ export async function think(
 
   const candidates: Candidate[] = [];
   let best: Candidate | null = null;
+  /** The lightest premise ({@link MechanismResult.premise}): it bounds and
+   *  outweighs nothing, and is read where no answer stands. */
+  let premise: Candidate | null = null;
   const consider = (c: Candidate) => {
     if (c.bytes.length === 0) return;
     if (ctx.meter) ctx.meter.candidates++;
+    if (c.premise === true) {
+      if (premise === null || c.weight < premise.weight) premise = c;
+      return;
+    }
     candidates.push(c);
     if (best === null) {
       best = c;
@@ -385,8 +391,9 @@ export async function think(
         } could win`,
       );
       for (const r of await runOf(j)) {
-        // `consider` drops an empty answer, so it bounds nothing.
-        if (r.bytes.length === 0) continue;
+        // `consider` drops an empty answer and sets a premise aside: neither
+        // bounds anything.
+        if (r.bytes.length === 0 || r.premise === true) continue;
         bound = Math.min(bound, grade(weigh(r.accounted, r.moves)));
       }
     }
@@ -441,6 +448,7 @@ export async function think(
         complete: r.complete,
         piece: r.piece,
         scaffolding: r.scaffolding,
+        premise: r.premise,
       });
     }
   }
@@ -465,6 +473,7 @@ export async function think(
           complete: r.complete,
           piece: r.piece,
           scaffolding: r.scaffolding,
+          premise: r.premise,
         });
       }
     }
@@ -521,8 +530,8 @@ export async function think(
   }
   // THE REGIME, as the response took it: whether its market ran the consensus
   // climb.  Read off the response, so it names no mechanism and holds
-  // whatever the market's members are.
-  {
+  // whatever the market's members are.  A stretch of the question is no response.
+  if (within === undefined) {
     const incumbent = best as Candidate | null;
     const regime = pointsShown() ? "composition" : "retrieval";
     ctx.trace?.step(
@@ -543,7 +552,7 @@ export async function think(
 
   // (TS cannot see the closure assignments into `best` and narrows it to its
   // initial null, so the read-back needs the assertion.)
-  const decided = best as Candidate | null;
+  const decided = (best ?? premise) as Candidate | null;
   if (candidates.length > 1) {
     // The runner-up is computed BEFORE the decideGrounding step so its grade
     // margin can ride along in the step's structured data payload; the
@@ -670,8 +679,7 @@ export async function think(
   // corpus-global scaffolding window reaches (traverse.ts, `scaffoldExtents`)
   // are nobody's debt — otherwise a later step could claim to pay them by
   // restating ` is `, which every fact holds, and the law (which measures
-  // carrying by any window of what is owed) would admit it; the substitution
-  // bridge reads gaps the same way (`explainedSpan`).  PRICING is untouched:
+  // carrying by any window of what is owed) would admit it.  PRICING is untouched:
   // the ladder still charges every unexplained byte, because for a question
   // made of nothing but scaffolding (`How are you today?`) covering those bytes
   // IS the evidence.
@@ -841,24 +849,24 @@ export async function think(
   //     so the fusion layer does not ENGAGE — read off the state the walk
   //     reached, the one fusion is actually offered against.
   //
-  // Fusion places primary in the reading order by where its grounding stands
-  // in the query: the spans the winning transition priced.
   const fused = await closeOver(
     state,
     query,
     ctx.space.maxGroup,
     [
       walkLayer(ctx, query, preConsumed, pre, voiced),
-      ...(fuses
-        ? [{
-          ...fusionLayer(ctx, query, pre, state.accounted),
-          engages: (d: DerivationState) => !closed(d),
-        }]
-        : []),
+      {
+        ...fusionLayer(ctx, query, pre),
+        engages: (d: DerivationState) => !closed(d),
+      },
     ],
     meter ? (name, walk) => meter.time(name, walk) : undefined,
   );
 
+  if (decided.premise && fused.product === answer) {
+    done(null, "the premise led to nothing the question still asks");
+    return null;
+  }
   done(
     fused.product,
     // NO CLAIM ABOUT FUSION HERE.  `fuseAttention` is entered whenever a

@@ -1,22 +1,21 @@
 // reasoning.ts — multi-hop reasoning + multi-topic fusion.
 //
 //   reason       — extend an answer forward across facts (multi-hop)
-//   fuseAttention — fuse independent points of attention (multi-topic)
+//   fuseAttention — answer what an answer leaves unexplained (multi-topic)
 import { rItem, rNode } from "./trace.js";
 
-import { bytesEqual, indexOf, latin1 } from "../bytes.js";
-import type { Attention, MindContext } from "./types.js";
-import { read, resolve } from "./primitives.js";
-import { dominates, instanceCap } from "../geometry.js";
+import { bytesEqual, indexOf } from "../bytes.js";
+import type { MindContext } from "./types.js";
+import { resolve } from "./primitives.js";
+import { twoQuanta } from "../geometry.js";
 import {
   guidedFirst,
   hubBound,
   namedContinuations,
   offsetCanon,
-  otherInstance,
 } from "./traverse.js";
 import { unspoken, type WindowIndex, windowIndex } from "./evidence.js";
-import { containsSpan, follow } from "./match.js";
+import { containsSpan, follow, orderedRuns } from "./match.js";
 import { joinWithBridge, pivotInto } from "./resonance.js";
 import {
   closed,
@@ -28,10 +27,7 @@ import {
   restates,
   type Span,
   spanBytes,
-  spanGap,
   unexplainedSpans,
-  unionSpans,
-  windowSpans,
   type Witness,
 } from "./derivation.js";
 import type { Precomputed } from "./pipeline-mechanism.js";
@@ -193,8 +189,7 @@ export function walkLayer(
   // bounded by the material and the graph rather than by a count: the law
   // requires each step to engage what is left (or to move to new structure),
   // and `consumed` refuses to revisit a node.  `recallQueryK` no longer bounds
-  // the reasoner here; it keeps its other roles (the bridge's candidate reads,
-  // the pivot's probe budget, the resonance limits).
+  // the reasoner here; it keeps its other roles (the pivot's probe budget, the resonance limits).
   //
   // Measured before removing the allowance: test/89 — the corpus-cost guard, the
   // heaviest case in the suite — is green and no slower without it (27 s against
@@ -521,80 +516,55 @@ export function walkLayer(
   return { name: "reason", offer, onTaken, onRefused, onEnd };
 }
 
-/** In how many separate PLACES of the query a stored context shares content at
- *  window scale — the query's W-byte windows the context's bytes contain,
- *  clustered by {@link countClusters} at the same quantum.  Below one window
- *  byte identity is chance (identityBar), so only whole windows count.
- *
- *  It is the dispersion question asked of the CONTEXT rather than of the votes
- *  that happened to land on it.  A region votes once, for its top anchor, so
- *  where a root's votes come from is a lossy witness of where its context and
- *  the query agree — measured on test/24's gap-3.1 fixture: the second topic's
- *  second cluster was the region `ace and `, in the OTHER topic's words,
- *  voting through a 2-byte sub-window anchor `e ` (attention.ts
- *  canonicalChunkId); once that stopped voting, the genuine topic read as one
- *  cluster.  Its context still shares the system prompt AND its own wording
- *  with the query — two places, the two test/37 documents — while a
- *  coincidental echo (one closing phrase byte-identical to an unrelated
- *  conversation's end, test/37) shares one. */
-function sharedPlaces(
-  context: Uint8Array,
+/** Whether `g` adds less than a window to what is `said`. */
+function tells(said: Uint8Array, g: Uint8Array, W: number): boolean {
+  return indexOf(said, g, 0) >= 0 ||
+    (g.length - said.length < W && indexOf(g, said, 0) >= 0);
+}
+
+/** Whether the question itself says `g`, in its order, coming to its end past
+ *  `from`: less than a window of `g` is left out at any one place, and nothing
+ *  of the least a composition stands on comes between its parts.  `the performer
+ *  of song God (John Lennon` says that `The performer of God is John Lennon.` */
+function isSaid(
+  ctx: MindContext,
   query: Uint8Array,
-  quantum: number,
-): number {
-  if (context.length < quantum || query.length < quantum) return 0;
-  const held = windowIndex(context, quantum);
-  const offsets: number[] = [];
-  for (let o = 0; o + quantum <= query.length; o++) {
-    if (held.has(latin1(query.subarray(o, o + quantum)))) offsets.push(o);
-  }
-  // One place per cluster: windows less than a quantum apart are one place.
-  return unionSpans(windowSpans(offsets, quantum), quantum - 1).length;
-}
-
-/** Whether any query byte lies at least `quantum` away from every span — the
- *  only place a root independent of those spans could stand.  The spans,
- *  widened by the quantum on each side, either cover [0, len) or leave a gap. */
-function roomBeyond(
-  len: number,
-  spans: ReadonlyArray<Span>,
-  quantum: number,
+  g: Uint8Array,
+  from: number,
 ): boolean {
-  const widened = spans.map(([s, e]): Span => [s - quantum, e + quantum]);
-  return unexplainedSpans(len, widened).length > 0;
+  const W = ctx.space.maxGroup;
+  const runs = orderedRuns(ctx, offsetCanon(ctx, query), offsetCanon(ctx, g));
+  if (runs.length === 0 || runs[runs.length - 1].qe <= from) return false;
+  let c = 0;
+  return runs.every(({ qs, qe, cs }, i) => {
+    const near = cs - c < W &&
+      (i === 0 || qs - runs[i - 1].qe < twoQuanta(W));
+    c = cs + (qe - qs);
+    return near;
+  }) && g.length - c < W;
 }
 
-/** Fuse independent points of attention into one answer (multi-topic).
- *  When the consensus climb finds more than one dominant point, each
- *  independent point grounds its own answer; they are bridged together
- *  by any learnt connector the graph holds between them. */
+/** Answer, beside `state`'s product, what it leaves unexplained of the question
+ *  (multi-topic): {@link fusionLayer} run on its own. */
 export function fuseAttention(
   ctx: MindContext,
   query: Uint8Array,
   state: DerivationState,
   pre: Precomputed,
-  primarySpans: ReadonlyArray<Span> = [],
 ): Promise<DerivationState> {
   return closeOver(state, query, ctx.space.maxGroup, [
-    fusionLayer(ctx, query, pre, primarySpans),
+    fusionLayer(ctx, query, pre),
   ]);
 }
 
-/** Fusion as a {@link ClosureLayer}: ONE transition, offered once — the fused
- *  product of the independent points of attention, or nothing.  The law admits
- *  it (`reaches`: the fusion composed structure this derivation had not stood
- *  on); the layer's own structural gates below decide whether there is a
- *  fusion to offer at all. */
+/** Fusion as a {@link ClosureLayer}: ONE transition, offered once — the answers
+ *  of every stretch the product leaves unexplained, joined with it by whatever
+ *  connector the corpus learnt, or nothing.  The law admits it (`reaches`: the
+ *  fusion composed structure this derivation had not stood on). */
 export function fusionLayer(
   ctx: MindContext,
   query: Uint8Array,
   pre: Precomputed,
-  /** The query spans `primary`'s own grounding stands on — used ONLY to place
-   *  primary in the fused reading order (see below).  Resolved by the caller,
-   *  which is the layer that knows how a given grounding records its evidence;
-   *  fuseAttention just reads a position from it.  Empty or absent preserves
-   *  the original behaviour exactly. */
-  primarySpans: ReadonlyArray<Span> = [],
 ): ClosureLayer {
   let offered = false;
   const offer: Offer = async (state) => {
@@ -614,179 +584,66 @@ export function fusionLayer(
     // of fusion.
     if (containsSpan(ctx, query, primary)) return null;
 
-    // A SECOND POINT OF ATTENTION MUST STAND ON EVIDENCE STRUCTURALLY SEPARATE
-    // FROM PRIMARY'S: at least one perceptual quantum of query between them,
-    // the same separation countClusters uses to tell independent evidence
-    // neighbourhoods apart.  Not a score, and not a tuned bar — the fold's own
-    // quantum.  A root standing on primary's own evidence is primary's topic
-    // read again, never a further one, so it is not fused (measured on the
-    // 31.7M-node store: an exact dialogue turn grounded whole, `[0,79]`, paid a
-    // 3.7 s consensus climb whose only root lay inside that span).
+    // WHAT THE ANSWER LEAVES UNEXPLAINED IS A QUESTION OF ITS OWN.  Each stretch
+    // the derivation did not price, of the least a composition stands on, is
+    // grounded as the whole was, by whichever mechanism grounds it
+    // (`groundStretch`), and what THAT leaves by the same rule: every further
+    // topic must explain what is still unexplained, so none is counted twice.
+    // Nothing votes a topic in: a stretch that holds no stored experience
+    // grounds nothing, which is the one law recall answers by (held.ts).
     //
-    // With no primarySpans (the caller did not resolve them) every span
-    // vacuously qualifies, preserving the original behaviour exactly.
-    const quantum = ctx.space.maxGroup;
-    const independentOfPrimary = (root: Attention): boolean =>
-      primarySpans.every((sp) =>
-        spanGap([root.start, root.end], sp) >= quantum
-      );
-    // Decided BEFORE the climb when it is already decided: a root spans at
-    // least one query byte, so where every byte lies within a quantum of
-    // primary's evidence no root can be independent, and there is nothing the
-    // climb could hand this layer.
-    if (!roomBeyond(query.length, primarySpans, quantum)) return null;
-
-    // The committed points of attention ARE the shared climb's roots (same
-    // query, same k, same DF mode) — read them from Precomputed instead of
-    // re-climbing, so even a traced response pays for the climb once.
-    const forest = (await pre.attention()).roots;
-    // A LONE root is primary's own source — nothing to fuse.
-    if (forest.length <= 1) return null;
-
-    // WHERE THE QUERY ASKED FOR IT.  The sort below orders the fused pieces by
-    // query position, which is the whole point of the `start` field: a
-    // multi-topic answer should read in the order the question posed its
-    // topics.  Every ROOT carries its own start.  `primary` did not — it was
-    // given forest[0].start, the FIRST attention root's position, which is
-    // primary's own source only when primary happens to come from that root.
-    // When it does not, primary is sorted to a position it never occupied.
-    //
-    // primary's own position is the earliest query byte its grounding stands
-    // on — the spans it priced.  With none, nothing is known and the old
-    // behaviour (forest[0].start) stands.
-    const primaryStart = primarySpans.length > 0
-      ? primarySpans.reduce((m, [s]) => Math.min(m, s), Infinity)
-      : forest[0].start;
+    // The answer stands where the longest run it priced does.  What it priced
+    // elsewhere for less than that least — ` the `, ` of ` — parts no stretch in
+    // two, and answers for none of what it leaves around it.
+    const least = twoQuanta(ctx.space.maxGroup);
+    const at = state.accounted.reduce(
+      (longest, sp) => sp[1] - sp[0] > longest[1] - longest[0] ? sp : longest,
+      [query.length, query.length] as Span,
+    );
+    const left = unexplainedSpans(query.length, state.accounted);
+    const owed = unexplainedSpans(
+      query.length,
+      state.accounted.filter((sp) => sp === at || sp[1] - sp[0] >= least),
+    ).filter(([a, b]) =>
+      b - a < query.length &&
+      spanBytes(left.filter(([s, e]) => s >= a && e <= b)) >= least
+    );
+    if (owed.length === 0) return null;
+    // The pieces are read in the order the question posed them.
     const pieces: Array<{ start: number; bytes: Uint8Array }> = [
-      { start: primaryStart, bytes: primary },
+      { start: at[0], bytes: primary },
     ];
-    const qv = pre.guide; // once, not per root
-    const rest = forest.slice(1).filter(independentOfPrimary);
-    const grounded = new Set<number>();
-    if (rest.length === 0) return null;
     const t = ctx.trace?.enter("fuseAttention", [
       rItem(primary, "primary"),
-      ...rest.map((r) => rNode(ctx, r.anchor, "point", r.vote)),
+      ...owed.map(([a, b]) => rItem(query.subarray(a, b), "unexplained")),
     ]);
-    for (const root of rest) {
-      // DISPERSION: this root's contributing regions are confined to a
-      // single cluster (see Attention.clusters) — one local neighbourhood of
-      // the query, not several separate places.  Raw region count already
-      // failed to discriminate a coincidental match from a genuine further
-      // topic (test/24 gap 3.1 vs test/35's echo); dispersion is a different
-      // question — not how MUCH evidence, but how many separate PLACES in the
-      // query corroborate it — and a coincidental match is structurally
-      // confined to one cluster no matter how strongly it resonates.
-      //
-      // EXCEPTION: crossRegionVotes' own joint conclusions (a query naming
-      // two attributes that were only ever learnt TOGETHER — test/34's own
-      // binding corpus) are inherently ONE fused context and are pooled from
-      // a single synthetic region, so they always read as one cluster even
-      // though they already, by construction, account for both original
-      // mentions.  `breadth` (dominates — the same > half-the-query bar used
-      // everywhere else) still correctly recognises these: a genuine joint
-      // binding explains the MAJORITY of the query's regions on its own,
-      // which a coincidental echo never does (verified: test/35's echo tops
-      // out at 0.40).  So a root is trusted when EITHER measure alone
-      // indicates real signal — excluded only when BOTH are weak.  Cheap and
-      // synchronous — checked before the async already-answered walk below.
-      //
-      // BELOW ONE WINDOW, BYTE IDENTITY IS NOT EVIDENCE (attention.ts): a
-      // narrow point whose strongest evidence is shorter than a window — the
-      // `)?` closing `… (1971 Film)?`, which also closes a stored `Who is the
-      // uncle of Auberon Herbert (Landowner)?` — is no further topic however
-      // many scaffolding windows (`the `, ` of `) it also shares, and however
-      // many places it is read in: where the strongest place is under a
-      // window, every place is.  test/17's photosynthesis distractor fused the
-      // time-management advice on two 3-byte scraps of `I was chatting with a
-      // friend and…` (`h a`, `d a`), two places by count.
+    for (const [a, b] of owed) {
+      if (ctx.meter) ctx.meter.topicGroundings++;
+      const g = await ctx.groundStretch(query, [a, b], pre.within ?? pre.held);
+      if (g === null || g.length === 0) continue;
+      // Already answered: the question goes on to say it (an exchange's own
+      // reply, or a fact it stands on), or a piece does, or the derivation
+      // came through it.
       if (
-        !dominates(root.breadth, 1) &&
-        (root.end - root.start < quantum ||
-          (root.clusters < 2 &&
-            sharedPlaces(read(ctx, root.anchor), query, quantum) < 2))
-      ) {
-        ctx.trace?.step(
-          "singleCluster",
-          [rNode(ctx, root.anchor, "point", root.vote)],
-          [],
-          "this point's evidence is confined to one local neighbourhood of the query — not trusted as an independent topic",
-        );
-        continue;
-      }
-      // ALREADY ANSWERED: this root's own learnt continuation — the same
-      // content-addressed walk reason()'s echo guard already trusts
-      // (`ctx.store.prevCount(qId) > 0`), here applied per-candidate instead
-      // of to the whole query — is VERBATIM present later in the query.  A
-      // query that embeds both an exchange's ask and its own already-given
-      // reply (a conversation's turn plus its own prior answer, concatenated
-      // raw by addTurn — or any caller pasting a transcript into one
-      // respond() call; the check is Mind-bookkeeping-free, so it treats both
-      // identically) has already spoken this root's answer — fusing it in
-      // again would only restate it.  Deliberately NOT a magnitude measure:
-      // it fires on exact content-addressed recurrence, not on how strongly
-      // the root resonates.
-      // ANOTHER INSTANCE IS NOT ANOTHER TOPIC.  A root the question witnesses
-      // in every byte but one contiguous span is the question's own frame
-      // around a different filler (traverse.ts, `otherInstance`): the climb
-      // committed `Where was Peter Jackson born?` as a second point of
-      // `Where was the director of film Beat Girl born?` on the frame windows
-      // alone, and fusing it voiced Peter Jackson's birthplace beside the
-      // answer.  Such a root says what the question's relation IS (traverse.ts,
-      // `byCoInstance`), never what it asks about.
-      {
-        const form = read(ctx, root.anchor, instanceCap(query.length));
-        const co = otherInstance(ctx, form);
-        if (co !== null) {
-          ctx.trace?.step(
-            "coInstanceRoot",
-            [rNode(ctx, root.anchor, "point", root.vote)],
-            [rItem(form.subarray(co.span[0], co.span[1]), "filler")],
-            "the question witnesses this point in every byte but one filler of its own — another instance of the question's frame, not a further topic",
-          );
-          continue;
-        }
-      }
-      const cont = await follow(ctx, root.anchor, qv);
-      if (
-        cont !== null && cont.length > 0 &&
-        // The law's positional reading: the caller knows the material it is
-        // looking for lies AT OR AFTER this root, which is the witness; the law
-        // owns the containment test itself.  The `cont.length > 0` guard stays
-        // here because an EMPTY continuation indexes at every offset — the law
-        // has no opinion about whether "nothing" counts as said.
-        restates(query, cont, 0, { from: root.end })
+        restates(query, g, 0, { from: a }) || isSaid(ctx, query, g, a) ||
+        [...(state.through ?? []), ...pieces.map((p) => p.bytes)].some((said) =>
+          tells(said, g, ctx.space.maxGroup)
+        )
       ) {
         ctx.trace?.step(
           "alreadyAnswered",
-          [rNode(ctx, root.anchor, "point", root.vote)],
-          [rItem(cont, "continuation")],
-          "this point's own learnt continuation already appears later in the query — already answered, not fused",
+          [rItem(query.subarray(a, b), "unexplained")],
+          [rItem(g, "continuation")],
+          "what this stretch leads to is already said — not fused",
         );
         continue;
       }
-      // A FURTHER TOPIC IS ANSWERED BY THE MARKET, as the question's first is:
-      // its stretch of the question — the run around this point that
-      // primary's grounding did not price (a root's own span is only its
-      // strongest window) — grounded by whichever mechanism grounds it, never
-      // by one procedure chosen for it.  Each run is grounded once, however
-      // many points stand in it, on the question's own reading of it
-      // (`groundStretch`), and never fuses again (`think`'s `fuses`).
-      const owed = unexplainedSpans(query.length, primarySpans).find((
-        [a, b],
-      ) => a < root.end && root.start < b && b - a < query.length);
-      if (owed === undefined || grounded.has(owed[0])) continue;
-      if (ctx.meter) ctx.meter.topicGroundings++;
-      const g = await ctx.groundStretch(query, owed);
-      grounded.add(owed[0]);
-      if (g === null || g.length === 0) continue;
-      if (pieces.some((p) => indexOf(p.bytes, g, 0) >= 0)) continue;
-      pieces.push({ start: root.start, bytes: g });
+      pieces.push({ start: a, bytes: g });
     }
     if (pieces.length === 1) {
       t?.done(
         [rItem(primary, "answer")],
-        "no further independent point grounded",
+        "nothing the answer leaves unexplained grounds",
       );
       return null;
     }
@@ -800,7 +657,7 @@ export function fusionLayer(
     }
     t?.done(
       [rItem(out, "answer", resolve(ctx, out) ?? undefined)],
-      `fused ${pieces.length} independent points of attention into one answer`,
+      `fused the answers of ${pieces.length} stretches of the question into one`,
     );
     // THE FACT IS THE FUSED ANSWER, not the call: every early return above hands
     // back `primary` untouched.  Untraced on purpose (meter.ts contract 1).
@@ -811,8 +668,7 @@ export function fusionLayer(
     // same reading the carries admission uses, one definition — accounts for the
     // span it carried, and lets the question's remainder drain on EVIDENCE.  A
     // fusion that carries nothing consumes nothing, because the reading finds no
-    // window; and `reaches` is declared only when the fusion composed another root,
-    // which is structure this derivation had not stood on.
+    // window.
     //
     // THE LAW'S REFUSAL IS FINAL.  The only state it refuses a fusion against is a
     // supplied fixed point (`reaches` is always declared here), and the engine
@@ -822,7 +678,7 @@ export function fusionLayer(
     const fusedT: Continuation = {
       product: out,
       contains: true,
-      reaches: rest.length > 0,
+      reaches: true,
       cost: STEP,
     };
     return fusedT;

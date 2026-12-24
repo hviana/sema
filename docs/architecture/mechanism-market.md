@@ -32,6 +32,7 @@ interface MechanismResult {
   complete?;
   provenance?;
   piece?; // an answer of its one accounted stretch alone
+  premise?; // a fact the question starts from, not its answer
 }
 ```
 
@@ -54,6 +55,10 @@ earlier mechanism in the declared order.
 explains, the decider composes the question again (`composition.ts`, one more
 candidate `compose`): sites and pieces enter one lightest-derivation search, a
 piece used as a learnt form is: `ice 2+2` → `cold 4`.
+
+**A premise answers nothing.** A `premise` candidate competes only with silence,
+and is voiced only if the walk took it on or a fusion answered what it left: `Where was the writer of Hamlet born?`
+starts from who wrote it, and voices where he was born or nothing.
 
 ## Four constraints
 
@@ -107,8 +112,8 @@ no answer.
   exclusion.
 - **Reverse reading.** `reverseContext` explains nothing forward
   (`accounted = []`): the last resort by arithmetic, not by rule.
-- **A paid act is accounted.** The bridge charges `CONCEPT` per substitution, so
-  the substituted spans are `accounted`; else one act is charged twice.
+- **A paid act is accounted.** Recall charges `CONCEPT` per licensed part, so
+  those spans are `accounted`; else one act is charged twice.
 
 ## Pins
 

@@ -445,6 +445,8 @@ export async function confluenceJoin(
               reach = Math.min(reach, reachOf(ctx, wid, N, reachMemo));
             }
           }
+          // What every form holds is where they all meet, not these two.
+          if (reach === Infinity) continue;
           if (
             met === null || reach < met.reach ||
             (reach === met.reach && len > met.len)

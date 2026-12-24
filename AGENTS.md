@@ -92,7 +92,7 @@ interchangeable (`determinism.md`).
 | Post-grounding walk, fusion, voicing | `src/mind/reasoning.ts`, `src/mind/articulation.ts`                                                        |
 | Canonical windows                    | `src/mind/canonical.ts`                                                                                    |
 | Consensus climb + attention          | `src/mind/attention.ts`                                                                                    |
-| Substitution bridge (recall tier)    | `src/mind/bridge.ts`                                                                                       |
+| What the question holds of a form    | `src/mind/held.ts`                                                                                         |
 | Recognition / junction / resonance   | `src/mind/recognition.ts`, `src/mind/role.ts`, `src/mind/junction.ts`, `src/mind/resonance.ts`             |
 | Learning / ingestion                 | `src/mind/learning.ts`                                                                                     |
 | Rationale / trace / meter            | `src/mind/rationale.ts`, `src/mind/trace.ts`, `src/meter.ts`                                               |

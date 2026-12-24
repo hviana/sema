@@ -79,7 +79,7 @@ unlike its store; gist comparisons do not (`determinism.md`).
 | --------------------------------------------------------------------------------- | ------------------------- |
 | admission: a form _leads somewhere_ if `hasNext \|\| hasHalo` (`store.md`)        | existence probe           |
 | `locate`'s second tier (halo role), `alignGraded`'s halo-matched sites            | best halo mate            |
-| synonym tiers: junction bridge, `crossRegionVotes`, substitution bridge           | `conceptThreshold`        |
+| synonym tiers: junction bridge, `crossRegionVotes`                                | `conceptThreshold`        |
 | every substitution, graded by the licence (`exact-vs-approximate.md`)             | refuted / shown / unread  |
 | concept hops: an edge-less form borrows a halo sibling's continuation (`CONCEPT`) | `conceptThreshold`        |
 | CAST's analogy strength                                                           | `conceptThreshold`        |

@@ -1,25 +1,14 @@
-// 49-natural-units-synonym-bridge.test.mjs — irrefutable demonstration of
-// the architectural gap investigated this session: a query using a
-// near-synonym ("biggest") of a word that was only ever trained in a
-// DIFFERENT phrasing ("largest") finds nothing, even though the fact
-// itself is trained and the synonym relationship is corroborated many
-// times over in the corpus.
+// 49-near-synonym.test.mjs — a question phrased through a near-synonym of a
+// trained word (`Name the biggest planet.` against a corpus that says `largest
+// planet`) reaches the trained fact when the corpus SHOWS the two stand for one
+// another, and only then.
 //
-// Root-caused directly (prior turn): "biggest"/"largest" NEVER resolve as
-// independent nodes at all — deposit() only interns whole sentences (as
-// one flat branch) plus tiny W-1/W leaf-id windows (canonical.ts); a
-// 7-byte word floating mid-sentence falls in the gap between those two
-// scales and is never independently addressable, so the EXISTING
-// halo/synonym machinery (conceptHop, already used by CAST) never gets an
-// entry point to it — the halo system is real and works, it is simply
-// never asked about a node that was never minted.
-//
-// Fix: compose the distributional meaning of an arbitrary byte span from
-// existing canonical-window containment and episode halos. No lexical unit
-// index is introduced: each stored W-window ascends to the learned episodes
-// containing it, their company halos are VSA-bundled, and the bridge admits
-// the substitution only above the existing significanceBar plus its exact
-// alignment/corroboration gates.
+// Words are never nodes of their own: deposit interns whole streams and their
+// W-1/W windows, and a word mid-sentence falls between the two.  The company of
+// a byte span is therefore composed at read time, from the contexts that hold
+// it; it proposes, and the corpus's minimal pairs decide (`substitutionGrade`).
+// An equivalence so shown is part of how the question is read
+// (`licensedReading`), before any form is weighed against it.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -30,8 +19,6 @@ import {
   significanceBar,
 } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { substitutionBridge } from "../dist/src/mind/bridge.js";
-import { instancesOf } from "../dist/src/mind/match.js";
 import { spanSynonymStrength } from "../dist/src/mind/match.js";
 import { perceive, resolve } from "../dist/src/mind/primitives.js";
 
@@ -71,55 +58,37 @@ test("bare synonym words remain unaddressable without a lexical unit index", asy
   await m.store.close();
 });
 
-test("a trained fact is reachable through an untrained near-synonym", async () => {
+// The corpus says once that the two stand for one another: the same question
+// asked with either, and the same answer.  The words it never put side by side
+// are other questions, however alike their frames: the engine used to answer
+// `Name the coldest planet.` with Jupiter as readily as `Name the biggest
+// planet.`, because three foreign bytes (`big`/`lar`) passed as damage.
+test("a trained fact is reachable through a near-synonym the corpus shows, and through no other word", async () => {
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
-  await m.ingest(TRAIN);
-
-  // Sanity: the TRAINED phrasing works.
-  const trained = await m.respond(
-    "What is the largest planet in our solar system?",
+  await m.ingest([
+    ...TRAIN,
+    ["What is the biggest country by area?", "The largest country is Russia."],
+    ["What is the oldest city in Syria?", "The oldest city is Damascus."],
+    ["What is the coldest town on Earth?", "The coldest town is Oymyakon."],
+  ]);
+  const ask = async (q) => dec((await m.respond(q)).bytes);
+  assert.match(
+    await ask("What is the largest planet in our solar system?"),
+    /Jupiter/,
   );
-  assert.ok(
-    dec(trained.bytes).includes("Jupiter"),
-    `sanity: trained phrasing must answer, got ${
-      JSON.stringify(dec(trained.bytes))
-    }`,
-  );
-
-  // The untrained near-synonym phrasing.  NOTE: a query that keeps the
-  // trained sentence's own long, near-identical scaffolding around the one
-  // swapped word ("What is the biggest planet in our solar system?")
-  // already succeeds WITHOUT this fix — recallByResonance's WHOLE-QUERY
-  // gist is similar enough (one word out of a long, highly-repetitive
-  // sentence) to clear the reach threshold on its own, an existing
-  // capability this test must not accidentally exercise instead.  Deliberately
-  // SHORT and restructured ("Name the biggest planet.") so the whole-query
-  // gist has no such shortcut — confirmed directly (see this session's
-  // investigation) to return silence at baseline: recognise() finds 0
-  // sites, and the whole-query resonance score is nowhere near the reach
-  // bar.  Only a WORD-level bridge from "biggest" to its corroborated
-  // synonym "largest" can recover the trained fact here.
-  const untrained = await m.respond("Name the biggest planet.");
-  assert.ok(
-    dec(untrained.bytes).includes("Jupiter"),
-    `expected the trained fact to be reachable through the corroborated ` +
-      `synonym "biggest" ~ "largest", got ${
-        JSON.stringify(dec(untrained.bytes))
-      }`,
-  );
+  // Short and restructured, so no whole-question likeness carries it.
+  assert.match(await ask("Name the biggest planet."), /Jupiter/);
+  assert.match(await ask("Name the biggest desert."), /Sahara/);
+  assert.match(await ask("Name the biggest lake."), /Victoria/);
+  assert.equal(await ask("Name the coldest planet."), "");
+  assert.equal(await ask("Name the oldest lake."), "");
   await m.store.close();
 });
 
-test("resonance-proposed bridge: casing/punctuation paraphrase reaches the trained fact", async () => {
-  // Root-caused live on the trained store (2026-07-20): the query
-  // "what is the capital of france" resonates STRAIGHT to the trained
-  // "What is the capital of France?" (nearest whole-query hit) yet stayed
-  // silent — the case-changed bytes fall below the reach bar, the canon
-  // twin misses on the absent "?", and the bridge's own W-window climb
-  // cannot single the right context out of hundreds sharing common
-  // windows.  Recall now hands its resonance ranking to the bridge as
-  // PROPOSED candidates (rank-only, byte-verified there), which recovers
-  // the fact through two corroborated one-byte case substitutions.
+test("a casing/punctuation paraphrase reaches the trained fact", async () => {
+  // `what is the capital of france` resonates straight to the trained question,
+  // whose bytes differ by case and a missing mark.  The vector only proposes
+  // it; read under the response's equivalence, its bytes are held.
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([
     ["What is the capital of France?", "The capital of France is Paris."],
@@ -134,7 +103,7 @@ test("resonance-proposed bridge: casing/punctuation paraphrase reaches the train
   const r = await m.respond("what is the capital of france");
   assert.ok(
     dec(r.bytes).includes("Paris"),
-    `expected the trained fact through the resonance-proposed bridge, got ${
+    `expected the trained fact through its near-identical wording, got ${
       JSON.stringify(dec(r.bytes))
     }`,
   );
@@ -142,22 +111,12 @@ test("resonance-proposed bridge: casing/punctuation paraphrase reaches the train
 });
 
 test(
-  "FIXED 2026-07-20: a proper-noun substitution must not voice a wrong " +
-    "fact when the true answer has no outgoing edge to compete as a " +
-    "bridge candidate (RAW BALANCE gate, see bridge.ts)",
+  "a proper-noun substitution must not voice a wrong fact when the true " +
+    "answer leads nowhere",
   async () => {
-    // This miniature corpus does NOT reproduce the live bug (recall's
-    // whole-query resonance already answers correctly here — verified: it
-    // takes the real 17.9M-node store's specific candidate ranking to
-    // surface the failure mode).  Kept anyway as a standing regression
-    // check on the shape of the bug (terminal fact vs. a same-shaped fact
-    // WITH a continuation); the authoritative fix verification was run
-    // directly against the trained store: "The capital of France is"
-    // used to bridge through a substitution reading "of Fra[nce]" as
-    // "of Spain si[nce]" (raw mismatch (3,8) bytes, badly imbalanced);
-    // the RAW BALANCE gate (dominates(min(uLen,cLen), max(uLen,cLen)))
-    // now refuses it, and recall correctly falls through to an honest
-    // echo of the true trained fact instead.
+    // `The capital of France is` once read `of Fra[nce]` as `of Spain si[nce]`
+    // on the trained store and voiced Spain's fact: two sentences that share a
+    // few letters are no word swap.
     const m = new Mind({
       seed: 7,
       store: new SQliteStore({ path: ":memory:" }),
@@ -204,16 +163,13 @@ test("VSA company grounds a differently-spelled synonym without a lexical unit i
     "shared episode company must provide significant VSA synonym evidence",
   );
 
-  const trained = resolve(m, enc("Which physician is on duty?"));
-  assert.notEqual(trained, null);
-  const asked = enc("Which doctor is on duty?");
-  const hit = await substitutionBridge(
-    m,
-    asked,
-    async () => instancesOf(m, asked, [trained]),
-  );
-  assert.equal(hit?.id, trained);
-  assert.ok(hit?.subs.length > 0);
+  // …and it answers end to end: the corpus shows a doctor for a physician
+  // (both lead to the healer), and shows nothing of a nurse or a baker.
+  await m.ingest([["Which nurse is on duty?", "Bob is on duty."]]);
+  const ask = async (q) => dec((await m.respond(q)).bytes);
+  assert.equal(await ask("Which doctor is on duty?"), "Alice is on duty.");
+  assert.equal(await ask("Which nurse is on duty?"), "Bob is on duty.");
+  assert.equal(await ask("Which baker is on duty?"), "");
   await m.store.close();
 });
 
@@ -244,10 +200,14 @@ test("a span's distributional use reads only the contexts that hold it", async (
 // conceptThreshold.  The company is now read where the spans part, the swap is
 // decided by the corpus's minimal pairs (`substitutes`), and the recall tier
 // that grounds a climb anchor holds the same law (`unlicensedSwap`) — while
-// `biggest` for `largest` still reaches its fact.
-test("a co-hyponym is no substitute; an equivalence still is", async () => {
+// `biggest` for `largest`, once shown, reaches its fact.
+test("a co-hyponym is no substitute; a shown equivalence is", async () => {
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
-  await m.ingest(TRAIN);
+  await m.ingest([
+    ...TRAIN,
+    ["What is the biggest country by area?", "The largest country is Russia."],
+    ["What is the oldest city in Syria?", "The oldest city is Damascus."],
+  ]);
   const ocean = dec(
     (await m.respond("What is the largest ocean in our solar system?")).bytes,
   );
@@ -256,6 +216,11 @@ test("a co-hyponym is no substitute; an equivalence still is", async () => {
     (await m.respond("What is the biggest planet in our solar system?")).bytes,
   );
   assert.ok(biggest.includes("Jupiter"), `got ${JSON.stringify(biggest)}`);
+  // `old` stands where `lar` does as closely as `big` does, and nothing shows it.
+  const oldest = dec(
+    (await m.respond("What is the oldest planet in our solar system?")).bytes,
+  );
+  assert.ok(!oldest.includes("Jupiter"), `got ${JSON.stringify(oldest)}`);
   await m.store.close();
 });
 

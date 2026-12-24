@@ -687,12 +687,20 @@ test("PRECEDENT: precedents that disagree without a majority say nothing", async
   await m.store.close();
 });
 
-test("PRECEDENT: a lone precedent is nearness, never a derivation", async () => {
+test("PRECEDENT: a lone precedent answers no question but its own", async () => {
+  // `TINTA … AZUL …` against the one deposit `TINTA … BRANCA …` is `the capital
+  // of Peru` against the one deposit `the capital of France`: one precedent
+  // shows nothing of whether what varies decides the answer, and saying it for
+  // being near voiced `Paris` for Peru.  A second deposit that varies elsewhere
+  // and says the same is what shows it.
   const m = await mindWith([COLOUR, CAPITAL]);
+  for (const q of [PAINT_Q, "What is the capital of Peru?"]) {
+    assert.equal(clean((await m.respond(q)).bytes).trim(), "", q);
+  }
+  await m.ingest([VOLUME]);
   const { r, step } = await precedentStep(m, PAINT_Q);
   assert.equal(clean(r.bytes).trim(), "32091010");
-  assert.equal(r.provenance, "recall", "one precedent is said as near");
-  assert.equal(step?.data?.votes, 1);
+  assert.equal(step?.data?.votes, 2);
   await m.store.close();
 });
 

@@ -8,7 +8,7 @@
 // that contains it.
 
 import type { MindContext } from "../types.js";
-import { locate } from "../match.js";
+import { locate, type Located, orderedRuns } from "../match.js";
 import { concatBytes, indexOf } from "../../bytes.js";
 import { decodeText } from "../rationale.js";
 import type {
@@ -234,6 +234,35 @@ function buildFromExemplar(
     );
   }
 
+  // THE EXEMPLAR IS LAID ON THE QUESTION WHOLE, and its answer's borders fall
+  // where the alignment puts them: a frame is a place in a structure, not the
+  // first copy of a few bytes.  A border no run holds is looked for by its role
+  // or its gist ({@link locate}), unless the question writes its bytes out of
+  // the exemplar's order.
+  const W = ctx.space.maxGroup;
+  const runs = orderedRuns(ctx, query, contextBytes);
+  const border = (
+    from: number,
+    to: number,
+    at: number,
+    after: number,
+  ): Located | null => {
+    const r = runs.find((r) =>
+      at === to
+        ? r.cs < at && at <= r.cs + (r.qe - r.qs)
+        : r.cs <= at && at < r.cs + (r.qe - r.qs)
+    );
+    const q = r === undefined ? -1 : r.qs + (at - r.cs);
+    if (r !== undefined && q >= after) {
+      return at === to
+        ? { start: r.qs, end: q, exact: true }
+        : { start: q, end: r.qe, exact: true };
+    }
+    const frame = contextBytes.subarray(from, to);
+    if (frame.length >= W && indexOf(query, frame, after) >= 0) return null;
+    return locate(ctx, query, frame, after, pre.rec.sites);
+  };
+
   const pieces: Uint8Array[] = [];
   const accounted: Array<[number, number]> = [];
   // Frames located by an EQUIVALENCE (`Located.exact` false): each is a span
@@ -244,14 +273,11 @@ function buildFromExemplar(
     const isLast = ri === ansCtxRuns.length - 1;
 
     const framePreLen = Math.min(run.start, ctx.space.maxGroup);
-    const framePre = run.start > 0
-      ? contextBytes.subarray(run.start - framePreLen, run.start)
-      : null;
 
     const frames: Array<[number, number]> = [];
     let start = 0;
-    if (framePre) {
-      const pre_ = locate(ctx, query, framePre, 0, pre.rec.sites);
+    if (run.start > 0) {
+      const pre_ = border(run.start - framePreLen, run.start, run.start, 0);
       if (pre_ === null) continue;
       start = pre_.end;
       frames.push([pre_.start, pre_.end]); // the located frame IS matched evidence
@@ -265,11 +291,7 @@ function buildFromExemplar(
           contextBytes.length - run.end,
           ctx.space.maxGroup,
         );
-        const framePost = contextBytes.subarray(
-          run.end,
-          run.end + framePostLen,
-        );
-        const post = locate(ctx, query, framePost, start, pre.rec.sites);
+        const post = border(run.end, run.end + framePostLen, run.end, start);
         if (post === null) continue;
         end = post.start;
         frames.push([post.start, post.end]); // matched post-frame
@@ -280,11 +302,12 @@ function buildFromExemplar(
     } else {
       const nextRun = ansCtxRuns[ri + 1];
       const nextPreLen = Math.min(nextRun.start, ctx.space.maxGroup);
-      const nextPre = contextBytes.subarray(
+      const next = border(
         nextRun.start - nextPreLen,
         nextRun.start,
+        nextRun.start,
+        start,
       );
-      const next = locate(ctx, query, nextPre, start, pre.rec.sites);
       if (next === null) {
         end = start + run.ansLen;
       } else {

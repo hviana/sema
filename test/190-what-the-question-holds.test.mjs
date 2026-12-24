@@ -1,0 +1,139 @@
+// 190-what-the-question-holds.test.mjs — a stored experience answers when the
+// question HOLDS it (src/mind/held.ts), never because it is the nearest.
+//
+// The nearest form is always near: it shares the frame every question has.  What
+// decides is whether the question says what TELLS the form from the others, read
+// by the fold's own inner product on the bytes, and whether it writes what the
+// experience is about.
+//
+//   190.1 a question about nothing stored is silent, however much frame it
+//         shares; the same frame around a stored thing answers;
+//   190.2 another thing in the form's place is no damage of it, and damage is
+//         no other thing;
+//   190.3 parts of two forms are no form;
+//   190.4 a near twin is an ambiguity where the question lacks what tells the
+//         two apart, and none where it has it;
+//   190.5 a thing named inside a question that asks past it is where the
+//         reasoning starts, not the answer;
+//   190.6 the law is of bytes: raw sequences, damaged, cut and foreign.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Mind } from "../dist/src/index.js";
+import { SQliteStore } from "../dist/src/store-sqlite.js";
+
+async function mindOf(corpus, seed = 7) {
+  const m = new Mind({ seed, store: new SQliteStore({ path: ":memory:" }) });
+  await m.ingest(corpus);
+  return m;
+}
+async function asks(m, cases) {
+  for (const [q, want] of cases) assert.equal(await m.respondText(q), want, q);
+  await m.store.close();
+}
+
+const PLACES = [
+  ["What is the capital of France?", "The capital of France is Paris."],
+  ["What is the capital of Japan?", "The capital of Japan is Tokyo."],
+  ["What is the currency of Japan?", "The currency of Japan is the yen."],
+];
+
+test("190.1 the frame every question shares holds nothing", async () => {
+  const [PARIS] = PLACES.map(([, a]) => a);
+  for (const sys of ["", "You are a helpful assistant. Answer briefly.\n\n"]) {
+    const m = await mindOf([
+      ...PLACES,
+      ["How do plants make sugar from light?", "By photosynthesis."],
+      ["Who painted the Mona Lisa?", "Leonardo da Vinci painted it."],
+    ].map(([q, a]) => [sys + q, a]));
+    await asks(m, [
+      [sys + "Tell me what the capital of France is", PARIS],
+      [sys + "What is the population of Brazil?", ""],
+      [sys + "How do birds find their way home?", ""],
+      [sys + "Who discovered penicillin?", ""],
+    ]);
+  }
+});
+
+test("190.2 another thing is no damage, and damage is no other thing", async () => {
+  const YEN = PLACES[2][1];
+  await asks(await mindOf(PLACES), [
+    ["What is the currency of Peru?", ""],
+    ["What is the currency of France?", ""],
+    ["What is the currency of Jaoan?", YEN],
+    ["the crrency of Jpan", YEN],
+  ]);
+});
+
+test("190.3 parts of two forms are no form", async () => {
+  await asks(
+    await mindOf([
+      ["What is the largest planet?", "The largest planet is Jupiter."],
+      ["What is the hottest desert?", "The hottest desert is the Lut."],
+      ["What is the deepest lake?", "The deepest lake is Baikal."],
+    ]),
+    [
+      ["Name the hottest planet.", ""],
+      ["Name the largest desert.", ""],
+      ["Name the largest planet.", "The largest planet is Jupiter."],
+    ],
+  );
+});
+
+test("190.4 a near twin is an ambiguity only where the question lacks the difference", async () => {
+  const at = (hour, dock) => [
+    `The ferry of ${hour} leaves from dock ${dock} on every weekday morning`,
+    `Gate ${dock}${dock}`,
+  ];
+  await asks(await mindOf([at("seven", "K"), at("eight", "Q")]), [
+    ["The ferry of seven leaves from dock K on evry weekdy morning", "Gate KK"],
+    ["The ferry of eight leaves from dock Q on evry weekdy morning", "Gate QQ"],
+    ["leaves from dock  on every weekday morning", ""],
+  ]);
+});
+
+test("190.5 what the question asks past is a start, not an answer", async () => {
+  const m = await mindOf([
+    ["Who wrote Belve", "Belve was written by Kabel"],
+    ["Kabel", "Kabel was born in Tanmo"],
+    ["Who wrote Dorta", "Dorta was written by Tanbel"],
+    ["Tanbel", "Tanbel was born in Vegol"],
+    ["Who wrote Mope", "Mope was written by Moriri"],
+    // Nearer to the first question than the fact it starts from, and about
+    // something else.
+    ["What is the capital of Sobelve", "The capital of Sobelve is Mirbel"],
+    ["Mirbel", "Mirbel is famous for the Fenveve tower"],
+  ]);
+  await asks(m, [
+    ["Where was the writer of Belve born", "Kabel was born in Tanmo"],
+    ["Where was the writer of Dorta born", "Tanbel was born in Vegol"],
+    // The chain breaks: the fact it starts from is not what was asked.
+    ["Where was the writer of Mope born", ""],
+    [
+      "What is the capital of Sobelve famous for",
+      "Mirbel is famous for the Fenveve tower",
+    ],
+  ]);
+});
+
+test("190.6 the law is of bytes", async () => {
+  // Raw sequences over the whole byte range, from a fixed recurrence.
+  let state = 20011;
+  const byte = () => (state = (state * 1103515245 + 12345) % 2147483648) >>> 16 & 255;
+  const signal = (n) => Uint8Array.from({ length: n }, byte);
+  const label = (i) => Uint8Array.of(200 + i, 7 * i, 255 - i, 31, i, 90 + i);
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  const stored = Array.from({ length: 12 }, (_, i) => [signal(90), label(i)]);
+  for (const [q, a] of stored) await m.ingest(q, a);
+  for (const [i, [q, a]] of stored.entries()) {
+    const damaged = q.slice();
+    for (const at of [11, 47, 80]) damaged[at] ^= 0x55;
+    for (const asked of [damaged, q.slice(20, 65)]) {
+      assert.deepEqual((await m.respond(asked)).bytes, a, `sequence ${i}`);
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    assert.equal((await m.respond(signal(90))).bytes.length, 0, "foreign");
+  }
+  await m.store.close();
+});

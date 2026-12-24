@@ -22,6 +22,7 @@ import { indexOf } from "../bytes.js";
 import { dominates, phraseCap } from "../geometry.js";
 import { type Content, contentOf, likeness } from "../kernel.js";
 import { windowIds } from "./canonical.js";
+import { Held } from "./held.js";
 import { spanBytes, unexplainedSpans } from "./derivation.js";
 import { read, resolve } from "./primitives.js";
 import {
@@ -65,6 +66,9 @@ export class Precomputed {
     readonly rec: Recognition,
     /** The query's gist — the response-wide disambiguation guide. */
     readonly guide: Vec,
+    /** The whole question this one is a stretch of, when it is
+     *  (`MindContext.groundStretch`). */
+    readonly within?: Held,
   ) {
     this.k = ctx.cfg.recallQueryK * 2;
   }
@@ -152,6 +156,12 @@ export class Precomputed {
     return c;
   }
 
+  private _held?: Held;
+  /** What the question holds of the experiences proposed to it (held.ts). */
+  get held(): Held {
+    return this._held ??= new Held(this.ctx, this.query);
+  }
+
   /** THE VECTOR PROPOSES, THE BYTES DECIDE: the proposals in the order of the
    *  exact inner product their gists estimate.  A form not read keeps its
    *  estimate of the same quantity. */
@@ -182,9 +192,8 @@ export class Precomputed {
   // REMOVED — the WIDE exhaustive-√N resonance list (`wideResonance`). It ran
   // `resonate(guide, √N, exhaustive=true)` whenever the top hit cleared
   // conceptThreshold, so consumers could look "past the top-k". Every consumer
-  // only ever needed ≤ 2·recallQueryK proposals (the substitution bridge's own
-  // candidate cap) or a content-addressed answer (prefix completion's
-  // formsOpenedBy), and every proposal is byte-verified downstream
+  // only ever needed ≤ 2·recallQueryK proposals (recall's refusal path) or a
+  // content-addressed answer (prefix completion's formsOpenedBy), and every proposal is byte-verified downstream
   // (exact-vs-approximate.md), so the exhaustive scan bought recall at O(index)
   // cost for an O(k) need — measured: 244K annVectorReads per refusing query,
   // ~1.5 s, every answer byte-identical to a top-k read. The two consumers now
@@ -738,6 +747,11 @@ export interface MechanismResult {
    *  its frame, its other instances) answers the question, not a stretch of
    *  it, and stays whole.  Declared, never asked who declared it. */
   piece?: boolean;
+  /** A PREMISE, NOT AN ANSWER: the question names what this speaks of and asks
+   *  past it.  It competes only with silence, and is voiced only through a step
+   *  taken from it: one the walk took, which the law admits when it carries what
+   *  the premise left owed, or a fusion that answered it. */
+  premise?: boolean;
 }
 
 // ── PipelineMechanism ────────────────────────────────────────────────────────

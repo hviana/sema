@@ -14,6 +14,7 @@
 import type { MindContext } from "../types.js";
 import type { Vec } from "../../vec.js";
 import { read } from "../primitives.js";
+import { windowIds } from "../canonical.js";
 import {
   answersOtherQuestions,
   argmaxBy,
@@ -52,7 +53,6 @@ import {
   windowSpans,
 } from "../derivation.js";
 import { rItem, rNode } from "../trace.js";
-import { dismissedKnownContent } from "../bridge.js";
 import { witness } from "../evidence.js";
 
 // ── CAST gates ────────────────────────────────────────────────────────────
@@ -692,6 +692,15 @@ export async function counterfactualTransfer(
       if (indexOf(p.ctx, fillerOf(before.point, before.run), 0) >= 0) {
         return null;
       }
+      // …and a filler that is most of its own structure is that structure, not
+      // what fills a seat in it: `the capital of France and the currency of Peru`
+      // asks about two, and the seat would hand the question back.
+      if (
+        dominates(
+          fillerOf(before.point, before.run).length,
+          before.point.ctx.length,
+        )
+      ) return null;
       return { p, before, depth: p.ctx.length - r.cs };
     })
     .filter((c): c is NonNullable<typeof c> => c !== null);
@@ -852,9 +861,14 @@ export async function counterfactualTransfer(
     ctx.store.nextFirst(dominant.anchor, hubBound(ctx)).every((n) =>
       !restates(query, read(ctx, n, phraseCap(query.length, quantum)), 0)
     );
+  // …and nothing is displaced where the question writes both structures out:
+  // `What is the capital of France? What is 2+2?` asks two things.
+  const whole = (p: Point) =>
+    p.runs.some((r) => r.cs === 0 && r.qe - r.qs === p.ctx.length);
   if (
     last !== undefined && last.point !== dominant &&
-    voiceable(last.point) && !stranger && displaced
+    voiceable(last.point) && !stranger && displaced &&
+    !(whole(dominant) && whole(last.point))
   ) {
     const g = await project(ctx, last.point.anchor, qv);
     if (g !== null && !(await enumerates(dominant, g))) {
@@ -1188,7 +1202,7 @@ export async function counterfactualTransfer(
     );
   // THE LICENCE IS WHAT THE QUESTION LEAVES UNSAID.  A comparison cites two
   // structures, and what refuses a junk analog is what its evidence leaves
-  // out: the IGNORED-KNOWN principle (dismissedKnownContent, bridge.ts) — the
+  // out: the IGNORED-KNOWN principle — the
   // two analogs' aligned runs must account for every STORED window of the
   // query.  A legitimate comparison ("How is ice like steel?") leaves only
   // UNATTESTED spans ("How ", " like ") unexplained, while a scrap-matched
@@ -1218,8 +1232,13 @@ export async function counterfactualTransfer(
   // once as redundant with the co-instance refusal; that reading does not see
   // two facts of one subject.
   const oneRoot = roots.length <= 1;
-  const cmpDismisses = !bestHalo &&
-    dismissedKnownContent(ctx, query, cmpAccounted);
+  const cmpDismisses = !bestHalo && cmpGaps.some(([a, b]) => {
+    const stored = windowIds(ctx, query);
+    for (let o = a; o + ctx.space.maxGroup <= b; o++) {
+      if (stored.has(o)) return true;
+    }
+    return false;
+  });
   // …and both analogs must be something the question is ABOUT (`isCoInstance`):
   // `Where was the performer of song God (Lennon Song) born?` compared `Where
   // was Shakira (Shakira Song) born?` with `John Lennon` and voiced Shakira's

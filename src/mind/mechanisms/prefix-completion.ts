@@ -20,7 +20,7 @@
 // `The capital of France is Paris.` is trained and reads back byte-exact.  The
 // query is not SIMILAR to that form, it is a PROPER PREFIX of it: every query
 // byte is a literal match, in order, from offset zero.  That is the strongest
-// grounding relation in the store — stronger than the bridge's corroborated
+// grounding relation in the store — stronger than a licensed
 // substitution, which pays a CONCEPT per substituted span, and stronger than
 // resonance, which only claims an angle.  Nothing is invented: the answer IS a
 // trained form, voiced whole.
@@ -259,7 +259,9 @@ export function prefixCompletion(
 export const prefixMechanism: PipelineMechanism = {
   name: "prefix",
   provenance: "prefix",
-  async floor(ctx, query, _pre, worthRunning) {
+  async floor(ctx, query, pre, worthRunning) {
+    // A stretch cut from a question is no opening left unfinished.
+    if (pre.within !== undefined) return null;
     // One projection: the form is voiced whole, nothing is substituted.
     // INVESTMENT DISCIPLINE — the supplies below are a bounded √N window walk
     // and the response's memoised top-k resonance read, so neither is touched
@@ -297,8 +299,7 @@ export const prefixMechanism: PipelineMechanism = {
     return [{
       bytes: completed.form,
       // Every query byte is literally matched against the form, so there is
-      // nothing to be humble about in the accounting — the same reading the
-      // IDENTITY bridge takes.
+      // nothing to be humble about in the accounting.
       accounted: [[0, query.length]],
       moves: STEP,
       // NOT complete: the query is a proper PREFIX, so the form may carry more

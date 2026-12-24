@@ -33,7 +33,7 @@ unit is `1/√D`.
 - `identityBar(D, W, len)`: the mean over the fold's gram lengths `m` of
   `1 − (w + m − 1)/len`, what one changed run of `w = min(W, len/√D)` bytes leaves
 - `reachThreshold`: the mean of `(1 − 1/(2W))^m`, what is left when half a window's
-  share of the symbols changed, each on its own
+  share of the symbols changed, each on its own; `reachByScale`, before the mean
 - canonical windows of `W−1` and `W` bytes, and `chainReach = W²`
 
 **`N`: commonness,** with `corpusN = max(2, edge sources)`.

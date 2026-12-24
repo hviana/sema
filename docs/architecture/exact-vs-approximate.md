@@ -11,7 +11,7 @@ it; a content address cannot be near-but-wrong. So vectors (gists and halos) say
 where to look, and bytes say what is there. The one read of the whole question
 (`Precomputed.resonance`) puts its proposals in the order of the exact kernel on
 their bytes (`src/kernel.ts`), and recall says the question IS a stored form only
-where it holds most of what tells that form from each rival (`toldFromRivals`).
+where it holds most of what tells that form from each rival (`Held.holds`).
 
 Two different contents share an id only in the store's near dedup at deposit,
 off by default, and there structure proposes and bytes decide: one differing span of at most `W`
@@ -29,7 +29,7 @@ Three relations, never standing in for one another:
   `boiling point`. An exchange asked with one span of its last turn changed is
   that exchange (`spelledWholes`; `test/13` F).
 - **Company**: halo similarity on the windows touching the mismatch
-  (`partingHalo`). It proposes; alone it is a hypothesis (grade 1), never
+  (`partingHalo`), or on the parts themselves from one window up. It proposes; alone it is a hypothesis (grade 1), never
   testimony.
 - **Contextual equivalence** (`licensedSubstitution`): **shown** by a minimal
   pair (a frame holding one span whose twin with the other, found by content
@@ -42,8 +42,8 @@ Three relations, never standing in for one another:
 company at `conceptThreshold` (counted), 2 shown; grade 1 transfers where
 nothing refutes, yielding to 2. Every substitution reads it, each side at its
 strongest grade (`licensedVariants`). A use names a step only at grade 2
-(`evidence.md`); a swapped span answers only under the licence
-(`unlicensedSwap`). A canonical site swaps spelling, refused where its role and
+(`evidence.md`); a swapped span answers only where the corpus
+shows the swap (`unlicensedSwap`, `licensedReading`). A canonical site swaps spelling, refused where its role and
 the member's (`role.ts`) meet below `significanceBar` on a side both read and
 the corpus writes the class in another spelling (`spelledOtherwise`). Bars:
 `thresholds.md`.
@@ -79,7 +79,7 @@ Two rules in `attention.ts` encode the law, and they must not be flattened:
 ## Pins
 
 - `test/16`, `test/51`, `test/56` — the edge junction, the cross-region ladder,
-  and a bridge that admits only what bytes explain end to end.
+  and a junction that admits only what bytes explain end to end.
 - `test/42` — recognition is idempotent: identity is byte-determined.
 - `test/47`, `test/49`, `test/51`, `test/53`, `test/154` — the licence: refuted
   pairs refuse, shown pairs transfer, company stands alone only at

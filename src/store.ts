@@ -428,7 +428,7 @@ export interface Store {
    *  IVF probe to every cluster (see {@link AbstractStore.efFor}'s doc) —
    *  for refusal-path-only callers where an approximate top-√C-clusters
    *  search is not the same discriminator as the caller's own byte-exact
-   *  verification (the substitution bridge's proposal channel): a rarer
+   *  verification: a rarer
    *  paraphrase can score lower than hundreds of unrelated hits by pure
    *  fold-geometry structural distance (a middle-of-string mismatch
    *  perturbs the tree hash far more than a tail mismatch of the same

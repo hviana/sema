@@ -64,15 +64,20 @@ export function identityBar(D: number, maxGroup: number, len: number): number {
  *  smallest thing perception groups, so a form nearer than that is the same
  *  content damaged, and one further off is another.
  *
- *  A gram of m symbols survives when all of them do, (1 − 1/(2W))^m, so the bar
- *  is the mean of that over the fold's {@link SCALES}.  It is asked of a cosine
- *  (`express`) and, by recall, of what tells the nearest form from each of its
- *  rivals (`toldFromRivals`).  Derived, never tuned. */
+ *  A gram of m symbols survives when all of them do, (1 − 1/(2W))^m
+ *  ({@link reachByScale}), so the bar of a cosine is the mean of that over the
+ *  fold's {@link SCALES}.  Derived, never tuned. */
 export function reachThreshold(maxGroup: number): number {
-  const untouched = 1 - 1 / (2 * maxGroup);
-  let left = 0;
-  for (const m of SCALES) left += untouched ** m;
-  return left / SCALES.length;
+  const left = reachByScale(maxGroup);
+  return left.reduce((a, b) => a + b, 0) / left.length;
+}
+
+/** The reach bar at each scale.  What tells two contents apart is not spread
+ *  evenly over the scales — where symbols are few, only the long grams differ —
+ *  and damage takes the long grams first, so a reading of what is TOLD asks
+ *  each scale for its own share (held.ts). */
+export function reachByScale(maxGroup: number): number[] {
+  return SCALES.map((m) => (1 - 1 / (2 * maxGroup)) ** m);
 }
 
 /** The estimator's own noise floor: 1/√D — ONE standard deviation of the
@@ -375,7 +380,7 @@ function contentLevels(
   // the same rolling value, keeping the two bytes of history) does exactly what
   // it says — mean segment 3.60 B on text, 3.93 B on random binary, 14 segments
   // on that query instead of 9 — and takes the suite from 3 failures to 18,
-  // across think, universality, scaling, decomposition, bridge, generalization,
+  // across think, universality, scaling, decomposition, generalization,
   // saturation, audit and recognition. The coarser-than-arity scale is
   // load-bearing: W is the arity `riverFold` groups CHILDREN at, and a segment
   // is not a group of W children but the flat unit those groups are built from

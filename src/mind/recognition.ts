@@ -216,7 +216,7 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     if (id < 0 && atomsAreHubs && !whole(start, end)) return;
     // A SITE MUST SPAN ONE RIVER WINDOW.  Below W, byte overlap is chance,
     // not evidence — the principle identityBar already states ("below one
-    // river window, byte overlap is chance") and the bridge's attestedQ
+    // river window, byte overlap is chance") and the store's attestation
     // already applies ("spans shorter than W carry no window of their own").
     // No new constant.
     //

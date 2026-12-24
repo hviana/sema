@@ -54,9 +54,13 @@ own end, in order, and is never revisited.
   (`engages`) is not entered, and pays no offer and no meter phase.
 - **The pipeline's post-grounding stage is this engine,** with two layers. The
   walk (`walkLayer`) absorbs forward or pivots. The fusion (`fusionLayer`) makes
-  one composed transition while the derivation is open. Each further topic, the
-  run primary left around its point, is grounded once by the market
-  (`groundStretch`) on the question's own reading of it, and never fuses again.
+  one composed transition while the derivation is open: **residual pursuit**.
+  Each stretch the derivation priced nothing of is grounded by the whole market
+  (`groundStretch`), and what that leaves by the same rule. No vote admits a
+  topic: a stretch answers when it holds an experience (`recall.md`), judged by
+  the question it was cut from (`Precomputed.within`), and nothing the
+  derivation came through (`through`) or the question already says, verbatim or
+  in its order (`isSaid`), is said again (`test/36`, `test/37`, `test/153`).
 
 ## What the law decides, and what it does not
 

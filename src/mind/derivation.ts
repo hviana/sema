@@ -145,11 +145,6 @@ export function maskSpans(
   return out;
 }
 
-/** The bytes between two spans: 0 when they overlap or touch. */
-export function spanGap(a: Span, b: Span): number {
-  return a[1] <= b[0] ? b[0] - a[1] : b[1] <= a[0] ? a[0] - b[1] : 0;
-}
-
 /** The items lying wholly in `[a, b)`, in that run's own coordinates. */
 export function spansWithin<T extends { start: number; end: number }>(
   items: readonly T[],
@@ -260,8 +255,8 @@ export function carries(
  *  missing, not that it should dispatch.
  *
  *  `floor` is one river-fold quantum: below it, byte overlap is chance, not
- *  evidence — the same line `identityBar`, the bridge's `attestedQ` and
- *  recognition's site floor all draw.  `0` disables the floor, which is the
+ *  evidence — the same line `identityBar` and recognition's site floor
+ *  draw.  `0` disables the floor, which is the
  *  reading the callers that ask before any structure exists use.
  *
  *  THE THREE READINGS the callers need, and why each is a witness rather than a
@@ -361,6 +356,8 @@ export interface DerivationState {
    *  ("this answer voices nothing"); omitted means the layer must re-recognise
    *  the product to decide for itself. */
   readonly used?: ReadonlySet<number>;
+  /** THROUGH — the products this derivation stood on before this one, in order. */
+  readonly through?: ReadonlyArray<Uint8Array>;
 }
 
 /** A candidate continuation, as reported by the layer that knows the structure.
@@ -503,6 +500,7 @@ export function advance(
     remainder: carried.length === 0 ? d.remainder : drain(d.remainder, carried),
     cost: d.cost + t.cost,
     used: d.used,
+    through: [...(d.through ?? []), d.product],
   };
 }
 

@@ -684,9 +684,7 @@ export async function computeAttention(
   const alone = cross.votes.length > 0
     ? poolVotes(ctx, heldByJoint(rvs.votes.filter((v) => !cross.superseded.has(v)), cross.votes).filter((v) => v.end > opening)).votesIdf
     : null;
-  const out = commitVotes(ctx, pooled, regions, rvs.voters, N, td, cfg, opening, alone);
-  if (alone) for (const r of [...out.roots, ...out.ranked]) r.independent = alone.get(r.anchor) ?? 0;
-  return out;
+  return commitVotes(ctx, pooled, regions, rvs.voters, N, td, cfg, opening, alone);
 }
 
 /** THE SHARED OPENING: the bytes the question begins with that EVERY anchor
