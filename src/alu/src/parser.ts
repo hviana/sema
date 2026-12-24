@@ -535,6 +535,10 @@ export class QueryParser {
    *   • WORD-INFIX — an under-supplied operator borrows the numeric operand
    *     immediately BEFORE it (within reach), so "7 minus 2" applies
    *     subtract(7, 2) exactly as "7 - 2" would: a synonym is notation too.
+   *     Infix means an operand on BOTH sides, so the span always contains the
+   *     operator: a unary op after its number ("9 sqrt") is no notation of the
+   *     grammar, and firing it over the number alone left the term in the
+   *     stream, to fire again forever ({@link parse}, point 3).
    *   • GROUNDED-ONLY SYMBOLS — when every operand is a symbol, what the
    *     kernel knows of them is what resonance grounds (an opposite the
    *     corpus learnt).  A result that read none only rearranged the query's
@@ -568,7 +572,7 @@ export class QueryParser {
 
     // WORD-INFIX: borrow the numeric operand just before the operator.
     let start = term.i;
-    if (picked.length === arity - 1) {
+    if (picked.length > 0 && picked.length === arity - 1) {
       let before: Token | undefined;
       for (const t of tokens) {
         if (t.j > term.i) break;
