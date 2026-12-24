@@ -1,0 +1,2 @@
+// missing.mjs <results> <jobs> : the jobs whose line is absent from the results (killed or failed)
+import{readFileSync as r}from"node:fs";const have=new Set(r(process.argv[2],"utf8").split("\n").filter(x=>x[0]==="{").map(x=>{const o=JSON.parse(x);return[o.sys,o.kind.replace(/@.*/,""),o.seed].join(" ")}));for(const l of r(process.argv[3],"utf8").trim().split("\n")){const a=l.split(" ");if(!have.has([a[0],a[6],a[7]].join(" ")))console.log(l)}

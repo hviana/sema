@@ -3,13 +3,13 @@
 Successor of [OCCURRENCE.md](OCCURRENCE.md). Scripts: `kern6/`.
 
 ```
-g = Σᵢ w(gapᵢ) · R(i) · C(bᵢ₋₁,bᵢ₋₂,bᵢ₋₃) · v(bᵢ)          w(gap) = √min(1, gap/λ̄)
+g = Σᵢ wᵢ · R(i) · C(bᵢ₋₁,bᵢ₋₂,bᵢ₋₃) · v(bᵢ)          wᵢ = 1/√Nᵢ
 ```
 
 `R` (plane rotations by `i/λ_h`, half counted from each end, `λ` geometric from
 `W` to `W⁵`) and `C` (non-commuting coordinate maps of the three previous bytes)
-are those of the occurrence fold. **The occurrence phase Φ is gone.** `gap` is
-the distance to the previous occurrence of the same 4-gram, `λ̄ = (W⁵−W)/ln W⁴ ≈
+are those of the occurrence fold. **The occurrence phase Φ is gone.** `Nᵢ` is
+the number of occurrences of the 4-gram ending at `i` in the last `λ̄` bytes, `λ̄ = (W⁵−W)/ln W⁴ ≈
 184` the mean wavelength of `R`. Every operator is a scalar in (0,1] times an
 orthogonal matrix.
 
@@ -30,9 +30,9 @@ occurrences of a gram carry the same `C·v`. The dimension of the space these
 functions span is the rank of `H[a,b] = φ(a+b)`.
 
 **T2 (which phases close).** If `|φ(n)| = 1` for all `n ≥ 0` and `H` has finite
-rank, then for some `m`, `φ(mq+j) = u_j e^{iω_j q}`: on each residue class a
-power of one rotation. *Proof.* Finite rank ⇔ `φ` is an exponential polynomial
-`Σ p_k(n) μ_k^n`. The `μ_k` and their conjugates generate a finitely generated
+rank, then for some `m` and all large enough `q`, `φ(mq+j) = u_j e^{iω_j q}`: on each residue class a
+power of one rotation. *Proof.* Finite rank ⇔ `φ` is, from some `n₀` on, an exponential
+polynomial `Σ p_k(n) μ_k^n` (a finite start is free: `φ(0) = −1`, then 1). The `μ_k` and their conjugates generate a finitely generated
 abelian group `ℤ^d × ℤ/m`. On a residue class mod `m` only the torsion-free part
 is left, where exponential polynomials form an integral domain whose units are
 the monomials `c μ^n`; `φ·φ̄ = 1` makes `φ` a unit. ∎
@@ -59,11 +59,17 @@ counted phase that decorrelates neighbours loses the chain at the first edit.
 ## 2. What the phase was for
 
 **T4.** Let every unit's operator be `R(i)·U`, `U` orthogonal and a function of a
-bounded window of the bytes. On input of period `p`, units a period apart get the
+bounded window of the bytes, *and let `U·v` spread its energy evenly over the
+planes* (as `C` does). On input of period `p`, units a period apart get the
 same `U`, a row of `U` has unit norm, and plane `h` receives
 `|Σ_q e^{ipq/λ_h}|²`, which is `(n/p)²` while `n < λ_h`. So `‖g‖²/n` rises to
 order `λ̄/p`. *Orthogonal, locally addressed (so that it resynchronises after an
-edit) and of bounded periodic energy: at most two of the three.*
+edit) and of bounded periodic energy: at most two of the three, for isotropic
+`U·v`.* Without isotropy the statement is false (it was first written without
+it): a local orthogonal `U` that sends the units of a short period into the fast
+planes keeps the energy per unit below 5.8 for every `p ≤ 187`. It would take
+those units out of the slow planes, which are the ones stable under insertion.
+What that costs is not measured, so the weight is *not* shown to be necessary.
 
 The order is an equality in practice (n = 1,024, no weight): constants 174.8,
 period 8 22.8, period 37 5.4, against `184/p` = 184, 23, 5.0.
@@ -73,8 +79,8 @@ first. The weight keeps the first two up to a scalar and *is* the third:
 `w(p)² λ̄/p = 1`. It says that a gram has at most unit energy per mean
 wavelength. Nothing in it was fitted.
 
-Without any weight the fold is already stable on repetitive input (row "no
-weight" below): Φ answered an *energy* problem with an *address*.
+Without any weight the fold is already stable on repetitive input (T1: no address
+changes past the edit): Φ answered an *energy* problem with an *address*.
 
 ## 3. Two forms of the weight that were dropped, and the one kept
 
@@ -113,6 +119,12 @@ The occurrence phase grows as `n` on repetitive input, as T3 says; the weight is
 bounded. The original's figure is erratic: it depends on where the tree cuts.
 Insertions and deletions add the turn of `R` (26 at 8,192 and 81 at 40,000 on
 English, 0.1–0.2% of the energy), the same for every fold with this `R`.
+These are absolute changes, from one draw at 40,000 and two at 8,192. The weight
+also shrinks periodic vectors (`‖g‖²/n` = 0.15 for a constant at 8,192, and 0.04,
+0.02, 0.03 for the three repetitive rows at 40,000), so by *cosine* the original
+is as good or better on several long repetitive cells: `1 − cos` for constant
+8,192, period 8 and period 37 at 40,000 is 0.000, 0.000, 0.001 for the original
+and 0.002, 0.002, 0.003 here.
 (These rows were measured with the gap form; the count form differs only in how
 a run starts.)
 
@@ -151,3 +163,157 @@ and 5,000 facts; geometry on the eight texts (similarity at 5% substitutions of
 
 A replacement is justified if H1–H3 hold. If H1 fails, the fold is not shown to
 beat the simple alternative on ordinary sentences, and that is the verdict.
+
+## 7. Final evaluation, read
+
+**Sentences of the eight texts** (`short`, 1,536 questions per system).
+
+| system | right / wrong / silent | right |
+| --- | --- | --- |
+| A original | 1093 / 382 / 61 | 71.2% |
+| D new fold, original consumers | 1090 / 382 / 64 | 71.0% |
+| B original fold + rules | 1234 / 258 / 44 | 80.3% |
+| C = B + 4-gram index | 1260 / 234 / 42 | 82.0% |
+| E occurrence fold + rules | 1274 / 225 / 37 | 82.9% |
+| F new fold + rules | 1275 / 222 / 39 | 83.0% |
+
+**H1 fails.** F − C = +1.0 ± 0.8 points, positive in five texts, negative in two,
+p = 0.34. F − B = +2.7 ± 1.2, p = 0.063, while the simple index *is* significant
+over B: C − B = +1.7 ± 0.4, p = 0.016. D − A = −0.2 ± 1.1: under the original
+consumers the fold changes nothing here. F − A = +11.8, p = 0.008, but B shows
+that nine of those points are the consumer rules, which work on the original
+fold too.
+
+**H3 holds as a point estimate only** (`none`, 720 questions per system): a stored answer is given to
+unanswerable questions 72.2% of the time by F and 71.9% by C (+0.4 ± 1.1; the 95% interval reaches
++3, past the margin of 2). No
+system is good at this: A 71.4%. gnupg, seed 22, is absent for every system: the
+engine's ALU did not terminate on one of its questions ("2.6.10 not …"), under
+any fold. That was a defect of the engine, fixed separately (`test/18` 8b).
+
+**Near dedup** (secondary): on, against off, costs 0.5–0.8 points under every
+fold (Ad − A −0.5, p = 0.063; Cd − C −0.8, p = 0.039; Fd − F −0.8, p = 0.031).
+
+**Geometry on the same texts** (`geo8.mjs`, 2,000 B, three seeds): after 5%
+substitutions 0.85 (lowest of 168 strings 0.81) against 0.14–0.21; after 1%
+insertions 0.78–0.83 against 0.48–0.80; `‖g‖²/n` 0.97–1.11. Unrelated rms is
+0.04–0.26 (largest cosine 0.64) against 0.02–0.05 in twenty of 24 cells and
+0.16–0.22 (largest 0.99) in the other four, where samples of a short text
+overlap. The laboratory's tree breaks ties by level only; the engine's own tree
+is worse on insertions (median 0.49 against 0.64).
+
+**Departures from section 6.** The runs at 1,000 and 5,000 facts were not done.
+47 of the 4,904 coreutils sentences and one of perldiag occurred in earlier
+corpora. `stat.mjs` and the job list were written before the results but
+committed after them. D, E and F also break one segmentation tie the other way
+(`>=` for `>` in `geometry.ts`); its effect was not separated.
+
+## 8. What one vector holds
+
+`cap10.mjs`, `cog.mjs`, `ana.mjs`; D = 1,024; chance is 1/43 (JSON), 1/88
+(English), 1/256 (random).
+
+**One byte at a known address** (256-byte strings, novelty / occurrence /
+original; measured with the *gap* form of the weight): period 8 0.99 / 0.26 /
+0.18; twenty symbols 0.72 / 0.29 / 0.28; JSON 0.63 / 0.50 / 0.43; English 0.35
+for all; random 0.28 / 0.28 / 0.25. With no weight at all the figures are the
+same (0.99, 0.74, 0.65), so the gain is from removing Φ, not from the weight. Better where
+content repeats, equal elsewhere. (At D = 2,048 the original is ahead on random
+bytes, 0.52 against 0.47.) The original's address needs the tree, so the bytes.
+
+**With part of the address missing** (English; n = 16 / 32 / 64 / 128). The only
+side information is what the row names, and `n`. 18 trials per cell in the first
+row, 16 strings in the last, 200 elsewhere:
+
+| unknown | given | recovered |
+| --- | --- | --- |
+| content and nearest context byte (jointly) | position, two older context bytes | 1.00 / 0.83 / 0.72 / 0.33 |
+| nearest context byte | position, content, two older context bytes | 1.00 / 1.00 / 0.94 / 0.69 |
+| position, exactly | content, context | 0.24 / 0.12 / 0.12 / 0.12 |
+| position, within 2 | same | 0.90 / 0.65 / 0.49 / 0.37 |
+| is this content here (true against one false, same address) | whole address | 1.00 / 1.00 / 1.00 / 0.99 |
+| the whole string | nothing | 1.00 / 0.81 / 0.06 / 0.00 |
+
+The last row decodes left to right: a unit's address is made of bytes before it,
+so nothing is circular; the weight depends on the count of earlier grams, a
+scalar, and is known when it is needed. **Position is the weak side**: `R` turns
+slowly on purpose, so neighbouring places look alike. Insertion stability is
+bought with it (spectrum, below).
+
+**A difference as a relation: no evidence.** `g(P₁ y S₁) − g(P₁ x S₁)` finds `y`
+among 60 words in another frame every time, but the candidate is the same string
+and a plain byte histogram does it too. The test (`ana.mjs`) shows only that the
+original fails it (0.02). It says nothing for analogy.
+
+`A r B` against `B r A`: cosine 0.45, against 0.23 for other names in the same
+frame; roles are separated, not orthogonal (original 0.10 and 0.08).
+
+## 9. Frontiers
+
+**Spectrum.** Fastest-to-slowest wavelength `W…hi`. Lowering `hi` from `W⁵` to 256
+or 64 lowers template noise, the border and the cost, and loses insertions
+(period 37: 0.93 → 0.58 → 0.18). `W⁵` is kept.
+
+**Weight.** `inv` / `inc` at 2,000 B and 5% substitutions: English 0.85 / 0.83,
+JSON 0.85 / 0.80, period 37 0.88 / 0.73, constant 0.95 / 0.87; noise between
+unrelated JSON 0.50 / 0.31, unrelated sparse strings 0.82 / 0.62. More invariance
+is more noise. End to end they answer alike (rec 265 / 264, phrases 161 / 162,
+signals 174 / 172, DNA 105 / 105).
+
+**Depth by wavelength** (`fold12.mjs`: slow planes read a longer context). Raises
+similarity of short strings that differ in case (−0.02 → 0.22) and nothing else;
+unrelated low-entropy strings get closer (0.93 → 0.96). Dropped.
+
+**Graded binding** (`graded.mjs`). Let context bytes act by rotations continuous
+in the byte. With kernel `κ`, a similarity between neighbours needs `κ₁^{k+1}`
+large and the floor `E[κ]^{k+1}` small; one byte carries both.
+
+| context | +1 to every byte | noise, English 2 kB | `1000` / `1001` |
+| --- | --- | --- | --- |
+| exact | ≈ 0 | 0.09 | apart |
+| graded, 3 bytes | 0.89 | 0.38 | 1.00 |
+| graded, 7 bytes | 0.76 | ≈ 0.01 | not told apart |
+| four classes | 0.42 | 0.45 | – |
+
+A graded *context* is possible, and pays with the identity of neighbouring
+symbols, which numbers, names and letters need. Exact contexts are kept. Also,
+the present alphabet gives neighbouring bytes cosine 0.29 only, which would cap
+continuity of intensities whatever the context did.
+
+**Crops** (`crop.mjs`). A piece `P` of `X` contributes `T(a,r)·g(P)`, with `a + r =
+|X| − |P|`: one unknown. The cosine of the whole with the piece at the true
+offset is `√(|P|/|X|)`, as it must be: the loss is dilution, not a defect of the
+fold. Scanning the unknown puts the right document first in 14/16, 10/16, 15/16,
+16/16 cases; voting by 4-grams in 14, 10, 16, 16. The scan costs 1.5–2 ms per
+document, and an index costs one read. **For crops the 4-gram is the better
+tool.** Plain cosine: 0–3 of 16 at 2,000 B.
+
+## 10. What the inner product is
+
+**The fold is a feature map of a string kernel.** Units of different 4-grams are
+nearly orthogonal and units of the same 4-gram differ only by `R`, so
+
+```
+⟨g(x), g(y)⟩ ≈ Σ over equal 4-grams (i in x, j in y)  wᵢ wⱼ · ½[κ(i−j) + κ(i′−j′)]
+κ(δ) = mean over planes of cos(δ/λ_h) ≈ 1 − ln(δ/2.25)/ln 256      (primes: from the end)
+```
+
+Computed from the bytes with no vectors, the right side predicts the measured
+cosine of 160 pairs (text, JSON, periodic; edited or unrelated) with r = 0.997
+and rms gap 0.027, the 1/√D = 0.031 of the sketch (`kernel.mjs`).
+
+* This is why F ties C on sentences: the fold is a compressed count of common
+  4-grams, discounted by displacement. An index of 4-grams reads the same
+  quantity without the noise. What the fold adds is a fixed size, composition
+  and translation, not discrimination.
+* The logarithm is the scale-free choice for *position*. *Content* has one scale,
+  four bytes, all or nothing. That asymmetry is the least natural part of the
+  design. (Depth by wavelength, section 9, was one attempt and gained nothing.)
+* Concatenation is a sum of two turned vectors but for 6–16 units, the same at
+  200 and at 2,000 bytes. The weight is the only term not linear in the units. It
+  is there for direction: two unrelated 600-byte texts sharing a run of 100
+  dashes have cosine 0.88 without it and 0.28 with it.
+* The engine normalises gists when it stores them: magnitude is not used.
+
+A better similarity should therefore be sought as a *kernel*, exactly and without
+vectors: one that does not beat the 4-gram there gives no fold worth building.
