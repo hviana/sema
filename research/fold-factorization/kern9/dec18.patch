@@ -1,0 +1,223 @@
+diff -ruN inv17/src/alu/src/kernel-arith.ts dec18/src/alu/src/kernel-arith.ts
+--- inv17/src/alu/src/kernel-arith.ts
++++ dec18/src/alu/src/kernel-arith.ts
+@@ -37,6 +37,19 @@
+ } from "./value.js";
+ import type { OpContext, OperationRegistry } from "./operation.js";
+ 
++/** The largest exact power, in bits: a capacity (its size is exponential in the
++ *  bytes of the question, `pow 9 pow 9 9` has 1.2e9 bits), about 315,000 digits. */
++const EXACT_BITS = 1n << 20n;
++
++const isWhole = (v: Value): boolean => v.domain === "int" || v.domain === "bit";
++
++/** floor(log2 |n|); 0 for 0 and ±1, whose powers do not grow. */
++function floorLog2(n: bigint): bigint {
++  const hex = (n < 0n ? -n : n).toString(16);
++  const top = 31 - Math.clz32(parseInt(hex[0], 16) | 1);
++  return BigInt(4 * (hex.length - 1) + top);
++}
++
+ /** Reduce numeric operands in their join domain: exact bigint when all are
+  *  bit/int, native double once any is real.  `bigOp` and `realOp` are the same
+  *  fold expressed in each carrier. */
+@@ -248,6 +261,11 @@
+     if (eInt !== null) {
+       // By squaring: log2(n) multiplies, not n (`2^99999999` was 10^8 of them).
+       let n = eInt < 0n ? -eInt : eInt;
++      if (args.every(isWhole) && floorLog2(asInt(base)) * n > EXACT_BITS) {
++        // Past what is written out exactly, the power is what the real carrier
++        // says of it: infinite, so the operation declines (or its reciprocal, 0).
++        return real(eInt < 0n ? 0 : Infinity);
++      }
+       let acc: Value = int(1n);
+       let sq = base;
+       while (n > 0n) {
+diff -ruN inv17/src/alu/src/kernel-numeric.ts dec18/src/alu/src/kernel-numeric.ts
+--- inv17/src/alu/src/kernel-numeric.ts
++++ dec18/src/alu/src/kernel-numeric.ts
+@@ -131,6 +131,7 @@
+  *  24.37 for 5.5e-19). */
+ export function expSeries(x: number, tol: number, maxIter: number): number {
+   if (x < 0) return 1 / expSeries(-x, tol, maxIter);
++  if (x === Infinity) return x; // halving never brings it to one
+   let halvings = 0;
+   while (x > 1) {
+     x /= 2;
+diff -ruN inv17/src/alu/src/parser.ts dec18/src/alu/src/parser.ts
+--- inv17/src/alu/src/parser.ts
++++ dec18/src/alu/src/parser.ts
+@@ -535,6 +535,10 @@
+    *   • WORD-INFIX — an under-supplied operator borrows the numeric operand
+    *     immediately BEFORE it (within reach), so "7 minus 2" applies
+    *     subtract(7, 2) exactly as "7 - 2" would: a synonym is notation too.
++   *     Infix means an operand on BOTH sides, so the span always contains the
++   *     operator: a unary op after its number ("9 sqrt") is no notation of the
++   *     grammar, and firing it over the number alone left the term in the
++   *     stream, to fire again forever ({@link parse}, point 3).
+    *   • GROUNDED-ONLY SYMBOLS — when every operand is a symbol, what the
+    *     kernel knows of them is what resonance grounds (an opposite the
+    *     corpus learnt).  A result that read none only rearranged the query's
+@@ -568,7 +572,7 @@
+ 
+     // WORD-INFIX: borrow the numeric operand just before the operator.
+     let start = term.i;
+-    if (picked.length === arity - 1) {
++    if (picked.length > 0 && picked.length === arity - 1) {
+       let before: Token | undefined;
+       for (const t of tokens) {
+         if (t.j > term.i) break;
+diff -ruN inv17/src/geometry.ts dec18/src/geometry.ts
+--- inv17/src/geometry.ts
++++ dec18/src/geometry.ts
+@@ -7,6 +7,7 @@
+ //      identically regardless of what follows — pure structural stability.
+ //   3. The same rule recurses level after level until one root remains.
+ 
++import { law, lawRun } from "./kernel.js";
+ import { addInto, copy, normalize, Vec, zeros } from "./vec.js";
+ import { ext, extOfRow, LAB, RING, srcAt } from "./labfold.js";
+ import { bindRow, Sema, sema, Space, twoEndedSeat } from "./sema.js";
+@@ -56,6 +57,7 @@
+  *  the tolerated fraction into tolerated bytes.  Derived from W, D and the
+  *  span; never tuned. */
+ export function identityBar(D: number, maxGroup: number, len: number): number {
++  if (process.env.SEMA_DECIDE && process.env.SEMA_FOLD) return Math.max(mergeThreshold(D), lawRun(maxGroup, len));
+   return Math.max(mergeThreshold(D), 1 - maxGroup / Math.max(1, len));
+ }
+ 
+@@ -76,6 +78,7 @@
+  *  — further than any single-child variant — and the system returns null rather
+  *  than fabricate an answer from an unrelated form.  Derived, never tuned. */
+ export function reachThreshold(maxGroup: number): number {
++  if (process.env.SEMA_DECIDE && process.env.SEMA_FOLD) return law(1 / (2 * maxGroup));
+   return 1 - 1 / (2 * maxGroup);
+ }
+ 
+diff -ruN inv17/src/kernel.ts dec18/src/kernel.ts
+--- inv17/src/kernel.ts
++++ dec18/src/kernel.ts
+@@ -0,0 +1,34 @@
++// kernel.ts — LAB. The exact inner product the frozen fold estimates, read on the bytes (gram lengths 2, 4, 8; weight 1/N within the mean wavelength).
++const MS = [2, 4, 8], W = 4, REACH = (W ** 5 - W) / Math.log(W ** 4), H = 64;
++const TH = Array.from({ length: H }, (_x, h) => 1 / (W * Math.pow(W ** 4, (h + .5) / H))), KT: number[] = [];
++const kap = (d: number): number => KT[d] ??= TH.reduce((s, t) => s + Math.cos(t * d), 0) / H;
++export interface Feat { n: number; G: Array<Map<string, number[]>>; e: number }
++export function feat(b: Uint8Array): Feat {
++  const n = b.length, G: Array<Map<string, number[]>> = [];
++  for (const m of MS) {
++    const M = new Map<string, number[]>();
++    for (let i = 0; i < n; i++) {
++      let k = i < m - 1 ? "^" : ""; for (let j = Math.max(0, i - m + 1); j <= i; j++) k += String.fromCharCode(b[j]);
++      let l = M.get(k); if (!l) M.set(k, l = []);
++      let N = 1; for (let t = l.length - 2; t >= 0 && i - l[t] < REACH; t -= 2) N++;
++      l.push(i, 1 / N);
++    }
++    G.push(M);
++  }
++  const f: Feat = { n, G, e: 0 }; f.e = inner(f, f) || 1; return f;
++}
++export function inner(x: Feat, y: Feat): number {
++  let s = 0;
++  for (let g = 0; g < MS.length; g++) {
++    const sw = x.G[g].size > y.G[g].size, a = sw ? y : x, b = sw ? x : y;
++    for (const [k, l] of a.G[g]) {
++      const r = b.G[g].get(k); if (!r) continue;
++      for (let i = 0; i < l.length; i += 2) for (let j = 0; j < r.length; j += 2) s += l[i + 1] * r[j + 1] * .5 * (kap(Math.abs(l[i] - r[j])) + kap(Math.abs(a.n - l[i] - b.n + r[j])));
++    }
++  }
++  return s / MS.length;
++}
++/** what is left of the content when a fraction `e` of the symbols changed, each on its own */
++export const law = (e: number): number => MS.reduce((s, m) => s + (1 - e) ** m, 0) / MS.length;
++/** ... and when ONE run of `w` symbols changed in `len` */
++export const lawRun = (w: number, len: number): number => 1 - MS.reduce((s, m) => s + Math.min(1, (w + m - 1) / Math.max(1, len)), 0) / MS.length;
+diff -ruN inv17/src/mind/mechanisms/recall.ts dec18/src/mind/mechanisms/recall.ts
+--- inv17/src/mind/mechanisms/recall.ts
++++ dec18/src/mind/mechanisms/recall.ts
+@@ -4,6 +4,7 @@
+ // index and grounds the nearest learned form.  Four tiers, orderly degrading
+ // from exact self-match to honest echo.
+ 
++import { law, lawRun } from "../../kernel.js";
+ import { cosine } from "../../vec.js";
+ import {
+   consensusFloor,
+@@ -187,7 +188,8 @@
+   // tier's own subspan tests further down — so the law is asked with `whole`.
+   const restates = (b: Uint8Array): boolean =>
+     lawRestates(query, b, 0, { equate: ctx.canon, whole: true });
+-  const idBar = identityBar(ctx.store.D, ctx.space.maxGroup, query.length);
++  const DEC = !!process.env.SEMA_DECIDE;
++  const idBar = DEC ? lawRun(ctx.space.maxGroup, query.length) : identityBar(ctx.store.D, ctx.space.maxGroup, query.length);
+   // THE SAME TIER, PROPOSED AND DECIDED BY STRUCTURE FIRST (invariant 3: the
+   // exact reading before the estimate).  The gist is no witness here: one
+   // byte off the end of a stream regroups its last chunk, and the whole
+@@ -677,7 +679,9 @@
+   const exact = topBytes.length > 0
+     ? cosine(queryGist, gistOf(ctx, topBytes))
+     : 0;
+-  if (fracOfQuery(exact, topBytes.length) < reach) {
++  // LAB. the same tolerance (half a window's share of the symbols changed), read in the kernel, above what the proposals share
++  const holds = DEC ? (top.score - pre.background) / Math.max(1e-9, 1 - pre.background) >= law(1 / (2 * ctx.space.maxGroup)) : fracOfQuery(exact, topBytes.length) >= reach;
++  if (!holds) {
+     return ground(
+       null,
+       "below reach threshold — nothing in the store relates to this query",
+@@ -703,11 +707,15 @@
+       if (h.id === top.id) continue;
+       const b = read(ctx, h.id);
+       if (b.length < query.length / 2 || restates(b)) continue;
+-      if (cosine(queryGist, gistOf(ctx, b)) >= exact - 1 / Math.sqrt(ctx.store.D)) {
++      if (DEC ? h.score >= top.score : cosine(queryGist, gistOf(ctx, b)) >= exact - 1 / Math.sqrt(ctx.store.D)) {
+         return ground(null, "several forms resonate alike — an echo of one would be a pick", [], 0);
+       }
+     }
+   }
++  // LAB. the refusals the scaffolding tier asks of its anchor, asked of the form named here
++  if (DEC && process.env.SEMA_DECIDE !== "0" && process.env.SEMA_DECIDE !== "1" && (otherInstance(ctx, topBytes) !== null || unlicensedSwap(ctx, topBytes) !== null)) {
++    return ground(null, "the nearest form is the question with one part swapped, which the corpus does not license", [], 0);
++  }
+   // Honest echo.
+   return ground(
+     topBytes,
+diff -ruN inv17/src/mind/pipeline-mechanism.ts dec18/src/mind/pipeline-mechanism.ts
+--- inv17/src/mind/pipeline-mechanism.ts
++++ dec18/src/mind/pipeline-mechanism.ts
+@@ -13,6 +13,7 @@
+ //   4. TRAVELING EVIDENCE — run() returns MechanismResult with accounted, moves,
+ //      and unexplained.  The pipeline computes the weight.
+ 
++import { feat, inner } from "../kernel.js";
+ import type { AncestorReach, MindContext, Recognition } from "./types.js";
+ import type { AttentionRead } from "./types.js";
+ import type { ExtensionHost } from "../extension.js";
+@@ -130,6 +131,19 @@
+     return meter ? meter.time(phase, fn) : fn();
+   }
+ 
++  /** LAB. THE VECTOR PROPOSES, THE BYTES DECIDE: the same kernel, exactly, on what was proposed.
++   *  The score is the fraction of the QUESTION's own content a form holds; `background` what the
++   *  proposals hold of it in common (their middle one) — a template or chance, never evidence. */
++  background = 0;
++  private decided(hits: Hit[]): Hit[] {
++    if (!process.env.SEMA_DECIDE || hits.length === 0) return hits;
++    const q = feat(this.query);
++    const out = hits.map((h) => { const f = feat(read(this.ctx, h.id)), s = inner(q, f); return { h: { ...h, score: Math.min(1, s / q.e) }, c: s / Math.sqrt(q.e * f.e) }; })
++      .sort((a, b) => b.h.score - a.h.score || b.c - a.c || a.h.id - b.h.id).map((x) => x.h);
++    if (out.length > 1) this.background = out[out.length >> 1].score;
++    return out;
++  }
++
+   private _resonance?: Promise<ReadonlyArray<Hit>>;
+   /** The response's ONE top-k content-index read: the k learnt forms nearest
+    *  the whole-query gist, ranked.  Recall's every gist tier is built on it,
+@@ -142,7 +156,7 @@
+   resonance(): Promise<ReadonlyArray<Hit>> {
+     return this._resonance ??= this.shared(
+       "resonance",
+-      () => this.ctx.store.resonate(this.guide, this.k),
++      () => this.ctx.store.resonate(this.guide, this.k).then((h) => this.decided(h)),
+     );
+   }
+ 

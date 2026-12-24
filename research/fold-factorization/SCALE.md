@@ -149,7 +149,49 @@ rules / NOVELTY / 2–8 `1/N`): Spanish 84 / 84 / 85, English 72 / 76 / 76, Fren
 72 / 79 / 77, records 83 / 85 / 86, phrases 81 / 86 / 86, two symbols 38 / 76 / 38
 (section 5: the bar, not the vector).
 
-## 7. Open
+## 7. The decisive step, frozen before any unseen text was read (`kern9/`)
+
+The fold is frozen: lengths 2, 4, 8, weight `1/N`. The engine changes at two points
+(`dec18.patch`), and the change is the same whatever proposes.
+
+* **The vector proposes, the bytes decide.** The one read of the whole question
+  (`Precomputed.resonance`) keeps its 24 proposals and orders them by the exact
+  kernel on the bytes, as the fraction of the question's own content a form holds.
+* **The bar is the old tolerance read in this geometry.** `reachThreshold` allows
+  half a window's share, 1/8 of the symbols, to differ. With each symbol changed on
+  its own that leaves `(7/8)^m`, mean 0.565 over 2, 4, 8. It is asked *above the
+  background*: `(s − b)/(1 − b)`, `b` the middle proposal's score, because what the
+  neighbours share is a template or chance. A form named this way must also pass
+  the refusals the engine already has for a swapped part (`otherInstance`,
+  `unlicensedSwap`).
+
+What development data showed. The advantage of NOVELTY on two symbols was the
+*reach* bar, not the identity bar as section 5 says. Decision alone (`dec.mjs`, 200
+facts): 5% substituted is recognised 98% of the time (21% with the old 7/8 on the
+same kernel) and an unrelated question is taken 5% of the time. A question with one
+word swapped is taken 98%: **geometry cannot tell a swapped word from damage**; only
+the store's own evidence can, hence the refusals. Without them silences on a
+swapped word fell from 11 to 6 of 80; with them 13. A margin of one symbol between
+the first two was tried and dropped (−15 points, little gained).
+
+**Arms.** A original; B original + the earlier rules; M the new fold, same rules;
+Bs, Is, Ms: B, an exact index of 2, 4, 8, 16-grams as the only proposer for the
+whole question, and M, all three with the change above.
+
+**Data.** Twelve sources never opened before (six manuals, six languages), 300
+facts, 12 questions per kind of damage, two seeds. Unanswerable questions on the
+same sources. Six synthetic regimes and two-fact questions, six seeds. Unit: a
+source, or a seed. Test: exact sign flip, two-sided, `fin.mjs`.
+
+**Criteria.**
+1. The fold is worth replacing if, on sentences, Ms − Bs > 0 **and** Ms − Is > 0,
+   both p < 0.05; false answers to unanswerable questions no more than 2 points
+   above Bs; and no synthetic regime more than 5 points below Bs.
+2. The decision is worth keeping, whatever the fold, if Bs − B > −1 on sentences,
+   > 0 with p < 0.05 on two symbols and on DNA, and false answers rise by at most 2.
+3. Otherwise the present fold stays.
+
+## 8. Open
 
 1. The identity decision derived from the kernel, or taken on the bytes.
 2. Composition with a bounded border, checked against the definition.
