@@ -17,3 +17,18 @@ The gist is a function of the bytes, not of the tree.
 
 State: NOT accepted. 19 of 936 engine tests fail with the new fold and the new
 rules; the control (original fold, same rules) is being measured.
+
+## Final evaluation, written before it was read
+
+Frozen: the fold (`kern5/position.ts`), the consumer rules (`SEMA_TIER`,
+`SEMA_POOL`), the battery (`kern5/f4.mjs`). Texts: the `fin` set of
+`kern4/corpora.mjs` (gfdl, de, pt, ko, perl, cmake), never opened so far; seeds
+21, 22, 23; `NF=700`, `NQ=14`. Systems: A original engine; B original fold + rules;
+D new fold + rules; E original fold + rules + a plain 4-gram index of the stored
+questions.
+
+Primary question: does D answer more questions right than B, and than E? Unit of
+analysis: the block (text × seed), not the question; exact sign-flip test over the
+18 block differences, two-sided, 0.025 for each of the two comparisons. Secondary:
+wrong answers, same test. The replacement of the fold is supported only if BOTH
+primary differences are positive and pass.

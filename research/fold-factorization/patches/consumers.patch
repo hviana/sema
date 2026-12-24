@@ -11,19 +11,35 @@
        ...cross.votes,
      ]
      : rvs.votes;
-+  const allVotes = process.env.SEMA_POOL && cross.votes.length > 0 ? heldByJoint(rvs.votes.filter((v) => !cross.superseded.has(v)), cross.votes) : everyVote;
++  const allVotes = everyVote;
    // Mark, on the per-region trace, the source region of every superseded
    // ordinary vote — an explicit pass over the exact
    // set crossRegionVotes' explaining-away logic removed, never inferred
-@@ -1336,6 +1337,26 @@
+@@ -679,7 +680,14 @@
+     const kept = allVotes.filter((v) => v.end > opening);
+     if (kept.length < allVotes.length) pooled = poolVotes(ctx, kept);
+   }
+-  return commitVotes(ctx, pooled, regions, rvs.voters, N, td, cfg, opening);
++  // The floor prices INDEPENDENT regions: what is held against it is read with a joint
++  // binding and its own parts as one piece of evidence (heldByJoint).  The ranking keeps all.
++  const alone = process.env.SEMA_POOL && cross.votes.length > 0
++    ? poolVotes(ctx, heldByJoint(rvs.votes.filter((v) => !cross.superseded.has(v)), cross.votes).filter((v) => v.end > opening)).votesIdf
++    : null;
++  const out = commitVotes(ctx, pooled, regions, rvs.voters, N, td, cfg, opening, alone);
++  if (alone) for (const r of [...out.roots, ...out.ranked]) r.independent = alone.get(r.anchor) ?? 0;
++  return out;
+ }
+ 
+ /** THE SHARED OPENING: the bytes the question begins with that EVERY anchor
+@@ -1336,6 +1344,26 @@
    };
  }
  
 +/** LAB. A JOINT BINDING HOLDS THE VOTES OF ITS OWN PARTS.  Where a region lies
 + *  in one of a joint vote's parts and climbs to the same root, the two are one
-+ *  piece of evidence for that root: the heavier stands (the floor prices
-+ *  independent regions).  The counterpart of `superseded`, which explains away
-+ *  a part that climbed elsewhere. */
++ *  piece of evidence for that root: the heavier stands.  The counterpart of
++ *  `superseded`, which explains away a part that climbed elsewhere.  Read only
++ *  against the consensus floor, which prices independent regions. */
 +function heldByJoint(own: readonly RegionVote[], joint: readonly RegionVote[]): RegionVote[] {
 +  const drop = new Map<RegionVote, Set<number>>();
 +  const lose = (v: RegionVote, r: number): void => { const d = drop.get(v); if (d) d.add(r); else drop.set(v, new Set([r])); };
@@ -42,6 +58,23 @@
  /** The consensus vote as EVIDENCE POOLING, not shortest path: each surviving
   *  region is an axiom; it contributes to every root it climbed to (or, for a
   *  terminal answer node, to the contexts that lead to it) by a `combine:
+@@ -1612,6 +1640,7 @@
+   td?: TraceDraft,
+   cfg?: ClimbConsensusCfg,
+   opening = 0,
++  alone: Map<number, number> | null = null,
+ ): AttentionRead {
+   const {
+     votes,
+@@ -1849,7 +1878,7 @@
+         // makes the verdict mode-independent, and changes nothing in the
+         // engine's own mode, where the two readings coincide.
+         passesNaturalBreak = point.idfVote >= rootCut;
+-        passesConsensusFloor = point.idfVote >= floor;
++        passesConsensusFloor = (alone?.get(point.anchor) ?? point.idfVote) >= floor;
+         // CO-DOMINANT — an anchor the estimator cannot separate from the
+         // dominant inherits the dominant's exemption, because that exemption's
+         // only warrant is being TOP, and "top" is not a fact about the corpus
 --- x/src/mind/mechanisms/recall.ts
 +++ x/src/mind/mechanisms/recall.ts
 @@ -210,13 +210,14 @@
@@ -70,6 +103,15 @@
          const rev = ctx.store.prevFirst(h.id, hubBound(ctx));
          const g = reverseContext(ctx, h.id, queryGist, rev);
          if (g !== null) {
+@@ -392,7 +393,7 @@
+     if (
+       forest.length > 0 &&
+       !allWindowsAreScaffolding(ctx, query) &&
+-      (forest[0].idfVote >= minVote || // the IDF sum: the bar's own quantity
++      ((forest[0].independent ?? forest[0].idfVote) >= minVote || // the IDF sum: the bar's own quantity
+         (dominates(forest[0].breadth, 1) && forest[0].peak > Math.LN2))
+     ) {
+       const g = await project(ctx, forest[0].anchor, queryGist);
 @@ -694,6 +695,19 @@
        0,
      );
@@ -100,7 +142,7 @@
  import { addInto, cosine, dot, normalize, Vec, zeros } from "../vec.js";
  import { LifeMemo, MemoMap } from "../memo.js";
  import {
-@@ -1896,6 +1897,56 @@
+@@ -1896,6 +1897,61 @@
    return { a, fe, qe, storedPart, askedPart, identical };
  }
  
@@ -142,12 +184,17 @@
 +    let [s, e, a, b] = [ca, r.cs, qa, r.qs];
 +    qa = r.qe; ca = r.cs + (r.qe - r.qs);
 +    if (s === e && a === b) continue;
++    // at an OPEN END nothing bounds the part: bytes only one of the two holds there extend or cut the
++    // question, they do not misspell it (cover and the climb own them, and keep the extra mark)
++    if ((s === e || a === b) && ((s === 0 && a === 0) || (e === m && b === n))) return false;
 +    // an inserted or dropped mark: read the part with its neighbours, up to like size
 +    while (!dominates(Math.min(e - s, b - a), Math.max(e - s, b - a))) {
 +      if (s > 0 && a > 0 && own[s - 1] === ask[a - 1]) { s--; a--; } else if (e < m && b < n && own[e] === ask[b]) { e++; b++; } else return false;
 +      if (Math.max(e - s, b - a) > ctx.space.maxGroup) return false;
 +    }
 +    const asked = q.raw.subarray(a, b);
++    // what the question spells there is a form the store LEARNT: known exactly, it misspells nothing
++    if (q.sites?.some((x) => x.start < b && a < x.end && x.end - x.start >= ctx.space.maxGroup && !kept.some((k) => k.qs <= x.start && x.end <= k.qe))) return false;
 +    if (identicalParts(ctx, raw.subarray(s, e), asked)) continue;
 +    if (!withinTolerance(ctx, raw.subarray(s, e), asked) || toldApart(ctx, own, s, e, self, forms)) return false;
 +  }
@@ -157,7 +204,7 @@
  /** Whether a stored form IS the question written differently: one part apart,
   *  and that part identical (`identicalAt`) — `What is the capitol of France?`
   *  for the stored `… capital …`.  The positive side of the parse
-@@ -1906,6 +1957,7 @@
+@@ -1906,6 +1962,7 @@
    raw: Uint8Array,
    read: readonly number[] = [],
  ): boolean {
@@ -165,3 +212,14 @@
    return partedFrom(ctx, raw, read)?.identical ?? false;
  }
  
+--- x/src/mind/types.ts
++++ x/src/mind/types.ts
+@@ -126,6 +126,8 @@
+ 
+ /** One POINT OF ATTENTION the consensus climb resolved. */
+ export interface Attention {
++  /** LAB. The IDF vote on independent evidence only (attention.ts, heldByJoint). */
++  independent?: number;
+   /** The learnt context this point resolves to. */
+   anchor: number;
+   /** IDF-weighted consensus vote — the strength that orders points. */
