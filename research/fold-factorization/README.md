@@ -3,7 +3,9 @@
 Status: **laboratory result, not part of the engine.** `src/` is unchanged. The
 algebraic property and the mechanism below were checked in isolation; the
 mechanism has **not** been integrated into Sema, and neither the test suite nor
-inference has been run with it.
+inference had been run with it at this stage. The follow-up, with the engine
+integration, the full suite and the proofs of what this family cannot do, is in
+[LIMITS.md](LIMITS.md): the mechanism is **not adopted**.
 
 Two problems, kept separate: the similarity **floor** between unrelated texts,
 and the **structural invariance** of the fold (close contents get different
@@ -81,8 +83,9 @@ with tail naming and kernel widths 1, 4, 16 (`kern/e13.mjs`, `kern/recup2.mjs`):
 the excerpt alone, so `o` can be recovered from the vectors by circular
 correlation. Aligned this way the right text ranked first in 320 of 320
 searches, at the right offset (HEAD: 18–50%). Noise-free excerpts, 200
-candidates (`kern/alinha.mjs`). This verifies candidates; the current vector
-index does not do it by itself.
+candidates (`kern/alinha.mjs`). The comparison is with whole-gist search. Against
+an index over HEAD's nodes, as the store keeps, the advantage disappears
+([LIMITS.md](LIMITS.md) §2).
 
 ## 5. The price, and limits
 
@@ -124,12 +127,11 @@ that passes alone; the other four also fail under plain redrawn alphabets. Over
 - `patches/` — against `d81bcd6`: Householder alone; with the earlier tie-break
   refinement; with the tiles prototype; and the exports the lab needs.
 - `kern/` — every experiment, negative ones included (`e1`–`e13`, `lib*`).
-- `results-and-logs.tar.gz` — raw outputs and suite logs.
+- `kern2/` — the follow-up; `f2.py` also needs numpy and scipy.
+- `results-and-logs.tar.gz`, `results-and-logs-2.tar.gz` — raw outputs and suite
+  logs of each stage.
 
-## 8. Open
+## 8. Outcome
 
-Integrate the semidirect fold in a copy of Sema (unfiltered vectors in the nodes,
-filter only at the measure) and run the full suite. The known regressions of the
-tiles prototype are the first criterion: a question with a typo not recognised,
-long repeated runs confused, the parent-from-children vector contract, and the
-shift-invariance baseline.
+The integration was carried out in a copy of the engine and refused: see
+[LIMITS.md](LIMITS.md).
