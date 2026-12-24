@@ -108,10 +108,49 @@ assembles an answer from fragments. All three answer 12 of 12 strings never seen
 The bar was derived for the original fold; a kernel fold's own law (expected cosine
 against bytes changed, and the best of unrelated ones) is a different one.
 
-## 6. Open
+## 6. Noise and stability: what was a choice and what is a limit (`kern8/`)
 
-1. `2–8` or `2–16`, `new` or `1/N`: undecided, a trade between noise, invariance on
-   repetitive input and magnitude.
-2. The identity decision derived from the kernel, or taken on the bytes.
-3. Composition with a bounded border, checked against the definition.
-4. Then a frozen evaluation on unseen texts, with the set of 2–16-grams as control.
+**Setting kept: lengths 2, 4, 8 (`W/2, W, 2W`) and weight `1/N`.** It was chosen on
+the sweep `retr.mjs` (seeds 41, 42) and checked on new seeds (51–54, `conf.mjs`,
+768 questions per system). Similarities at 2,000 B, 5% substituted (`stab.mjs`):
+
+| | top-1, new seeds | English | JSON | period 37 | false, JSON | false, two symbols | `‖g‖²` against deflate |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| NOVELTY (4, `1/√N`) | 81 | 0.84 | 0.85 | 0.87 | 0.55 | 0.95 | −0.35 |
+| 2–16 new (sections 1–5) | 76 | 0.67 | 0.62 | 0.21 | 0.13 | 0.46 | 0.85 |
+| 2–8 new | 80 | 0.76 | 0.73 | 0.28 | 0.16 | 0.50 | 0.98 |
+| **2–8, `1/N`** | 81 | 0.81 | 0.77 | 0.69 | 0.28 | 0.65 | 0.95 |
+
+(false: rms cosine of unrelated inputs.) Against 2–16 new: +5.3 ± 1.0 points over
+the eight kinds, all positive. Against NOVELTY: +0.3 ± 1.6, a tie, +10 on two
+symbols and −2 to −3 on several others. So the loss reported in section 3 was the
+sixteen-byte scale and the all-or-nothing weight, not the design. The price: the
+weight is a scalar again. `2–8 new` keeps pure orthogonal operators and gives up
+repetitive input only.
+
+**Limit 1: noise.** Two unrelated strings have rms cosine `1/√D`: measured 0.0436,
+0.0301, 0.0232, 0.0160 at D = 512 … 4,096 against 0.0442, 0.0313, 0.0221, 0.0156,
+the same for one scale, three, four, a ±1 alphabet, and an independent random
+vector per gram (`noise.mjs`). The Welch bound says no code with many more grams
+than dimensions has a smaller rms. What separates the vector from its exact kernel
+is this: 2–16 new gives 76, 78, 82, 85 at D = 1,024, 2,048, 4,096, 16,384 (exact:
+about 90 on other seeds). Only D, or deciding on the bytes, removes it.
+
+**Limit 2: stability.** A gram of `m` symbols survives an edit rate `e` with
+probability `(1−e)^m`, so on content that does not repeat the similarity is the
+mean of that over the lengths: 0.71 for 2–16 and 0.79 for 2–8 at 5%, measured
+0.67–0.72 and 0.76–0.81 on English. The same `m` makes a chance match of rate
+`2^(−hm)` at `h` bits per symbol. Lower `m` is more stable and less specific:
+there is no third way with exact symbols. Gapped contexts were tried: better on
+substitutions, worse on insertions, 78 in all.
+
+**In the engine** (one seed per kind, 96 questions; right answers, original +
+rules / NOVELTY / 2–8 `1/N`): Spanish 84 / 84 / 85, English 72 / 76 / 76, French
+72 / 79 / 77, records 83 / 85 / 86, phrases 81 / 86 / 86, two symbols 38 / 76 / 38
+(section 5: the bar, not the vector).
+
+## 7. Open
+
+1. The identity decision derived from the kernel, or taken on the bytes.
+2. Composition with a bounded border, checked against the definition.
+3. Then a frozen evaluation on unseen texts, with the set of 2–16-grams as control.

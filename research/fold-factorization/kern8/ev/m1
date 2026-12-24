@@ -1,0 +1,13 @@
+|g|^2 / n      deflate  original (raw)     4, 1/sqrt N        2-8, 1/N        2-8, new
+constant          0.01            1.01            1.19            0.03            0.01
+period 8          0.02            1.10            1.25            0.13            0.01
+period 150        0.12            1.00            0.85            0.58            0.14
+bits              0.20            0.93            1.94            0.63            0.32
+dna               0.34            0.99            1.66            0.88            0.65
+json              0.33            1.00            1.09            0.70            0.52
+half dashes       0.26            0.95            1.26            0.51            0.38
+code              0.38            1.02            1.20            0.79            0.55
+english           0.45            1.00            1.06            0.98            0.72
+french            0.48            1.01            1.01            0.89            0.68
+random            1.00            0.99            0.98            1.00            1.00
+rank correlation with the compressed size original (raw): -0.17 4, 1/sqrt N: -0.35 2-8, 1/N: 0.95 2-8, new: 0.98
