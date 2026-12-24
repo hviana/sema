@@ -181,7 +181,8 @@ whole question, and M, all three with the change above.
 **Data.** Twelve sources never opened before (six manuals, six languages), 300
 facts, 12 questions per kind of damage, two seeds. Unanswerable questions on the
 same sources. Six synthetic regimes and two-fact questions, six seeds. Unit: a
-source, or a seed. Test: exact sign flip, two-sided, `fin.mjs`.
+source, or a seed. (Amended before any result was read: Latvian, 29 usable sentences,
+was replaced by Ukrainian.) Test: exact sign flip, two-sided, `fin.mjs`.
 
 **Criteria.**
 1. The fold is worth replacing if, on sentences, Ms − Bs > 0 **and** Ms − Is > 0,
