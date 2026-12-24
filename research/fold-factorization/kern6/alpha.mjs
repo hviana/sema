@@ -1,0 +1,3 @@
+import*as F4 from"../kern4/fold4.mjs";const V=F4.alphabet(1024,3),{dot}=F4;const c=(a,b)=>dot(V[a],V[b])/dot(V[a],V[a]);
+for(const d of[1,2,4,8,16,32,64,128]){let s=0,q=0;for(let a=0;a+d<256;a++){s+=c(a,a+d);q++}console.log("|a-b|",d,(s/q).toFixed(3))}
+let s=0,m=0;for(let a=97;a<123;a++)for(let b=97;b<a;b++){s+=c(a,b);m++}console.log("letters mean",(s/m).toFixed(3));s=0;m=0;for(let a=48;a<58;a++)for(let b=48;b<a;b++){s+=c(a,b);m++}console.log("digits",(s/m).toFixed(3));s=0;m=0;for(let a=0;a<256;a++)for(let b=0;b<a;b++){s+=c(a,b);m++}console.log("all",(s/m).toFixed(3),"e-t",c(101,116).toFixed(2),"a-A",c(65,97).toFixed(2));process.exit(0)

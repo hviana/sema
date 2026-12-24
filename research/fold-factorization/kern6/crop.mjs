@@ -1,0 +1,13 @@
+// a passage P cut from the middle of X. node crop.mjs <kind> <|X|> <|P|>: aligned cosine at the true offset; top-1 among 150 documents: plain cosine | one-unknown alignment scan | 4-gram voting; edits 0 and 5%.
+import*as F4 from"../kern4/fold4.mjs";import{Fold7}from"../kern4/fold7.mjs";import{Fold11}from"./fold11.mjs";import{sample,rngs}from"../kern4/corpora.mjs";
+const D=1024,V=F4.alphabet(D,3),R=rngs(31),{TreeFold,dot,norm}=F4,cos=(a,b)=>dot(a,b)/norm(a)/norm(b);const[kind,X0,P0]=process.argv.slice(2),n=+X0,l=+P0,N=100,Q=16;
+const M={HEAD:new TreeFold(D,V,3,()=>null),F7:new Fold7(D,V,3),F10:new Fold11(D,V,3)};const T0=M.F10;
+const turn=(g,a,r)=>{const f=T0.cs(a),e=T0.cs(r),o=new Float64Array(D);for(let h=0,q=0;h<D>>2;h++,q+=4){o[q]=g[q]*f[2*h]-g[q+1]*f[2*h+1];o[q+1]=g[q]*f[2*h+1]+g[q+1]*f[2*h];o[q+2]=g[q+2]*e[2*h]-g[q+3]*e[2*h+1];o[q+3]=g[q+2]*e[2*h+1]+g[q+3]*e[2*h]}return o};
+// scan: the plane products are fixed; sum_h Re(z_h e^{-i a th}) for a=0..n-l
+const scan=(p,x)=>{const z=new Float64Array(D);for(let q=0;q<D;q+=2){z[q]=p[q]*x[q]+p[q+1]*x[q+1];z[q+1]=p[q]*x[q+1]-p[q+1]*x[q]}let m=-1e9,k=0;for(let a=0;a<=n-l;a++){const f=T0.cs(a),e=T0.cs(n-l-a);let s=0;for(let h=0,q=0;h<D>>2;h++,q+=4)s+=z[q]*f[2*h]+z[q+1]*f[2*h+1]+z[q+2]*e[2*h]+z[q+3]*e[2*h+1];if(s>m){m=s;k=a}}return[m/norm(p)/norm(x),k]};
+const docs=Array.from({length:N},()=>sample("dev",kind,n,R)),grams=b=>{const s=new Set();for(let i=3;i<b.length;i++)s.add(b[i-3]<<24|b[i-2]<<16|b[i-1]<<8|b[i]);return s},G=docs.map(grams);
+const g={};for(const k in M)g[k]=docs.map(b=>M[k].fold(b));const best=a=>{let k=0;a.forEach((x,i)=>{if(x>a[k])k=i});return k};
+const q=Array.from({length:Q},()=>{const d=Math.floor(R()*N),a=Math.floor((n-l)*(.2+.6*R()));return[d,a]});
+for(const ed of[0,.05]){const o={};let gr=0,off=0,ms=0;const P=q.map(([d,a])=>{const x=docs[d].slice(a,a+l);for(let j=0;j<ed*l;j++)x[Math.floor(R()*l)]=x[Math.floor(R()*l)];return x});P.forEach((p,t)=>{const s=grams(p);if(best(G.map(h=>{let c=0;for(const x of s)if(h.has(x))c++;return c}))===q[t][0])gr++});
+ for(const k in M){let pl=0,al=0,tr=0,co=0;P.forEach((p,t)=>{const[d,a]=q[t],f=M[k].fold(p),c=g[k].map(x=>cos(f,x));co+=c[d]/Q;if(best(c)===d)pl++;if(k!=="HEAD"){tr+=cos(turn(f,a,n-l-a),g[k][d])/Q;const u=performance.now();const s=g[k].map(x=>scan(f,x));ms+=performance.now()-u;if(best(s.map(x=>x[0]))===d)al++;if(k==="F10"&&Math.abs(s[d][1]-a)<=1)off++}});o[k]=`cos ${co.toFixed(2)} top1 ${pl}/${Q}`+(k==="HEAD"?"":` | true offset cos ${tr.toFixed(2)} scan top1 ${al}/${Q}`)}
+ console.log(kind,`${l}/${n}`,"edits",ed,"√(P/X)",Math.sqrt(l/n).toFixed(2),"||",Object.entries(o).map(([k,v])=>k+": "+v).join(" || "),"|| offset found",off+"/"+Q,"|| 4-grams",gr+"/"+Q,"|| scan ms/doc",(ms/2/Q/N).toFixed(2))}process.exit(0)
