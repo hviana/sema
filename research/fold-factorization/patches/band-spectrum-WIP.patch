@@ -1,0 +1,218 @@
+--- x/src/alphabet.ts
++++ x/src/alphabet.ts
+@@ -5,6 +5,8 @@
+ // resonate; far-apart values are quasi-orthogonal.
+ 
+ import { addInto, copy, normalize, randomUnit, rng, Vec } from "./vec.js";
++import { LAB, labAlphabet } from "./labfold.js";
++import { transform } from "./labalpha.js";
+ import { type AlphabetConfig, DEFAULT_CONFIG } from "./config.js";
+ 
+ export class Alphabet {
+@@ -16,7 +18,7 @@
+       roughness: config?.roughness ?? DEFAULT_CONFIG.alphabet.roughness,
+       seedMask: config?.seedMask ?? DEFAULT_CONFIG.alphabet.seedMask,
+     };
+-    const rand = rng((seed ^ this.config.seedMask) >>> 0);
++    const rand = rng((seed ^ this.config.seedMask ^ Math.imul(+(process.env.SEMA_SALT ?? 0), 0x9e3779b1)) >>> 0);
+     const refine = (parent: Vec): Vec => {
+       const v = copy(parent);
+       for (let i = 0; i < v.length; i++) {
+@@ -30,5 +32,8 @@
+     const mid: Vec[] = [];
+     for (let i = 0; i < 64; i++) mid.push(refine(coarse[i >> 2]));
+     for (let b = 0; b < 256; b++) this.vecs.push(refine(mid[b >> 2]));
++    const mode = process.env.SEMA_ALPHA ?? "none";
++    this.vecs = transform(this.vecs, D, mode, `${process.env.SEMA_SALT ?? 0}|${seed}|${D}|${this.config.roughness}|${this.config.seedMask}`, rng((seed ^ 0x5eed) >>> 0));
++    if (LAB) this.vecs = labAlphabet(this.vecs, D, `${process.env.SEMA_SALT ?? 0}|${seed}|${D}|${this.config.roughness}|${this.config.seedMask}`);
+   }
+ }
+--- x/src/geometry.ts
++++ x/src/geometry.ts
+@@ -8,6 +8,7 @@
+ //   3. The same rule recurses level after level until one root remains.
+ 
+ import { addInto, copy, normalize, Vec, zeros } from "./vec.js";
++import { ext, extOfRow, LAB, RING, srcAt } from "./labfold.js";
+ import { bindRow, Sema, sema, Space, twoEndedSeat } from "./sema.js";
+ import { Alphabet } from "./alphabet.js";
+ import { LifeMemo } from "./memo.js";
+@@ -797,6 +798,7 @@
+     tree = tree.kids === null
+       ? sema(tree.v, tree.leaf, null)
+       : sema(Float32Array.from(tree.v), null, tree.kids);
++    if (RING && folded.tree.kids !== null) ext.set(tree.v, ext.get(folded.tree.v));
+   }
+   if (tree.kids !== null) normalize(tree.v);
+   return { tree, fold: { edges, segs } };
+@@ -932,6 +934,8 @@
+   from: number;
+   to: number;
+   coord: (p: number) => number;
++  ext?: number;
++  vec?: () => Vec;
+   key?: number;
+ }
+ 
+@@ -943,8 +947,10 @@
+   n: number,
+   kid: (k: number, at: number) => number,
+   p: number,
++  exts: (number | undefined)[] = new Array(n).fill(undefined),
+ ): number {
+   let acc = 0;
++  if (LAB) { for (let k = 0; k < n; k++) acc = Math.fround(acc + kid(k, srcAt(space.D, exts, k, p, twoEndedSeat(space.seats.length, n, k)))); return acc; }
+   for (let k = 0; k < n; k++) {
+     const seat = space.seats[twoEndedSeat(space.seats.length, n, k)].fwd;
+     acc = Math.fround(acc + kid(k, seat[p]));
+@@ -989,6 +995,8 @@
+       id: segment(from, edges[i + 1]),
+       from,
+       to: edges[i + 1],
++      ext: RING && n > 1 ? extOfRow(new Array(n).fill(undefined)) : undefined,
++      vec: RING ? (): Vec => n === 1 ? alphabet.vecs[bytes[from]] : bindRow(space, Array.from({ length: n }, (_, k) => alphabet.vecs[bytes[from + k]])) : undefined,
+       coord: n === 1 ? (p) => alphabet.vecs[bytes[from]][p] : (p) =>
+         boundCoord(
+           space,
+@@ -1006,13 +1014,15 @@
+         id: branch(items.map((it) => it.id), from, to),
+         from,
+         to,
++        ext: RING ? extOfRow(items.map((it) => it.ext)) : undefined,
++        vec: RING ? (): Vec => bindRow(space, items.map((it) => it.vec!())) : undefined,
+         coord: (p) =>
+-          boundCoord(space, items.length, (k, at) => items[k].coord(at), p),
++          boundCoord(space, items.length, (k, at) => items[k].coord(at), p, items.map((it) => it.ext)),
+       };
+     },
+     key: (item) =>
+       item.key ??= itemKey(
+-        Array.from({ length: ITEM_KEY_COORDS }, (_, d) => item.coord(d)),
++        RING ? item.vec!() : Array.from({ length: ITEM_KEY_COORDS }, (_, d) => item.coord(d)),
+       ),
+   };
+   return groupByLevel(alg, space, segs, levels, 1).id;
+@@ -1250,6 +1260,7 @@
+ 
+     const scaled = zeros(space.D);
+     addInto(scaled, direction, Math.sqrt(part.len));
++    if (RING) ext.set(scaled, process.env.SEMA_FOLD!.startsWith("band") ? { n: part.len, pre: null, suf: null, ...(ext.get(part.v)?.n === part.len ? ext.get(part.v) : {}) } : process.env.SEMA_FOLD!.startsWith("byte") ? part.len : ext.get(part.v) ?? Math.max(1, Math.round(part.len / 5.4)));
+ 
+     foldedParts.push({ tree: sema(scaled), len: part.len });
+   }
+--- x/src/labalpha.ts
++++ x/src/labalpha.ts
+@@ -0,0 +1,50 @@
++// LAB ONLY: SEMA_ALPHA = none | proj | house | rand | worst
++export function qrBasisProject(vs: ArrayLike<number>[], D: number, u: Float64Array) {
++  // Householder QR of the D×k matrix [v]; returns u minus its projection on span(v), and |diag R|
++  const k = vs.length, A = vs.map((v) => Float64Array.from(v)), hs: (Float64Array | null)[] = [], diag: number[] = [];
++  const app = (h: Float64Array, x: Float64Array, s: number) => { let q = 0; for (let i = s; i < D; i++) q += h[i] * x[i]; q *= 2; for (let i = s; i < D; i++) x[i] -= q * h[i]; };
++  const m = Math.min(k, D);
++  for (let j = 0; j < m; j++) {
++    const a = A[j]; let n = 0; for (let i = j; i < D; i++) n += a[i] * a[i]; n = Math.sqrt(n); diag.push(n);
++    const h = new Float64Array(D); for (let i = j; i < D; i++) h[i] = a[i]; h[j] += a[j] >= 0 ? n : -n;
++    let z = 0; for (let i = j; i < D; i++) z += h[i] * h[i]; z = Math.sqrt(z);
++    if (z < 1e-300) { hs.push(null); continue; } for (let i = j; i < D; i++) h[i] /= z; hs.push(h);
++    for (let c = j; c < k; c++) app(h, A[c], j);
++  }
++  const x = Float64Array.from(u); for (let j = 0; j < m; j++) if (hs[j]) app(hs[j]!, x, j);
++  for (let i = 0; i < m; i++) x[i] = 0; for (let j = m - 1; j >= 0; j--) if (hs[j]) app(hs[j]!, x, j);
++  return { perp: x, diag };
++}
++const memo = new Map<string, Float32Array[]>();
++export function transform(vecs: Float32Array[], D: number, mode: string, key: string, R: () => number): Float32Array[] {
++  if (mode === "none") return vecs;
++  const K = key + "|" + mode; const hit = memo.get(K); if (hit) return hit;
++  const u = new Float64Array(D).fill(1 / Math.sqrt(D)); let out: Float32Array[];
++  if (mode === "proj") out = vecs.map((v) => { let s = 0; for (const x of v) s += x; s /= D; let n = 0; for (const x of v) n += (x - s) ** 2; n = Math.sqrt(n); return Float32Array.from(v, (x) => (x - s) / n); });
++  else {
++    let w: Float64Array;
++    if (mode === "house") { w = qrBasisProject(vecs, D, u).perp; let n = Math.hypot(...w); if (n < 1e-6 && process.env.SEMA_ALPHA_FB) return vecs; if (n < 1e-6) throw new Error(`posto do alfabeto ocupa D=${D}: sem complemento`); w = w.map((x) => x / n); }
++    else if (mode === "iso") {
++      // least-energy direction of the alphabet: exact complement when rank < D, smallest eigenvector of sum v v^T otherwise
++      w = qrBasisProject(vecs, D, u).perp;
++      if (vecs.length >= D || Math.hypot(...w) < 1e-6) w = leastDirection(vecs, D);
++      const n = Math.hypot(...w); w = w.map((x) => x / n);
++    } else if (mode === "rand") { w = new Float64Array(D); for (let d = 0; d < D; d++) w[d] = Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R()); const n = Math.hypot(...w); w = w.map((x) => x / n); }
++    else { w = new Float64Array(D); for (let b = 97; b < 123; b++) for (let d = 0; d < D; d++) w[d] += vecs[b][d]; const n = Math.hypot(...w); w = w.map((x) => x / n); }
++    const z = u.map((x, d) => x - w[d]); const nz = Math.hypot(...z); for (let d = 0; d < D; d++) z[d] /= nz;
++    out = vecs.map((v) => { let q = 0; for (let d = 0; d < D; d++) q += z[d] * v[d]; return Float32Array.from(v, (x, d) => x - 2 * q * z[d]); });
++  }
++  memo.set(K, out); return out;
++}
++
++/** smallest eigenvector of M = sum v v^T (D <= 256) by inverse iteration on a Cholesky-free Gaussian solve */
++export function leastDirection(vs: ArrayLike<number>[], D: number): Float64Array {
++  const M = Array.from({ length: D }, () => new Float64Array(D)); let tr = 0;
++  for (const v of vs) for (let i = 0; i < D; i++) for (let j = 0; j < D; j++) M[i][j] += v[i] * v[j];
++  for (let i = 0; i < D; i++) tr += M[i][i]; for (let i = 0; i < D; i++) M[i][i] += 1e-12 * tr;
++  const L = M; // in-place Cholesky
++  for (let j = 0; j < D; j++) { for (let k = 0; k < j; k++) for (let i = j; i < D; i++) L[i][j] -= L[i][k] * L[j][k]; const p = Math.sqrt(L[j][j]); for (let i = j; i < D; i++) L[i][j] /= p; }
++  let x = new Float64Array(D).map((_, i) => 1 + ((i * 7919) % 13) / 13);
++  for (let it = 0; it < 200; it++) { for (let i = 0; i < D; i++) { for (let k = 0; k < i; k++) x[i] -= L[i][k] * x[k]; x[i] /= L[i][i]; } for (let i = D - 1; i >= 0; i--) { for (let k = i + 1; k < D; k++) x[i] -= L[k][i] * x[k]; x[i] /= L[i][i]; } const n = Math.hypot(...x); x = x.map((y) => y / n); }
++  return x;
++}
+--- x/src/labfold.ts
++++ x/src/labfold.ts
+@@ -0,0 +1,42 @@
++// @ts-nocheck
++// LAB ONLY: SEMA_FOLD = "" | affine:K:m:k1 | byte:K:tau:b | cell:K:tau:b — commuting-metric transports behind the same bindRow
++import { rng } from "./vec.js";
++const [KIND, K0, P1, P2] = (process.env.SEMA_FOLD ?? "").split(":"); const K = +K0;
++export const LAB = !!KIND, RING = KIND === "byte" || KIND === "cell" || KIND === "band", BAND = KIND === "band";
++export const ext = new WeakMap();
++const gcd = (a, b) => b ? gcd(b, a % b) : a;
++function coprime(N, K) { if (K === 1) return [N]; const m = N / K; for (let sp = K; sp < m; sp++) { const lo = Math.max(2, Math.floor(m - sp)), hi = Math.ceil(m + sp); let cnt = 0; const go = (at, left, k, acc) => { if (k === 0) return left === 0 ? acc : null; for (let x = at; x >= lo; x--) { if (x * k < left) return null; if (left - x < lo * (k - 1)) continue; if (acc.every((y) => gcd(x, y) === 1)) { const r = go(x - 1, left - x, k - 1, [...acc, x]); if (r) return r; } if (++cnt > 2e5) return null; } return null; }; const r = go(hi, N, K, []); if (r) return r; } return K > 1 ? coprime(N, K - 1) : [N]; }
++const isP = (n) => { for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return n > 1; }, pw = (a, e, p) => { let r = 1; for (; e; e--) r = r * a % p; return r; };
++function affine(D, K, m) { const P = []; for (let n = D; n > 2 * m; n--) if (isP(n) && n % m === 1) P.push(n); let best = null; const t = D / K, near = P.filter((p) => p < 2.2 * t).sort((a, b) => Math.abs(a - t) - Math.abs(b - t)).slice(0, 22); const go = (i, l, left) => { if (best && best.left === 0) return; if (left >= 0 && (!best || left < best.left) && l.length >= Math.max(1, K - 2)) best = { left, l: [...l] }; if (l.length >= K + 2 || i >= near.length || left <= 0) return; if (near[i] <= left) go(i + 1, [...l, near[i]], left - near[i]); go(i + 1, l, left); }; go(0, [], D); const cyc = []; let s = 0; for (const p of best?.l ?? []) { let a = 2; for (; a < p; a++) if (pw(a, m, p) === 1) break; cyc.push({ s, n: p, a }); s += p; } for (; s < D; s++) cyc.push({ s, n: 1, a: 1 }); return cyc; }
++const geos = new Map();
++function geo(D) { let g = geos.get(D); if (g) return g; let cyc; if (KIND === "affine") cyc = affine(D, K, +P1); else { cyc = []; let s = 0; const h = D >> 1; for (const [N, end] of [[h, 0], [D - h, 1]]) for (const n of coprime(N, K)) { cyc.push({ s, n, end }); s += n; } const r = rng(77); for (const c of cyc) { c.j = KIND === "byte" ? 1 : 0; if (!c.j) do c.j = 9 + Math.floor(r() * Math.max(1, c.n - 18)); while (gcd(c.j, c.n) !== 1 && c.n > 20); } } g = { cyc }; g.at = new Uint16Array(D); cyc.forEach((c, i) => { for (let d = 0; d < c.n; d++) g.at[c.s + d] = i; }); if (KIND === "affine") g.seats = Array.from({ length: 8 }, (_, i) => { const t = i < 4 ? i : i - 8, f = new Uint32Array(D); for (const c of cyc) for (let x = 0; x < c.n; x++) f[c.s + x] = c.s + (((c.a * x + t) % c.n) + c.n) % c.n; return f; }); if (KIND === "cell") { const r = rng(4242); g.local = Array.from({ length: 8 }, () => { const p = new Uint32Array(D); for (const c of cyc) { const q = Array.from({ length: c.n }, (_, i) => i); for (let i = c.n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } for (let d = 0; d < c.n; d++) p[c.s + d] = c.s + q[d]; } return p; }); const b = +P2; if (b > 0) { const F = cyc.map((c) => { const S = new Float64Array(c.n); for (let k = 0; k < c.n; k++) { let s = 1; for (let t = 1; t <= +P1; t++) s += 2 * b * Math.cos(2 * Math.PI * k * t / c.n); S[k] = Math.max(0, s); } const m = S.reduce((a, x) => a + x) / c.n, f = new Float64Array(c.n); for (let j = 0; j < c.n; j++) for (let k = 0; k < c.n; k++) f[j] += Math.sqrt(S[k] / m) * Math.cos(2 * Math.PI * k * j / c.n) / c.n; return f; }); g.filter = (v) => { const o = new Float32Array(D); cyc.forEach((c, i) => { const f = F[i]; for (let j = 0; j < c.n; j++) { const w = f[j]; if (Math.abs(w) < 1e-7) continue; for (let d = 0, t = j; d < c.n; d++) { o[c.s + t] += w * v[c.s + d]; if (++t === c.n) t = 0; } } }); return o; }; } } geos.set(D, g); return g; }
++/** displacement of item k of a row on cycle c. exts[k] undefined = a byte atom */
++function plan(exts) { const n = exts.length, flat = exts.every((x) => x === undefined); const e = exts.map((x) => x ?? 1); let N = 0; for (const x of e) N += x; let at = 0; const f = [], b = []; for (const x of e) { f.push(at); at += x; b.push(N - at); } return { flat, f, b, N, n }; }
++function shift(c, P, k) { let r; if (KIND === "cell" && P.flat) r = c.j * (k < ((P.n + 1) >> 1) ? k : k - P.n); else r = c.end ? P.b[k] : P.f[k]; return ((r % c.n) + c.n) % c.n; }
++// ── band:k:lo:hi — state (gist, length, k bytes at each border); unit = byte read through the permutations of its k previous bytes; planes rotate by theta*offset
++export const byteOf = new WeakMap();
++const bands = new Map();
++// SEMA_FOLD=band:k:lo:hi:w:q — every q-th plane pair is broadband (theta uniform, S=1); w = recurrence window
++const Q = +(process.env.SEMA_FOLD?.split(":")[5] ?? 4), WIN = +(process.env.SEMA_FOLD?.split(":")[4] ?? 16), EDGE = WIN + K;
++function band(D) { let g = bands.get(D); if (g) return g; const P = D >> 1, H = P >> 1, lo = +P1, hi = +P2, r = rng(0x5e3a); const th = new Float64Array(H), low = [], broad = []; for (let h = 0; h < H; h++) (Q && h % Q === 0 ? broad : low).push(h); low.forEach((h, i) => th[h] = 1 / (lo * Math.pow(hi / lo, i / Math.max(1, low.length - 1)))); broad.forEach((h, i) => th[h] = Math.PI * (i + r()) / broad.length); const pi = Array.from({ length: K * 256 }, () => { const q = Uint16Array.from({ length: D }, (_, d) => d); for (let i = D - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = q[i]; q[i] = q[j]; q[j] = t; } return q; }); g = { H, th, pi, all: Uint16Array.from({ length: H }, (_, h) => h), low: Uint16Array.from(low), broad: Uint16Array.from(broad), sl: Math.sqrt(H / low.length), sb: Math.sqrt(H / Math.max(1, broad.length)), rot: new Map() }; bands.set(D, g); return g; }
++function rot(g, o) { let r = g.rot.get(o); if (r) return r; r = new Float32Array(2 * g.H); for (let h = 0; h < g.H; h++) { r[2 * h] = Math.cos(g.th[h] * o); r[2 * h + 1] = Math.sin(g.th[h] * o); } if (g.rot.size > 8192) g.rot.clear(); g.rot.set(o, r); return r; }
++/** add w * v, planes `set` rotated by f (from the start) and b (from the end) */
++function addRot(g, out, v, f, b, w, set) { const F = rot(g, f), G = rot(g, b); for (let q = 0; q < set.length; q++) { const h = set[q], i = 4 * h, c = F[2 * h], s = F[2 * h + 1], x = v[i] * w, y = v[i + 1] * w, c2 = G[2 * h], s2 = G[2 * h + 1], x2 = v[i + 2] * w, y2 = v[i + 3] * w; out[i] += x * c - y * s; out[i + 1] += x * s + y * c; out[i + 2] += x2 * c2 - y2 * s2; out[i + 3] += x2 * s2 + y2 * c2; } }
++/** the unit of byte i of `b` (b = enough bytes before it), added at offsets f, back */
++const TMP = new Map();
++function addUnit(g, D, out, vecs, b, i, f, back, sign) { let t = TMP.get(D); if (!t) TMP.set(D, t = new Float32Array(D)); const v = vecs[b[i]], m = Math.min(K, i); if (m === 0) t.set(v); else { const p0 = g.pi[b[i - 1]]; if (m === 1) for (let d = 0; d < D; d++) t[d] = v[p0[d]]; else { const p1 = g.pi[256 + b[i - 2]]; if (m === 2) for (let d = 0; d < D; d++) t[d] = v[p0[p1[d]]]; else { const p2 = g.pi[512 + b[i - 3]]; for (let d = 0; d < D; d++) t[d] = v[p0[p1[p2[d]]]]; } } } const rep = isRep(b, i); if (!Q) addRot(g, out, t, f, back, sign, g.all); else if (rep) addRot(g, out, t, f, back, sign * g.sb, g.broad); else addRot(g, out, t, f, back, sign * g.sl, g.low); }
++function isRep(b, i) { if (!Q) return false; for (let p = 1; p <= WIN && i - p >= K; p++) { let j = 0; while (j <= K && b[i - j] === b[i - p - j]) j++; if (j > K) return true; } return false; }
++const stateOf = (v) => { const e = ext.get(v); if (e) return e; const b = byteOf.get(v); return b ? { n: 1, pre: [b.b], suf: [b.b], vecs: b.vecs } : { n: 1, pre: null, suf: null }; };
++function bindBand(D, row) { const g = band(D), out = new Float32Array(D), st = row.map(stateOf); let N = 0; for (const s of st) N += s.n; let at = 0, vecs = null, left = [], pre = [], open = true; for (let i = 0; i < row.length; i++) { const s = st[i]; if (s.vecs) vecs = s.vecs; if (s.pre === null) { addRot(g, out, row[i], at, N - at - s.n, 1, g.all); left = []; open = false; } else { const L = left.length, b = left.concat(s.pre), m = s.pre.length; if (s.n === 1) addUnit(g, D, out, vecs, b, L, at, N - at - 1, 1); else { addRot(g, out, row[i], at, N - at - s.n, 1, g.all); if (L) for (let j = 0; j < m; j++) if (j < K || isRep(b, L + j) !== isRep(s.pre, j)) { addUnit(g, D, out, vecs, s.pre, j, at + j, N - at - j - 1, -1); addUnit(g, D, out, vecs, b, L + j, at + j, N - at - j - 1, 1); } } left = left.concat(s.suf).slice(-EDGE); if (open && pre.length < EDGE) pre = pre.concat(s.pre).slice(0, EDGE); } at += s.n; } ext.set(out, pre.length ? { n: N, pre, suf: left, vecs } : { n: N, pre: null, suf: null, vecs }); return out; }
++export function bindLab(D, row, seatOf) { if (BAND) return bindBand(D, row); const g = geo(D), out = new Float32Array(D); if (!RING) { for (let k = 0; k < row.length; k++) { const v = row[k], t = g.seats[seatOf(k)]; for (let d = 0; d < D; d++) out[d] += v[t[d]]; } return out; } const P = plan(row.map((v) => ext.get(v)));
++  if (KIND === "cell" && P.flat && row.length > 1) { for (let k = 0; k < row.length; k++) { const v = row[k], t = g.local[seatOf(k)]; for (let d = 0; d < D; d++) out[d] += v[t[d]]; } const o = g.filter ? g.filter(out) : out; ext.set(o, 1); return o; }
++  if (KIND === "cell" && g.filter) row = row.map((v) => ext.get(v) === undefined ? g.filter(v) : v); for (let k = 0; k < row.length; k++) { const v = row[k]; for (const c of g.cyc) { let u = c.n - shift(c, P, k); if (u === c.n) u = 0; for (let d = 0; d < c.n; d++) { out[c.s + d] += v[c.s + u]; if (++u === c.n) u = 0; } } } ext.set(out, KIND === "cell" && P.flat ? 1 : P.N); return out; }
++export const extOfRow = (exts) => { if (BAND) return undefined; const P = plan(exts); return KIND === "cell" && P.flat ? 1 : P.N; };
++/** source index of coordinate p for item k (the one-coordinate twin) */
++export function srcAt(D, exts, k, p, seat) { const g = geo(D); if (!RING) return g.seats[seat][p]; const c = g.cyc[g.at[p]], P = plan(exts); return c.s + (p - c.s - shift(c, P, k) + c.n) % c.n; }
++const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
++function eig(G) { const n = G.length, A = G.map((r) => Float64Array.from(r)), V = A.map((_, i) => { const v = new Float64Array(n); v[i] = 1; return v; }); for (let sw = 0; sw < 14; sw++) { let off = 0; for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) { const a = A[p][q]; off += a * a; if (Math.abs(a) < 1e-15) continue; const t0 = (A[q][q] - A[p][p]) / (2 * a), t = Math.sign(t0 || 1) / (Math.abs(t0) + Math.sqrt(t0 * t0 + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c; for (let k = 0; k < n; k++) { const x = A[k][p], y = A[k][q]; A[k][p] = c * x - s * y; A[k][q] = s * x + c * y; } const P = A[p], Q = A[q], vp = V[p], vq = V[q]; for (let k = 0; k < n; k++) { const x = P[k], y = Q[k]; P[k] = c * x - s * y; Q[k] = s * x + c * y; const u = vp[k], w = vq[k]; vp[k] = c * u - s * w; vq[k] = s * u + c * w; } } if (off < 1e-22) break; } return A.map((r, i) => ({ l: r[i], v: V[i] })).sort((a, b) => a.l - b.l); }
++export function isoK(vecs, D, U) { const m = vecs.length, KK = U.length, Q = []; let W; if (m + KK <= D) { for (const v of vecs) { const x = Float64Array.from(v); for (let r = 0; r < 2; r++) for (const q of Q) { const a = dot(x, q); for (let d = 0; d < D; d++) x[d] -= a * q[d]; } const n = Math.sqrt(dot(x, x)); if (n > 1e-9) { for (let d = 0; d < D; d++) x[d] /= n; Q.push(x); } } W = []; for (const u of U) { const x = Float64Array.from(u); for (let r = 0; r < 2; r++) for (const q of [...Q, ...W]) { const a = dot(x, q); for (let d = 0; d < D; d++) x[d] -= a * q[d]; } const n = Math.sqrt(dot(x, x)); for (let d = 0; d < D; d++) x[d] /= n; W.push(x); } } else { const G = Array.from({ length: D }, () => new Float64Array(D)); for (const v of vecs) for (let i = 0; i < D; i++) for (let j = 0; j < D; j++) G[i][j] += v[i] * v[j]; W = eig(G).slice(0, KK).map((e) => e.v); } const hs = [], refl = (z, x) => { const a = 2 * dot(z, x); for (let d = 0; d < D; d++) x[d] -= a * z[d]; }; for (let j = 0; j < KK; j++) { const z = W[j].map((x, d) => x - U[j][d]), n = Math.sqrt(dot(z, z)); if (n < 1e-12) continue; for (let d = 0; d < D; d++) z[d] /= n; hs.push(z); for (let i = j; i < KK; i++) refl(z, W[i]); } return vecs.map((v) => { const x = Float64Array.from(v); for (const z of hs) refl(z, x); return Float32Array.from(x); }); }
++const memo = new Map();
++/** alphabet orthogonal to EVERY invariant of the transports, then the commuting filter (it commutes with every seat, so it can live here) */
++export function labAlphabet(vecs, D, key) { if (BAND) { vecs.forEach((v, b) => byteOf.set(v, { b, vecs })); return vecs; } const h = memo.get(key); if (h) return h; const g = geo(D), big = g.cyc.filter((c) => c.n > 1); const U = big.map((c) => { const u = new Float64Array(D); for (let d = 0; d < c.n; d++) u[c.s + d] = 1 / Math.sqrt(c.n); return u; }); let V = isoK(vecs, D, U); const b = KIND === "cell" ? 0 : +P2; if (b > 0) { const F = big.map((c) => { const S = new Float64Array(c.n); for (let k = 0; k < c.n; k++) { let s = 1; if (KIND === "affine") { let q = 1; for (let l = 0; l < +P1; l++) { s += 2 * b * Math.cos(2 * Math.PI * k * q / c.n); q = q * c.a % c.n; } } else for (let t = 1; t <= +P1; t++) s += 2 * b * Math.cos(2 * Math.PI * k * t / c.n); S[k] = Math.max(0, s); } const m = S.reduce((a, x) => a + x) / c.n, f = new Float64Array(c.n); for (let j = 0; j < c.n; j++) { for (let k = 0; k < c.n; k++) f[j] += Math.sqrt(S[k] / m) * Math.cos(2 * Math.PI * k * j / c.n) / c.n; } return [c, f]; }); V = V.map((v) => { const o = new Float64Array(D); for (let d = 0; d < D; d++) if (g.cyc[g.at[d]].n === 1) o[d] = v[d]; for (const [c, f] of F) for (let j = 0; j < c.n; j++) for (let d = 0; d < c.n; d++) o[c.s + (d + j) % c.n] += f[j] * v[c.s + d]; const n = Math.sqrt(dot(o, o)); return Float32Array.from(o, (x) => x / n); }); } memo.set(key, V); return V; }
+--- x/src/sema.ts
++++ x/src/sema.ts
+@@ -6,6 +6,7 @@
+   rng,
+   Vec,
+ } from "./vec.js";
++import { bindLab, LAB } from "./labfold.js";
+ import { LifeMemo } from "./memo.js";
+ 
+ /** The one structure. A node's vector is the gist of its whole subtree; it also
+@@ -105,6 +106,7 @@
+  *  give equal bits (geometry.ts `boundCoord` is its one-coordinate twin). */
+ export function bindRow(space: Space, row: ArrayLike<Vec>): Vec {
+   const n = row.length;
++  if (LAB) return bindLab(space.D, Array.from(row), (k: number) => twoEndedSeat(space.seats.length, n, k));
+   const gist = new Float32Array(space.D);
+   for (let k = 0; k < n; k++) {
+     const v = row[k];
