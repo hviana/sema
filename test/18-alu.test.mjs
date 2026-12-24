@@ -168,7 +168,9 @@ test("an operation named after its operand ends, whatever the operation", async 
   // sides; a unary op after its number names nothing.
   const parser = new QueryParser(new Alu());
   for (const { form } of new Alu().registry.formEntries()) {
-    for (const q of [`5 ${form}`, `${form} 5`, `5 ${form} 3`, `2.6.10 ${form}`]) {
+    for (
+      const q of [`5 ${form}`, `${form} 5`, `5 ${form} 3`, `2.6.10 ${form}`]
+    ) {
       const bytes = new TextEncoder().encode(q);
       for (const s of await parser.parse(bytes)) {
         assert.ok(s.i >= 0 && s.i < s.j && s.j <= bytes.length, q);

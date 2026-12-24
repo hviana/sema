@@ -37,6 +37,7 @@ import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { counterfactualTransfer } from "../dist/src/mind/mechanisms/cast.js";
 import { gistOf, resolve } from "../dist/src/mind/primitives.js";
+import { Held } from "../dist/src/mind/held.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) => new TextDecoder().decode(b);
@@ -121,6 +122,7 @@ test("CAST comparison: a nextOf-descendant analog is seated by its own bytes, no
     }),
     rec: { sites: [] },
     guide: gistOf(m, query),
+    held: new Held(m, query),
     k: 24,
   };
 
@@ -233,6 +235,7 @@ test("CAST comparison: a DIRECTLY aligned analog is never re-projected past its 
     }),
     rec: { sites: [] },
     guide: gistOf(m, query),
+    held: new Held(m, query),
     k: 24,
   };
 

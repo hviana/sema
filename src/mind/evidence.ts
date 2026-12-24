@@ -18,7 +18,7 @@
 //
 // Exact, deterministic and linear: one window index per source, one probe per
 // window of the form.  Below one window a byte agreement is chance (the floor
-// identityBar, attestedQ and the site test all draw), so a form shorter than W
+// identityBar and the site test all draw), so a form shorter than W
 // is never witnessed.
 //
 // Layering: bytes and the span algebra only — importable from traverse.ts and

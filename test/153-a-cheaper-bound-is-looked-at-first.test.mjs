@@ -103,11 +103,12 @@ test("153.2 the decision is the declared order's", async () => {
   assert.equal(a.answer, p.answer);
   assert.equal(a.winner.provenance, p.winner.provenance);
   assert.equal(a.winner.weight, p.winner.weight);
-  // …and the oracle really is the dearer market: there, CAST paid for the
-  // weave, and confluence ran.
-  assert.ok(plain.lastCost.phases["weave"] !== undefined);
-  assert.ok(plain.lastCost.phases["confluence.run"] !== undefined);
-  assert.equal(ahead.lastCost.phases["confluence.run"], undefined);
+  // …and the oracle really is the dearer market: there, two mechanisms ran that
+  // the bound spares.
+  for (const phase of ["extraction.run", "reference.run"]) {
+    assert.ok(plain.lastCost.phases[phase] !== undefined, `${phase} is paid`);
+    assert.equal(ahead.lastCost.phases[phase], undefined, `${phase} is spared`);
+  }
   await ahead.store.close();
   await plain.store.close();
 });

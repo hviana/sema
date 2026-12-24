@@ -148,16 +148,9 @@ export interface Attention {
    *  strength and its place.
    *  `vote` is a sum over every region that agreed, so it grows with how many
    *  places corroborated; `peak` is what the strongest one of them said on its
-   *  own.  THIS USED TO PRESCRIBE THE WRONG OPERAND.  It read: "a consumer
-   *  holding this point to consensusFloor(N) — a bar that prices ONE region's
-   *  maximally-discriminative evidence — must read `peak`, not `vote`."  The
-   *  engine reads the POOLED vote, and thresholds.md derives the floor for
-   *  exactly that ("Pooled-vote significance floor": one maximally-specific
-   *  region contributes at most ln N, and ln(N)+1/2 demands corroboration
-   *  BEYOND one region).  MEASURED across 27 anchors on 6 queries: all 11
-   *  admissions cleared the floor by the sum and NONE by `peak` alone — a gate
-   *  reading `peak` would refuse every root the engine elects.  `peak` remains
-   *  what it is: the strongest SINGLE region's contribution. */
+   *  own: a read-out, never a gate.  `consensusFloor` prices corroboration
+   *  BEYOND one region (thresholds.md), so what is held to it is the pooled
+   *  vote (test/55 test 17). */
   peak: number;
   /** The IDF-WEIGHTED sum behind this point — the quantity `consensusFloor` is
    *  derived for, and therefore the one the floor gates must read.  It is
@@ -175,10 +168,10 @@ export interface Attention {
    *  its contributors, over the query's total region count) — read PER-
    *  ANCHOR, unlike the raw IDF vote (an absolute, ln(N)-scaled quantity
    *  that means "strong" on a small store and "weak" on a large one for
-   *  the SAME degree of genuine consensus).  A point whose breadth clears
-   *  `dominates` (> half the query's regions corroborate it) is real
-   *  consensus; one that does not is a coincidental single-region echo —
-   *  see test/35-attention-confidence.test.mjs. */
+   *  the SAME degree of genuine consensus).  A read-out of the
+   *  rationale (test/35): no decision is taken on it, since a store of one
+   *  context gives its only anchor all of it, and an even split between
+   *  topics gives none of them half. */
   breadth: number;
   /** DISPERSION: the number of distinct clusters this point's contributing
    *  regions form, merging any two whose gap is under one river-fold
@@ -194,8 +187,8 @@ export interface Attention {
    *  is structurally confined to ONE cluster no matter how strong its vote;
    *  a genuine further topic is named in its own distinctive wording
    *  somewhere the query's scaffolding does not reach, always a SEPARATE
-   *  cluster from whatever else corroborates it.  See
-   *  test/37-cluster-dispersion-fusion.test.mjs.
+   *  cluster from whatever else corroborates it.
+   *  CAST reads it before it transfers (mechanisms/cast.ts).
    *
    *  Read from the VOTES, this is a lossy witness: a region votes once, for its
    *  top anchor, so a place can be lost to a tie or won through an accident.

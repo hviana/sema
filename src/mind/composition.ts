@@ -121,7 +121,7 @@ export function offerConnectors(
         // rest. The `+ 1` is what makes the test exact rather than a
         // truncation: a result of exactly `query.length + 1` bytes is known to
         // be too long, and anything shorter is the candidate's COMPLETE
-        // content, so the substring test below is the same test as before.
+        // content, so the substring test below reads all of it.
         //
         // This loop runs up to hubBound(ctx) = √N reads PER SITE, and only on a
         // multi-turn response — `answeredSpans` is empty for a plain respond(),

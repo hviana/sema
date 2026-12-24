@@ -21,6 +21,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
+import { offsetCanon } from "../dist/src/mind/traverse.js";
+import { textCanon } from "../dist/src/canon.js";
 
 async function mindOf(corpus, seed = 7) {
   const m = new Mind({ seed, store: new SQliteStore({ path: ":memory:" }) });
@@ -119,7 +121,8 @@ test("190.5 what the question asks past is a start, not an answer", async () => 
 test("190.6 the law is of bytes", async () => {
   // Raw sequences over the whole byte range, from a fixed recurrence.
   let state = 20011;
-  const byte = () => (state = (state * 1103515245 + 12345) % 2147483648) >>> 16 & 255;
+  const byte = () =>
+    (state = (state * 1103515245 + 12345) % 2147483648) >>> 16 & 255;
   const signal = (n) => Uint8Array.from({ length: n }, byte);
   const label = (i) => Uint8Array.of(200 + i, 7 * i, 255 - i, 31, i, 90 + i);
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
@@ -136,4 +139,69 @@ test("190.6 the law is of bytes", async () => {
     assert.equal((await m.respond(signal(90))).bytes.length, 0, "foreign");
   }
   await m.store.close();
+});
+
+test("190.7 a question that names a thing and asks another of it is not answered", async () => {
+  // Each subject and each complaint is stored, never the two together.
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  await m.ingest([
+    [
+      "The user asked: my printer does not print",
+      "Check that the printer is connected and has paper.",
+    ],
+    [
+      "The user asked: my laptop does not charge",
+      "Try another charger and inspect the charging port.",
+    ],
+    [
+      "The user asked: my laptop overheats",
+      "Clean the fans and place it on a hard surface.",
+    ],
+    [
+      "The user asked: my phone does not charge",
+      "Clean the phone's port and restart the phone.",
+    ],
+    [
+      "The user asked: my wifi is slow",
+      "Move closer to the router or change the channel.",
+    ],
+    [
+      "The user asked: my screen flickers",
+      "Update the graphics driver and check the refresh rate.",
+    ],
+  ]);
+  const answers = [
+    ["The user asked: my printer does not charge", ""],
+    ["The user asked: my phone overheats", ""],
+    // The same thing asked otherwise says nothing past the form.
+    [
+      "my printer is not printing",
+      "Check that the printer is connected and has paper.",
+    ],
+    [
+      "my laptop is not charging",
+      "Try another charger and inspect the charging port.",
+    ],
+  ];
+  await asks(m, answers);
+  // …however short what stands in the form's place is.
+  const heights = await mindOf([
+    ["How tall is the Eiffel Tower?", "The Eiffel Tower is 330 metres tall."],
+    ["How old is the Colosseum?", "The Colosseum is 1940 years old."],
+  ]);
+  await asks(heights, [["How old is the Eiffel Tower?", ""]]);
+});
+
+test("190.8 what stands beside a blank line is read as the rest is", async () => {
+  // The equivalence closes the blank line up, which moves the offsets there and
+  // nowhere else.
+  const bytes = (s) => new TextEncoder().encode(s);
+  const ctx = { canon: textCanon };
+  for (let at = 0; at < 8; at++) {
+    const head = "Be brief".slice(at) + ".\n\n";
+    assert.deepEqual(
+      offsetCanon(ctx, bytes(head + "You ARE Not Allowed Tools.")),
+      bytes(head.toLowerCase() + "you are not allowed tools."),
+    );
+  }
 });

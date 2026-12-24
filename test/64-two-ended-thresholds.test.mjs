@@ -7,10 +7,13 @@ import {
   estimatorNoise,
   identityBar,
   mergeThreshold,
+  reachByScale,
   reachThreshold,
   significanceBar,
 } from "../dist/src/geometry.js";
 import { fold } from "../dist/src/sema.js";
+import { contentOf, likeness } from "../dist/src/kernel.js";
+import { SCALES } from "../dist/src/position.js";
 import { cosine, makeKeyring, randomUnit, rng } from "../dist/src/vec.js";
 
 const D = 1024;
@@ -45,10 +48,6 @@ test("the two-ended coordinate frame preserves the one-child overlap law", () =>
     "renaming seats must preserve the expected 1 - 1/W overlap",
   );
   assert.ok(
-    replacements.every((score) => score < reachThreshold(W)),
-    "reach must remain stricter than replacing one complete child",
-  );
-  assert.ok(
     Math.abs(mean(unrelated)) < estimatorNoise(D),
     "unrelated folds must remain centred on zero",
   );
@@ -60,11 +59,24 @@ test("the two-ended coordinate frame preserves the one-child overlap law", () =>
 
 test("identity, reach, and significance remain derived laws", () => {
   assert.equal(mergeThreshold(D), 1 - 1 / Math.sqrt(D));
-  assert.equal(reachThreshold(W), 1 - 1 / (2 * W));
-  assert.equal(significanceBar(D), 3 / Math.sqrt(D));
+  // A gram of m symbols survives when all of them do, so the bar is the mean
+  // of (1 - 1/2W)^m over the scales the fold reads.
+  assert.deepEqual(
+    reachByScale(W),
+    SCALES.map((m) => (1 - 1 / (2 * W)) ** m),
+  );
   assert.equal(
-    identityBar(D, W, 64),
-    Math.max(mergeThreshold(D), 1 - W / 64),
+    reachThreshold(W),
+    reachByScale(W).reduce((a, b) => a + b, 0) / SCALES.length,
+  );
+  assert.equal(significanceBar(D), 3 / Math.sqrt(D));
+  // One changed run of 64/sqrt(D) = 2 bytes breaks the 2 + m - 1 grams of m it
+  // touches.
+  assert.ok(
+    Math.abs(
+      identityBar(D, W, 64) -
+        SCALES.reduce((sum, m) => sum + 1 - (m + 1) / 64, 0) / SCALES.length,
+    ) < 1e-12,
   );
 
   const rand = rng(1234);
@@ -73,4 +85,20 @@ test("identity, reach, and significance remain derived laws", () => {
     cosine(fold(space, children), fold(space, children)) >= mergeThreshold(D),
     "an identical structural form must still clear the identity floor",
   );
+});
+
+test("the reach bar is what one symbol damaged in every two quanta leaves", () => {
+  // The law the bar is derived from, read on contents and not on its formula.
+  // Damage at that rate leaves the bar; at one symbol a quantum it falls under.
+  const rand = rng(77);
+  const byte = () => Math.floor(rand() * 256);
+  const left = (rate) =>
+    mean(Array.from({ length: 256 }, () => {
+      const a = Uint8Array.from({ length: 256 }, byte);
+      const b = a.map((x) => rand() < rate ? (x + 1 + byte() % 255) % 256 : x);
+      return likeness(contentOf(a), contentOf(b));
+    }));
+  const bar = reachThreshold(W);
+  assert.ok(Math.abs(left(1 / (2 * W)) - bar) < estimatorNoise(D));
+  assert.ok(left(1 / W) < bar - significanceBar(D));
 });

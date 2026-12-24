@@ -9,7 +9,7 @@
 
 import { addInto, copy, normalize, Vec, zeros } from "./vec.js";
 import { bindRow, Sema, sema, Space, twoEndedSeat } from "./sema.js";
-import { SCALES, sameNode, standsFor } from "./position.js";
+import { sameNode, SCALES, standsFor } from "./position.js";
 import { Alphabet } from "./alphabet.js";
 import { LifeMemo } from "./memo.js";
 
@@ -945,7 +945,8 @@ function shapeCoord(space: Space, node: Sema, p: number): number {
   const kids = node.kids;
   return kids === null
     ? node.v[p]
-    : boundCoord(space, kids.length, (k, at) => shapeCoord(space, kids[k], at), p);
+    : boundCoord(space, kids.length, (k, at) =>
+      shapeCoord(space, kids[k], at), p);
 }
 const shapeCoords = (coord: (p: number) => number): number[] =>
   Array.from({ length: ITEM_KEY_COORDS }, (_, d) => coord(d));

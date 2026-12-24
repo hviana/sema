@@ -18,6 +18,7 @@ import {
   decimalCodec,
   diff,
   dot,
+  expSeries,
   freeVariables,
   int,
   integrate,
@@ -52,7 +53,6 @@ import {
   tagOf,
   topSingular,
   type Value,
-  expSeries,
 } from "../src/index.js";
 
 // ── helpers ─────────────────────────────────────────────────────────────────
@@ -284,7 +284,10 @@ test("a power past its exact capacity declines instead of never returning", () =
   assert.equal(at("power", "2", "100"), String(2n ** 100n));
   assert.equal(expSeries(Infinity, 1e-12, 200), Infinity);
   assert.equal(expSeries(-Infinity, 1e-12, 200), 0);
-  assert.equal(u.evalExpression(new TextEncoder().encode("9^9^9^9"), "", 0), null);
+  assert.equal(
+    u.evalExpression(new TextEncoder().encode("9^9^9^9"), "", 0),
+    null,
+  );
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

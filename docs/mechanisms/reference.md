@@ -51,9 +51,9 @@ before `frames()`.
 
 ## Provenance
 
-`reference`, with the trace steps
-`bindReferent`, `referenceLicence`, `bindPrecedent` (every precedent, for and
-against, and the vote), `precedentLicence` and `unaskedPrecedent`.
+`reference`, with the trace steps `bindReferent`, `referenceLicence`,
+`bindPrecedent` (every precedent, for and against, and the vote),
+`precedentLicence` and `unaskedPrecedent`.
 
 ## Pins
 

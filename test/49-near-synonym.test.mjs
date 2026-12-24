@@ -60,9 +60,8 @@ test("bare synonym words remain unaddressable without a lexical unit index", asy
 
 // The corpus says once that the two stand for one another: the same question
 // asked with either, and the same answer.  The words it never put side by side
-// are other questions, however alike their frames: the engine used to answer
-// `Name the coldest planet.` with Jupiter as readily as `Name the biggest
-// planet.`, because three foreign bytes (`big`/`lar`) passed as damage.
+// are other questions, however alike their frames: `Name the coldest planet.`
+// and `Name the biggest planet.` are as many bytes from the stored one.
 test("a trained fact is reachable through a near-synonym the corpus shows, and through no other word", async () => {
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([

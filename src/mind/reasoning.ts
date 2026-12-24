@@ -6,8 +6,8 @@ import { rItem, rNode } from "./trace.js";
 
 import { bytesEqual, indexOf } from "../bytes.js";
 import type { MindContext } from "./types.js";
-import { resolve } from "./primitives.js";
-import { twoQuanta } from "../geometry.js";
+import { read, resolve } from "./primitives.js";
+import { phraseCap, twoQuanta } from "../geometry.js";
 import {
   guidedFirst,
   hubBound,
@@ -189,7 +189,8 @@ export function walkLayer(
   // bounded by the material and the graph rather than by a count: the law
   // requires each step to engage what is left (or to move to new structure),
   // and `consumed` refuses to revisit a node.  `recallQueryK` no longer bounds
-  // the reasoner here; it keeps its other roles (the pivot's probe budget, the resonance limits).
+  // the reasoner here; it keeps its other roles (the pivot's probe budget, the
+  // resonance limits).
   //
   // Measured before removing the allowance: test/89 — the corpus-cost guard, the
   // heaviest case in the suite — is green and no slower without it (27 s against
@@ -516,8 +517,10 @@ export function walkLayer(
   return { name: "reason", offer, onTaken, onRefused, onEnd };
 }
 
-/** Whether `g` adds less than a window to what is `said`. */
+/** Whether `g` adds less than a window to what is `said`.  Below a window one
+ *  holding the other is chance: `14` does not say `4`. */
 function tells(said: Uint8Array, g: Uint8Array, W: number): boolean {
+  if (Math.min(said.length, g.length) < W) return bytesEqual(said, g);
   return indexOf(said, g, 0) >= 0 ||
     (g.length - said.length < W && indexOf(g, said, 0) >= 0);
 }
@@ -595,7 +598,8 @@ export function fusionLayer(
     // The answer stands where the longest run it priced does.  What it priced
     // elsewhere for less than that least — ` the `, ` of ` — parts no stretch in
     // two, and answers for none of what it leaves around it.
-    const least = twoQuanta(ctx.space.maxGroup);
+    const W = ctx.space.maxGroup;
+    const least = twoQuanta(W);
     const at = state.accounted.reduce(
       (longest, sp) => sp[1] - sp[0] > longest[1] - longest[0] ? sp : longest,
       [query.length, query.length] as Span,
@@ -622,12 +626,20 @@ export function fusionLayer(
       const g = await ctx.groundStretch(query, [a, b], pre.within ?? pre.held);
       if (g === null || g.length === 0) continue;
       // Already answered: the question goes on to say it (an exchange's own
-      // reply, or a fact it stands on), or a piece does, or the derivation
+      // reply, or a fact it stands on) or what it leads to (the asker states an
+      // answer, and `g` is what was asked), or a piece does, or the derivation
       // came through it.
+      const asked = resolve(ctx, g);
+      const answers = asked === null
+        ? []
+        : ctx.store.nextFirst(asked, hubBound(ctx));
       if (
         restates(query, g, 0, { from: a }) || isSaid(ctx, query, g, a) ||
+        answers.some((n) =>
+          isSaid(ctx, query, read(ctx, n, phraseCap(b - a, W) + 1), a)
+        ) ||
         [...(state.through ?? []), ...pieces.map((p) => p.bytes)].some((said) =>
-          tells(said, g, ctx.space.maxGroup)
+          tells(said, g, W)
         )
       ) {
         ctx.trace?.step(

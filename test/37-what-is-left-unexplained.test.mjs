@@ -1,13 +1,12 @@
 // 37-what-is-left-unexplained.test.mjs — a further topic is what the answer
 // leaves unexplained of the question, and nothing else.
 //
-// Votes once admitted a topic (Attention.breadth, raw region counts, then the
-// number of separate places a root's votes came from).  Each is a magnitude of
-// evidence FOR a stored form, so each traded a genuine topic for a coincidental
-// echo: "Thank you very much!" closes many exchanges, and its votes are as many
-// as a topic's.  Explaining-away asks the question instead: the stretches the
-// answer's own grounding does not price are grounded as the whole was, by the
-// one law recall answers by (held.ts), and what THEY leave by the same rule.
+// Votes measure evidence FOR a stored form, and cannot tell a genuine topic
+// from a coincidental echo: "Thank you very much!" closes many exchanges, and
+// its votes are as many as a topic's.  Explaining-away asks the question
+// instead: the stretches the answer's own grounding does not price are grounded
+// as the whole was, by the one law recall answers by (held.ts), and what THEY
+// leave by the same rule.
 //
 //   37.1 every topic answers, once, in the order the question poses them,
 //        however many there are;
@@ -17,7 +16,10 @@
 //        of something else, its stretch does not answer;
 //   37.4 the answer owes what it left, not what damage broke up: a damaged
 //        question about one thing is answered once;
-//   37.5 a shared preamble, in the store or in the question, is no topic.
+//   37.5 a shared preamble, in the store or in the question, is no topic;
+//   37.6 an answer is told though the question names what it speaks of;
+//   37.7 a fact the asker states is not asked, and neither is what it answers;
+//   37.8 an answer is already said only where the bytes shared are evidence.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -36,7 +38,8 @@ const CORPUS = [
     "Clean the rollers with a damp cloth.",
   ],
 ];
-const SYS = "You are a helpful and harmless assistant.\n\nYou are not allowed " +
+const SYS =
+  "You are a helpful and harmless assistant.\n\nYou are not allowed " +
   "to use any tools.\n\n";
 
 async function mindOf(corpus = CORPUS, seed = 7) {
@@ -81,7 +84,10 @@ test("37.2 a coincidental closing phrase is no topic", async () => {
   assert.deepEqual(voiced(got), [HAMLET], got);
   await m.store.close();
   // The control: the same phrase, learnt as a form of its own, is said whole.
-  const c = await mindOf([...CORPUS, ["Thank you very much!", "At your service."]]);
+  const c = await mindOf([...CORPUS, [
+    "Thank you very much!",
+    "At your service.",
+  ]]);
   const both = await c.respondText("Who wrote Hamlet? Thank you very much!");
   assert.ok(
     both.includes(HAMLET) && both.includes("At your service."),
@@ -148,5 +154,40 @@ test("37.6 an answer that names another topic of the question is still told", as
     const got = await m.respondText(asked.map(([q]) => q).join(" "));
     assert.equal(got, asked.map(([, a]) => a).join(" "));
   }
+  await m.store.close();
+});
+
+test("37.7 a stated fact is no topic, nor is the question it answers", async () => {
+  // Each fact is a stored answer: what leads to it is the question it replies to.
+  const facts = [
+    ["When was the Eiffel Tower built?", "The Eiffel Tower was built in 1889."],
+    ["Where is the Colosseum?", "The Colosseum is in Rome."],
+    ["How do I reset my password?", "Click the forgot password link."],
+    [
+      "What does photosynthesis do?",
+      "Photosynthesis turns light into chemical energy.",
+    ],
+  ];
+  const m = await mindOf(facts);
+  for (const [i, [, stated]] of facts.entries()) {
+    const [asked, answer] = facts[(i + 1) % facts.length];
+    assert.equal(await m.respondText(`${stated} ${asked}`), answer);
+  }
+  await m.store.close();
+});
+
+test("37.8 a short answer inside another is another answer", async () => {
+  const m = await mindOf([
+    ["How many legs does a dog have?", "4"],
+    ["How many days are in a fortnight?", "14"],
+    ["Who painted the Mona Lisa?", "Leonardo da Vinci"],
+    ["What colour is the sky?", "blue"],
+  ]);
+  assert.equal(
+    await m.respondText(
+      "How many legs does a dog have and how many days are in a fortnight?",
+    ),
+    "414",
+  );
   await m.store.close();
 });

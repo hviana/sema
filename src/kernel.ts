@@ -1,9 +1,10 @@
 // kernel.ts — the content fold's inner product, exactly, on the bytes.
 //
 // position.ts writes a span as a vector whose dot product ESTIMATES `inner`,
-// to the order of 1/√D.  The vector proposes; this decides (exact-vs-approximate.md).  Two
-// spans meet at every gram they share, of each scale, weighted by how new it is
-// on either side and by how far apart the two copies stand.
+// to the order of 1/√D.  The vector proposes; this decides
+// (exact-vs-approximate.md).  Two spans meet at every gram they share, of each
+// scale, weighted by how new it is on either side and by how far apart the two
+// copies stand.
 import { FAR, REACH, SCALES } from "./position.js";
 import { DEFAULT_CONFIG } from "./config.js";
 
@@ -108,9 +109,9 @@ export const total = (byScale: readonly number[]): number =>
 export const magnitude = (x: Content): number[] => innerAt(x, x, 0);
 
 /** WHAT TWO SPANS SAY TOGETHER, when either may stand anywhere in the other: max
- *  over shifts of the transported product, per scale.  The shifts tried are the ones most
- *  new grams agree on: a repeat proposes no place of its own, so a periodic
- *  span costs its length. */
+ *  over shifts of the transported product, per scale.  The shifts tried are the
+ *  ones most new grams agree on: a repeat proposes no place of its own, so a
+ *  periodic span costs its length. */
 export function placed(x: Content, y: Content): number[] {
   const votes = new Map<number, number>();
   for (let s = 0; s < SCALES.length; s++) {
@@ -139,9 +140,9 @@ export function placed(x: Content, y: Content): number[] {
 }
 
 /** HOW MUCH OF ONE THE OTHER HOLDS, per scale: {@link placed} over the smaller of
- *  the two magnitudes.  In all, 1 when either is a stretch of the other; spans
- *  that share words but not their order, or nothing but their language, hold
- *  little of one another. */
+ *  the two magnitudes.  In all, at least about 1 when either is a stretch of the
+ *  other, and more where the longer one repeats it; spans that share pieces but
+ *  not their order hold little of one another. */
 export function holding(x: Content, y: Content): number[] {
   const least = Math.min(total(magnitude(x)), total(magnitude(y)));
   return placed(x, y).map((v) => least > 0 ? v / least : 0);

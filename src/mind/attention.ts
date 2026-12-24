@@ -679,12 +679,29 @@ export async function computeAttention(
     const kept = allVotes.filter((v) => v.end > opening);
     if (kept.length < allVotes.length) pooled = poolVotes(ctx, kept);
   }
-  // The floor prices INDEPENDENT regions: what is held against it is read with a joint
-  // binding and its own parts as one piece of evidence (heldByJoint).  The ranking keeps all.
+  // The floor prices INDEPENDENT regions: what is held against it is read with
+  // a joint binding and its own parts as one piece of evidence (heldByJoint).
+  // The ranking keeps all.
   const alone = cross.votes.length > 0
-    ? poolVotes(ctx, heldByJoint(rvs.votes.filter((v) => !cross.superseded.has(v)), cross.votes).filter((v) => v.end > opening)).votesIdf
+    ? poolVotes(
+      ctx,
+      heldByJoint(
+        rvs.votes.filter((v) => !cross.superseded.has(v)),
+        cross.votes,
+      ).filter((v) => v.end > opening),
+    ).votesIdf
     : null;
-  return commitVotes(ctx, pooled, regions, rvs.voters, N, td, cfg, opening, alone);
+  return commitVotes(
+    ctx,
+    pooled,
+    regions,
+    rvs.voters,
+    N,
+    td,
+    cfg,
+    opening,
+    alone,
+  );
 }
 
 /** THE SHARED OPENING: the bytes the question begins with that EVERY anchor
@@ -1346,19 +1363,35 @@ export async function voteRegions(
  *  piece of evidence for that root: the heavier stands.  The counterpart of
  *  `superseded`, which explains away a part that climbed elsewhere.  Read only
  *  against the consensus floor, which prices independent regions. */
-function heldByJoint(own: readonly RegionVote[], joint: readonly RegionVote[]): RegionVote[] {
+function heldByJoint(
+  own: readonly RegionVote[],
+  joint: readonly RegionVote[],
+): RegionVote[] {
   const drop = new Map<RegionVote, Set<number>>();
-  const lose = (v: RegionVote, r: number): void => { const d = drop.get(v); if (d) d.add(r); else drop.set(v, new Set([r])); };
+  const lose = (v: RegionVote, r: number): void => {
+    const d = drop.get(v);
+    if (d) d.add(r);
+    else drop.set(v, new Set([r]));
+  };
   for (const j of joint) {
     const parts = j.parts ?? [[j.start, j.end] as const];
     for (const r of j.roots) {
-      const inside = own.filter((v) => v.roots.includes(r) && parts.some((p) => p[0] <= v.start && v.end <= p[1]));
+      const inside = own.filter((v) =>
+        v.roots.includes(r) &&
+        parts.some((p) => p[0] <= v.start && v.end <= p[1])
+      );
       let sum = 0;
       for (const v of inside) sum += v.wFocus;
-      if (sum > j.wFocus) lose(j, r); else for (const v of inside) lose(v, r);
+      if (sum > j.wFocus) lose(j, r);
+      else for (const v of inside) lose(v, r);
     }
   }
-  return [...own, ...joint].flatMap((v) => { const d = drop.get(v); if (!d) return [v]; const roots = v.roots.filter((r) => !d.has(r)); return roots.length ? [{ ...v, roots }] : []; });
+  return [...own, ...joint].flatMap((v) => {
+    const d = drop.get(v);
+    if (!d) return [v];
+    const roots = v.roots.filter((r) => !d.has(r));
+    return roots.length ? [{ ...v, roots }] : [];
+  });
 }
 
 /** The consensus vote as EVIDENCE POOLING, not shortest path: each surviving
@@ -1513,12 +1546,12 @@ export function poolVotes(
   // `consensusFloor` as the POOLED-vote significance floor ("each region
   // contributes at most ln(N/c) <= ln(N); ln(N) + 1/2 demands ..."), and the
   // climb weights by IDF, so the sum and the floor are in ONE dimension —
-  // which is exactly why `recall.ts` gates `forest[0].idfVote` against it and
-  // why `commitVotes` does too.  The other two weighting modes DO leave that
-  // dimension (by at most ln 2, two-sided: `direct` deflates a region and
-  // `combined` inflates it), and the gates therefore read the IDF sum, which
-  // is mode-independent; `test/55` tests 19 and 20 pin both halves — the sum
-  // as the reading the bar is derived for, and the absence of any gate
+  // which is exactly why `commitVotes` gates `idfVote` against it.  The other
+  // two weighting modes DO leave that dimension (by at most ln 2, two-sided:
+  // `direct` deflates a region and `combined` inflates it), and the gates
+  // therefore read the IDF sum, which is mode-independent; `test/55` tests 19
+  // and 20 pin both halves — the sum as the reading the bar is derived for, and
+  // the absence of any gate
   // inversion across the three modes.
   const regionPeak = new Map<number, number>();
   const steps: DerivationStep[] = [];
@@ -1620,17 +1653,7 @@ export function poolVotes(
 
 export function commitVotes(
   ctx: MindContext,
-  pooled: {
-    votes: Map<number, number>;
-    votesIdf: Map<number, number>;
-    support: Map<number, { start: number; end: number; w: number }>;
-    regionSupport: Map<number, number>;
-    regionSpans: Map<number, Array<[number, number]>>;
-    regionAxioms: Map<number, number>;
-    regionPeak: Map<number, number>;
-    anchored: Set<number>;
-    steps: DerivationStep[];
-  },
+  pooled: ReturnType<typeof poolVotes>,
   regions: readonly Region[],
   regionVoter: ReadonlyArray<{ id: number; score: number; w: number } | null>,
   N: number,
@@ -1744,12 +1767,8 @@ export function commitVotes(
       rank,
       pooledVote: point.vote,
       idfVote: votesIdf.get(point.anchor) ?? 0,
-      // The LARGEST single-region contribution behind this anchor — the bar
-      // recall's own gate reads (mechanisms/recall.ts: forest[0].peak > LN2),
-      // and until now the only decision-making quantity the climb computed and
-      // did not publish.  `regionPeak` reached `ranked` (see its build below)
-      // and stopped there.  Published, not recomputed: the value is the one the
-      // climb already carries.
+      // The LARGEST single-region contribution behind this anchor.  Published,
+      // not recomputed: the value is the one the climb already carries.
       peak: point.peak,
       candidateBreadth: regions.length,
       contributingVotes: regionAxioms.get(point.anchor) ?? 0,
@@ -1875,7 +1894,8 @@ export function commitVotes(
         // makes the verdict mode-independent, and changes nothing in the
         // engine's own mode, where the two readings coincide.
         passesNaturalBreak = point.idfVote >= rootCut;
-        passesConsensusFloor = (alone?.get(point.anchor) ?? point.idfVote) >= floor;
+        passesConsensusFloor =
+          (alone?.get(point.anchor) ?? point.idfVote) >= floor;
         // CO-DOMINANT — an anchor the estimator cannot separate from the
         // dominant inherits the dominant's exemption, because that exemption's
         // only warrant is being TOP, and "top" is not a fact about the corpus

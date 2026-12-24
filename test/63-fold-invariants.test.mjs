@@ -33,6 +33,8 @@ import {
   reachThreshold,
   significanceBar,
 } from "../dist/src/geometry.js";
+import { contentOf, likeness } from "../dist/src/kernel.js";
+import { SCALES } from "../dist/src/position.js";
 import { Alphabet } from "../dist/src/alphabet.js";
 import { fold, sema } from "../dist/src/sema.js";
 import { cosine, makeKeyring, normalize, rng } from "../dist/src/vec.js";
@@ -309,22 +311,25 @@ test("the public fold and the perceived fold share ONE positional algebra", () =
 });
 
 test("separation: unrelated streams stay inside the noise the derived bars assume", () => {
-  // Every bar — mergeThreshold, identityBar, reachThreshold, estimatorNoise,
-  // significanceBar, conceptThreshold — is a function of D assuming unrelated
-  // ≈ 0 with σ = 1/√D.  Raising that floor invalidates all of them at once.
-  for (const kind of ["uniform", "records"]) {
-    const vs = corpus(kind).base.map(gist);
+  // The bars are functions of D assuming a noise of σ = 1/√D about the likeness
+  // two streams really have.  Streams of one format do share grams (`records`
+  // repeats its fields), so the noise is what the vector says BEYOND the exact
+  // kernel of the same two streams.  `lowent` is apart: its few symbols are
+  // alphabet neighbours, alike by design.
+  for (const kind of CORPORA.filter((k) => k !== "lowent")) {
+    const { base } = corpus(kind);
+    const vs = base.map(gist), cs = base.map(contentOf);
     const u = [];
     for (let i = 0; i < vs.length; i++) {
       for (let j = i + 1; j < vs.length; j++) {
-        u.push(Math.abs(cosine(vs[i], vs[j])));
+        u.push(Math.abs(cosine(vs[i], vs[j]) - likeness(cs[i], cs[j])));
       }
     }
     const mean = u.reduce((a, x) => a + x, 0) / u.length;
     assert.ok(
-      mean < 3 * estimatorNoise(D),
-      `${kind}: unrelated mean |cos| ${mean.toFixed(4)} ≥ 3σ ${
-        (3 * estimatorNoise(D)).toFixed(4)
+      mean < 2 * estimatorNoise(D),
+      `${kind}: mean error ${mean.toFixed(4)} ≥ 2σ ${
+        (2 * estimatorNoise(D)).toFixed(4)
       }`,
     );
   }
@@ -332,31 +337,36 @@ test("separation: unrelated streams stay inside the noise the derived bars assum
 
 test("the derived bars stay derived — no tuned constants creep in", () => {
   assert.equal(mergeThreshold(D), 1 - 1 / Math.sqrt(D));
-  assert.equal(reachThreshold(W), 1 - 1 / (2 * W));
+  const mean = (of) =>
+    SCALES.reduce((sum, m) => sum + of(m), 0) / SCALES.length;
+  assert.equal(reachThreshold(W), mean((m) => (1 - 1 / (2 * W)) ** m));
   assert.equal(estimatorNoise(D), 1 / Math.sqrt(D));
   assert.equal(significanceBar(D), 3 / Math.sqrt(D));
-  assert.equal(identityBar(D, W, 64), Math.max(mergeThreshold(D), 1 - W / 64));
+  assert.ok(
+    Math.abs(identityBar(D, W, 64) - mean((m) => 1 - (m + 1) / 64)) < 1e-12,
+  );
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
 // PART 2 — MEASURED BASELINE.  Floors and ceilings with slack.
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** Measured 2026-07-28.  `lead` is the cosine between a stream and a PREFIXED
- *  copy of itself — the shift-invariance this fold exists to provide; `trail`
- *  the same for an APPENDED copy; `unrelMax` the most similar unrelated
- *  stream in the corpus.  Floors sit ~0.08 under the measurement, ceilings
- *  ~0.08 over, which is well outside run-to-run spread (these are medians of
- *  48 pairs) and well inside the margin that separates the current geometry
- *  from its predecessors — HEAD's worst-case lead was 0.020 against 0.537. */
+/** The fold's measured baseline.  `lead` is the
+ *  cosine between a stream and a PREFIXED copy of itself — the shift-invariance
+ *  this fold exists to provide; `trail` the same for an APPENDED copy;
+ *  `unrelMax` the most similar unrelated stream in the corpus.  Floors sit
+ *  ~0.08 under the measurement, ceilings ~0.08 over, well outside run-to-run
+ *  spread (medians of 48 pairs).  The streams of `lowent` and `ramp` share
+ *  symbols, so their ceilings are high; what matters there is the distance to
+ *  the lead, held by the test below. */
 const BASELINE = {
   //          lead≥   trail≥  unrelMax≤
-  text: [0.68, 0.77, 0.28],
-  uniform: [0.70, 0.79, 0.17],
-  sparse: [0.68, 0.84, 0.64],
-  lowent: [0.64, 0.81, 0.71],
-  records: [0.68, 0.79, 0.26],
-  ramp: [0.44, 0.80, 0.17],
+  text: [0.74, 0.77, 0.27],
+  uniform: [0.77, 0.82, 0.15],
+  sparse: [0.79, 0.85, 0.58],
+  lowent: [0.85, 0.89, 0.87],
+  records: [0.79, 0.84, 0.31],
+  ramp: [0.78, 0.83, 0.51],
 };
 
 function shiftProfile(kind) {
@@ -396,7 +406,7 @@ test("shift invariance holds its measured baseline on every byte type", () => {
   // The headline pair.  A change may trade between corpora; it may not lower
   // the worst case, which is what "works on all byte types" means.
   assert.ok(
-    worst.lead >= 0.44,
+    worst.lead >= 0.74,
     `worst-case lead across byte types: ${worst.lead.toFixed(3)}`,
   );
   assert.ok(

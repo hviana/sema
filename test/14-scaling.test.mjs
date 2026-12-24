@@ -447,29 +447,49 @@ test("inference: input is processed at a roughly constant KB/s (linear, not quad
   );
 });
 
-// A further topic of a long input is the market's answer to its run, and that
-// nested question never fuses topics of its own: they are the question's.
-// Nesting, the 1 KB input below grounded a run inside a run (depth 2) — and,
-// read afresh at each level, six deep (126 groundings, 22 s instead of 0.5 s).
-test("inference: a further topic never nests (one market per run)", async () => {
+// A further topic is the market's answer to what an answer leaves unexplained,
+// and so on inside it.  Every stretch is part of what the one before left, so no
+// byte is asked twice: the markets number at most what the topics leave between
+// and around them, whatever the input's length.
+test("inference: the markets a question opens grow with its topics, and unknown input opens none", async () => {
+  const names = [
+    "amber",
+    "basalt",
+    "cobalt",
+    "dahlia",
+    "ember",
+    "fjord",
+    "garnet",
+    "harbor",
+    "indigo",
+    "juniper",
+    "kelp",
+    "linden",
+  ];
   const store = new SQliteStore({ path: ":memory:" });
   const mind = new Mind({ seed: 7, store, profile: true });
-  await mind.ingest(corpus(200, "infcorp200"));
-  let depth = 0, deepest = 0;
-  const ground = mind.groundStretch.bind(mind);
-  mind.groundStretch = async (q, run) => {
-    deepest = Math.max(deepest, ++depth);
-    try {
-      return await ground(q, run);
-    } finally {
-      depth--;
-    }
-  };
+  await mind.ingest(
+    names.map((
+      x,
+      i,
+    ) => [`Who looks after the ${x} garden?`, `Keeper ${i + 100} does.`]),
+  );
+  for (const k of [2, 6, 12]) {
+    const asked = names.slice(0, k);
+    const got = await mind.respondText(
+      asked.map((x) => `the ${x} garden, who looks after it?`).join(" "),
+    );
+    const told = asked.filter((_, i) => got.includes(`Keeper ${i + 100} `));
+    assert.ok(told.length >= k - 1, `${k} topics, answered ${told.length}`);
+    assert.ok(
+      mind.lastCost.counters.topicGroundings <= 2 * k + 1,
+      `${k} topics opened ${mind.lastCost.counters.topicGroundings} markets`,
+    );
+  }
   await mind.respond(unknownInput(1024));
   const topics = mind.lastCost.counters.topicGroundings;
   await mind.store.close();
-  assert.equal(topics, 1, "the input's further topic is grounded");
-  assert.equal(deepest, 1, "a topic's run grounds no topic of its own");
+  assert.equal(topics ?? 0, 0, "nothing known, nothing asked again");
 });
 
 // =========================================================================

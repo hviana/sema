@@ -28,6 +28,7 @@ import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { counterfactualTransfer } from "../dist/src/mind/mechanisms/cast.js";
 import { gistOf, resolve } from "../dist/src/mind/primitives.js";
+import { Held } from "../dist/src/mind/held.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) => new TextDecoder().decode(b);
@@ -115,6 +116,7 @@ test("CAST comparison: refuses to fire when its own accounted evidence leaves an
     }),
     rec: { sites: [] },
     guide: gistOf(m, query),
+    held: new Held(m, query),
     k: 24,
   };
 

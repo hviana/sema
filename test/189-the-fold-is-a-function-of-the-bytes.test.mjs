@@ -26,7 +26,9 @@ const norm = (v) => Math.sqrt(v.reduce((s, x) => s + x * x, 0));
 function grouped(b, ri) {
   if (b.length === 1) return alphabet.vecs[b[0]];
   const cuts = new Set([0, b.length]);
-  while (cuts.size < Math.min(b.length, 2 + ri(4)) + 1) cuts.add(ri(b.length + 1));
+  while (cuts.size < Math.min(b.length, 2 + ri(4)) + 1) {
+    cuts.add(ri(b.length + 1));
+  }
   const e = [...cuts].sort((x, y) => x - y);
   return bindRow(
     space,
@@ -57,7 +59,8 @@ test("189.2 the cosine estimates the exact kernel within two noise units", () =>
   for (let t = 0; t < N; t++) {
     const x = text.slice(ri(30), 80 + ri(60)), y = x.slice();
     for (let i = ri(30); i > 0; i--) y[ri(y.length)] = 97 + ri(26);
-    sum += (cosine(flat(x), flat(y)) - likeness(contentOf(x), contentOf(y))) ** 2;
+    sum += (cosine(flat(x), flat(y)) - likeness(contentOf(x), contentOf(y))) **
+      2;
   }
   const rms = Math.sqrt(sum / N);
   assert.ok(rms < 2 / Math.sqrt(D), `rms ${rms}`);
@@ -73,7 +76,10 @@ test("189.3 the magnitude is the content that is new", () => {
 
 test("189.4 a damaged question is its form; one that lacks what tells two apart is neither", async () => {
   const r = rng(21), ab = () => "AB"[Math.floor(r() * 2)];
-  const forms = Array.from({ length: 20 }, () => Array.from({ length: 80 }, ab));
+  const forms = Array.from(
+    { length: 20 },
+    () => Array.from({ length: 80 }, ab),
+  );
   const m = new Mind({ seed: 7 });
   await m.ingest(forms.map((f, i) => [f.join(""), `answer ${i}`]));
   const asked = [...forms[4]];

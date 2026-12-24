@@ -251,17 +251,16 @@ answers nothing more. They still count as forms that share a frame when the
 question-entity fallback asks whether its hypothesis shows.
 
 **The proposals are one inventory, and their siblings.** The climb's points and
-the response's resonance inventory — the forms `reference` reads as
-instances — are taken alternately under one budget
-(`instanceProposals`, `chainReach(W)`); the points alone miss co-instances the
-resonance ranks. One region votes for one context, so the climb's points hold
-one instance of a frame several share. Once a co-instance has shown the frame,
-the contexts its rarest non-hub window reaches on both surfaces
-(`siblingInstances`: the fold makes one window a chunk of one form and a run
-across another's) are read as further candidates. What a form says as an
-instance is independent of the material: its bytes, filler and relations are
-read once per question (`instanceBook`); each later material pays only the frame
-check.
+the response's resonance inventory — the forms `reference` reads as instances —
+are taken alternately under one budget (`instanceProposals`, `chainReach(W)`);
+the points alone miss co-instances the resonance ranks. One region votes for one
+context, so the climb's points hold one instance of a frame several share. Once
+a co-instance has shown the frame, the contexts its rarest non-hub window
+reaches on both surfaces (`siblingInstances`: the fold makes one window a chunk
+of one form and a run across another's) are read as further candidates. What a
+form says as an instance is independent of the material: its bytes, filler and
+relations are read once per question (`instanceBook`); each later material pays
+only the frame check.
 
 Where the points hold no two agreeing instances, the question's own entity shows
 the frame instead: the longest point the question holds whole, exactly or under
@@ -339,15 +338,15 @@ Else a question may name a step by use: in `In which town did Z pass away?`,
 contexts holding it that its windows reach (at most `W` windows, each by its
 `chainReach(W)` oldest). The candidates are exact: the node's continuations, and
 the establishing contexts holding it, whose rest is the relation. The unsaid run
-of stored windows, free of scaffolding, telling them apart best ranks them, its
-best ahead of the next by `significanceBar`: a ranking floor, not a test of
-chance, since uses are bundles of halos sharing the corpus's common company
-(unrelated runs clear it on 3–4% of single contexts, 11–15% of bundles of 4–16).
-The use is evidence only where the corpus licenses it (`substitutionGrade` 2).
-Unlicensed, it only ranks, on the whole question for its own thing
-(`heldEntity`) with two continuations or more. On the walk (a node reached, not
-written) and for a single continuation, only a licensed use names
-(`test/154.15`): the licence is asked of the pair the company chose.
+of stored windows, common or rare, telling them apart best ranks them, its best
+ahead of the next by `significanceBar`: a ranking floor, not a test of chance,
+since uses are bundles of halos sharing the corpus's common company (unrelated
+runs clear it on 3–4% of single contexts, 11–15% of bundles of 4–16). The use is
+evidence only where the corpus licenses it (`substitutionGrade` 2). Unlicensed,
+it only ranks, on the whole question for its own thing (`heldEntity`) with two
+continuations or more. On the walk (a node reached, not written) and for a
+single continuation, only a licensed use names (`test/154.15`): the licence is
+asked of the pair the company chose.
 
 A fragment that answers other questions is set aside before the cover takes it
 as a site (`answersOtherQuestions`); a site that is all of the question is the
@@ -360,8 +359,8 @@ whole (`learntWhole`): every continuation it holds is inherited. Suffix
 inheritance admits a reused piece once two deposits share it, so `ther` carries
 only the fact of the first `… mother` context deposited after that, and cover
 would voice `Otto the Great`'s mother for `Anne of Kiev's grandmother`. A form
-learnt whole keeps its one continuation (the definition and ALU suites
-fail without that exception), unless every window of it is scaffolding: the song
+learnt whole keeps its one continuation (the definition and ALU suites fail
+without that exception), unless every window of it is scaffolding: the song
 `What` names nothing in `What country is Jerry Bock a citizen of?`
 (`test/154.20`). On the 2Wiki fixtures the rule costs one answer, a title
 reached through the subword `sistance` (`Resistance` for `résistance`). On the
@@ -397,7 +396,8 @@ fragments with several.
   cover, CAST, recall, reference.
 - `bindPrecedent`: with no form near the question, the tops it mostly witnesses
   are precedents.
-- recall's anchor, CAST schemas: a co-instance is never voiced; a comparison names each side by a run no other context holds.
+- recall's anchor, CAST schemas: a co-instance is never voiced; a comparison
+  names each side by a run no other context holds.
 
 ## What the question owes
 

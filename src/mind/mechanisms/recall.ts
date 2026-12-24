@@ -132,11 +132,11 @@ function refused(
   }
   // A stretch cut from a question answers for all of it: `What is the currency
   // of`, whose question goes on to France, is not Japan's.
-  if (pre.within?.names(id, proposed) === false) {
+  if (pre.within?.names(id, proposed) === false || pre.within?.swaps(id)) {
     return refuse(
       "anchorNotHeld",
-      "the question this stretch is part of writes something else where the " +
-        "form writes what it is about",
+      "the question this stretch is part of writes something else in place of " +
+        "a piece of the form",
     );
   }
   // One part swapped, whatever fills it: it answers only when the corpus
@@ -394,7 +394,9 @@ export async function recallByResonance(
     }
     // A piece of the question handed back is never its answer.
     const said = g ?? read(ctx, id);
-    if (restates(said) || lawRestates(query, said, 0, { proper: true })) continue;
+    if (restates(said) || lawRestates(query, said, 0, { proper: true })) {
+      continue;
+    }
     if (g === null) {
       if (holds !== null) echo ??= id;
       continue;
@@ -403,7 +405,12 @@ export async function recallByResonance(
       as === null ? [...span] : as.back(span)
     );
     const moves = CONCEPT * (1 + (as === null ? 0 : as.parts));
-    if ((holds !== null && named === true) || !held.asksPast(id)) {
+    // A form the question says, names and swaps nothing of is one of its topics:
+    // what it asks past it is another's.
+    if (
+      !held.asksPast(id) ||
+      (holds !== null && named === true && !held.swaps(id))
+    ) {
       return ground(
         g,
         holds !== null

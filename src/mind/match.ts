@@ -862,7 +862,7 @@ export function instancesOf(
  *  about what was asked.  `Run gcc hello.c` against `How do I compile main.c?`
  *  shares nothing but `.c` — two bytes, below the window where overlap stops
  *  being chance — so it is not about what was asked at all.  No new constant:
- *  W is the same floor identityBar, attestedQ and the site test already draw. */
+ *  W is the same floor identityBar and the site test already draw. */
 export function voicesDisplacedFiller(
   ctx: MindContext,
   query: Uint8Array,

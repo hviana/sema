@@ -452,14 +452,10 @@ test("13. the fusion is counted when it FUSES, and claimed only then", async () 
   );
 });
 
-test("14. the climb publishes the peak that recall's gate reads", async () => {
+test("14. the climb publishes the strongest single contribution behind an anchor", async () => {
   // `Attention.peak` (types.ts) is the LARGEST single-region contribution behind
-  // an anchor, and mechanisms/recall.ts gates on it (`forest[0].peak > LN2`).
-  // The climb computed it, carried it into `ranked`, and the rationale showed
-  // everything EXCEPT it — the one decision-making quantity that was invisible.
-  //
-  // FAIL BEFORE: `anchor.peak` did not exist.  The assertions below are a real
-  // relation, not a magic number: one contribution cannot exceed the sum of
+  // an anchor, published beside the pooled vote the floor reads.  The assertions
+  // below are a real relation, not a magic number: one contribution cannot exceed the sum of
   // contributions, so `peak <= pooledVote`, and at least one anchor must have
   // peak > 0 or the fixture never reached the quantity at all.
   const CORPUS = [
@@ -628,7 +624,9 @@ test("16. the climb's own search is timed", async () => {
   );
   const search = phases["climb.derivation"];
   assert.ok(search, "the climb's own search must be a timed phase");
-  assert.equal(search.calls, 1);
+  // Every climb is searched, and at most three times: its votes, the votes left
+  // when a shared opening is dropped, and the joint bindings read as one.
+  assert.ok(search.calls >= sibling.calls && search.calls <= 3 * sibling.calls);
   assert.ok(
     typeof search.ms === "number" && search.ms >= 0,
     `and it must carry a real duration (got ${search.ms})`,

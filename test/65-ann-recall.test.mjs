@@ -138,41 +138,45 @@ function exactTopK(vecs, norms, qi, k) {
 
 // ── QUANTIZATION: what 1-bit coding costs, with routing removed ─────────────
 
-test("quantization recall holds its measured floor (routing removed)", () => {
+test("quantization loses only what its own noise cannot tell apart (routing removed)", () => {
+  // Raw recall@k reads how close the corpus's gists stand to one another as much
+  // as it reads the code: here the k-th neighbour leads the next by 0.003, a
+  // tenth of sigma = 1/sqrt(D), so which of them comes back is a coin toss.  What the
+  // code owes is the estimate itself, and every neighbour the noise can tell.
   const { vecs, D } = gists(2000);
-  const norms = vecs.map((v) => {
-    let s = 0;
-    for (let i = 0; i < v.length; i++) s += v[i] * v[i];
-    return Math.sqrt(s);
-  });
-  const qs = queryIds(vecs.length, 100);
-  const truth = qs.map((qi) => exactTopK(vecs, norms, qi, K));
-
+  const sigma = 1 / Math.sqrt(D);
+  const norms = vecs.map((v) => Math.sqrt(v.reduce((a, x) => a + x * x, 0)));
+  const cosineOf = (q, j) => {
+    let dot = 0;
+    for (let i = 0; i < D; i++) dot += vecs[q][i] * vecs[j][i];
+    return dot / (norms[q] * norms[j]);
+  };
   const idx = indexOf(vecs, D);
-  // nprobe = K clusters: every cluster is scanned, so the ONLY thing between
-  // the query and exact cosine is the 1-bit code.
+  // nprobe covers every cluster: only the 1-bit code stands between the query
+  // and the exact cosine.
   const full = 4 * idx.clusterCount;
-  let hit = 0, want = 0;
-  for (let t = 0; t < qs.length; t++) {
-    for (const h of idx.searchKnn(vecs[qs[t]], K, full)) {
-      if (truth[t].has(h.id)) hit++;
+  let apart = 0, found = 0, sq = 0, read = 0;
+  for (const qi of queryIds(vecs.length, 100)) {
+    const exact = vecs.map((_, j) => cosineOf(qi, j));
+    const order = [...exact.keys()].sort((x, y) => exact[y] - exact[x]);
+    const got = new Set(idx.searchKnn(vecs[qi], K, full).map((h) => h.id));
+    for (const j of order.slice(0, K)) {
+      if (exact[j] - exact[order[K]] <= 3 * sigma) continue;
+      apart++;
+      if (got.has(j)) found++;
     }
-    want += truth[t].size;
+    for (const h of idx.searchKnn(vecs[qi], 200, full)) {
+      sq += (1 - h.distance - exact[h.id]) ** 2;
+      read++;
+    }
   }
   idx.close();
-  const recall = hit / want;
-
-  // Measured 79.3% here (2,000 gists, 100 queries, k=10). The floor sits a
-  // clear margin below so that ordinary quantisation jitter cannot trip it,
-  // while a real loss — dropping a rotation round that mattered, widening the
-  // code, changing the estimator's arithmetic — moves recall by far more.
+  assert.ok(apart > 100, `premise: neighbours the noise can tell: ${apart}`);
+  assert.equal(found, apart, "a neighbour 3 sigma clear of the cut was lost");
+  const rms = Math.sqrt(sq / read);
   assert.ok(
-    recall >= 0.74,
-    `quantization recall@${K} fell to ${(recall * 100).toFixed(1)}% ` +
-      `(floor 74.0%, measured baseline 79.3%). The 1-bit code lost ` +
-      `neighbours it used to keep — this is the accuracy half of a ` +
-      `speed/accuracy trade, so a change that speeds up the encoder or the ` +
-      `estimator must NOT land here.`,
+    rms < sigma,
+    `the 1-bit estimate errs by ${rms.toFixed(4)}, over sigma ${sigma}`,
   );
 });
 

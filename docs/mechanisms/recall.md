@@ -29,11 +29,11 @@ and is about nothing it writes otherwise (`Held.fullest`), the climb's first
 point and the nearest gist. Each is an **experience**, a form and what followed
 it.
 
-**Held.** `H(a, b)` is the product of the two contents, transported to where they
-agree best (`kernel.ts`, `placed`), over the smaller magnitude, scale by scale.
-Of what tells `z`, the stretch of `x` the question `q` stands on, from each rival
-`y` that leads elsewhere, `q` holds what tolerated damage leaves (`reachByScale`,
-`thresholds.md`):
+**Held.** `H(a, b)` is the product of the two contents, transported to where
+they agree best (`kernel.ts`, `placed`), over the smaller magnitude, scale by
+scale. Of what tells `z`, the stretch of `x` the question `q` stands on, from
+each rival `y` that leads elsewhere, `q` holds what tolerated damage leaves
+(`reachByScale`, `thresholds.md`):
 
 ```
 H(q,x) − H(q,y)  ≥  Σₘ reachₘ · (z² − H(z,y))ₘ        no rival: y = 0
@@ -46,33 +46,36 @@ the parts stand.
 
 **Named.** An experience is about the longest run its form and what followed it
 share (`Held.names`). A question that writes something else there, or another
-thing where the form writes one the store tells of elsewhere (`the currency of
-Peru` for `the currency of Japan`), is refused. One that writes it, and that no
-rival it names explains better, is answered though it holds little of the form's
-wording. An experience held but not named, or named but not held, is only a
-**premise** (`mechanism-market.md`) where the question **asks past** it: says,
-beside what the experience accounts for, something the store knows and the
-experience does not write (`Held.asksPast`).
+thing where the form writes one the store tells of elsewhere
+(`the currency of
+Peru` for `the currency of Japan`), is refused. One that
+writes it, and that no rival it names explains better, is answered though it
+holds little of the form's wording. Either way it is only a **premise**
+(`mechanism-market.md`) where the question **asks past** it: says, beside what
+the experience accounts for, something the store knows and the experience does
+not write (`Held.asksPast`).
 
 **A stretch of a question** (`closure.md`) is a topic of its own when it says
 most of a form or what the form is about: `Thank you very much!` closes many.
 
 **Said another way.** Where the corpus shows the question's part and the form's
-to stand for one another (`exact-vs-approximate.md`), the question is read as the
-form would say it (`licensedReading`), one `CONCEPT` a part:
+to stand for one another (`exact-vs-approximate.md`), the question is read as
+the form would say it (`licensedReading`), one `CONCEPT` a part:
 `Name the biggest planet.` reaches `largest planet` once the corpus has answered
 one question asked with either.
 
-**Refused**, whoever proposed it, because it would voice the form's own occupant,
-or another question's answer, as the asker's:
+**Refused**, whoever proposed it, because it would voice the form's own
+occupant, or another question's answer, as the asker's:
 
 - a continuation that voices the anchor's displaced filler
   (`voicesDisplacedFiller`);
 - a continuation that is a subspan of the question;
 - an anchor that is a co-instance of the question (`evidence.md`);
-- an anchor with something the store knows in place of one of its pieces,
-  unlicensed (`unlicensedSwap`, `exact-vs-approximate.md`): `… largest planet …`
-  is no answer to `… largest ocean …`, while `sea-level` is `sea level`;
+- an anchor with something the store knows in place of one of its pieces, or
+  between two of them, unlicensed (`unlicensedSwap`, `exact-vs-approximate.md`):
+  `… largest planet …` is no answer to `… largest
+  ocean …`, while `sea-level`
+  is `sea level`;
 - an anchor that is the question with one span left out, where another proposed
   form opens and closes alike around something else (`omissionToldApart`,
   `test/188.8`): `Whispering director` names neither `Whispering City director`

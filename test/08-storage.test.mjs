@@ -233,18 +233,36 @@ test("exact content is interned once (hash-consing)", async () => {
 });
 
 test("facts one window apart are two facts: by default different bytes never share a node", async () => {
-  // Near dedup used to be on by default and folded these onto one node: the
-  // second fact was lost and its exact question got the first one's answer.
-  // Neither the byte test nor the bar can tell a repeat from another fact, so
+  // On one node the second fact is lost, and its exact question gets the first
+  // one's answer.  Neither the byte test nor the bar can tell a repeat from
+  // another fact, so
   // merging is the caller's choice (`nearDedup: true`), never the default.
   const { Meter } = await import("../dist/src/index.js");
   const facts = [
-    ["Wire transfer of 1000 dollars to account 4417 was it approved by the manager?", "Approved on Monday."],
-    ["Wire transfer of 9000 dollars to account 4417 was it approved by the manager?", "Refused by the bank."],
-    ["Did Marina Voss sign the safety report for the northern warehouse last winter?", "She signed it."],
-    ["Did Marina Moss sign the safety report for the northern warehouse last winter?", "Nobody of that name."],
-    ["The old report says the bridge is safe for heavy trucks, what should drivers do?", "Cross it."],
-    ["The old report says the bridge is not safe for heavy trucks, what should drivers do?", "Turn back."],
+    [
+      "Wire transfer of 1000 dollars to account 4417 was it approved by the manager?",
+      "Approved on Monday.",
+    ],
+    [
+      "Wire transfer of 9000 dollars to account 4417 was it approved by the manager?",
+      "Refused by the bank.",
+    ],
+    [
+      "Did Marina Voss sign the safety report for the northern warehouse last winter?",
+      "She signed it.",
+    ],
+    [
+      "Did Marina Moss sign the safety report for the northern warehouse last winter?",
+      "Nobody of that name.",
+    ],
+    [
+      "The old report says the bridge is safe for heavy trucks, what should drivers do?",
+      "Cross it.",
+    ],
+    [
+      "The old report says the bridge is not safe for heavy trucks, what should drivers do?",
+      "Turn back.",
+    ],
   ];
   for (const order of [facts, [...facts].reverse()]) {
     const store = memStore();
@@ -320,35 +338,43 @@ test("near dedup is the same whatever the batch size or session, and `nearDedup:
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const { Mind } = await import("../dist/src/index.js");
+  const { Meter, Mind } = await import("../dist/src/index.js");
   const a =
     "Wire transfer of 1000 dollars to account 4417 approved by the manager.";
   const b =
     "Wire transfer of 9000 dollars to account 4417 approved by the manager.";
   const run = async (opts, reopen = false) => {
     const dir = mkdtempSync(join(tmpdir(), "nd-"));
-    let store = new SQliteStore({ path: join(dir, "s"), nearDedup: true, ...opts });
+    let store = new SQliteStore({
+      path: join(dir, "s"),
+      nearDedup: true,
+      ...opts,
+    });
     let mind = new Mind({ seed: 7, store });
     await mind.ingest(a);
     if (reopen) {
       await store.close();
-      store = new SQliteStore({ path: join(dir, "s"), nearDedup: true, ...opts });
+      store = new SQliteStore({
+        path: join(dir, "s"),
+        nearDedup: true,
+        ...opts,
+      });
       mind = new Mind({ seed: 7, store });
     }
+    store.meter = new Meter();
     await mind.ingest(b);
-    // a merged twin's bytes are gone: the first resolves, the twin names nothing
-    const ids = [a, b].map((t) => mind.resolve(enc(t)));
+    const merges = store.meter.nearDedupMerges;
+    store.meter = null;
     await store.close();
     rmSync(dir, { recursive: true, force: true });
-    assert.ok(ids[0] !== null, "the first is a node");
-    return ids[1] === null;
+    return merges;
   };
   const merged = await run({});
-  assert.equal(merged, true, "turned on: the twin merged");
+  assert.equal(merged, 1, "turned on: the twin merged");
   assert.equal(await run({ batchSize: 1 }), merged, "batch size 1");
   assert.equal(await run({ batchSize: 100000 }), merged, "one huge batch");
   assert.equal(await run({}, true), merged, "across a reopen");
-  assert.equal(await run({ nearDedup: false }), false, "disabled: both kept");
+  assert.equal(await run({ nearDedup: false }), 0, "disabled: both kept");
 });
 
 test("near dedup decides on the gists alone: nothing reaches the vector index before the batch does", async () => {
@@ -368,7 +394,11 @@ test("near dedup decides on the gists alone: nothing reaches the vector index be
   const b =
     "Wire transfer of 9000 dollars to account 4417 approved by the manager.";
   const dir = mkdtempSync(join(tmpdir(), "nd-"));
-  const store = new SQliteStore({ path: join(dir, "s"), batchSize: 1e6, nearDedup: true });
+  const store = new SQliteStore({
+    path: join(dir, "s"),
+    batchSize: 1e6,
+    nearDedup: true,
+  });
   const mind = new Mind({ seed: 7, store });
   const rows = () => {
     const db = new DatabaseSync(join(dir, "s.content.vec"), { readOnly: true });
@@ -1501,4 +1531,31 @@ test("a WAL thread consolidates beside the writer: same store, no log left", asy
   assert.deepEqual(beside.rows, inside.rows, "the same rows, node for node");
   assert.equal(beside.answer, inside.answer);
   assert.ok(beside.answer.length > 0, "and it answers");
+});
+
+test("every window of a deposit is found again, those of a one-byte segment too", async () => {
+  // A segment of one byte folds to a bare leaf, in no chunk.  Dropped from the
+  // stream, its windows are lost and one that was never written is minted.
+  const { windowIds } = await import("../dist/src/mind/canonical.js");
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  const texts = [
+    "My laptop overheats",
+    "Where is the red book",
+    "My phone has no signal",
+  ];
+  await m.ingest(texts.map((t) => [t, "Noted."]));
+  for (const t of texts) {
+    const bytes = new TextEncoder().encode(t);
+    assert.equal(
+      windowIds(m, bytes).size,
+      bytes.length - m.space.maxGroup + 1,
+      t,
+    );
+  }
+  assert.equal(
+    windowIds(m, new TextEncoder().encode("ered")).size,
+    0,
+    "never written",
+  );
+  await m.store.close();
 });

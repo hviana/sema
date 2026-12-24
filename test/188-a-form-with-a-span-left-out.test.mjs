@@ -36,6 +36,7 @@
 //   188.8 …whoever proposes one of them: neither the consensus's anchor nor
 //         an identity claim over common bytes voices one of two forms the
 //         question's bytes are short for;
+//   188.9 …and what the question goes on to write is not left out;
 //   188.7 one window missing at the form's end — its last mark — is held
 //         too, and the form written on (the exchange's next context) is no
 //         other reading of that position.
@@ -260,5 +261,30 @@ test("188.8 two forms the bytes are short for are named by no reading", async ()
     await mind.respondText("Whispering City director"),
     "The director of Whispering City is Fedor Ozep.",
   );
+  await mind.store.close();
+});
+
+test("188.9 what the question goes on to write is not left out", async () => {
+  // `my print` is the opening and the close of the stored form, and the
+  // question writes everything between them right after.
+  const mind = new Mind({ seed: 7 });
+  await mind.ingest([
+    ["The user asked: my printer does not print", "Check that it has paper."],
+    ["The user asked: my laptop does not charge", "Inspect the charging port."],
+    [
+      "The user asked: my phone does not charge",
+      "Clean the port and restart it.",
+    ],
+  ]);
+  const notes = [];
+  const got = await mind.respondText(
+    "The user asked: my printer does not charge",
+    (steps) => {
+      for (const s of [steps].flat()) {
+        if (s.mechanism.at(-1) === "heldLeftOut") notes.push(s);
+      }
+    },
+  );
+  assert.deepEqual([got, notes.length], ["", 0]);
   await mind.store.close();
 });

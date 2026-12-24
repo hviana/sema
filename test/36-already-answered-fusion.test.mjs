@@ -25,8 +25,7 @@
 //
 // (Category B — coincidental echo of a short, generic CURRENT-turn phrase
 // against unrelated corpus content, unrelated to staleness — is a SEPARATE
-// defect, not addressed here; see the investigation notes for why breadth
-// and regionSupport both fail to discriminate it from genuine fusion.)
+// matter: test/37.2.)
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

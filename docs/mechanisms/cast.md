@@ -59,13 +59,13 @@ Further competence checks:
   the frame tier (`test/47`). The question names each with a run it holds apart
   from the other's (its runs, its form, the fact it voices), not scaffolding,
   held by no other context (`heldElsewhere`), or a stranger's fact is glued to
-  the answer. A frame-tier analog leaves no stored window of the
-  question unexplained, the largest gap is smaller than the dominant's
-  context, and the climb committed one root: several roots are several things
-  asked (`test/32` C1). Past the similarity gates, the analog is the candidate
-  holding the most question bytes (`namedBytes`), none on a tie (`test/29` C5).
-  A seat echoing the question gives way to its continuation, as a conjunction
-  holds its parts (`test/47`).
+  the answer. A frame-tier analog leaves no stored window of the question
+  unexplained, the largest gap is smaller than the dominant's context, and the
+  climb committed one root: several roots are several things asked (`test/32`
+  C1). Past the similarity gates, the analog is the candidate holding the most
+  question bytes (`namedBytes`), none on a tie (`test/29` C5). A seat echoing
+  the question gives way to its continuation, as a conjunction holds its parts
+  (`test/47`).
 
 ## Cost
 

@@ -308,7 +308,7 @@ test("7. resonance outcomes: ineligible reasons are named and a margin-rejected 
   await mIneligible.ingest(NO_BRIDGE_CORPUS);
   const { steps: ineligibleSteps } = await trace(
     mIneligible,
-    "red and a very long interior gap before square",
+    "red and then later on a square",
   );
   await mIneligible.store.close();
 
@@ -346,7 +346,7 @@ test("7. resonance outcomes: ineligible reasons are named and a margin-rejected 
   await mMargin.ingest(NO_BRIDGE_CORPUS);
   const { steps: marginSteps } = await trace(
     mMargin,
-    "red and a very long interior gap before square",
+    "red and then later on a square",
   );
   await mMargin.store.close();
   const marginStep = climbStep(marginSteps);

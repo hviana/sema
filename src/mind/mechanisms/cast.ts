@@ -1244,8 +1244,19 @@ export async function counterfactualTransfer(
   // was Shakira (Shakira Song) born?` with `John Lennon` and voiced Shakira's
   // birthplace; an analog `Where was Robert, 1st Earl of Gloucester … born?`
   // was voiced whole beside the first hop of `Where was the father of …?`.
-  const coInstanceAnalog = isCoInstance(dominant.anchor) ||
-    (bestAnalog !== null && isCoInstance(bestAnalog.anchor));
+  // Nor a question about something the asker writes otherwise (held.ts): `How
+  // much sugar goes in rice?` cites no question of jam's sugar.  A form that
+  // holds what it leads to (`Ice is cold`) asks nothing.
+  const compared = points.map((p) => p.anchor);
+  const isOfAnother = (anchor: number): boolean => {
+    if (isCoInstance(anchor)) return true;
+    const next = guidedFirst(ctx, anchor);
+    return next !== undefined &&
+      indexOf(read(ctx, anchor), read(ctx, next), 0) < 0 &&
+      pre.held.names(anchor, compared) === false;
+  };
+  const coInstanceAnalog = isOfAnother(dominant.anchor) ||
+    (bestAnalog !== null && isOfAnother(bestAnalog.anchor));
   // …and neither is the question ITSELF: a structure whose bytes are the
   // question's under the response's equivalence (`Who painted The Gleaners?`
   // for `Who painted the gleaners?`) is the question restated, not something

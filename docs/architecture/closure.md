@@ -19,6 +19,7 @@ extend into facts nobody asked for.
 | `cost`      | its position on the ladder                                                          |
 | `fixed`     | a declared fixpoint: the query _is_ the context, so no transition is offered        |
 | `used`      | the anchors the product speaks for; an empty set declares that it voices nothing    |
+| `through`   | the products it stood on before this one, in order                                  |
 
 No identity field, frontier, producer or count: what the derivation _reached_
 and _spent_ is the layer's, which holds the structure and hands the law its

@@ -417,30 +417,50 @@ test("3.1 — the consensus climb (climbAttention) leverages inverse, direct, AN
   );
 });
 
-// GAP 3.1 — the root COUNT is the data's own answer, not a tuned threshold. How
-// many points of attention a query has must come from the NATURAL BREAK in the
-// vote distribution: a single-topic query yields exactly ONE root, a K-topic
-// query exactly K — with no magic constant deciding the cut.  naturalBreak is
-// scale-free (a ratio, not an absolute bar), so it holds across corpora without
-// tuning.  The mechanism is generic for any K; this test covers K = 1 and K = 2.
-test("3.1 — the number of roots is read from the vote distribution, not a constant", async () => {
+// GAP 3.1 — the TOPIC count is the data's own answer, not a tuned threshold: a
+// question of K topics gets exactly K answers, in its order.  What an answer
+// leaves unexplained of the question is asked again (closure.md), so the count
+// is no reading of the votes: they rank the topics first, and may go on to
+// scraps no topic explains.
+test("3.1 — the number of topics is read from the question, not a constant", async () => {
   const m = await twoTopicMind();
   const climb = async (q) =>
     (await m.climbAttention(new TextEncoder().encode(q), 16)).length;
   await assertComparableEvidence(m, TWO_TOPIC_QUERY);
 
-  // One distinctive topic → ONE root (natural break is right after the top vote).
   assert.equal(
     await climb(ONE_TOPIC_QUERY),
     1,
     "a single-topic query must yield exactly one root (no fragmentation)",
   );
-  // Two distinctive topics on disjoint spans → TWO roots.
-  assert.equal(
-    await climb(TWO_TOPIC_QUERY),
-    2,
-    "a K-topic query must yield exactly K roots (K = 2 here)",
-  );
+  assert.ok(await climb(TWO_TOPIC_QUERY) >= 2);
+
+  const topics = [
+    [
+      "gender equality in the workplace",
+      "Gender equality means equal chances to be hired and promoted.",
+    ],
+    [
+      "the 1992 Dream Team basketball squad",
+      "The Dream Team won gold in Barcelona in 1992.",
+    ],
+    [
+      "how photosynthesis converts sunlight into energy",
+      "Photosynthesis binds carbon dioxide and water into sugar.",
+    ],
+    [
+      "the fall of the Western Roman Empire",
+      "The Western Roman Empire fell from overreach and migration.",
+    ],
+  ];
+  for (let k = 1; k <= topics.length; k++) {
+    const asked = topics.slice(0, k);
+    const got = await ask(
+      m,
+      `${SYS}Tell me about ${asked.map(([t]) => t).join(" and about ")}.`,
+    );
+    assert.equal(got, asked.map(([, a]) => a).join(""), `K = ${k}`);
+  }
   await m.store.close();
 });
 

@@ -4,7 +4,7 @@
 //   node.  A fact is an EDGE between node ids; recall traverses edges.
 
 import { addInto, normalize, Vec, zeros } from "../vec.js";
-import { bindSeat, companySignature, isChunk, Sema } from "../sema.js";
+import { bindSeat, companySignature, Sema } from "../sema.js";
 import type { Input, MindContext } from "./types.js";
 import {
   foldTree,
@@ -59,10 +59,10 @@ export async function internTreeIds(
   return id;
 }
 
-/** A deposit's byte stream as the containment index reads it: the leaf id of
- *  every byte that lies in a chunk, its leaf vector (null when the stream is
- *  read back from the store), and the chunk that holds it.  A leaf outside
- *  every chunk is not part of it. */
+/** A deposit's byte stream as the containment index reads it: every byte's leaf
+ *  id, its leaf vector (null when the stream is read back from the store), and
+ *  the node that holds it — its chunk, or the branch above a segment of one
+ *  byte, which folds to a bare leaf. */
 interface ChunkStream {
   leafIds: number[];
   vecs: Vec[] | null;
@@ -78,22 +78,19 @@ function perceivedStream(
 ): ChunkStream | null {
   const st: ChunkStream = { leafIds: [], vecs: [], chunkOf: [] };
   const collect = (n: Sema): boolean => {
-    if (isChunk(n)) {
-      // A chunk inside a memo-skipped shared subtree is absent from `ids`;
-      // the intern memo still knows it (same object).  A miss on both (the
-      // WeakMap entry was collected) only forfeits the seenBefore skip.
-      const chunkId = ids.get(n) ?? ctx._internIds.get(n);
-      for (const k of n.kids) {
-        const lid = k.leaf ? ctx.store.findLeaf(k.leaf) : null;
-        if (lid === null) return false;
-        st.leafIds.push(lid);
-        st.vecs!.push(k.v);
-        st.chunkOf.push(chunkId);
+    for (const k of n.kids ?? []) {
+      if (k.kids) {
+        if (!collect(k)) return false;
+        continue;
       }
-      return true;
-    }
-    if (n.kids) {
-      for (const k of n.kids) if (!collect(k)) return false;
+      const lid = k.leaf ? ctx.store.findLeaf(k.leaf) : null;
+      if (lid === null) return false;
+      st.leafIds.push(lid);
+      st.vecs!.push(k.v);
+      // A node inside a memo-skipped shared subtree is absent from `ids`; the
+      // intern memo still knows it (same object).  A miss on both (the WeakMap
+      // entry was collected) only forfeits the seenBefore skip.
+      st.chunkOf.push(ids.get(n) ?? ctx._internIds.get(n));
     }
     return true;
   };

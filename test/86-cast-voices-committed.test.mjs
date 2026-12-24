@@ -60,9 +60,7 @@ const TWO_HOP = "What is the capital of the country of Eiffel Tower?";
 // still fires, and the displaced structure it would voice without the gate is
 // still `France capital`, uncommitted.
 const filler = (i) => [
-  i === 0
-    ? "What is the weather for today"
-    : `Status of request ${i}?`,
+  i === 0 ? "What is the weather for today" : `Status of request ${i}?`,
   `I have token number ${i} waiting.`,
 ];
 
@@ -188,5 +186,27 @@ test("a question that writes two structures out displaces neither", async () => 
     await m.respondText("What is the capital of France? What is 2+2?"),
     "The capital of France is Paris. 4",
   );
+  await m.store.close();
+});
+
+test("a question of another thing is no analog", async () => {
+  // Bread, rice and scones are each asked several ways, never sugar of rice.
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  await m.ingest([
+    ["How long does bread take to bake?", "Bread takes 40 minutes."],
+    ["How long does rice take to cook?", "Rice takes 15 minutes."],
+    ["How much salt goes in bread?", "Bread needs 10 grams per loaf."],
+    ["How much water goes in rice?", "Rice needs two cups per cup."],
+    ["How much sugar goes in scones?", "Scones need equal weights."],
+    ["How long do scones take to rise?", "Scones rise overnight."],
+  ]);
+  for (
+    const q of [
+      "How much water goes in scones?",
+      "How much sugar goes in rice?",
+    ]
+  ) {
+    assert.equal(await m.respondText(q), "", q);
+  }
   await m.store.close();
 });

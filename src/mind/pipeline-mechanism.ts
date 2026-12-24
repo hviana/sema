@@ -174,8 +174,9 @@ export class Precomputed {
 
   private _resonance?: Promise<ReadonlyArray<Hit>>;
   /** The response's ONE top-k content-index read: the k learnt forms nearest
-   *  the whole-query gist, ranked by the exact kernel ({@link decided}).  Recall's every gist tier is built on it,
-   *  and {@link frames} assembles the frame inventory from it.
+   *  the whole-query gist, ranked by the exact kernel ({@link decided}).
+   *  Recall's every gist tier is built on it, and {@link frames} assembles the
+   *  frame inventory from it.
    *
    *  An ANN query is the single most expensive read in the engine, and two
    *  mechanisms asking the same question of the same gist is the one
@@ -193,8 +194,9 @@ export class Precomputed {
   // `resonate(guide, √N, exhaustive=true)` whenever the top hit cleared
   // conceptThreshold, so consumers could look "past the top-k". Every consumer
   // only ever needed ≤ 2·recallQueryK proposals (recall's refusal path) or a
-  // content-addressed answer (prefix completion's formsOpenedBy), and every proposal is byte-verified downstream
-  // (exact-vs-approximate.md), so the exhaustive scan bought recall at O(index)
+  // content-addressed answer (prefix completion's formsOpenedBy), and every
+  // proposal is byte-verified downstream (exact-vs-approximate.md), so the
+  // exhaustive scan bought recall at O(index)
   // cost for an O(k) need — measured: 244K annVectorReads per refusing query,
   // ~1.5 s, every answer byte-identical to a top-k read. The two consumers now
   // read `resonance()` (the one top-k read) and the write side's window index

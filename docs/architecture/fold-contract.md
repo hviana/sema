@@ -62,13 +62,13 @@ g = Σᵢ R(i) · Σₘ Pₘ · Cₘ(the m−1 bytes before i) · v(bᵢ) / Nₘ
   spans alike, and `‖g‖²` is the amount of new content, not the length.
 - **Composed, never read again.** A node keeps its core, its length and a border
   of about 190 bytes; a parent turns its children to their places and touches
-  only the units near a joint. Any tree over the same bytes gives the same vector
-  (`test/189`).
+  only the units near a joint. Any tree over the same bytes gives the same
+  vector (`test/189`).
 - `src/kernel.ts` is the same inner product computed on the bytes.
 
 What it cannot do: tell a swapped word from damage (only the store's evidence
-can), or beat `1/√D` of noise. How it was found, and what it was measured
-against, is in `research/fold-factorization/SCALE.md`.
+can), or beat `1/√D` of noise. The derivation and its measurements are in
+`research/fold-factorization/SCALE.md`.
 
 ## One shape, two algebras
 
@@ -80,8 +80,8 @@ against, is in `research/fold-factorization/SCALE.md`.
   asking the store bottom-up as it folds.
 
 Inside an over-long row, grouping also reads each item's `itemKey`: eight
-coordinates of its atoms bound to their seats (`shapeCoord`), whatever vector the
-node carries. The identity fold computes only those coordinates, lazily,
+coordinates of its atoms bound to their seats (`shapeCoord`), whatever vector
+the node carries. The identity fold computes only those coordinates, lazily,
 with the same float32 additions in the same order. `exactNode` is the identity
 fold, so resolving a span builds no `D`-dimensional gist. On the 31.7M-node
 store, one join query takes 40 s and retains 81 MB, against 185 s and 4.4 GB

@@ -356,7 +356,8 @@ export interface DerivationState {
    *  ("this answer voices nothing"); omitted means the layer must re-recognise
    *  the product to decide for itself. */
   readonly used?: ReadonlySet<number>;
-  /** THROUGH — the products this derivation stood on before this one, in order. */
+  /** THROUGH — the products this derivation stood on before this one, in order.
+   */
   readonly through?: ReadonlyArray<Uint8Array>;
 }
 

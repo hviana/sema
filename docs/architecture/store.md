@@ -37,11 +37,11 @@ with distinct content, and every span the fold produced is addressable.
    by bytes, then the bar:** identical except one span of at most `W` bytes
    (`differsByOneWindow`), and the exact gists clear the length-aware
    `identityBar` (`X date of birth` is not `X date of death`). This is the only
-   place two different contents share an id, and why it is opt-in: neither
-   test tells a repeat from another fact. On, it merged facts one digit, one
-   letter or one ` not ` apart, and answered 10 of 252 exact questions with a
-   twin's answer (0 of 252 off). Off, every distinct byte sequence is its own
-   node, near repeats included.
+   place two different contents share an id, and why it is opt-in: neither test
+   tells a repeat from another fact. On, it merged facts one digit, one letter
+   or one `not` apart, and answered 10 of 252 exact questions with a twin's
+   answer (0 of 252 off). Off, every distinct byte sequence is its own node,
+   near repeats included.
 4. **Mint** a new id.
 
 Refuted: near targets from the unflushed write buffer (the flush schedule
@@ -155,11 +155,10 @@ Maintenance is incremental:
 - `test/02` — the exact round trip.
 - `test/08` — storage: the node layout, halo persistence and 2-bit round trip,
   the `haloMass`/`hasHalo` contract, survival across a reopen, what a deposit
-  learnt whole, that facts one window apart stay two by default, near dedup
-  when turned on (onto a whole form, kept apart by the bar, alike at every
-  batch size), and the layers: the derived
-  one rebuilt from the base answers byte for byte, and catches up when behind or
-  lost.
+  learnt whole, that facts one window apart stay two by default, near dedup when
+  turned on (onto a whole form, kept apart by the bar, alike at every batch
+  size), and the layers: the derived one rebuilt from the base answers byte for
+  byte, and catches up when behind or lost.
 - `test/36-bloom` — the filters' exactness and persistence; their positions read
   the whole hash.
 - `test/153.4` — the span prober answers exactly what `findFlatBranch` answers.

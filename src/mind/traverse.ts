@@ -947,7 +947,7 @@ export function offsetCanon(ctx: MindContext, bytes: Uint8Array): Uint8Array {
   const read = (s: number, e: number): void => {
     const c = canon(bytes.subarray(s, e));
     if (c.length === e - s) out.set(c, s);
-    else if (e - s > ctx.space.maxGroup) {
+    else if (e - s > 1) {
       const mid = (s + e) >> 1;
       read(s, mid);
       read(mid, e);
@@ -1915,7 +1915,8 @@ function knownElsewhere(
 }
 
 /** The parts, between two runs the question and `raw` share in order, where the
- *  question says something else the store knows. */
+ *  question says something the store knows, in place of what the form says or
+ *  added to it. */
 function* partsBetween(
   ctx: MindContext,
   raw: Uint8Array,
@@ -2044,15 +2045,30 @@ function partedFrom(
 /** Whether `[s, e)` lies in what tells `form` from a sibling: a proposed
  *  form of the same frame (the bytes both open and close with hold most of it)
  *  that leads elsewhere, and parts from it over a region holding `[s, e)`. */
-function toldApart(ctx: MindContext, form: Uint8Array, s: number, e: number, self: number | null, proposals: readonly number[]): boolean {
-  const cap = instanceCap(form.length), mine = self === null ? new Set<number>() : new Set(ctx.store.nextFirst(self, hubBound(ctx)));
+function toldApart(
+  ctx: MindContext,
+  form: Uint8Array,
+  s: number,
+  e: number,
+  self: number | null,
+  proposals: readonly number[],
+): boolean {
+  const cap = instanceCap(form.length),
+    mine = self === null
+      ? new Set<number>()
+      : new Set(ctx.store.nextFirst(self, hubBound(ctx)));
   for (const p of proposals) {
     if (p === self || !ctx.store.hasNext(p)) continue;
     const raw = read(ctx, p, cap + 1);
     if (raw.length > cap) continue;
     const [pa, pb] = sharedEnds(offsetCanon(ctx, raw), form);
-    if (!dominates(pa + pb, Math.max(form.length, raw.length)) || pa >= e || form.length - pb <= s) continue;
-    if (!ctx.store.nextFirst(p, hubBound(ctx)).some((n) => mine.has(n))) return true;
+    if (
+      !dominates(pa + pb, Math.max(form.length, raw.length)) || pa >= e ||
+      form.length - pb <= s
+    ) continue;
+    if (!ctx.store.nextFirst(p, hubBound(ctx)).some((n) => mine.has(n))) {
+      return true;
+    }
   }
   return false;
 }
@@ -2060,10 +2076,17 @@ function toldApart(ctx: MindContext, form: Uint8Array, s: number, e: number, sel
 /** The identity law for SEVERAL slips: exact runs of at least W bytes, in the
  *  same order on both sides, pin the two forms together; every part between two
  *  runs must be identical (`identicalAt`), and the runs must hold most of both. */
-function slipsOf(ctx: MindContext, raw: Uint8Array, read: readonly number[]): boolean {
+function slipsOf(
+  ctx: MindContext,
+  raw: Uint8Array,
+  read: readonly number[],
+): boolean {
   const q = ctx._edgeAsked;
   if (q === null) return false;
-  const own = offsetCanon(ctx, raw), ask = q.bytes, n = ask.length, m = own.length;
+  const own = offsetCanon(ctx, raw),
+    ask = q.bytes,
+    n = ask.length,
+    m = own.length;
   const kept = orderedRuns(ctx, ask, own);
   let shared = 0;
   for (const r of kept) shared += r.qe - r.qs;
@@ -2073,22 +2096,41 @@ function slipsOf(ctx: MindContext, raw: Uint8Array, read: readonly number[]): bo
   let qa = 0, ca = 0;
   for (const r of [...kept, { qs: n, qe: n, cs: m }]) {
     let [s, e, a, b] = [ca, r.cs, qa, r.qs];
-    qa = r.qe; ca = r.cs + (r.qe - r.qs);
+    qa = r.qe;
+    ca = r.cs + (r.qe - r.qs);
     if (s === e && a === b) continue;
-    // at an OPEN END nothing bounds the part: bytes only one of the two holds there extend or cut the
-    // question, they do not misspell it (cover and the climb own them, and keep the extra mark)
-    if ((s === e || a === b) && ((s === 0 && a === 0) || (e === m && b === n))) return false;
+    // at an OPEN END nothing bounds the part: bytes only one of the two holds
+    // there extend or cut the question, they do not misspell it (cover and the
+    // climb own them, and keep the extra mark)
+    if (
+      (s === e || a === b) && ((s === 0 && a === 0) || (e === m && b === n))
+    ) return false;
     // an inserted or dropped mark: read the part with its neighbours, up to like size
     while (!dominates(Math.min(e - s, b - a), Math.max(e - s, b - a))) {
-      if (s > 0 && a > 0 && own[s - 1] === ask[a - 1]) { s--; a--; } else if (e < m && b < n && own[e] === ask[b]) { e++; b++; } else return false;
+      if (s > 0 && a > 0 && own[s - 1] === ask[a - 1]) {
+        s--;
+        a--;
+      } else if (e < m && b < n && own[e] === ask[b]) {
+        e++;
+        b++;
+      } else return false;
       if (Math.max(e - s, b - a) > ctx.space.maxGroup) return false;
     }
     const asked = q.raw.subarray(a, b);
-    // what the question spells there is a form the store LEARNT: known exactly, it misspells nothing
-    if (q.sites?.some((x) => x.start < b && a < x.end && x.end - x.start >= ctx.space.maxGroup && !kept.some((k) => k.qs <= x.start && x.end <= k.qe))) return false;
+    // what the question spells there is a form the store LEARNT: known exactly,
+    // it misspells nothing
+    if (
+      q.sites?.some((x) =>
+        x.start < b && a < x.end && x.end - x.start >= ctx.space.maxGroup &&
+        !kept.some((k) => k.qs <= x.start && x.end <= k.qe)
+      )
+    ) return false;
     if (identicalParts(ctx, raw.subarray(s, e), asked)) continue;
     if (isKnown(ctx, q.raw, [a, b])) return false;
-    if (!withinTolerance(ctx, raw.subarray(s, e), asked) || toldApart(ctx, own, s, e, self, forms)) return false;
+    if (
+      !withinTolerance(ctx, raw.subarray(s, e), asked) ||
+      toldApart(ctx, own, s, e, self, forms)
+    ) return false;
   }
   return true;
 }
@@ -2123,8 +2165,9 @@ export function writesTheQuestion(
  *    never a shorter name inside it, nor a fragment it inherited from;
  *  - a single continuation has nothing to be told apart from: the use names
  *    it only where the corpus licenses it, whole question or walk alike;
- *  - the question's runs of unsaid windows, outside `id`, with no scaffolding;
- *    the run that best tells the continuations apart ranks them, its best
+ *  - the question's runs of stored windows, outside `id` and what a product
+ *    restated, common or rare (a word every other question uses is still used
+ *    for something); the run that best tells the continuations apart ranks them, its best
  *    ahead of the next by `significanceBar` — a RANKING floor, not a test of
  *    chance: the bar's 3σ is the null of independent vectors, and uses are
  *    bundles of halos that share the corpus's common company (measured on
@@ -2167,15 +2210,18 @@ function byUse(
   const at = held[0];
   // A window is evidence of a use only where the corpus holds it: one no
   // deposit holds has no company to read and no holder for the licence.
-  const hub = hubWindows(ctx, q);
   const inCorpus = windowIds(ctx, q);
-  const evidence: number[] = [];
-  for (let o = 0; o + W <= q.length; o++) {
-    if (
-      !(o + W > at && o < held[1]) && inCorpus.has(o) && !hub[o] &&
-      asked.index.has(latin1(offsetCanon(ctx, q.subarray(o, o + W))))
-    ) evidence.push(o);
-  }
+  // What a product restated is no evidence, nor is a window that needs a byte
+  // of it: such a window is the restated part's as much as the run's.
+  const unsaid = (o: number): boolean =>
+    asked === whole ||
+    asked.index.has(latin1(offsetCanon(ctx, q.subarray(o, o + W))));
+  const said: number[] = [];
+  for (let o = 0; o + W <= q.length; o++) if (!unsaid(o)) said.push(o);
+  const taken = [held, ...unionSpans(windowSpans(said, W), 0)];
+  const evidence = [...inCorpus.keys()].filter((o) =>
+    taken.every(([a, b]) => o + W <= a || o >= b)
+  ).sort((a, b) => a - b);
   // THE BYTES BEFORE THE COMPANY.  What each continuation's establishing
   // contexts say beside the node, and the question's evidence runs, are read
   // first: where too few continuations have a span to rank (one alone, two
@@ -2539,7 +2585,9 @@ function sameDamaged(
     q.bytes.subarray(frame.open, end),
     offsetCanon(ctx, mine),
   );
-  const shared = spanBytes(runs.map(({ qs, qe }): [number, number] => [qs, qe]));
+  const shared = spanBytes(
+    runs.map(({ qs, qe }): [number, number] => [qs, qe]),
+  );
   if (!dominates(shared, Math.max(mine.length, end - frame.open))) return false;
   let qa = 0, ca = 0;
   for (
@@ -3273,7 +3321,8 @@ function framedAlike(
  *  Carpenter` for the stored `Frances Aretta Carpenter`, a learnt exchange
  *  asked without one of its words.  What is held must be most of the form
  *  (`dominates`): less, and the question spells two of its pieces, not it.
- *  The longest opening is read first, then the longest close after it. */
+ *  What the question goes on to write for a window more is not left out.  The
+ *  longest opening is read first, then the longest close after it. */
 function leftOut(
   q: Uint8Array,
   form: Uint8Array,
@@ -3285,6 +3334,7 @@ function leftOut(
   for (let at = indexOf(q, head, 0); at >= 0; at = indexOf(q, head, at + 1)) {
     let open = W;
     while (open < L - 1 && q[at + open] === form[open]) open++;
+    const written = open;
     for (; open >= W; open--) {
       const most = Math.min(L - open - 1, q.length - at - open);
       // A close shorter than one window is no evidence of the form's close —
@@ -3306,6 +3356,7 @@ function leftOut(
           )
         ) continue;
         if (!dominates(open + close, L)) break;
+        if (written >= open + close + W) break;
         return { start: at, end: at + open + close, open, close };
       }
     }
@@ -3315,11 +3366,11 @@ function leftOut(
 
 /** ONE INVENTORY.  The forms proposed as instances of the question: the
  *  climb's points and the response's resonance inventory — the forms
- *  `reference` reads as instances (`Precomputed.frames`) — taken alternately, each most corroborated first,
- *  forms that lead somewhere only, at most `chainReach(W)` of them: the exact
- *  tier's own floor.  Reading only the points missed co-instances the
- *  resonance ranked (measured: +7/−0 answers over three 2Wiki fixtures,
- *  grandparent derivations above all). */
+ *  `reference` reads as instances (`Precomputed.frames`) — taken alternately,
+ *  each most corroborated first, forms that lead somewhere only, at most
+ *  `chainReach(W)` of them: the exact tier's own floor.  Reading only the
+ *  points missed co-instances the resonance ranked (measured: +7/−0 answers
+ *  over three 2Wiki fixtures, grandparent derivations above all). */
 function instanceProposals(
   ctx: MindContext,
   whole: { points?: readonly number[]; forms?: readonly number[] },
@@ -5737,53 +5788,6 @@ function rItemShort(
   };
 }
 
-/** True when NO window of `query` discriminates anything — every stored
- *  W-window it spells is contained by more places than the hub bound allows,
- *  i.e. the whole query is corpus-global scaffolding.
- *
- * WHAT IT IS FOR. Several mechanisms ground a query through the literal spans
- * it
- * did NOT explain, and those spans are the whole of their evidence. When every
- * one of them is a hub, the query says nothing the corpus can be held to, and
- * grounding it means picking one of thousands of continuations it gives no
- * evidence for — a fabrication whatever the answer happens to be. Answering
- * with silence there is the honest degradation contract (INVARIANTS.md).
- *
- *  MEASURED SEPARATION (trained store, hubBound 571) — this is categorical,
- *  not marginal, and it is why the predicate lives here rather than being
- *  spelled twice:
- *    "What is the capital of"  ALL saturated ("What":572)  → fabricated
- *    "What is the capital "    ALL saturated ("What":572)  → fabricated
- *    "what is the capital of france"  min "f fr":248       → correct
- *    "What is the capitol of France?" min "f Fr":114       → correct
- *    "WHAT IS THE CAPITAL OF FRANCE?" min "HE C":1         → correct
- *    "What  is   the capital  of France?" min "t  i":4     → correct
- *    "Who wrote Romeo and Juliet?"    min "iet?":26        → correct
- *    "What is the capital of Zamunda?" min "Zamu":3        → silent anyway
- *  Note the last: the honest-silence probes are already refused on other
- *  evidence and sit on the SAME side as the correct ones, so this predicate
- *  is not what makes them silent and cannot be credited for them.
- *
- *  NO NEW THRESHOLD (thresholds.md): `hubBound` is the √N reading of "hub" used
- * everywhere, and the containment read is clamped to it exactly as every other
- * fan-out read is (bounded-reads.md). A query with no stored window at all is
- * NOT scaffolding-only — it has no evidence either way, and its callers already
- * refuse it on their own terms. */
-export function allWindowsAreScaffolding(
-  ctx: MindContext,
-  query: Uint8Array,
-): boolean {
-  const bound = hubBound(ctx);
-  let sawOne = false;
-  for (const id of windowIds(ctx, query).values()) {
-    const rarity = windowRarity(ctx, id, bound + 1);
-    if (rarity === 0) continue;
-    if (rarity <= bound) return false;
-    sawOne = true;
-  }
-  return sawOne;
-}
-
 /** Per offset of `bytes`: 1 when the W-window there is a stored form in more
  *  than √N places — its {@link windowRarity}, both surfaces, as every "places"
  *  reading counts them (scaffolding; see the floor below) — else 0.  Memoised
@@ -5830,11 +5834,10 @@ export function scaffoldSpans(
 
 /** The EXTENTS of the query's SCAFFOLDING windows, merged: every byte some
  *  W-window reaches that is a stored form in more than √N places —
- *  corpus-global commonality (commonality.md), the same "hub" reading as
- *  {@link allWindowsAreScaffolding}.  A window
- *  the store never saw is NOT scaffolding.  The extent, not the core, is what
- *  a coverage test needs: a span that still holds one hub window can be
- *  "carried" by any fact that holds that window. */
+ *  corpus-global commonality (commonality.md), the "hub" reading of {@link
+ *  hubWindows}.  A window the store never saw is NOT scaffolding.  The extent,
+ *  not the core, is what a coverage test needs: a span that still holds one hub
+ *  window can be "carried" by any fact that holds that window. */
 export function scaffoldExtents(
   ctx: MindContext,
   query: Uint8Array,

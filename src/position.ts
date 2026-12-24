@@ -151,7 +151,10 @@ export function registerAtoms(vecs: readonly Vec[], D: number, seed: number) {
   }
   vecs.forEach((v, b) => {
     const own = Uint8Array.of(b);
-    extents.put(v, { n: 1, known: { medium, head: own, tail: own, core: null } });
+    extents.put(v, {
+      n: 1,
+      known: { medium, head: own, tail: own, core: null },
+    });
   });
 }
 
@@ -329,7 +332,12 @@ function compose(medium: Medium, row: readonly Extent[]): Vec {
   });
 
   // what the node's own start cuts short: read in every node, held by no core
-  const known = { medium, head: border(row, n, true), tail: border(row, n, false), core };
+  const known = {
+    medium,
+    head: border(row, n, true),
+    tail: border(row, n, false),
+    core,
+  };
   const gist = Float32Array.from(core);
   for (let k = 0; k < S; k++) {
     for (let i = 0; i < Math.min(SCALES[k] - 1, n); i++) {

@@ -428,17 +428,12 @@ export const referenceMechanism: PipelineMechanism = {
     // edges answer it, and binding would re-derive what recall reads directly.
     // O(|query|) probes, already computed for this response.
     if (pre.queryResolved !== null) return null;
-    // NO SCAFFOLDING GATE HERE, DELIBERATELY.  `allWindowsAreScaffolding` gates
-    // recall's scaffolding-dominated tier and looks like the obvious third
-    // gate, but it is calibrated for mechanisms grounding THROUGH the query's
-    // stored windows, where "every window is a hub" means the query says
-    // nothing the corpus can be held to.  A reference query's discriminative
-    // content is the SLOT — exactly the part the corpus cannot attest — so the
-    // predicate reports "all scaffolding" for the purest references there are.
-    // Measured on test/76-reference-binding's byte-modality fixture: the
-    // frame's windows sit in all three instances and the referents' in none,
-    // so the gate fired and the mechanism abstained on an answer it had already
-    // derived correctly.
+    // NO SCAFFOLDING GATE HERE, DELIBERATELY.  "Every stored window is a hub"
+    // refuses a mechanism that grounds THROUGH those windows.  A reference
+    // query's discriminative content is the SLOT — exactly the part the corpus
+    // cannot attest — so the purest references there are read as all
+    // scaffolding (test/76's byte-modality fixture: the frame's windows sit in
+    // all three instances and the referents' in none).
     //
     // What holds this honest is not window rarity but the licence: AGREEMENT
     // instances of one frame, each leading somewhere, all proposing the same

@@ -1,12 +1,9 @@
 // 95-wide-resonance-removed.test.mjs — recall and prefix completion must propose
-// from BOUNDED sources, never from the exhaustive-√N ANN scan that
-// `Precomputed.wideResonance()` used to run (removed; see pipeline-mechanism.ts's
-// REMOVED note).
+// from BOUNDED sources, never from an exhaustive-√N ANN scan.
 //
-// This is a PERFORMANCE regression test, not a behaviour test: the wide list
-// was
+// This is a PERFORMANCE test, not a behaviour test: such a list is only
 // a PROPOSAL source whose consumers byte-verify every candidate
-// (exact-vs-approximate.md), so removing it is byte-identical wherever the
+// (exact-vs-approximate.md), so doing without it is byte-identical wherever the
 // bounded sources supply the same candidate set — and the meter's phase map is
 // the only observable that says whether the exhaustive machinery still exists.
 // Red-on-revert: re-adding wideResonance re-creates the `wideResonance` phase
@@ -21,9 +18,8 @@ import { SQliteStore } from "../dist/src/store-sqlite.js";
 const dec = (b) => new TextDecoder().decode(b).replace(/\0+$/, "");
 
 // "what is the capital of france" resonates STRAIGHT to the trained "What is the
-// capital of France?" (its top hit clears conceptThreshold — the exact condition
-// that made the old wideResonance go exhaustive), and a question the store
-// cannot answer takes the refusal path, where the scan used to run.
+// capital of France?" (its top hit clears conceptThreshold), and a question the store
+// cannot answer takes the refusal path: the two places such a scan would run.
 const CORPUS = [
   ["What is the capital of France?", "The capital of France is Paris."],
   ["What is the capital of Spain?", "The capital of Spain is Madrid."],

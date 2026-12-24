@@ -125,7 +125,7 @@ test("a band-admitted root is genuinely inside its own sqrt(k)*sigma", async () 
   // WIDTH GUARD. The band must be exactly what it claims. Recomputed here from
   // the trace's OWN recorded numbers, so a widened band cannot pass silently.
   let checked = 0;
-  for (const seed of [1, 7, 20, 22]) {
+  for (const seed of [1, 7, 8, 18, 20, 22, 23, 42]) {
     const anchors = await commitRecord(seed, ANALOGY, QUERY);
     const dom = anchors.find((a) => a.commit?.dominant);
     if (dom === undefined) continue;

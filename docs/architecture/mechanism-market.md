@@ -57,8 +57,9 @@ candidate `compose`): sites and pieces enter one lightest-derivation search, a
 piece used as a learnt form is: `ice 2+2` → `cold 4`.
 
 **A premise answers nothing.** A `premise` candidate competes only with silence,
-and is voiced only if the walk took it on or a fusion answered what it left: `Where was the writer of Hamlet born?`
-starts from who wrote it, and voices where he was born or nothing.
+and is voiced only if the walk took it on or a fusion answered what it left:
+`Where was the writer of Hamlet born?` starts from who wrote it, and voices
+where he was born or nothing.
 
 ## Four constraints
 
