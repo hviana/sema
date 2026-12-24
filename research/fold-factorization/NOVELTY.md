@@ -191,6 +191,35 @@ system is good at this: A 71.4%. gnupg, seed 22, is absent for every system: the
 engine's ALU did not terminate on one of its questions ("2.6.10 not …"), under
 any fold. That was a defect of the engine, fixed separately (`test/18` 8b).
 
+**H2 holds on `bits`, fails on `dna`** (right answers; 576 questions per system
+and regime in the first two rows, 288 below, 108 in `rel`):
+
+| regime (seeds) | A | D | B | C | E | F | F − C, points |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| bits (6) | 37.0 | 81.4 | 37.2 | 37.3 | 36.1 | 81.3 | +43.9 ± 2.4, all six |
+| dna (6) | 34.4 | 44.4 | 49.7 | 52.6 | 53.0 | 56.4 | +3.8 ± 0.5, all six |
+| grid (3) | 67.4 | 70.5 | 70.5 | 70.1 | 71.5 | 74.3 | +4.2 ± 0.6 |
+| phrase (3) | 59.0 | 63.2 | 79.5 | 84.7 | 85.8 | 85.4 | +0.7 ± 0.3 |
+| rec (3) | 83.3 | 81.9 | 91.7 | 95.1 | 95.5 | 95.5 | +0.3 ± 1.5 |
+| sig (3) | 89.2 | 89.2 | 92.4 | 91.7 | 90.6 | 91.3 | −0.3 ± 0.3 |
+| rel (3) | 60.2 | 61.1 | 59.3 | 59.3 | 61.1 | 61.1 | +1.9 ± 1.9 |
+
+On two symbols the new fold more than doubles the right answers, with the
+original consumers as well (D). **C is a weak control there**: 16 possible
+4-grams, and an index consulted for the whole question only (12-byte grams change
+no answer of the seed tried). Without the engine, nearest of 60 such strings
+(`bits.mjs`), three seeds:
+
+| | 1 sub | 10% subs | 3 del | 3 ins | cut 20% | middle half |
+| --- | --- | --- | --- | --- | --- | --- |
+| original fold | 0.98 | 0.77 | 0.82 | 0.84 | 0.67 | 0.01 |
+| new fold | 1.00 | 1.00 | 1.00 | 1.00 | 0.92 | 0.12 |
+| 4-grams | 1.00 | 0.65 | 0.98 | 0.97 | 0.90 | 0.46 |
+| 8-grams | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+
+So the advantage is over the vector the engine has now, not over the best simple
+alternative: counts of 8-grams, an exact and unfitted tool, do as well or better.
+
 **Near dedup** (secondary): on, against off, costs 0.5–0.8 points under every
 fold (Ad − A −0.5, p = 0.063; Cd − C −0.8, p = 0.039; Fd − F −0.8, p = 0.031).
 
