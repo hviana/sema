@@ -346,3 +346,28 @@ and rms gap 0.027, the 1/√D = 0.031 of the sketch (`kernel.mjs`).
 
 A better similarity should therefore be sought as a *kernel*, exactly and without
 vectors: one that does not beat the 4-gram there gives no fold worth building.
+
+## 11. State at the close of this stage
+
+**Verdict: not adopted.** The new fold is a much better vector than the engine's
+(sections 5, 7), and on ordinary sentences it does not beat the original fold with
+the consumer rules and a 4-gram index. `src/` holds the original fold.
+
+**Suite of the final variant** (`inv`, exact identity, consumer rules): stopped
+before the end, so this is a lower bound: 817 top-level tests passed, 16 failed.
+Five are the near-dedup tests, which assume it is on, and two are the dead-export
+guards, which see laboratory code. The others are `test/14` further topic, `24`
+3.1, `29` C1, `36`, `51`, `53`, `63` (linearity and shift baseline), `95`.
+Known causes: in `36` the final answer is the same and a second root is not
+raised; in `29` the original passes on an accidental answer. `14`, `24` were not
+traced to a cause.
+
+**Not done:** 1,000 and 5,000 facts on the final texts; the cost target (text
+1.9–2.1× the original fold, periodic input up to 4.5×, engine ingestion
+1.05–1.15×); whether isotropy can be given up instead of the weight (section 2);
+an index of longer grams consulted for every region, the fair control on
+low-entropy input.
+
+Raw results: `results-and-logs-5.tar.gz`. A next candidate is compared by
+`mkfin.mjs` → `run.sh` → `stat.mjs`; the texts of `corp6.mjs` are now *seen* and
+can serve only as development data.
