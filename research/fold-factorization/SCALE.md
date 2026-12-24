@@ -217,6 +217,32 @@ twelve further unopened sources (`corp10.mjs`), seeds 41 and 42, arms B, Bs, Is,
 unanswerable questions doubled, criterion 1 unchanged on sentences and unanswerable
 questions, judged on the replication alone.
 
+### One law instead of three rules (written while the replication ran, its results unread)
+
+The suite showed what the frozen decision breaks: beyond failures of the laboratory
+copies and of the earlier rules, four contracts. A blank query was answered, and
+where two stored forms are nearly tied and the question lacks exactly what tells
+them apart, one was picked. One law replaces the bar, the background and the tie
+rule. For the form `x` named and every rival `y` the vector proposed that leads
+elsewhere, with unit features:
+
+```
+⟨q, x − y⟩ ≥ mean (7/8)^m · ⟨x, x − y⟩        and, with no rival,  ⟨q, x⟩ ≥ mean (7/8)^m
+```
+
+*Of what tells `x` from `y`, the question holds what the tolerance would leave.* An
+unrelated `y` gives back the background rule; a near twin gives the ambiguity test.
+Offline (`dec2.mjs`, 200 facts, a third of them twins): 5% substituted 92%
+recognised (frozen rule 98), a swapped word wrongly taken 87% (98), two words 71%
+(83), unrelated 2% (5). Three of the four contracts hold again. The fourth
+(`test/14`, "a further topic never nests") asks a meaningless string of 1,024 bytes
+and needs the engine to answer it with two unrelated facts; it now says nothing.
+The test is left as it is.
+
+**Confirmation, fixed before it runs** (`one.sh`, `dec19.patch`): all 24 sources,
+new seed 51, five synthetic regimes, seeds 51–56, arms B, B4, I4, M4. Criterion 2 is
+judged on B4 − B. Criterion 1 on M4 is reported beside the replication's.
+
 ## 8. Open
 
 1. The identity decision derived from the kernel, or taken on the bytes.

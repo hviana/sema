@@ -1,0 +1,48 @@
+diff -ruN dec18/src/mind/mechanisms/recall.ts dec19/src/mind/mechanisms/recall.ts
+--- dec18/src/mind/mechanisms/recall.ts
++++ dec19/src/mind/mechanisms/recall.ts
+@@ -4,7 +4,7 @@
+ // index and grounds the nearest learned form.  Four tiers, orderly degrading
+ // from exact self-match to honest echo.
+ 
+-import { law, lawRun } from "../../kernel.js";
++import { type Feat, feat, inner, law, lawRun } from "../../kernel.js";
+ import { cosine } from "../../vec.js";
+ import {
+   consensusFloor,
+@@ -680,7 +680,22 @@
+     ? cosine(queryGist, gistOf(ctx, topBytes))
+     : 0;
+   // LAB. the same tolerance (half a window's share of the symbols changed), read in the kernel, above what the proposals share
+-  const holds = DEC ? (top.score - pre.background) / Math.max(1e-9, 1 - pre.background) >= law(1 / (2 * ctx.space.maxGroup)) : fracOfQuery(exact, topBytes.length) >= reach;
++  // LAB (4). ONE LAW: of what tells the named form from each rival, the question holds what the tolerance leaves:
++  //   <q, x - y> >= law · <x, x - y>  (unit features).  An unrelated rival is the background; a near twin, the ambiguity.
++  const toldFromRivals = (): boolean => {
++    const X = feat(topBytes), q = feat(query), cs = (a: Feat, b: Feat): number => inner(a, b) / Math.sqrt(a.e * b.e);
++    const r = law(1 / (2 * ctx.space.maxGroup)), qx = cs(q, X), mine = new Set(ctx.store.nextFirst(top.id, hubBound(ctx)));
++    if (qx < r) return false;
++    for (const h of whole) {
++      if (h.id === top.id) continue;
++      if (mine.size > 0 && (!ctx.store.hasNext(h.id) || ctx.store.nextFirst(h.id, hubBound(ctx)).some((n) => mine.has(n)))) continue;
++      const b = read(ctx, h.id); if (b.length === 0 || indexOf(topBytes, b, 0) >= 0) continue;
++      const Y = feat(b);
++      if (qx - cs(q, Y) < r * (1 - cs(X, Y))) return false;
++    }
++    return true;
++  };
++  const holds = process.env.SEMA_DECIDE === "4" ? toldFromRivals() : DEC ? (top.score - pre.background) / Math.max(1e-9, 1 - pre.background) >= law(1 / (2 * ctx.space.maxGroup)) : fracOfQuery(exact, topBytes.length) >= reach;
+   if (!holds) {
+     return ground(
+       null,
+diff -ruN dec18/src/mind/pipeline-mechanism.ts dec19/src/mind/pipeline-mechanism.ts
+--- dec18/src/mind/pipeline-mechanism.ts
++++ dec19/src/mind/pipeline-mechanism.ts
+@@ -138,7 +138,7 @@
+   private decided(hits: Hit[]): Hit[] {
+     if (!process.env.SEMA_DECIDE || hits.length === 0) return hits;
+     const q = feat(this.query);
+-    const out = hits.map((h) => { const f = feat(read(this.ctx, h.id)), s = inner(q, f); return { h: { ...h, score: Math.min(1, s / q.e) }, c: s / Math.sqrt(q.e * f.e) }; })
++    const out = hits.map((h) => { const f = feat(read(this.ctx, h.id)), s = inner(q, f); const c = s / Math.sqrt(q.e * f.e); return { h: { ...h, score: +process.env.SEMA_DECIDE! >= 3 ? c : Math.min(1, s / q.e) }, c }; })
+       .sort((a, b) => b.h.score - a.h.score || b.c - a.c || a.h.id - b.h.id).map((x) => x.h);
+     if (out.length > 1) this.background = out[out.length >> 1].score;
+     return out;
