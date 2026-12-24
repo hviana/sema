@@ -13,7 +13,7 @@
 import { rng, type Vec } from "./vec.js";
 const W = 4, SCALES = 16, TABLE = 65536, TURN = 2 * Math.PI, K = W - 1, STEP = 64;
 interface Scale { at: number; to: number; reach: number }
-interface Geometry { D: number; H: number; theta: Float64Array; A: Uint32Array; Z: Uint32Array; scales: Scale[]; pc: Float32Array; ps: Float32Array; low: Float32Array[]; high: Map<number, Float32Array>; rot: Map<number, Float32Array>; last: Map<number, number> }
+interface Geometry { D: number; H: number; theta: Float64Array; A: Uint32Array; Z: Uint32Array; scales: Scale[]; pc: Float32Array; ps: Float32Array; low: Float32Array[]; high: Map<number, Float32Array>; rot: Map<number, Float32Array>; heads: Map<number, Float32Array>; headsOf: Vec[] | null; last: Map<number, number>; scratch: Float32Array }
 export interface Extent { bytes: Uint8Array | null; n: number; vecs: Vec[] | null; core?: Vec; counts?: Uint16Array | null }
 export const extent = new WeakMap<Vec, Extent>();
 const byteOf = new WeakMap<Vec, Extent>();
@@ -31,7 +31,7 @@ export function geometry(D: number): Geometry {
   for (let i = 0; i < TABLE; i++) { const t = TURN * r(); pc[i] = Math.cos(t); ps[i] = Math.sin(t); }
   const scales: Scale[] = [];
   for (let s = 0; s < SCALES; s++) { const at = Math.round(s * H / SCALES), to = Math.round((s + 1) * H / SCALES); if (to > at) scales.push({ at, to, reach: TURN / theta[(at + to) >> 1] }); }
-  g = { D, H, theta, A, Z, scales, pc, ps, low: [], high: new Map(), rot: new Map(), last: new Map() };
+  g = { D, H, theta, A, Z, scales, pc, ps, low: [], high: new Map(), rot: new Map(), heads: new Map(), headsOf: null, last: new Map(), scratch: new Float32Array(D) };
   for (let o = 0; o < STEP; o++) g.low.push(phasors(g, o));
   geos.set(D, g);
   return g;
@@ -84,20 +84,32 @@ function addPlain(g: Geometry, out: Float32Array, v: Vec, a: number, y: number, 
   }
   for (let d = 2 * H2; d < D; d++) { out[d] += v[y]; if ((y += a) >= D) y -= D; }
 }
-/** out += (Phi(now) - Phi(was)) · R · C · v on one scale's planes */
-function addPhase(g: Geometry, out: Float32Array, v: Vec, a: number, z: number, F: Float32Array, B: Float32Array, q: Scale, was: number, now: number): void {
-  const { D, pc, ps } = g, M = TABLE - 1;
+/** the multiple-of-STEP phasor table for offset `o` */
+function highOf(g: Geometry, o: number): Float32Array {
+  const k = (o / STEP) | 0;
+  if (k === 0) return g.low[0];
+  let b = g.high.get(k);
+  if (!b) { b = phasors(g, k * STEP); if (g.high.size >= 512) g.high.clear(); g.high.set(k, b); }
+  return b;
+}
+/** out += (Phi(now) - Phi(was)) · R(i) · C · v on one scale's planes */
+function addPhase(g: Geometry, out: Float32Array, v: Vec, a: number, z: number, f0: Float32Array, f1: Float32Array, b0: Float32Array, b1: Float32Array, q: Scale, was: number, now: number): void {
+  const { D, pc, ps } = g, M = TABLE - 1, to = q.to;
   let y = (z + a * 4 * q.at) % D, t = (now * 40503 + 2 * q.at) & M, u = (was * 40503 + 2 * q.at) & M;
-  for (let h = q.at, o = 4 * q.at; h < q.to; h++, o += 4) {
+  const un = was ? 0 : 1;
+  for (let h = q.at, o = 4 * h; h < to; h++, o += 4) {
     const x = v[y]; if ((y += a) >= D) y -= D;
     const w = v[y]; if ((y += a) >= D) y -= D;
     const x2 = v[y]; if ((y += a) >= D) y -= D;
     const w2 = v[y]; if ((y += a) >= D) y -= D;
-    let p = was ? pc[t] - pc[u] : pc[t] - 1, r = was ? ps[t] - ps[u] : ps[t], c = F[2 * h], e = F[2 * h + 1];
+    const h2 = 2 * h;
+    let p = un ? pc[t] - 1 : pc[t] - pc[u], r = un ? ps[t] : ps[t] - ps[u];
+    let c0 = f0[h2], e0 = f0[h2 + 1], c1 = f1[h2], e1 = f1[h2 + 1], c = c0 * c1 - e0 * e1, e = c0 * e1 + e0 * c1;
     let k = p * c - r * e, l = p * e + r * c;
     out[o] += x * k - w * l; out[o + 1] += x * l + w * k;
     t = (t + 1) & M; u = (u + 1) & M;
-    p = was ? pc[t] - pc[u] : pc[t] - 1; r = was ? ps[t] - ps[u] : ps[t]; c = B[2 * h]; e = B[2 * h + 1];
+    p = un ? pc[t] - 1 : pc[t] - pc[u]; r = un ? ps[t] : ps[t] - ps[u];
+    c0 = b0[h2]; e0 = b0[h2 + 1]; c1 = b1[h2]; e1 = b1[h2 + 1]; c = c0 * c1 - e0 * e1; e = c0 * e1 + e0 * c1;
     k = p * c - r * e; l = p * e + r * c;
     out[o + 2] += x2 * k - w2 * l; out[o + 3] += x2 * l + w2 * k;
     t = (t + 1) & M; u = (u + 1) & M;
@@ -131,26 +143,62 @@ function address(g: Geometry, b: Uint8Array, i: number, m: number): void {
   for (let j = m; j >= 1; j--) { const c = b[i - j]; z = (A[c] * z + Z[c]) % D; a = (A[c] * a) % D; }
   at2[0] = a; at2[1] = z;
 }
+/** the first `m` <= K units of a node, whose context its own start cuts short: a function of those bytes
+ *  (even planes from the left, odd ones counted from the m-th byte) */
+function headOf(g: Geometry, vecs: Vec[], b: Uint8Array, m: number): Float32Array {
+  if (g.headsOf !== vecs) { g.heads.clear(); g.headsOf = vecs; }
+  let key = m;
+  for (let i = 0; i < m; i++) key = key * 256 + b[i];
+  let h = g.heads.get(key);
+  if (h) return h;
+  h = new Float32Array(g.D);
+  for (let i = 0; i < m; i++) { address(g, b, i, i); addPlain(g, h, vecs[b[i]], at2[0], at2[1], rotation(g, i), rotation(g, m - 1 - i)); }
+  if (g.heads.size >= 1024) g.heads.clear();
+  g.heads.set(key, h);
+  return h;
+}
 /** core and gist of the bytes under `st`, composed */
 export function compose(D: number, vecs: Vec[], st: Extent[], b: Uint8Array): { gist: Vec; core: Vec; counts: Uint16Array | null } {
-  const g = geometry(D), n = b.length, S = g.scales.length, core = new Float32Array(D), counts = countsOf(g, b);
+  const g = geometry(D), { scales, low } = g, n = b.length, S = scales.length, core = new Float32Array(D), counts = countsOf(g, b);
+  // 1. cores to their places
   let at = 0;
-  for (const s of st) {
-    if (s.n > K) addTurned(g, core, s.core!, rotation(g, at), rotation(g, n - at - s.n));
-    for (let j = 0; j < s.n; j++) {
-      const i = at + j, whole = j >= K;
-      if (i < K || (whole && !counts)) { if (whole) break; continue; }
-      const now = i * S, was = j * S;
-      if (whole) { if (counts![now + S - 1] === (s.counts ? s.counts[was + S - 1] : 0)) { let same = true; for (let q = 0; same && q < S; q++) same = counts![now + q] === (s.counts ? s.counts[was + q] : 0); if (same) continue; } }
-      address(g, b, i, K);
-      const a = at2[0], z = at2[1], v = vecs[b[i]], F = rotation(g, i), B = rotation(g, n - 1 - i);
-      if (!whole) addPlain(g, core, v, a, z, F, B);
-      if (counts) for (let q = 0; q < S; q++) { const x = counts[now + q], y = whole && s.counts ? s.counts[was + q] : 0; if (x !== y) addPhase(g, core, v, a, z, F, B, g.scales[q], y, x); }
+  for (const s of st) { if (s.n > K) addTurned(g, core, s.core!, rotation(g, at), rotation(g, n - at - s.n)); at += s.n; }
+  // 2. the units no child holds whole — runs of positions outside every core — in the run's own frame
+  at = 0;
+  let run = -1;
+  const flush = (to: number): void => {
+    for (let from = run; from < to; from += STEP) {
+      const end = Math.min(to, from + STEP), local = from < STEP && n <= STEP, into = local ? core : g.scratch.fill(0);
+      for (let i = from; i < end; i++) { address(g, b, i, K); addPlain(g, into, vecs[b[i]], at2[0], at2[1], low[local ? i : i - from], low[local ? n - 1 - i : end - 1 - i]); }
+      if (!local) addTurned(g, core, into, rotation(g, from), rotation(g, n - end));
     }
+    run = -1;
+  };
+  for (const s of st) {
+    const from = Math.max(K, at), to = at + Math.min(K, s.n);
+    if (from < to && run < 0) run = from;
+    if (s.n > K) { if (run >= 0) flush(to); }
     at += s.n;
   }
-  const gist = Float32Array.from(core);
-  for (let i = 0; i < Math.min(K, n); i++) { address(g, b, i, i); addPlain(g, gist, vecs[b[i]], at2[0], at2[1], rotation(g, i), rotation(g, n - 1 - i)); }
+  if (run >= 0) flush(n);
+  // 3. the occurrence counts this joint changed
+  if (counts) {
+    at = 0;
+    for (const s of st) {
+      for (let j = 0, i = at; j < s.n; j++, i++) {
+        const now = i * S, was = j * S, old = j >= K ? s.counts : null;
+        let q = 0;
+        while (q < S && counts[now + q] === (old ? old[was + q] : 0)) q++;
+        if (q === S) continue;
+        address(g, b, i, K);
+        const a = at2[0], z = at2[1], v = vecs[b[i]], f0 = low[i % STEP], f1 = highOf(g, i), k = n - 1 - i, b0 = low[k % STEP], b1 = highOf(g, k);
+        for (; q < S; q++) { const x = counts[now + q], y = old ? old[was + q] : 0; if (x !== y) addPhase(g, core, v, a, z, f0, f1, b0, b1, scales[q], y, x); }
+      }
+      at += s.n;
+    }
+  }
+  const gist = Float32Array.from(core), m = Math.min(K, n);
+  addTurned(g, gist, headOf(g, vecs, b, m), low[0], rotation(g, n - m));
   return { gist, core, counts };
 }
 export function foldBytes(D: number, vecs: Vec[], b: Uint8Array): Vec { return compose(D, vecs, Array.from(b, () => ({ n: 1, bytes: null, vecs: null })), b).gist; }
