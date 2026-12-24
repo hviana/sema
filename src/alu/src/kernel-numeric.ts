@@ -131,6 +131,7 @@ export function integrate(
  *  24.37 for 5.5e-19). */
 export function expSeries(x: number, tol: number, maxIter: number): number {
   if (x < 0) return 1 / expSeries(-x, tol, maxIter);
+  if (x === Infinity) return x; // halving never brings it to one
   let halvings = 0;
   while (x > 1) {
     x /= 2;

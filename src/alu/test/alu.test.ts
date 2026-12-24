@@ -52,6 +52,7 @@ import {
   tagOf,
   topSingular,
   type Value,
+  expSeries,
 } from "../src/index.js";
 
 // ── helpers ─────────────────────────────────────────────────────────────────
@@ -267,6 +268,23 @@ test("an integer power is by squaring: 2^(2^20) is twenty multiplies, not a mill
   const p = ctx.apply("power", [int(2n), int(1n << 20n)]);
   assert.equal(N(p), 1n << 1048576n);
   assert.equal(N(ctx.apply("power", [int(-3n), int(5n)])), -243n);
+});
+
+test("a power past its exact capacity declines instead of never returning", () => {
+  const u = new Alu();
+  const at = (name: string, ...xs: string[]) => {
+    const r = u.applyBytes(name, xs.map((x) => new TextEncoder().encode(x)));
+    return r === null ? null : new TextDecoder().decode(r);
+  };
+  assert.equal(at("power", "9", "387420489"), null); // 1.2e9 bits
+  assert.equal(at("power", "-9", "387420489"), null);
+  assert.equal(at("power", "1", "387420489"), "1"); // these do not grow
+  assert.equal(at("power", "-1", "387420489"), "-1");
+  assert.equal(at("power", "0", "387420489"), "0");
+  assert.equal(at("power", "2", "100"), String(2n ** 100n));
+  assert.equal(expSeries(Infinity, 1e-12, 200), Infinity);
+  assert.equal(expSeries(-Infinity, 1e-12, 200), 0);
+  assert.equal(u.evalExpression(new TextEncoder().encode("9^9^9^9"), "", 0), null);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

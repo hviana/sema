@@ -179,6 +179,9 @@ test("an operation named after its operand ends, whatever the operation", async 
   assert.equal(await m.respondText("7 minus 2"), "5");
   assert.equal(await m.respondText("sqrt 144"), "12");
   assert.notEqual(await m.respondText("in 2.6.10 not"), "in 2.6.0");
+  // Nor does a size run away: these held the process for minutes.
+  assert.equal(await m.respondText("9^9^9^9"), "");
+  await m.respondText("what is pow 9 pow 9 9");
   await m.store.close();
 });
 

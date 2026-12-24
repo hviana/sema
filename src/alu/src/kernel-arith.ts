@@ -37,6 +37,19 @@ import {
 } from "./value.js";
 import type { OpContext, OperationRegistry } from "./operation.js";
 
+/** The largest exact power, in bits: a capacity (its size is exponential in the
+ *  bytes of the question, `pow 9 pow 9 9` has 1.2e9 bits), about 315,000 digits. */
+const EXACT_BITS = 1n << 20n;
+
+const isWhole = (v: Value): boolean => v.domain === "int" || v.domain === "bit";
+
+/** floor(log2 |n|); 0 for 0 and ±1, whose powers do not grow. */
+function floorLog2(n: bigint): bigint {
+  const hex = (n < 0n ? -n : n).toString(16);
+  const top = 31 - Math.clz32(parseInt(hex[0], 16) | 1);
+  return BigInt(4 * (hex.length - 1) + top);
+}
+
 /** Reduce numeric operands in their join domain: exact bigint when all are
  *  bit/int, native double once any is real.  `bigOp` and `realOp` are the same
  *  fold expressed in each carrier. */
@@ -248,6 +261,11 @@ export function registerArith(r: OperationRegistry): void {
     if (eInt !== null) {
       // By squaring: log2(n) multiplies, not n (`2^99999999` was 10^8 of them).
       let n = eInt < 0n ? -eInt : eInt;
+      if (args.every(isWhole) && floorLog2(asInt(base)) * n > EXACT_BITS) {
+        // Past what is written out exactly, the power is what the real carrier
+        // says of it: infinite, so the operation declines (or its reciprocal, 0).
+        return real(eInt < 0n ? 0 : Infinity);
+      }
       let acc: Value = int(1n);
       let sq = base;
       while (n > 0n) {
