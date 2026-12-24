@@ -10,6 +10,7 @@ the gradualness in the position operator, reaches the original goal in the
 laboratory and is also not in the engine: [BAND.md](BAND.md). Later rounds:
 [OCCURRENCE.md](OCCURRENCE.md) and the current one, [NOVELTY.md](NOVELTY.md),
 whose verdict is also "not adopted": far more stable, not better at answering.
+In progress: [SCALE.md](SCALE.md), content at every scale and units counted once.
 
 Two problems, kept separate: the similarity **floor** between unrelated texts,
 and the **structural invariance** of the fold (close contents get different

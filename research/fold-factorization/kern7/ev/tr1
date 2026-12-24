@@ -1,0 +1,7 @@
+true F32 | whole: F32 0.66 F2 0.57 F26 0.53 | roots: F32@74-80 v9.1 | answer "ans 15BBBAans 27AAABBans 56ans 13AAAABans 48"
+true F1 | whole: F1 0.88 F51 0.54 F59 0.51 | roots: F1@28-36 v23.8 | answer "ans 24BABans 21ABABBBBAans 15Bans 49ans 13BBABBBBBBBAans 5"
+true F19 | whole: F20 0.51 F10 0.49 F25 0.48 | roots: F19@20-28 v15.2 | answer "ans 15BAABans 48BBAans 19"
+true F42 | whole: F42 0.86 F30 0.59 F53 0.57 | roots: F32@7-68 v4.7 | answer "ans 6ans 15ABBABBans 24Aans 56ABAABBAans 5BBBABBBBBBABAABAABans 42"
+true F39 | whole: F39 0.45 F49 0.44 F58 0.39 | roots: F39@17-94 v7.2 | answer "ans 15Aans 21AABABBBBBBBans 27BBans 24BBABBABans 48BBBans 34"
+  never seen: answered anyway 12 /12, best scores 0.54 0.52 0.54 0.50 0.56 0.56 0.59 0.59 0.51 0.54 0.54 0.49 | identityBar(90) 0.969
+baseT undefined whole-query top-1 right 9 /12 | first root right 8 | answer right 1

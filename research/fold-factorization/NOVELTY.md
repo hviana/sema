@@ -217,8 +217,14 @@ no answer of the seed tried). Without the engine, nearest of 60 such strings
 | 4-grams | 1.00 | 0.65 | 0.98 | 0.97 | 0.90 | 0.46 |
 | 8-grams | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 
-So the advantage is over the vector the engine has now, not over the best simple
-alternative: counts of 8-grams, an exact and unfitted tool, do as well or better.
+Counts of 8-grams, an exact and unfitted tool, do as well or better.
+
+**Correction (next round, [SCALE.md](SCALE.md) section 5): the +43.9 is an accident
+of calibration, not a better vector.** This fold inflates every similarity on two
+symbols: the edited question scores 0.97–1.00 and strings never stored score up to
+0.95, against an identity bar of 0.969. The right answers come from crossing that
+bar. A fold that separates the two far better does not cross it and answers like
+the original.
 
 **Near dedup** (secondary): on, against off, costs 0.5–0.8 points under every
 fold (Ad − A −0.5, p = 0.063; Cd − C −0.8, p = 0.039; Fd − F −0.8, p = 0.031).
