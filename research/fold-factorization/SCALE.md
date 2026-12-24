@@ -32,20 +32,20 @@ kinds of content, two seeds.
 
 | measure | run 1 | run 2 |
 | --- | --- | --- |
-| 4 bytes, `1/√N`, position (NOVELTY) | 83 | 89 |
+| 4 bytes, `1/√N`, position (NOVELTY) | 83 | 84 |
 | 2–16, `1/√N` | 88 | – |
-| 2–16, `1/N` | 89 | 92 |
-| **2–16, new only** | – | 93 |
-| 1–32 / every length 2…16 / 3, 6, 12 | – | 93 / 92 / 92 |
+| 2–16, `1/N` | 89 | 89 |
+| **2–16, new only** | – | 90 |
+| 1–32 / every length 2…16 / 3, 6, 12 (`1/N`) | – | 89 / 90 / 89 |
 | 4-gram counts | 79 | – |
-| set of 4-grams | – | 89 |
-| set of 2–16-grams, no position | – | 92 |
-| edit distance | 81 | 83 |
+| 4-grams, `1/N`, no position | – | 81 |
+| 2–16-grams, `1/N`, no position | – | 87 |
+| edit distance | 81 | 81 |
 
 The ceiling of one scale is real and is lifted, in every kind of content. Which
 scales, and which weight at or above `1/N`, hardly matters. **The simple
-alternative rises with it**: the set of 2–16-grams is within a point. It is the
-control from now on.
+alternative rises with it**: 2–16-grams without position are three points behind
+(level on text, 57 against 69 on two symbols). They are the control from now on.
 
 ## 2. Magnitude (`mag.mjs`, 1,000 bytes)
 
