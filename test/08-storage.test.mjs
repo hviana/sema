@@ -17,8 +17,9 @@
 //   1. Construction      — the three databases are created and set up.
 //   2. The DAG           — hash-consed leaves/branches, dense ids, reverse
 //                          parents, byte reconstruction.
-//   3. Identity rules    — exact dedup (everywhere), near dedup (branches
-//                          ONLY), leaves never near-merge.
+//   3. Identity rules    — exact dedup (everywhere); different bytes are
+//                          different nodes; near dedup only when turned on
+//                          (branches ONLY), leaves never near-merge.
 //   4. Gist index        — a node is findable by its own meaning (resonate).
 //   5. Continuation edges— link / next / prev / edgeSourceCount, order & dedup.
 //   6. Halos             — pour accumulates, mass gates visibility, the halo
@@ -54,8 +55,8 @@ const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) => new TextDecoder().decode(b);
 
 // A fresh in-memory store — D flows through the constructor (single source of truth).
-function memStore() {
-  return new SQliteStore({ path: ":memory:", D });
+function memStore(opts = {}) {
+  return new SQliteStore({ path: ":memory:", D, ...opts });
 }
 
 // Deterministic unit-vector source, so gists are reproducible per test.
@@ -231,8 +232,37 @@ test("exact content is interned once (hash-consing)", async () => {
   await s.close();
 });
 
+test("facts one window apart are two facts: by default different bytes never share a node", async () => {
+  // Near dedup used to be on by default and folded these onto one node: the
+  // second fact was lost and its exact question got the first one's answer.
+  // Neither the byte test nor the bar can tell a repeat from another fact, so
+  // merging is the caller's choice (`nearDedup: true`), never the default.
+  const { Meter } = await import("../dist/src/index.js");
+  const facts = [
+    ["Wire transfer of 1000 dollars to account 4417 was it approved by the manager?", "Approved on Monday."],
+    ["Wire transfer of 9000 dollars to account 4417 was it approved by the manager?", "Refused by the bank."],
+    ["Did Marina Voss sign the safety report for the northern warehouse last winter?", "She signed it."],
+    ["Did Marina Moss sign the safety report for the northern warehouse last winter?", "Nobody of that name."],
+    ["The old report says the bridge is safe for heavy trucks, what should drivers do?", "Cross it."],
+    ["The old report says the bridge is not safe for heavy trucks, what should drivers do?", "Turn back."],
+  ];
+  for (const order of [facts, [...facts].reverse()]) {
+    const store = memStore();
+    const mind = new Mind({ seed: 7, store });
+    store.meter = new Meter();
+    await mind.ingest(order);
+    assert.equal(store.meter.nearDedupMerges, 0, "nothing merged");
+    store.meter = null;
+    const ids = order.map(([q]) => mind.resolve(enc(q)));
+    assert.ok(ids.every((id) => id !== null), "every question is a node");
+    assert.equal(new Set(ids).size, order.length, "each its own");
+    for (const [q, a] of order) assert.equal(await mind.respondText(q), a);
+    await store.close();
+  }
+});
+
 test("near dedup folds a branch onto a form learnt WHOLE that it near-duplicates; leaves NEVER merge", async () => {
-  const s = memStore();
+  const s = memStore({ nearDedup: true });
   const next = vecs(5);
   const L = async (c) => s.putLeaf(enc(c), next());
   const [p, q, r, t, u, v, x] = await Promise.all(
@@ -297,21 +327,24 @@ test("near dedup is the same whatever the batch size or session, and `nearDedup:
     "Wire transfer of 9000 dollars to account 4417 approved by the manager.";
   const run = async (opts, reopen = false) => {
     const dir = mkdtempSync(join(tmpdir(), "nd-"));
-    let store = new SQliteStore({ path: join(dir, "s"), ...opts });
+    let store = new SQliteStore({ path: join(dir, "s"), nearDedup: true, ...opts });
     let mind = new Mind({ seed: 7, store });
     await mind.ingest(a);
     if (reopen) {
       await store.close();
-      store = new SQliteStore({ path: join(dir, "s"), ...opts });
+      store = new SQliteStore({ path: join(dir, "s"), nearDedup: true, ...opts });
       mind = new Mind({ seed: 7, store });
     }
     await mind.ingest(b);
+    // a merged twin's bytes are gone: the first resolves, the twin names nothing
     const ids = [a, b].map((t) => mind.resolve(enc(t)));
     await store.close();
     rmSync(dir, { recursive: true, force: true });
-    return ids[0] === ids[1];
+    assert.ok(ids[0] !== null, "the first is a node");
+    return ids[1] === null;
   };
   const merged = await run({});
+  assert.equal(merged, true, "turned on: the twin merged");
   assert.equal(await run({ batchSize: 1 }), merged, "batch size 1");
   assert.equal(await run({ batchSize: 100000 }), merged, "one huge batch");
   assert.equal(await run({}, true), merged, "across a reopen");
@@ -335,7 +368,7 @@ test("near dedup decides on the gists alone: nothing reaches the vector index be
   const b =
     "Wire transfer of 9000 dollars to account 4417 approved by the manager.";
   const dir = mkdtempSync(join(tmpdir(), "nd-"));
-  const store = new SQliteStore({ path: join(dir, "s"), batchSize: 1e6 });
+  const store = new SQliteStore({ path: join(dir, "s"), batchSize: 1e6, nearDedup: true });
   const mind = new Mind({ seed: 7, store });
   const rows = () => {
     const db = new DatabaseSync(join(dir, "s.content.vec"), { readOnly: true });
@@ -365,7 +398,7 @@ test("near dedup reads each end kid's wholes once — nothing above them", async
   // bound: here 1 + 15 reads and 240 rows, growing with the corpus.  Two ends,
   // one range read each, keep it to the wholes in the length band.
   const { Meter } = await import("../dist/src/index.js");
-  const s = memStore();
+  const s = memStore({ nearDedup: true });
   const next = vecs(21);
   const X = await s.putLeaf(enc("shared"), next());
   for (let i = 0; i < 15; i++) {
@@ -395,7 +428,7 @@ test("near dedup finds its target however many parents an end kid has", async ()
   // Reading an end kid's 16 oldest parents lost a merge on a real corpus: the
   // target was the 43rd of 72, under a hub bound of 131.  The proposal reads
   // by length, not by age.  A thousand contexts set the bound at 32.
-  const s = memStore();
+  const s = memStore({ nearDedup: true });
   const next = vecs(24);
   const L = async (c) => s.putLeaf(enc(c), next());
   for (let i = 0; i < 1000; i++) {
@@ -428,7 +461,7 @@ test("near dedup passes a template's shared chunk: its wholes are siblings, not 
   // two facts became one.  An end held by more parents than the hub bound is
   // a template's chunk, passed by one probe.
   const { Meter } = await import("../dist/src/index.js");
-  const s = memStore();
+  const s = memStore({ nearDedup: true });
   const next = vecs(25);
   const X = await s.putLeaf(enc("filler-"), next());
   const gists = [];
@@ -457,7 +490,7 @@ test("near dedup keeps only wholes within its length budget", async () => {
   // A whole longer than the branch + W is not its near-duplicate: the range
   // read returns none of them.
   const { Meter } = await import("../dist/src/index.js");
-  const s = memStore();
+  const s = memStore({ nearDedup: true });
   const next = vecs(22);
   const X = await s.putLeaf(enc("chunk"), next());
   for (let i = 0; i < 10; i++) {

@@ -26,8 +26,10 @@ export interface StoreConfig {
    *  deposit learnt whole by ONE span of at most W bytes, and whose gist clears
    *  the length-aware identity bar against it, reuses that form's id — a
    *  byte-losing compression, decided the same way whatever the batch size,
-   *  flush schedule or session.  On by default; `false` keeps every distinct
-   *  byte sequence its own node. */
+   *  flush schedule or session.  OFF by default: one window apart can be
+   *  another fact (`1000` / `9000 dollars`, `is` / `is not`), and a merged
+   *  fact is answered with its twin's answer.  Turn it on only for a corpus
+   *  whose near twins are known to be repeats. */
   nearDedup: boolean;
   /** Query breadth of the IVF vector indices: clusters probed per query =
    *  ceil(efSearch / 4).  Inserts have no quality knob — the partitioned
@@ -144,7 +146,7 @@ export const DEFAULT_CONFIG: MindConfig = {
     compactEveryNWrites: 50_000,
     overfetch: 4,
     batchSize: 256,
-    nearDedup: true,
+    nearDedup: false,
     bytesCacheMax: 20_000_000,
     recCacheBytes: 10_000_000,
     pendingGistBytes: 16_000_000,

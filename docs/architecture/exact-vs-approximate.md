@@ -12,7 +12,7 @@ where to look, and bytes say what is there. Even recall's last echo re-folds the
 top hit's bytes.
 
 Two different contents share an id only in the store's near dedup at deposit,
-and there structure proposes and bytes decide: one differing span of at most `W`
+off by default, and there structure proposes and bytes decide: one differing span of at most `W`
 bytes, the gist clearing `identityBar` besides (`store.md`). Thresholds gate
 breadth, not truth.
 

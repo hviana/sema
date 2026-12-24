@@ -27,7 +27,7 @@ with distinct content, and every span the fold produced is addressable.
    flat node over the same bytes. Its gist is re-captured, because the same
    bytes fold differently standing alone and embedded, and the index must hold
    the gist that a direct query will present (`fold-contract.md`).
-3. **Near dedup** (`nearDedup`, on by default), branches only, onto a form a
+3. **Near dedup** (`nearDedup`, OFF by default), branches only, onto a form a
    deposit learnt whole (`learntWhole`), decided alike at any batch size, flush
    schedule or session (`nearDedupTarget`). **Proposed by structure:** a
    near-duplicate reuses every chunk away from its one-window difference, so its
@@ -37,8 +37,11 @@ with distinct content, and every span the fold produced is addressable.
    by bytes, then the bar:** identical except one span of at most `W` bytes
    (`differsByOneWindow`), and the exact gists clear the length-aware
    `identityBar` (`X date of birth` is not `X date of death`). This is the only
-   place two different contents share an id; `nearDedup: false` keeps every
-   distinct byte sequence its own node.
+   place two different contents share an id, and why it is opt-in: neither
+   test tells a repeat from another fact. On, it merged facts one digit, one
+   letter or one ` not ` apart, and answered 10 of 252 exact questions with a
+   twin's answer (0 of 252 off). Off, every distinct byte sequence is its own
+   node, near repeats included.
 4. **Mint** a new id.
 
 Refuted: near targets from the unflushed write buffer (the flush schedule
@@ -152,8 +155,9 @@ Maintenance is incremental:
 - `test/02` — the exact round trip.
 - `test/08` — storage: the node layout, halo persistence and 2-bit round trip,
   the `haloMass`/`hasHalo` contract, survival across a reopen, what a deposit
-  learnt whole, near dedup (onto a whole form, kept apart by the bar, alike at
-  every batch size, off with `nearDedup: false`), and the layers: the derived
+  learnt whole, that facts one window apart stay two by default, near dedup
+  when turned on (onto a whole form, kept apart by the bar, alike at every
+  batch size), and the layers: the derived
   one rebuilt from the base answers byte for byte, and catches up when behind or
   lost.
 - `test/36-bloom` — the filters' exactness and persistence; their positions read
