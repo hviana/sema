@@ -1,5 +1,5 @@
 --- base/src/alphabet.ts
-+++ inv15/src/alphabet.ts
++++ inv16/src/alphabet.ts
 @@ -5,6 +5,8 @@
  // resonate; far-apart values are quasi-orthogonal.
  
@@ -27,8 +27,19 @@
 +    if (LAB) this.vecs = labAlphabet(this.vecs, D, `${process.env.SEMA_SALT ?? 0}|${seed}|${D}|${this.config.roughness}|${this.config.seedMask}`);
    }
  }
+--- base/src/config.ts
++++ inv16/src/config.ts
+@@ -144,7 +144,7 @@
+     compactEveryNWrites: 50_000,
+     overfetch: 4,
+     batchSize: 256,
+-    nearDedup: true,
++    nearDedup: false,
+     bytesCacheMax: 20_000_000,
+     recCacheBytes: 10_000_000,
+     pendingGistBytes: 16_000_000,
 --- base/src/geometry.ts
-+++ inv15/src/geometry.ts
++++ inv16/src/geometry.ts
 @@ -8,6 +8,7 @@
  //   3. The same rule recurses level after level until one root remains.
  
@@ -110,7 +121,7 @@
      foldedParts.push({ tree: sema(scaled), len: part.len });
    }
 --- base/src/labalpha.ts	1970-01-01 00:00:00.000000000 +0000
-+++ inv15/src/labalpha.ts
++++ inv16/src/labalpha.ts
 @@ -0,0 +1,50 @@
 +// LAB ONLY: SEMA_ALPHA = none | proj | house | rand | worst
 +export function qrBasisProject(vs: ArrayLike<number>[], D: number, u: Float64Array) {
@@ -163,7 +174,7 @@
 +  return x;
 +}
 --- base/src/labfold.ts	1970-01-01 00:00:00.000000000 +0000
-+++ inv15/src/labfold.ts
++++ inv16/src/labfold.ts
 @@ -0,0 +1,28 @@
 +// @ts-nocheck
 +// LAB ONLY: SEMA_FOLD = "" | affine:K:m:k1 | byte:K:tau:b | cell:K:tau:b — commuting-metric transports behind the same bindRow
@@ -194,7 +205,7 @@
 +/** alphabet orthogonal to EVERY invariant of the transports, then the commuting filter (it commutes with every seat, so it can live here) */
 +export function labAlphabet(vecs, D, key) { if (BAND) { registerAlphabet(vecs); return vecs; } const h = memo.get(key); if (h) return h; const g = geo(D), big = g.cyc.filter((c) => c.n > 1); const U = big.map((c) => { const u = new Float64Array(D); for (let d = 0; d < c.n; d++) u[c.s + d] = 1 / Math.sqrt(c.n); return u; }); let V = isoK(vecs, D, U); const b = KIND === "cell" ? 0 : +P2; if (b > 0) { const F = big.map((c) => { const S = new Float64Array(c.n); for (let k = 0; k < c.n; k++) { let s = 1; if (KIND === "affine") { let q = 1; for (let l = 0; l < +P1; l++) { s += 2 * b * Math.cos(2 * Math.PI * k * q / c.n); q = q * c.a % c.n; } } else for (let t = 1; t <= +P1; t++) s += 2 * b * Math.cos(2 * Math.PI * k * t / c.n); S[k] = Math.max(0, s); } const m = S.reduce((a, x) => a + x) / c.n, f = new Float64Array(c.n); for (let j = 0; j < c.n; j++) { for (let k = 0; k < c.n; k++) f[j] += Math.sqrt(S[k] / m) * Math.cos(2 * Math.PI * k * j / c.n) / c.n; } return [c, f]; }); V = V.map((v) => { const o = new Float64Array(D); for (let d = 0; d < D; d++) if (g.cyc[g.at[d]].n === 1) o[d] = v[d]; for (const [c, f] of F) for (let j = 0; j < c.n; j++) for (let d = 0; d < c.n; d++) o[c.s + (d + j) % c.n] += f[j] * v[c.s + d]; const n = Math.sqrt(dot(o, o)); return Float32Array.from(o, (x) => x / n); }); } memo.set(key, V); return V; }
 --- base/src/mind/attention.ts
-+++ inv15/src/mind/attention.ts
++++ inv16/src/mind/attention.ts
 @@ -641,12 +641,13 @@
    // A vote SUPERSEDED by exact joint evidence (its bytes literally live
    // inside the joint container, yet it climbed elsewhere — grid aliasing)
@@ -271,7 +282,7 @@
          // dominant inherits the dominant's exemption, because that exemption's
          // only warrant is being TOP, and "top" is not a fact about the corpus
 --- base/src/mind/mechanisms/recall.ts
-+++ inv15/src/mind/mechanisms/recall.ts
++++ inv16/src/mind/mechanisms/recall.ts
 @@ -210,13 +210,14 @@
        );
      }
@@ -328,7 +339,7 @@
    return ground(
      topBytes,
 --- base/src/mind/traverse.ts
-+++ inv15/src/mind/traverse.ts
++++ inv16/src/mind/traverse.ts
 @@ -6,6 +6,7 @@
  // The PROJECTIONS built on these walks (follow, conceptHop, reverseContext,
  // project) live in match.ts — the elementary match-and-project operation.
@@ -408,7 +419,7 @@
  }
  
 --- base/src/mind/types.ts
-+++ inv15/src/mind/types.ts
++++ inv16/src/mind/types.ts
 @@ -126,6 +126,8 @@
  
  /** One POINT OF ATTENTION the consensus climb resolved. */
@@ -419,7 +430,7 @@
    anchor: number;
    /** IDF-weighted consensus vote — the strength that orders points. */
 --- base/src/position.ts	1970-01-01 00:00:00.000000000 +0000
-+++ inv15/src/position.ts
++++ inv16/src/position.ts
 @@ -0,0 +1,212 @@
 +// position.ts — LAB. The fold's address algebra (novelty weight), composed from children.
 +//
@@ -634,7 +645,7 @@
 +  return out;
 +}
 --- base/src/sema.ts
-+++ inv15/src/sema.ts
++++ inv16/src/sema.ts
 @@ -6,6 +6,7 @@
    rng,
    Vec,

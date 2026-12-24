@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$here" && git rev-parse --show-toplevel)"
 lab="${1:?usage: setup.sh <empty dir>}"; mkdir -p "$lab"; lab="$(cd "$lab" && pwd)"
-for t in base: inv:householder inv2:tiebreak+householder inv3:tiebreak+householder+tiles inv4:householder+commuting-transports inv9:band-spectrum lab2:lab-exports baseT:consumers inv13:occurrence-phase+consumers inv15:novelty-weight+consumers; do
+for t in base: inv:householder inv2:tiebreak+householder inv3:tiebreak+householder+tiles inv4:householder+commuting-transports inv9:band-spectrum lab2:lab-exports baseT:consumers inv13:occurrence-phase+consumers baseN:consumers+exact-identity inv16:novelty-weight+consumers; do
   d="$lab/${t%%:*}"; p="${t#*:}"; mkdir "$d"
   git -C "$repo" archive d81bcd6 | tar x -C "$d"
   if [ -n "$p" ]; then patch -s -p1 -d "$d" < "$here/patches/$p.patch"; fi

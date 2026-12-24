@@ -120,3 +120,34 @@ The 16-bit counter of the occurrence fold wraps at 65,536 onto a table of the
 same size: occurrences `r` and `r + 65,536` are the same operator, and `r =
 65,536` is the identity. At 70,000–200,000 occurrences this moves the vector by
 less than 2e-5 in cosine. It was harmless; it is now gone with the counter.
+
+## 6. Final evaluation, written before it was read
+
+**Frozen.** The fold: `kern6/position.ts` with `w = 1/√N` (`SEMA_FORM` unset),
+window `λ̄`, contexts of three bytes, spectrum `W…W⁵`; the consumer rules as in
+the previous round, unchanged. Script: `kern6/f6.mjs`. Texts: `kern6/corp6.mjs`,
+eight unrelated sources never read before (coreutils, gnupg, perldiag, urllib3
+changes, the Go specification, vim's Russian messages, vim's Vietnamese tutor,
+LibreOffice's Greek strings), seeds 21 and 22, 150 facts, 12 questions per kind
+of damage; synthetic regimes, seeds 21–26, 60 facts.
+
+**Systems.** A original; B original fold + rules; C = B + a 4-gram index (the
+best simple alternative); D new fold + original consumers; E occurrence fold +
+rules; F new fold + rules. All six store different bytes as different nodes
+(exact identity). `Ad`, `Cd`, `Fd` are A, C, F with near dedup on, so that the
+policy's effect is not credited to a fold.
+
+**Primary.** H1: on sentences of the eight texts, F answers more questions than
+C. The unit is the text: mean difference per text, exact sign-flip test over
+eight, two-sided p < 0.05. H2: on low-entropy input (`bits`, `dna`) F answers at
+least 10 points more than C, with every seed in favour on `bits`. H3: on
+questions nothing stored answers (`none`), F gives a stored answer at most 2
+points more often than C.
+
+**Secondary, reported whatever they say.** D against A (the fold alone); F
+against E; records, phrases, signals, images; two-fact questions (`rel`); 1,000
+and 5,000 facts; geometry on the eight texts (similarity at 5% substitutions of
+2,000 bytes ≥ 0.65, norm, noise); cost.
+
+A replacement is justified if H1–H3 hold. If H1 fails, the fold is not shown to
+beat the simple alternative on ordinary sentences, and that is the verdict.
