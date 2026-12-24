@@ -5,7 +5,9 @@ algebraic property and the mechanism below were checked in isolation; the
 mechanism has **not** been integrated into Sema, and neither the test suite nor
 inference had been run with it at this stage. The follow-up, with the engine
 integration, the full suite and the proofs of what this family cannot do, is in
-[LIMITS.md](LIMITS.md): the mechanism is **not adopted**.
+[LIMITS.md](LIMITS.md): the mechanism is **not adopted**. A different mechanism, with
+the gradualness in the position operator, reaches the original goal in the
+laboratory and is also not in the engine: [BAND.md](BAND.md).
 
 Two problems, kept separate: the similarity **floor** between unrelated texts,
 and the **structural invariance** of the fold (close contents get different
