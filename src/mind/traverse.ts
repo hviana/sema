@@ -6,6 +6,7 @@
 // The PROJECTIONS built on these walks (follow, conceptHop, reverseContext,
 // project) live in match.ts — the elementary match-and-project operation.
 
+import { alignRuns } from "./match.js";
 import { addInto, cosine, dot, normalize, Vec, zeros } from "../vec.js";
 import { LifeMemo, MemoMap } from "../memo.js";
 import {
@@ -1896,6 +1897,61 @@ function partedFrom(
   return { a, fe, qe, storedPart, askedPart, identical };
 }
 
+/** Whether `[s, e)` lies in what tells `form` from a sibling: a proposed
+ *  form of the same frame (the bytes both open and close with hold most of it)
+ *  that leads elsewhere, and parts from it over a region holding `[s, e)`. */
+function toldApart(ctx: MindContext, form: Uint8Array, s: number, e: number, self: number | null, proposals: readonly number[]): boolean {
+  const cap = instanceCap(form.length), mine = self === null ? new Set<number>() : new Set(ctx.store.nextFirst(self, hubBound(ctx)));
+  for (const p of proposals) {
+    if (p === self || !ctx.store.hasNext(p)) continue;
+    const raw = read(ctx, p, cap + 1);
+    if (raw.length > cap) continue;
+    const [pa, pb] = sharedEnds(offsetCanon(ctx, raw), form);
+    if (!dominates(pa + pb, Math.max(form.length, raw.length)) || pa >= e || form.length - pb <= s) continue;
+    if (!ctx.store.nextFirst(p, hubBound(ctx)).some((n) => mine.has(n))) return true;
+  }
+  return false;
+}
+
+/** The identity law for SEVERAL slips: exact runs of at least W bytes, in the
+ *  same order on both sides, pin the two forms together; every part between two
+ *  runs must be identical (`identicalAt`), and the runs must hold most of both. */
+function slipsOf(ctx: MindContext, raw: Uint8Array, read: readonly number[]): boolean {
+  const q = ctx._edgeAsked;
+  if (q === null) return false;
+  const own = offsetCanon(ctx, raw), ask = q.bytes, n = ask.length, m = own.length;
+  const kept: Array<{ qs: number; qe: number; cs: number }> = [];
+  for (const r of alignRuns(ctx, ask, own).sort((x, y) => (y.qe - y.qs) - (x.qe - x.qs) || x.qs - y.qs)) {
+    if (kept.every((o) => r.qe <= o.qs ? r.cs + (r.qe - r.qs) <= o.cs : r.cs >= o.cs + (o.qe - o.qs))) kept.push(r);
+  }
+  kept.sort((x, y) => x.qs - y.qs);
+  let shared = 0;
+  for (const r of kept) shared += r.qe - r.qs;
+  if (!dominates(shared, Math.max(n, m))) return false;
+  const self = resolve(ctx, raw);
+  const forms = [...(q.points ?? []), ...(q.forms ?? []), ...read];
+  let qa = 0, ca = 0;
+  for (const r of [...kept, { qs: n, qe: n, cs: m }]) {
+    let [s, e, a, b] = [ca, r.cs, qa, r.qs];
+    qa = r.qe; ca = r.cs + (r.qe - r.qs);
+    if (s === e && a === b) continue;
+    // at an OPEN END nothing bounds the part: bytes only one of the two holds there extend or cut the
+    // question, they do not misspell it (cover and the climb own them, and keep the extra mark)
+    if ((s === e || a === b) && ((s === 0 && a === 0) || (e === m && b === n))) return false;
+    // an inserted or dropped mark: read the part with its neighbours, up to like size
+    while (!dominates(Math.min(e - s, b - a), Math.max(e - s, b - a))) {
+      if (s > 0 && a > 0 && own[s - 1] === ask[a - 1]) { s--; a--; } else if (e < m && b < n && own[e] === ask[b]) { e++; b++; } else return false;
+      if (Math.max(e - s, b - a) > ctx.space.maxGroup) return false;
+    }
+    const asked = q.raw.subarray(a, b);
+    // what the question spells there is a form the store LEARNT: known exactly, it misspells nothing
+    if (q.sites?.some((x) => x.start < b && a < x.end && x.end - x.start >= ctx.space.maxGroup && !kept.some((k) => k.qs <= x.start && x.end <= k.qe))) return false;
+    if (identicalParts(ctx, raw.subarray(s, e), asked)) continue;
+    if (!withinTolerance(ctx, raw.subarray(s, e), asked) || toldApart(ctx, own, s, e, self, forms)) return false;
+  }
+  return true;
+}
+
 /** Whether a stored form IS the question written differently: one part apart,
  *  and that part identical (`identicalAt`) — `What is the capitol of France?`
  *  for the stored `… capital …`.  The positive side of the parse
@@ -1906,7 +1962,7 @@ export function writesTheQuestion(
   raw: Uint8Array,
   read: readonly number[] = [],
 ): boolean {
-  return partedFrom(ctx, raw, read)?.identical ?? false;
+  return slipsOf(ctx, raw, read);
 }
 
 /** THE QUESTION NAMES A STEP BY ITS USE — the exact tier's third

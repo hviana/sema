@@ -7,6 +7,7 @@ import {
   Vec,
 } from "./vec.js";
 import { LifeMemo } from "./memo.js";
+import { bindContent } from "./position.js";
 
 /** The one structure. A node's vector is the gist of its whole subtree; it also
  *  carries the structure the DAG store interns — its leaf bytes, or its kids. */
@@ -94,16 +95,20 @@ export function companySignature(space: Space, id: number): Vec {
   return v;
 }
 
-/** THE FOLD'S ONE BINDING: a row of vectors, each bound to its two-ended seat
- *  and superposed, unnormalized — `gist[d] += v[seat[d]]`, in row order, from
- *  zero.  Two-ended: the first half takes low seats and the second half high
- *  seats, inward from the tail of the FULL keyring, so interior items keep
- *  their seats when a leading or trailing item is perturbed.  A segment's gist
- *  is this over its bytes (geometry.ts `flatFold`), a group's over its items
- *  (`joinFlat`), a stored node's over its kids (`storedGist`), a window's
- *  ({@link fold}, normalized); one order of float32 additions, so equal rows
- *  give equal bits (geometry.ts `boundCoord` is its one-coordinate twin). */
+/** THE FOLD'S ONE BINDING, unnormalized.  Vectors that cover BYTES are bound by
+ *  what those bytes are and where they stand (position.ts, `bindContent`), so
+ *  the gist is a function of the bytes and not of how they were grouped.  A
+ *  segment's gist is this over its bytes (geometry.ts `flatFold`), a group's
+ *  over its items (`joinFlat`), a stored node's over its kids (`storedGist`), a
+ *  window's ({@link fold}, normalized).
+ *
+ *  Abstract vectors, which cover no bytes, have no position but their seat:
+ *  `gist[d] += v[seat[d]]`, two-ended (the first half low seats, the second
+ *  half high ones), so interior items keep their seats when a leading or
+ *  trailing item is perturbed. */
 export function bindRow(space: Space, row: ArrayLike<Vec>): Vec {
+  const content = bindContent(space.D, row);
+  if (content !== null) return content;
   const n = row.length;
   const gist = new Float32Array(space.D);
   for (let k = 0; k < n; k++) {

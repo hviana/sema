@@ -19,7 +19,8 @@ import type { ExtensionHost } from "../extension.js";
 import type { Hit } from "../store.js";
 import type { Vec } from "../vec.js";
 import { indexOf } from "../bytes.js";
-import { dominates } from "../geometry.js";
+import { dominates, phraseCap } from "../geometry.js";
+import { type Content, contentOf, likeness } from "../kernel.js";
 import { windowIds } from "./canonical.js";
 import { spanBytes, unexplainedSpans } from "./derivation.js";
 import { read, resolve } from "./primitives.js";
@@ -130,9 +131,40 @@ export class Precomputed {
     return meter ? meter.time(phase, fn) : fn();
   }
 
+  private _content?: Content;
+  /** The query as the kernel reads it (kernel.ts). */
+  get content(): Content {
+    return this._content ??= contentOf(this.query);
+  }
+
+  private _contents = new Map<number, Content | null>();
+  /** A stored form as the kernel reads it, or null when it is longer than W
+   *  times the query: such a form holds at most 1/√W of the query's cosine,
+   *  under the reach bar, and is not read (bounded-reads.md). */
+  contentAt(id: number): Content | null {
+    let c = this._contents.get(id);
+    if (c === undefined) {
+      const cap = phraseCap(this.query.length, this.ctx.space.maxGroup);
+      const bytes = read(this.ctx, id, cap + 1);
+      c = bytes.length > cap ? null : contentOf(bytes);
+      this._contents.set(id, c);
+    }
+    return c;
+  }
+
+  /** THE VECTOR PROPOSES, THE BYTES DECIDE: the proposals in the order of the
+   *  exact inner product their gists estimate.  A form not read keeps its
+   *  estimate of the same quantity. */
+  private decided(hits: Hit[]): Hit[] {
+    return hits.map((h) => {
+      const c = this.contentAt(h.id);
+      return c === null ? h : { ...h, score: likeness(this.content, c) };
+    }).sort((a, b) => b.score - a.score || a.id - b.id);
+  }
+
   private _resonance?: Promise<ReadonlyArray<Hit>>;
   /** The response's ONE top-k content-index read: the k learnt forms nearest
-   *  the whole-query gist, ranked.  Recall's every gist tier is built on it,
+   *  the whole-query gist, ranked by the exact kernel ({@link decided}).  Recall's every gist tier is built on it,
    *  and {@link frames} assembles the frame inventory from it.
    *
    *  An ANN query is the single most expensive read in the engine, and two
@@ -142,7 +174,8 @@ export class Precomputed {
   resonance(): Promise<ReadonlyArray<Hit>> {
     return this._resonance ??= this.shared(
       "resonance",
-      () => this.ctx.store.resonate(this.guide, this.k),
+      async () =>
+        this.decided(await this.ctx.store.resonate(this.guide, this.k)),
     );
   }
 

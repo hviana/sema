@@ -76,6 +76,7 @@ interchangeable (`determinism.md`).
 | Public surface / assembly            | `src/index.ts`, `src/mind/mind.ts`                                                                         |
 | Config (capacities, budgets, seed)   | `src/config.ts`                                                                                            |
 | Derived thresholds, fold, Hilbert    | `src/geometry.ts`                                                                                          |
+| Content fold's vector, exact kernel  | `src/position.ts`, `src/kernel.ts`                                                                         |
 | Content canonicalizer (injected)     | `src/canon.ts`                                                                                             |
 | Vector primitives, alphabet, seats   | `src/vec.ts`, `src/alphabet.ts`, `src/sema.ts`                                                             |
 | Perceive / resolve / read primitives | `src/mind/primitives.ts`                                                                                   |

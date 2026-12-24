@@ -30,8 +30,10 @@ unit is `1/√D`.
 
 **`W`: the perception quantum.** Below one window, a byte overlap is chance.
 
-- `identityBar(D, W, len) = max(mergeThreshold, 1 − W/len)`
-- `reachThreshold = 1 − 1/(2W)`
+- `identityBar(D, W, len)`: the mean over the fold's gram lengths `m` of
+  `1 − (w + m − 1)/len`, what one changed run of `w = min(W, len/√D)` bytes leaves
+- `reachThreshold`: the mean of `(1 − 1/(2W))^m`, what is left when half a window's
+  share of the symbols changed, each on its own
 - canonical windows of `W−1` and `W` bytes, and `chainReach = W²`
 
 **`N`: commonness,** with `corpusN = max(2, edge sources)`.
@@ -64,7 +66,7 @@ and `src/mind/canonical.ts` (windows). A new bar is added there, never to
 **`identityBar` must scale with length.** A fixed cosine of `1 − 1/√D` over a
 `4·√D`-byte span tolerates four whole windows of foreign bytes while still
 claiming near-identity. An identity claim may tolerate at most one window (`W`),
-so the bar is `1 − W/len`, floored at `mergeThreshold`. Reusing `mergeThreshold`
+or `1/√D` of the span, so the bar is what that run leaves of the span's grams. Reusing `mergeThreshold`
 for a whole-span claim silently widens the tolerance as the span grows.
 
 **A bar is priced for one quantity only.** `consensusFloor` is calibrated for

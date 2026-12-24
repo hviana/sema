@@ -9,6 +9,7 @@
 
 import { addInto, copy, normalize, Vec, zeros } from "./vec.js";
 import { bindRow, Sema, sema, Space, twoEndedSeat } from "./sema.js";
+import { SCALES, sameNode, standsFor } from "./position.js";
 import { Alphabet } from "./alphabet.js";
 import { LifeMemo } from "./memo.js";
 
@@ -41,41 +42,37 @@ export function mergeThreshold(D: number): number {
 }
 
 /** The scale-aware IDENTITY bar for a whole-span resonance claim over a span
- *  of `len` bytes.  Under the linear fold a cosine reads "fraction of aligned
- *  shared bytes", so a FIXED cosine bar admits a byte budget that grows with
- *  the span: 1 − 1/√D over a 4·√D-byte span tolerates four whole river
- *  windows of foreign content while still claiming "near-identical".  An
- *  identity claim may tolerate at most ONE river window W — the perception
- *  quantum, the same single-window budget near-dedup's differsByOneWindow
- *  grants — so the bar is 1 − W/len, floored at mergeThreshold(D): closer
- *  than the space's crosstalk, no reading — exact gists or the RaBitQ
- *  estimate — can tell one window from noise.  This is the
- *  angle+magnitude form of the identity test: the ANGLE carries the shared
- *  fraction, the span's MAGNITUDE (√len, the linear fold's own norm) converts
- *  the tolerated fraction into tolerated bytes.  Derived from W, D and the
- *  span; never tuned. */
+ *  of `len` bytes.  An identity claim may tolerate at most ONE river window W of
+ *  foreign bytes — the perception quantum, the single-window budget near-dedup's
+ *  `differsByOneWindow` grants — nor more than 1/√D of the span, the share the
+ *  space's own crosstalk covers ({@link mergeThreshold}).  A FIXED cosine cannot
+ *  say it: the fold reads grams of the lengths {@link SCALES}, and one changed
+ *  run of w bytes breaks the w + m − 1 grams of length m it touches, so the bar
+ *  is the mean share left.  Derived from W, D and the span; never tuned. */
 export function identityBar(D: number, maxGroup: number, len: number): number {
-  return Math.max(mergeThreshold(D), 1 - maxGroup / Math.max(1, len));
+  const run = Math.min(maxGroup, len / Math.sqrt(D));
+  // a run of w changed bytes breaks the w + m − 1 grams of length m it touches
+  let left = 0;
+  for (const m of SCALES) {
+    left += 1 - Math.min(1, (run + m - 1) / Math.max(1, len));
+  }
+  return left / SCALES.length;
 }
 
-/** The reach bar: half a river quantum, derived from the fold's own geometry.
- *  A branch folds up to `maxGroup` children, so two forms that differ in ONE
- *  whole child — the smallest distinction perception can mean — sit at cosine
- *  ≈ 1 − 1/maxGroup.  Half that quantum, 1 − 1/(2·maxGroup), is closer than any
- *  single-child difference can be: a positional echo of the same content.
+/** The reach bar: what is left of a form when half a window's share of its
+ *  symbols, 1/(2W), changed, each on its own.  Half a window is less than the
+ *  smallest thing perception groups, so a form nearer than that is the same
+ *  content damaged, and one further off is another.
  *
- *  This is an EQUAL-ARITY replacement law.  The two-ended coordinate frame is
- *  a bijective relabelling of the seats inside that node, so it does not change
- *  the one-child overlap or this bar.  Stability under a leading/trailing
- *  insertion comes from preserving content-defined subtrees and their anchored
- *  coordinates — never from lowering the confidence floor.
- *
- *  Recall uses this as its confidence floor: a query whose nearest resonant
- *  form sits below this bar is structurally unrelated to everything in the store
- *  — further than any single-child variant — and the system returns null rather
- *  than fabricate an answer from an unrelated form.  Derived, never tuned. */
+ *  A gram of m symbols survives when all of them do, (1 − 1/(2W))^m, so the bar
+ *  is the mean of that over the fold's {@link SCALES}.  It is asked of a cosine
+ *  (`express`) and, by recall, of what tells the nearest form from each of its
+ *  rivals (`toldFromRivals`).  Derived, never tuned. */
 export function reachThreshold(maxGroup: number): number {
-  return 1 - 1 / (2 * maxGroup);
+  const untouched = 1 - 1 / (2 * maxGroup);
+  let left = 0;
+  for (const m of SCALES) left += untouched ** m;
+  return left / SCALES.length;
 }
 
 /** The estimator's own noise floor: 1/√D — ONE standard deviation of the
@@ -796,7 +793,7 @@ export function contentFoldIncremental(
   if (aliased) {
     tree = tree.kids === null
       ? sema(tree.v, tree.leaf, null)
-      : sema(Float32Array.from(tree.v), null, tree.kids);
+      : sema(sameNode(Float32Array.from(tree.v), tree.v), null, tree.kids);
   }
   if (tree.kids !== null) normalize(tree.v);
   return { tree, fold: { edges, segs } };
@@ -920,7 +917,7 @@ const vectorFolds = new LifeMemo<FoldAlgebra<Folded>>();
 function vectorFold(space: Space): FoldAlgebra<Folded> {
   return vectorFolds.of(space, () => ({
     join: (items) => joinFlat(space, items),
-    key: (item) => itemKey(item.tree.v),
+    key: (item) => itemKey(shapeCoords((p) => shapeCoord(space, item.tree, p))),
   }));
 }
 
@@ -935,9 +932,21 @@ interface IdentityItem {
   key?: number;
 }
 
-/** The raw gist coordinate `p` of a node whose children are `kids` — the
- *  coordinate {@link flatFold}/{@link joinFlat} would have written: the same
- *  float32 additions, in the same order, from a zero start. */
+/** THE SHAPE'S OWN KEY, coordinate `p`: the atoms under an item bound to their
+ *  seats, group by group, read one coordinate at a time.  Only the grouping of
+ *  an over-long row asks it ({@link groupByLevel}), and both fold algebras ask
+ *  it here, so the tree is the same whatever vector the nodes carry. */
+function shapeCoord(space: Space, node: Sema, p: number): number {
+  const kids = node.kids;
+  return kids === null
+    ? node.v[p]
+    : boundCoord(space, kids.length, (k, at) => shapeCoord(space, kids[k], at), p);
+}
+const shapeCoords = (coord: (p: number) => number): number[] =>
+  Array.from({ length: ITEM_KEY_COORDS }, (_, d) => coord(d));
+
+/** Coordinate `p` of a row bound to its seats: float32 additions in row order,
+ *  from a zero start. */
 function boundCoord(
   space: Space,
   n: number,
@@ -1012,7 +1021,7 @@ export function contentIdentity(
     },
     key: (item) =>
       item.key ??= itemKey(
-        Array.from({ length: ITEM_KEY_COORDS }, (_, d) => item.coord(d)),
+        shapeCoords(item.coord),
       ),
   };
   return groupByLevel(alg, space, segs, levels, 1).id;
@@ -1251,7 +1260,10 @@ export function composeStructuralGist(
     const scaled = zeros(space.D);
     addInto(scaled, direction, Math.sqrt(part.len));
 
-    foldedParts.push({ tree: sema(scaled), len: part.len });
+    foldedParts.push({
+      tree: sema(standsFor(scaled, part.len)),
+      len: part.len,
+    });
   }
 
   if (foldedParts.length === 0) return zeros(space.D);

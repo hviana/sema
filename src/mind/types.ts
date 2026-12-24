@@ -126,6 +126,8 @@ export type DFMode = "inverse" | "direct" | "combined";
 
 /** One POINT OF ATTENTION the consensus climb resolved. */
 export interface Attention {
+  /** The IDF vote on independent evidence only (attention.ts, heldByJoint). */
+  independent?: number;
   /** The learnt context this point resolves to. */
   anchor: number;
   /** IDF-weighted consensus vote — the strength that orders points. */

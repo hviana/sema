@@ -226,7 +226,7 @@ questions, judged on the replication alone.
 
 Ms − Bs +1.7 ± 0.5 (p 0.007), as before. Ms − Is +0.7 ± 0.4, **p 0.082**. False answers
 to the unanswerable, Ms − Bs **+2.2** ± 0.5 (limit 2). Both parts the first run passed by
-a hair fail here. **The present fold stays.** Criterion 2 holds again: Bs − B +0.2 on
+a hair fail here. Criterion 2 holds again: Bs − B +0.2 on
 sentences, −1.7 ± 0.6 (p 0.004) on the unanswerable.
 
 ### One law instead of three rules (written while the replication ran, its results unread)
@@ -255,8 +255,21 @@ The test is left as it is.
 new seed 51, five synthetic regimes, seeds 51–56, arms B, B4, I4, M4. Criterion 2 is
 judged on B4 − B. Criterion 1 on M4 is reported beside the replication's.
 
-## 8. Open
+## 8. In the engine
 
-1. The identity decision derived from the kernel, or taken on the bytes.
-2. Composition with a bounded border, checked against the definition.
-3. Then a frozen evaluation on unseen texts, with the set of 2–16-grams as control.
+The owner of the project chose the new fold as the base the engine is to be built
+on; what was measured above is the fold fitted into an engine written for another
+one. The confirmation run of the single law was stopped to implement it and has
+no result. `src/position.ts` composes with a bounded border (any grouping of the
+same bytes agrees to 1e-6), `src/kernel.ts` decides, the tree is grouped by the
+same keys as before. One check, seed 61, 100 facts, 96 questions each, right answers:
+
+| | original | lab, earlier rules | engine now |
+| --- | --- | --- | --- |
+| six texts (576) | 430 | 474 | 482 |
+| two symbols | 33 | 32 | 71 |
+| DNA | 33 | 38 | 71 |
+| records | 79 | 92 | 91 |
+
+Same sources as the first evaluation, one new seed: a check of the port, not new
+evidence. Against the original, deposits cost about 40% more time, answers the same.

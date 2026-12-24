@@ -4,7 +4,7 @@
 // index and grounds the nearest learned form.  Four tiers, orderly degrading
 // from exact self-match to honest echo.
 
-import { cosine } from "../../vec.js";
+import { likeness } from "../../kernel.js";
 import {
   consensusFloor,
   dominates,
@@ -35,6 +35,47 @@ import { restates as lawRestates } from "../derivation.js";
 import type { PipelineMechanism, Precomputed } from "../pipeline-mechanism.js";
 import { rItem, rNode } from "../trace.js";
 import { substitutionBridge } from "../bridge.js";
+
+/** THE ONE LAW BY WHICH THE QUESTION IS SAID TO BE A STORED FORM.  Of what tells
+ *  the form `x` from each rival `y`, the question `q` holds what the tolerated
+ *  damage would leave ({@link reachThreshold}), on unit contents:
+ *
+ *      ⟨q, x − y⟩ ≥ reach · ⟨x, x − y⟩          with no rival,  ⟨q, x⟩ ≥ reach
+ *
+ *  An unrelated `y` is the background: what any two forms share by chance or by
+ *  template is no evidence.  A near twin is the ambiguity: where the question
+ *  lacks exactly what tells the two apart, it names neither.  The rivals are
+ *  the forms the vector proposed that lead elsewhere; a part of `x` is no
+ *  other reading of it. */
+function toldFromRivals(
+  ctx: MindContext,
+  pre: Precomputed,
+  top: number,
+  proposed: ReadonlyArray<{ id: number }>,
+): boolean {
+  const reach = reachThreshold(ctx.space.maxGroup);
+  const x = pre.contentAt(top);
+  if (x === null) return false;
+  const held = likeness(pre.content, x);
+  if (held < reach) return false;
+  const cap = hubBound(ctx);
+  const own = read(ctx, top);
+  const leads = new Set(ctx.store.nextFirst(top, cap));
+  for (const { id } of proposed) {
+    if (id === top) continue;
+    if (
+      leads.size > 0 &&
+      (!ctx.store.hasNext(id) ||
+        ctx.store.nextFirst(id, cap).some((n) => leads.has(n)))
+    ) continue;
+    const y = pre.contentAt(id);
+    if (y === null || indexOf(own, read(ctx, id), 0) >= 0) continue;
+    if (held - likeness(pre.content, y) < reach * (1 - likeness(x, y))) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /** A recall result. */
 /** THE EXCHANGES THE QUESTION ALMOST IS, PROPOSED BY STRUCTURE.  A question
@@ -210,13 +251,16 @@ export async function recallByResonance(
       );
     }
   }
-  if (spelled.length < 2 && top.score >= idBar) {
+  // The bytes decide what is proposed here, so whatever is above chance may be
+  // proposed; only a hit read as the query ITSELF is held to the identity bar.
+  const propose = significanceBar(ctx.store.D);
+  if (spelled.length < 2 && top.score >= propose) {
     for (const h of whole) {
       // The identity claim is PER HIT, not per tier: hits are ranked
       // nearest-first, and grounding one below the bar under this tier's
       // "near-identical" label would launder byte-overlap noise (observed:
       // "merci" projecting through the unrelated near hit "meraih").
-      if (h.score < idBar) break;
+      if (h.score < propose) break;
       const own = read(ctx, h.id);
       // THE QUESTION WRITTEN DIFFERENTLY: one part apart, and that part the
       // same thing (`identicalAt`) — a typo, a variant spelling.  Recognition
@@ -236,7 +280,7 @@ export async function recallByResonance(
           );
         }
       }
-      if (h.id === qId || restates(own)) {
+      if (h.score >= idBar && (h.id === qId || restates(own))) {
         const rev = ctx.store.prevFirst(h.id, hubBound(ctx));
         const g = reverseContext(ctx, h.id, queryGist, rev);
         if (g !== null) {
@@ -253,30 +297,7 @@ export async function recallByResonance(
     }
   }
 
-  // The query-relative grounding fraction, shared by tiers 2–4 — gated on the
-  // FRACTION OF THE QUERY the grounding explains, not the raw cosine. Root
-  // gists are unit vectors, but their magnitudes are recoverable from the byte
-  // lengths (‖·‖ = √len under the linear fold): cos = shared/√(lenQ·lenG), so
-  // shared/lenQ = cos·√(lenG/lenQ). The raw cosine punished honest containment
-  // — a query fully inside a longer grounded answer scored √(lenQ/lenG) and was
-  // refused — and let a long answer sharing only scaffolding pass; the
-  // query-relative fraction measures exactly what the reach bar means: how much
-  // of THE QUERY the store accounts for. Chance similarity survives the length
-  // conversion AMPLIFIED: the same √(lenG/lenQ) factor that converts an honest
-  // shared fraction into a query-relative one multiplies the estimator/chance
-  // floor too, so a long stored form (√(lenG/lenQ) ≈ 10 at 100×) lifted a
-  // noise-level cosine past the reach bar and grounded pure gibberish
-  // (observed). Only the ABOVE-CHANCE part of the similarity is evidence of
-  // shared content — subtract the significance bar (3/√D, thresholds.md) before
-  // converting. Derived from the existing bars; never tuned.
   const sig = significanceBar(ctx.store.D);
-  const reach = reachThreshold(ctx.space.maxGroup);
-  const fracOfQuery = (cos: number, otherLen: number): number =>
-    Math.min(
-      1,
-      Math.max(0, cos - sig) *
-        Math.sqrt(otherLen / Math.max(1, query.length)),
-    );
 
   // 2. Scaffolding-dominated.
   if (top.score >= sig) {
@@ -663,33 +684,40 @@ export async function recallByResonance(
     }
   }
 
-  // The refusal/echo decision. The echo returns a stored form's bytes AS the
-  // answer — a near-identity claim about the query — and identity-grade
-  // decisions are never made on an estimated score ("approximate scores may
-  // rank and propose; they may never decide", exact-vs-approximate.md): the
-  // RaBitQ estimate overshooting the reach bar echoed a WRONG-entity neighbour
-  // ("capital of Zamunda?" echoed the Armenia fact, observed). The bytes are
-  // read anyway to be echoed, so the decision uses their EXACT fold: one river
-  // fold of the top hit, measured in the same query-relative, chance-corrected
-  // units as the tier above.
-  const topBytes = read(ctx, top.id);
-  const exact = topBytes.length > 0
-    ? cosine(queryGist, gistOf(ctx, topBytes))
-    : 0;
-  if (fracOfQuery(exact, topBytes.length) < reach) {
+  // The refusal/echo decision.  The echo returns a stored form's bytes AS the
+  // answer — a claim that the question IS that form, damaged — and identity is
+  // never decided on an estimated score (exact-vs-approximate.md): `whole` is
+  // in the kernel's exact order, and the claim is held to what tells the form
+  // from its rivals.
+  if (!toldFromRivals(ctx, pre, top.id, whole)) {
     return ground(
       null,
-      "below reach threshold — nothing in the store relates to this query",
+      "below reach threshold — the question holds too little of what tells the nearest form from the others",
       [],
       0,
     );
   }
+  const topBytes = read(ctx, top.id);
   // Echoing the query's own bytes back at it is not an echo of a RELATED
   // form — it is the query restated, which answers nothing.
   if (restates(topBytes)) {
     return ground(
       null,
       "the nearest form IS the query itself — restating it answers nothing",
+      [],
+      0,
+    );
+  }
+  // GEOMETRY CANNOT TELL A SWAPPED WORD FROM DAMAGE; only what the store holds
+  // can.  The refusals the scaffolding tier asks of its anchor, asked of the
+  // form named here.
+  if (
+    otherInstance(ctx, topBytes) !== null ||
+    unlicensedSwap(ctx, topBytes) !== null
+  ) {
+    return ground(
+      null,
+      "the nearest form is the question with one part swapped, which the corpus does not license",
       [],
       0,
     );

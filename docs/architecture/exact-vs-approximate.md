@@ -8,8 +8,10 @@
 query, never re-ranked (`geometry.ts`). A decision taken on a score inherits the
 estimator's error, and an identity minted from one corrupts every count built on
 it; a content address cannot be near-but-wrong. So vectors (gists and halos) say
-where to look, and bytes say what is there. Even recall's last echo re-folds the
-top hit's bytes.
+where to look, and bytes say what is there. The one read of the whole question
+(`Precomputed.resonance`) puts its proposals in the order of the exact kernel on
+their bytes (`src/kernel.ts`), and recall says the question IS a stored form only
+where it holds most of what tells that form from each rival (`toldFromRivals`).
 
 Two different contents share an id only in the store's near dedup at deposit,
 off by default, and there structure proposes and bytes decide: one differing span of at most `W`
