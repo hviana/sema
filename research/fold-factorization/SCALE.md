@@ -192,6 +192,31 @@ was replaced by Ukrainian.) Test: exact sign flip, two-sided, `fin.mjs`.
    > 0 with p < 0.05 on two symbols and on DNA, and false answers rise by at most 2.
 3. Otherwise the present fold stays.
 
+### Result of the frozen evaluation (`ev/final.txt`)
+
+| right % (false %) | A | B | Bs | Is | M | Ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| sentences, 300 facts | 74.0 (19.4) | 82.0 (13.0) | 82.0 (13.2) | 82.8 (12.6) | 83.7 (11.8) | 83.7 (12.2) |
+| two symbols | 38.0 | 38.9 | 72.2 | 78.1 | 43.4 | 78.3 |
+| DNA | 36.8 | 49.3 | 75.9 | 80.9 | 52.4 | 80.6 |
+| records | 79.7 | 89.2 | 89.2 | 92.0 | 92.4 | 92.4 |
+| phrases | 62.7 | 83.3 | 83.7 | 87.3 | 87.2 | 87.2 |
+| sines | 89.6 | 92.9 | 93.9 | 93.8 | 92.9 | 93.8 |
+| grids | 67.7 | 70.8 | 74.5 | 75.7 | 72.4 | 75.0 |
+| two facts | 64.8 | 63.4 | 63.4 | 63.9 | 65.3 | 65.3 |
+| unanswerable: answered | 78.3 | 78.4 | 77.1 | 78.8 | 78.0 | 79.1 |
+
+Ms − Bs on sentences +1.7 ± 0.6 (p 0.016); Ms − Is +0.9 ± 0.3 (p 0.033). False
+answers to the unanswerable, Ms − Bs: +1.997 against a limit of 2, p 0.019 (against
+B +0.7, p 0.47). **Criterion 1 is met by the letter and by one question in 1,152.**
+Criterion 2 is met: Bs − B 0.0 on sentences, +33 on two symbols, +27 on DNA (both
+p 0.031, the least six seeds allow), unanswerable −1.3.
+
+Margins this thin do not carry a replacement. **Replication, fixed before it runs:**
+twelve further unopened sources (`corp10.mjs`), seeds 41 and 42, arms B, Bs, Is, Ms,
+unanswerable questions doubled, criterion 1 unchanged on sentences and unanswerable
+questions, judged on the replication alone.
+
 ## 8. Open
 
 1. The identity decision derived from the kernel, or taken on the bytes.
