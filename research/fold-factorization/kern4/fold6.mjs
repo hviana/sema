@@ -1,0 +1,9 @@
+// CANDIDATE 6 = Fold5 with the affine group of the FIELD GF(2^m):  x -> a*x ^ z.  2-transitive, so on zero-sum vectors no invariant subspace is left (commutant dimension 2).
+// (affine maps mod 2^m keep x mod 2, x mod 4 ...: small invariant subspaces, the same kind of floor HEAD had.)
+import{Fold5}from"./fold5.mjs";import{rng}from"../kern3/lib30.mjs";
+const POLY={2:7,3:11,4:19,5:37,6:67,7:131,8:285,9:529,10:1033,11:2053,12:4179,13:8219};
+const F={};export const field=m=>F[m]??=(()=>{const n=1<<m,exp=new Uint16Array(3*n),log=new Uint16Array(n);let x=1;for(let i=0;i<n-1;i++){exp[i]=x;log[x]=i;x<<=1;if(x&n)x^=POLY[m]}if(x!==1)throw"not primitive "+m;for(let i=n-1;i<3*n;i++)exp[i]=exp[i%(n-1)];return{n,exp,log}})();
+const mix=(h,x)=>{h=Math.imul(h^x,0x9e3779b1);h^=h>>>15;h=Math.imul(h,0x85ebca6b);return(h^h>>>13)>>>0};
+export class Fold6 extends Fold5{constructor(D,V,seed,o={}){super(D,V,seed,o);const m=Math.log2(D),r=rng(seed^0x6f);this.F=field(m);if(D%(4*this.S))throw"blocks";this.la=Uint16Array.from({length:256},()=>Math.floor(r()*(D-1)));this.za=Uint16Array.from({length:256},()=>Math.floor(r()*D));const bm=D/this.S;this.fb=field(Math.log2(bm));this.bm=bm;for(const B of this.bl){B.l=Uint16Array.from({length:4096},()=>Math.floor(r()*(bm-1)));B.z=Uint16Array.from({length:4096},()=>Math.floor(r()*bm))}}
+ // composition: x -> a2*(a1*x^z1)^z2
+ unit(b,i,oc,out,v=this.V[b[i]]){const{D,k,F:{exp,log}}=this,q=D-1;let la=0,z=0;for(let j=Math.min(k,i);j>=1;j--){const c=b[i-j];z=(z?exp[log[z]+this.la[c]]:0)^this.za[c];la=(la+this.la[c])%q}const bm=this.bm,fb=this.fb;for(let s=0;s<this.S;s++){const B=this.bl[s],r=oc?oc[s][i]:0;if(!r){for(let d=B.at;d<B.at+bm;d++)out[d]=v[d?exp[log[d]+la]^z:z]}else{const h=r<4096?r:1+mix(77,r)%4095,l=B.l[h],y=B.z[h];for(let e=0;e<bm;e++){const d=B.at+(e?fb.exp[fb.log[e]+l]^y:y);out[B.at+e]=v[d?exp[log[d]+la]^z:z]}}}}}

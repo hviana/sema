@@ -1,0 +1,16 @@
+test/03-recall.test.mjs
+test/08-storage.test.mjs
+test/153-a-cheaper-bound-is-looked-at-first.test.mjs
+test/154-the-question-names-the-step.test.mjs
+test/155-the-relation-read-off-another-instance.test.mjs
+test/159-two-things-meet.test.mjs
+test/188-a-form-with-a-span-left-out.test.mjs
+test/24-generalization.test.mjs
+test/29-counterfactual.test.mjs
+test/31-audit.test.mjs
+test/36-already-answered-fusion.test.mjs
+test/50-cast-analog-consensus-floor.test.mjs
+test/55-cost-meter.test.mjs
+test/63-fold-invariants.test.mjs
+test/74-prefix-trap-not-sprung-early.test.mjs
+test/95-wide-resonance-removed.test.mjs
