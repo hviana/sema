@@ -3,23 +3,28 @@
 > **Law:** whatever voices what a learnt form leads to says that this fact
 > answers this question; that is judged once, by one law, whoever says it.
 
-A candidate declares the forms it was read off (`MechanismResult.reads`); where
-it names none and voices a stored fact, they are the forms the store itself says
-lead to it. The market judges it by them before weighing it (`judge`,
-`src/mind/licence.ts`): refused, an answer, or a **premise**. Each thing it
-voices is owed to a form the question asks: of forms that lead to the whole
-answer one asked is enough, and of forms that each voice a part (a comparison, a
-composition) every one is asked, or is a fact **cited** for what it says itself
-(`Ice is cold`) beside another, where the question names one of them. What reads
-none, constructed or cut from the question, stands on its own accounting: where
-the question asks no form it speaks for, it explains most of the question, by
-its novelty (`contrast`), frame aside, or it is refused. A computed piece owes
-none of it. It is a premise where the forms it speaks for (`used`) leave
-something owed (`Where was Mira Osk born?`, of a `Mira Osk` two facts meet at;
-`test/160.7`). The composition stands only on licensed sites (`compose`), so one
-refused topic does not take the others with it. What named the step from a form
-to what it leads to is accounted with it (`askedEvidence`, `evidence.md`); read
-backwards, to what leads to it, a form accounts for nothing.
+A candidate declares the forms it was read off (`MechanismResult.reads`), empty
+where it was read off none; where it declares nothing and voices a stored fact,
+they are the forms the store itself says lead to it. The market judges it by
+them before weighing it (`judge`, `src/mind/licence.ts`): refused, an answer, or
+a **premise**. Each thing it voices is owed to a form the question asks: of
+forms that lead to the whole answer one asked is enough, and of forms that each
+voice a part (a comparison, a composition) every one is asked, or is a fact
+**cited** for what it says itself (`Ice is cold`, never another instance of the
+question) beside another, where the question names one of them. A form the
+answer speaks of for a reason of its own, the one put in the place of another
+(`…were Lyon?`), need not be asked: it is declared with the spans that name it
+(`names`), and one of those, no frame, is its own in the store (`Held.names`,
+`test/29`, `test/160.8`). What reads none, constructed or cut from the question,
+stands on its own accounting: where the question asks no form it speaks for, it
+explains most of the question, by its novelty (`contrast`), frame aside, or it
+is refused. A computed piece owes none of it. It is a premise where the forms it
+speaks for (`used`) leave something owed (`Where was Mira Osk born?`, of a
+`Mira Osk` two facts meet at; `test/160.7`). The composition stands only on
+licensed sites (`compose`), so one refused topic does not take the others with
+it. What named the step from a form to what it leads to is accounted with it
+(`askedEvidence`, `evidence.md`); read backwards, to what leads to it, a form
+accounts for nothing.
 
 Each form is an **experience**: itself, and what followed it
 (`src/mind/held.ts`).
@@ -43,7 +48,9 @@ question asks an experience (`Held.asks`) when
   counts, what it is about first. What the question holds of the one's own
   passes what it holds of the other's by what a window adds (`WINDOW_MASS`), or
   it writes the one's but for damage, and the other's with more or not at all
-  (`test/190.32`);
+  (`test/190.32`); where neither tells, the one it lacks only by damage is meant
+  over one it leaves a window out of (a title without its quotes,
+  `test/190.39`);
 - what it writes of it is **its own in the store** (`Held.isIts`): of a form it
   leaves a window or more out of, no other experience holds all it writes
   (`heldElsewhere`), proposed or not. The larger the corpus, the more of a form
@@ -52,18 +59,21 @@ question asks an experience (`Held.asks`) when
 - it puts **no other thing** in the place of what the experience is about: where
   the place is known by what stands at both sides, and one of the two is a
   window and neither less than half of one, for less is damage; nor, in any
-  place, what a rival says there (`test/190.36`). Other words elsewhere are
-  another way of asking.
+  place and of any size, what a rival says there (`test/190.36`). Other words
+  elsewhere are another way of asking.
 
-**What the fact tells** is read beside its subject too (`Held.asksOther`): where
-the question ends on that subject and writes, in the place of what the fact says
-of it, what the store tells of others, it asks another thing; and so it does,
-wherever it writes it, in two windows that are no frame, where it writes nothing
-of what the experience tells (`director` beside `Burt Reynolds`, of whom only a
-citizenship is known). What it writes of another form it asks is of that one.
-`The
-father of Mary is Louis` is no answer to
-`What is the cause of death of Mary?` once the store tells anyone's cause of
+**Which fact** a form of several leads to is the one the question tells apart
+(`chooseNext`, `evidence.md`). **What the fact tells** is read beside its
+subject too (`Held.asksOther`): where the question ends on that subject and
+writes, in the place of what the fact says of it, what the store tells of
+others, or, where it names none of several facts, anything in the place of what
+tells this one from the rest (`religion`, between a father and a mother), it
+asks another thing; and so it does, wherever it writes it, in two windows that
+are no frame, where it writes nothing of what the experience tells (`director`
+beside `Burt Reynolds`, of whom only a citizenship is known). What it writes of
+another form it asks is of that one. `The
+father of Mary is Louis` is no answer
+to `What is the cause of death of Mary?` once the store tells anyone's cause of
 death.
 
 **Written** is a quantity of the kernel, not a count of bytes: of a part, the

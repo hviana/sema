@@ -1138,3 +1138,34 @@ test("154.25 a chain runs past a fork only to the continuation the question name
   assert.equal(await m.respondText("the yard"), "the main line");
   await m.store.close();
 });
+
+test("154.26 of several facts of one subject, the question's own is told, whichever was taught first", async () => {
+  const names = ["Ann Lee", "Ion Sol", "Rui Paz", "Lia Mor", "Teo Gil"];
+  const told = {
+    father: ["Bob Ray", "Jon Kay", "Max Fox", "Abe Orr", "Cal Dov"],
+    mother: ["Eve Kay", "Ida Lux", "Una Tew", "Zoe Hall", "Amy Birk"],
+    occupation: ["baker", "pilot", "nurse", "judge", "miner"],
+  };
+  const fact = (r, i) => `The ${r} of ${names[i]} is ${told[r][i]}.`;
+  const relations = Object.keys(told);
+  for (const order of [relations, relations.toReversed()]) {
+    const m = new Mind({
+      seed: 7,
+      store: new SQliteStore({ path: ":memory:" }),
+    });
+    await m.ingest(
+      order.flatMap((r) => names.map((n, i) => [n, fact(r, i)])),
+    );
+    for (const r of relations) {
+      for (const i of names.keys()) {
+        assert.equal(
+          await m.respondText(`What is the ${r} of ${names[i]}?`),
+          fact(r, i),
+        );
+      }
+    }
+    // What nobody tells picks none of them.
+    assert.equal(await m.respondText("What is the religion of Ann Lee?"), "");
+    await m.store.close();
+  }
+});

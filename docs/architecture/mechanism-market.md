@@ -33,6 +33,7 @@ interface MechanismResult {
   provenance?;
   piece?; // an answer of its one accounted stretch alone
   reads?; // the learnt forms whose continuations it voices
+  names?; // those the question only names, and where it names them
 }
 ```
 
@@ -80,12 +81,12 @@ common.
 3. **Visible budget.** Every loop at corpus scale is capped by a named bound:
    `hubBound`, or `Precomputed.k = 2·recallQueryK` (`bounded-reads.md`).
 4. **Evidence travels.** A candidate carries `accounted` and `moves`, and
-   optionally `reads`, `scaffolding` (spans of the question nothing recognised
-   that the answer carries through; they break ties, and are not voiced where
-   they are asked again, `closure.md`), `complete` (a continuation reached by
-   identity, which nothing after grounding may extend), `used` (the anchors it
-   speaks for), `piece` (which composes) and `provenance`, honoured whoever set
-   them.
+   optionally `reads`, `names`, `scaffolding` (spans of the question nothing
+   recognised that the answer carries through; they break ties, and are not
+   voiced where they are asked again, `closure.md`), `complete` (a continuation
+   reached by identity, which nothing after grounding may extend), `used` (the
+   anchors it speaks for), `piece` (which composes) and `provenance`, honoured
+   whoever set them.
 
 ## Two disciplines
 

@@ -1069,3 +1069,26 @@ test("190.38 what is held weighs the same whichever repeat of it that is", () =>
   assert.ok(first > 0);
   assert.equal(first, second);
 });
+
+test("190.39 what only damage separates from the question is meant over what leaves a window out", async () => {
+  const works = [
+    ["Romeo and Juliet", "William Shakespeare"],
+    ["The Time Machine", "Herbert Wells"],
+  ];
+  const facts = works.flatMap(([w, by]) => [
+    [`Who wrote about ${w} in an essay?`, `A critic of ${w} did.`],
+    [`Who wrote "${w}"?`, ` ${by} wrote it.`],
+  ]);
+  await asks(
+    await mindOf(facts),
+    works.map(([w, by]) => [`Who wrote ${w}?`, ` ${by} wrote it.`]),
+  );
+  // Of two it lacks as little of, it names neither.
+  await asks(
+    await mindOf([
+      ["door code of Room 12", "alpha"],
+      ["door code of Room 13", "beta"],
+    ]),
+    [["door code of Room 1", ""]],
+  );
+});

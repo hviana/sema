@@ -16,7 +16,6 @@ import type { Content } from "../../kernel.js";
 import { read } from "../primitives.js";
 import { windowIds } from "../canonical.js";
 import {
-  answersOtherQuestions,
   argmaxBy,
   guidedFirst,
   heldElsewhere,
@@ -53,6 +52,7 @@ import {
 import { rItem, rNode } from "../trace.js";
 import {
   coveredOf,
+  type MechanismResult,
   type PipelineMechanism,
   type Precomputed,
 } from "../pipeline-mechanism.js";
@@ -104,8 +104,10 @@ export interface CastResult {
   /** A human-readable label for the query bytes this schema left
    *  unexplained — purely diagnostic, never priced (see the module's
    *  Task 2 note in pipeline.ts's Candidate interface). */
-  /** What it answers for (`MechanismResult.reads`), where it does. */
+  /** What it answers for (`MechanismResult.reads`), where it does, and what the
+   *  question only names (`MechanismResult.names`). */
   reads?: readonly number[];
+  names?: MechanismResult["names"];
 }
 
 /** The seat that establishes a node's role in an analogical comparison:
@@ -357,36 +359,6 @@ export async function counterfactualTransfer(
     }
   }
   const isRoot = (id: number) => roots.some((r) => r.anchor === id);
-  // VOICEABLE — a structure whose own learnt content a schema may SPEAK.
-  //
-  // The gate below asks only that the weave TOUCH a committed point.  That is
-  // the right question for MEMBERSHIP — a weave needs uncommitted structure to
-  // compare against; that is what an analogy IS — and the wrong one for
-  // VOICING: satisfied by any committed bystander, it lets every OTHER aligned
-  // point put its own learnt content into the answer while a root that
-  // contributed nothing holds the door open.  The refusal note below already
-  // states the principle — "CAST refuses to transfer through content the climb
-  // itself never settled on" — it was simply never asked of the structure a
-  // schema actually transfers THROUGH.
-  //
-  // Measured on a two-hop question over dialogue filler (N ~ 103,
-  // consensusFloor 5.13): the climb committed ONE root at vote 8.13, and
-  // substitution then voiced a filler deposit at vote 0.15 together with a
-  // second structure at 0.57 — neither committed, both an order of magnitude
-  // below the floor, while the licensing root supplied no bytes at all.
-  //
-  // OR THE QUERY NAMED IT.  Commitment is not the only warrant: a structure the
-  // asker QUOTED is content the query did ask about, whoever the climb settled
-  // on.  The naming test is the one redirection's own `named` list uses — an
-  // aligned run starting at the structure's OPENING bytes (`cs === 0`) — and
-  // NOT merely "has an aligned run", which every weave point has by
-  // construction.  Without this disjunct the gate refuses test/29 B3 ("what if
-  // the capital of France were Lyon?" must answer about Lyon), where the
-  // substitute is named outright and the climb never commits it.
-  const namedFromOpening = (p: Point): boolean =>
-    p.runs.some((r) => r.cs === 0 && usable(r.qs, r.qe));
-  const voiceable = (p: Point): boolean =>
-    isRoot(p.anchor) || namedFromOpening(p);
   // The weave must touch a COMMITTED point of attention: the dominant
   // structure itself, or another aligned point the climb committed to.
   if (!points.some((p) => isRoot(p.anchor))) {
@@ -436,6 +408,7 @@ export async function counterfactualTransfer(
   // no less.
   const runSpans = (p: Point): Array<[number, number]> =>
     p.runs.map((r) => [r.qs, r.qe] as [number, number]);
+  const naming = (p: Point) => ({ form: p.anchor, by: runSpans(p) });
   const results: CastResult[] = [];
   const record = (
     answer: Uint8Array | null,
@@ -443,7 +416,7 @@ export async function counterfactualTransfer(
     used: ReadonlySet<number> | undefined,
     moves: number,
     accounted: Array<[number, number]>,
-    reads?: readonly number[],
+    spoken: Pick<CastResult, "reads" | "names">,
   ): void => {
     if (answer === null) return;
     ctx.trace?.step(
@@ -457,7 +430,7 @@ export async function counterfactualTransfer(
       used: used ?? new Set(),
       accounted,
       moves,
-      reads,
+      ...spoken,
     });
   };
   ctx.trace?.step(
@@ -469,21 +442,6 @@ export async function counterfactualTransfer(
   const lastRun = (p: Point) => p.runs[p.runs.length - 1];
   const qv = pre.content;
   const compared = points.map((p) => p.anchor);
-
-  // NO TRANSFER THROUGH ANOTHER INSTANCE OF THE QUESTION (held.ts,
-  // `isAnother`): what it shares with the query is frame, and its seat is
-  // its own filler's answer, so no schema voices it: `Where was the father of
-  // Z born?` took `Where was Y born?` as subject and voiced its opening:
-  // `Where was fatherThe father of Z is X.`  One read per point, memoised.
-  const coInstances = new Map<number, boolean>();
-  const isCoInstance = (anchor: number): boolean => {
-    let v = coInstances.get(anchor);
-    if (v === undefined) {
-      v = pre.held.isAnother(anchor, compared);
-      coInstances.set(anchor, v);
-    }
-    return v;
-  };
 
   // TWO THINGS NAMED.  A comparison voices two structures, so the question
   // must name EACH with material of its own: W-windows of the question the
@@ -619,14 +577,11 @@ export async function counterfactualTransfer(
       points.flatMap((s) => {
         if (s === p) return [];
         const f = fillerRun(s, r.qs);
-        // …and the subject is a structure OF THIS QUESTION: a fragment whose
-        // continuations the question names none of answers other questions
-        // (traverse.ts, `answersOtherQuestions`), the bar redirection holds
-        // its substitute to below.  `director`, inheriting every `… director`
-        // fact, filled the seat of `Premium (film)` with itself.
+        // …and the subject is a structure the question NAMES (held.ts):
+        // `director`, inheriting every `… director` fact, filled the seat of
+        // `Premium (film)` with itself.
         return f !== null && f.cs < quantum && usable(f.qs, f.qe) &&
-            !answersOtherQuestions(ctx, s.anchor, query.length, f.qe - f.qs) &&
-            !isCoInstance(s.anchor)
+            pre.held.names(s.anchor, runSpans(s))
           ? [{ point: s, run: f }]
           : [];
       }),
@@ -641,13 +596,11 @@ export async function counterfactualTransfer(
         return null;
       }
       // The DISPLACED STRUCTURE is what this schema speaks — the answer is its
-      // tail past the seat plus its own continuation — so it must be
-      // voiceable.  Filtered HERE rather than after the argmax so an eligible
-      // structure with less depth still fires the schema, instead of an
-      // ineligible deepest candidate suppressing it outright.  The SUBJECT is
-      // deliberately not gated: `fillerOf` reads the QUERY's own bytes for it,
-      // so it contributes what the asker already said, not learnt content.
-      if (!voiceable(p) || isCoInstance(p.anchor)) return null;
+      // tail past the seat plus its own continuation — so the question must
+      // name it (held.ts).  Filtered HERE rather than after the argmax so an
+      // eligible structure with less depth still fires the schema, instead of an
+      // ineligible deepest candidate suppressing it outright.
+      if (!pre.held.names(p.anchor, runSpans(p))) return null;
       const before = beforeOf(p, r);
       if (before === undefined) return null;
       // …and the question NAMES the displaced structure, as a comparison must
@@ -755,6 +708,7 @@ export async function counterfactualTransfer(
       // happened to align (a third, unrelated point in the same weave
       // contributes nothing to what substitution itself explains).
       [...runSpans(subj.point), ...runSpans(proj)],
+      { names: [subj.point, proj].map(naming) },
     );
   }
 
@@ -833,22 +787,9 @@ export async function counterfactualTransfer(
     true,
   )?.item;
   // The SUBSTITUTE is what redirection speaks — the answer IS `project(last)`,
-  // its own fact — so the same bar applies.  The displaced structure is only
-  // recognised as the slot being overridden and is never voiced, so it is
-  // deliberately not gated here.
-  // …and the substitute must lead somewhere FOR THIS QUESTION: a fragment
-  // whose continuations the question names none of answers other questions
-  // (traverse.ts, `answersOtherQuestions`).  `ong)?`, the tail of every
-  // `… (… Song)?` question, was "named" by `What is the place of birth of the
-  // performer of song Heaven (Namie Amuro Song)?`, and redirection voiced
-  // its most-poured stranger's birthplace.
-  const stranger = last !== undefined &&
-    answersOtherQuestions(
-      ctx,
-      last.point.anchor,
-      query.length,
-      last.run.qe - last.run.qs,
-    );
+  // its own fact — so the question must name it (`names`, licence.ts).  The
+  // displaced structure is only recognised as the slot being overridden and is
+  // never voiced.
   // …and the dominant must be DISPLACED: redirection replaces the dominant's
   // answer, so a question that already restates one of the dominant's
   // established continuations keeps it (`the capital of France is … and Paris
@@ -866,8 +807,7 @@ export async function counterfactualTransfer(
     p.runs.some((r) => r.cs === 0 && r.qe - r.qs === p.ctx.length);
   if (
     last !== undefined && last.point !== dominant &&
-    voiceable(last.point) && !stranger && displaced &&
-    !isCoInstance(last.point.anchor) &&
+    displaced &&
     !(whole(dominant) && whole(last.point))
   ) {
     const g = await project(ctx, last.point.anchor, qv);
@@ -893,6 +833,7 @@ export async function counterfactualTransfer(
         // substitute's own aligned run — not every OTHER point the weave
         // happened to align.
         [...runSpans(dominant), ...runSpans(last.point)],
+        { names: [naming(last.point)] },
       );
     }
   }
@@ -1239,13 +1180,6 @@ export async function counterfactualTransfer(
     }
     return false;
   });
-  // …and both analogs must be something the question is ABOUT (`isCoInstance`):
-  // `Where was the performer of song God (Lennon Song) born?` compared `Where
-  // was Shakira (Shakira Song) born?` with `John Lennon` and voiced Shakira's
-  // birthplace; an analog `Where was Robert, 1st Earl of Gloucester … born?`
-  // was voiced whole beside the first hop of `Where was the father of …?`.
-  const coInstanceAnalog = isCoInstance(dominant.anchor) ||
-    (bestAnalog !== null && isCoInstance(bestAnalog.anchor));
   // …and neither is the question ITSELF: a structure whose bytes are the
   // question's under the response's equivalence (`Who painted The Gleaners?`
   // for `Who painted the gleaners?`) is the question restated, not something
@@ -1264,7 +1198,6 @@ export async function counterfactualTransfer(
     bestAnalog !== null &&
     oneRoot &&
     !questionItself &&
-    !coInstanceAnalog &&
     !cmpDismisses &&
     cmpMaxGap < dominant.ctx.length &&
     analogNamedApart() &&
@@ -1398,7 +1331,7 @@ export async function counterfactualTransfer(
       // continuation edge reached it (that alignment IS the query evidence
       // the hop rests on).
       cmpAccounted,
-      [dominant.anchor, bestAnalog.anchor],
+      { reads: [dominant.anchor, bestAnalog.anchor] },
     );
   } else if (bestAnalog !== null) {
     ctx.trace?.step(
@@ -1413,9 +1346,6 @@ export async function counterfactualTransfer(
           `about each, so seating one against another as analogs is refused`
         : questionItself
         ? `an analog is the question itself, restated — not a structure it weaves`
-        : coInstanceAnalog
-        ? `an analog is another instance of the question's frame — its ` +
-          `seat is another filler's answer, not what the question asks about`
         : cmpDismisses
         ? `a frame-tier analog under an untrusted root dismisses stored ` +
           `query content its alignment never accounted for — comparison ` +
@@ -1480,6 +1410,7 @@ export const castMechanism: PipelineMechanism = {
       moves: c.moves,
       used: c.used,
       reads: c.reads,
+      names: c.names,
     }));
   },
 };

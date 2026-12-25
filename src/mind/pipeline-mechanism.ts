@@ -813,9 +813,17 @@ export interface MechanismResult {
   /** WHAT THIS ANSWER WAS READ OFF — the learnt forms whose continuations it
    *  voices as the question's answer.  The market judges them alike for every
    *  candidate (licence.ts): refused where one answers another question, a
-   *  premise where the question asks past them.  Omit the field and the market
+   *  premise where the question asks past them.  Empty says that no form's
+   *  continuation is the answer; omit both this and `names` and the market
    *  finds the forms that lead to `bytes`. */
   reads?: readonly number[];
+  /** THE LEARNT FORMS THE QUESTION ONLY NAMES, each with the spans of the
+   *  question that name it: the answer speaks of them for a reason of its own
+   *  (one put in the place of another, one whose place is filled anew), and the
+   *  question need not ask them.  The market asks of each, whoever declares it,
+   *  that those spans name it (`Held.names`), and judges the answer by what it
+   *  explains. */
+  names?: ReadonlyArray<{ form: number; by: ReadonlyArray<[number, number]> }>;
 }
 
 // ── PipelineMechanism ────────────────────────────────────────────────────────

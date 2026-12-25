@@ -108,9 +108,9 @@ methods; `mind.ts` is a thin assembly.
 
 Implement `PipelineMechanism` (`floor` → admissible bound or `null`; `run` →
 candidates: `bytes`/`accounted`/`moves`, optional
-`reads`/`scaffolding`/`complete`/`used`/`piece`/`provenance`). Register it with
-`new Mind({ mechanisms: [...defaultMechanisms, yours] })`; verify the four
-market constraints. → `docs/architecture/mechanism-market.md`
+`reads`/`names`/`scaffolding`/`complete`/`used`/`piece`/`provenance`). Register
+it with `new Mind({ mechanisms: [...defaultMechanisms, yours] })`; verify the
+four market constraints. → `docs/architecture/mechanism-market.md`
 
 ### Add an ALU operation
 

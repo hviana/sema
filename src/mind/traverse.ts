@@ -7,7 +7,7 @@
 // project) live in match.ts — the elementary match-and-project operation.
 
 import { orderedRuns } from "./match.js";
-import { type Content, contentOf, mutual } from "../kernel.js";
+import { type Content, contentOf, mutual, standing } from "../kernel.js";
 import { addInto, cosine, dot, normalize, Vec, zeros } from "../vec.js";
 import { LifeMemo, MemoMap } from "../memo.js";
 import {
@@ -16,6 +16,7 @@ import {
   chainReach,
   cohortFrame,
   conceptThreshold,
+  damageLeaves,
   dominates,
   instanceCap,
   phraseCap,
@@ -50,6 +51,7 @@ import { type WindowIndex, windowIndex, witness } from "./evidence.js";
 import { holdersFrom } from "./junction.js";
 import {
   maskSpans,
+  type Span,
   spanBytes,
   unexplainedSpans,
   unionSpans,
@@ -754,8 +756,9 @@ export function argmaxBy<T>(
 export function guidedFirst(
   ctx: MindContext,
   id: number,
+  quiet = false,
 ): number | undefined {
-  const pick = guidedNext(ctx, id);
+  const pick = guidedNext(ctx, id, quiet);
   if (pick !== undefined) return pick;
   // No guide in flight (or nothing chosen): the first-inserted edge, read
   // with LIMIT 1 — never the full fan-out.
@@ -766,6 +769,7 @@ export function guidedFirst(
 export function guidedNext(
   ctx: MindContext,
   node: number,
+  quiet = false,
 ): number | undefined {
   if (ctx._edgeGuide === null) return undefined;
   // The pick memo is BYPASSED while a rationale trace is attached (every
@@ -775,32 +779,27 @@ export function guidedNext(
   // (read-only) store, the guide and the consensus climb's points once they
   // exist (the memo is cleared when they arrive), so recomputation yields the
   // same pick.
-  if (!ctx.trace) {
+  if (!ctx.trace || quiet) {
     const memo = ctx._edgeChoice.get(node);
     if (memo !== undefined) return memo === -1 ? undefined : memo;
   }
-  const pick = chooseNext(ctx, node, ctx._edgeGuide);
-  if (!ctx.trace) ctx._edgeChoice.set(node, pick ?? -1);
+  const pick = chooseNext(ctx, node, ctx._edgeGuide, quiet);
+  if (!ctx.trace || quiet) ctx._edgeChoice.set(node, pick ?? -1);
   return pick;
 }
 
-/** Disambiguate among a node's learnt continuations: first by the question's
- *  own witness of an establishing context (the exact tier, see
- *  {@link askedContinuations}), then by distributional support.  NOTE the
- *  `guide` contract: its VALUE is deliberately unused —
- *  only its PRESENCE gates disambiguation (a null guide means no query is in
- *  flight, so structural walkers keep plain first-edge behaviour).  What a
- *  short answer shares with the question is accident, not relatedness, so the
- *  evidence consulted is structural: each candidate's reverse-edge support
- *  count (see below).  Contrast {@link chooseAmong}, the REVERSE-direction
- *  disambiguator, whose candidates are whole learnt contexts, questions of the
- *  same kind, and which therefore scores by what each and the guide explain of
- *  one another.  The two directions consult different
- *  halves of the evidence on purpose. */
+/** Disambiguate among a node's learnt continuations, each a fact of the same
+ *  form and the rivals of one another: first by the question's own witness of an
+ *  establishing context, or by what it says of each fact and not of the others
+ *  (the exact tier, see {@link askedContinuations}), and only among those it does
+ *  not tell apart by distributional support.  A null guide means no query is in flight, so
+ *  structural walkers keep plain first-edge behaviour.  `quiet` leaves no
+ *  `disambiguate` step: a reader that weighs a form takes none. */
 export function chooseNext(
   ctx: MindContext,
   id: number,
   guide?: Content | null,
+  quiet = false,
 ): number | undefined {
   // CAPPED read: only the first √N continuations are ever candidates (the
   // documented hub trade), so only they are read — a hub context's full
@@ -886,7 +885,7 @@ export function chooseNext(
   // trace listener is attached, so the common (no-trace) path pays only
   // for the prevCount calls in the loop above, never for extra rItemShort
   // byte-reads.
-  if (ctx.trace) {
+  if (ctx.trace && !quiet) {
     // A BOUNDED SAMPLE, AND THE COUNT.  The step used to carry EVERY candidate
     // it weighed — measured on the trained store, 1559 out-items in one step
     // (hubBound's own size) and 1082 in another (the hub's degree).  The
@@ -907,6 +906,42 @@ export function chooseNext(
   }
 
   return best;
+}
+
+/** Of several facts told of one form, those `asked` does not tell another from:
+ *  a fact is told from another when `asked` writes, but for damage
+ *  ({@link standing}, {@link damageLeaves}), a part of it the other does not say,
+ *  and no such part of the other.  What they all say — the subject, a template —
+ *  is no difference between them, and a scrap of a part is none of it.  Each is
+ *  read against the one that stands, so the pass is linear in the facts. */
+function saidApart(
+  ctx: MindContext,
+  facts: readonly number[],
+  asked: Uint8Array,
+): number[] {
+  const cap = phraseCap(asked.length, ctx.space.maxGroup);
+  const told = facts.map((id) => {
+    const form = offsetCanon(ctx, read(ctx, id, cap));
+    const said = orderedRuns(ctx, asked, form);
+    return {
+      id,
+      form,
+      content: contentOf(form),
+      said: said.map(({ qs, qe, cs }): Span => [cs, cs + qe - qs]),
+    };
+  });
+  type Fact = typeof told[number];
+  const says = (x: Fact, y: Fact): boolean =>
+    unexplainedSpans(
+      x.form.length,
+      orderedRuns(ctx, x.form, y.form).map(({ qs, qe }): Span => [qs, qe]),
+    ).some((part) => {
+      const { held, owed } = standing(x.content, [part], x.said, damageLeaves);
+      return held > 0 && held >= owed;
+    });
+  const tells = (x: Fact, y: Fact): boolean => says(x, y) && !says(y, x);
+  const best = told.reduce((x, y) => tells(y, x) ? y : x);
+  return told.filter((y) => !tells(best, y)).map(({ id }) => id);
 }
 
 /** THE NEXT LINK OF A CHAIN — what a continuation leads to in turn, where that
@@ -1106,7 +1141,9 @@ export function namedContinuations(
  *  their establishing contexts — a predecessor other than `id` itself — is
  *  wholly witnessed by the question plus `id`'s own bytes (evidence.ts), with
  *  the question supplying at least one window the node does not.  Ranked by
- *  how much of the question witnesses it; null when none is named.
+ *  how much of the question witnesses it.  Where no context tells them apart
+ *  the facts themselves do: one is named when the question says of it what the
+ *  rest do not ({@link saidApart}).  Null when none is named.
  *
  *  THE NODE'S OWN BYTES ARE MATERIAL because a derivation stands on them.  On
  *  the second hop of `Where was the place of death of the director of film
@@ -1177,7 +1214,25 @@ function askedEntry(
   if (hit !== undefined && !ctx.trace && (hit.climbed || !climbed)) {
     return hit.entry;
   }
-  const entry = askedContinuationsImpl(ctx, id, nx, asked);
+  let entry = askedContinuationsImpl(ctx, id, nx, asked);
+  // Named alike, or by nothing but its use, the facts are read themselves.
+  const alike = entry.named === null || entry.byUse ? nx : entry.named;
+  if (alike.length > 1) {
+    const named = saidApart(ctx, alike, asked.bytes);
+    if (named.length < alike.length) {
+      entry = {
+        named,
+        spans: new Map(named.map((n) => [n, [
+          ...entry.spans.get(n) ?? [],
+          ...orderedRuns(
+            ctx,
+            asked.bytes,
+            offsetCanon(ctx, read(ctx, n, asked.bytes.length)),
+          ).map(({ qs, qe }): [number, number] => [qs, qe]),
+        ]])),
+      };
+    }
+  }
   memo.set(id, { entry, climbed });
   return entry;
 }

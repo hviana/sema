@@ -372,8 +372,10 @@ fragments with several.
 - `chooseNext` (`traverse.ts`): **The exact tier.** A continuation is named when
   one of its establishing contexts other than the node, never a subject of
   several questions, is witnessed by the question plus the node, and the
-  question supplies a window the node lacks. Named picks rank first, then the
-  instance and paraphrase readings, then the ladder.
+  question supplies a window the node lacks; then by the instance reading; then
+  by the facts themselves, rivals of one another: those of which the question
+  writes a part the rest do not say (`saidApart`, `test/154.26`). The use of a
+  span comes after, and support last.
 - `chainNext` (`traverse.ts`): past the first hop a chain takes a fork only
   where it has one continuation or the question names one.
 - `askedEvidence` (`traverse.ts`): the question spans that named a pick, which a
@@ -391,11 +393,11 @@ fragments with several.
   only if the question names a continuation. Its pieces go with it; no anchor or
   precedent sharing no window past it voices them (`answersUnasked`;
   `test/154.21`, `154.22`, `76`). Read by the licence, for every candidate, the
-  cover's sites and CAST's roles.
+  cover's sites and the forms an answer names.
 - `bindPrecedent`: with no form near the question, the tops it mostly witnesses
   are precedents.
-- recall's anchor, CAST schemas: a co-instance is never voiced; a comparison
-  names each side by a run no other context holds.
+- the licence: a co-instance is neither asked nor cited (`Held.isAnother`); a
+  comparison names each side by a run no other context holds.
 
 ## What the question owes
 

@@ -45,6 +45,8 @@ export async function extractBySkill(
   {
     bytes: Uint8Array;
     accounted: Array<[number, number]>;
+    /** Frames and pieces located: the acts performed. */
+    located: number;
     /** Frames located by an equivalence, not by their bytes. */
     equivalences: number;
   } | null
@@ -176,6 +178,7 @@ export async function extractBySkill(
     return {
       bytes: built.bytes,
       accounted: built.accounted,
+      located: built.located,
       equivalences: built.equivalences,
     };
   }
@@ -207,7 +210,12 @@ function buildFromExemplar(
 ):
   | {
     bytes: Uint8Array;
+    /** What the exemplar explains of the question: every run the two share in
+     *  one order, the borders the read-out is cut at, and what lies between
+     *  two of them. */
     accounted: Array<[number, number]>;
+    /** How many borders and pieces were located: the acts performed. */
+    located: number;
     pieces: number;
     equivalences: number;
   }
@@ -331,7 +339,16 @@ function buildFromExemplar(
   }
 
   const out = pieces.length === 1 ? pieces[0] : concatBytes(pieces);
-  return { bytes: out, accounted, pieces: pieces.length, equivalences };
+  return {
+    bytes: out,
+    accounted: accounted.length === 0 ? [] : [
+      ...accounted,
+      ...runs.map(({ qs, qe }): [number, number] => [qs, qe]),
+    ],
+    located: accounted.length,
+    pieces: pieces.length,
+    equivalences,
+  };
 }
 
 // ── The two span-shape readings: OPEN acceptance vs. STRONG decomposition ──
@@ -434,7 +451,7 @@ export const extractionMechanism: PipelineMechanism = {
       reads: [],
       // A frame located by an equivalence is a concept step, as a concept hop
       // is: explained, at the ladder's concept price, never as identity.
-      moves: CONCEPT + STEP * ex.accounted.length +
+      moves: CONCEPT + STEP * ex.located +
         CONCEPT * ex.equivalences,
     }];
   },

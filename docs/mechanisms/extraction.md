@@ -37,13 +37,15 @@ order. Results shorter than one quantum are skipped.
 - **The span read between frames is accounted only when both of its borders were
   located.** An open-ended read stays priced at `PASS` per byte, so a bounded
   extraction outweighs an echo that merely sets things side by side.
+- **All the exemplar and the question write alike is explained**, not the
+  borders alone: the alignment that places them is one reading.
 
 ## Cost
 
-`moves = CONCEPT + STEP · accounted.length + CONCEPT · equivalences`, with a
-floor of `CONCEPT + STEP`: a frame located by an equivalence costs a concept
-step, never identity's. The floor checks `worthRunning` before touching the
-climb.
+`moves = CONCEPT + STEP · located + CONCEPT · equivalences`, over the borders
+and pieces located, with a floor of `CONCEPT + STEP`: a frame located by an
+equivalence costs a concept step, never identity's. The floor checks
+`worthRunning` before touching the climb.
 
 ## Provenance
 

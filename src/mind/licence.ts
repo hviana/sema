@@ -213,6 +213,18 @@ async function licenceOfRest(
   };
 }
 
+/** Whether the question names a form where it is said to (`Held.names`), and what it leads to is not
+ *  other questions' alone (`answersOtherQuestions`). */
+function isNamed(
+  ctx: MindContext,
+  query: Uint8Array,
+  pre: Precomputed,
+  { form, by }: NonNullable<MechanismResult["names"]>[number],
+): boolean {
+  return pre.held.names(form, by) &&
+    !answersOtherQuestions(ctx, form, query.length, read(ctx, form).length);
+}
+
 /** The forms a candidate read: as it declares, or else, where it voices a fact
  *  of the store, those the store says lead to it.  What the question itself
  *  writes, and what several forms it speaks for hold alike, where they meet, was
@@ -223,8 +235,8 @@ function formsRead(
   r: MechanismResult,
 ): readonly number[] {
   // A byte is no experience: it asks no licence.
-  if (r.reads !== undefined && r.reads.length > 0) {
-    return r.reads.filter((id) => id >= 0);
+  if (r.reads !== undefined || r.names !== undefined) {
+    return (r.reads ?? []).filter((id) => id >= 0);
   }
   const fact = resolve(ctx, r.bytes);
   if (fact === null || indexOf(query, r.bytes, 0) >= 0) return [];
@@ -241,7 +253,8 @@ function formsRead(
 
 /** Whether a form is read for what it says itself: it leads to nothing, or to
  *  what it states (`Ice is cold`).  It is a fact, and nothing says what it
- *  answers. */
+ *  answers; cited, it is no other instance of the question
+ *  ({@link Held.isAnother}), whose seat is another filler's answer. */
 function isCited(ctx: MindContext, id: number, most: number): boolean {
   const next = guidedFirst(ctx, id);
   return next === undefined ||
@@ -273,16 +286,27 @@ function explainsMost(
  *  the whole answer are other ways to it, and one asked is enough; of forms that
  *  each voice a part, every one is asked, or cited for what it says itself
  *  ({@link isCited}) beside another, where the question names what one is about.
- *  An answer several forms lead to alike, whatever each writes where the question
- *  writes otherwise ({@link Held.vary}), is the corpus's for any filler, and none
- *  of them has to be the question's. */
+ *  A form the answer speaks of for a reason of its own is only named
+ *  ({@link isNamed}).  An answer several forms lead to alike, whatever each
+ *  writes where the question writes otherwise ({@link Held.vary}), is the
+ *  corpus's for any filler, and none of them has to be the question's. */
 export async function judge(
   ctx: MindContext,
   query: Uint8Array,
   pre: Precomputed,
   r: MechanismResult,
 ): Promise<Judged | null> {
-  const forms = formsRead(ctx, query, r);
+  const forms = formsRead(ctx, query, r), named = r.names ?? [];
+  const stranger = named.find((n) => !isNamed(ctx, query, pre, n));
+  if (stranger !== undefined) {
+    ctx.trace?.step(
+      "notNamed",
+      [rItem(query, "query"), rNode(ctx, stranger.form, "form")],
+      [],
+      "refused — the answer speaks of a form the question does not name",
+    );
+    return null;
+  }
   if (forms.length === 0) {
     if (
       r.piece === true ||
@@ -311,7 +335,10 @@ export async function judge(
       ctx.store.hasNext(id) && held.asks(id, proposed);
     const said = new Held(ctx, query, r.bytes);
     const next = used.some(asks(pre.held))
-      ? used.filter((id) => !asks(pre.held)(id) && asks(said)(id))
+      ? used.filter((id) =>
+        !named.some(({ form }) => form === id) && !asks(pre.held)(id) &&
+        asks(said)(id)
+      )
       : [];
     if (next.length > 0) {
       const owed = next.flatMap((id) => pre.held.spans(id, proposed));
@@ -349,9 +376,11 @@ export async function judge(
     const next = leads(id) ? fact! : guidedFirst(ctx, id);
     if (l !== null && await answersAs(l, next, pre)) told.push(l);
     else if (leads(id)) continue;
-    else if (forms.length >= AGREEMENT && isCited(ctx, id, most)) {
-      cited.push(id);
-    } else return null;
+    else if (
+      forms.length >= AGREEMENT && isCited(ctx, id, most) &&
+      !pre.held.isAnother(id, await pre.proposed())
+    ) cited.push(id);
+    else return null;
   }
   if (told.length === 0 && !cited.some((id) => pre.held.names(id))) return null;
   // The question itself is asked, and nothing past it.

@@ -246,3 +246,42 @@ test("160.7 what two facts meet at is no answer where one asks something of it",
   assert.ok(["", "Mira Osk was born in Dunvale."].includes(out), out);
   await m.store.close();
 });
+
+test("160.8 a form an answer speaks of is named by the question, whoever says so", async () => {
+  const facts = [
+    ["what is the capital of France?", "Paris is the capital of France"],
+    ["what is the capital of Italy?", "Rome is the capital of Italy"],
+    ["Lyon is a city in France", "Lyon is known for its cuisine"],
+  ];
+  const question = "what if the capital of France were Lyon?";
+  const [capital, lyon] = [[8, 29], [35, 39]];
+  /** An answer read off no form, which speaks of Lyon, named at `by`. */
+  const caller = (by) => () => ({
+    name: "caller",
+    provenance: "caller",
+    floor: async () => 1,
+    run: async (ctx) => [{
+      bytes: enc("Lyon, then"),
+      accounted: [[0, question.length]],
+      moves: 1,
+      names: [{ form: resolve(ctx, enc(facts[2][0])), by: [by] }],
+    }],
+  });
+  for (
+    const [more, want] of [
+      [[], facts[2][1]],
+      [[caller(lyon)], "Lyon, then"],
+      // The form does not say it, and what it says of France others do too.
+      [[caller(capital)], facts[2][1]],
+      [[caller([23, 29])], facts[2][1]],
+    ]
+  ) {
+    const m = new Mind({
+      seed: 7,
+      mechanisms: [...defaultMechanisms, ...more],
+    });
+    await m.ingest(facts);
+    assert.equal(await m.respondText(question), want);
+    await m.store.close();
+  }
+});
