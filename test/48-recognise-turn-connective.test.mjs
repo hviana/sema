@@ -73,7 +73,7 @@ test("recognise(): a real leading connective word ('And ') still finds the train
   m.perceiveMemo = new Map();
   m.perceiveMemo.set(
     latin1(query),
-    perceive(m, query, undefined, undefined, boundaries),
+    perceive(m, query, boundaries),
   );
 
   const rec = recognise(m, query);

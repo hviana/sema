@@ -569,12 +569,8 @@ export class Mind implements MindContext {
 
   /** Perceive input into a content-defined tree.  Deterministic — identical
    *  bytes always produce an identical tree. */
-  perceive(
-    input: Input,
-    leafAt?: (i: number) => number | null,
-    lookup?: (ids: number[]) => number | null,
-  ): Sema {
-    return perceiveImpl(this, input, leafAt, lookup);
+  perceive(input: Input): Sema {
+    return perceiveImpl(this, input);
   }
 
   /** Open one response's transient state — the tracer, the per-response

@@ -19,6 +19,7 @@ import type { ExtensionHost } from "../extension.js";
 import type { Hit } from "../store.js";
 import { indexOf } from "../bytes.js";
 import {
+  cohortFrame,
   dominates,
   phraseCap,
   significanceBar,
@@ -570,7 +571,9 @@ function computeWeave(
   // only meaningful once phase 1 has run.
   const framed = (from: number, to: number): boolean => {
     let n = 0;
-    for (let i = from; i < to; i++) if (dominates(depth[i], points.length)) n++;
+    for (let i = from; i < to; i++) {
+      if (cohortFrame(depth[i], points.length)) n++;
+    }
     return dominates(n, to - from);
   };
   // PHASE 2 — THE CLIMB'S OWN CONCLUSION IS AN ALIGNMENT THE LITERAL MATCHER
@@ -630,10 +633,13 @@ function computeWeave(
         // longest-common-substring scan would be O(|span|² · |ctx|) against a
         // context that may be W× the query.
         const span = query.subarray(qs, qe);
-        const bar = Math.floor(span.length / 2) + 1; // dominates(bar, length)
         let bestLen = 0;
         let bestCs = 0;
-        for (let len = span.length; len >= bar && bestLen === 0; len--) {
+        for (
+          let len = span.length;
+          dominates(len, span.length) && bestLen === 0;
+          len--
+        ) {
           for (let off = 0; off + len <= span.length; off++) {
             const at = indexOf(ctxBytes, span.subarray(off, off + len), 0);
             if (at < 0) continue;

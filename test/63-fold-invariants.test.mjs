@@ -171,8 +171,6 @@ test("a node's gist does not depend on its ROLE — the stable-prefix contract",
       space,
       alphabet,
       cat(pre, rest),
-      undefined,
-      undefined,
       [pre.length],
     );
     let found = null;

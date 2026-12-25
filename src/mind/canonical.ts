@@ -17,10 +17,6 @@
 //
 // A single-byte leaf needs no lookup: its id is implicit, −(b+1), so every
 // byte span HAS a kid run and its flat identity is one probe ({@link flatId}).
-//   (geometry.knownPrefixLength is the same convention below the store layer,
-//    expressed through injected `leafAt`/`lookup` capabilities — it cannot
-//    import this module without inverting the dependency spine, so its header
-//    cross-references this file instead.)
 //
 // If the write side's windows or the read side's reach ever change, they must
 // change HERE — a drift between them silently makes recognition stop finding

@@ -562,35 +562,7 @@ export function contentBoundaries(space: Space, bytes: Uint8Array): number[] {
   return contentLevels(space, bytes).cuts;
 }
 
-/** Find the longest prefix of `bytes` whose leaf-id signature matches a
- *  known branch via `lookup`.  Returns the byte-length of that prefix, or 0. */
-export function knownPrefixLength(
-  bytes: Uint8Array,
-  leafAt: (i: number) => number | null,
-  lookup: (leafIds: number[]) => number | null,
-): number {
-  const leafIds: number[] = [];
-  for (let i = 0; i < bytes.length; i++) {
-    const lid = leafAt(i);
-    if (lid === null) break;
-    leafIds.push(lid);
-  }
-  // Match the longest PROPER prefix — a full-length match means the entire
-  // input already exists as a stored form (e.g. the flat leaf-id branch
-  // stored alongside the structural root).  That would hide the true split
-  // point and prevent the river from producing the same tree it folded
-  // during training, so the structural recognition cannot find the right
-  // forms.  A proper prefix guarantees at least two regions.
-  for (let len = bytes.length - 1; len >= 2; len--) {
-    if (lookup(leafIds.slice(0, len)) !== null) return len;
-  }
-  return 0;
-}
-
-/** Bytes → Sema tree.  `leafAt` and `lookup` are store capabilities for
- *  detecting previously-stored prefixes so the river can split at the
- *  correct boundary.  Pass them through from `perceive`; the geometry
- *  computes the stable prefix internally.
+/** Bytes → Sema tree.
  *
  *  `boundaries` is the CALLER-computed stable-prefix boundary set
  * (fold-contract.md): strictly-increasing proper byte offsets, each the length
@@ -606,9 +578,7 @@ export function bytesToTree(
   space: Space,
   alphabet: Alphabet,
   bytes: Uint8Array,
-  leafAt?: (i: number) => number | null,
-  lookup?: (leafIds: number[]) => number | null,
-  boundaries?: readonly number[],
+  boundaries: readonly number[] = [],
 ): Sema {
   if (bytes.length === 0) {
     return sema(alphabet.vecs[0], new Uint8Array(0), null);
@@ -630,10 +600,7 @@ export function bytesToTree(
   // Caller-supplied boundaries stay left-nested (see stablePrefixFold): there are
   // a handful of them, one per conversation turn, and the cumulative-context-root
   // contract depends on that shape.  Each SPAN between them content-folds.
-  const sb = (leafAt && lookup) ? knownPrefixLength(bytes, leafAt, lookup) : 0;
-  const outer = new Set<number>();
-  if (boundaries !== undefined) { for (const b of boundaries) outer.add(b); }
-  if (sb > 0) outer.add(sb);
+  const outer = new Set(boundaries);
   if (outer.size === 0) {
     return rootOf(contentFoldSpan(space, alphabet, bytes, 0, bytes.length));
   }

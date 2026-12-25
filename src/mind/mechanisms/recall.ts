@@ -79,7 +79,6 @@ export async function recallByResonance(
   if (whole.length === 0) {
     return ground(null, "empty store — nothing to resonate with", [], 0);
   }
-  const top = whole[0];
   ctx.trace?.step(
     "resonate",
     [rItem(query, "query-gist")],
@@ -120,32 +119,16 @@ export async function recallByResonance(
     }
   }
 
-  // 2. THE FORMS PROPOSED: the one that explains most of the question, the
-  // climb's first point of attention, the nearest gist.  Votes and gists say
-  // where to look, never that the question says it: a form answers when the
-  // question HOLDS it (held.ts) and the corpus does not say it answers another
-  // question.
-  const proposed = await pre.proposed();
-  let fullest: number | undefined;
-  for (const id of pre.held.byExplained(proposed)) {
-    const l = await pre.licence(id);
-    // What only the question a stretch is cut from asks explains that one.
-    if (l === null || (l.whole && !pre.held.asks(id, proposed))) continue;
-    fullest = id;
-    break;
-  }
+  // 2. THE FORMS PROPOSED, those that explain most of the question first.  Votes
+  // and gists say where to look, never that the question says it: a form answers
+  // when the question HOLDS it (held.ts) and the corpus does not say it answers
+  // another question.  Which of them answers is the market's to weigh.
   const out: MechanismResult[] = [];
-  for (
-    const id of new Set([
-      ...(fullest === undefined ? [] : [fullest]),
-      ...proposed.slice(whole.length, whole.length + 1),
-      top.id,
-    ])
-  ) {
+  for (const id of pre.held.byExplained(await pre.proposed())) {
+    const held = await pre.licence(id);
     // What leads nowhere answers nothing.
-    const g = await project(ctx, id, pre.content);
-    const held = g && await pre.licence(id);
-    if (!held) continue;
+    const g = held && await project(ctx, id, pre.content);
+    if (!g) continue;
     out.push({
       bytes: g,
       accounted: held.accounted,

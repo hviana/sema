@@ -57,56 +57,29 @@ export function perceiveKey(
 export function perceive(
   ctx: MindContext,
   input: Input,
-  leafAt?: (i: number) => number | null,
-  lookup?: (ids: number[]) => number | null,
   boundaries?: readonly number[],
 ): Sema {
   if (typeof input === "string" || input instanceof Uint8Array) {
     const bytes = typeof input === "string"
       ? new TextEncoder().encode(input)
       : input;
-    if (leafAt === undefined && lookup === undefined) {
-      // Per-response memo (see MindContext.perceiveMemo): only the plain
-      // inference shape — raw bytes, no store capabilities — is memoised,
-      // keyed by CONTENT so byte-identical spans in fresh arrays still hit.
-      // The tree is shared by reference; Sema nodes are never mutated.
-      const memo = ctx.perceiveMemo;
-      if (memo) {
-        const key = perceiveKey(bytes, boundaries);
-        const hit = memo.get(key);
-        if (hit !== undefined) {
-          if (ctx.meter) ctx.meter.perceiveHits++;
-          return hit;
-        }
-        if (ctx.meter) {
-          ctx.meter.perceptions++;
-          ctx.meter.perceivedBytes += bytes.length;
-        }
-        const tree = bytesToTree(
-          ctx.space,
-          ctx.alphabet,
-          bytes,
-          undefined,
-          undefined,
-          boundaries,
-        );
-        memo.set(key, tree);
-        return tree;
-      }
-      if (ctx.meter) {
-        ctx.meter.perceptions++;
-        ctx.meter.perceivedBytes += bytes.length;
-      }
-      return bytesToTree(
-        ctx.space,
-        ctx.alphabet,
-        bytes,
-        undefined,
-        undefined,
-        boundaries,
-      );
+    // Per-response memo (see MindContext.perceiveMemo), keyed by CONTENT so
+    // byte-identical spans in fresh arrays still hit.  The tree is shared by
+    // reference; Sema nodes are never mutated.
+    const memo = ctx.perceiveMemo;
+    const key = memo ? perceiveKey(bytes, boundaries) : "";
+    const hit = memo?.get(key);
+    if (hit !== undefined) {
+      if (ctx.meter) ctx.meter.perceiveHits++;
+      return hit;
     }
-    return bytesToTree(ctx.space, ctx.alphabet, bytes, leafAt, lookup);
+    if (ctx.meter) {
+      ctx.meter.perceptions++;
+      ctx.meter.perceivedBytes += bytes.length;
+    }
+    const tree = bytesToTree(ctx.space, ctx.alphabet, bytes, boundaries);
+    memo?.set(key, tree);
+    return tree;
   }
   if (Array.isArray(input)) {
     return gridToTree(ctx.space, ctx.alphabet, stackGrids(input));

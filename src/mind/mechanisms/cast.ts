@@ -51,6 +51,11 @@ import {
   windowSpans,
 } from "../derivation.js";
 import { rItem, rNode } from "../trace.js";
+import {
+  coveredOf,
+  type PipelineMechanism,
+  type Precomputed,
+} from "../pipeline-mechanism.js";
 
 // ── CAST gates ────────────────────────────────────────────────────────────
 //
@@ -1438,12 +1443,6 @@ export async function counterfactualTransfer(
 }
 
 // ── Pipeline mechanism ──────────────────────────────────────────────────────
-
-import {
-  coveredOf,
-  type PipelineMechanism,
-  type Precomputed,
-} from "../pipeline-mechanism.js";
 
 export const castMechanism: PipelineMechanism = {
   name: "cast",

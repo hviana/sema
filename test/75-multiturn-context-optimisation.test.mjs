@@ -143,8 +143,6 @@ test("A1: incremental fold ≡ bytesToTree, over random byte streams", () => {
       mind.space,
       mind.alphabet,
       b,
-      undefined,
-      undefined,
       bs.length ? bs : undefined,
     );
     const inc =
@@ -204,8 +202,6 @@ test("A3: degenerate boundary sets fold identically through both entry points", 
       mind.space,
       mind.alphabet,
       b,
-      undefined,
-      undefined,
       bs.length ? bs : undefined,
     );
     const inc =
@@ -236,8 +232,6 @@ test("A4: the stable-prefix property itself — a prefix folds free of what foll
         mind.space,
         mind.alphabet,
         enc(ctx),
-        undefined,
-        undefined,
         bounds.length ? [...bounds] : undefined,
       ),
     });

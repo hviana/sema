@@ -200,11 +200,6 @@ export async function confluenceJoin(
   const proposed = await pre.proposed();
   const streams: Stream[] = [];
   const rankedCapped = ranked.length > pre.k ? ranked.slice(0, pre.k) : ranked;
-  // The scan is BUDGETED at two quanta of anchors: a conjunctive question's
-  // strongest anchors are its constraints, and where that many hold fewer than
-  // two streams it is refused unread past them.
-  const earlyExit = Math.min(rankedCapped.length, ctx.space.maxGroup * 2);
-  let exitAfter = earlyExit;
   for (const cand of rankedCapped) {
     if (streams.some((s) => s.anchor === cand.anchor)) continue;
     // ANOTHER INSTANCE OF THE QUESTION CONSTRAINS NOTHING.  A stored form
@@ -251,8 +246,6 @@ export async function confluenceJoin(
         binds,
       });
     }
-    // Early-exit: after 2W anchors, a non-conjunctive query is decided.
-    if (--exitAfter <= 0 && streams.length < 2) return null;
   }
   if (streams.length < 2) return null;
 
