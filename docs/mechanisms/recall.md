@@ -44,7 +44,11 @@ what the question writes beside the form is no evidence for a rival
 that ends before that part asks for it (`What is the kettle made of?`, of
 `The kettle is made of copper`; `test/190.15`). One topic beside another writes
 all of what tells the form, or is read by the kernel law below: half of a form
-that names nothing is as much of a rival's (`test/190.17`).
+that names nothing is as much of a rival's (`test/190.17`). It writes more than
+one window of the form, or all of it: one alone is another's as often
+(`Tell me`, of `Tellson`; `test/190.27`). And a byte of the question counts
+once: what stands in its place for the rest of a form is no piece of its name
+too (`test/190.25`).
 
 Where it holds only a stretch `z` of a longer experience, the kernel weighs it.
 `H(a, b)` is the product of the two contents, transported to where they agree
@@ -69,22 +73,28 @@ of elsewhere, a window or more of its own. So is one that keeps the **frame** a
 rival has too and, in the place between, takes away as much of what tells the
 two apart as it keeps, or writes as much of its own (`Held.rewrites`,
 `test/190.9`): damage leaves most of a name, and a frame alone
-(`the population of`) is none. A part only moved is no other thing, and a
-subject the frame itself writes (`opened`) is not named by the frame
-(`test/190.16`). Both count bytes: a name never stored that keeps most of a
-stored one's bytes, in order, is read as that one damaged. Two characters wrong
-together are a window in a script of two bytes or more a character, and another
-thing there. A question that names it, and that no rival it names explains
-better, is answered though it holds little of the form's wording. Either way it
-is only a **premise** (`mechanism-market.md`) where the question **asks past**
-it: says something the store knows, a window or more, or in place of a piece of
-the form as long, that neither the experience nor the answer writes; or what
-other forms of its frame lead on to past their answers, and it does not
-(`Held.asksPast`, `test/190.5`). A form written in full, whatever stands between
-its parts, is no premise (`Held.writes`, `test/190.14`). What the store never
-heard tells nothing apart: over questions of who governs a town alone,
-`How many people live in Tokbri?` is answered as one of them worded anew, and a
-chain whose last hop is worded nowhere stops at the last fact it reaches.
+(`the population of`) is none. A part only moved, or written with its bytes in
+another order, is no other thing, and a subject the frame itself writes
+(`opened`) is not named by the frame (`test/190.16`). Both count bytes: a name
+never stored that keeps most of a stored one's bytes, in order, is read as that
+one damaged. Two characters wrong together are a window in a script of two bytes
+or more a character, and another thing there. A question that names it, and that
+no rival it names explains better, is answered though it holds little of the
+form's wording. Either way it is only a **premise** (`mechanism-market.md`)
+where the question **asks past** it: says something the store knows, a window or
+more, or in place of a piece of the form as long, that neither the experience
+nor the answer writes; or what other forms of its frame lead on to past their
+answers, and it does not (`Held.asksPast`, `test/190.5`). So it is, even written
+in full, where the question is an instance of what the store is asked of others:
+what two proposed forms open and close with alike, around things of their own,
+and this one does not (`When did the one who built the bridge die?`,
+`Held.asksAnother`, `test/190.26`). Any other form written in full, whatever
+stands between its parts, is no premise (`Held.writes`, `test/190.14`). One held
+otherwise is `replaced`: what stands in its place stays owed, however common, so
+the walk takes the step it asks (`mechanism-market.md`, `test/190.24`). What the
+store never heard tells nothing apart: over questions of who governs a town
+alone, `How many people live in Tokbri?` is answered as one of them worded anew,
+and a chain whose last hop is worded nowhere stops at the last fact it reaches.
 
 **A stretch of a question** (`closure.md`) is a topic of its own when it says
 most of a form or what the form is about: `Thank you very much!` closes many. It

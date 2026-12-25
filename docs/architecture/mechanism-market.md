@@ -33,6 +33,7 @@ interface MechanismResult {
   provenance?;
   piece?; // an answer of its one accounted stretch alone
   premise?; // a fact the question starts from, not its answer
+  replaced?; // the question writes something else in place of a piece of it
 }
 ```
 
@@ -61,6 +62,10 @@ and is voiced only if the walk took it on or a fusion answered what it left:
 `Where was the writer of Hamlet born?` starts from who wrote it, and voices
 where he was born or nothing.
 
+**What is replaced is owed whole.** What the corpus writes everywhere is
+nobody's debt (`scaffoldExtents`), save where a `replaced` candidate reads out a
+form the question writes otherwise: that is what it asks for, however common.
+
 ## Four constraints
 
 1. **Decoupled.** No mechanism imports another or asks what already decided.
@@ -71,10 +76,11 @@ where he was born or nothing.
 3. **Visible budget.** Every loop at corpus scale is capped by a named bound:
    `hubBound`, or `Precomputed.k = 2·recallQueryK` (`bounded-reads.md`).
 4. **Evidence travels.** A candidate carries `accounted` and `moves`, and
-   optionally `scaffolding` (answer bytes lifted from unrecognised spans; only
-   breaks ties), `complete` (a continuation reached by identity, which nothing
-   after grounding may extend), `used` (the anchors it speaks for), `piece`
-   (which composes) and `provenance`, honoured whoever set them.
+   optionally `scaffolding` (spans of the question nothing recognised that the
+   answer carries through; they break ties, and are not voiced where they are
+   asked again, `closure.md`), `complete` (a continuation reached by identity,
+   which nothing after grounding may extend), `used` (the anchors it speaks
+   for), `piece` (which composes) and `provenance`, honoured whoever set them.
 
 ## Two disciplines
 

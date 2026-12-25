@@ -30,7 +30,7 @@ export interface DepositCacheEntry {
   content: ContentFold;
 }
 import { bytesEqual, concatBytes, indexOf } from "../bytes.js";
-import { restates } from "./derivation.js";
+import { restates, type Span, unionSpans } from "./derivation.js";
 import { dominates } from "../geometry.js";
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -572,8 +572,8 @@ export function liftAnswerParts(
   return segs.slice(lo, hi + 1).filter((_, k) => !restated[lo + k]);
 }
 
-/** The SCAFFOLDING byte count of a lifted answer: how many of its bytes come
- *  from spans nothing recognised (see {@link liftAnswerParts}).
+/** The SCAFFOLDING of a lifted answer: the spans of the question it carries
+ *  through that nothing recognised (see {@link liftAnswerParts}).
  *
  *  ONLY RUNS OF AT LEAST ONE RIVER WINDOW COUNT.  Not all carried-through
  *  bytes are a failure to explain: a period, a question mark, the space
@@ -593,23 +593,16 @@ export function liftedScaffolding(
   queryLen: number,
   query: Uint8Array,
   W: number,
-): number {
+): Span[] {
   // MEASURED PER CONTIGUOUS RUN, not per span.  A PASS span is one BYTE — the
   // cover charges unrecognised bytes individually — so asking whether a single
   // span reaches W would find no run ever, whatever the query.  " famous for"
   // arrives as eleven one-byte spans in a row and is one eleven-byte run.
-  let n = 0;
-  let run = 0;
-  const close = () => {
-    if (run >= W) n += run;
-    run = 0;
-  };
-  for (const s of liftAnswerParts(segs, queryLen, query, W)) {
-    if (s.rec) close();
-    else run += s.bytes.length;
-  }
-  close();
-  return n;
+  return unionSpans(
+    liftAnswerParts(segs, queryLen, query, W)
+      .flatMap((s): Span[] => s.rec ? [] : [[s.i, s.j]]),
+    0,
+  ).filter(([a, b]) => b - a >= W);
 }
 
 /** Lift the answer out of the cover for think: the recognised region, free of

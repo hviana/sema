@@ -39,7 +39,15 @@
 //         written of one form is no answer to a question of two;
 //   190.21 the index proposes and the bytes order what it proposes;
 //   190.22 one part swapped or several, known or never seen, is one law;
-//   190.23 a known question keeps its answer whatever is asked beside it.
+//   190.23 a known question keeps its answer beside the same asked of a
+//         stranger;
+//   190.24 a chain is followed where the question opens as no form does, and
+//         where the store tells the relation of many;
+//   190.25 a form a rival repeats a piece of is still told from it;
+//   190.26 what is asked of others is not answered by naming the one asked of;
+//   190.27 one window shared with a stored name is no topic and no analog;
+//   190.28 what is asked again of a stretch is not voiced with it, and what one
+//         piece stands on is no further topic.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -726,7 +734,7 @@ test("190.22 one part swapped or several is another question alike", async () =>
   await m.store.close();
 });
 
-test("190.23 a known question keeps its answer beside one of a stranger", async () => {
+test("190.23 a known question keeps its answer beside one of a stranger in its frame", async () => {
   const towns = ["Coventry", "Lancaster", "Manchester", "Edinburgh"];
   const runs = ["Ada", "Bruno", "Celia", "Dov"];
   const market = (t) => `Who runs the market in ${t}?`;
@@ -747,5 +755,194 @@ test("190.23 a known question keeps its answer beside one of a stranger", async 
         `The bridge of ${t} was rebuilt in ${1927 + i * 7}.`,
       ]),
     ],
+  );
+});
+
+test("190.24 a chain is followed whatever the question opens with", async () => {
+  const names = ["Oberbaum", "Augustus", "Karls", "Loschwitz", "Glienicke"];
+  const people = ["Otto Stahn", "Wilhelm Kreis", "Jan Ottmar", "Claus Koepcke"];
+  people.push("Eugen Hering");
+  const towns = ["Berlin", "Eltville", "Speyer", "Borna", "Celle"];
+  const grew = (p, t) => `${p} wuchs in ${t} auf.`;
+  const built = (p, n) => `${p} entwarf die Brücke ${n}.`;
+  const hop = (n) => `Wo wuchs der auf, der die Brücke ${n} entwarf?`;
+  await asks(
+    await mindOf([
+      ...names.map((n, i) => [
+        `Wer entwarf die Brücke ${n}?`,
+        built(people[i], n),
+      ]),
+      ...people.slice(1).map((p, i) => [p, grew(p, towns[i + 1])]),
+    ]),
+    names.slice(1).map((n, i) => [hop(n), grew(people[i + 1], towns[i + 1])]),
+  );
+  // Where one grew up is told of so many that the store writes it everywhere.
+  const many = [
+    ["Achgenbür", "Öterschlschl"],
+    ["Genöterwä", "Ngengen"],
+    ["Gentüstein", "Steinruck"],
+    ["Wätü", "Mölöter"],
+    ["Öterngenzau", "Heimmölstein"],
+    ["Öterstein", "Achngentü"],
+    ["Heimwäruck", "Tütüöter"],
+    ["Steinzau", "Bürbürstein"],
+    ["Ötergen", "Tümöl"],
+    ["Tüngen", "Bürschl"],
+    ["Ldorftüöter", "Büröterruck"],
+    ["Bürzauöter", "Tübürruck"],
+  ];
+  await asks(
+    await mindOf([
+      ["Wer entwarf die Brücke Genstein?", built("Ötergen", "Genstein")],
+      ...many.map(([p, t]) => [p, grew(p, t)]),
+    ]),
+    [[hop("Genstein"), grew("Ötergen", "Tümöl")]],
+  );
+});
+
+test("190.25 a form a rival repeats a piece of is still told from it", async () => {
+  const river = (t) => `${t}の町を流れる川は何ですか？`;
+  const says = (t, r) => `${t}を流れる川は${r}です。`;
+  await asks(
+    await mindOf([
+      [river("ゆきしま"), says("ゆきしま", "みずしま")],
+      [river("しまゆき"), says("しまゆき", "たにむら")],
+    ]),
+    [
+      [river("しまゆき").slice(0, -1), says("しまゆき", "たにむら")],
+      [river("ゆきしま").slice(0, -1), says("ゆきしま", "みずしま")],
+    ],
+  );
+  await asks(
+    await mindOf([
+      [river("京都"), says("京都", "鴨川")],
+      [river("東京"), says("東京", "隅田川")],
+      [river("大津"), says("大津", "瀬田川")],
+    ]),
+    [
+      [river("都"), says("京都", "鴨川")],
+      [river("津"), says("大津", "瀬田川")],
+    ],
+  );
+  // A piece with its bytes in another order puts nothing new there.
+  const rio = (t) => `Qual rio atravessa a cidade de ${t}?`;
+  await asks(
+    await mindOf([
+      [rio("Vescão"), "O rio Vesrãobra atravessa Vescão."],
+      [rio("Lhorão"), "O rio Gargar atravessa Lhorão."],
+    ]),
+    [[rio("Vecsão"), "O rio Vesrãobra atravessa Vescão."]],
+  );
+  // What the form is about can be a word of its frame: the name tells it then.
+  const fluss = (t) => `Welcher Fluss fließt durch die Stadt ${t}?`;
+  await asks(
+    await mindOf([
+      [fluss("Tütüheim"), "Der Fluss Ruckzaustein fließt durch Tütüheim."],
+      [fluss("Steinngentü"), "Der Fluss Ngenachruck fließt durch Steinngentü."],
+    ]),
+    [[fluss("Tüach"), ""]],
+  );
+});
+
+test("190.26 what is asked of others is not answered with whom it is asked of", async () => {
+  const people = ["Yarfen", "Delzin", "Vorzin", "Rushul", "Stentav", "Welquin"];
+  const spans = ["Quinlom", "Bazin", "Rusfen", "Fenwel", "Jinlom", "Kesyar"];
+  const built = (i) => `${people[i]} built the ${spans[i]} bridge.`;
+  const raised = (i) => `${people[i]} was raised in ${spans[5 - i]}ton.`;
+  await asks(
+    await mindOf([
+      ...spans.map((b, i) => [`Who built the ${b} bridge?`, built(i)]),
+      ...people.map((p, i) => [p, raised(i)]),
+      ...people.slice(2).map((p, i) => [
+        `When did ${p} die?`,
+        `${p} died in ${1830 + 9 * i}.`,
+      ]),
+    ]),
+    [0, 1].flatMap((i) => [
+      [`When did the one who built the ${spans[i]} bridge die?`, ""],
+      [`Where was the one who built the ${spans[i]} bridge raised?`, raised(i)],
+      [`Who built the ${spans[i]} bridge?`, built(i)],
+    ]).concat([[
+      `When did the one who built the ${spans[1]} bridge die? ` +
+      `Who built the ${spans[2]} bridge?`,
+      built(2),
+    ]]),
+  );
+});
+
+test("190.27 one window shared with a stored name is no topic and no analog", async () => {
+  await asks(
+    await mindOf([
+      ["Which river crosses the city of Omsk?", "The Irtysh crosses Omsk."],
+      ["Tellson", "Tellson grew up in Kent."],
+    ]),
+    [
+      [
+        "Tell me, which river crosses the city of Omsk",
+        "The Irtysh crosses Omsk.",
+      ],
+      ["Tell me, ", ""],
+      ["Texlson", "Tellson grew up in Kent."],
+    ],
+  );
+  await asks(
+    await mindOf([
+      ["Какая река течёт через город Омск?", "Через Омск течёт Иртыш."],
+      ["Глинка", "Глинка вырос в селе Новоспасское."],
+    ]),
+    [["Скажи, какая река течёт через город Омск", "Через Омск течёт Иртыш."]],
+  );
+});
+
+test("190.28 a question of strangers is not repeated in its answer", async () => {
+  const harbour = (x) => `When was the harbour of ${x} built?`;
+  const language = (x) => `Which language do people speak in ${x}?`;
+  const m = await mindOf([
+    [harbour("Vorhuldel"), "In Vorhuldel it is Welgarquintav."],
+    [language("Garmardelpol"), "In Garmardelpol it is Pollomvorrus."],
+    [harbour("Tavzindel"), "In Tavzindel it is Delbavorquin."],
+    [
+      "Who governs the province of Poldelstenpol?",
+      "In Poldelstenpol it is Corhulyar.",
+    ],
+    [language("Lomlompol"), "In Lomlompol it is Poltavtavjin."],
+  ]);
+  const asked = [
+    language("Garlomjin"),
+    harbour("Tavrusvor"),
+    language("Hulhulmar"),
+    harbour("Yarbajinfen"),
+    language("Keslompol"),
+    harbour("Tavlomlomrus"),
+    harbour("Vortavzin"),
+    harbour("Jinjindelrus"),
+  ];
+  const got = await m.respondText(asked.join(" "));
+  await m.store.close();
+  for (const q of asked) {
+    assert.ok(got.split(q).length <= 2, `${q} said once at most: ${got}`);
+  }
+
+  const governs = (x) => `The province of ${x}, who governs it?`;
+  const when = (x) => `The harbour of ${x}, when was it built?`;
+  await asks(
+    await mindOf([
+      [harbour("Delweljin"), "In Delweljin it is Zinlomnevyar."],
+      [harbour("Jinpollom"), "In Jinpollom it is Tavkescorlom."],
+      [
+        "Who governs the province of Quingarmarsten?",
+        "In Quingarmarsten it is Hulquinrusvor.",
+      ],
+      [harbour("Yarkesfenvor"), "In Yarkesfenvor it is Tavzinjintav."],
+    ]),
+    [[
+      [
+        governs("Lomkeskesquin"),
+        governs("Zinstenzinmar"),
+        when("Fenzinjin"),
+        when("Weljindel"),
+      ].join(" "),
+      "In Quingarmarsten it is Hulquinrusvor.In Delweljin it is Zinlomnevyar.",
+    ]],
   );
 });

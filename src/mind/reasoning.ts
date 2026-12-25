@@ -4,7 +4,7 @@
 //   fuseAttention — answer what an answer leaves unexplained (multi-topic)
 import { rItem, rNode } from "./trace.js";
 
-import { bytesEqual, indexOf } from "../bytes.js";
+import { bytesEqual, concat2, concatBytes, indexOf } from "../bytes.js";
 import type { MindContext } from "./types.js";
 import { read, resolve } from "./primitives.js";
 import { phraseCap, twoQuanta } from "../geometry.js";
@@ -549,6 +549,22 @@ function isSaid(
   }) && g.length - c < W;
 }
 
+/** An answer less the question's own `words` it carries through, in order. */
+function without(
+  answer: Uint8Array,
+  words: ReadonlyArray<Uint8Array>,
+): Uint8Array {
+  const kept: Uint8Array[] = [];
+  let from = 0;
+  for (const w of words) {
+    const at = indexOf(answer, w, from);
+    if (at < 0) continue;
+    kept.push(answer.subarray(from, at));
+    from = at + w.length;
+  }
+  return concatBytes([...kept, answer.subarray(from)]);
+}
+
 /** Answer, beside `state`'s product, what it leaves unexplained of the question
  *  (multi-topic): {@link fusionLayer} run on its own. */
 export function fuseAttention(
@@ -592,8 +608,9 @@ export function fusionLayer(
     // WHAT THE ANSWER LEAVES UNEXPLAINED IS A QUESTION OF ITS OWN.  Each stretch
     // the derivation did not price, of the least a composition stands on, is
     // grounded as the whole was, by whichever mechanism grounds it
-    // (`groundStretch`), and what THAT leaves by the same rule: every further
-    // topic must explain what is still unexplained, so none is counted twice.
+    // (`groundStretch`), and what THAT leaves by the same rule, here too — one
+    // list of stretches, so each topic is grounded once and joined once.  Every
+    // further topic must explain what is still unexplained: none counts twice.
     // Nothing votes a topic in: a stretch that holds no stored experience
     // grounds nothing, which is the one law recall answers by (held.ts).
     //
@@ -602,18 +619,22 @@ export function fusionLayer(
     // two, and answers for none of what it leaves around it.
     const W = ctx.space.maxGroup;
     const least = twoQuanta(W);
-    const at = placeOf(state.accounted, []);
-    const left = unexplainedSpans(query.length, state.accounted);
-    const owed = unexplainedSpans(
-      query.length,
-      state.accounted.filter(([s, e]) => s === at?.[0] || e - s >= least),
-    ).filter(([a, b]) =>
-      b - a < query.length &&
-      spanBytes(left.filter(([s, e]) => s >= a && e <= b)) >= least
-    );
+    const owedIn = ([from, to]: Span, accounted: readonly Span[]): Span[] => {
+      const at = placeOf(accounted, []);
+      const parts = accounted.filter(([s, e]) =>
+        s === at?.[0] || e - s >= least
+      );
+      const left = unexplainedSpans(query.length, accounted);
+      return clipped([[from, to]], unexplainedSpans(query.length, parts))
+        .filter(([a, b]) =>
+          b - a < to - from && spanBytes(clipped(left, [[a, b]])) >= least
+        );
+    };
+    const explained = [...state.accounted];
+    const owed = owedIn([0, query.length], state.accounted);
     if (owed.length === 0) return null;
     // The pieces are read in the order the question posed them.
-    const pieces: Array<{ start: number; bytes: Uint8Array }> = [
+    let pieces: Array<{ start: number; bytes: Uint8Array; premise?: Span }> = [
       { start: query.length, bytes: primary },
     ];
     const whole = pre.within ?? pre.held;
@@ -625,10 +646,23 @@ export function fusionLayer(
       if (ctx.meter) ctx.meter.topicGroundings++;
       const thought = await ctx.groundStretch(query, [a, b], whole);
       if (thought === null || thought.bytes.length === 0) continue;
-      const g = thought.bytes;
+      let g = thought.bytes;
       // What it stands on is priced already: it is no further topic.
       const own = thought.accounted.map(([s, e]): Span => [a + s, a + e]);
+      const left = unexplainedSpans(query.length, explained);
       if (clipped(own, left).length === 0) continue;
+      explained.push(...own);
+      // What it leaves is the next stretch, unless the stretch itself says it.
+      if (!containsSpan(ctx, query.subarray(a, b), g)) {
+        const rest = owedIn([a, b], own);
+        owed.push(...rest);
+        // Its words are asked again there, so they are not voiced here.
+        const words = thought.scaffolding
+          .map(([s, e]): Span => [a + s, a + e])
+          .filter((w) => clipped([w], rest).length > 0);
+        g = without(g, words.map(([s, e]) => query.subarray(s, e)));
+        if (g.length === 0) continue;
+      }
       // Already answered: the question goes on to say it (an exchange's own
       // reply, or a fact it stands on) or what it leads to (the asker states an
       // answer, and `g` is what was asked), or a piece does, or the derivation
@@ -654,8 +688,20 @@ export function fusionLayer(
         );
         continue;
       }
-      pieces.push({ start: a, bytes: g });
+      pieces.push({
+        start: placeOf(own, [])?.[0] ?? a,
+        bytes: g,
+        ...(thought.premise ? { premise: [a, b] } : {}),
+      });
     }
+    // A premise is voiced only beside what the rest of its stretch grounds.
+    pieces = pieces.filter((p) =>
+      p.premise === undefined ||
+      pieces.some((o) =>
+        o.premise === undefined && o.start >= p.premise![0] &&
+        o.start < p.premise![1]
+      )
+    );
     if (pieces.length === 1) {
       t?.done(
         [rItem(primary, "answer")],
@@ -677,8 +723,11 @@ export function fusionLayer(
     let out = pieces[0].bytes;
     for (let i = 1; i < pieces.length; i++) {
       // An approximate-resonance miss (or a genuinely unlearnt junction) joins
-      // the pieces bare — joinWithBridge surfaces it as a bridgeMiss step.
-      out = await joinWithBridge(ctx, out, pieces[i].bytes);
+      // the pieces bare — joinWithBridge surfaces it as a bridgeMiss step.  What
+      // joins two answers is read between the two, however many stand before.
+      const last = pieces[i - 1].bytes;
+      const two = await joinWithBridge(ctx, last, pieces[i].bytes);
+      out = concat2(out, two.subarray(last.length));
     }
     t?.done(
       [rItem(out, "answer", resolve(ctx, out) ?? undefined)],

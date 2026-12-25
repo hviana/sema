@@ -84,6 +84,8 @@ export interface RecallResult {
   moves: number;
   /** See {@link import("../pipeline-mechanism.js").MechanismResult.premise}. */
   premise?: boolean;
+  /** See {@link import("../pipeline-mechanism.js").MechanismResult.replaced}. */
+  replaced?: boolean;
 }
 
 /** WHETHER THE CORPUS SAYS THIS FORM ANSWERS ANOTHER QUESTION.  Geometry cannot
@@ -411,9 +413,12 @@ export async function recallByResonance(
       ? STEP
       : CONCEPT * (1 + (as === null ? 0 : as.parts));
     // A form the question writes in full is one of its topics: what it asks past
-    // it is another's.
-    if (!held.asksPast(id, g, proposed) || written) {
-      return ground(
+    // it is another's — unless it stands where the question names a thing.
+    if (
+      !held.asksAnother(id, proposed) &&
+      (written || !held.asksPast(id, g, proposed))
+    ) {
+      const found = ground(
         g,
         holds !== null
           ? "the question holds this form"
@@ -421,6 +426,7 @@ export async function recallByResonance(
         accounted,
         moves,
       );
+      return written ? found : found && { ...found, replaced: true };
     }
     premise ??= {
       bytes: g,
@@ -428,6 +434,7 @@ export async function recallByResonance(
       accounted,
       moves,
       premise: true,
+      replaced: true,
     };
   }
 
@@ -468,6 +475,7 @@ export const recallMechanism: PipelineMechanism = {
       provenance: r.echoed ? "recall-echo" : "recall",
       used: new Set<number>(),
       ...(r.premise ? { premise: true } : {}),
+      ...(r.replaced ? { replaced: true } : {}),
     }];
   },
 };

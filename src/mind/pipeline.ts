@@ -54,6 +54,10 @@ export interface Thought {
   provenance: Provenance;
   /** The spans of the question it stands on. */
   accounted: ReadonlyArray<Span>;
+  /** See {@link MechanismResult.premise}: nothing has been taken from it yet. */
+  premise: boolean;
+  /** See {@link MechanismResult.scaffolding}. */
+  scaffolding: ReadonlyArray<readonly [number, number]>;
 }
 
 /** Structured payload of the "decideGrounding" rationale step — the same
@@ -179,11 +183,10 @@ export async function think(
     accounted: ReadonlyArray<[number, number]>;
     complete?: boolean;
     piece?: boolean;
-    /** Bytes of this candidate's ANSWER that came from spans nothing
-     *  recognised — query words carried through verbatim (see
-     *  {@link liftedScaffolding}).  Absent means none/unreported. */
-    scaffolding?: number;
+    /** See {@link MechanismResult.scaffolding}.  Absent means none/unreported. */
+    scaffolding?: MechanismResult["scaffolding"];
     premise?: boolean;
+    replaced?: boolean;
   }
   const grade = (w: number) => Math.floor(w / STEP);
   const unaccounted = (spans: ReadonlyArray<[number, number]>): number =>
@@ -233,7 +236,10 @@ export async function think(
     //
     // This never overrides the ladder — it only orders within one grade, so
     // coverage and moves still dominate exactly as before.
-    if (g === gb && (c.scaffolding ?? 0) < (best.scaffolding ?? 0)) best = c;
+    if (
+      g === gb &&
+      spanBytes(c.scaffolding ?? []) < spanBytes(best.scaffolding ?? [])
+    ) best = c;
   };
   const worthRunning = (floor: number) =>
     best === null || grade(floor) < grade(best.weight);
@@ -453,6 +459,7 @@ export async function think(
         piece: r.piece,
         scaffolding: r.scaffolding,
         premise: r.premise,
+        replaced: r.replaced,
       });
     }
   }
@@ -478,6 +485,7 @@ export async function think(
           piece: r.piece,
           scaffolding: r.scaffolding,
           premise: r.premise,
+          replaced: r.replaced,
         });
       }
     }
@@ -690,7 +698,7 @@ export async function think(
   const scaffold = scaffoldExtents(ctx, query);
   const paid = remainderOf(
     query.length,
-    [...explained, ...scaffold],
+    decided.replaced === true ? explained : [...explained, ...scaffold],
     ctx.space.maxGroup,
   );
   // WHAT THE CONSTRUCTION WITHHOLDS, at or above one quantum: the difference between
@@ -861,13 +869,16 @@ export async function think(
       walkLayer(ctx, query, preConsumed, pre, voiced),
       {
         ...fusionLayer(ctx, query, pre),
-        engages: (d: DerivationState) => !closed(d),
+        // What a stretch leaves is the whole question's to ground.
+        engages: (d: DerivationState) => within === undefined && !closed(d),
       },
     ],
     meter ? (name, walk) => meter.time(name, walk) : undefined,
   );
 
-  if (decided.premise && fused.product === answer) {
+  // A premise of a stretch waits for what the rest of the stretch grounds.
+  const waits = decided.premise === true && fused.product === answer;
+  if (waits && within === undefined) {
     done(null, "the premise led to nothing the question still asks");
     return null;
   }
@@ -881,5 +892,11 @@ export async function think(
     // did the work is the layer that says so.
     "grounded, reasoned forward",
   );
-  return { bytes: fused.product, provenance, accounted: fused.accounted };
+  return {
+    bytes: fused.product,
+    provenance,
+    accounted: fused.accounted,
+    premise: waits,
+    scaffolding: decided.scaffolding ?? [],
+  };
 }

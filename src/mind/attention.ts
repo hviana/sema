@@ -59,7 +59,7 @@ import {
   walkCache,
 } from "./junction.js";
 import type { Vec } from "../vec.js";
-import { type Content, contentOf, shareOf, shares } from "../kernel.js";
+import { contentOf, shareOf, shares } from "../kernel.js";
 import { concatBytes, indexOf, latin1, sharedEnds } from "../bytes.js";
 import {
   restates,
@@ -1047,7 +1047,7 @@ export async function voteRegions(
       if (hits === null) {
         hits = said(
           ctx,
-          contentOf(query.subarray(start, end)),
+          query.subarray(start, end),
           await ctx.store.resonate(v, k),
         );
         annQueried = true;
@@ -1104,7 +1104,7 @@ export async function voteRegions(
       for (const s0 of [start, end - W]) {
         const bytes = query.subarray(s0, s0 + W);
         const sub = gistOf(ctx, bytes);
-        const h = said(ctx, contentOf(bytes), await ctx.store.resonate(sub, 1));
+        const h = said(ctx, bytes, await ctx.store.resonate(sub, 1));
         const cand = h.length === 0 ? null : weigh(h[0]);
         if (cand !== null && (best === null || cand.w > best.w)) {
           best = cand;
@@ -1128,7 +1128,7 @@ export async function voteRegions(
     let voter: Said;
     let selectedSource: "canonical" | "ann";
     if (canonicalUsable) {
-      [voter] = said(ctx, contentOf(query.subarray(start, end)), [
+      [voter] = said(ctx, query.subarray(start, end), [
         { id: canonicalId!, score: 1 },
       ]);
       selectedSource = "canonical";
@@ -1914,16 +1914,25 @@ interface Said extends Hit {
 
 /** THE INDEX PROPOSES, THE BYTES DECIDE (`shares`, kernel.ts): the proposals for
  *  a span, the one that explains most of it, and it of the one, first.  A node
- *  past √D times the span is not read (bounded-reads.md): its score, all that is
- *  known of it, stands for each share, less than so long a node may hold.  A
- *  CONFIDENCE is not a score: a tier that holds one multiplies by it. */
-function said(ctx: MindContext, span: Content, hits: readonly Hit[]): Said[] {
-  const cap = Math.ceil(span.n * Math.sqrt(ctx.store.D));
+ *  past √D times the span is not weighed (bounded-reads.md): it is asked, as far
+ *  as D times the span, whether it holds the span whole, and its score, all else
+ *  that is known of it, stands for the rest.  A CONFIDENCE is not a score: a tier
+ *  that holds one multiplies by it. */
+export function said(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  hits: readonly Hit[],
+): Said[] {
+  const { store } = ctx;
+  const span = contentOf(bytes);
+  const cap = Math.ceil(span.n * Math.sqrt(store.D));
+  const holdsWhole = (id: number) =>
+    indexOf(store.bytesPrefix(id, span.n * store.D), bytes, 0) >= 0;
   return hits.map((h) => {
     const node = contentAt(ctx, h.id, cap);
-    const [held, back] = node === null
-      ? [h.score, h.score]
-      : shares(span, node);
+    const [held, back] = node !== null
+      ? shares(span, node)
+      : [holdsWhole(h.id) ? 1 : h.score, h.score];
     return { ...h, held, mutual: held * back };
   }).sort((a, b) => b.mutual - a.mutual || a.id - b.id);
 }
@@ -2381,7 +2390,7 @@ export async function structuralResonance(
     const spelled = concatBytes([variant.left, middleBytes, variant.right]);
     const hits = said(
       ctx,
-      contentOf(spelled),
+      spelled,
       await ctx.store.resonate(gistOf(ctx, spelled), k),
     );
     if (trace) {

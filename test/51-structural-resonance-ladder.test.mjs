@@ -12,6 +12,7 @@ import {
   buildStructuralVariants,
   climbAttention,
   electByMargin,
+  said,
   structuralResonance,
 } from "../dist/src/mind/attention.js";
 import { contentOf, shares } from "../dist/src/kernel.js";
@@ -21,6 +22,7 @@ import {
   junctionSynonyms,
   loadJunctionSynonymSides,
 } from "../dist/src/mind/junction.js";
+import { cosine } from "../dist/src/vec.js";
 import { corpusN } from "../dist/src/mind/traverse.js";
 
 const enc = (s) => new TextEncoder().encode(s);
@@ -753,4 +755,39 @@ test("a whole that concludes only what one of its sides does is no joint evidenc
     "Loha and the Molo library",
     [/Zobri tower/, /Tagu is famous for the Molo library/],
   );
+});
+
+test("a rival too long to be read is still a rival", async () => {
+  const mind = mk();
+  let x = 5;
+  const noise = (n) =>
+    Uint8Array.from(
+      { length: n },
+      () => 128 + (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) % 97,
+    );
+  const span = opening(8, 8);
+  const around = (n) => Uint8Array.from([...noise(n), ...span, ...noise(n)]);
+  // What is read of a form ends at √D times the span.
+  const read = span.length * Math.sqrt(mind.store.D);
+  const near = around(20);
+  for (const n of [read / 2 - 8, read / 2 + 8, read]) {
+    const long = around(n);
+    await mind.ingest([[near, "one"], [long, "two"]]);
+    const v = gistOf(mind, span);
+    const hits = [near, long].map((form) => ({
+      id: resolve(mind, form),
+      score: cosine(v, gistOf(mind, form)),
+    }));
+    const held = said(mind, span, hits);
+    const reach = new Map(
+      hits.map(({ id }, i) => [id, {
+        roots: [i],
+        contextsReached: 1,
+        saturated: false,
+      }]),
+    );
+    const won = electByMargin(mind, 100, reach, held, 1 / 32);
+    assert.equal(won.elected, false, `a rival of ${long.length} bytes`);
+  }
+  await mind.store.close();
 });

@@ -579,10 +579,20 @@ export async function counterfactualTransfer(
         ctx,
         read(ctx, voiced, phraseCap(asked.bytes.length, W)),
       );
-      for (let o = 0; o + W <= form.length; o++) {
-        const at = asked.index.get(latin1(form.subarray(o, o + W)));
-        if (at !== undefined && owns(at)) own.add(at);
-      }
+      const last = form.length - W;
+      /** Where the question writes the form's window at `o` as its own. */
+      const at = Array.from({ length: Math.max(0, last + 1) }, (_, o) => {
+        const w = asked.index.get(latin1(form.subarray(o, o + W)));
+        return w !== undefined && owns(w) ? w : null;
+      });
+      at.forEach((w, o) => {
+        if (w === null) return;
+        // One window alone, inside the form, is chance: the bytes on either side
+        // of it say otherwise.
+        const alone = o > 0 && o < last &&
+          at[o - 1] !== w - 1 && at[o + 1] !== w + 1;
+        if (!alone) own.add(w);
+      });
     }
     // A span is a run of consecutive owned windows.
     const spans = unionSpans(windowSpans(own, W), 1 - W);

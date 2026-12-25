@@ -57,15 +57,18 @@ own end, in order, and is never revisited.
   walk (`walkLayer`) absorbs forward or pivots. The fusion (`fusionLayer`) makes
   one composed transition while the derivation is open: **residual pursuit**.
   Each stretch the derivation priced nothing of is grounded by the whole market
-  (`groundStretch`), and what that leaves by the same rule. No vote admits a
-  topic: a stretch answers when it holds an experience (`recall.md`), judged by
-  the question it was cut from (`Precomputed.within`), and nothing the
-  derivation came through (`through`) or the question already says, verbatim or
-  in its order (`isSaid`), is said again (`test/36`, `test/37`, `test/153`). One
-  that stands only on what the answer already accounts for is no further topic
-  (`test/190.14`). An answer stands where what it accounts for does, but for
-  what the question writes of the other forms it is about (`placeOf`,
-  `test/24`).
+  (`groundStretch`), and what that leaves by the same rule, in one list: each
+  topic is grounded once and joined to the one before it, and what a piece only
+  carries through of a stretch asked again is not voiced with it
+  (`test/190.28`). A premise is voiced only beside what the rest of its stretch
+  grounds (`test/190.26`). No vote admits a topic: a stretch answers when it
+  holds an experience (`recall.md`), judged by the question it was cut from
+  (`Precomputed.within`), and nothing the derivation came through (`through`) or
+  the question already says, verbatim or in its order (`isSaid`), is said again
+  (`test/36`, `test/37`, `test/153`). One that stands only on what the answer
+  already accounts for is no further topic (`test/190.14`). An answer stands
+  where what it accounts for does, but for what the question writes of the other
+  forms it is about (`placeOf`, `test/24`).
 
 ## What the law decides, and what it does not
 

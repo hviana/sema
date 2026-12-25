@@ -133,15 +133,24 @@ export function locate(
  *  a short frame, this finds EVERY run two whole structures share — the
  *  matcher CAST detects a woven query with.  Longest first, a stretch that
  *  reaches into one already kept is cut there.  Returns non-overlapping runs
- *  sorted by query position. */
+ *  sorted by query position; those of the `part` of the query alone,
+ *  where given. */
 export function alignRuns(
   ctx: MindContext,
   query: Uint8Array,
   ct: Uint8Array,
+  part?: readonly [number, number],
 ): Array<{ qs: number; qe: number; cs: number }> {
   const runs: Array<{ qs: number; qe: number; cs: number }> = [];
   const least = Math.min(ctx.space.maxGroup, ct.length);
-  for (const { qs, cs, len } of sharedStretches(ctx, query, ct)) {
+  let stretches = sharedStretches(ctx, query, ct);
+  if (part !== undefined) {
+    stretches = stretches.map(({ qs, qe, cs }) => {
+      const a = Math.max(qs, part[0]), b = Math.min(qe, part[1]);
+      return { qs: a, qe: b, cs: cs + a - qs, len: b - a };
+    }).filter(({ len }) => len >= least).sort((a, b) => b.len - a.len);
+  }
+  for (const { qs, cs, len } of stretches) {
     let from = 0, to = len;
     for (const o of runs) {
       for (const at of [o.qs - qs, o.cs - cs]) {
@@ -156,6 +165,23 @@ export function alignRuns(
     }
   }
   return runs.sort((a, b) => a.qs - b.qs);
+}
+
+/** Where a stream writes each of its grams of one length: kept as long as the
+ *  stream is, which one question reads against many forms. */
+const SEEDS = new LifeMemo<Map<number, Map<string, number[]>>>(() => new Map());
+function seedsOf(query: Uint8Array, quantum: number): Map<string, number[]> {
+  const kept = SEEDS.of(query);
+  let seeds = kept.get(quantum);
+  if (seeds !== undefined) return seeds;
+  kept.set(quantum, seeds = new Map());
+  for (let i = 0; i + quantum <= query.length; i++) {
+    const gram = latin1(query.subarray(i, i + quantum));
+    const bucket = seeds.get(gram);
+    if (bucket === undefined) seeds.set(gram, [i]);
+    else bucket.push(i);
+  }
+  return seeds;
 }
 
 /** Every maximal stretch the two streams share, longest first, by
@@ -186,18 +212,10 @@ function sharedStretches(
   // the aligner's seed length.
   const quantum = Math.min(ctx.space.maxGroup, ct.length);
   if (quantum < 1 || query.length < quantum) return [];
-  const gram = (b: Uint8Array, at: number): string =>
-    latin1(b.subarray(at, at + quantum));
-  const seeds = new Map<string, number[]>();
-  for (let i = 0; i + quantum <= query.length; i++) {
-    const k2 = gram(query, i);
-    const bucket = seeds.get(k2);
-    if (bucket === undefined) seeds.set(k2, [i]);
-    else bucket.push(i);
-  }
+  const seeds = seedsOf(query, quantum);
   const found: Array<{ qs: number; qe: number; cs: number; len: number }> = [];
   for (let j = 0; j + quantum <= ct.length; j++) {
-    const bucket = seeds.get(gram(ct, j));
+    const bucket = seeds.get(latin1(ct.subarray(j, j + quantum)));
     if (bucket === undefined) continue;
     for (const i of bucket) {
       if (i > 0 && j > 0 && query[i - 1] === ct[j - 1]) continue;

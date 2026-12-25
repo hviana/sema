@@ -695,13 +695,14 @@ export interface MechanismResult {
    *  declaration — "this answer voices nothing" (recall) — and withholds
    *  nothing; omit the field and the pipeline re-recognises the answer. */
   used?: ReadonlySet<number>;
-  /** Bytes of `bytes` that came from spans nothing recognised — the asker's
-   *  own words carried through verbatim rather than derived (see
+  /** Spans of the question nothing recognised that `bytes` carries through
+   *  verbatim: the asker's own words, not derived (see
    *  {@link liftedScaffolding}).  Reported, not priced: the ladder prices what
    *  a candidate leaves UNACCOUNTED, and this orders candidates that tie on
-   *  exactly that.  Omit when a mechanism composes its answer entirely from
-   *  recognised material, which is the usual case. */
-  scaffolding?: number;
+   *  exactly that; and what a stretch leaves to be asked again is not voiced
+   *  with it (`fusionLayer`).  Omit when a mechanism composes its answer
+   *  entirely from recognised material, which is the usual case. */
+  scaffolding?: ReadonlyArray<readonly [number, number]>;
   /** Override the mechanism's default provenance for this result.
    *  When absent, the pipeline uses `mech.provenance`. */
   provenance?: string;
@@ -736,6 +737,11 @@ export interface MechanismResult {
    *  taken from it: one the walk took, which the law admits when it carries what
    *  the premise left owed, or a fusion that answered it. */
   premise?: boolean;
+  /** The question writes something else in place of a piece of the form this
+   *  reads out: that is what it asks for, however common, and it is owed whole.
+   *  A form written in full is a topic answered, and leaves owed only what
+   *  tells something (`scaffoldExtents`). */
+  replaced?: boolean;
 }
 
 // ── PipelineMechanism ────────────────────────────────────────────────────────
