@@ -32,11 +32,6 @@ import {
   windowAt,
   windowIds,
 } from "./canonical.js";
-// Imported at the TOP, where every other import is.  They used to sit 800 lines
-// down under a note claiming the position mattered ("before trace module is
-// loaded") — it does not: an ES module's static imports are HOISTED, so the
-// file's line order never decides load order.  The note described an intention
-// the runtime does not honour; the imports move and the claim goes.
 import { decodeText } from "./rationale.js";
 import {
   bytesEqual,
@@ -102,11 +97,8 @@ const RECORD_BYTES = 64;
 //
 // `edgeAncestors` is a pure function of (node, N) over a read-only store —
 // asking never writes — so its result is reusable for as long as the store
-// is not written to.  There used to be TWO memos and they never met: the
-// climb built a private one per call (computeAttention), while
-// `Precomputed.reachMemo` — documented as "one response-scoped memo serves
-// every mechanism that prices commonality" — was reached only by confluence.
-// The climb is by far the biggest consumer.
+// is not written to.  One memo serves the climb and
+// every mechanism that prices commonality (`Precomputed.reachMemo`).
 //
 // Keyed by the Mind's structural lifecycle identity: ordinary and
 // conversational asks share it, and every ingest invalidates it. A real
@@ -308,10 +300,7 @@ export function edgeAncestors(
   // whose continuation is that letter).  Unknown is neither rare nor common:
   // the climb abstains.  The atom's own edges stay fully traversable (exact
   // recall, chooseNext, project) — only its say as a consensus voter is
-  // withheld.  It used to be withheld only past N > 4096 contexts, by a
-  // uniform expectation N·W/256 that called a byte occurring nowhere "common"
-  // and let the same byte vote on a smaller store; a byte's vote no longer
-  // depends on how many unrelated experiences the store holds.  So a query
+  // withheld.  So a query
   // whose only regions are single bytes (`2+2 equals what?` against `1+1`)
   // commits no point of attention through them (test/35, test/37).
   if (id < 0) {
@@ -886,11 +875,9 @@ export function chooseNext(
   // for the prevCount calls in the loop above, never for extra rItemShort
   // byte-reads.
   if (ctx.trace && !quiet) {
-    // A BOUNDED SAMPLE, AND THE COUNT.  The step used to carry EVERY candidate
-    // it weighed — measured on the trained store, 1559 out-items in one step
-    // (hubBound's own size) and 1082 in another (the hub's degree).  The
-    // rationale's job is to explain the CHOICE, and the count is what says how
-    // wide the field was; the declared candidate budget (`recallQueryK`) is what
+    // A BOUNDED SAMPLE, AND THE COUNT.  A hub's step weighs √N
+    // candidates.  The rationale explains the CHOICE, and the count says how wide
+    // the field was; the declared candidate budget (`recallQueryK`) is what
     // bounds the sample, so no number is invented here.
     const others = capped
       .filter((c) => c !== best)
@@ -5336,7 +5323,7 @@ function oldestContextsOf(
  *  THREE ANSWERS, NOT TWO: `held` (a holder was found), `apart` (the net was
  *  read to its end and none was), `saturated` (the budget ran out first).
  *  Exhaustion is not a found competitor, and a caller decides what it does
- *  with it — it used to be returned as the same `true`. */
+ *  with it. */
 export function heldElsewhere(
   ctx: MindContext,
   question: Uint8Array,

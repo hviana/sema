@@ -185,10 +185,8 @@ export function sampleCorpus(
   const floorBytes = ctx.cfg.corpusSampleFloorBytes;
   const pairs: CorpusPair[] = [];
   // EACH CONTEXT AT MOST ONCE.  Striding the id space revisits ids when the
-  // store is small relative to the probe budget (measured: a 160-node store
-  // returned the SAME pair six times for `limit: 6`), and a browse that repeats
-  // itself is not a browse.  The demo had the same hole; it is invisible only on
-  // a store far larger than the probe budget.
+  // store is small relative to the probe budget, and a browse that repeats itself is
+  // not a browse.
   const seen = new Set<number>();
   for (let i = 0; i < probes && pairs.length < want && total > 0; i++) {
     const slot = (i / probes + from) % 1;

@@ -337,10 +337,10 @@ type JoinLicense = Map<
  *
  *  Two of the cover's rules need data the synchronous search cannot fetch — a
  *  connector splice (a bridge between two answers) and a concept hop (an
- *  edge-less form's halo sibling) — and both used to be resolved for EVERY
- *  candidate before the search ran.  A rule fires only from popped premises,
- *  and the agenda pops in cost order up to the goal, so most of that work fed
- *  rules the search never reached: measured on the 31.7M-node store, a 262-byte
+ *  edge-less form's halo sibling).  A
+ *  rule fires only from popped premises, and the agenda pops in cost order up
+ *  to the goal, so resolving them for every candidate beforehand would mostly
+ *  feed rules the search never reaches: measured on the 31.7M-node store, a 262-byte
  *  query recognised whole paid 23 bridges (143,520 junction pops, 7.3 s of its
  *  7.9 s) for sub-forms whose rewrites cost a STEP each and so never left the
  *  agenda before the one-STEP goal — and then 1.2 s of halo reads for concept
@@ -1890,11 +1890,8 @@ export class GraphSearch {
     // A completed rewrite (rec) must not be absorbed into an unrelated INTERIOR
     // chunk of a one-shot phrase: that lets the chunk's continuation swallow the
     // inter-part gap and corrupt the answer ("cold"+" " → "cold " ⊂ "cold or
-    // hot"; "Y"+" " → "Y " ⊂ "X then Y then Z").  A node learnt as a meaningful
-    // unit bears a halo (it took part in an episode); a bare phrase-interior
-    // chunk does not.  So when a completion fuses into a node, require that node
-    // to be halo-bearing — a real fused form (a learnt fact context like "4+3")
-    // carries a halo and still passes.
+    // hot"; "Y"+" " → "Y " ⊂ "X then Y then Z").  So a completion fuses into a
+    // node only where a deposit learnt it whole (`4+3`, a fact's context).
     if (
       node !== undefined && (l.rec || r.rec) && !this.store.learntWhole(node)
     ) {

@@ -99,9 +99,8 @@ only the paths that depend on meaning stay silent.
 **Asynchronous reads are resolved before the synchronous kernel runs.**
 `prefetchResonance` resolves operations by meaning. Opposites are resolved on
 demand (`withOppositesOnDemand`): the kernel runs against the opposites resolved
-so far, and is re-run only when it asked for a missing one. Before this, every
-symbol operand of every operation paid one halo query, 30–200 ms of a plain
-dialogue turn that computed nothing.
+so far, and is re-run only when it asked for a missing one, so a turn that
+computes nothing pays for none.
 
 ## Adding an operation
 

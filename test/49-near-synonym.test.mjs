@@ -194,8 +194,7 @@ test("a span's distributional use reads only the contexts that hold it", async (
 // equivalence: the ocean question is another question, not a paraphrase of
 // the planet one.  The company is read where the spans part, not over the bytes
 // they share (`est ocean ` against `est planet `), the swap is decided by the
-// corpus's minimal pairs (`substitutes`), and the recall tier that grounds a
-// climb anchor holds the same law (`unlicensedSwap`) — while `biggest` for
+// corpus's minimal pairs, one law for every reader — while `biggest` for
 // `largest`, once shown, reaches its fact.
 test("a co-hyponym is no substitute; a shown equivalence is", async () => {
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });

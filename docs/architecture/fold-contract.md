@@ -32,20 +32,14 @@ for a fixed grid. Grouping by index (a stride, a tile, a fixed-arity row such as
 `riverFold`'s `W`-ary grouping from byte 0) makes the same run a different
 subtree at a different offset.
 
-**The distribution is load-bearing.** Each of these has been changed
-experimentally, and each change broke tests:
-
-| Change                  | Tests broken    |
-| ----------------------- | --------------- |
-| cut rate                | 15–18           |
-| bits read               | 19–21           |
-| normalized chunking     | 5–6             |
-| relaxing the forced cut | the same suites |
-
-The forced cut accounts for 32% of all cuts. Every mechanism downstream is
-fitted to this distribution, so any change here must be re-measured on the whole
-suite. A second copy of the hash loop lets the write side and the read side
-drift without a type error.
+**What the rule chooses is how far a change reaches,** the four bytes of the
+register and `GAP` more. A least length counted from the previous cut, a hash
+with a longer memory, or a stride inside a segment would carry the phase of what
+stands before. The forced cut at `seats.length` is the one a content does not
+choose; it ends at the next one the content does. The scale of a segment is the
+flat unit of recognition and of the climb's regions, so a change of it is a
+change of what they read. A second copy of the hash loop lets the write side and
+the read side drift without a type error.
 
 ## The vector is a function of the bytes too
 

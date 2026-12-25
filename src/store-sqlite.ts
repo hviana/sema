@@ -11,9 +11,9 @@
 //   • STORAGE  — the content-addressed DAG (nodes, edges, metadata) in SQLite,
 //     plus a VectorDatabase for node gists (resonant lookup), in its OWN
 //     SQLite file (`<path>.content.vec`).
-//   • CACHE    — the distributional "company" of each node (its halo), a
-//     derived/regenerable concept layer, in a SEPARATE VectorDatabase,
-//     in its own SQLite file (`<path>.halo.vec`).
+//   • COMPANY  — the distributional halo of each node: its accumulators in the
+//     base, for only ingestion can write them, and a SEPARATE VectorDatabase
+//     over them, in its own SQLite file (`<path>.halo.vec`).
 //
 // Write discipline:
 //
@@ -23,9 +23,9 @@
 //   • One deferred WRITE TRANSACTION: node rows, edges and halo updates are
 //     committed in batches on the flush cadence (and on close/snapshot) rather
 //     than one implicit transaction per node.
-//   • Each of the three SQLite databases (main DAG, content vectors, halo
-//     vectors) is an independent file. The vector databases persist to their
-//     own files on every write — no separate serialisation step is needed.
+//   • The base, what is derived from it (`<path>.derived.sqlite`) and the two
+//     vector databases are independent files; each vector database persists to
+//     its own on every write, with no separate serialisation step.
 
 import { DatabaseSync } from "node:sqlite";
 import { statSync, unlinkSync } from "node:fs";
@@ -48,9 +48,8 @@ import { VectorDatabase } from "./rabitq-ivf/src/index.js";
 export interface SQliteStoreOptions extends Partial<StoreConfig> {
   path?: string;
   D?: number;
-  /** Fold group size used during training — tells indexSubtree how tight the
-   *  reach-net epsilon should be (1 − 1/(2·maxGroup)). Defaults to the
-   *  Mind's geometry.maxGroup. */
+  /** The fold's window the store was written under. Defaults to the Mind's
+   *  geometry.maxGroup. */
   maxGroup?: number;
   /** Query-side RaBitQ estimator precision for both vector indices. */
   queryBits?: number;
@@ -477,7 +476,7 @@ export class SQliteStore extends AbstractStore implements Store {
       }
     }
 
-    // Recover maxGroup from meta so indexSubtree uses the training-time value.
+    // The window this store was written under.
     {
       const row = this.sqlite.prepare(
         "SELECT val FROM meta WHERE key = 'geometry.maxGroup'",
@@ -507,14 +506,10 @@ export class SQliteStore extends AbstractStore implements Store {
       }
     }
 
-    // Persist maxGroup to meta when opening a FRESH store (no rows yet) so
-    // indexSubtree always sees the training-time value even when the store is
-    // accessed without a Mind / full snapshot.
-    if (this._nextId === 0) {
-      this.sqlite.prepare(
-        "INSERT OR IGNORE INTO meta (key, val) VALUES ('geometry.maxGroup', ?)",
-      ).run(String(this._maxGroup));
-    }
+    // …and kept from the first opening, with or without a Mind over it.
+    this.sqlite.prepare(
+      "INSERT OR IGNORE INTO meta (key, val) VALUES ('geometry.maxGroup', ?)",
+    ).run(String(this._maxGroup));
 
     this.content = this.openVectorDB("content");
     this.halos = this.openVectorDB("halo");

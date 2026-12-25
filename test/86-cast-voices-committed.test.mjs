@@ -52,7 +52,7 @@ const TWO_HOP = "What is the capital of the country of Eiffel Tower?";
 //
 // ONE deposit opens with the question's `What is the`, and leads elsewhere by
 // nothing else the question writes: `What is the status of my request 0?` is
-// the question with known parts swapped (`unlicensedSwap`), and no weave is
+// the question with known parts swapped, and no weave is
 // built on it.  Were it every filler's, a substitution would take its subject
 // from one the question names by nothing of its own (`What is the` would open
 // fifty contexts), which test/29 pins.  With the opening the subject's alone, the substitution

@@ -8,8 +8,7 @@
 // other mechanism produces its answer by following ONE evidence path (a
 // chain, a reverse step, a halo hop, one aligned frame); the consensus climb
 // SUMS votes, fusion CONCATENATES topics, CAST COMPARES two seats — none of
-// them intersects, so this class was previously answered wrong (fusion pairs
-// one fact per constraint, from DIFFERENT entities).
+// them intersects.
 //
 // THE MEET IS NATIVE, NOT A BYTE SCAN.  The store is content-addressed: any
 // content two deposits share IS the same node id, interned once at write
@@ -342,19 +341,10 @@ export async function confluenceJoin(
           // finest grain the fold can address, where content-defined window
           // identity is at its most phase-sensitive: a scaffolding phrase
           // whose cut happens to land in a rare phase reads as rare content.
-          // Measured on test/29 C3, a 13-context store: the meet of `The Mona
-          // Lisa was painted by Leonardo da Vinci.` and `Hamlet was written by
-          // William Shakespeare.` came out as ` by ` at reach 3 — pure frame,
-          // priced as the corpus's third-rarest content, and voiced as the
-          // entity where the two evidence streams meet.  A single quantum
-          // agrees with half the corpus by accident (the same argument
-          // pipeline-mechanism.ts's proposed-run gate makes about a 4-byte
-          // span), so a meet must clear the two-quantum floor this file's own
-          // entry gate uses — the smallest span that carries a perceivable
-          // unit BEYOND the one being matched.
-          // (A further gate refusing a meet whose rarest window reaches a
-          // corpus majority was measured redundant with the query
-          // subtraction above and THE SEAT IS A THING below, and removed.)
+          // A single quantum agrees with half the corpus by accident, so a meet
+          // clears the two-quantum floor of this file's own entry gate: the
+          // smallest span that carries a perceivable unit BEYOND the one being
+          // matched.
           const len = e - s;
           if (len < twoQuanta(W)) continue;
           // THE SEAT IS A THING.  Where the question names a thing of its

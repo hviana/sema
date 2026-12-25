@@ -18,7 +18,7 @@
 //        leaf ids are position-independent, so a flat branch is the SAME node
 //        regardless of where those bytes appear.
 //     B. FLAT-BRANCH CANONICALIZATION — during the vote loop, each query region
-//        resolves through canonicalChunkId to a position-independent flat branch
+//        resolves (`windowId`) to a position-independent flat branch
 //        (content-addressed hash-consing via findBranch).  The flat branch's
 //        edgeAncestors give the position-independent parent count, letting IDF
 //        measure corpus distinctiveness honestly.

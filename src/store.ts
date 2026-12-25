@@ -63,11 +63,6 @@ export interface Hit {
    *  never an exact rerank.  Identity decisions must use content-addressed
    *  resolve(), never `score >= 1`. */
   score: number;
-  /** This node's halo, when a producer chooses to attach it.  NOT populated
-   *  by {@link Store.resonate}/{@link Store.resonateHalo}: no consumer read
-   *  it there, and eagerly fetching k halo rows per query was pure waste.
-   *  Call {@link Store.halo} on the hits that actually need it. */
-  halo?: Vec;
 }
 
 /** The content key of a Float32Array — one latin1 char per byte, an exact
@@ -1697,12 +1692,7 @@ export abstract class AbstractStore implements Store {
   }
 
   /** On a dedup HIT, keep the node's gist available for lazy indexing —
-   *  EXACTLY when it is not already indexed.  Replaces the old id-range
-   *  "recency" heuristic (id ≥ nextId − cacheWindow), which conflated an LRU
-   *  entry COUNT with an id RANGE and permanently refused to index any node
-   *  that first became a resonance target long after it was minted (an early
-   *  interior later reused as an edge/halo-bearing deposit root was silently
-   *  unreachable by resonance).  The durable index itself is the arbiter:
+   *  EXACTLY when it is not already indexed.  The durable index itself is the arbiter:
    *  one point query ({@link indexed}). */
   private captureIfUnindexed(id: NodeId, gist: Vec): void {
     if (this._pendingGist.has(id) || this.indexed(id)) return;
@@ -2002,12 +1992,10 @@ export abstract class AbstractStore implements Store {
    *  resonating its SUB-REGIONS — branch nodes within the experience — and
    *  climbing their parents back to it.
    *
-   *  EVERY interior branch is indexed unconditionally, and this is
-   *  LOAD-BEARING: indexing only structural bridges (nodes with ≥2 parents,
-   *  the post-hoc compaction criterion) was tried and REJECTED by the test
-   *  suite — partial recall of an experience's interior slices, multi-topic
-   *  attention, and counterfactual anchoring all resonate to SINGLE-parent
-   *  interiors (13 tests fail without them).  Post-hoc structural compaction
+   *  EVERY interior branch is indexed, not only the structural bridges (≥2
+   *  parents): a part nobody else shares is what a question that names only that
+   *  part resonates to, and it is what tells its experience from the others.
+   *  Post-hoc structural compaction
    *  ({@link compactContentIndex}) may still remove them, but that is a
    *  storage/recall trade-off for archived stores, not a free optimisation.
    *  The store's hash-cons bounds the index by the number of DISTINCT byte

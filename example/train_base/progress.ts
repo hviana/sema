@@ -3,9 +3,7 @@
 //
 // The store IS the model: memories, training metadata and the config snapshot
 // all live in {DB_PATH}.sqlite, so a run resumes from the store alone. The keys
-// below are that resume record, and they are a COMPATIBILITY SURFACE — a store
-// trained by an earlier version must keep resuming, so neither the key names
-// nor the shape of `completedFiles` may drift.
+// below are that resume record.
 
 import type { Mind, Store } from "../../src/index.js";
 import { INDEX_MAINTENANCE } from "./config.js";

@@ -355,6 +355,31 @@ export function contrast(
   return [held, adds];
 }
 
+/** What stretches of a span say, apart: the novelty of the grams whole in one of
+ *  them, as new as each is in the span. */
+export type Says = (parts: ReadonlyArray<readonly [number, number]>) => number;
+/** One pass over the span, and each stretch is read in a step. */
+export function saysOf(x: Content): Says {
+  const upTo = x.grams.map((grams, s) => {
+    const sums = new Float64Array(x.n + 1);
+    for (const [gram, places] of grams) {
+      if (!isWhole(gram)) continue;
+      for (let i = 0; i < places.length; i += 2) {
+        sums[places[i] + 1] = places[i + 1];
+      }
+    }
+    for (let i = 1; i <= x.n; i++) sums[i] += sums[i - 1];
+    return { from: SCALES[s] - 1, sums };
+  });
+  return (parts) =>
+    parts.reduce((all, [a, b]) =>
+      upTo.reduce(
+        (sum, { from, sums }) =>
+          b - a > from ? sum + sums[b] - sums[a + from] : sum,
+        all,
+      ), 0);
+}
+
 /** How new each next occurrence of a gram is: 1/N of those within reach. */
 function novelty(): (at: number) => number {
   const seen: number[] = [];

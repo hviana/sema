@@ -224,10 +224,9 @@ export async function ingestOne(
   return Object.assign(tree, { id: rootId });
 }
 
-/** For each right-edge suffix of the context bytes, resolve it against the
- *  store.  A suffix whose resolved node is already a known form inherits the
- *  continuation edge.  Gate: ≥ 2 structural parents (reused across deposits),
- *  or (halo > 0 ∧ already an edge source).  Pure answers do not qualify. */
+/** A form the context ENDS with leads where the context leads, where it is a form
+ *  in its own right: several wholes hold it (two parents), or a deposit learnt
+ *  it whole and it already leads somewhere. */
 async function propagateSuffixes(
   ctx: MindContext,
   src: number,
@@ -416,10 +415,7 @@ function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
  *  Byte atoms are skipped in BOTH representations (a negative id and a stored
  *  kid-less node): an atom's fan-in is the alphabet's, so it can only ever
  *  read as a hub, and a short partner folding FLAT would otherwise put a
- *  handful of alphabet signatures into every profile — which is what silenced
- *  CAST's analogy gate in the first version of this function (measured:
- *  analogy strength 0.3636 -> 0.2004, "no halo-tier company evidence",
- *  test/29 C1).
+ *  handful of alphabet signatures into every profile.
  *
  *  A FUNCTION OF THE NODE AND THE CORPUS STATE — stated precisely, because the
  * weaker claim is the true one. The constituents are read from the STORE, never
@@ -532,8 +528,7 @@ export async function ingestPair(
   // NO CONTINUATION STAMP.  A longer ctxInput reusing this one's folded
   // segments needs no proof that it is "really" the next turn: the deposit
   // fold imposes no boundaries, so reuse is bit-identical to refolding and a
-  // coincidental byte prefix gets the tree it would have got anyway.  The
-  // stamp existed only to gate a boundary guess that no longer happens.
+  // coincidental byte prefix gets the tree it would have got anyway.
 
   await ctx.store.link(ctxId, contId);
   await ctx.store.markWhole(ctxId);

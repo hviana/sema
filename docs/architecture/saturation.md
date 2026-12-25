@@ -94,12 +94,13 @@ root (`leading-scaffolding`; the dominant is exempt, `test/17`), the votes of
 regions inside it are dropped. The join refuses a meet no window of which
 reaches less than every form.
 
-## A byte of the question is evidence once
+## What the question says is evidence once
 
 The votes for an anchor add up, the heaviest whole and each after it by the part
-of its bytes none before it read (`marginal`). The order, the cut and the floor
-read that one sum, so overlapping regions, or a region and the joint binding it
-is part of, are not several confirmations.
+of what its bytes say that none before it read (`marginal`; `saysOf`,
+`kernel.ts`: the novelty of the grams whole in them). The order, the cut and the
+floor read that one sum, so overlapping regions, or a region and the joint
+binding it is part of, are not several confirmations.
 
 ## The ranking is an estimate
 

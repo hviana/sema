@@ -834,16 +834,9 @@ export async function think(
   // multi-hop WALK (`walkLayer`: a forward absorb or a pivot, offered one at a
   // time) and the multi-topic FUSION (`fusionLayer`: one composed transition).
   // Every step either layer offers goes through the same `closure` and the same
-  // law; this function no longer sequences them or gates them by hand.
-  //
-  // WHAT USED TO BE TWO HAND-WRITTEN GATES IS NOW THE LAW'S, OR THE LAYER'S:
-  //   • a declared-complete grounding (`fixed`) admits no transition — the
-  //     engine enters no layer for it (the law's first clause), which is the
-  //     walk-skip and the fusion-skip this branch used to spell separately;
-  //   • a CLOSED derivation has nothing left for a second topic to account for,
-  //     so the fusion layer does not ENGAGE — read off the state the walk
-  //     reached, the one fusion is actually offered against.
-  //
+  // law, whose first clause admits none for a declared-complete grounding; and
+  // fusion does not engage on a closed derivation, which leaves a second topic
+  // nothing to account for.
   const fused = await closeOver(
     state,
     query,
@@ -869,12 +862,7 @@ export async function think(
   }
   done(
     fused.product,
-    // NO CLAIM ABOUT FUSION HERE.  `fuseAttention` is entered whenever a
-    // remainder ≥ W exists and returns early when there is nothing to bridge, so
-    // this note used to assert a fusion that frequently did not happen (measured:
-    // "What is the capital of France famous for" fuses 0 times).  The fusion is
-    // reported by `fuseAttention`'s own `done` when it happens — the layer that
-    // did the work is the layer that says so.
+    // `fuseAttention` reports the fusion, where one happens.
     "grounded, reasoned forward",
   );
   return {

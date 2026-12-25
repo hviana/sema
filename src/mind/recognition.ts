@@ -65,28 +65,10 @@ export function recognise(
   // reason and articulate all recognise it) and recogniseImpl is O(n ·
   // maxGroup) probes each time.
   //
-  // IT USED TO BE LOAD-BEARING FOR CORRECTNESS, and the history is worth
-  // keeping because it explains why there is no trace gate here.  foldTree's
-  // subtree-resolution fast path (primitives.ts) once returned on a cache hit
-  // WITHOUT recursing, so it skipped invoking `visit` — and therefore skipped
-  // EMITTING SITES — for any subtree already in ctx._resolvedSubtrees.  A
-  // conversation's incremental fold deliberately shares node OBJECTS across
-  // turns, so by the second call on the same bytes large swaths of the tree
-  // were already cached and recogniseImpl silently found FEWER sites than the
-  // first call (observed live: 31 → 5).  Skipping this memo "only while
-  // tracing" therefore meant every traced turn re-ran recogniseImpl at each of
-  // those call sites, each result more incomplete than the last — changing
-  // which mechanism grounded the answer, not merely costing time.
+  // recognise() is idempotent without it: foldTree takes its subtree fast path
+  // only when no `visit` is supplied, so a walk that emits sites walks in full.
   //
-  // foldTree no longer does that: it takes the fast path only when no `visit`
-  // is supplied, so a walk that emits sites always walks in full and the id
-  // cache is reduced to eliding store probes (see primitives.ts).  recognise()
-  // is idempotent on its own now — verified with the memo bypassed, the
-  // subtree cache warm and the tree object shared: three consecutive calls on
-  // the same 544-byte context returned sites=2 leaves=544 splits=0 starts=88,
-  // identical every time.
-  //
-  // The unconditional consult STAYS regardless.  A memo whose absence can only
+  // No trace gate: a memo whose absence can only
   // cost time is still not something to gate on whether an audit happens to be
   // attached: tracing must not change what the pipeline computes, and the
   // cheapest way to guarantee that is for the trace flag to touch nothing but

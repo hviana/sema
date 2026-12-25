@@ -48,8 +48,8 @@ for (let i = 1; i < 256; i++) POPCOUNT8[i] = POPCOUNT8[i >> 1] + (i & 1);
  *
  * Two estimators are provided:
  *   - `estimate`          : full-precision query vs stored code (accurate)
- *   - `codeDistanceBytes` : stored code vs stored code (Hamming based; used while
- *                           building the graph, where neither side is full precision)
+ *   - `codeDistanceBytes` : stored code vs stored code (Hamming based), where neither
+ *                           side is full precision
  *
  * Reference: Gao & Long, "RaBitQ: Quantizing High-Dimensional Vectors with a
  * Theoretical Error Bound for Approximate Nearest Neighbor Search", SIGMOD 2024.
@@ -295,7 +295,7 @@ export class RaBitQuantizer {
    * directly from the BLOB bytes via their sign-bit Hamming distance — no word
    * reinterpretation, so it is endianness-agnostic. Identical codes score 0.
    *
-   * This is the distance used to build the graph (code vs code) and to answer a
+   * This is the distance that places a stored code (code vs code) and answers a
    * query given an already-quantized code. It is coarser than `estimate`, where
    * one side is full precision.
    */

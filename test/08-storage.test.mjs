@@ -1557,3 +1557,55 @@ test("every window of a deposit is found again, those of a one-byte segment too"
   );
   await m.store.close();
 });
+
+test("what leads to a node, and what a bare text leads through, is read in the order taught", async () => {
+  const m = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:", D }),
+  });
+  const node = (mind, text) => foldToId(mind, mind.store, text);
+  const asks = ["Who wrote Hamlet?", "Name its author", "The playwright"];
+  await m.ingest(asks.map((q) => [q, "William Shakespeare"]));
+  const said = m.store.prevFirst(node(m, "William Shakespeare"), 9);
+  assert.deepEqual(said, asks.map((q) => node(m, q)));
+
+  // The parts of a bare experience, each leading to the one lived next.
+  const text = "the crystal river rose two feet by noon and the gate held";
+  await m.ingest(text);
+  const parts = m.store.get(node(m, text)).kids.filter((k) => k >= 0);
+  assert.ok(parts.length > 1);
+  for (let i = 1; i < parts.length; i++) {
+    assert.ok(m.store.nextFirst(parts[i - 1], 9).includes(parts[i]));
+  }
+  await m.store.close();
+});
+
+test("a commit that adds no node still leaves an older derived layer behind", async () => {
+  const { copyFileSync } = await import("node:fs");
+  const stem = tmpStem("edge");
+  const open = () =>
+    new Mind({ seed: 7, store: new SQliteStore({ path: stem, D }) });
+  try {
+    let mind = open();
+    await mind.ingest([["The Paw", "Hans Steinhoff"], [
+      "Marienberg",
+      "a town",
+    ]]);
+    await mind.store.close();
+    copyFileSync(`${stem}.derived.sqlite`, `${stem}.behind`);
+    mind = open();
+    const nodes = mind.store.nodeCount();
+    await mind.ingest([["Hans Steinhoff", "Marienberg"]]);
+    assert.equal(mind.store.nodeCount(), nodes, "an edge and no node");
+    await mind.store.close();
+    copyFileSync(`${stem}.behind`, `${stem}.derived.sqlite`);
+    mind = open();
+    assert.ok(mind.store.derivedLag() !== null, "the lag is seen on open");
+    await mind.repairDerived();
+    assert.equal(mind.store.derivedLag(), null);
+    await mind.store.close();
+  } finally {
+    cleanup(stem);
+    rmSync(`${stem}.behind`, { force: true });
+  }
+});

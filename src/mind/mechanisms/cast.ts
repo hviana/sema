@@ -76,15 +76,10 @@ import {
 // Both are derived from structural quantities (aligned points, run length),
 // never tuned.  The constants below are the weave's own shape, not thresholds.
 //
-// DO NOT replace the frame gates with the structural IDF (reachOf +
-// dominates): it was tried and empirically REFUTED (17-intelligence's
-// reorder probe).  CAST's frame is WEAVE-LOCAL — "what the aligned
-// structures share among THEMSELVES" — while the IDF is corpus-global; a
-// phrase common to the aligned exemplars (" describe it", "the importance
-// of") is frame here even when it reaches only a corpus minority, and
-// treating it as content lets the substitution branch fire on reordered
-// single-fact queries.  The two commonality notions coincide often, but
-// neither derives the other.
+// CAST's frame is WEAVE-LOCAL, what the aligned structures share among
+// THEMSELVES, and not the corpus-global reach (`reachOf` + `dominates`): a
+// phrase common to the aligned exemplars is frame here even where it reaches
+// only a corpus minority.
 
 // A weave needs AGREEMENT aligned structures; frame requires MORE than that
 // minimum: `depth > AGREEMENT` means at least three structures agree on a
@@ -101,9 +96,6 @@ export interface CastResult {
   used: ReadonlySet<number>;
   accounted: Array<[number, number]>;
   moves: number;
-  /** A human-readable label for the query bytes this schema left
-   *  unexplained — purely diagnostic, never priced (see the module's
-   *  Task 2 note in pipeline.ts's Candidate interface). */
   /** What it answers for (`MechanismResult.reads`), where it does, and what the
    *  question only names (`MechanismResult.names`). */
   reads?: readonly number[];
@@ -115,37 +107,11 @@ export interface CastResult {
  *  ESTABLISHES id — introduces or describes it by name — else the FORWARD
  *  continuation (what it leads to), else `fallback`.
  *
- *  An earlier version gated this purely on `prevCount(id) > 0`: any
- *  predecessor at all was treated as proof of a genuine named ENTITY
- *  (seat it by what established it), while no predecessor meant a bare
- *  learnt CONTEXT (seat it by what it leads to, since voicing it verbatim
- *  would answer a question with a question).  That test measured the wrong
- *  thing — a broad sample of this store's own question-shaped nodes showed
- *  the large majority (≈71%) have at least one predecessor, most of them a
- *  handful of generic, high-fan-out sentences that recur as an INCIDENTAL
- *  neighbour to dozens of otherwise-unrelated destinations (a SmolSent-
- *  style sentence-adjacency artifact, never naming or describing what
- *  follows).  Traced live: "What is the capital of France?" — whose own
- *  forward edge unambiguously resolves to "The capital of France is
- *  Paris." — has exactly one such incidental predecessor ("Create an
- *  example of a types of questions a GPT model can answer.?"), wrongly
- *  read as disqualifying proof of "genuine entity."
- *
- *  A plain forward-first swap (matching {@link project}'s universal
- *  priority) over-corrected: test/29's C2/C3 pin that a genuine entity
- *  analog (e.g. "Leonardo da Vinci", established by "The Mona Lisa was
- *  painted by Leonardo da Vinci.") must be seated by that establishing
- *  sentence, NOT by its own biography fact — voicing the bio leaks exactly
- *  what a comparison must keep out, and loses the embedded "Mona Lisa"
- *  term C3's further-hop candidate lives in.
- *
- *  The distinguishing signal is content-addressed, not a count: a genuine
- *  establishing predecessor's bytes CONTAIN id's own bytes — it names or
- *  describes id ("...painted by Leonardo da Vinci." contains "Leonardo da
- *  Vinci").  An incidental adjacency predecessor never does — it merely
- *  preceded id in some unrelated document without ever mentioning it.  No
- *  new tuned constant: containment is the same primitive `restates`
- *  and `dominates`-style checks already use throughout this codebase.
+ *  What establishes is what NAMES: the predecessor's bytes hold id's own
+ *  (`...painted by Leonardo da Vinci.`).  A predecessor that merely preceded id
+ *  in some document never does, and seating id by it would say nothing of its
+ *  role; a genuine entity seated by its own biography instead would voice what
+ *  a comparison must keep out.
  *
  *  `allowForward` (default true) gates the FORWARD branch specifically —
  *  see the call sites below: the DOMINANT is what the query is actually
@@ -195,8 +161,7 @@ export async function seatOfNode(
  *  If so, attempt substitution, redirection, AND analogical comparison —
  *  each schema is tried independently and every one that fires yields its
  *  OWN candidate; think's grounding decider (which already compares weights
- *  across mechanisms) picks among them, so CAST no longer needs an internal
- *  priority order.
+ *  across mechanisms) picks among them.
  */
 export async function counterfactualTransfer(
   ctx: MindContext,
@@ -235,24 +200,10 @@ export async function counterfactualTransfer(
   const depth = weave.depth;
   // CAST'S OWN SINGLE-VS-MULTI TEST, MEASURED FROM THE QUERY.
   //
-  // `points.length >= 2` reads as "two structures to transfer between", but
-  // measured, it functions as "the query is about more than one thing" — and
-  // it only discriminates because the weave's exclusivity eliminates hard
-  // enough that a single-topic query cannot reach two points.  The condition
-  // is carried by the elimination, not by anything CAST measures.  Traced on
-  // test/24 3.1 ("the importance of gender equality in the workplace"): the
-  // climb is byte-identical either way (16 of 31 sub-regions, one context),
-  // and relaxing the weave alone makes CAST fire and answer about the 1992
-  // Dream Team.
-  //
-  // What actually separates 3.1 from a genuine comparison (test/29 C2, "How is
-  // Shakespeare like Leonardo da Vinci?") is CONTENT: C2's two points are
-  // evidenced by DIFFERENT query spans, while 3.1's extra points align to the
-  // same shared frame the first one already explains.  So require two points
-  // that explain genuinely different parts of the query — a second point must
-  // contribute at least one perception quantum of query bytes the
-  // best-covered point does not.  Derived from the runs themselves, order-free,
-  // and independent of how many points survived.
+  // Two structures to transfer between are two that explain DIFFERENT parts of
+  // the question: a second point contributes at least one perception quantum of
+  // query bytes the best-covered point does not.  Points that align to the one
+  // frame the first already explains are one topic, however many they are.
   let widest = points[0];
   let widestN = -1;
   for (const p of points) {
@@ -283,19 +234,13 @@ export async function counterfactualTransfer(
   // topic.  The climb had already read two — it elected `Ice is cold` from
   // q4-9 and `Steel is hard` from q16-20, two disjoint places — and DISPERSION
   // (Attention.clusters) is exactly that reading: not how much evidence, but
-  // how many separate places in the query corroborate it.  Measured against
-  // the case this gate exists to refuse, test/24 3.1: a genuinely single-topic
-  // query reads clusters 1, while C1's single committed root reads 2.
+  // how many separate places in the query corroborate it.
   //
-  // Either source is sufficient — bytes the other point does not explain, or
-  // places the climb found the query's evidence in — and neither is a count of
-  // weave survivors.
-  // Dispersion alone is a property of the QUERY, not of the pair being woven,
-  // so it is read together with the pair's own elected spans: two points count
-  // as two topics when the climb found the query dispersed AND it elected them
-  // from places at least a quantum apart.  (Dispersion alone was measured and
-  // is too weak — it let CAST into test/33's near-tie and test/24's list
-  // skill, whose points the climb elects from the same place.)
+  // Either source is sufficient: bytes the other point does not explain, or
+  // places the climb found the query's evidence in.  Dispersion is a property of
+  // the QUERY and not of the pair being woven, so two points count as two topics
+  // when the climb found the query dispersed AND elected them from places at
+  // least a quantum apart.
   const dispersed = roots.length >= AGREEMENT ||
     roots.some((r) => r.clusters >= AGREEMENT);
   const apart = points.some((a) =>
@@ -308,9 +253,7 @@ export async function counterfactualTransfer(
   // already explains the query down to the last quantum there is no analogy to
   // draw — the query is that structure, restated or truncated — and the
   // dispersion the climb reports is the SAME topic corroborated twice, not two
-  // topics.  Measured on test/33's `steel is hard so steel is`, a prefix of one
-  // stored fact: its root disperses into 2 clusters purely because the fact
-  // repeats `steel is`, while that one point's runs cover all 25 query bytes.
+  // topics.
   const unexplained = query.length - widestN;
   const aligned =
     distinct >= 2 || (dispersed && apart && unexplained >= quantum)
@@ -774,12 +717,6 @@ export async function counterfactualTransfer(
   // …and it must be named AFTER what it displaces.  Redirection replaces the
   // ANSWER, so the substitute is the newest thing the query says — `…of France
   // were Lyon?` names Lyon past everything the displaced structure aligned.
-  // The old `latest last run` reduce encoded this implicitly and only held
-  // while trimming kept the dominant's runs latest; stated on the naming run
-  // it is the same reading without that dependency.  Measured on test/29 D1
-  // (`steel is frigid`), where the point with a naming run is the SUBJECT at
-  // q0-9, ahead of the dominant's q5-15: redirection must not fire, and
-  // substitution — which is what that shape is — keeps the case.
   const last = argmaxBy(
     named.filter((n) => n.run.qs > lastRun(dominant).qs),
     (n) => n.run.qs,
@@ -876,17 +813,9 @@ export async function counterfactualTransfer(
   // neighbourhoods by — so a context within one quantum of the query's length
   // carries no independently perceivable unit beyond it and is the same scale.
   //
-  // ONE QUANTUM OF EXCESS IS AN ABSOLUTE UNIT, AND SCALE IS NOT ABSOLUTE.
-  // `n - query.length < quantum` calls a 504-byte context the same scale as a
-  // 500-byte query while refusing a 47-byte context on a 42-byte one — the
-  // same 5 bytes, opposite verdicts, because the bar never looks at what it is
-  // measuring against.  Measured on test/29 C3, whose query is C2's verbatim:
-  // the climb elects the exemplar SENTENCE (47) rather than the entity, five
-  // bytes past a 42-byte query, and comparison refused a pair it accepts at
-  // C2's grain.  Read the excess against the query with `dominates` — the same
-  // half-dominance predicate this file uses for frame, and the one scale-free
-  // reading of "the seat sentence must not dominate the comparison" available
-  // without inventing a ratio.
+  // The excess is read against the query (`dominates`), for an absolute quantum
+  // would call a 504-byte context the scale of a 500-byte query and refuse a
+  // 47-byte one on a 42-byte query.
   const queryScale = (n: number): boolean =>
     !dominates(n - query.length, query.length);
   const analogs: AnalogCandidate[] = [];
@@ -922,24 +851,6 @@ export async function counterfactualTransfer(
       analogs.push({ anchor: nid, point: null, src: p });
     }
   }
-  // MEASURED AND REFUTED — proposing analogs from the dominant's halo when the
-  // query-local generator finds none.  Both loops above are query-local (an
-  // aligned point, or one forward hop off one), while the gate that judges
-  // candidates — analogyStrength's halo tier — is cross-domain by construction
-  // and is licence enough on its own (`bestHalo` exempts it from the
-  // ignored-known principle).  So the gate reads as strictly more capable than the
-  // generator, and closing that asymmetry looks like the fix for test/29 A2
-  // (`Michelangelo is to sculpture as who is to literature?`, whose only stored
-  // content is `Michelangelo`: the weave aligns the concept and its own
-  // exemplar, each contains the other, so every candidate is excluded and
-  // comparison checks zero).
-  //
-  // It proposes nothing.  Measured on A2's own 13-pair corpus: `Michelangelo`
-  // HAS a halo, and `haloSiblings` returns not one sibling above
-  // significanceBar (let alone the concept threshold the tier is held to
-  // now) — the distributional company that would make Shakespeare a
-  // cross-domain analog was never trained.  The asymmetry is real but it is not
-  // what stops A2; the corpus is.
   let bestAnalog: AnalogCandidate | null = null;
   let bestSim = 0;
   let bestHalo = false;
@@ -1153,25 +1064,13 @@ export async function counterfactualTransfer(
   // own right (test/33 1b's nickname-corroborated analog; below it, company
   // is a proposal — `analogyStrength`).
   //
-  // MEASURED REDUNDANT, and removed: an evidence bar (halo tier, a naming by
-  // the question that discriminates, or a root clearing consensusFloor), the
-  // analog's scale, and a largest gap that does not dominate the query.  Each
-  // was withdrawn alone and all together over the suite and three 2Wiki
-  // fixtures (900 questions, a fresh Mind each): no answer moved — the
-  // ignored-known principle, the co-instance refusal, the gap against the
-  // dominant and the two namings below decide every case they did; where the
-  // evidence bar refused on the 900 (80 questions), every one is refused by
-  // these.
-  //
   // ONE COMMITTED ROOT.  A comparison seats ONE structure the question is
   // about against an analog.  Where the climb commits several, the question
   // asks about each in its own right — a conjunction or several topics, the
   // meet's and fusion's to answer — and seating one against another voices
   // two facts as analogs: `Who painted the Mona Lisa and designed flying
   // machines?` compared Leonardo's two facts ("Leonardo painted the Mona
-  // Lisaflying machines") over the meet's "Leonardo" (test/32 C1).  Withdrawn
-  // once as redundant with the co-instance refusal; that reading does not see
-  // two facts of one subject.
+  // Lisaflying machines") over the meet's "Leonardo" (test/32 C1).
   const oneRoot = roots.length <= 1;
   const cmpDismisses = !bestHalo && cmpGaps.some(([a, b]) => {
     const stored = windowIds(ctx, query);

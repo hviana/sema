@@ -11,7 +11,6 @@ import {
   Alu,
   type AluHost,
   aluMechanism,
-  type AluResonance,
   asReal,
   compareBits,
   converge,
@@ -37,7 +36,6 @@ import {
   parseValue,
   polyEval,
   powerEig,
-  prefetchRecognisedOps,
   real,
   registerArith,
   registerBits,
@@ -729,20 +727,6 @@ test("a symbol's opposite is asked of the host only when the operation reads it"
   assert.equal(out.length, 1);
   assert.equal(dec(out[0].bytes), "small");
   assert.deepEqual(asked, ["large"]);
-});
-
-test("prefetchRecognisedOps bridges async recognition to a sync map", async () => {
-  // A stub host resonance: "the rate of change of" means a derivative.
-  const stub: AluResonance = {
-    recogniseOp: async (b) => dec(b).includes("rate of change") ? "diff" : null,
-    opposite: async () => null,
-  };
-  const map = await prefetchRecognisedOps(stub, [
-    enc("the rate of change of"),
-    enc("nonsense"),
-  ]);
-  assert.equal(map.get("the rate of change of"), "diff");
-  assert.equal(map.has("nonsense"), false);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

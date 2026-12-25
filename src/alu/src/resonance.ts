@@ -75,45 +75,13 @@ export const NO_ALU_RESONANCE: AluResonance = {
   opposite: async () => null,
 };
 
-/** Pre-resolve the resonant opposite of each symbol in `symbols`, awaiting the
- *  host's async resonance once per distinct span, and return a SYNCHRONOUS
- *  snapshot the op callbacks read during the search.  Keyed by the latin1 view
- *  of the bytes (a lossless, stable string key — the same device the search's
- *  chart uses).  This is the async→sync bridge for the polymorphic inverse,
- *  mirroring how a concept hop's target is pre-resolved and read synchronously. */
-export async function prefetchOpposites(
-  resonance: AluResonance,
-  symbols: Iterable<Uint8Array>,
-): Promise<ResonanceSync> {
-  const table = new Map<string, Uint8Array>();
-  const seen = new Set<string>();
-  for (const bytes of symbols) {
-    const key = latin1(bytes);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const opp = await resonance.opposite(bytes);
-    if (opp) table.set(key, opp);
-  }
-  return {
-    opposite: (bytes: Uint8Array) => table.get(latin1(bytes)) ?? null,
-    // Opposites-only prefetch carries no op recognition; a higher-order nd op
-    // resolving through this falls back to literal forms / canonical names.
-    recogniseOp: () => null,
-  };
-}
-
-/** {@link prefetchOpposites} resolved ON DEMAND: run `apply` against a
- *  synchronous snapshot that answers only the opposites already resolved, and
- *  when the computation ASKED for one of `symbols` that is not yet resolved,
- *  resolve it through the host and run `apply` again — until a run asks for
- *  nothing new.  The result is `apply(prefetchOpposites(resonance, symbols))`
- *  exactly: an opposite outside `symbols` reads null in both, every one inside
- *  that the computation reads is the host's answer in both, and `apply` is
- *  pure, so a run that read the same answers returns the same bytes.  What it
- *  saves is every host call no computation reads: only the polymorphic
- *  inverse reads opposites, yet the eager prefetch paid one per symbol operand
- *  for ANY operation — on SEMA a halo-index query each, measured at 30-200 ms
- *  of a plain dialogue turn's parse that computed nothing. */
+/** THE OPPOSITES A COMPUTATION READS, RESOLVED WHEN IT READS THEM: run `apply`
+ *  against a synchronous snapshot of the opposites resolved so far; where it
+ *  asked for one of `symbols` not yet among them, resolve it through the host
+ *  and run it again, until a run asks for nothing new.  `apply` is pure, so the
+ *  last run is what it would return with every opposite at hand, and the host
+ *  is asked only what is read: only the polymorphic inverse reads any.  An
+ *  opposite outside `symbols` reads null. */
 export async function withOppositesOnDemand<R>(
   resonance: AluResonance,
   symbols: Iterable<Uint8Array>,
@@ -175,27 +143,4 @@ export async function prefetchResonance(
     opposite: (bytes: Uint8Array) => opposites.get(latin1(bytes)) ?? null,
     recogniseOp: (bytes: Uint8Array) => ops.get(latin1(bytes)) ?? null,
   };
-}
-
-/** Pre-resolve, for each candidate span, the operation its MEANING names —
- *  awaiting the host's reading once per distinct span — and return
- *  a synchronous map keyed by the span's latin1 bytes → canonical op name.  This
- *  is the async→sync bridge for the GENERIC operation-recognition path: a span
- *  the literal scan could not classify (no operator symbol) but the
- *  host reads as an operation's concept.  Spans that resonate with nothing are
- *  omitted, so the caller treats a miss as "not an operation". */
-export async function prefetchRecognisedOps(
-  resonance: AluResonance,
-  spans: Iterable<Uint8Array>,
-): Promise<Map<string, string>> {
-  const table = new Map<string, string>();
-  const seen = new Set<string>();
-  for (const bytes of spans) {
-    const key = latin1(bytes);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const op = await resonance.recogniseOp(bytes);
-    if (op) table.set(key, op);
-  }
-  return table;
 }

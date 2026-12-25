@@ -220,7 +220,7 @@ export class IvfIndex {
   private nextId = 1;
 
   /** Chunks asked for, cached or not — the cache-independent
-   *  scalability witness, same discipline as the graph index it replaces. */
+   *  scalability witness. */
   reads = 0;
   lastQueryDistComps = 0;
   lastQueryStorageReads = 0;

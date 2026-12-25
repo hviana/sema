@@ -61,13 +61,18 @@ import {
   walkCache,
 } from "./junction.js";
 import type { Vec } from "../vec.js";
-import { contentOf, contrast, gramShare, shares } from "../kernel.js";
+import {
+  contentOf,
+  contrast,
+  gramShare,
+  type Says,
+  saysOf,
+  shares,
+} from "../kernel.js";
 import { concatBytes, indexOf, latin1, sharedEnds } from "../bytes.js";
 import {
-  clipped,
   restates,
   type Span,
-  spanBytes,
   spansWithin,
   unionSpans,
   windowSpans,
@@ -580,25 +585,12 @@ export async function computeAttention(
       // leaf-parents, false of sites, which overlap each other and the chunks
       // ("red", "circle" and "red circle" are all present at once).
       //
-      // Admitting them was measured both ways and is unprincipled in each
-      // direction: a saturated site EXTENDS a run and masks votes that should
-      // have won (test/37 lost all three — roots became "red " and "hat"
-      // instead of "red circle" and "2"), while a non-saturated one BREAKS a
-      // run and unmasks votes that should have been dropped, which is the only
-      // reason it appeared to fix test/34.  Either way the outcome turns on
-      // where an overlapping span happens to fall in the array — the same
-      // positional accident this work exists to remove.
+      // Inside a run, a site would extend it or break it by where an overlapping
+      // span happens to fall in the array.
       chunk: false,
       known: true, // a recognised site IS a stored form
-      // …and CARRY WHICH ONE.  `known: true` claimed exactness while the
-      // identity itself was dropped, leaving the climb to re-derive it from
-      // the gist through the ANN — so which stored node an exact site voted
-      // with turned on approximate rank.  Measured on test/34: the site
-      // "square" ([10,16), payload 40) resonated to "quare" (119) instead;
-      // the exact junction tier then found no container holding both "blue"
-      // and 119, fell through to the single-synonym tier, and "blue then
-      // square" attended to "red square" — a context NEITHER attribute
-      // attends to alone.  This is the same exact-first economy chunks
+      // …and CARRY WHICH ONE, so that the site votes with the stored form it is,
+      // not with the one its gist ranks first.  This is the same exact-first economy chunks
       // already get from their anchor window, and it REMOVES an ANN query
       // rather than adding one.
       id: s.payload,
@@ -629,9 +621,7 @@ export async function computeAttention(
   // re-reading the anchor's full edge fan-out from the store.  The memo is
   // the SHARED one (traverse.ts) — response-scoped for respond(),
   // conversation-scoped across turns, and the same map confluence prices
-  // commonality against; it used to be a private per-climb Map, so a
-  // conversation re-climbed its own repeated regions from cold on every
-  // turn.  A traced response still gets a fresh one — see sharedReachMemo.
+  // commonality against.  A traced response still gets a fresh one — see sharedReachMemo.
   const reachMemo = sharedReachMemo(ctx);
   const rvs = ctx.meter
     ? await ctx.meter.time(
@@ -645,8 +635,9 @@ export async function computeAttention(
   // their JOINT context — the learnt whole that contains BOTH — with no
   // vote.  crossRegionVotes recovers it by the bridge's content-addressed
   // junction ascent (see the note above the function).
+  const says = saysOf(contentOf(query));
   const crossArgs = () =>
-    crossRegionVotes(ctx, query, regions, rvs, k, N, reachMemo, td);
+    crossRegionVotes(ctx, query, says, regions, rvs, k, N, reachMemo, td);
   const cross = ctx.meter
     ? await ctx.meter.time("climb.crossRegion", crossArgs)
     : await crossArgs();
@@ -685,11 +676,11 @@ export async function computeAttention(
   // point whose focus starts in it is no root (commitVotes).  Measured on
   // test/17: the preamble's regions alone carried an unrelated stored answer
   // (time-management advice) to a root beside the photosynthesis fact.
-  let pooled = poolVotes(ctx, allVotes);
+  let pooled = poolVotes(ctx, says, allVotes);
   const opening = sharedOpening(ctx, query, [...pooled.votes.keys()]);
   if (opening > 0) {
     const kept = allVotes.filter((v) => v.end > opening);
-    if (kept.length < allVotes.length) pooled = poolVotes(ctx, kept);
+    if (kept.length < allVotes.length) pooled = poolVotes(ctx, says, kept);
   }
   return commitVotes(
     ctx,
@@ -763,49 +754,24 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
         ...(node !== null ? { node } : {}),
       });
     }
-    // MEASURED AND REFUTED — subdividing a long segment into W-scale tiles.
-    // A content segment runs from W−1 up to the keyring's seat count (2W) and
-    // folds FLAT, so its only sub-units are single bytes; the grid's regions
-    // were always exactly W.  Offering each segment's W-byte tiles as extra
-    // regions (gists only, no stored nodes, anchored on the segment's own
-    // content-defined start so invariance is kept) does restore that finer
-    // grain: on `How is ice like steel?` the climb went from ONE ranked anchor
-    // to three, and test/33's own CAST-candidate spread was recovered.
-    //
-    // It is still wrong, and net worse (measured: test/29 went 9/2 to 7/4).
-    // canonicalWindows governs EXACT identity lookup, which recognition
-    // already probes at every offset — it says nothing about the grain of an
-    // approximate gist, so "the write side's unit scale" was two machineries
-    // conflated.  What the tiles actually do is reintroduce a fixed stride
-    // inside the segment, and the extra votes reorder the climb: on
-    // `How is Shakespeare like Leonardo da Vinci?` the short name deposits
-    // outranked the exemplar sentences, claimed their aligned runs first, and
-    // left the sentences CAST needs with no free run at all (C2, C3).  A
-    // region must come from the fold, not from a stride over it.
+    // A region comes from the fold, never from a stride over a segment: tiles
+    // would bring back the phase the content cuts removed.
   });
 
   // ─── FORMS THE QUERY'S OWN CUT SPLIT ────────────────────────────────────
   // The walk above enumerates FOLD NODES ONLY, so a stored form the query's
   // content-defined cut happens to split is not addressable at all — however
-  // discriminative it is.  Measured: `request_id=1042` against a 200-record
-  // log, the query's best match, cut as `...uest_id=|10|42 and r`; "1042"
-  // reaches exactly ONE context of 205 (maximal IDF) and cast no vote, while
-  // the scaffolding "=10" — which matches every record 1000–1099 — did.  The
-  // climb was voting on the only evidence it could address, and that was the
-  // non-discriminative kind.
+  // discriminative it is: of `request_id=1042`, cut `...uest_id=|10|42`, the
+  // scaffolding `=10` would vote and `1042`, which one record holds, would not.
   //
   // The WRITE path already made these reachable: canonicalWindows interns a
   // form at both lengths precisely so one straddling a cut resolves from
-  // either side.  The read path simply never used the guarantee.  So this is
+  // either side. It is
   // recovered here by lookup — the fold, its invariants and the write path
   // are untouched.
   //
-  // Admitting every resolvable window is REFUTED (it is the ascent-sites
-  // failure): on a 5-context corpus a 26-byte query yielded 17 "unique"
-  // windows that were all fragments of ONE word (" pai" "pain" "aint" …).
-  // No per-window threshold separates that from the log case — the two need
-  // the same windows ADMITTED and COLLAPSED at identical per-window IDF.  It
-  // is a REDUNDANCY problem, so overlapping admitted windows are COALESCED
+  // Windows that overlap are ONE piece of evidence, however rare each reads
+  // (` pai` `pain` `aint` are one word), so the admitted ones are COALESCED
   // into maximal spans: the log query then yields the two disjoint records it
   // names, and the 17 fragments yield the one span " painted the Mona Lisa".
   const W = ctx.space.maxGroup;
@@ -861,9 +827,7 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
         start,
         end,
         // NOT a chunk: `chunk` means "a smallest grouped unit the FOLD
-        // produced", and this span was assembled here.  Setting it is
-        // REFUTED — it cost 5 tests (honest silence, fusion direction, both
-        // test/50 probes) where chunk:false costs none.
+        // produced", and this span was assembled here.
         chunk: false,
         known: true,
         // EVIDENCE, NOT A POINT OF ATTENTION — see Region.corroborating.
@@ -901,23 +865,14 @@ export async function voteRegions(
     // BELOW ONE RIVER WINDOW, BYTE IDENTITY IS NOT EVIDENCE.  The same
     // principle recognition's own `emit` enforces on sites ("below one river
     // window, byte overlap is chance"),
-    // applied to what the climb calls EXACT.  It was unnecessary while the
-    // fold grouped at fixed arity — every chunk was then exactly W bytes —
-    // but content-defined cuts run from W-1 up to the keyring's seat count,
-    // so sub-window segments now exist, and a 3-byte string is interned by
-    // triviality rather than by evidence.
+    // applied to what the climb calls EXACT.  A content cut may fall W-1 bytes from the last, and a
+    // 3-byte string is interned by triviality rather than by evidence.
     //
     // Such a region is NOT dropped: it still votes on its gist, through the
-    // contrastive-margin gate every approximate region pays.  Dropping them
-    // outright was measured and REFUTED — the suite fell 441 -> 406, because
-    // short regions do carry real evidence; what they must not carry is the
-    // EXACT tier's full mutual weight and its exemption from the margin.
-    //
-    // Measured on test/50's junk query: the 3-byte chunk "of " voted exact
-    // at mutual 1.00 with idf 4.22, and an unrelated haiku exemplar's pooled
-    // vote went 1.13 -> 5.94 — past consensusFloor (5.82), making a junk root
-    // TRUSTED and licensing CAST to compare content the query never named.
-    // consensusFloor did not drift; what fed it stopped being evidence.
+    // contrastive-margin gate every approximate region pays.  What it
+    // must not carry is the EXACT tier's full mutual weight and its exemption
+    // from the margin: a scrap of scaffolding would commit a root the question
+    // never named.
     //
     // A region spanning the WHOLE query is exempt, exactly as the site rule
     // exempts a whole-query span: it is then not a fragment of something
@@ -1043,18 +998,14 @@ export async function voteRegions(
     // `canonicalWindows` interns, and the only one at which a sub-span could
     // carry a stored identity; a segment of W or less has no interior at all.
     // Edges because a content cut lands INSIDE a unit, so the remnant it split
-    // sits against the cut: `steel` is cut after `stee`.  Offering every
-    // interior offset instead was measured and is worse — it re-anchors
-    // segments on spans no boundary ever separated, and broke three of
-    // test/17's vote-distribution and root-count assertions (428/1 → 424/5).
+    // sits against the cut: `steel` is cut after `stee`.  An interior
+    // offset is a span no boundary ever separated.
     //
     // Selection is by the SAME quantity the region's vote is weighted by —
     // what the span and the hit explain of one another, times idf — never by
     // score alone: the scaffolding window `is i`
     // resonates at 0.832, far above `stee`, and is worth nothing because its
-    // reach is the whole corpus.  Nothing new is being measured here; the
-    // choice the code did not previously make is made with the criterion it
-    // already uses.  The region's SPAN narrows with its gist, so breadth,
+    // reach is the whole corpus.  The region's SPAN narrows with its gist, so breadth,
     // clusters and cross-region pairing all see where the evidence really sits.
     if (!canonicalUsable && chunk && !known && end - start > W) {
       const weigh = (h: Said): { w: number; id: number } | null => {
@@ -1281,10 +1232,11 @@ export async function voteRegions(
   };
 }
 
-/** WHAT THE VOTES FOR AN ANCHOR ADD UP TO, AND THE HEAVIEST OF THEM.  A byte of
- *  the question is evidence once: the heaviest vote is counted whole, and each
- *  after it by the part of its bytes that none before it read. */
+/** WHAT THE VOTES FOR AN ANCHOR ADD UP TO, AND THE HEAVIEST OF THEM.  What the
+ *  question says is evidence once: the heaviest vote is counted whole, and each
+ *  after it by the part of what its bytes say that none before it read. */
 function marginal(
+  says: Says,
   pooled: PooledConclusion<AItem>,
   regionVotes: readonly RegionVote[],
 ): { counted: number; best: RegionVote | undefined } {
@@ -1294,12 +1246,14 @@ function marginal(
       ? []
       : [{ rv: regionVotes[item.ri], cost: c.rule.cost }];
   }).sort((a, b) => b.rv.wFocus - a.rv.wFocus || b.cost - a.cost);
-  let counted = 0, read: Span[] = [];
+  let counted = 0, read: Span[] = [], known = 0;
   for (const { rv, cost } of byWeight) {
     const parts = unionSpans(rv.parts ?? [[rv.start, rv.end]]);
-    const all = spanBytes(parts);
-    if (all > 0) counted += cost * (1 - spanBytes(clipped(parts, read)) / all);
+    const all = says(parts);
     read = unionSpans([...read, ...parts]);
+    const now = says(read);
+    if (all > 0) counted += cost * Math.min(1, (now - known) / all);
+    known = now;
   }
   return { counted, best: byWeight[0]?.rv };
 }
@@ -1307,7 +1261,7 @@ function marginal(
 /** The consensus vote as EVIDENCE POOLING, not shortest path: each surviving
  *  region is an axiom; it contributes to every root it climbed to (or, for a
  *  terminal answer node, to the contexts that lead to it) by a `combine:
- *  "sum"` rule, so regions corroborating the same anchor ADD, each by the bytes
+ *  "sum"` rule, so regions corroborating the same anchor ADD, each by what
  *  no other read ({@link marginal}), rather than compete to be the cheapest
  *  route (see {@link Rule.combine} in derive/src/deduction.ts).  Run through the very engine {@link
  *  GraphSearch} covers with — `lightestDerivation` — so a pooled-evidence
@@ -1318,6 +1272,7 @@ function marginal(
  *  changed. */
 export function poolVotes(
   ctx: MindContext,
+  says: Says,
   regionVotes: readonly RegionVote[],
 ): {
   votes: Map<number, number>;
@@ -1434,13 +1389,8 @@ export function poolVotes(
   // vote — it just is not a point of attention the query made, so it must not
   // enter the distribution the root cut is read from, nor the breadth ratio.
   //
-  // REFUTED: barring such anchors from ROOT CANDIDACY outright.  It defeats
-  // the purpose — in the log case the CORRECT record (request_id=1042, one
-  // context of 205) is addressable ONLY through the form the cut split, so
-  // rejecting it handed the answer back to the near-miss 1050 (vote 5.60 ->
-  // 3.81).  Grounding follows where the evidence points; what a corroborating
-  // region must not do is make the query look like it wove one more topic
-  // than it did.
+  // It is no less a candidate for root: where the form the cut split is the only
+  // way to the right record, grounding follows it.
   const anchored = new Set<number>();
   // The LARGEST single region's contribution to this anchor's pooled vote.
   // The pool is a SUM (deliberately — see the pooling note above), so it says
@@ -1467,7 +1417,7 @@ export function poolVotes(
   const steps: DerivationStep[] = [];
   let order = 0;
   for (const pc of pool.values()) {
-    const { counted, best } = marginal(pc, regionVotes);
+    const { counted, best } = marginal(says, pc, regionVotes);
     if (pc.item.kind === "anchor") {
       votes.set(pc.item.id, counted);
       const premises: DerivationItem[] = [];
@@ -1588,9 +1538,7 @@ export function commitVotes(
   // Corroborating regions are excluded from the denominator for the same
   // reason they are excluded from the numerator (see poolVotes): they are
   // not candidate points of attention the query wove, so counting them would
-  // silently shrink every anchor's breadth — measured: test/36's genuine
-  // second topic fell 6/11 -> 6/12 and fusion's dispersion gate dropped it,
-  // with nothing else about the climb changed.
+  // shrink every anchor's breadth.
   const totalRegions = Math.max(
     1,
     regions.filter((r) => !r.corroborating).length,
@@ -1607,9 +1555,8 @@ export function commitVotes(
         end: s.end,
         breadth: (regionSupport.get(anchor) ?? 0) / totalRegions,
         // Two regions are one cluster iff the gap between them is strictly
-        // less than one quantum W: no separate unit fits between them.  Strict
-        // (join W − 1, not W): gap 3.1's "gender equality" root has two genuine
-        // clusters EXACTLY W bytes apart.
+        // less than one quantum W: no separate unit fits between them.  A gap of W holds a whole
+        // one.
         clusters: unionSpans(
           regionSpans.get(anchor) ?? [],
           ctx.space.maxGroup - 1,
@@ -1627,8 +1574,8 @@ export function commitVotes(
   // never a point of attention of its own: the query never wove it as an
   // independent structure, the fold did that.  Letting such votes into
   // idfDesc shifts naturalBreak — they are exact, hence high-IDF, hence they
-  // land at the top of the distribution — and a 2-topic query then elects 3
-  // roots (test/24:404, and the answered-continuation exclusion probe).
+  // land at the top of the distribution — and one topic more is elected than the
+  // question wove.
   const idfDesc = [...votesIdf.entries()]
     .filter(([anchor]) => anchored.has(anchor))
     .map(([, v]) => v)
@@ -2335,6 +2282,7 @@ export async function structuralResonance(
 async function crossRegionVotes(
   ctx: MindContext,
   query: Uint8Array,
+  says: Says,
   regions: readonly Region[],
   rvs: { votes: readonly RegionVote[] },
   k: number,
@@ -2472,11 +2420,7 @@ async function crossRegionVotes(
   // walks keep exhaustive exact traversal (per-walk √N·W) — the shared budget
   // would otherwise be smaller than the structures the tests deliberately
   // build.  The gate is the SAME derived predicate the climb already uses for
-  // byte atoms, not a separate corpus-size knob: an earlier `N > (k·W)³` cube
-  // never engaged at real scale (96³ = 884,736 > 325,608), and a "share one
-  // √N·W" experiment was too tight below ~10³ contexts (test/36, test/14) —
-  // both are the same mistake of pricing the gate on corpus size instead of on
-  // the atom-hub scale.
+  // byte atoms, not a separate corpus-size knob.
   const corpusScale = atomIsHub(N, ctx.space.maxGroup);
   const exactBudget = corpusScale ? { n: k * ctx.space.maxGroup } : undefined;
   const synonymBudget = corpusScale ? { n: k * ctx.space.maxGroup } : undefined;
@@ -2718,7 +2662,7 @@ async function crossRegionVotes(
 
       let best: (Junction | SynonymJunction) | null = null;
       let bestExtras: number[] = [];
-      let bestCov = -1;
+      let bestCov = -1, bestSaid = -1;
       let reach: AncestorReach;
       let idf: number;
       let confidence: number;
@@ -2752,8 +2696,8 @@ async function crossRegionVotes(
           : undefined;
         if (probe) probe.structural = structuralTrace;
 
-        // N-ARY selection: the container covering the MOST remaining candidate
-        // forms wins (then tightest interior, then lowest id).  Reads are
+        // N-ARY selection: the container holding most of what the remaining
+        // candidates say wins (then tightest interior, then lowest id).  Reads are
         // cache hits — every container's bytes were already read by the walk.
         //
         // SELF-EVIDENCE GUARD: a junction is BINDING evidence only when the
@@ -2807,15 +2751,22 @@ async function crossRegionVotes(
               cov += eb.length;
             }
           }
+          const said = says(
+            unionSpans(
+              [ra, rb, ...extras.map((ei) => regions[ei])]
+                .map(({ start, end }): Span => [start, end]),
+            ),
+          );
           if (
-            cov > bestCov ||
-            (cov === bestCov && best !== null &&
+            said > bestSaid ||
+            (said === bestSaid && best !== null &&
               (c.interior.length < best.interior.length ||
                 (c.interior.length === best.interior.length && c.id < best.id)))
           ) {
             best = c;
             bestExtras = extras;
             bestCov = cov;
+            bestSaid = said;
           }
         }
         if (best === null) {
@@ -2881,11 +2832,7 @@ async function crossRegionVotes(
       // claim only a real container can make.  A structural-resonance pick
       // has none (see above: it is NOT a Junction), so consuming its
       // endpoints locks up candidates on the strength of an ANN guess and
-      // stops genuine evidence from ever composing them.  Measured: on
-      // `greet reply-greet then red then circle` the pair
-      // `reply-greet` ▸ `red` resonated to `red square` and consumed `red`,
-      // after which `red` ▸ `circle` was never probed and the exact junction
-      // `red circle` — a stored whole, sitting right there — went unfound.
+      // stops genuine evidence from ever composing them.
       // This is exact-vs-approximate.md's asymmetry (only exact DAG evidence may explain
       // ordinary votes away) applied to the other way a tier can silence
       // evidence.  Both votes now stand and pooling decides between them,

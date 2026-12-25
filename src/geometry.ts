@@ -2,10 +2,10 @@
 //
 //   1. Each byte is a leaf — an atom carrying its own vector straight from
 //      the alphabet.
-//   2. The river folds leaves upward in fixed-size groups (maxGroup).  Items
-//      that cross the stable-prefix boundary are split so the prefix folds
-//      identically regardless of what follows — pure structural stability.
-//   3. The same rule recurses level after level until one root remains.
+//   2. The bytes themselves say where the stream is cut (`contentLevels`), and a
+//      segment between two cuts is one flat node.
+//   3. The cuts carry levels, so the same rule groups the segments, level after
+//      level, until one root remains.
 
 import { normalize } from "./vec.js";
 import { Sema, sema, Space, twoEndedSeat } from "./sema.js";
@@ -187,8 +187,7 @@ export function phraseCap(len: number, W: number): number {
 /** THE INSTANCE SCALE of a question of `len` bytes: `2·len`, the longest form
  *  that can be the question's frame around ONE other filler — a filler no
  *  longer than the question itself.  The one cap on reading a form as another
- *  instance of a question (relation frames, convergence, descriptions); a phrase-scale cap there answered the
- *  same on the suite and on 900 fresh queries. */
+ *  instance of a question (relation frames, convergence, descriptions). */
 export function instanceCap(len: number): number {
   return 2 * len;
 }
@@ -320,8 +319,7 @@ function foldSlice<T>(
  *  mod W, level 1 when mod W², and so on: level-L cuts are by construction a
  *  subset of level-(L−1) cuts, which is exactly the nesting a tree needs.  The
  *  fraction of cuts at level L or above is W^−L, so a level-L node holds about
- *  W^L segments — the grid fold's growth by W per level, with boundaries the
- *  content chose, so a shift moves one node at each level instead of all.
+ *  W^L segments, with boundaries the content chose, so a shift moves one node at each level instead of all.
  *
  *  Levels are read from the hash the cut was ACCEPTED at, not recomputed, so
  *  they cost nothing beyond the divisions already being done. */
@@ -332,98 +330,14 @@ function contentLevels(
 ): { cuts: number[]; levels: number[] } {
   const W = space.maxGroup;
   const maxLen = space.seats.length;
-  // The three refutations below were measured on the EARLIER rule — a
-  // shift-accumulator hash, `h = (h << 1) + byte·K`, with a `minLen` floor
-  // counted from the previous cut — which the bounded register and GAP rule
-  // further down replaced, keeping the segment distribution they protect.
+  // A BOUNDARY IS A PROPERTY OF THE BYTES THAT CLOSE IT.  The register holds the
+  // last `k` raw bytes and nothing else, the avalanche spreads them over the
+  // word, and a hit is a cut only where none of the GAP places before it hit:
+  // every term reads a window of k + GAP bytes.  How far a change may reach is
+  // what the rule chooses, and it is that window.  A least length counted from
+  // the previous cut would carry the phase of all that stands before: on a
+  // periodic stream, for ever.
   //
-  // MEASURED AND REFUTED — making E[segment] equal W.  A segment is at least
-  // `minLen` bytes and then cuts with probability p, so E[len] = minLen +
-  // (1−p)/p; with `h % W === 0` that is minLen + W − 1 = 6 for W = 4 (measured
-  // mean 6.61 B on real deposits), half again coarser than the fold's own
-  // arity, and the doc above used to claim the mask made the two equal.  It
-  // does not, and the mismatch looked like the cause of a real deficit: the
-  // climb perceives one region per segment, so on `Michelangelo is to sculpture
-  // as who is to literature?` it sees 9 regions where the grid saw 19, reaches
-  // one ranked anchor instead of two, and CAST's weave never includes the
-  // writing-domain exemplar it needs (test/29 A2, C1).
-  //
-  // Fixing the rate to hit E[len] = W (a threshold `h % W < W − minLen + 1` on
-  // the same rolling value, keeping the two bytes of history) does exactly what
-  // it says — mean segment 3.60 B on text, 3.93 B on random binary, 14 segments
-  // on that query instead of 9 — and takes the suite from 3 failures to 18,
-  // across think, universality, scaling, decomposition, generalization,
-  // saturation, audit and recognition. The coarser-than-arity scale is
-  // load-bearing: W is the arity `riverFold` groups CHILDREN at, and a segment
-  // is not a group of W children but the flat unit those groups are built from
-  // — a phrase-scale unit, and the mechanisms above all read it that way.
-  // Do not re-derive the rate from W.
-  //
-  // MEASURED AND REFUTED — reading the hash's HIGH bits instead of its low
-  // ones.  The accumulator shifts LEFT, so `h % W` is the part the mixing has
-  // had no chance to reach: with `h = (h << 1) + byte·K` and K odd, `h mod 4`
-  // reduces to `(2·(prev mod 2) + byte) mod 4` — two bytes of history, and only
-  // their parity.  It reads like a hash test that is really a byte-parity test,
-  // and it shows: on `Michelangelo is to sculpture as who is to literature?`
-  // the segments come out 8,8,8,8,8,7,4,2 — almost every boundary the FORCED
-  // one at maxLen, which is the one offset-dependent cut in the rule.
-  //
-  // Testing the top bits instead (`h < 2^32 / W`, the same 1/W rate, with the
-  // level test falling out as `h < 2^32 / W^(L+1)` — cleaner nesting than
-  // divisibility) takes the suite from 2 failures to 21 AND breaks the
-  // invariance floor in test/59.  The reason is the whole point: in a
-  // shift-accumulator the LOW bits have a short effective window and the HIGH
-  // bits a long one, so a disturbance upstream perturbs the high bits for the
-  // next ~32 bytes while the low bits re-sync within two.  The narrow window is
-  // not a defect in this hash — it IS the invariance.  A boundary rule here is
-  // choosing how far a change may propagate, not how well the bits mix.
-  //
-  // MEASURED AND REFUTED — normalized chunking, to shrink the forced cut.  The
-  // hard cut at maxLen is the ONE offset-dependent boundary left in the rule,
-  // and it is not rare: 32% of segments on a mixed sample end there, five of
-  // the eight in the query above, so for those streams the fold IS a grid of 2W
-  // with all of the grid's phase.  The standard remedy applies cleanly here —
-  // past a target length, relax the mask by one power of the same radix
-  // (W → W/2), still content-defined and so still invariant, just coarser
-  // evidence for a boundary; both quantities are already in the rule, nothing
-  // introduced.  It works as advertised: forced cuts fall from 32% to 8.3% and
-  // test/59's invariance floors still hold.
-  //
-  // And the suite goes from 2 failures to 5 relaxing at the expected length
-  // (minLen + W − 1), or to 6 relaxing at the last opportunity (maxLen − 1) —
-  // 22-multihop, 24-generalization, 29, 36.  Taken with the two results above
-  // (changing the rate costs 15 tests; changing which bits are read costs 19),
-  // the reading is that the segment DISTRIBUTION is what the mechanisms
-  // downstream are fitted to, not the purity of the rule that produces it.  The
-  // forced cut is part of that distribution.  Do not tidy it away without
-  // re-measuring everything that reads a region.
-  // A BOUNDED-WINDOW rolling hash — the cut decision reads only the last
-  // `k` bytes, so nothing before the window can reach it.
-  //
-  // The old hash, `h = (h<<1) + byte*K`, needed 32 shifts to drop a byte, so
-  // it carried ~32 bytes of history; and on PERIODIC content its value was
-  // periodic too, so the threshold either never fired or fired at a fixed
-  // phase.  Then the `maxLen` fallback placed every boundary at a fixed
-  // offset from the previous one and the segmentation could never recover
-  // from a shift.  Measured fraction of cuts that re-align after a prepend:
-  //
-  //             text  uniform  sparse  lowent  records  ramp
-  //   old       0.870   0.902   0.492   0.879    0.888  0.441
-  //   this      0.935   0.952   0.732   0.920    0.916  0.935
-  //
-  // The register (the last k raw bytes, `h = h << 8 | byte`, mixed by the
-  // two-round avalanche below) has EXACTLY k bytes of memory and scrambles
-  // periodic input, so the threshold fires at content-chosen positions on a gradient
-  // just as it does on text — which is what leaves the `maxLen` fallback
-  // rarely engaged instead of carrying the phase.  Segment lengths are
-  // unchanged in distribution (mean 5.2-7.2 against the old 5.4-6.0), so the
-  // mechanisms fitted to that distribution see the same scale.
-  //
-  // Cost per byte: a shift, an OR and the avalanche's two multiplies — no
-  // table and no auxiliary structure.  (An exact sliding-window
-  // minimum — winnowing — aligns slightly better still, 0.91-0.999, but its
-  // deque costs 51 MB/s against this rule's 112 and buys nothing the
-  // scrambling hash does not already give.)
   // THE REGISTER IS A 32-BIT WORD: `h << 8 | byte` keeps the last FOUR bytes,
   // whatever W is — the window below is four bytes by the word, not by W.
   const k = 4;
@@ -434,34 +348,15 @@ function contentLevels(
   let prev = 0;
   let recent = 0; // the last GAP raw hits, one bit each
 
-  // A boundary is a property of a 4-GRAM, not of a position.  The register IS
-  // the window — it holds exactly the last `k` raw bytes — so the decision is
-  // a pure function of those bytes and nothing else can reach it.
-  //
-  // What kept the OLD rule position-dependent was `minLen`, counted from the
-  // previous cut: on periodic content that count carried the initial phase
-  // forever and the segmentation never recovered from a shift.  But its only
-  // job was to stop segments being too short, and that can be said locally —
-  // take a hit only when the previous GAP positions did NOT hit.  Every term
-  // is then a function of a bounded byte window (k + GAP), so the rule stays
-  // a pure content property while still setting the segment scale.  Measured
-  // fraction of cuts that survive a prepend, worst case over six byte types:
-  // 0.441 for the original rule, 0.769 counting from `last`, 0.847 for this.
-  // GAP is that measured rule, not a function of W: content cuts fall at least
-  // GAP + 1 = 3 bytes apart (the `minLen = W − 1` it replaced kept them W
-  // apart, since it counted from the previous cut's last byte).
+  // The SCALE of a segment, and no function of W: cuts fall GAP + 1 bytes apart
+  // or more, and one place in W hits, so a segment runs to 5-7 bytes, the flat
+  // unit the W-ary groups are built from and not a group of W itself.
   const GAP = 2;
   const GAPMASK = (1 << GAP) - 1;
 
-  // The keyring bound is restored WITHOUT reintroducing a count: because
-  // boundaries are content-determined, an over-long segment carries identical
-  // bytes wherever it occurs, so splitting it at strides from ITS OWN start is
-  // content-relative.  (This holds only while such splits stay RARE — a split
-  // leaves a right edge the content did not choose, so the next segment's
-  // start is not content-determined either.  At this rate they are: mean
-  // segment 5.4 against a bound of 8.  Lowering the cut rate to lengthen
-  // segments makes forced splits dominant and alignment collapses — measured,
-  // 0.000 on two-symbol data at rate 1/16.)
+  // The keyring binds `maxLen` bytes, so a longer segment is split by stride from
+  // its own start: the same bytes split alike wherever they stand, as far as
+  // the next cut the content makes.
   const emit = (at: number, lvl: number): void => {
     while (at - prev > maxLen) {
       prev += maxLen;
@@ -516,8 +411,8 @@ function contentLevels(
  *  different position.  W's size has nothing to do with it — any fixed modulus
  *  does this, and identity must not depend on W at all.
  *
- *  A rolling hash removes the dependence without touching the fold's arity: the
- *  cut lands where the hash of the recent bytes vanishes mod W, so a change
+ *  Here the cut lands where the hash of the last four bytes vanishes mod W, so a
+ *  change
  *  upstream moves only the cut it falls inside — every downstream boundary, and
  *  therefore every downstream segment, is unchanged.  Because
  *  {@link stablePrefixFold} folds each segment independently from its own slot
@@ -543,11 +438,9 @@ function contentLevels(
  *
  *  The cut mask is W, so a cut is offered once per quantum of bytes, and one is
  * taken only where the previous GAP positions offered none — so content cuts
- * are at least GAP + 1 = 3 bytes apart (a measured rule, not a function of
- * W), and the expected segment is ≈ 5–7 B rather than W, deliberately (the refutations recorded in
- * {@link contentLevels}: a segment is the flat PHRASE-scale unit the W-ary
- * groups are built from, not a group of W children, and forcing E[len] = W
- * costs 15 tests). The maximum is the KEYRING's seat count: a segment is ONE
+ * are at least GAP + 1 = 3 bytes apart, and the expected segment is 5-7 bytes:
+ * the flat PHRASE-scale unit the W-ary groups are built from, not a group of W.
+ * The maximum is the KEYRING's seat count: a segment is ONE
  * flat node, and the shape's key binds a node's children to that many seats
  * ({@link shapeCoord}). Capping there is what keeps the fold light:
  * a segment of 3..seats leaves is a single node, where splitting it into
@@ -555,9 +448,8 @@ function contentLevels(
  * share (measured: partial-arity nodes 504 → 3,590, and total distinct nodes
  * 8,142 → 9,712, when segments folded as [W][rest]). */
 export function contentBoundaries(space: Space, bytes: Uint8Array): number[] {
-  // ONE implementation of the rule.  This used to carry its own copy of the
-  // rolling-hash loop, which is exactly how a write side and a read side drift
-  // apart without a type error; the levels are computed from the hash the cut
+  // ONE implementation of the rule, for the write side and the read side; the
+  // levels are computed from the hash the cut
   // was accepted at, so asking for them costs nothing but an array.
   return contentLevels(space, bytes).cuts;
 }
@@ -589,13 +481,8 @@ export function bytesToTree(
   // The two must not be confused.  Content cuts are what make identity
   // offset-free: a segment folds from its own slot 0, so the same bytes give the
   // same subtree wherever they sit.  The shape ABOVE the segments is a separate
-  // question, and it must stay the river's own — grouping W at a time, depth
-  // log_W(n).  Joining segments left-nested instead (as the stable-prefix fold
-  // does, for its own good reason) costs a node per segment on a single spine:
-  // at a cut every ~6.6 B a 3 KB deposit becomes a 450-deep spine of 450 fresh
-  // D-vectors, ~1.8 MB for one deposit, and every walker above inherits the
-  // depth.  That is an implementation blunder, not a property of content-defined
-  // folding, and it is what riverFold below avoids.
+  // question ({@link contentFoldSpan}); joining them left-nested would cost a
+  // node per segment on a single spine, and every walker above its depth.
   //
   // Caller-supplied boundaries stay left-nested (see stablePrefixFold): there are
   // a handful of them, one per conversation turn, and the cumulative-context-root
@@ -624,8 +511,7 @@ export function bytesToTree(
  *  Grouping segment roots W-at-a-time from index 0 would reintroduce the very
  *  bug content cuts exist to remove, one level up: a form spanning segments
  *  12..17 straddles the [12-15] and [16-17] groups and is no node at all, so
- *  recognition can only reach it by an alignment accident (test/44 pins exactly
- *  this — at HEAD the grid happened to put a node one byte before the target).
+ *  recognition can only reach it by an alignment accident (test/44).
  *  {@link contentLevels} assigns each cut a level from how divisible its hash
  *  is, so level-L cuts are a subset of level-(L−1) cuts and every node at every
  *  scale is delimited by content.  Identity is then offset-free at all scales,
@@ -1105,10 +991,9 @@ export function stablePrefixFoldIncremental(
     // Degenerate boundary set — one span, which IS the whole stream, and it was
     // just folded (or reused from `prev`) right above.  It cannot go through
     // `rootOf`: the ROOT is normalized, a cached SEGMENT never is (a later turn
-    // reuses it as one), and `normalize` writes in place.  Re-folding `bytes`
-    // to get a separate object is what this used to do — and a first-seen
-    // deposit has no boundaries, so it always lands here, paying the fold
-    // twice.  Copying the gist is the same result for one vector copy.  A
+    // reuses it as one), and `normalize` writes in place.  A
+    // first-seen deposit has no boundaries and always lands here: copying the
+    // gist costs one vector, folding again would cost the whole stream.  A
     // single LEAF needs neither: its vector is the shared alphabet entry and
     // must not be written at all.
     const only = segs[0].tree;

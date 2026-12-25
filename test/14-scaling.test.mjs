@@ -275,13 +275,6 @@ function distinctiveCorpus(n) {
 
 // Training must not blur or drop a learned fact as the corpus grows: a fact that
 // was deposited must recall EXACTLY. This is the deposition correctness contract.
-//
-// KNOWN REGRESSION (2026-06-27): on the current build this FAILS — exact recall
-// is only ~50% at N=400 (and degrades with N), because the resonance/near-dedup
-// merge + 1-bit codec collapses distinct-but-similar gists at scale. The bar is
-// strict ON PURPOSE so the regression stays visible until the at-scale recall
-// accuracy is fixed; it is NOT relaxed to hide the loss. (The old N=400 recall
-// assertion existed but was SEMA_SCALE-skipped, so this went unnoticed.)
 test("training: exact recall is preserved at scale", async () => {
   const N = process.env.SEMA_SCALE ? Number(process.env.SEMA_SCALE) : 120;
   const store = new SQliteStore({ path: ":memory:" });
@@ -309,9 +302,7 @@ test("training: exact recall is preserved at scale", async () => {
     exact,
     sample,
     `only ${exact}/${sample} distinctive facts recalled exactly at N=${N} — ` +
-      `every deposited fact must recall exactly. KNOWN REGRESSION: at-scale ` +
-      `recall is degraded by gist over-merge + lossy codec; fix the store's ` +
-      `merge/recall accuracy, do not relax this bar.\n  ` +
+      `every deposited fact must recall exactly. \n  ` +
       misses.join("\n  "),
   );
 });

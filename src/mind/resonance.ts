@@ -164,17 +164,8 @@ export async function bridge(
     // (`pickJunction`), and a conversation's memos outlive one question.
     const life = ctx._edgeGuide ?? ctx.climbMemo;
     memo = bridgeMemo.of(life);
-    // KEYED ON BYTES, NOT ON TEXT.  This key used to be built with
-    // `decodeText`, which decodes lossily AND strips NUL — so it is not
-    // injective on raw bytes, and a cache key that is not injective returns
-    // one input's answer for another's.  `bridge` takes arbitrary byte
-    // strings, and this system pads with NUL, so the collision is reachable:
-    // [65,0,66] and [65,66,0] have the same length and both decode to "AB",
-    // giving them the same key and the same cached bridge.
-    //
-    // `latin1` maps each byte to exactly one code unit and is therefore
-    // injective; both lengths are included so the two sides cannot be
-    // confused by a shared boundary, which is what the separator was for.
+    // Keyed on bytes: `latin1` is injective where decoding is not, and the two
+    // lengths keep the sides apart.
     memoKey = `${interiorAllowance ?? -1}:${left.length}:${right.length}:` +
       latin1(left) + latin1(right);
     const hit = memo.get(memoKey);
@@ -345,10 +336,7 @@ export async function pivotInto(
   // pivoting through `s=70`, a four-byte tail of `latency_ms=70`, onto an
   // unrelated record.  The separator is not length — `Paris`, `Jupiter`,
   // `Mona Lisa` are short too — but what the deposit RECORDED: `Paris` was
-  // learnt whole, `s=70` only as a piece.  (A resonance sweep of the answer's
-  // sub-regions beside recognition proposed nothing more, and a structural
-  // reading of the thing — no parents and no containers — answered the same;
-  // both measured on the suite and 900 fresh queries.)
+  // learnt whole, `s=70` only as a piece.
   //
   // LONGEST WINS, the corpus's order on a tie (recognition's, exact spelling
   // first): the span IS the thing's length, so the first candidate passing the

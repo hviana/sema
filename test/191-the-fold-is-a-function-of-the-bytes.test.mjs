@@ -9,6 +9,7 @@
 //   191.5 a vector no byte is known of is refused, never bound another way;
 //   191.6 what a span weighs is what it says that is new, never its length;
 //   191.7 a stretch holds and is held by the direction it is read in.
+//   191.8 stretches of a span say, apart, what is new in each.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -16,9 +17,10 @@ import { Alphabet } from "../dist/src/alphabet.js";
 import { bindRow, sameNode } from "../dist/src/position.js";
 import {
   contentOf,
+  contrast,
   likeness,
   mutual,
-  contrast,
+  saysOf,
   shares,
 } from "../dist/src/kernel.js";
 import { cosine, normalize, randomUnit, rng } from "../dist/src/vec.js";
@@ -132,4 +134,25 @@ test("191.7 a stretch is held whole by what contains it, which it holds in part"
   assert.deepEqual(shares(whole, part), [ofWhole, ofPart]);
   assert.equal(mutual(part, whole), mutual(whole, part));
   assert.ok(Math.abs(mutual(part, part) - 1) < 1e-9);
+});
+
+test("191.8 stretches of a span say apart what is new in each, and together what they hold", () => {
+  const record = "id=1042;", text = `${record.repeat(4)}Hans Steinhoff died.`;
+  const says = saysOf(contentOf(enc(text)));
+  const name = text.indexOf("Hans");
+  // A repeat says less than the first of its kind, and less than what is new.
+  assert.ok(says([[24, 32]]) < says([[0, 8]]) / 2);
+  assert.ok(says([[24, 32]]) < says([[name, name + 8]]) / 2);
+  // Apart they add up; what stands where two meet is of neither.
+  const [a, b] = [[0, 8], [name, name + 8]];
+  assert.equal(says([a, b]), says([a]) + says([b]));
+  assert.ok(
+    says([[name, name + 16]]) >
+      says([[name, name + 8]]) + says([[name + 8, name + 16]]),
+  );
+  // It is the measure `contrast` reads of what is said.
+  const all = contentOf(enc("Edvard Munch painted it"));
+  assert.ok(
+    Math.abs(saysOf(all)([[0, 12]]) - contrast(all, [[0, 12]])[0]) < 1e-9,
+  );
 });

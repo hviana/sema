@@ -21,8 +21,8 @@ If a test becomes flaky, the contract was broken, not the test. Uses inside
 
 - the **alphabet** (`alphabet.ts`) is drawn from `rng(seed ^ seedMask)`;
 - the **keyring of seats** (`makeKeyring`) is drawn from the seed in `Mind`;
-- the **vector indexes** (`rabitq-ivf`) are seeded from config, and insertion
-  order is their stored order;
+- the **vector indexes** (`rabitq-ivf`) are seeded by a constant of the store,
+  and insertion order is their stored order;
 - **company signatures** are seeded by node id (`companySignature`), not by the
   seed or by observation order. That is why halo comparisons survive a change of
   seed while gist comparisons do not (`halo-sketch.md`).

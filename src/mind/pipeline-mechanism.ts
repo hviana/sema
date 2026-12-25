@@ -126,7 +126,7 @@ export class Precomputed {
   /** Shared memo for {@link reachOf} (structural-IDF reads): a window's
    *  ancestor reach is a pure function of the read-only store, so one memo
    *  serves every mechanism that prices commonality — AND the consensus
-   *  climb, which is the largest consumer and used to build its own.  The
+   *  climb, the largest consumer.  The
    *  ONE definition of its lifetime lives in traverse.ts
    *  ({@link sharedReachMemo}): session-scoped between writes and always cold
    *  under a trace. */
@@ -429,27 +429,10 @@ function computeWeave(
   // aligned; exclusivity is a property of STRUCTURES (see "one place, one
   // structure" below), not of individual query bytes.
   //
-  // This weave used to build points in the climb's vote order and cut each new
-  // point's runs against every point already accepted.  It is worth recording
-  // what that cost, because the cut was invisible: it did not just resolve
-  // ties, it silently DECIDED downstream schemas.  A point's `runs[0]` — the
-  // run three CAST branches read as "the filler", "the seat", "the name" — was
-  // whichever run happened to survive the cut, so those schemas were reading an
-  // elimination order as though it were evidence, and the query's own bytes
-  // were truncated on the way ("Shakespeare" surviving as "Shakes").  Each
-  // consumer now derives its own reading from the runs (cast.ts: `fillerRun`
-  // clips at the seat, redirection scans for the naming run, entry counts own
-  // bytes and the climb's dispersion), and with those in place removing the cut
-  // costs nothing — measured, the same 442 tests pass either way.
-  //
-  // What the vote order was RIGHT about is kept: which structures belong in the
-  // weave is the climb's call, not a local run measure. Arbitrating byte
-  // ownership by local evidence instead (longest covering run, then weight,
-  // then rank) was implemented and MEASURED, and it evicted the committed
-  // root's own evidence — CAST then refused on its own consistency check ("2
-  // aligned structure(s), but none is one of the climb's 1 committed root(s)"),
-  // test/29 going 9/2 to 7/4. Weave-local measures decide what is FRAME inside
-  // the weave (see the frame gates in cast.ts); membership stays the climb's.
+  // Cutting each point's runs by the ones already accepted would make the
+  // order of the votes decide which run a schema reads as the filler, the seat
+  // or the name.  Which structures belong to the weave is the climb's call; its
+  // local measures decide only what is FRAME inside it (cast.ts).
   //
   // TWO PASSES.  `depth` — how much of the weave agrees on each query byte, and
   // therefore what counts as FRAME — must be the whole weave's, not "whatever

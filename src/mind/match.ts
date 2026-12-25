@@ -188,17 +188,9 @@ export function sharedStretches(
     // before it shows up in a call count.
     ctx.meter.alignCells += query.length * ct.length;
   }
-  // MEASURED AND REFUTED — seeding at the write side's unit floor W−1 instead
-  // of W.  `canonicalWindows` interns both lengths precisely so a form
-  // straddling a group boundary is reachable from either cut, and the runs
-  // found here are exactly such remnants: test/29 C1's query shares only `ce `
-  // with `Ice is cold` — three bytes, never seeded at W, so that structure
-  // enters the weave carrying nothing but the scaffolding run every exemplar
-  // shares.  But this is a byte MATCHER between two streams, not an index, and
-  // at W−1 the corpus is dense with spurious 3-byte agreements: the extra runs
-  // reshuffle which point claims which span, and test/29 A2 loses its analog.
-  // C1 does not pass either way.  The store's unit floor does not transfer to
-  // the aligner's seed length.
+  // Seeded at W, not at the W − 1 the write side also interns: that floor lets a
+  // LOOKUP reach a form cut elsewhere, while two streams compared byte by byte
+  // agree on three bytes by chance.
   const quantum = Math.min(ctx.space.maxGroup, ct.length);
   if (quantum < 1 || query.length < quantum) return [];
   const seeds = seedsOf(query, quantum);
@@ -1051,8 +1043,7 @@ export async function analogyStrength(
  *  validated by the frame itself, not by content leaking through halo
  *  vectors.  Strength is the shared learnt coverage of the SHORTER side —
  *  a fraction, comparable to the cosine tiers above.  Derived: the window
- *  is maxGroup, the same quantum differsByOneWindow and canonicalChunkId
- *  measure by; no tuned constants. */
+ *  is maxGroup, the quantum of `differsByOneWindow`. */
 export function sharedFrameStrength(
   ctx: MindContext,
   a: number,
@@ -1324,9 +1315,7 @@ export async function skillExemplar(
  *  IMPLIES the subsequence embedding (a contiguous run, or a resolved node —
  *  whose content-addressed identity means its bytes occur contiguously — is
  *  an in-order embedding with zero gaps), so the scan below decides alone,
- *  with the same truth value.  The old pre-check re-perceived the context
- *  (a full river fold) per CANDIDATE in skillExemplar's √N-capped loop —
- *  pure cost, no discrimination. */
+ *  with the same truth value. */
 export function isSpanShaped(
   _ctx: MindContext,
   context: Uint8Array,

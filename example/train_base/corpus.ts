@@ -6,21 +6,8 @@
 // where its work-list comes from, what container its bytes are in, and how a row
 // becomes deposits — and everything here exists to state those three.
 //
-// THE RESUME IDS ARE A COMPATIBILITY SURFACE. A store records the units it has
-// finished as strings, and a store trained by an earlier version must keep
-// resuming, so `unitIdOf` below has to reproduce the ids that store already
-// holds. It does, by one rule with no exceptions: `${corpus.id}::${unit.key}`.
-//
-// That single rule is a recent simplification, and the evidence for it is worth
-// keeping. There used to be a second mechanism — a `Corpus.unitId` field
-// carrying a FIXED id for the three single-unit corpora, which were believed
-// irregular — and with it a trap: those corpora emitted `key: ""` on the
-// assumption that the fixed id would always override, so a new single-unit
-// corpus that forgot the field silently got the id "foo::". Reading the ids out
-// of a real 2.5 GB store settled it: the three are `aya::dataset`,
-// `oasst2::trees` and `genknow::qa`, which decompose EXACTLY into corpus id and
-// key. They were never irregular, so the escape hatch and its trap are gone and
-// one rule covers all 239 recorded ids.
+// A store records the units it has finished as strings, by one rule
+// (`unitIdOf`): `${corpus.id}::${unit.key}`.
 
 import { LOCAL_PATH } from "./config.js";
 import { localFind } from "./discovery.js";
@@ -32,8 +19,7 @@ import { join } from "node:path";
 /** One file to train: a shard, a per-language file, or a whole single-file
  *  corpus. Exactly one of `url` / `local` is set. */
 export interface Unit {
-  /** Resume-id suffix — the corpus id and this form `${id}::${key}`. Part of
-   *  the store's compatibility surface; see the file header. */
+  /** Resume-id suffix: the corpus id and this form `${id}::${key}`. */
   key: string;
   /** How the run log names this unit once it is read. */
   name: string;

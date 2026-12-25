@@ -4,9 +4,8 @@
 // DEPOSITION: perceive a stream into a tree and intern every node, so equal —
 // and, by resonance, similar — subtrees collapse to one shared node. A fact is
 // an EDGE between node ids; recall traverses edges; thinking completes the
-// query's OWN tree, node by node, to a fixed point. No whole, no weights.
+// query's OWN tree, node by node, to a fixed point. No weights.
 //
-// Architecture: 4 primitives × 2 patterns = all inference.
 // Implementation split across src/mind/*.ts — this file assembles the Mind class.
 
 import type { Held } from "./held.js";
@@ -580,9 +579,8 @@ export class Mind implements MindContext {
    *  (content-keyed, so the previous turn's results are found by this turn's
    *  sub-span calls) and whose `resolvedSubtrees` spares foldTree the store
    *  probes for every prefix subtree — and, for walks that pass no visitor,
-   *  the descent as well.  respondTurn used to inline its own copy of this
-   *  and of {@link endResponse}; the two drifted (a memo added to one was
-   *  silently absent from the other), so there is exactly one pair now. */
+   *  the descent as well.  One pair for
+   *  both, so a memo added serves both. */
   private beginResponse(
     inspectRationale?: InspectRationale,
     canon?: Canon | null,
@@ -936,9 +934,7 @@ export class Mind implements MindContext {
     // sequential `b > prev` filter, so an out-of-order entry is silently
     // DROPPED rather than rejected, and the conversation would then fold over
     // a different cut set than the one the caller believes it restored.
-    // `bytesToTree` used to sort on the way in and absorbed this; the
-    // incremental fold this now calls does not, so the normalisation belongs
-    // here, at the one public door untrusted boundaries come through.
+    // The one public door untrusted boundaries come through sorts them.
     const initBoundaries = state?.boundaries
       ? [...new Set(state.boundaries)]
         .filter((b) => b > 0 && b < initBytes.length)
@@ -1134,13 +1130,8 @@ export class Mind implements MindContext {
     // turn is text by nature and carries the text equivalence, same as
     // respond() (see _canonFor).
     //
-    // No recognise-memo pre-seeding here: that used to be necessary because
-    // the flat/positional fold lost visibility into an earlier turn's own
-    // structure once later bytes shifted its position (foldTree no longer
-    // visited the turn's root node).  The content-defined fold (see {@link
-    // ConversationData}) cuts by the bytes, never by position, so an earlier
-    // turn's structure is the same whatever follows it, and recognise() finds
-    // it on its own, first-touch, exactly once per turn.
+    // Nothing seeds the recognise memo with an earlier turn: the fold cuts by the
+    // bytes, so what a turn holds is the same whatever follows it.
     this.beginResponse(
       inspectRationale,
       this._canonFor(typeof turn === "string" ? textCanon : null),

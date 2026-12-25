@@ -134,3 +134,18 @@ test("5. a skill every learnt form shows is read off any of them", async () => {
     await m.store.close();
   }
 });
+
+test("6. an extraction accounts for all of the frame it aligned", async () => {
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  await m.ingest([
+    ["The painter of Guernica is Pablo Picasso.", "Pablo Picasso"],
+    ["The painter of Mona Lisa is Leonardo da Vinci.", "Leonardo da Vinci"],
+    ["The painter of Sunflowers is Vincent van Gogh.", "Vincent van Gogh"],
+  ]);
+  // The frame stands on both sides of what no exemplar holds.
+  assert.equal(
+    await m.respondText("The painter of The Scream is Edvard Munch."),
+    "Edvard Munch",
+  );
+  await m.store.close();
+});

@@ -35,17 +35,10 @@
 // "spacing", what is "case") belongs to the injected canon and to the modality
 // entry point, never here; see src/canon.ts.
 //
-// WHY THE EARLIER TIERS CANNOT DO IT.  Two independent reasons, both measured:
-//
-//   1. `resolve(prefix)` is null.  A proper prefix of a deposited stream has no
-//      branch of its own unless it was itself deposited, so the exact tiers
-//      have nothing to find.
-//   2. The form is not among the resonance candidates AT ALL.  Measured on the
-//      trained store: cos(query, that form) = 0.5752, yet the form is absent
-//      from `resonate(k)` at k = 24, 256 AND 2048 — while forms scoring LOWER
-//      (Germany 0.5670, Yemen 0.5591) are returned.  `k` only reorders WITHIN
-//      the IVF clusters already probed, exactly as Store.resonate's doc warns,
-//      so no k recovers it.
+// WHY NEITHER IDENTITY NOR RESONANCE DOES IT.  A proper prefix of a deposit has
+// no node of its own unless it was itself deposited, so `resolve(prefix)` is
+// null; and its gist ranks its own continuation no higher than other forms of
+// its size, so no `k` recovers it.
 //
 // So this is a RETRIEVABILITY gap, not a semantic one, and the ANN is the wrong
 // instrument for it: a proper prefix's gist cannot rank its own continuation.
@@ -56,31 +49,17 @@
 // `resonance()` is the second, for prefixes long enough that the gist still
 // ranks the form; it is read, never re-issued.
 //
-// AN EXHAUSTIVE ANN LIST IS NOT A SUPPLY HERE, AND WAS REMOVED.  This tier once
-// read `Precomputed.wideResonance()` — a full-index `resonate(guide, √N,
-// exhaustive)` — on the argument that the target "ranks 8 with `exhaustive`".
-// It bought an O(k) need at O(index) cost (measured: 244K annVectorReads per
-// refusing query, ~1.5 s) for candidates the window index proposes directly.
-// See pipeline-mechanism.ts's REMOVED note; test/95 pins its absence.
-//
-// THREE GUARDS, each falsified into existence by measurement — do not drop any:
+// THREE GUARDS:
 //
 //   1. AN UNREADABLE CONTINUATION VETOES.  Reads are bounded (a stored span can
 //      run to hundreds of kilobytes), so a candidate that opens with the query
 //      but SATURATES the read continues in a way nobody can see.  It is a
 //      standing disagreement: if any such candidate exists, nothing is grounded.
-//      It must NOT be quietly skipped, and that is not a stylistic point — the
-//      skip is what MANUFACTURES a fragment.  Measured on a one-deposit fixture
-//      whose form exceeds the cap: the query matched BOTH the whole 138-byte
-//      form (saturating) AND an interior fold node of 34 bytes (unsaturated,
-//      continuing `" Paris, an"`).  Skipping the saturated candidate removed the
-//      only evidence that disagreed, uniqueness then passed on the interior
-//      node, and a mid-form slice was voiced as an answer.  Suppressing the
-//      disagreement is what created the fabrication.
-//      (Testing instead whether a candidate is a "complete form" via the fold
-//      does NOT work and was measured: content addressing makes an interior
-//      node resolve to ITSELF, so self-resolution says nothing about
-//      completeness.)
+//      Skipped, it would take the only
+//      evidence that disagrees with it, and an interior node of the same form
+//      would pass as unique and voice a slice of it.  Nor can a candidate be
+//      asked whether it is a complete form: an interior node resolves to
+//      itself.
 //   2. THE CONTINUATION MUST REACH ONE GROUPING WINDOW.  A trained
 //      `What is the capital of France??` opens with `What is the capital of
 //      France?` and continues by a single byte.  Below W the continuation is
@@ -88,11 +67,7 @@
 //      the degenerate reply that is a known failure smell.
 //   3. UNIQUENESS.  Several trained forms may open with the query and continue
 //      differently, and then the corpus does not say which continuation the
-//      asker means.  Distinct continuations ⇒ refuse.  This is the documented
-//      PREFIX TRAP, and it is real — just not for every prefix.  Measured: of
-//      15 battery probes exactly ONE yields a unique continuation, and all
-//      three honest-silence probes yield none (including `What is the capital
-//      of Zamunda?`, whose top hit scores 0.83).
+//      asker means.  Distinct continuations ⇒ refuse.
 //
 // Uniqueness is judged on the continuation BYTES, not on the candidate id: the
 // same continuation reached through two trained forms is one answer, not an

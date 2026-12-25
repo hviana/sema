@@ -263,7 +263,7 @@ test("3.1 — a two-topic query fuses BOTH points of attention", async () => {
 });
 
 test("3.1 — the second topic is fused on its OWN wording, never on a sub-window anchor", async () => {
-  // Observed before the fix (attention.ts canonicalChunkId): the region
+  // The trap: the region
   // `ace and ` — inside the OTHER topic's words, "workplace and about" — had a
   // saturated window replaced by its unsaturated 2-byte prefix `e `, that
   // sub-window anchor voted for the Dream Team context, and its position was

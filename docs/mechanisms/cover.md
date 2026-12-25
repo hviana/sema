@@ -37,10 +37,10 @@ word removed 23 of 30); none lost.
 - **The site must lead somewhere.** It has a continuation or a halo
   (`leadsSomewhere`).
 - **A site needs to be asked.** A site that answers other questions (a fragment,
-  a subject of several questions, a form asked a relation it lacks:
-  `answersOtherQuestions`, `evidence.md`) is dropped unless the question names
-  one of its continuations. Otherwise the cover accounts its bytes as explained
-  by a stranger's answer (`unaskedFragments`).
+  a subject of several questions: `answersOtherQuestions`, `evidence.md`) is
+  dropped unless the question names one of its continuations. Otherwise the
+  cover accounts its bytes as explained by a stranger's answer
+  (`unaskedFragments`).
 - **Scaffolding accounts for nothing.** A span made only of hub windows
   (`scaffoldSpans`) is not accounted (`evidence.md`).
 

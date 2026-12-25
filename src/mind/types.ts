@@ -159,11 +159,7 @@ export interface Attention {
    *  MODE-INDEPENDENT by construction (its per-region weight is
    *  `mutual · idf / roots`, never the mode-dependent `wf`), so gating on it
    *  makes an anchor's admission the same in `inverse`, `direct` and `combined`.
-   *  In `inverse` — the only mode the engine runs — it equals `vote` exactly
-   *  (measured, test/55 test 17), so nothing about today's verdicts changes.
-   *  MEASURED before this field existed: gating on `vote` DID flip a verdict,
-   *  anchor 87 of test/55's query (inverse 2.682 admitted, direct 1.468
-   *  refused, floor 2.292). */
+   *  In `inverse`, the only mode the engine runs, it equals `vote`. */
   idfVote: number;
   /** SCALE-INVARIANT confidence: the fraction of the query's OWN regions
    *  whose evidence this point accounts for (Σ RegionVote.absorbed among
@@ -615,9 +611,8 @@ export function liftAnswer(
   query: Uint8Array,
   W: number,
 ): Uint8Array | null {
-  // ONE selection rule, in {@link liftAnswerParts} — this is its join.  The
-  // two used to be separate copies of the same lo/hi/restated reasoning, which
-  // is exactly how an answer and the accounting OF that answer drift apart.
+  // ONE selection rule, in {@link liftAnswerParts} — this is its join.  An
+  // answer and the accounting of it read the same parts.
   const parts = liftAnswerParts(segs, queryLen, query, W);
   if (parts.length === 0) return null;
   return concatBytes(parts.map((x) => x.bytes));

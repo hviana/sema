@@ -180,25 +180,14 @@ export function walkLayer(
 
   // ── THE WALK, AS THE LAW'S ───────────────────────────────────────────
   //
-  // This function no longer decides whether a step may be taken: it OFFERS a
-  // continuation — a forward step from the answer's own learnt edge, or a pivot
-  // on a learnt context the answer contains — and `derivation.ts`'s law admits
-  // or refuses it.  The state it offers against is the pipeline's own: the
-  // grounding's remainder (what the question still owes), its accounting, its
-  // cost.
+  // The walk OFFERS a continuation, a forward step from the answer's own learnt
+  // edge or a pivot on a learnt context the answer holds, and `derivation.ts`'s
+  // law admits or refuses it against the pipeline's own state: what the question
+  // still owes, its accounting, its cost.
   //
-  // NO ALLOWANCE: THE CHAIN ENDS WHEN IT STOPS.  Every exit below is the law —
-  // no pivot, no forward step, no question material carried — and the walk is
-  // bounded by the material and the graph rather than by a count: the law
-  // requires each step to engage what is left (or to move to new structure),
-  // and `consumed` refuses to revisit a node.  `recallQueryK` no longer bounds
-  // the reasoner here; it keeps its other roles (the pivot's probe budget, the
-  // resonance limits).
-  //
-  // Measured before removing the allowance: test/89 — the corpus-cost guard, the
-  // heaviest case in the suite — is green and no slower without it (27 s against
-  // 30 s); and raising it from 12 to 200 changed neither the answer nor
-  // `pivotSteps` on the chain fixtures.
+  // No allowance: the chain ends when it stops.  Each step engages what is left
+  // or moves to new structure, and `consumed` refuses to revisit a node, so the
+  // material and the graph bound the walk, not a count.
   const qv = pre.content;
   // NO PRODUCER OWNS THE NEXT STEP.  A grounding that declared what it voiced
   // (cast/join) used to MOVE through any further term inside its answer,
