@@ -23,7 +23,9 @@ import {
   hubBound,
   hubWindows,
   offsetCanon,
+  otherInstance,
   thingIn,
+  unlicensedSwap,
 } from "../traverse.js";
 import {
   analogyStrength,
@@ -34,7 +36,6 @@ import {
   sharedFrameStrengthOf,
 } from "../match.js";
 import { joinWithBridge } from "../resonance.js";
-import { isAnotherQuestion } from "../licence.js";
 import { CONCEPT, STEP } from "../graph-search.js";
 import { bytesEqual, indexOf, latin1, sharedEnds } from "../../bytes.js";
 import {
@@ -101,6 +102,8 @@ export interface CastResult {
   /** A human-readable label for the query bytes this schema left
    *  unexplained — purely diagnostic, never priced (see the module's
    *  Task 2 note in pipeline.ts's Candidate interface). */
+  /** What it answers for (`MechanismResult.reads`), where it does. */
+  reads?: readonly number[];
 }
 
 /** The seat that establishes a node's role in an analogical comparison:
@@ -438,6 +441,7 @@ export async function counterfactualTransfer(
     used: ReadonlySet<number> | undefined,
     moves: number,
     accounted: Array<[number, number]>,
+    reads?: readonly number[],
   ): void => {
     if (answer === null) return;
     ctx.trace?.step(
@@ -451,6 +455,7 @@ export async function counterfactualTransfer(
       used: used ?? new Set(),
       accounted,
       moves,
+      reads,
     });
   };
   ctx.trace?.step(
@@ -476,33 +481,13 @@ export async function counterfactualTransfer(
       // `What is the largest planet in our solar system?` is no analog of
       // `… largest country …`: it is another question (licence.ts).
       const raw = read(ctx, anchor, instanceCap(query.length) + 1);
-      v = isAnotherQuestion(ctx, raw);
+      v = otherInstance(ctx, raw) !== null || unlicensedSwap(ctx, raw) !== null;
       coInstances.set(anchor, v);
     }
     return v;
   };
 
-  // NOR THROUGH A QUESTION THE ASKER DOES NOT ASK, cited by a comparison or
-  // followed by a redirection: one about something the asker writes otherwise
-  // (held.ts) — `How much sugar goes in rice?` cites none of jam's sugar — nor
-  // one it neither names nor holds from end to end: `How tall is Big Ben?` is
-  // half of two.  What something leads to states, and is no question, as is a
-  // form that holds what it leads to (`Ice is cold`) or a redirection's whose
-  // fact goes on about the opening quoted (`Lyon is a city in France`).
   const compared = points.map((p) => p.anchor);
-  const leadsElsewhere = (anchor: number): boolean => {
-    const next = guidedFirst(ctx, anchor);
-    return next !== undefined &&
-      indexOf(read(ctx, anchor), read(ctx, next), 0) < 0;
-  };
-  const isOfAnother = (anchor: number): boolean =>
-    isCoInstance(anchor) ||
-    (pre.held.names(anchor, compared) === false &&
-      !pre.held.saysWhatFollowed(anchor));
-  const isUnasked = (anchor: number): boolean =>
-    leadsElsewhere(anchor) &&
-    ctx.store.prevFirst(anchor, 1).length === 0 &&
-    pre.held.names(anchor, compared) !== true && !pre.held.echoes(anchor);
 
   // TWO THINGS NAMED.  A comparison voices two structures, so the question
   // must name EACH with material of its own: W-windows of the question the
@@ -886,8 +871,7 @@ export async function counterfactualTransfer(
   if (
     last !== undefined && last.point !== dominant &&
     voiceable(last.point) && !stranger && displaced &&
-    !isOfAnother(last.point.anchor) &&
-    !isUnasked(last.point.anchor) &&
+    !isCoInstance(last.point.anchor) &&
     !(whole(dominant) && whole(last.point))
   ) {
     const g = await project(ctx, last.point.anchor, qv);
@@ -1259,13 +1243,13 @@ export async function counterfactualTransfer(
     }
     return false;
   });
-  // …and both analogs must be something the question is ABOUT (`isOfAnother`):
+  // …and both analogs must be something the question is ABOUT (`isCoInstance`):
   // `Where was the performer of song God (Lennon Song) born?` compared `Where
   // was Shakira (Shakira Song) born?` with `John Lennon` and voiced Shakira's
   // birthplace; an analog `Where was Robert, 1st Earl of Gloucester … born?`
   // was voiced whole beside the first hop of `Where was the father of …?`.
-  const coInstanceAnalog = isOfAnother(dominant.anchor) ||
-    (bestAnalog !== null && isOfAnother(bestAnalog.anchor));
+  const coInstanceAnalog = isCoInstance(dominant.anchor) ||
+    (bestAnalog !== null && isCoInstance(bestAnalog.anchor));
   // …and neither is the question ITSELF: a structure whose bytes are the
   // question's under the response's equivalence (`Who painted The Gleaners?`
   // for `Who painted the gleaners?`) is the question restated, not something
@@ -1288,8 +1272,7 @@ export async function counterfactualTransfer(
     !cmpDismisses &&
     cmpMaxGap < dominant.ctx.length &&
     analogNamedApart() &&
-    dominantNamedApart() &&
-    ![dominant.anchor, bestAnalog.anchor].some(isUnasked)
+    dominantNamedApart()
   ) {
     ctx.trace?.step(
       "validateAnalogy",
@@ -1367,8 +1350,8 @@ export async function counterfactualTransfer(
       restates(query, x, 0, { proper: true }) ||
       (ctx.canon !== null &&
         restates(query, x, 0, { equate: ctx.canon, proper: true }));
-    // …and a stored form the question HOLDS from end to end (`echoes`, held.ts)
-    // echoes it as surely, elided or damaged: `What is the capital of France
+    // …and a stored form the question ASKS (held.ts) echoes it as surely,
+    // elided or damaged: `What is the capital of France
     // and the largest planet?` writes all of `What is the largest planet?`,
     // none of it in one run.  A question is no role for the dominant either.
     // What an echo gives way to is the point it establishes, or, where that
@@ -1376,7 +1359,8 @@ export async function counterfactualTransfer(
     const voice = async (anchor: number, seat: Uint8Array) => {
       const own = read(ctx, anchor);
       const echoes = (x: Uint8Array): boolean =>
-        echoesQuery(x) || (bytesEqual(x, own) && pre.held.echoes(anchor));
+        echoesQuery(x) ||
+        (bytesEqual(x, own) && pre.held.asks(anchor, compared));
       if (!echoes(seat)) return seat;
       if (!echoes(own)) return own;
       const fwd = await follow(ctx, anchor, qv);
@@ -1418,6 +1402,13 @@ export async function counterfactualTransfer(
       // continuation edge reached it (that alignment IS the query evidence
       // the hop rests on).
       cmpAccounted,
+      // It answers for each that leads to what it does not say itself: a form
+      // that holds what it leads to is a fact, and cited (`Ice is cold`).
+      [dominant.anchor, bestAnalog.anchor].filter((id) => {
+        const next = guidedFirst(ctx, id);
+        return next !== undefined &&
+          indexOf(read(ctx, id), read(ctx, next), 0) < 0;
+      }),
     );
   } else if (bestAnalog !== null) {
     ctx.trace?.step(
@@ -1448,10 +1439,8 @@ export async function counterfactualTransfer(
         ? `the question evidences the analog only with windows the dominant ` +
           `holds, the corpus' scaffolding, or runs another context holds too ` +
           `— it names one structure, not two, so there is nothing to compare`
-        : !dominantNamedApart()
-        ? `the question evidences the dominant only with runs another context ` +
-          `holds too — it names a frame, not the structure compared from`
-        : `an analog is a stored question the asker's holds only a part of`,
+        : `the question evidences the dominant only with runs another context ` +
+          `holds too — it names a frame, not the structure compared from`,
     );
   }
   t?.done(
@@ -1506,6 +1495,7 @@ export const castMechanism: PipelineMechanism = {
       accounted: c.accounted,
       moves: c.moves,
       used: c.used,
+      ...(c.reads?.length ? { reads: c.reads } : {}),
     }));
   },
 };

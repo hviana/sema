@@ -5,6 +5,7 @@
 import { rItem, rNode } from "./trace.js";
 
 import { bytesEqual, concat2, concatBytes, indexOf } from "../bytes.js";
+import { Held } from "./held.js";
 import type { MindContext } from "./types.js";
 import { read, resolve } from "./primitives.js";
 import { phraseCap, twoQuanta } from "../geometry.js";
@@ -637,14 +638,18 @@ export function fusionLayer(
     let pieces: Array<{ start: number; bytes: Uint8Array; premise?: Span }> = [
       { start: query.length, bytes: primary },
     ];
-    const whole = pre.within ?? pre.held;
+    // What a premise leaves is asked of what the premise says.
+    const whole = ([a, b]: Span): Held =>
+      state.premise === true
+        ? new Held(ctx, query.subarray(a, b), primary)
+        : pre.within ?? pre.held;
     const t = ctx.trace?.enter("fuseAttention", [
       rItem(primary, "primary"),
       ...owed.map(([a, b]) => rItem(query.subarray(a, b), "unexplained")),
     ]);
     for (const [a, b] of owed) {
       if (ctx.meter) ctx.meter.topicGroundings++;
-      const thought = await ctx.groundStretch(query, [a, b], whole);
+      const thought = await ctx.groundStretch(query, [a, b], whole([a, b]));
       if (thought === null || thought.bytes.length === 0) continue;
       let g = thought.bytes;
       // What it stands on is priced already: it is no further topic.

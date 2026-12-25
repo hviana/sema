@@ -1,9 +1,16 @@
-// held.ts — WHAT THE QUESTION HOLDS OF A STORED EXPERIENCE.
+// held.ts — WHAT THE QUESTION SAYS OF A STORED EXPERIENCE.
 //
-// Votes and vectors say where to look; whether the question SAYS a stored form
-// is read here, on the bytes, by the fold's own inner product transported to
-// wherever the two agree (kernel.ts, `holding`).  An experience is a form and
-// what followed it.  Everything is read under the response's equivalence.
+// Votes and vectors say where to look; whether the question ASKS a stored form
+// is read here, on the bytes, under the response's equivalence.  An experience
+// is a form and what followed it.  One reading, in two halves:
+//
+//   ITS OWN.  What an experience says and another reading of the question does
+//   not is its own; the rest is frame.  The question asks an experience when,
+//   against every other reading, it writes what is its own and puts nothing else
+//   in the place of it (`asks`).
+//
+//   WHAT IS OWED.  What the question writes beyond the experiences read, and
+//   somebody else says, is asked still: they are where it starts (`owes`).
 
 import {
   bytesEqual,
@@ -12,8 +19,8 @@ import {
   sameBytes,
   sharedEnds,
 } from "../bytes.js";
-import { dominates, phraseCap, reachByScale, twoQuanta } from "../geometry.js";
-import { type Content, contentOf, holding, placed, total } from "../kernel.js";
+import { AGREEMENT, dominates, phraseCap, twoQuanta } from "../geometry.js";
+import { type Content, contentOf, placed, total } from "../kernel.js";
 import {
   clipped,
   type Span,
@@ -21,59 +28,67 @@ import {
   unexplainedSpans,
   unionSpans,
 } from "./derivation.js";
-import { windowIndex, witness } from "./evidence.js";
-import { alignRuns, orderedRuns } from "./match.js";
-import { windowIds } from "./canonical.js";
+import { alignRuns, orderedRuns, sharedStretches } from "./match.js";
 import { read } from "./primitives.js";
 import {
   corpusN,
   edgeAncestors,
   framing,
   hubBound,
-  isDamaged,
-  isKnown,
   offsetCanon,
 } from "./traverse.js";
 import type { MindContext } from "./types.js";
 
 interface Experience {
   id: number;
-  /** The form's own bytes and what followed, before the equivalence. */
+  /** The form's own bytes, before the equivalence. */
   raw: Uint8Array;
   form: Uint8Array;
   followed: Uint8Array;
-  /** The form alone, and the form with what followed it. */
-  contents: readonly Content[];
   explained?: number;
-  runs?: ReturnType<typeof orderedRuns>;
-  standing?: Standing;
+  laid?: Laid;
+  /** What it is about, and what is its own beside each other form. */
+  about?: Span[];
+  run?: Span;
+  beside: Map<number, Span[]>;
 }
 
-/** The runs the question shares in order with what an experience `said`, and the
- *  stretch `said[from, to)` they reach over. */
-interface Standing {
-  said: Uint8Array;
+/** An experience laid on the question. */
+interface Laid {
+  /** What of the form the question writes, in whatever order; the same bytes
+   *  in another order, in the place of a part, are that part. */
+  kept: Span[];
+  /** Where the question writes it, or what followed it. */
   spans: Span[];
-  from: number;
-  to: number;
+  /** What the question writes where a part of the form is missing, and whether
+   *  that place is known by what stands at both sides of it: as much as stands
+   *  in it, or the end of both. */
+  between: Array<{ asked: Span; form: Span; anchored: boolean }>;
 }
+
+/** A run two streams share. */
+type Run = { qs: number; qe: number; cs: number };
 
 /** One question's reading of the experiences proposed to it. */
 export class Held {
   private readonly asked: Uint8Array;
   private readonly content: Content;
   private readonly seen = new Map<number, Experience | null>();
-  /** What {@link names} read, for each list of proposals. */
   private readonly told = new Map<
     readonly number[],
-    Map<number, boolean | null>
+    Map<number, number | null>
   >();
 
   constructor(
     private readonly ctx: MindContext,
     private readonly question: Uint8Array,
+    /** What was answered already, which the question goes on from. */
+    readonly answered: Uint8Array | null = null,
   ) {
-    this.asked = offsetCanon(ctx, question);
+    this.asked = offsetCanon(
+      ctx,
+      answered === null ? question : concat2(question, answered),
+    );
     this.content = contentOf(this.asked);
   }
 
@@ -90,898 +105,561 @@ export class Held {
     if (raw.length === 0 || raw.length > cap) x = null;
     else {
       const [next] = ctx.store.nextFirst(id, 1);
-      const form = offsetCanon(ctx, raw);
-      const after = next === undefined
-        ? raw.subarray(0, 0)
-        : read(ctx, next, cap);
-      const followed = offsetCanon(ctx, after);
       x = {
         id,
-        raw: concat2(raw, after),
-        form,
-        followed,
-        contents: followed.length === 0
-          ? [contentOf(form)]
-          : [contentOf(form), contentOf(concat2(form, followed))],
+        raw,
+        form: offsetCanon(ctx, raw),
+        followed: next === undefined
+          ? raw.subarray(0, 0)
+          : offsetCanon(ctx, read(ctx, next, cap)),
+        beside: new Map(),
       };
     }
     this.seen.set(id, x);
     return x;
   }
 
-  /** The runs the question and the form share in order. */
-  private runs(x: Experience): ReturnType<typeof orderedRuns> {
-    return x.runs ??= orderedRuns(this.ctx, this.asked, x.form);
+  private laid(x: Experience): Laid {
+    return x.laid ??= this.lay(x.form, this.asked);
   }
 
-  /** Whether the question writes more than a window of the form, or all of it:
-   *  one window alone is another's as often as its own (`Tell me`, of
-   *  `Tellson`). */
-  private comesTo(x: Experience): boolean {
-    const all = x.form.length;
-    const lost = spanBytes(unexplainedSpans(all, this.kept(x, [0, all])));
-    return lost === 0 || all - lost > this.ctx.space.maxGroup;
-  }
-
-  /** THE ONE LAW BY WHICH THE QUESTION IS SAID TO HOLD A STORED EXPERIENCE: it
-   *  holds what tells `x` from every other reading `y`, and writes nothing else
-   *  in its place ({@link rewrites}).
-   *
-   *  Where it stands on the form, that is read to the byte: it writes most of it,
-   *  in whatever order, and what it writes beside is no evidence for a rival
-   *  ({@link tells}).  Where it holds only a stretch `z` of a longer experience,
-   *  the kernel weighs it: of what tells `z` from `y`, the question `q` holds
-   *  what the tolerated damage would leave at each scale ({@link reachByScale}),
-   *  `z²` being `z`'s own magnitude:
-   *
-   *      H(q,x) − H(q,y) ≥ Σₘ reachₘ · (z² − H(z,y))ₘ      with no rival,  y = 0
-   *
-   *  What the two share — an opening every form has, a template, chance — stands
-   *  on both sides and tells little.  A near twin is the ambiguity: where the
-   *  question lacks exactly what tells the two apart, it names neither; and a
-   *  stretch the rival writes too, or that is every form's, names `x` only when
-   *  it is all of it.  A topic beside another (`exact`) stands on the form
-   *  only by all of what tells it: half of a form that names nothing is as much
-   *  of another's.  Returns the spans the reading stands on, or null. */
-  holds(
-    id: number,
-    proposed: readonly number[],
-    exact = false,
-  ): Span[] | null {
-    const { ctx } = this;
-    const x = this.at(id);
-    // Below one window the same bytes are no evidence.
-    if (x === null || x.form.length < ctx.space.maxGroup) return null;
-    const reach = reachByScale(ctx.space.maxGroup);
-    const most = (c: Content, e: Experience): number[] =>
-      e.contents.map((d) => holding(c, d))
-        .reduce((a, b) => total(b) > total(a) ? b : a);
-    const { spans, from, to, said } = this.stands(x);
-    const rivals = [...this.rivals(id, x, proposed)];
-    if (this.rewrites(x, rivals)) return null;
-    if (
-      this.comesTo(x) && this.tells(x, [0, x.form.length], rivals, exact)
+  /** `form` laid on what else is written: the runs the two share in order, to
+   *  the byte, what stands between them, and the runs of the rest it writes
+   *  elsewhere. */
+  private lay(form: Uint8Array, asked: Uint8Array): Laid {
+    const { ctx } = this, W = ctx.space.maxGroup;
+    const kept: Span[] = [], spans: Span[] = [];
+    const between: Laid["between"] = [];
+    let q = 0, c = 0, before = 0;
+    for (
+      const r of [
+        ...settled(
+          W,
+          orderedRuns(ctx, asked, form),
+          [0, asked.length],
+          [0, form.length],
+        ),
+        { qs: asked.length, qe: asked.length, cs: form.length },
+      ]
     ) {
-      return this.inPlace(x, 0).spans;
-    }
-    const stretch = said.subarray(from, to);
-    const z = contentOf(stretch);
-    const all = stretch.length >= x.form.length;
-    const own = z.own, mass = total(own);
-    if (mass <= 0 || (!all && framing(ctx, x.raw.subarray(from, to)))) {
-      return null;
-    }
-    /** What the damage would leave of `z`, beside what a rival holds of it. */
-    const owed = (rival: readonly number[]): number =>
-      total(own.map((v, s) => reach[s] * (v / mass - rival[s])));
-    const held = total(most(this.content, x));
-    if (held < owed(own.map(() => 0))) return null;
-    for (const y of rivals) {
-      const shared = most(z, y);
+      let [a, b] = sharedEnds(asked.subarray(q, r.qs), form.subarray(c, r.cs));
+      // Beside a run, the start or the end of both is a place already.
+      if (byChance(W, [a, b], r.qs - q, r.cs - c)) {
+        if (c > 0 || r.cs === form.length) a = 0;
+        if (c === 0 || r.cs < form.length) b = 0;
+      }
+      kept.push([c, c + a], [r.cs - b, r.cs + r.qe - r.qs]);
+      spans.push([q, q + a], [r.qs - b, r.qe]);
+      const place: Laid["between"][0] = {
+        asked: [q + a, r.qs - b],
+        form: [c + a, r.cs - b],
+        anchored: false,
+      };
+      const after = r.cs === form.length ? Infinity : r.qe - r.qs + b;
+      place.anchored = Math.min(before + a, after) >=
+        Math.max(r.qs - b - q, r.cs - b - c) - a;
       if (
-        held - total(most(this.content, y)) < owed(shared) ||
-        (!all && (indexOf(y.form, stretch, 0) >= 0 ||
-          indexOf(y.followed, stretch, 0) >= 0))
-      ) return null;
+        place.form[1] > place.form[0] &&
+        sameBytes(asked.subarray(...place.asked), form.subarray(...place.form))
+      ) {
+        kept.push(place.form);
+        spans.push(place.asked);
+      } else if (place.form[1] > place.form[0]) between.push(place);
+      before = r.qe - r.qs + b;
+      [q, c] = [r.qe, r.cs + r.qe - r.qs];
     }
-    return spans;
+    for (const { qs, cs, len } of sharedStretches(ctx, asked, form)) {
+      const at = qs - cs;
+      for (const part of unexplainedSpans(form.length, kept)) {
+        for (const free of unexplainedSpans(asked.length, spans)) {
+          const [from, to] = [
+            Math.max(cs, part[0], free[0] - at),
+            Math.min(cs + len, part[1], free[1] - at),
+          ];
+          if (
+            to <= from ||
+            byChance(W, [len], part[1] - part[0], free[1] - free[0])
+          ) continue;
+          kept.push([from, to]);
+          spans.push([from + at, to + at]);
+        }
+      }
+    }
+    const [mine, theirs] = [kept, spans].map((parts) =>
+      unionSpans(parts.filter(([s, e]) => e > s))
+    );
+    return {
+      kept: mine,
+      spans: theirs,
+      // What is the form's stands in the place of nothing; and what is written
+      // elsewhere is missing only from between two parts that are not.
+      between: between.flatMap((place) => {
+        const [gone] = within(form.length, mine, place.form);
+        const [put] = within(asked.length, theirs, place.asked);
+        const inside = place.form[0] > 0 && place.form[1] < form.length;
+        return gone === undefined
+          ? inside && put !== undefined ? [{ ...place, asked: put }] : []
+          : [{
+            ...place,
+            form: gone,
+            asked: put ?? [place.asked[0], place.asked[0]],
+          }];
+      }),
+    };
   }
 
-  /** The other readings of the question: the proposed forms that lead elsewhere,
-   *  and what others led to.  A part of `x` is none. */
-  private *rivals(
-    id: number,
-    x: Experience,
-    proposed: readonly number[],
-  ): Generator<Experience> {
+  /** The other readings of what `x` reads of the question: the proposed forms
+   *  that lead elsewhere, and what others led to, where they read a window of
+   *  the same, or all of it.  A part of `x` is none. */
+  private rivals(x: Experience, proposed: readonly number[]): Experience[] {
     const { store } = this.ctx;
     const cap = hubBound(this.ctx);
-    const leads = new Set(store.nextFirst(id, cap));
-    for (const other of new Set(proposed)) {
+    const leads = new Set(store.nextFirst(x.id, cap));
+    const least = Math.min(
+      this.ctx.space.maxGroup,
+      spanBytes(this.laid(x).kept),
+    );
+    const contest = (y: Experience): boolean =>
+      clipped(this.laid(x).spans, this.laid(y).spans)
+        .some(([s, e]) => e - s >= least);
+    return [...new Set(proposed)].flatMap((other) => {
       if (
-        other === id || leads.has(other) ||
+        other === x.id || leads.has(other) ||
         (leads.size > 0 &&
           (store.hasNext(other)
             ? store.nextFirst(other, cap).some((n) => leads.has(n))
             : store.prevFirst(other, 1).length === 0))
-      ) continue;
+      ) return [];
       const y = this.at(other);
-      if (y !== null && indexOf(x.form, y.form, 0) < 0) yield y;
-    }
-  }
-
-  /** How much of the question an experience explains: the magnitude the two
-   *  share, wherever either stands in the other. */
-  private explained(x: Experience): number {
-    return x.explained ??= Math.max(
-      ...x.contents.map((c) => total(placed(this.content, c))),
-    );
-  }
-
-  /** The proposed form that explains most of the question — on a tie the one
-   *  that leads somewhere, then the earlier proposed — among those about
-   *  nothing the question writes otherwise; null when none explains any. */
-  fullest(proposed: readonly number[]): number | null {
-    const leads = (id: number): boolean => this.ctx.store.hasNext(id);
-    const by = [...new Set(proposed)].map((id) => {
-      const x = this.at(id);
-      return { id, most: x === null ? 0 : this.explained(x) };
-    }).filter(({ most }) => most > 0).sort((a, b) =>
-      b.most - a.most || Number(leads(b.id)) - Number(leads(a.id))
-    );
-    return by.find(({ id }) => this.names(id, proposed) !== false)?.id ?? null;
-  }
-
-  /** WHAT THE EXPERIENCE IS ABOUT: the longest run its form and what followed it
-   *  share, or the rest of a form that writes all of what followed.  True when
-   *  the question writes most of it, unless another reading's form writes as
-   *  much of it or what is written runs on into another's subject (`the hottest
-   *  planet` is half `the hottest desert` and half `the largest planet`); false
-   *  when it writes something else there; null when nothing is told: the damaged
-   *  subject may be another's or the frame's, the question comes to none, or
-   *  another form is about the same, or leads to more of this one than it does
-   *  itself. */
-  names(id: number, proposed: readonly number[]): boolean | null {
-    let told = this.told.get(proposed);
-    if (told === undefined) this.told.set(proposed, told = new Map());
-    let named = told.get(id);
-    if (named === undefined) told.set(id, named = this.isAbout(id, proposed));
-    return named;
-  }
-
-  private isAbout(id: number, proposed: readonly number[]): boolean | null {
-    const { ctx } = this;
-    const x = this.at(id);
-    const about = x === null ? null : this.subject(x);
-    if (x === null || about === null || !this.comesTo(x)) return null;
-    const [s, e] = about;
-    const rivals = [...this.rivals(id, x, proposed)];
-    for (const y of rivals) {
-      const [from, to] = longestShared(ctx, x.form, y.followed);
-      if (to - from > e - s) return null;
-      const other = this.subject(y);
-      if (
-        other !== null &&
-        bytesEqual(x.form.subarray(s, e), y.form.subarray(...other))
-      ) return null;
-    }
-    if (framing(ctx, x.raw.subarray(s, e))) return null;
-    const { whole, most, spans } = this.written(x);
-    if (whole) {
-      return rivals.some((y) => this.sameFrame(x, y, about)) ? null : true;
-    }
-    const { maxGroup: W } = ctx.space;
-    // Or most of what tells the subject from every other reading of the
-    // question: `rubber` of `rubber is`.
-    const told = !most && this.tells(x, about, rivals);
-    if (most || told) {
-      if (this.rewrites(x, rivals)) return false;
-      // A window or more in place of one the store tells of elsewhere is another
-      // thing (`Peru` for `Japan`), neither damage nor another wording.
-      if (
-        this.instead(x, about).some(([part, own]) =>
-          Math.min(part[1] - part[0], own[1] - own[0]) >= W &&
-          this.toldElsewhere(id, x, own)
-        )
-      ) return false;
-      const another = rivals.some((y) => {
-        if (
-          spans.every((part) =>
-            indexOf(y.form, this.asked.subarray(...part), 0) >= 0
-          )
-        ) return true;
-        const other = this.written(y);
-        return other.most &&
-          other.spans.some(([a, b]) =>
-            spans.some(([c, d]) =>
-              a <= d && c <= b && (b - d >= W || c - a >= W)
-            )
-          );
-      });
-      return another ? null : true;
-    }
-    // Where the form's own runs put the subject, the question holds something
-    // else, or does not come to it.
-    const runs = this.runs(x);
-    if (runs.length === 0) return null;
-    let from = 0, to = this.asked.length;
-    for (const r of runs) {
-      if (r.cs + (r.qe - r.qs) <= s) from = r.qe;
-      if (r.cs >= e) to = Math.min(to, r.qs);
-    }
-    return spanBytes(clipped([[from, to]], this.beside(x))) < W ? null : false;
-  }
-
-  /** Whether the subject belongs to the frame the form shares with another: the
-   *  other writes it too, the question writes more of what the two share, and
-   *  nothing as long as evidence of what tells them apart (`opened` of `When was
-   *  X opened?`).  A question that is a piece of the form asks for whatever the
-   *  form says of it. */
-  private sameFrame(x: Experience, y: Experience, [s, e]: Span): boolean {
-    const { form } = x;
-    if (
-      indexOf(form, this.asked, 0) >= 0 ||
-      indexOf(y.form, form.subarray(s, e), 0) < 0
-    ) return false;
-    const kept = this.keeps(x, [0, form.length]).map(({ form }) => form);
-    const apart = this.apart(x, y, [0, form.length]);
-    const shared = clipped(kept, unexplainedSpans(form.length, apart));
-    return clipped(shared, [[0, s], [e, form.length]]).length > 0 &&
-      scraps(clipped(apart, kept), this.ctx.space.maxGroup);
-  }
-
-  /** What the question writes that is none of the form's, wherever the form has
-   *  it: a part only moved is no other thing. */
-  private beside(x: Experience): Span[] {
-    return unexplainedSpans(
-      this.asked.length,
-      alignRuns(this.ctx, this.asked, x.form)
-        .map(({ qs, qe }): Span => [qs, qe]),
-    );
-  }
-
-  /** How far into the form the question comes: where it stops, writing after the
-   *  last part they share less than is ever known (`isKnown`), else all of it. */
-  private ends(x: Experience): number {
-    const { asked } = this, { form } = x;
-    const last = this.runs(x).at(-1);
-    return last === undefined ||
-        asked[asked.length - 1] === form[form.length - 1] ||
-        spanBytes(clipped([[last.qe, asked.length]], this.beside(x))) >=
-          this.ctx.space.maxGroup - 1
-      ? form.length
-      : last.cs + last.qe - last.qs;
-  }
-
-  /** What the form has of what it shares in order with the question, to the
-   *  byte, the question's own spans of it, and what stands between on either
-   *  side.  A question that ends otherwise than the form leaves out its ending,
-   *  past `least`. */
-  private inPlace(x: Experience, least: number): {
-    kept: Span[];
-    spans: Span[];
-    between: Array<{ asked: Span; form: Span }>;
-  } {
-    const { asked } = this, { form } = x;
-    const kept: Span[] = [];
-    const spans: Span[] = [];
-    const between: Array<{ asked: Span; form: Span }> = [];
-    const runs = this.runs(x);
-    const close = asked[asked.length - 1] === form[form.length - 1]
-      ? form.length
-      : Math.max(least, ...runs.map(({ qs, qe, cs }) => cs + qe - qs));
-    let q = 0, c = 0;
-    for (
-      const r of [...runs, { qs: asked.length, qe: asked.length, cs: close }]
-    ) {
-      const gap = asked.subarray(q, r.qs);
-      const [a, b] = sharedEnds(gap, form.subarray(c, r.cs));
-      const put: Span = [q + a, r.qs - b], own: Span = [c + a, r.cs - b];
-      // Its own bytes in another order are nothing else.
-      if (!sameBytes(asked.subarray(...put), form.subarray(...own))) {
-        between.push({ asked: put, form: own });
-      }
-      kept.push([c, c + a]);
-      // The byte two parts meet at is each one's.
-      const meets = r.qe > r.qs;
-      spans.push(
-        [q, q + (meets ? sharedEnds(gap, form.subarray(c))[0] : a)],
-        [r.qs - (meets ? sharedEnds(gap, form.subarray(0, r.cs))[1] : b), r.qe],
-      );
-      [q, c] = [r.qe, r.cs + r.qe - r.qs];
-      kept.push([r.cs - b, c]);
-    }
-    return { kept, spans: spans.filter(([s, e]) => e > s), between };
-  }
-
-  /** Whether the question writes, in whatever order, most of what tells the
-   *  form's `part` from every rival, or `all` of it: the whole part, with none.
-   *  What the answer restates, and the question ends before saying, is what it
-   *  asks for (`What is the kettle made of?`, of `The kettle is made of
-   *  copper`).  A form that only says what a rival led to is told from it by
-   *  nothing. */
-  private tells(
-    x: Experience,
-    part: Span,
-    rivals: readonly Experience[],
-    all = false,
-  ): boolean {
-    const end = this.ends(x);
-    if (this.restated(x)[1] > end) {
-      part = [part[0], Math.max(part[0], Math.min(part[1], end))];
-    }
-    const lost = unexplainedSpans(x.form.length, this.kept(x, part));
-    const most = (of: readonly Span[]): boolean => {
-      const gone = spanBytes(clipped(of, lost));
-      const size = spanBytes(of);
-      return all ? gone === 0 : dominates(size - gone, size);
-    };
-    return rivals.length === 0 ? most([part]) : rivals.every((y) => {
-      if (indexOf(y.followed, x.form, 0) >= 0) return false;
-      const told = this.apart(x, y, part);
-      return told.length > 0 ? most(told) : this.leavesOut(y, x);
-    });
-  }
-
-  /** Whether the question leaves out most of what `y` writes more than `x`, all
-   *  of which `y` writes too: only that tells the two apart.  It leaves out what
-   *  it writes both sides of; what it ends before it says nothing of. */
-  private leavesOut(y: Experience, x: Experience): boolean {
-    const end = y.form.length;
-    const more = this.apart(y, x, [0, end]);
-    const lost = unexplainedSpans(end, this.kept(y, [0, end]));
-    const passed = lost.filter(([a, b]) =>
-      more.some(([s, e]) => (a >= s || s === 0) && (b <= e || e === end))
-    );
-    return dominates(spanBytes(clipped(more, passed)), spanBytes(more));
-  }
-
-  /** What of the form's `part` the other form does not write. */
-  private apart(x: Experience, y: Experience, part: Span): Span[] {
-    const shared = alignRuns(this.ctx, x.form, y.form)
-      .map(({ qs, qe }): Span => [qs, qe]);
-    return clipped(unexplainedSpans(x.form.length, shared), [part]);
-  }
-
-  /** What the question writes of the form in its place, and of its `part` in
-   *  whatever order. */
-  private kept(x: Experience, part: Span): Span[] {
-    return [
-      ...this.inPlace(x, 0).kept,
-      ...this.keeps(x, part).map(({ form }) => form),
-    ];
-  }
-
-  /** Where the question writes the form's `part`, in whatever order, and what it
-   *  writes of it there.  What stands in its place for the rest of the form is
-   *  that and no more: the `ko` of `kakom godu` is none of `Pskov`. */
-  private keeps(
-    x: Experience,
-    [s, e]: Span,
-  ): Array<{ asked: Span; form: Span }> {
-    const { ctx, asked } = this;
-    const spent = this.runs(x).flatMap(({ qs, qe, cs }) =>
-      clipped([[cs, cs + qe - qs]], [[0, s], [e, x.form.length]])
-        .map(([a, b]): Span => [qs + a - cs, qs + b - cs])
-    );
-    const part = x.form.subarray(s, e);
-    return unexplainedSpans(asked.length, spent).flatMap((left) =>
-      alignRuns(ctx, asked, part, left)
-        .map(({ qs, qe, cs }) => ({
-          asked: [qs, qe] as Span,
-          form: [s + cs, s + cs + qe - qs] as Span,
-        }))
-    );
-  }
-
-  /** WHETHER THE QUESTION WRITES ANOTHER THING IN THE FORM'S PLACE.  Damage
-   *  leaves most of what tells the subject from a rival, and most of what stands
-   *  there is still the form's.  Another thing put there leaves a frame the
-   *  rival has too, and between its pieces as much of its own as it keeps of
-   *  that, or as little of that as it takes away.  Where the question writes
-   *  nothing of its own it only leaves out, and a question that stands on what
-   *  followed the form need not write the form. */
-  private rewrites(x: Experience, rivals: readonly Experience[]): boolean {
-    const { form } = x;
-    const about = this.subject(x);
-    if (this.stands(x).said !== form) return false;
-    if (this.takes(x, rivals)) return true;
-    if (about === null) return false;
-    const { whole } = this.written(x);
-    const beside = this.beside(x);
-    const replaces = (y: Experience, part: Span): boolean => {
-      const { kept, between } = this.inPlace(
-        x,
-        Math.min(part[1], this.ends(x)),
-      );
-      // The part may be written in whatever order.
-      const lost = unexplainedSpans(form.length, [
-        ...kept,
-        ...this.keeps(x, part).map(({ form }) => form),
-      ]);
-      const told = this.apart(x, y, part);
-      const apart = this.apart(x, y, [0, form.length]);
-      const [s, e] = longest(
-        clipped(kept, unexplainedSpans(form.length, apart)),
-      );
-      if (e - s < this.ctx.space.maxGroup) return false;
-      const gone = spanBytes(clipped(told, lost));
-      let put = 0, replaced = false;
-      for (const { asked, form } of between) {
-        const own = spanBytes(clipped([asked], beside));
-        const here = clipped(told, [form]);
-        if (own === 0 || here.length === 0) continue;
-        replaced ||= clipped(here, lost).length > 0;
-        if (dominates(form[1] - form[0], own)) put += own;
-      }
-      return replaced && Math.max(gone, put) >= spanBytes(told) - gone;
-    };
-    // A subject written in full that the rival's form writes too is the frame's,
-    // and the rest of the form tells the two apart.
-    return rivals.some((y) =>
-      !whole
-        ? replaces(y, about)
-        : indexOf(y.form, form.subarray(...about), 0) >= 0 &&
-          replaces(y, [0, form.length])
-    );
-  }
-
-  /** Whether what the question writes in the form's place belongs to a rival it
-   *  writes in full: it is that one's, not the form's damaged (`order 1077`
-   *  beside `current status of order 1042`). */
-  private takes(x: Experience, rivals: readonly Experience[]): boolean {
-    const { asked, ctx: { space: { maxGroup: W } } } = this;
-    const whole = rivals.flatMap((y): Span[] => {
-      const at = y.form.length < W ? -1 : indexOf(asked, y.form, 0);
-      return at < 0 ? [] : [[at, at + y.form.length]];
-    });
-    return whole.length > 0 &&
-      this.inPlace(x, x.form.length).between.some(({ asked: [a, b], form }) =>
-        b > a && form[1] > form[0] && whole.some(([s, e]) => s <= a && b <= e)
-      );
-  }
-
-  /** Where the form says what it is about; null when it does not.  A form that
-   *  writes all of what followed (`rubber is elastic`, `elastic`) says it of the
-   *  rest. */
-  private subject(x: Experience): Span | null {
-    const said = this.restated(x);
-    const [s, e] = said;
-    const about = e > s && e - s === x.followed.length
-      ? longest(unexplainedSpans(x.form.length, [said]))
-      : said;
-    return about[1] > about[0] ? about : null;
-  }
-
-  /** What of the form is said again by what followed it: all of what followed,
-   *  or the longest run the two share. */
-  private restated(x: Experience): Span {
-    const { form, followed } = x;
-    const at = followed.length === 0 ? -1 : indexOf(form, followed, 0);
-    return at < 0
-      ? longestShared(this.ctx, form, followed)
-      : [at, at + followed.length];
-  }
-
-  /** WHAT THE QUESTION WRITES OF WHAT THE EXPERIENCE IS ABOUT, in whatever
-   *  order: `whole` as it stands, or `most` of it.  Naming part of a thing
-   *  (`Newton`) is coverage, not damage: the reach bar does not price it. */
-  private written(
-    x: Experience,
-  ): { whole: boolean; most: boolean; spans: Span[] } {
-    const about = this.subject(x);
-    if (about === null) return { whole: false, most: false, spans: [] };
-    const said = x.form.subarray(...about);
-    const at = indexOf(this.asked, said, 0);
-    if (at >= 0) {
-      return { whole: true, most: true, spans: [[at, at + said.length]] };
-    }
-    const kept = this.keeps(x, about);
-    const spans = kept.map(({ asked }) => asked);
-    const has = spanBytes(unionSpans(kept.map(({ form }) => form)));
-    return {
-      whole: false,
-      most: dominates(has, said.length),
-      spans,
-    };
-  }
-
-  /** What the question writes between two parts of the form, or after the last,
-   *  and the piece of the form's `[s, e)` it stands in place of. */
-  private instead(x: Experience, part: Span): Array<[Span, Span]> {
-    const from = this.runs(x)[0]?.qe ?? 0;
-    return this.inPlace(x, x.form.length).between
-      .filter(({ asked: [a, b], form }) =>
-        a >= from && b > a && clipped([form], [part]).length > 0
-      )
-      .map(({ asked, form }) => [asked, form]);
-  }
-
-  /** Whether the question writes something else where the form writes a piece:
-   *  not that piece damaged ({@link isDamaged}), unless it is something the
-   *  store knows. */
-  replaces(id: number): boolean {
-    const x = this.at(id);
-    return x !== null &&
-      this.inPlace(x, x.form.length).between.some(({ asked, form }) =>
-        asked[1] > asked[0] && form[1] > form[0] &&
-        (!isDamaged(this.ctx, x.raw, form, asked) ||
-          isKnown(this.ctx, this.question, asked))
-      );
-  }
-
-  /** Whether one of the forms `ids` asks something of the `answer`: it writes it
-   *  whole, and leads to what it does not say itself (`Where was Mira Osk
-   *  born?`, of `Mira Osk`). */
-  goesOnFrom(ids: readonly number[], answer: Uint8Array): boolean {
-    const said = offsetCanon(this.ctx, answer);
-    return ids.some((id) => {
-      const x = this.at(id);
-      return x !== null && x.followed.length > 0 &&
-        indexOf(x.form, said, 0) >= 0 && indexOf(x.form, x.followed, 0) < 0;
-    });
-  }
-
-  /** Whether what the question writes something else in place of is another
-   *  thing in each of the forms `ids`: no piece of it is the same in them all.
-   *  Two wordings of one question (`the boiling point of water`, `… of pure
-   *  water`) say nothing of the freezing point. */
-  vary(ids: readonly number[]): boolean {
-    const replaced = ids.map((id) => {
-      const x = this.at(id);
-      return x === null ? [] : this.inPlace(x, x.form.length).between
-        .filter(({ asked: [a, b], form: [s, e] }) => b > a && e > s)
-        .map(({ form }) => x.form.subarray(...form));
-    });
-    const { maxGroup: W } = this.ctx.space;
-    return !replaced.flat().some((piece) =>
-      replaced.every((own) =>
-        own.some((other) =>
-          bytesEqual(piece, other) ||
-          (piece.length >= W && indexOf(other, piece, 0) >= 0)
-        )
-      )
-    );
-  }
-
-  /** Whether one other form holds every window of a part of `x`'s form. */
-  private toldElsewhere(id: number, x: Experience, [s, e]: Span): boolean {
-    const { ctx, ctx: { space: { maxGroup: W } } } = this;
-    const held = windowIds(ctx, x.raw.subarray(s, e));
-    let common: Set<number> | null = null;
-    for (const w of held.values()) {
-      const { roots, saturated } = edgeAncestors(ctx, w, corpusN(ctx));
-      if (saturated) continue;
-      common = new Set(
-        roots.filter((r) => r !== id && (common === null || common.has(r))),
-      );
-    }
-    // Every window past the hub bound is told everywhere.
-    return held.size === e - s - W + 1 && (common === null || common.size > 0);
-  }
-
-  /** Whether the question, beside what the forms `ids` and the `answer` read off
-   *  them write, in whatever order, and what the answer `accounted` for, says
-   *  something the store knows: it asks past them.  What the store knows nothing
-   *  of asks nothing it could tell apart, nor does a part they write elsewhere
-   *  but for less than is ever known (`isKnown`).  Less than a window, the
-   *  ending the two share apart, asks something only where it replaces a piece
-   *  of a form as long.  A form the question writes in full is one of its
-   *  topics, and what stands beside is another's, but for what the like of this
-   *  one lead on to ({@link asksOnward}). */
-  asksPast(
-    ids: readonly number[],
-    answer: Uint8Array,
-    accounted: readonly Span[],
-    proposed: readonly number[],
-  ): boolean {
-    const xs = ids.flatMap((id) => this.at(id) ?? []);
-    if (xs.length === 0) return false;
-    const { ctx, asked } = this, W = ctx.space.maxGroup;
-    let said = offsetCanon(ctx, answer);
-    for (const x of xs) said = concat2(concat2(x.form, x.followed), said);
-    const written = xs.flatMap((x) =>
-      alignRuns(ctx, asked, concat2(x.form, x.followed))
-        .map(({ qs, qe }): Span => [qs, qe])
-    );
-    const past = unexplainedSpans(asked.length, [...written, ...accounted]);
-    if (xs.some((x) => this.asksOnward(x, said, past, proposed))) return true;
-    if (xs.every((x) => this.writes(x.id))) return false;
-    const index = windowIndex(said, W);
-    const close = asked.length -
-      Math.max(...xs.map((x) => sharedEnds(asked, x.form)[1]));
-    const instead = xs.flatMap((x) => this.instead(x, [0, x.form.length]))
-      .filter(([a, b]) => dominates(a[1] - a[0], b[1] - b[0]))
-      .map(([part]) => part);
-    return past.some((span) => {
-      const [s, e] = span;
-      const part = asked.subarray(s, e);
-      return isKnown(ctx, this.question, span) &&
-        (Math.min(e, close) - s >= W || clipped([span], instead).length > 0) &&
-        indexOf(said, part, 0) < 0 &&
-        spanBytes(witness(part, [index], W).residue) >= W - 1;
-    });
-  }
-
-  /** Whether the question is an instance of what the store is asked of others,
-   *  and the forms `ids` are not: past what they open and close with too, two
-   *  that lead elsewhere open and close alike around things of their own, most
-   *  of either, and so does the question (`When did the one who built the bridge
-   *  die?`, beside `When did Ann die?` and `When did Bo die?`).  One that stands
-   *  beside one of these asks a thing of its own ({@link standsBeside}), and one
-   *  they lead to is what it asks for ({@link leadsLike}). */
-  asksAnother(ids: readonly number[], proposed: readonly number[]): boolean {
-    const xs = ids.flatMap((id) => this.at(id) ?? []);
-    if (xs.length === 0) return false;
-    const { asked, ctx: { store, space: { maxGroup: W } } } = this;
-    /** Whether, past the ends these forms share with it, `y` is most of all what
-     *  stands within `ends`. */
-    const tellsMost = (y: Uint8Array, [a, b]: Span): boolean => {
-      const ends = xs.map((x) => sharedEnds(x.form, y));
-      const c = Math.max(...ends.map(([open]) => open));
-      const d = Math.min(
-        y.length - c,
-        Math.max(...ends.map(([, close]) => close)),
-      );
-      const own = Math.max(0, a - c) + Math.max(0, b - d);
-      return own >= W && dominates(own, y.length - c - d);
-    };
-    const others = [...new Set(proposed)].flatMap((other) => {
-      const y = ids.includes(other) || !store.hasNext(other)
-        ? null
-        : this.at(other);
-      return y !== null && tellsMost(y.form, sharedEnds(asked, y.form)) &&
-          !xs.some((x) => this.standsBeside(x, y.form) || this.leadsLike(x, y))
-        ? [y.form]
+      return y !== null && indexOf(x.form, y.form, 0) < 0 && contest(y)
+        ? [y]
         : [];
     });
-    return others.some((y, i) =>
-      others.slice(i + 1).some((z) => {
-        const [a, b] = sharedEnds(y, z), [c, d] = sharedEnds(asked, y);
-        return c >= a && d >= b && asked.length > a + b &&
-          Math.min(y.length, z.length) > a + b &&
-          tellsMost(y, [a, b]) && tellsMost(z, [a, b]);
-      })
+  }
+
+  /** WHAT THE EXPERIENCE IS ABOUT, as the experience itself says it: the longest
+   *  run its form and what followed share that is no frame; the rest of a form that writes all
+   *  of what followed; all of the form when it says none. */
+  private subject(x: Experience): Span[] {
+    return x.about ??= this.aboutOf(x);
+  }
+
+  private aboutOf({ raw, form, followed }: Experience): Span[] {
+    const at = followed.length === 0 ? -1 : indexOf(form, followed, 0);
+    if (at >= 0) {
+      return unexplainedSpans(form.length, [[at, at + followed.length]]);
+    }
+    const [s, e] = longest(
+      alignRuns(this.ctx, form, followed).map(({ qs, qe }): Span => [qs, qe])
+        .filter((run) => !framing(this.ctx, raw.subarray(...run))),
+    );
+    return [e > s ? [s, e] : [0, form.length]];
+  }
+
+  /** What of `x` the other reading does not write: its own beside it. */
+  private own(x: Experience, y: Experience): Span[] {
+    let own = x.beside.get(y.id);
+    if (own === undefined) {
+      own = unexplainedSpans(x.form.length, this.lay(x.form, y.form).kept);
+      x.beside.set(y.id, own);
+    }
+    return own;
+  }
+
+  /** Whether the question writes these parts of a form: they are most of what
+   *  the two write there, counting what it puts in the place of a part. */
+  private writes(x: Experience, parts: readonly Span[]): boolean {
+    const { kept, between } = this.laid(x);
+    const put = between
+      .filter((gap) => stands(gap) && clipped([gap.form], parts).length > 0)
+      .map(({ asked }) => asked);
+    return dominates(
+      spanBytes(clipped(parts, kept)),
+      spanBytes(parts) + spanBytes(put),
     );
   }
 
-  /** Whether the question is `y` with the form `x` in place of what `y` leads to
-   *  and writes: the question leads to `x` as `y` does to that. */
-  private leadsLike(x: Experience, { form, followed }: Experience): boolean {
-    const at = followed.length === 0 ? -1 : indexOf(form, followed, 0);
-    return at >= 0 && bytesEqual(
-      this.asked,
-      concat2(
-        concat2(form.subarray(0, at), x.form),
-        form.subarray(at + followed.length),
+  /** Whether the question says `x` and not `y`: most of what is `x`'s own beside
+   *  it, of what it is about or of all it says, or a run of what it is known to
+   *  be about, which is no chance; or, where what it is about is no more its
+   *  own, that, and nothing of what `y` has more. */
+  private tells(x: Experience, y: Experience): boolean {
+    const own = this.own(x, y), about = this.subject(x);
+    const told = clipped(own, about);
+    const [from, to] = longest(clipped(told, this.laid(x).kept));
+    if (
+      this.writes(x, own) || this.writes(x, told) ||
+      (spanBytes(about) < x.form.length &&
+        to - from >= twoQuanta(this.ctx.space.maxGroup))
+    ) return true;
+    const [s, e] = longest(about), [a, b] = longest(this.subject(y));
+    const more = this.own(y, x), { kept } = this.laid(x);
+    return told.length === 0 && this.writes(x, about) &&
+      !this.writes(y, more) &&
+      (spanBytes(clipped(own, kept)) === spanBytes(own) ||
+        !clipped(more, this.laid(y).kept)
+          .some(([s, e]) => e - s >= this.ctx.space.maxGroup)) &&
+      !bytesEqual(x.form.subarray(s, e), y.form.subarray(a, b));
+  }
+
+  /** Whether the question writes another thing where a part of `x` is missing:
+   *  a window at least of what stands in its place, or what a rival says most
+   *  of, in a run that goes on into what stands beside it.  Beside what `x`
+   *  alone is about, once said, other words ask it another way, unless a rival
+   *  says them. */
+  private isAnother(
+    x: Experience,
+    gap: Laid["between"][0],
+    rivals: readonly Experience[],
+  ): boolean {
+    const W = this.ctx.space.maxGroup;
+    const { asked: [s, e], form } = gap, about = this.subject(x);
+    const beside = (): boolean =>
+      clipped([form], about).length === 0 &&
+      this.writes(x, about) &&
+      rivals.every((y) =>
+        dominates(
+          spanBytes(clipped(this.own(x, y), about)),
+          spanBytes(about),
+        )
+      );
+    return (stands(gap) && Math.min(e - s, form[1] - form[0]) >= W &&
+      !beside()) ||
+      rivals.some((y) =>
+        this.laid(y).spans.some(([a, b]) =>
+          b - a > W && (a < s || e < b) &&
+          !framing(this.ctx, this.question.subarray(a, b)) &&
+          dominates(Math.min(b, e) - Math.max(a, s), e - s)
+        )
+      );
+  }
+
+  /** THE ONE LAW BY WHICH THE QUESTION ASKS A STORED EXPERIENCE.  It says it:
+   *  what it is about, or half of it at least.  It says it and no other reading:
+   *  what is the experience's own beside each.  And it puts no other thing in
+   *  the place of a part of it. */
+  asks(id: number, proposed: readonly number[]): boolean {
+    return this.against(id, proposed) === null;
+  }
+
+  /** The reading the question does not tell the experience from — the experience
+   *  itself, where it does not say it — or null when it asks it. */
+  against(id: number, proposed: readonly number[]): number | null {
+    let told = this.told.get(proposed);
+    if (told === undefined) this.told.set(proposed, told = new Map());
+    let against = told.get(id);
+    if (against === undefined) {
+      const x = this.at(id);
+      against = x === null ? id : this.untold(x, proposed);
+      told.set(id, against);
+    }
+    return against;
+  }
+
+  /** The reading `x` is not told from; null where the question asks it. */
+  private untold(x: Experience, proposed: readonly number[]): number | null {
+    if (bytesEqual(x.form, this.asked)) return null;
+    const rivals = this.rivals(x, proposed);
+    const against = !this.says(x, rivals) || this.isReplaced(x, rivals)
+      ? x.id
+      : rivals.find((y) => !this.tells(x, y))?.id ?? null;
+    return against === null || this.isOnlyOf(x, proposed) ? null : against;
+  }
+
+  /** Whether the question says an experience: all of what it is about, or
+   *  evidence of it and most of that, or of all it says — where it does not say
+   *  what it is about, its rivals tell it, or, there being none, half of it. */
+  private says(x: Experience, rivals: readonly Experience[]): boolean {
+    const all = x.form.length, about = this.subject(x);
+    const { kept } = this.laid(x), said = clipped(about, kept);
+    const W = this.ctx.space.maxGroup;
+    const unsaid = clipped(about, unexplainedSpans(all, kept));
+    return unsaid.length === 0 ||
+      (this.isNamed(x) &&
+        unsaid.every((part) =>
+          part[1] - part[0] >= W && framing(this.ctx, x.raw.subarray(...part))
+        )) ||
+      (spanBytes(kept) > W && all - spanBytes(kept) < W) ||
+      this.evidence(x) &&
+        (this.writes(x, about) || this.writes(x, [[0, all]]) ||
+          (spanBytes(about) === all &&
+            (rivals.length > 0 || 2 * spanBytes(said) >= all)));
+  }
+
+  /** Whether the question writes a window at least of what an experience is
+   *  about, and not only what every form writes. */
+  private isNamed(x: Experience): boolean {
+    const said = clipped(this.subject(x), this.laid(x).kept);
+    return said.some(([s, e]) => e - s >= this.ctx.space.maxGroup) &&
+      !said.every((part) => framing(this.ctx, x.raw.subarray(...part)));
+  }
+
+  /** Whether that is evidence of the experience: more than the one window
+   *  another writes as often. */
+  private evidence(x: Experience): boolean {
+    return spanBytes(this.laid(x).kept) > this.ctx.space.maxGroup &&
+      this.isNamed(x);
+  }
+
+  /** The longest run of the question an experience says, and that is no frame:
+   *  its form, where the question puts nothing in the place of a part of it, or
+   *  what followed. */
+  private run(x: Experience): Span {
+    return x.run ??= longest(
+      [
+        ...(this.laid(x).between.some(stands) ? [] : [x.form]),
+        x.followed,
+      ].map((said) =>
+        sharedStretches(this.ctx, this.asked, said)
+          .map(({ qs, len }): Span => [qs, qs + len])
+          .find((run) => !framing(this.ctx, this.question.subarray(...run))) ??
+          [0, 0]
       ),
     );
   }
 
-  /** Whether the question writes the form in one piece beside an instance of
-   *  `y`: the end the two forms share is written for each. */
-  private standsBeside(x: Experience, y: Uint8Array): boolean {
-    const { asked, ctx: { space: { maxGroup: W } } } = this;
-    const at = indexOf(asked, x.form, 0), to = at + x.form.length;
-    if (at < 0) return false;
-    const [open, close] = sharedEnds(x.form, y);
-    const twice = (end: Uint8Array): boolean =>
-      end.length > 0 &&
-      (indexOf(
-            asked.subarray(Math.max(0, at - end.length - W + 1), at),
-            end,
-            0,
-          ) >= 0 ||
-        indexOf(asked.subarray(to), end, 0) >= 0);
-    return twice(x.form.subarray(0, open)) ||
-      twice(x.form.subarray(x.form.length - close));
+  /** Whether the question is a piece of `x`: it writes nothing, but for a
+   *  window, that `x` does not say in one run. */
+  private isPieceOf(x: Experience): boolean {
+    const W = this.ctx.space.maxGroup, [s, e] = this.run(x);
+    return e - s > W && e - s + W >= this.asked.length && this.evidence(x);
   }
 
-  /** Whether it says there what a form of the same frame leads on to past its
-   *  answer, and this one does not: the hop the store holds of others alone. */
-  private asksOnward(
-    x: Experience,
-    said: Uint8Array,
-    past: readonly Span[],
-    proposed: readonly number[],
-  ): boolean {
-    const { ctx, asked } = this, { store } = ctx, W = ctx.space.maxGroup;
-    const { id } = x;
-    const cap = hubBound(ctx);
-    /** Two edges on, or back, no more than one hub's worth in all. */
-    const twice = (
-      id: number,
-      step: (id: number, most: number) => number[],
-    ): number[] => {
-      const out: number[] = [];
-      for (const n of step(id, cap)) {
-        if (out.length >= cap) break;
-        out.push(...step(n, cap - out.length));
-      }
-      return out;
+  /** Whether the question is a piece of `x`, and of no other experience proposed
+   *  that says as much of it: nothing is asked of what it names but who speaks
+   *  of it. */
+  private isOnlyOf(x: Experience, proposed: readonly number[]): boolean {
+    if (!this.isPieceOf(x)) return false;
+    const mine = this.whose(x.id);
+    const names = (id: number): boolean => {
+      const y = this.at(id);
+      return y !== null && this.evidence(y);
     };
-    const next = (n: number, most: number) => store.nextFirst(n, most);
-    const prev = (n: number, most: number) => store.prevFirst(n, most);
-    const onward = new Set(twice(id, next));
-    const others = [...new Set(proposed)].filter((other) =>
-      !onward.has(other) &&
-      twice(other, prev).some((from) => {
-        const y = from === id ? null : this.at(from);
-        if (y === null) return false;
-        const [a, b] = sharedEnds(x.form, y.form);
-        return a + b >= W;
-      })
-    );
-    if (others.length === 0) return false;
-    const writes = (bytes: Uint8Array, window: Uint8Array): boolean =>
-      indexOf(bytes, window, 0) >= 0;
-    const forms = (ids: Iterable<number>): Uint8Array[] =>
-      [...ids].flatMap((n) => this.at(n)?.form ?? []);
-    const mine = [said, ...forms(onward)], theirs = forms(others);
-    // What one alone of several writes is its own filler.
-    const least = Math.min(2, theirs.length);
-    return past.some(([s, e]) => {
-      for (let o = s; o + W <= e; o++) {
-        const window = asked.subarray(o, o + W);
-        if (
-          theirs.filter((b) => writes(b, window)).length >= least &&
-          !mine.some((b) => writes(b, window))
-        ) return true;
-      }
-      return false;
+    const said = ([s, e]: Span): number => e - s;
+    const named = mine.some(names), W = this.ctx.space.maxGroup;
+    return proposed.flatMap((id) => this.whose(id)).every((id) => {
+      const y = mine.includes(id) ? null : this.at(id);
+      return y === null || said(this.run(y)) + W < said(this.run(x)) ||
+        (named && !names(id));
     });
   }
 
-  /** Where the question writes every byte of the form, in order: the runs the
-   *  two share and, between them, what is left of the form; else null. */
-  private whole(x: Experience): Span[] | null {
-    const { asked } = this;
-    const runs = this.runs(x);
-    if (runs.length === 0) return null;
-    const spans: Span[] = [];
-    let q = 0, c = 0;
-    for (
-      const r of [...runs, {
-        qs: asked.length,
-        qe: asked.length,
-        cs: x.form.length,
-      }]
-    ) {
-      if (r.cs > c) {
-        const at = indexOf(
-          asked.subarray(q, r.qs),
-          x.form.subarray(c, r.cs),
-          0,
-        );
-        if (at < 0) return null;
-        spans.push([q + at, q + at + r.cs - c]);
-      }
-      if (r.qe > r.qs) spans.push([r.qs, r.qe]);
-      [q, c] = [r.qe, r.cs + (r.qe - r.qs)];
-    }
-    return spans;
+  /** The forms whose experience a proposed one is: itself, where it leads on;
+   *  what led to it; or, a piece of forms, each that has it. */
+  private whose(id: number): number[] {
+    const { ctx } = this, { store } = ctx, cap = hubBound(ctx);
+    const led = (at: number): number[] =>
+      store.hasNext(at) ? [at] : store.prevFirst(at, cap);
+    const own = led(id);
+    return own.length > 0
+      ? own
+      : edgeAncestors(ctx, id, corpusN(ctx)).roots.flatMap(led);
   }
 
-  /** What a stretch cut from this question writes of a form the question writes
-   *  in full, the rest of it standing outside: `and France?` asks what the
-   *  capital is where `What is the capital of Italy` opened, and `the elm
-   *  tower,` who sweeps it where `who sweeps it?` closed.  The spans are the
-   *  stretch's own; null when it leaves enough beside them to ask something else,
-   *  out of order any window, or what it writes tells no form. */
-  elided(id: number, stretch: Uint8Array): Span[] | null {
-    const { ctx, ctx: { space: { maxGroup: W } } } = this;
-    const at = indexOf(this.asked, offsetCanon(ctx, stretch), 0);
-    const x = this.at(id);
-    if (x === null || at < 0) return null;
-    const ordered = this.whole(x);
-    const all = ordered ?? this.scattered(x);
-    const own = all.map(([s, e]): Span => [
-      Math.max(s - at, 0),
-      Math.min(e - at, stretch.length),
-    ]).filter(([s, e]) => e > s);
-    const [s, e] = longest(own);
-    const asksElse = ordered === null
-      ? !scraps(unexplainedSpans(stretch.length, own), W)
-      : stretch.length - spanBytes(own) >= twoQuanta(W);
-    return e - s < W || asksElse || framing(ctx, stretch.subarray(s, e))
-      ? null
-      : own;
+  private isReplaced(x: Experience, rivals: readonly Experience[]): boolean {
+    return this.laid(x).between.some((gap) => this.isAnother(x, gap, rivals));
   }
 
-  /** Where the question writes all of the form in whatever order, the scraps
-   *  below a window anywhere; empty when it leaves out any. */
-  private scattered(x: Experience): Span[] {
-    const { ctx, asked } = this;
-    const runs = alignRuns(ctx, asked, x.form);
-    const left = unexplainedSpans(
-      x.form.length,
-      runs.map(({ qs, qe, cs }): Span => [cs, cs + qe - qs]),
+  /** Whether the question says something of a form that another does not say:
+   *  any of what is its own, or half of what it is about. */
+  apart(id: number, other: number): boolean {
+    const x = this.at(id), y = this.at(other);
+    if (x === null || y === null) return false;
+    const own = this.own(x, y), told = clipped(own, this.subject(x));
+    const written = told.flatMap(([s, e]) =>
+      alignRuns(this.ctx, this.asked, x.form.subarray(s, e))
+        .map(({ qs, qe }): Span => [qs, qe])
     );
-    return scraps(left, ctx.space.maxGroup) &&
-        left.every((part) => indexOf(asked, x.form.subarray(...part), 0) >= 0)
-      ? runs.map(({ qs, qe }): Span => [qs, qe])
-      : [];
+    return clipped(own, this.laid(x).kept).length > 0 ||
+      (written.length > 0 && 2 * spanBytes(written) >= spanBytes(told));
   }
 
-  /** Whether the form only says the question back: the question holds it from
-   *  end to end — within a window of either, a byte changed there leaving no run
-   *  to stand on. */
-  echoes(id: number): boolean {
-    const x = this.at(id);
-    if (x === null || this.holds(id, []) === null) return false;
-    const W = this.ctx.space.maxGroup;
-    const { from, to } = this.stands(x);
-    return from <= W && to >= x.form.length - W;
-  }
-
-  /** Whether the question writes every byte of the form in its place, whatever
-   *  it writes between. */
-  writes(id: number): boolean {
-    const x = this.at(id);
-    return x !== null &&
-      unexplainedSpans(x.form.length, this.inPlace(x, 0).kept).length === 0;
-  }
-
-  /** Whether the question writes what followed the form (`cold` of `Ice is
-   *  cold`). */
-  saysWhatFollowed(id: number): boolean {
-    const { followed } = this.at(id) ?? {};
-    return followed !== undefined && followed.length > 0 &&
-      indexOf(this.asked, followed, 0) >= 0;
-  }
-
-  /** Whether the question stands on most of the form. */
-  says(id: number): boolean {
-    const x = this.at(id);
-    if (x === null) return false;
-    const { from, to } = this.stands(x);
-    return dominates(to - from, x.form.length);
+  /** The proposed forms that explain something of the question, those that
+   *  explain most of it first — on a tie the one that leads somewhere, then the
+   *  earlier proposed. */
+  byExplained(proposed: readonly number[]): number[] {
+    const leads = (id: number): number => Number(this.ctx.store.hasNext(id));
+    const explained = (id: number): number => {
+      const x = this.at(id);
+      return x === null ? 0 : x.explained ??= Math.max(
+        ...[x.form, concat2(x.form, x.followed)].map((said) =>
+          total(placed(this.content, contentOf(said)))
+        ),
+      );
+    };
+    return [...new Set(proposed)]
+      .map((id) => ({ id, most: explained(id) }))
+      .filter(({ most }) => most > 0)
+      .sort((a, b) => b.most - a.most || leads(b.id) - leads(a.id))
+      .map(({ id }) => id);
   }
 
   /** The spans of the question an experience accounts for. */
   spans(id: number): Span[] {
     const x = this.at(id);
-    return x === null ? [] : this.stands(x).spans;
+    if (x === null) return [];
+    const { spans } = this.laid(x);
+    return this.isPieceOf(x) ? unionSpans([...spans, this.run(x)]) : spans;
   }
 
-  /** Where the question stands on the experience: the runs the two share in
-   *  order, and the stretch `said[from, to)` they reach over. */
-  private stands(x: Experience): Standing {
-    if (x.standing !== undefined) return x.standing;
-    const both = concat2(x.form, x.followed);
-    const [alone, followed] = ([
-      [x.form, this.runs(x)],
-      [both, orderedRuns(this.ctx, this.asked, both)],
-    ] as const).map(([said, runs]) => {
-      const last = runs[runs.length - 1];
-      return {
-        said,
-        spans: runs.map(({ qs, qe }): Span => [qs, qe]),
-        from: runs.length === 0 ? 0 : runs[0].cs,
-        to: last === undefined ? 0 : last.cs + (last.qe - last.qs),
-      };
-    });
-    return x.standing = spanBytes(followed.spans) > spanBytes(alone.spans)
-      ? followed
-      : alone;
+  /** Whether the question writes every byte of the form. */
+  full(id: number): boolean {
+    const x = this.at(id);
+    return x !== null &&
+      unexplainedSpans(x.form.length, this.laid(x).kept).length === 0;
+  }
+
+  /** Whether the question writes another thing in the place of a piece of the
+   *  form. */
+  replaces(id: number, proposed: readonly number[]): boolean {
+    const x = this.at(id);
+    return x !== null && this.isReplaced(x, this.rivals(x, proposed));
+  }
+
+  /** WHAT IS OWED: whether what the question writes past the forms `ids` is told
+   *  by another experience, and not by them, by the `answer` read off them, or
+   *  by another form the question asks, nor led to it.  Told a step past what
+   *  followed it, it goes on from there, wherever it is written; told by what
+   *  followed it, only where it stands around the forms: on one side it stands
+   *  beside them.  What nobody tells asks nothing that could be told. */
+  owes(
+    ids: readonly number[],
+    answer: Uint8Array,
+    accounted: readonly Span[],
+    proposed: readonly number[],
+  ): boolean {
+    const { ctx, asked } = this;
+    const xs = ids.flatMap((id) => this.at(id) ?? []);
+    const own = unionSpans(xs.flatMap((x) => this.laid(x).spans));
+    if (own.length === 0) return false;
+    const W = ctx.space.maxGroup, voiced = offsetCanon(ctx, answer);
+    const shared = (a: Uint8Array, b: Uint8Array): Span[] =>
+      alignRuns(ctx, a, b).map(({ qs, qe }): Span => [qs, qe]);
+    // What leads to a thing the answer speaks of is answered by it.
+    const leads = ({ form, followed }: Experience): boolean =>
+      clipped(
+        unexplainedSpans(followed.length, [
+          ...shared(followed, form),
+          ...shared(followed, asked),
+        ]),
+        shared(followed, voiced),
+      ).some(([s, e]) => e - s >= W);
+    const others = proposed.flatMap((id) =>
+      ids.includes(id) ? [] : this.at(id) ?? []
+    ).filter((y) => !leads(y));
+    const left = unexplainedSpans(asked.length, [
+      ...own,
+      ...accounted,
+      ...[...xs.map((x) => x.followed), voiced]
+        .flatMap((said) => shared(asked, said)),
+      ...others.filter((y) =>
+        y.followed.length > 0 && this.asks(y.id, proposed)
+      )
+        .flatMap((y) => this.laid(y).spans),
+    ]);
+    const [from, to] = longest(own);
+    // Less than a window says nothing: the mark a question closes with.
+    const past = left.filter(([s, e]) => e - s >= W);
+    const told = (said: Uint8Array): Span[] => {
+      const runs = shared(asked, said);
+      return past.flatMap((part) =>
+        clipped([part], runs).filter(([s, e]) =>
+          e - s >= W && !byChance(W, [e - s], part[1] - part[0], said.length)
+        )
+      );
+    };
+    // What one alone of several says there is its own filler.
+    const onward = others.flatMap((y) => this.onward(y)).map(told);
+    const on = onward.some((mine, i) =>
+      onward.length < AGREEMENT
+        ? mine.length > 0
+        : onward.some((theirs, j) =>
+          j > i && clipped(mine, theirs).some(([s, e]) => e - s >= W)
+        )
+    );
+    const around = past.some(([, e]) => e <= from) &&
+      past.some(([s]) => s >= to);
+    return on || (around && others.some((y) => told(y.followed).length > 0));
+  }
+
+  /** What follows what followed an experience. */
+  private onward(y: Experience): Uint8Array[] {
+    const { store } = this.ctx;
+    const [next] = store.nextFirst(y.id, 1);
+    return (next === undefined ? [] : store.nextFirst(next, 1))
+      .flatMap((id) => this.at(id)?.form ?? []);
+  }
+
+  /** Whether the forms `ids` tell the same of whatever fills the place the
+   *  question fills otherwise: each writes a thing of its own there. */
+  vary(ids: readonly number[], proposed: readonly number[]): boolean {
+    const xs = ids.flatMap((id) => this.at(id) ?? []);
+    return xs.every((x) =>
+      this.laid(x).between.every((gap) =>
+        !this.isAnother(x, gap, this.rivals(x, proposed)) ||
+        xs.some((y) =>
+          y !== x && clipped(
+              unexplainedSpans(
+                x.form.length,
+                alignRuns(this.ctx, x.form, y.form)
+                  .map(({ qs, qe }): Span => [qs, qe]),
+              ),
+              [gap.form],
+            ).length > 0
+        )
+      )
+    );
   }
 }
 
-/** Whether every one of `spans` is below the window where bytes are evidence. */
-function scraps(spans: readonly Span[], W: number): boolean {
-  return spans.every(([s, e]) => e - s < W);
+/** Whether what the question writes in a place stands for what is missing from
+ *  it: the place is known, and the two are of a size. */
+const stands = ({ asked, form, anchored }: Laid["between"][0]): boolean => {
+  const [less, more] = [asked, form].map(([s, e]) => e - s)
+    .sort((a, b) => a - b);
+  return anchored && dominates(less, more);
+};
+
+/** Whether two parts agree by chance, as a piece of a name inside another name:
+ *  on less than each writes otherwise, and on no run of two windows, which no
+ *  length of the rest makes a coincidence ({@link twoQuanta}). */
+const byChance = (
+  W: number,
+  agreed: readonly number[],
+  a: number,
+  b: number,
+): boolean => {
+  const all = agreed.reduce((n, run) => n + run, 0);
+  return all < Math.min(a, b) - all && Math.max(0, ...agreed) < twoQuanta(W);
+};
+
+/** The runs two streams share in order that are no chance: the longest, and
+ *  what the parts before it agree on, and the parts after it. */
+function settled(
+  W: number,
+  runs: readonly Run[],
+  [q0, q1]: Span,
+  [c0, c1]: Span,
+): Run[] {
+  if (runs.length === 0) return [];
+  const mass = (r: Run): number => r.qe - r.qs;
+  const at = runs.reduce((m, r, i) => mass(r) > mass(runs[m]) ? i : m, 0);
+  const side = (part: readonly Run[], q: Span, c: Span): Run[] => {
+    const kept = settled(W, part, q, c);
+    return byChance(W, kept.map(mass), q[1] - q[0], c[1] - c[0]) ? [] : kept;
+  };
+  const r = runs[at];
+  return [
+    ...side(runs.slice(0, at), [q0, r.qs], [c0, r.cs]),
+    r,
+    ...side(runs.slice(at + 1), [r.qe, q1], [r.cs + mass(r), c1]),
+  ];
 }
 
-/** The longest run of `form` that `other` holds too; empty when none. */
-function longestShared(
-  ctx: MindContext,
-  form: Uint8Array,
-  other: Uint8Array,
-): Span {
-  return longest(
-    alignRuns(ctx, form, other).map(({ qs, qe }): Span => [qs, qe]),
-  );
-}
+/** What of a part is outside `spans`, the longest first. */
+const within = (length: number, spans: readonly Span[], part: Span): Span[] =>
+  clipped(unexplainedSpans(length, [...spans]), [part])
+    .sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
 
 /** The longest of `spans`, the first on a tie; empty when there is none. */
 function longest(spans: readonly Span[]): Span {

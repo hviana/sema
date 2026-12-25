@@ -126,11 +126,18 @@ export async function recallByResonance(
   // question HOLDS it (held.ts) and the corpus does not say it answers another
   // question.
   const proposed = await pre.proposed();
-  const fullest = pre.held.fullest(proposed);
+  let fullest: number | undefined;
+  for (const id of pre.held.byExplained(proposed)) {
+    const l = await pre.licence(id);
+    // What only the question a stretch is cut from asks explains that one.
+    if (l === null || (l.whole && !pre.held.asks(id, proposed))) continue;
+    fullest = id;
+    break;
+  }
   const out: MechanismResult[] = [];
   for (
     const id of new Set([
-      ...(fullest === null ? [] : [fullest]),
+      ...(fullest === undefined ? [] : [fullest]),
       ...proposed.slice(whole.length, whole.length + 1),
       top.id,
     ])

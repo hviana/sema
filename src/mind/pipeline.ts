@@ -81,6 +81,9 @@ export interface DecideGroundingData {
     /** The candidate's own discrete moves — `weight` is exactly these plus
      *  PASS per unexplained byte (the one formula). */
     moves: number;
+    /** Whether it is only where the question starts from ({@link Judged.premise}):
+     *  it competes with silence alone. */
+    premise: boolean;
     /** Whether this candidate won the decision. */
     decided: boolean;
   }>;
@@ -199,6 +202,8 @@ export async function think(
   });
 
   const candidates: Candidate[] = [];
+  /** All that was weighed, premises among them: what the decision records. */
+  const stood: Candidate[] = [];
   let best: Candidate | null = null;
   /** The lightest premise ({@link Judged.premise}): it bounds and
    *  outweighs nothing, and is read where no answer stands. */
@@ -206,6 +211,7 @@ export async function think(
   const consider = (c: Candidate) => {
     if (c.bytes.length === 0) return;
     if (ctx.meter) ctx.meter.candidates++;
+    stood.push(c);
     if (c.premise === true) {
       if (premise === null || c.weight < premise.weight) premise = c;
       return;
@@ -541,7 +547,7 @@ export async function think(
   // (TS cannot see the closure assignments into `best` and narrows it to its
   // initial null, so the read-back needs the assertion.)
   const decided = (best ?? premise) as Candidate | null;
-  if (candidates.length > 1) {
+  if (stood.length > 1) {
     // The runner-up is computed BEFORE the decideGrounding step so its grade
     // margin can ride along in the step's structured data payload; the
     // computation itself is pure and was always unconditional — only its
@@ -566,13 +572,13 @@ export async function think(
       // quantity one pure function already yields, computed on every response
       // whether or not anyone looked.  Here it is computed only when a rationale
       // is attached, because `trace?.step` short-circuits its arguments.
-      candidates.map((c) => {
+      stood.map((c) => {
         const label = unexplainedLabel(query, c.accounted);
         return rItem(
           c.bytes,
           `${c.provenance} (weight ${c.weight.toFixed(3)}${
-            label ? `, unexplained: "${label}"` : ""
-          })`,
+            c.premise ? ", a premise" : ""
+          }${label ? `, unexplained: "${label}"` : ""})`,
         );
       }),
       decided ? [rItem(decided.bytes, decided.provenance)] : [],
@@ -580,12 +586,13 @@ export async function think(
       undefined,
       {
         version: 1,
-        candidates: candidates.map((c) => ({
+        candidates: stood.map((c) => ({
           provenance: c.provenance,
           weight: c.weight,
           grade: grade(c.weight),
           unexplainedBytes: unaccounted(c.accounted),
           moves: c.moves,
+          premise: c.premise === true,
           decided: c === decided,
         })),
         ...(margin !== null ? { runnerUpMargin: margin } : {}),

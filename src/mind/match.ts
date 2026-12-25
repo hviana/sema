@@ -186,7 +186,7 @@ function seedsOf(query: Uint8Array, quantum: number): Map<string, number[]> {
 
 /** Every maximal stretch the two streams share, longest first, by
  *  seed-and-extend over windows of `space.maxGroup`. */
-function sharedStretches(
+export function sharedStretches(
   ctx: MindContext,
   query: Uint8Array,
   ct: Uint8Array,

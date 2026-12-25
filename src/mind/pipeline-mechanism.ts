@@ -233,14 +233,12 @@ export class Precomputed {
     const itself = await this.licenceOfQuestion(id);
     if (itself !== null) return itself;
     const proposed = await this.proposed();
-    const answer = await project(ctx, id, this.content);
-    if (answer === null) return null;
     const at = [
       ...this.rec.sites,
       ...heldPoints(ctx, twoQuanta(ctx.space.maxGroup)),
     ].find((s) => s.payload === id);
     const site: Span | undefined = at && [at.start, at.end];
-    return licence(ctx, query, this, id, answer, proposed, site);
+    return licence(ctx, query, this, id, proposed, site);
   }
 
   private _frames?: Promise<ReadonlyArray<FrameInstance>>;

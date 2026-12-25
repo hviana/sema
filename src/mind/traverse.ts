@@ -5881,11 +5881,11 @@ const hubWindowMemo = new LifeMemo<WeakMap<Uint8Array, Uint8Array>>(() =>
 );
 
 /** Whether every window of `bytes` the store holds climbs to more forms than a
- *  hub may: common to too many, it tells none, though no other is proposed. */
+ *  hub may: common to too many, it tells none, though no other is proposed; nor does
+ *  less than a window. */
 export function framing(ctx: MindContext, bytes: Uint8Array): boolean {
-  const stored = [...windowIds(ctx, bytes).values()];
-  return stored.length > 0 &&
-    stored.every((id) => edgeAncestors(ctx, id, corpusN(ctx)).saturated);
+  return [...windowIds(ctx, bytes).values()]
+    .every((id) => edgeAncestors(ctx, id, corpusN(ctx)).saturated);
 }
 
 /** The query's SCAFFOLDING CORE, as spans: the bytes every W-window over which
