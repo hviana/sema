@@ -477,21 +477,24 @@ export function edgeAncestors(
     depths?.push(0);
   }
 
-  // The containment seed is STREAMED in pages of √N: a distinctive window's
+  // The containment seed is STREAMED in pages from √N up: a distinctive window's
   // containers (which converge on one or two contexts, however many chunks
   // of one deposit repeat it) are walked IN FULL — exact — while a common
   // window's corpus-sized container list is abandoned at the first decision
-  // above, after O(√N) pages at most (each page adds containers whose climbs
-  // add contexts; √N distinct contexts decide).
+  // above (each page adds containers whose climbs add contexts; √N distinct
+  // contexts decide).
   let containerOff = 0;
   let containersExhausted = false;
   climb:
   while (!saturated) {
     if (stack.length === 0) {
       if (containersExhausted) break;
-      const page = ctx.store.containersSlice(id, containerOff, bound);
+      // A page starts past the rows before it, which the store reads again to
+      // count distinct ones: pages that double read them once more in all.
+      const size = Math.max(bound, containerOff);
+      const page = ctx.store.containersSlice(id, containerOff, size);
       containerOff += page.length;
-      if (page.length < bound) containersExhausted = true;
+      if (page.length < size) containersExhausted = true;
       for (const c of page) {
         if (!seen.has(c)) {
           seen.add(c);
@@ -845,7 +848,7 @@ export function chooseNext(
   //      corroborated than one seen once, and this is the DIRECT measure of
   //      that — consulting only the structural count would leave poured
   //      evidence on the table.
-  // When both are equal, first-inserted wins (backward compatible).
+  // When both are equal, the first inserted wins.
   let best = capped[0];
   // Past the hub bound the first tells no more than the second.
   const supportOf = (id: number) =>

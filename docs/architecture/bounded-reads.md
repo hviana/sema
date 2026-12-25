@@ -38,6 +38,11 @@ Import these, and never re-derive them inline: no `edgeSourceCount()` or
 | prefix-capped reads | `bytesPrefix(id, cap)`, `contentLen(id, cap)`                            | They stop at the cap: `contentLen` is exact below it, `≥ cap` otherwise, so an oversized candidate is rejected on its length alone.                  |
 | transparent runs    | `chainRun(id)`                                                           | Point probes climb a run of single-parent, edge-less nodes. It is cached under a budget (`caches.md`) and dropped on writes that break transparency. |
 
+**The one read that grows** is the vector index's choice of clusters: a query
+ranks every cluster's pivot code, one estimate per about two thousand indexed
+forms, in memory and never on disk (`annVectorReads`). It is a constant share of
+the corpus, kept because a pivot not ranked is a neighbour lost.
+
 The full reads (`next`, `prev`, `parents`, `containers`) exist for inspection
 and maintenance only (`compactContentIndex`, `repairContentIndex`).
 

@@ -91,8 +91,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_edge ON edge(src, dst);
 CREATE INDEX IF NOT EXISTS idx_edge_dst ON edge(dst);
 CREATE TABLE IF NOT EXISTS halo (
   id   INTEGER PRIMARY KEY,
-  vec  BLOB NOT NULL,
-  mass REAL NOT NULL DEFAULT 0
+  mass REAL NOT NULL DEFAULT 0,
+  vec  BLOB NOT NULL
 );
 -- WHOLES: the roots a deposit learnt whole (a context, a continuation, a bare
 -- experience).  Recorded apart from the halo, which records company.
@@ -212,7 +212,8 @@ CREATE TABLE IF NOT EXISTS sketch (
   ids BLOB
 );
 -- The derived layer's own cursors (canon.upto, the compaction watermark) and
--- 'derived.base': the base's next node id when this layer last committed.
+-- 'derived.base': the base's next node id and last commit when this layer
+-- last held all of it.
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   val TEXT NOT NULL
@@ -569,13 +570,15 @@ export class SQliteStore extends AbstractStore implements Store {
    *  Store.derivedLag}); null when current. */
   private _derivedFrom: number | null = null;
 
-  /** On open: a store whose derived layer last saw fewer nodes than
-   *  the base holds re-derives what the store alone can — the reverse index of
+  /** On open: a store whose derived layer lacks the base's last commit
+   *  re-derives what the store alone can — the reverse index of
    *  the nodes it has not seen — and records where the rest (containment,
    *  read off the deposits' trees) must resume. */
   private _derivedCatchUp(): void {
-    const covered = Number(this._dbGetMeta("derived.base") ?? 0);
-    if (covered >= this._nextId) return;
+    this._commits = Number(this._dbGetMeta("base.commits") ?? 0);
+    const held = this._dbGetMeta("derived.base");
+    if (held === this.baseMark() || this._nextId === 0) return;
+    const covered = Number(held?.split(":")[0] ?? 0);
     this._derivedFrom = covered;
     const scan = this.sqlite!.prepare(
       "SELECT id, kids FROM node WHERE id >= ? AND kids IS NOT NULL " +
@@ -609,7 +612,7 @@ export class SQliteStore extends AbstractStore implements Store {
   /** {@link Store.markDerivedCurrent} */
   override markDerivedCurrent(): void {
     this._derivedFrom = null;
-    this._stamped = -1; // the mark may have been dropped with its layer
+    this._stamped = ""; // the mark may have been dropped with its layer
     this._dbStampDerived();
   }
 
@@ -718,6 +721,7 @@ export class SQliteStore extends AbstractStore implements Store {
     if (!this._inTx || !this.sqlite) return;
     // The canon filter commits WITH the rows it covers — see canon_bloom.
     this._canonBloomPersist();
+    this._dbSetMeta("base.commits", String(++this._commits));
     this._inTx = false; // clear first so a throw can't wedge us mid-commit
     this.sqlite.exec("COMMIT");
     this.derived!.exec("COMMIT");
@@ -728,12 +732,20 @@ export class SQliteStore extends AbstractStore implements Store {
    *  leaves them behind the mark, and the repair begins there. */
   protected override _dbStampDerived(): void {
     if (!this.sqlite || this._derivedFrom !== null) return;
-    if (this._stamped === this._nextId) return;
-    this._dbSetMeta("derived.base", String(this._nextId));
-    this._stamped = this._nextId;
+    const mark = this.baseMark();
+    if (this._stamped === mark) return;
+    this._dbSetMeta("derived.base", mark);
+    this._stamped = mark;
   }
-  /** The node count `derived.base` holds. */
-  private _stamped = -1;
+  /** What `derived.base` holds. */
+  private _stamped = "";
+  /** The commits the base has made: a deposit of known nodes adds an edge or
+   *  pours a halo, and no node. */
+  private _commits = 0;
+  /** The base as last committed: its next node id, and which commit it is. */
+  private baseMark(): string {
+    return `${this._nextId}:${this._commits}`;
+  }
 
   /** End a log that has grown past {@link WAL_BOUND_BYTES}.  The store keeps
    *  a write transaction open from one commit to the next, and a log restarts
@@ -1173,10 +1185,9 @@ export class SQliteStore extends AbstractStore implements Store {
 
   private _selPrevCount: any = null;
 
-  /** {@link Store.prevCount} — one indexed COUNT over idx_edge_dst that
-   *  stops at `limit` (a common continuation's reverse fan-in is
-   *  corpus-sized). */
-  override prevCount(id: NodeId, limit: number): number {
+  /** One indexed COUNT over idx_edge_dst that stops at `limit` (a common
+   *  continuation's reverse fan-in is corpus-sized). */
+  protected _dbPrevCount(id: NodeId, limit: number): number {
     if (!this._selPrevCount) {
       this._selPrevCount = this.sqlite!.prepare(
         "SELECT COUNT(*) AS n FROM (SELECT 1 FROM edge WHERE dst = ? LIMIT ?)",
@@ -1206,6 +1217,15 @@ export class SQliteStore extends AbstractStore implements Store {
   }
 
   // -- Halos (durable rows: exact integer sums) --
+
+  private _selHaloMass: any = null;
+  protected _dbHaloMass(id: NodeId): number {
+    this._selHaloMass ??= this.sqlite!.prepare(
+      "SELECT mass FROM halo WHERE id = ?",
+    );
+    const r = this._selHaloMass.get(id) as { mass: number } | undefined;
+    return r?.mass ?? 0;
+  }
 
   protected _dbGetHalo(
     id: NodeId,

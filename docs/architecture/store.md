@@ -136,7 +136,8 @@ and a thread that ends hands consolidation back to the commits.
 Maintenance is incremental:
 
 - `compactContentIndex` removes isolated index entries written since its last
-  watermark.
+  watermark. It trades recall of a piece of one experience for space: for an
+  archived store, never while training.
 - `repairContentIndex` re-inserts bridge nodes the content index lacks.
 - `buildCanonIndex` extends the canonical index from a given id.
 - `rebuildDerived` derives the whole derived layer from the base;

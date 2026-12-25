@@ -435,12 +435,13 @@ export interface Store {
 
   /** Remove content-index entries for nodes that are structurally isolated
    *  (fewer than `minParents` structural parents) and are not roots of any
-   *  experience (no edges, no halo).  These nodes are unique to one tree and
-   *  bridge nothing between experiences — their index slots are wasted.
+   *  experience (no edges, no halo).
    *
-   *  This is a POST-HOC batch operation, not on the training hot path.  Run it
-   *  at checkpoints or after training to reclaim index space.  The underlying
-   *  vector DB is compacted after deletion to physically free the space.
+   *  IT TRADES RECALL FOR SPACE: such a node is what a question naming a piece
+   *  of ONE experience resonates to, and without it that question may find
+   *  nothing.  For an archived store, never a step of training;
+   *  `Mind.rebuildDerived` puts them back.  The underlying vector DB is
+   *  compacted after deletion to physically free the space.
    *
    *  INCREMENTAL: keep decisions are monotone (parents, edges and halos only
    *  ever grow), so entries examined by a previous pass are settled; each
@@ -654,8 +655,8 @@ const _ZERO = new Uint8Array(0);
 
 /** The metadata keys that belong to the DERIVED layer — its own cursors, kept
  *  with it and dropped with it: the canonical index's build cursor, the
- *  content index's compaction watermark, and `derived.base`, the base's next
- *  node id when the derived layer last caught up with it. */
+ *  content index's compaction watermark, and `derived.base`, the base's last
+ *  commit the derived layer holds and the node id that followed it. */
 export const DERIVED_META_KEYS: ReadonlySet<string> = new Set([
   "canon.upto",
   "contentCompact.watermark",
@@ -940,6 +941,8 @@ export abstract class AbstractStore implements Store {
     id: NodeId,
     limit: number,
   ): NodeId[];
+  /** How many edges reach `id`, counted in the index up to `limit`. */
+  protected abstract _dbPrevCount(id: NodeId, limit: number): number;
   /** Whether ANY edge already leaves `src` — one indexed point probe, used to
    *  maintain the distinct-source count incrementally. */
   protected abstract _dbEdgeSrcExists(src: NodeId): boolean;
@@ -948,6 +951,8 @@ export abstract class AbstractStore implements Store {
   // -- Halos (durable rows: exact integer sums) --
   protected abstract _dbMarkWhole(id: NodeId): void;
   protected abstract _dbIsWhole(id: NodeId): boolean;
+  /** What poured into `id`'s halo, 0 where it has none, without its vector. */
+  protected abstract _dbHaloMass(id: NodeId): number;
   protected abstract _dbGetHalo(
     id: NodeId,
   ): { vec: Uint8Array; mass: number } | null;
@@ -2157,10 +2162,8 @@ export abstract class AbstractStore implements Store {
     };
 
     // Collect ids to remove: nodes that are structurally isolated (few
-    // parents), not edge-bearing, and not halo-bearing.  These nodes are
-    // unique to one experience tree — they bridge nothing and their index
-    // slots are wasted.  Multi-parent nodes are the structural bridges
-    // that let a partial query climb from one experience to another.
+    // parents), not edge-bearing, and not halo-bearing — unique to one
+    // experience tree.
     const toRemove: NodeId[] = [];
     let scanned = 0;
     let watermark = after;
@@ -2435,11 +2438,9 @@ export abstract class AbstractStore implements Store {
     return this._dbGetPrevEdgesFirst(id, limit);
   }
 
-  /** {@link Store.prevCount}.  Subclasses with an indexed reverse-edge count
-   *  should override; this default materialises `limit` rows. */
   prevCount(id: NodeId, limit: number): number {
     if (this.meter) this.meter.prevProbes++;
-    return this._dbGetPrevEdgesFirst(id, limit).length;
+    return this._dbPrevCount(id, limit);
   }
 
   edgeSourceCount(): number {
@@ -2457,8 +2458,7 @@ export abstract class AbstractStore implements Store {
 
   haloMass(id: NodeId): number {
     if (this.meter) this.meter.haloProbes++;
-    const r = this._dbGetHalo(id);
-    return r ? r.mass : 0;
+    return this._dbHaloMass(id);
   }
 
   learntWhole(id: NodeId): boolean {
@@ -2474,8 +2474,10 @@ export abstract class AbstractStore implements Store {
   }
 
   /** A learnt whole's kid rows, keyed by its length (`whole_kid`): what the
-   *  near dedup proposes from.  Byte atoms never, as in `kid`. */
+   *  near dedup proposes from, kept only where it is on.  Byte atoms never, as
+   *  in `kid`. */
   protected recordWholeKids(id: NodeId): void {
+    if (!this.nearDedup) return;
     const kids = this.get(id)?.kids;
     if (!kids) return;
     const len = this.contentLen(id);
@@ -2496,9 +2498,7 @@ export abstract class AbstractStore implements Store {
    *  decode.  Admission is that fact, not a configurable mass — a threshold
    *  on evidence admission belongs to the derived bars, never to config. */
   hasHalo(id: NodeId): boolean {
-    if (this.meter) this.meter.haloProbes++;
-    const r = this._dbGetHalo(id);
-    return r !== null;
+    return this.haloMass(id) > 0;
   }
 
   /** {@link Store.leadsSomewhere} — edge first (the cheaper, commoner probe). */
@@ -2566,6 +2566,11 @@ export abstract class AbstractStore implements Store {
     return this._contentBuffer.length + this._haloBuffer.size;
   }
 
+  /** The derived layer holds the base's last commit once no buffer waits. */
+  private stampDerived(): void {
+    if (this.pending() + this._containBuf.size === 0) this._dbStampDerived();
+  }
+
   protected flushContent(): number {
     if (this._contentBuffer.length === 0) return 0;
     // The base first: an index never names a node the base may still lose.
@@ -2573,6 +2578,7 @@ export abstract class AbstractStore implements Store {
     const batch = this._contentBuffer.splice(0);
     this._bufferedIds.clear();
     this._vecContentUpsert(batch);
+    this.stampDerived();
     this._resonateCache = null;
     return batch.length;
   }
@@ -2585,6 +2591,7 @@ export abstract class AbstractStore implements Store {
     this._vecHaloUpsert(
       batch.map(([id, vector]) => ({ id, vector })),
     );
+    this.stampDerived();
     this._resonateHaloCache = null;
     return batch.length;
   }
@@ -2610,7 +2617,7 @@ export abstract class AbstractStore implements Store {
     // buffers, so node rows / edges / halos become durable in coalesced batches.
     this._dbCommitTx();
     const written = this.flushContent() + this.flushHalos();
-    this._dbStampDerived();
+    this.stampDerived();
     if (written === 0) return;
     this._writtenSinceCompact += written;
     if (this._writtenSinceCompact >= this.compactEveryNWrites) {
