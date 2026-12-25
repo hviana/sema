@@ -38,7 +38,13 @@ import { bytesEqual, indexOf } from "../bytes.js";
 import { windowIds } from "./canonical.js";
 import { holdersFrom } from "./junction.js";
 import { read } from "./primitives.js";
-import { offsetCanon, oldestContexts, windowRarity } from "./traverse.js";
+import {
+  offsetCanon,
+  oldestContexts,
+  rarestWindow,
+  rarestWindows,
+  windowRarity,
+} from "./traverse.js";
 import { rItem } from "./trace.js";
 import type { MindContext } from "./types.js";
 
@@ -105,12 +111,7 @@ function roleOf(ctx: MindContext, id: number): Role {
   const W = ctx.space.maxGroup;
   const allowance = chainReach(W);
   const form = read(ctx, id);
-  const windows = [...windowIds(ctx, form).values()]
-    .map((wid) => ({ wid, rarity: windowRarity(ctx, wid, allowance + 1) }))
-    .filter((w) => w.rarity > 0)
-    .sort((a, b) => a.rarity - b.rarity)
-    .slice(0, W)
-    .map((w) => w.wid);
+  const windows = rarestWindows(ctx, form, Infinity).slice(0, W);
   const reach = roleReach(ctx, form.length);
   const role: Role = [null, null];
   const seen = new Set<number>();
@@ -168,15 +169,11 @@ function spelledOtherwise(
   const seeds: number[] = [];
   for (const bytes of bytesEqual(sp, span) ? [span] : [span, sp]) {
     if (bytes.length < W) return "saturated";
-    const ids = windowIds(ctx, bytes);
     // A spelling with a window no deposit wrote is written nowhere.
-    if (ids.size < bytes.length - W + 1) continue;
-    let seed = -1, few = Infinity;
-    for (const wid of ids.values()) {
-      const r = windowRarity(ctx, wid, allowance + 1);
-      if (r < few) [seed, few] = [wid, r];
-    }
-    if (few > allowance) return "saturated";
+    if (windowIds(ctx, bytes).size < bytes.length - W + 1) continue;
+    const seed = rarestWindow(ctx, bytes, Infinity);
+    if (seed === null) continue;
+    if (windowRarity(ctx, seed, allowance + 1) > allowance) return "saturated";
     if (!seeds.includes(seed)) seeds.push(seed);
   }
   const reach = roleReach(ctx, span.length);

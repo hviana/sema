@@ -13,12 +13,14 @@ import {
   corpusN,
   edgeAncestors,
   heldWithin,
+  hubBound,
   leadsSomewhere,
   offsetCanon,
-  windowRarity,
+  rarestWindow,
+  sharedReachMemo,
 } from "./traverse.js";
-import { atomIsHub, boundFor } from "../geometry.js";
-import { flatId, sweepReach, windowIds } from "./canonical.js";
+import { atomIsHub } from "../geometry.js";
+import { flatId, sweepReach } from "./canonical.js";
 import { bytesEqual, indexOf, latin1 } from "../bytes.js";
 import { isChunk, type Sema } from "../sema.js";
 import { spansWithin } from "./derivation.js";
@@ -472,22 +474,12 @@ export function thingsIn(
   const reach = sweepReach(ctx);
   const n = bytes.length;
   if (n > reach) {
-    const W = ctx.space.maxGroup;
     const half = Math.ceil(reach / 2);
-    const windows = windowIds(ctx, bytes);
     const N = corpusN(ctx);
-    const cap = boundFor(N) + 1;
     for (let p = 0; p + half <= n; p += half) {
-      let best: number | null = null, rarest = Infinity;
-      for (let o = p; o + W <= p + half; o++) {
-        const id = windows.get(o);
-        if (id === undefined) continue;
-        const r = windowRarity(ctx, id, cap);
-        if (r > 0 && r < rarest) [best, rarest] = [id, r];
-      }
+      const best = rarestWindow(ctx, bytes, hubBound(ctx), [[p, p + half]]);
       if (best === null) continue;
-      const climb = edgeAncestors(ctx, best, N);
-      if (climb.saturated) continue;
+      const climb = edgeAncestors(ctx, best, N, sharedReachMemo(ctx));
       for (const root of climb.roots) {
         if (seen.has(root)) continue;
         // The thing's first `reach + 1` bytes decide most roots: shorter, it

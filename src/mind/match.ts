@@ -39,7 +39,6 @@ import type { MindContext } from "./types.js";
 import { windowAt } from "./canonical.js";
 import { foldTree, perceive, read, resolve } from "./primitives.js";
 import {
-  argmaxBy,
   chainNext,
   chooseAmong,
   chooseNext,
@@ -47,7 +46,6 @@ import {
   hubBound,
   hubCap,
   spanHalo,
-  substitutes,
   substitutionGrade,
 } from "./traverse.js";
 import { recognise } from "./recognition.js";
@@ -102,18 +100,9 @@ export function locate(
           frameHalo,
           sites.filter((s) => s.start >= fromPos),
           (s) => ctx.store.halo(s.payload),
+          (s) => [needle, haystack.subarray(s.start, s.end)],
         );
-        // The site PLAYS the frame's part by its company; the corpus's minimal
-        // pairs decide whether it may stand for the frame (`substitutes`).
-        if (
-          bestSite !== null &&
-          substitutes(
-            ctx,
-            needle,
-            haystack.subarray(bestSite.item.start, bestSite.item.end),
-            bestSite.score,
-          )
-        ) {
+        if (bestSite !== null) {
           return {
             start: bestSite.item.start,
             end: bestSite.item.end,
@@ -328,8 +317,8 @@ export interface GradedRun {
 /** The GRADED alignment matcher: extends literal W-gram alignment
  *  ({@link alignRuns}) with halo-matched recognised sites in query regions
  *  that have no literal coverage.  Same ladder as {@link locate}: literal
- *  first, then distributional role (halo-matched sites, gate:
- *  conceptThreshold, enforced by {@link bestHaloMate}).  Returns weighted
+ *  first, then distributional role (the halo-matched sites
+ *  {@link bestHaloMate} licenses).  Returns weighted
  *  runs sorted by query position.
  *
  *  `querySites` are the pre-computed recognition sites for the query
@@ -401,8 +390,16 @@ export function alignGraded(
     const qHalo = ctx.store.halo(qs.payload);
     if (!qHalo) continue;
 
-    // bestHaloMate already gates at conceptThreshold — no second check needed.
-    const match = bestHaloMate(ctx, qHalo, ctxCands, ctxHaloOf);
+    const match = bestHaloMate(
+      ctx,
+      qHalo,
+      ctxCands,
+      ctxHaloOf,
+      (cs) => [
+        contextBytes.subarray(cs.start, cs.end),
+        query.subarray(qs.start, qs.end),
+      ],
+    );
     if (match === null) continue;
 
     out.push({
@@ -889,21 +886,35 @@ export function substituteAll(
   return hit ? Uint8Array.from(out) : hay;
 }
 
-/** The IN-LIST halo matcher: the best halo-mate for `halo` among EXPLICIT
- *  candidates, above the concept threshold — the list counterpart of
- *  {@link haloSiblings}, which asks the halo INDEX for candidates instead.
- *  Behind locate()'s halo step and articulation's voice matching; a third
- *  "best halo among these" decision must come here, not inline. */
+/** The IN-LIST halo matcher: which of `items` may stand for a form that keeps
+ *  `halo`.  Company above the concept threshold proposes, and the corpus's
+ *  minimal pairs decide between the two spans `swap` names, the stored one and
+ *  the asked ({@link substitutionGrade}): one the corpus SHOWS standing there
+ *  comes before any that stands on company alone, and of one grade the nearest.
+ *  The list counterpart of {@link haloSiblings}, which asks the halo INDEX for
+ *  candidates instead; "who may stand for this" among explicit candidates is
+ *  decided here, not inline. */
 export function bestHaloMate<T>(
   ctx: MindContext,
   halo: Vec,
   items: Iterable<T>,
   haloOf: (item: T) => Vec | null | undefined,
+  swap: (item: T) => readonly [stored: Uint8Array, asked: Uint8Array],
 ): { item: T; score: number } | null {
-  return argmaxBy(items, (item) => {
+  const mates: Array<{ item: T; score: number }> = [];
+  for (const item of items) {
     const h = haloOf(item);
-    return h ? cosine(halo, h) : -Infinity;
-  }, conceptThreshold(ctx.store.D));
+    const score = h ? cosine(halo, h) : 0;
+    if (score > conceptThreshold(ctx.store.D)) mates.push({ item, score });
+  }
+  mates.sort((a, b) => b.score - a.score);
+  let onCompany: { item: T; score: number } | null = null;
+  for (const m of mates) {
+    const grade = substitutionGrade(ctx, ...swap(m.item), m.score);
+    if (grade === 2) return m;
+    if (grade === 1) onCompany ??= m;
+  }
+  return onCompany;
 }
 
 /** The HALO-SIBLING matcher: the nodes that keep the same distributional

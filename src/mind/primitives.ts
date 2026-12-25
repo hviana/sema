@@ -387,16 +387,16 @@ export function canonResolve(
   if (key.length === 0) return set(null);
   // A stored form that IS canonical is not in the index (buildCanonIndex
   // skips identity rows) — the exact content-addressed lookup of the
-  // canonical bytes finds it directly.
+  // canonical bytes finds it directly, and it is a member like the others.
+  let best: number | null = null;
+  let bestLeads = false;
   if (key.length !== bytes.length || !bytesEqual(key, bytes)) {
-    const direct = exactNode(ctx, key);
-    if (direct !== null) return set(direct);
+    best = exactNode(ctx, key);
+    bestLeads = best !== null && store.leadsSomewhere(best);
+    if (bestLeads) return set(best);
   }
   if (ctx.meter) ctx.meter.canonLookups++;
   const candidates = store.canonFind(canonHash(key));
-  if (candidates.length === 0) return set(null);
-  let best: number | null = null;
-  let bestLeads = false;
   for (const id of candidates) {
     const bytesOf = read(ctx, id);
     const stored = canon(bytesOf);

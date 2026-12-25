@@ -45,6 +45,7 @@ import {
   heldWithin,
   hubBound,
   idfOf,
+  rarestWindow,
   sharedReachMemo,
 } from "./traverse.js";
 import {
@@ -598,7 +599,7 @@ export async function computeAttention(
       // and 119, fell through to the single-synonym tier, and "blue then
       // square" attended to "red square" — a context NEITHER attribute
       // attends to alone.  This is the same exact-first economy chunks
-      // already get from canonicalChunkId, and it REMOVES an ANN query
+      // already get from their anchor window, and it REMOVES an ANN query
       // rather than adding one.
       id: s.payload,
     });
@@ -624,7 +625,7 @@ export async function computeAttention(
 
   const N = corpusN(ctx);
   // One climb per distinct anchor for the WHOLE query: regions sharing a
-  // chunk, and canonicalChunkId's prefix probes, all hit this memo instead of
+  // chunk, and the windows a region is read by, all hit this memo instead of
   // re-reading the anchor's full edge fan-out from the store.  The memo is
   // the SHARED one (traverse.ts) — response-scoped for respond(),
   // conversation-scoped across turns, and the same map confluence prices
@@ -1006,9 +1007,7 @@ export async function voteRegions(
       ? null
       : ownDecides
       ? own!
-      : (chunk
-        ? canonicalChunkId(ctx, query.subarray(start, end), N, reachMemo)
-        : (regions[ri].id ?? null));
+      : (chunk ? anchorOf(ctx, query, start, end) : (regions[ri].id ?? null));
     let canonicalUsable = canonicalId !== null &&
       (ownDecides || heldWithin(ctx, canonicalId));
     let hits: readonly Said[] | null = null;
@@ -1087,12 +1086,7 @@ export async function voteRegions(
       if (bestSpan !== null) {
         [start, end, v] = bestSpan;
         hits = null; // the whole-segment ranking no longer describes this span
-        canonicalId = canonicalChunkId(
-          ctx,
-          query.subarray(start, end),
-          N,
-          reachMemo,
-        );
+        canonicalId = anchorOf(ctx, query, start, end);
         canonicalUsable = canonicalId !== null &&
           heldWithin(ctx, canonicalId);
       }
@@ -1935,89 +1929,19 @@ function within(a: readonly number[], b: readonly number[]): boolean {
   return a.every((r) => own.has(r));
 }
 
-export function canonicalChunkId(
+/** The stored form a span the store does not hold is read by: the window of it
+ *  that singles it out ({@link rarestWindow}), or its own flat form below one
+ *  window.  Null where every window is a hub: common pieces name no context,
+ *  and the span is read by its gist. */
+function anchorOf(
   ctx: MindContext,
-  regionBytes: Uint8Array,
-  N: number,
-  reachMemo?: Map<number, AncestorReach>,
+  query: Uint8Array,
+  start: number,
+  end: number,
 ): number | null {
-  const len = Math.min(regionBytes.length, ctx.space.maxGroup);
-  // WHICH window anchors a region is decided by reach, not by position.  This
-  // used to return at the FIRST offset that matched, which was indistinguishable
-  // from correct while every region was exactly W bytes — there was only one
-  // offset.  A content-defined segment is longer, and its first window is
-  // whatever happens to start it: for "is frigi" that is " is ", pure
-  // scaffolding, which reaches every context, saturates, and makes the whole
-  // region ABSTAIN.  The region's own content ("frigi") never got a say, and
-  // CAST lost a point of attention it needed (test/29 D1/D2).
-  //
-  // So scan every offset and prefer an anchor that still discriminates: not
-  // saturated, and among those the one reaching the FEWEST contexts
-  // (commonality.md, corpus-global). Only when every window in the region
-  // saturates does the old generalising choice stand — there is then no
-  // discriminative anchor to find, and abstaining is the honest outcome.
-  let discId: number | null = null;
-  let discReached = Infinity;
-  let fallback: number | null = null;
-  for (let off = 0; off + len <= regionBytes.length; off++) {
-    const window = regionBytes.subarray(off, off + len);
-    const wid = flatId(ctx, window);
-    if (wid === null) continue;
-    if (len < 2) return wid;
-
-    // Within one window, the widest reach is still the right CANONICAL
-    // identity — a chunk's anchor should be its most general stable form.  A
-    // SATURATED reach is the widest there is: its count is wherever the climb
-    // happened to stop deciding, so an unsaturated prefix never out-widens it
-    // by comparing against that count.  (It used to: on test/24's gap-3.1
-    // fixture the region `ace and ` had its saturated window replaced by the
-    // unsaturated 2-byte prefix `e `, and that sub-window anchor voted.)
-    //
-    // So a window's anchor is its SHORTEST saturated form when any saturates,
-    // and its widest-reaching form otherwise — and the forms are climbed
-    // shortest first, stopping at the first that saturates: the forms longer
-    // than it cannot change the anchor.  Measured over 8 queries on the
-    // 31.7M-node store: 339 of 347 windows saturate, 312 already at their
-    // 2-byte prefix, while the full window and the 3-byte prefix — climbed
-    // first, to √N contexts each — were 89% of the visits.
-    const forms: number[] = [wid];
-    for (let k2 = 1; k2 < len; k2++) {
-      const shortId = flatId(ctx, window.subarray(0, len - k2));
-      if (shortId !== null) forms.push(shortId);
-    }
-    const reaches: AncestorReach[] = new Array(forms.length);
-    let bestId: number | null = null;
-    let bestReach: AncestorReach | null = null;
-    for (let f = forms.length - 1; f >= 0; f--) {
-      const r = edgeAncestors(ctx, forms[f], N, reachMemo);
-      if (r.saturated) {
-        bestId = forms[f];
-        bestReach = r;
-        break;
-      }
-      reaches[f] = r;
-    }
-    if (bestId === null || bestReach === null) {
-      // None saturates: the widest reach, the longer form on a tie.
-      bestId = forms[0];
-      bestReach = reaches[0];
-      for (let f = 1; f < forms.length; f++) {
-        if (reaches[f].contextsReached > bestReach.contextsReached) {
-          bestId = forms[f];
-          bestReach = reaches[f];
-        }
-      }
-    }
-    if (fallback === null) fallback = bestId;
-    if (!bestReach.saturated && bestReach.contextsReached < discReached) {
-      discId = bestId;
-      discReached = bestReach.contextsReached;
-      // Nothing can discriminate better than reaching ONE context, so the scan
-      // stops there rather than pricing the rest of the segment's windows.
-      if (discReached <= 1) break;
-    }
-  }
-  return discId ?? fallback;
+  return end - start < ctx.space.maxGroup
+    ? flatId(ctx, query.subarray(start, end))
+    : rarestWindow(ctx, query, hubBound(ctx), [[start, end]]);
 }
 
 export function naturalBreak(votes: number[]): number {

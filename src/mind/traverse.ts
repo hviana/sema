@@ -61,7 +61,7 @@ import type { RationaleItem } from "./rationale.js";
 //
 // Between ingests the store is read-only, so structural reads are pure
 // functions of the node id.  edgeAncestors climbs different start nodes that
-// share ancestry (regions sharing a chunk, canonicalChunkId's prefix probes)
+// share ancestry (regions sharing a chunk, the windows a span is read by)
 // — the reachMemo already caches whole-climb results, but a node visited as an
 // INTERMEDIATE in one climb is re-read when it becomes a START in another.
 // Caching per-node structural reads eliminates those duplicates.
@@ -283,7 +283,7 @@ export function heldWithin(ctx: MindContext, id: number): boolean {
  *  `memo`, when given, caches whole climbs by start id for the duration of ONE
  *  query (the store is read-only while a query is in flight, so a climb is a
  *  pure function of the id).  The consensus pipeline climbs the SAME anchors
- *  repeatedly — regions sharing a chunk, and canonicalChunkId probing each
+ *  repeatedly — regions sharing a chunk, and every reader of a span probing each
  *  chunk's prefixes — so without the memo every repeat re-pays the full
  *  fan-out reads. */
 export function edgeAncestors(
@@ -582,7 +582,7 @@ export function bearsEdge(ctx: MindContext, id: number): boolean {
  * the response.  Recognition filters sites with it (cover.md): a form that
  * leads nowhere contributes nothing to any derivation. Runs once per candidate
  * span on the recognition hot path — `hasNext` is cached per response (the same
- * flat-branch ids are probed across prefix variants by canonicalChunkId).
+ * flat-branch ids are probed by every reader of a span).
  * `hasHalo` is not cached: it's a single indexed point probe per candidate, and
  * the candidates that reach this check have already been filtered by hasNext
  * above in edgeAncestors. */
@@ -2942,25 +2942,27 @@ function heldPointsOf(
 }
 const same = (b: Uint8Array): Uint8Array => b;
 
-/** The forms the windows of `raw`'s opening and close reach: whatever opens and
- *  closes as it does holds every one of them, so the first window that climbs to
- *  its end reaches them all, and past the hub bound they are a sample.  Neither
+/** The forms the rarest window of `raw`'s opening and close reaches: whatever
+ *  opens and closes as it does holds every one of them, so that one reaches
+ *  them all, and past the hub bound they are its oldest.  Neither
  *  votes nor vectors need propose a form for it to tell a position apart. */
 function framedAlike(
   ctx: MindContext,
   raw: Uint8Array,
   { open, close }: { open: number; close: number },
 ): Iterable<number> {
-  const W = ctx.space.maxGroup;
-  const reached = new Set<number>();
-  for (const [o, id] of windowIds(ctx, raw)) {
-    if (o + W > open && o < raw.length - close) continue;
-    const { roots, saturated } = edgeAncestors(ctx, id, corpusN(ctx));
-    if (!saturated) return roots;
-    for (const r of roots) reached.add(r);
-    if (reached.size > hubBound(ctx)) break;
-  }
-  return reached;
+  const best = rarestWindow(ctx, raw, Infinity, [
+    [0, open],
+    [raw.length - close, raw.length],
+  ]);
+  if (best === null) return [];
+  const { roots, saturated } = edgeAncestors(
+    ctx,
+    best,
+    corpusN(ctx),
+    sharedReachMemo(ctx),
+  );
+  return saturated ? oldestContexts(ctx, best, hubBound(ctx)) : roots;
 }
 
 /** WHERE `q` HOLDS `form` WITH ONE SPAN LEFT OUT: the form's opening and its
@@ -5095,9 +5097,10 @@ export function windowRarity(
 }
 
 /** THE WINDOW OF `bytes` THAT SINGLES THEM OUT: the one fewest experiences
- *  hold, and of those the one in fewest places — or null where each reaches
- *  more than `most`.  Every reader that climbs from one window of a span climbs
- *  from this one.  Read inside `spans`, at the offsets `free` admits. */
+ *  hold, and of those the one in fewest places, the first of equals — or null
+ *  where each reaches more than `most`.  Every reader that climbs from one
+ *  window of a span climbs from this one.  Read inside `spans`, at the offsets
+ *  `free` admits. */
 export function rarestWindow(
   ctx: MindContext,
   bytes: Uint8Array,
@@ -5105,24 +5108,34 @@ export function rarestWindow(
   spans: ReadonlyArray<readonly [number, number]> = [[0, bytes.length]],
   free: (offset: number) => boolean = () => true,
 ): number | null {
+  return rarestWindows(ctx, bytes, most, spans, free)[0] ?? null;
+}
+
+/** The windows of `bytes`, the one that singles them out best first
+ *  ({@link rarestWindow}). */
+export function rarestWindows(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  most: number,
+  spans: ReadonlyArray<readonly [number, number]> = [[0, bytes.length]],
+  free: (offset: number) => boolean = () => true,
+): number[] {
   const W = ctx.space.maxGroup, N = corpusN(ctx);
   const cap = Math.min(most, hubBound(ctx)) + 1;
-  let best: number | null = null, fewest = Infinity, places = Infinity;
+  const out = new Map<number, { held: number; places: number }>();
   for (const [s, e] of spans) {
     for (let o = s; o + W <= Math.min(e, bytes.length); o++) {
       const wid = free(o) ? windowAt(ctx, bytes, o) : null;
-      if (wid === null) continue;
-      const at = windowRarity(ctx, wid, cap);
-      if (at === 0) continue;
+      if (wid === null || out.has(wid)) continue;
+      const places = windowRarity(ctx, wid, cap);
+      if (places === 0) continue;
       const reach = edgeAncestors(ctx, wid, N, sharedReachMemo(ctx));
       const held = reach.saturated ? cap : reach.roots.length;
-      if (held > most) continue;
-      if (held < fewest || held === fewest && at < places) {
-        [best, fewest, places] = [wid, held, at];
-      }
+      if (held <= most) out.set(wid, { held, places });
     }
   }
-  return best;
+  return [...out].sort(([, a], [, b]) => a.held - b.held || a.places - b.places)
+    .map(([wid]) => wid);
 }
 
 /** Further instances of a frame a co-instance has shown: the contexts the
@@ -5150,24 +5163,6 @@ function siblingInstances(
   // The ENUMERATOR's window is a side's narrowest population, hub or not: a
   // hub is a voter's notion, and `orn?` (every `… born?`) names the frame's
   // instances better than the rarest non-hub window (`re w`, every `Where w…`).
-  const narrowestOf = (s: number, e: number): number | null => {
-    let few = Infinity;
-    let narrowest: number | null = null;
-    for (let o = s; o + W <= e && o + W <= question.length; o++) {
-      const wid = windowAt(ctx, question, o);
-      if (wid === null) continue;
-      const r = ctx.store.containersSlice(
-        wid,
-        0,
-        Number.isFinite(few) ? few : allowance * W,
-      ).length;
-      if (r > 0 && r < few) {
-        few = r;
-        narrowest = wid;
-      }
-    }
-    return narrowest;
-  };
   // EVERY SIDE IS SAMPLED, read alternately.  An instance holds the frame's
   // opening and its close, and either may be shared with another frame:
   // `In which town did · pass away?` opens like `… come into the world?`, and
@@ -5177,7 +5172,7 @@ function siblingInstances(
   // own floor — `chainReach(W)`, the size the question's own frame is refuted
   // at below — so the read is constant in the corpus, not √N.
   const samples = frame
-    .map(([s, e]) => narrowestOf(s, e))
+    .map((side) => rarestWindow(ctx, question, Infinity, [side]))
     .filter((x): x is number => x !== null)
     .map((x) => oldestContexts(ctx, x, chainReach(W)));
   if (samples.length === 0) {
@@ -5332,20 +5327,13 @@ export function heldElsewhere(
       : sp;
   });
   for (const spelt of [raws, all, own]) {
-    let seed: number | null = null;
-    let few = budget;
-    for (const bytes of spelt) {
-      for (let o = 0; o + W <= bytes.length; o++) {
-        const wid = windowAt(ctx, bytes, o);
-        if (wid === null) continue;
-        const r = ctx.store.containersSlice(wid, 0, few).length +
-          ctx.store.parentsFirst(wid, budget).length;
-        if (r > 0 && (seed === null || r < few)) {
-          few = r;
-          seed = wid;
-        }
-      }
-    }
+    let end = 0;
+    const seed = rarestWindow(
+      ctx,
+      concatBytes(spelt),
+      Infinity,
+      spelt.map((b): [number, number] => [end, end += b.length]),
+    );
     if (seed === null || seen.has(seed)) continue;
     seen.add(seed);
     for (const p of ctx.store.parentsFirst(seed, budget)) push(p);

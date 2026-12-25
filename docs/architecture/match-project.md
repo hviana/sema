@@ -18,7 +18,8 @@
   contracted to their varying core: what `reference` judges.
 - `orderedRuns` — runs in one order on both sides, each clipped where two meet:
   what `held.ts` and `extraction` place a whole form by.
-- `bestHaloMate` — the best halo match within a list.
+- `bestHaloMate` — who of a list may stand for a form: the corpus's licence
+  first, then the nearest company.
 - `analogyStrength` / `sharedFrameStrength` — distributional and structural
   analogy.
 
