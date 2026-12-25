@@ -72,18 +72,19 @@ two apart as it keeps, or writes as much of its own (`Held.rewrites`,
 (`the population of`) is none. A part only moved is no other thing, and a
 subject the frame itself writes (`opened`) is not named by the frame
 (`test/190.16`). Both count bytes: a name never stored that keeps most of a
-stored one's bytes, in order, is read as that one damaged. A question that names
-it, and that no rival it names explains better, is answered though it holds
-little of the form's wording. Either way it is only a **premise**
-(`mechanism-market.md`) where the question **asks past** it: says something the
-store knows, a window or more, or in place of a piece of the form as long, that
-neither the experience nor the answer writes; or what other forms of its frame
-lead on to past their answers, and it does not (`Held.asksPast`, `test/190.5`).
-A form written in full, whatever stands between its parts, is no premise
-(`Held.writes`, `test/190.14`). What the store never heard tells nothing apart:
-over questions of who governs a town alone, `How many people live in Tokbri?` is
-answered as one of them worded anew, and a chain whose last hop is worded
-nowhere stops at the last fact it reaches.
+stored one's bytes, in order, is read as that one damaged. Two characters wrong
+together are a window in a script of two bytes or more a character, and another
+thing there. A question that names it, and that no rival it names explains
+better, is answered though it holds little of the form's wording. Either way it
+is only a **premise** (`mechanism-market.md`) where the question **asks past**
+it: says something the store knows, a window or more, or in place of a piece of
+the form as long, that neither the experience nor the answer writes; or what
+other forms of its frame lead on to past their answers, and it does not
+(`Held.asksPast`, `test/190.5`). A form written in full, whatever stands between
+its parts, is no premise (`Held.writes`, `test/190.14`). What the store never
+heard tells nothing apart: over questions of who governs a town alone,
+`How many people live in Tokbri?` is answered as one of them worded anew, and a
+chain whose last hop is worded nowhere stops at the last fact it reaches.
 
 **A stretch of a question** (`closure.md`) is a topic of its own when it says
 most of a form or what the form is about: `Thank you very much!` closes many. It
@@ -106,10 +107,14 @@ occupant, or another question's answer, as the asker's:
   (`voicesDisplacedFiller`);
 - a continuation that is a subspan of the question;
 - an anchor that is a co-instance of the question (`evidence.md`);
-- an anchor with something the store knows in place of one of its pieces, or
-  between two of them, unlicensed (`unlicensedSwap`, `exact-vs-approximate.md`):
-  the largest `planet` is no answer about the largest `ocean`, while `sea-level`
-  is `sea level`;
+- an anchor with another thing in place of one of its pieces, unlicensed
+  (`unlicensedSwap`, `exact-vs-approximate.md`): something the store knows, or,
+  where the question is otherwise the form from end to end, more than a window
+  of what it never saw where the form writes as much. The largest `planet` is no
+  answer about the largest `ocean`, nor the capital of `France` about that of
+  `Kenya`, never told of; `sea-level` is `sea level`. Bytes alone cannot tell a
+  new name from noise so long, so a record with a run of more than a window
+  overwritten is silent too (`test/190.22`);
 - an anchor that is the question with one span left out, where another proposed
   form opens and closes alike around something else (`omissionToldApart`,
   `test/188.8`): `Whispering director` names neither `Whispering City director`

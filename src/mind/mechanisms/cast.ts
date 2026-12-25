@@ -890,7 +890,7 @@ export async function counterfactualTransfer(
   if (
     last !== undefined && last.point !== dominant &&
     voiceable(last.point) && !stranger && displaced &&
-    !isCoInstance(last.point.anchor) &&
+    !isOfAnother(last.point.anchor) &&
     !isUnasked(last.point.anchor) &&
     !(whole(dominant) && whole(last.point))
   ) {

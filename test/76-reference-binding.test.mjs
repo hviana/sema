@@ -17,10 +17,9 @@
 // — while the corpus attests, three times over, exactly what to do with a name
 // in that slot.
 //
-// WHY IT IS NOT A SUBSTITUTION.  bridge.ts refuses this shape and is right to:
-// `attestedQ` demands the query-side span be corpus-attested, because a
-// substitution asserts EQUIVALENCE, and nothing can corroborate an equivalence
-// claim about bytes the corpus has never seen.  A reference asserts no
+// WHY IT IS NOT A SUBSTITUTION.  A substitution asserts EQUIVALENCE, and
+// nothing can corroborate an equivalence claim about bytes the corpus has never
+// seen.  A reference asserts no
 // equivalence.  It asserts POSITION, and the bytes come from the asker, so
 // voicing them cannot fabricate corpus knowledge.  The only thing that can be
 // fabricated is the RELATION claimed about them — the licence's whole subject.
@@ -55,8 +54,7 @@
 //   * at corpus scale it does not fire at all — at 325,615 contexts every
 //     window of `Zamunda` and `flurbish` is already attested somewhere.
 // The gap between the query and an instance of its frame IS the varying slot,
-// contracted to its core: the mirror of the bridge, which EXPANDS a gap until
-// the query side attests.
+// contracted to its core.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";

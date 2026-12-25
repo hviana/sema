@@ -7,8 +7,10 @@
 **Why.** Keeping everything means some nodes sit inside everything. A read that
 follows them in full makes a bigger memory a slower thinker. The cap is a trade:
 a better-supported candidate beyond the oldest `√N` is invisible. There is one
-convention for this trade, and no second one. Deciding _when to stop_ inside the
-cap is the walk's own saturation (`saturation.md`).
+convention for this trade, and no second one. The same holds of length: a form
+longer than `W²` questions is not read against one, neither as what it holds nor
+as a rival (`Held`). Deciding _when to stop_ inside the cap is the walk's own
+saturation (`saturation.md`).
 
 ## Scale — defined once (`mind/traverse.ts`)
 

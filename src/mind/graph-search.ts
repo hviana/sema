@@ -298,15 +298,30 @@ function chartKey(it: GItem): string {
 /** The facts a derivation STANDS ON — every node-bearing `out` in its proof
  *  tree, premises before conclusions, each once. */
 function factsOf(root: Derivation<GItem>): OutItem[] {
-  const out: OutItem[] = [];
-  const seen = new Set<Derivation<GItem>>();
-  const walk = (d: Derivation<GItem>): void => {
-    if (seen.has(d)) return;
-    seen.add(d);
-    for (const p of d.premises) walk(p);
-    if (d.item.kind === "out" && d.item.node !== undefined) out.push(d.item);
-  };
-  walk(root);
+  return premisesFirst(root).flatMap(({ item }) =>
+    item.kind === "out" && item.node !== undefined ? [item] : []
+  );
+}
+
+/** Every derivation under `root`, itself last, each once and after its
+ *  premises.  A derivation is as deep as the question is long, so the walk keeps
+ *  its own stack. */
+function premisesFirst(root: Derivation<GItem>): Derivation<GItem>[] {
+  const out: Derivation<GItem>[] = [];
+  const seen = new Set([root]);
+  const open = [{ d: root, next: 0 }];
+  while (open.length > 0) {
+    const top = open[open.length - 1];
+    if (top.next === top.d.premises.length) {
+      out.push(top.d);
+      open.pop();
+      continue;
+    }
+    const p = top.d.premises[top.next++];
+    if (seen.has(p)) continue;
+    seen.add(p);
+    open.push({ d: p, next: 0 });
+  }
   return out;
 }
 
@@ -447,10 +462,8 @@ function readDerivation(
   // contiguous with `steps`, so producers index directly into the emitted list.
   const orderOf = new Map<Derivation<GItem>, number>();
   let order = 0;
-  const walk = (d: Derivation<GItem>): void => {
-    if (orderOf.has(d)) return; // a shared sub-derivation, already emitted
-    for (const p of d.premises) walk(p);
-    if (!d.rule) return; // an axiom: a seed, reported as its consumer's premise
+  for (const d of premisesFirst(root)) {
+    if (!d.rule) continue; // an axiom: a seed, reported as its consumer's premise
     const move = classifyMove(d.rule.premises, d.rule.conclusion, articulating);
     // Refine an edge step to a concept hop by its cost (CONCEPT > STEP).
     const refined: DerivationMove =
@@ -470,8 +483,7 @@ function readDerivation(
       cost: d.rule.cost,
       producers,
     });
-  };
-  walk(root);
+  }
   return steps;
 }
 

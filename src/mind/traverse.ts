@@ -1802,15 +1802,14 @@ export function identicalAt(
     !discriminates(ctx, form, s, e, self, proposals);
 }
 
-/** A form that IS the question with one span swapped — same opening, same
- *  close — answers it only when the swap is an equivalence the corpus
- *  licenses (`substitutes`); otherwise it is another question, whatever
- *  fills the slot (`What is the largest planet in our solar system?` for
- *  `… largest ocean …`).  Identical parts are no swap,
- *  nor parts within one window at a position the corpus never told apart
- *  (`discriminates`), nor parts of unlike size: a description in the slot
- *  asks about the frame's own subject.  Returns the two parted spans when the swap is
- *  unlicensed, else null. */
+/** A form that IS the question with parts of it swapped answers it only when
+ *  each swap is an equivalence the corpus licenses (`licensed`); otherwise it is
+ *  another question, whatever fills the slot (`What is the largest planet in our
+ *  solar system?` for `… largest ocean …`).  A part is swapped where the
+ *  question writes something the store knows, which no noise falls on, or, being
+ *  the form from end to end otherwise ({@link writesThroughout}), something of
+ *  its own as long ({@link isReplaced}) — one part or several, the law is one.  Identical parts are no swap.  Returns the first swap the corpus
+ *  does not license, else null. */
 export function unlicensedSwap(
   ctx: MindContext,
   raw: Uint8Array,
@@ -1825,28 +1824,55 @@ function swapOf(
   raw: Uint8Array,
 ): { stored: [number, number]; asked: [number, number] } | null {
   const part = partedFrom(ctx, raw);
-  if (part === null) return knownElsewhere(ctx, raw);
-  if (part.identical) return null;
-  const { a, fe, qe, storedPart, askedPart } = part;
-  const W = ctx.space.maxGroup;
-  // …and parts that share a window are several gaps around common content, each
-  // read on its own.
-  const parts = windowIndex(offsetCanon(ctx, storedPart), W);
-  const askedCanon = offsetCanon(ctx, askedPart);
-  for (let o = 0; o + W <= askedCanon.length; o++) {
-    if (parts.has(latin1(askedCanon.subarray(o, o + W)))) {
-      return knownElsewhere(ctx, raw);
-    }
+  if (part?.identical) return null;
+  const q = ctx._edgeAsked;
+  if (q === null) return null;
+  const gaps = [...gapsBetween(ctx, raw)];
+  // One part apart whose neighbours are no runs of their own.
+  if (part !== null && gaps.length === 0) {
+    gaps.push({ stored: [part.a, part.fe], asked: [part.a, part.qe] });
   }
-  // …and one it still writes most of, byte for byte, is that part damaged.
-  const own = offsetCanon(ctx, storedPart);
-  if (
-    own.length === askedCanon.length &&
-    2 * own.filter((v, i) => v === askedCanon[i]).length > own.length
-  ) return knownElsewhere(ctx, raw);
-  return licensed(ctx, raw, [a, fe], [a, qe])
-    ? null
-    : { stored: [a, fe], asked: [a, qe] };
+  const whole = writesThroughout(ctx, raw);
+  for (const { stored, asked } of gaps) {
+    if (
+      (isKnown(ctx, q.raw, asked) ||
+        (whole && isReplaced(ctx, raw, stored, asked))) &&
+      !licensed(ctx, raw, stored, asked)
+    ) return { stored, asked };
+  }
+  return null;
+}
+
+/** Whether the question is the form from end to end but for parts of like size:
+ *  what it opens or closes with is no other sentence around a piece of it. */
+function writesThroughout(ctx: MindContext, raw: Uint8Array): boolean {
+  const asked = ctx._edgeAsked!.bytes, W = ctx.space.maxGroup;
+  const runs = orderedRuns(ctx, asked, offsetCanon(ctx, raw));
+  if (runs.length === 0) return false;
+  const [first, last] = [runs[0], runs[runs.length - 1]];
+  const ends: Array<[number, number]> = [
+    [first.cs, first.qs],
+    [raw.length - last.cs - (last.qe - last.qs), asked.length - last.qe],
+  ];
+  return ends.every(([a, b]) =>
+    Math.max(a, b) <= W || balanced([0, a], [0, b])
+  );
+}
+
+/** Whether the question writes something of its own where the form writes a part
+ *  of like size: past identity's tolerance ({@link withinTolerance}), and not
+ *  that part with some of its bytes damaged. */
+function isReplaced(
+  ctx: MindContext,
+  raw: Uint8Array,
+  stored: [number, number],
+  asked: [number, number],
+): boolean {
+  if (!balanced(stored, asked)) return false;
+  const own = offsetCanon(ctx, raw.subarray(...stored));
+  const put = offsetCanon(ctx, ctx._edgeAsked!.raw.subarray(...asked));
+  return !withinTolerance(ctx, own, put) && !(own.length === put.length &&
+    2 * own.filter((v, i) => v === put[i]).length > own.length);
 }
 
 /** Whether the corpus SHOWS the question's part and the form's to stand for one
@@ -1871,26 +1897,9 @@ function licensed(
       ) === 2;
 }
 
-/** WHAT THE FORM DOES NOT EXPLAIN IS DAMAGE ONLY WHERE MEMORY DOES NOT KNOW IT.
- *  Between two runs the question and `raw` share in order, the question holds
- *  something of its own.  Geometry cannot say whether that is noise; memory can:
- *  noise falls on no form, while bytes that stand in windows the store holds are
- *  something it was told elsewhere, and the question says it here.  Returns the
- *  first such part, or null. */
-function knownElsewhere(
-  ctx: MindContext,
-  raw: Uint8Array,
-): { stored: [number, number]; asked: [number, number] } | null {
-  for (const { stored, asked } of partsBetween(ctx, raw)) {
-    if (!licensed(ctx, raw, stored, asked)) return { stored, asked };
-  }
-  return null;
-}
-
-/** The parts, between two runs the question and `raw` share in order, where the
- *  question says something the store knows, in place of what the form says or
- *  added to it. */
-function* partsBetween(
+/** What the question and `raw` write otherwise between two runs they share in
+ *  order. */
+function* gapsBetween(
   ctx: MindContext,
   raw: Uint8Array,
 ): Generator<{ stored: [number, number]; asked: [number, number] }> {
@@ -1899,9 +1908,7 @@ function* partsBetween(
   const runs = orderedRuns(ctx, q.bytes, offsetCanon(ctx, raw));
   for (let i = 1; i < runs.length; i++) {
     const [l, r] = [runs[i - 1], runs[i]];
-    const stored: [number, number] = [l.cs + (l.qe - l.qs), r.cs];
-    const asked: [number, number] = [l.qe, r.qs];
-    if (isKnown(ctx, q.raw, asked)) yield { stored, asked };
+    yield { stored: [l.cs + (l.qe - l.qs), r.cs], asked: [l.qe, r.qs] };
   }
 }
 
@@ -1915,8 +1922,9 @@ export function licensedReading(ctx: MindContext, raw: Uint8Array): {
 } | null {
   const q = ctx._edgeAsked;
   if (q === null) return null;
-  const parts = [...partsBetween(ctx, raw)]
-    .filter(({ stored, asked }) => licensed(ctx, raw, stored, asked));
+  const parts = [...gapsBetween(ctx, raw)].filter(({ stored, asked }) =>
+    isKnown(ctx, q.raw, asked) && licensed(ctx, raw, stored, asked)
+  );
   if (parts.length === 0) return null;
   const pieces: Uint8Array[] = [];
   /** Where each part starts in the reading, and how much longer it is there. */
@@ -5836,11 +5844,10 @@ export function scaffoldExtents(
  *  leaf-id window index — the supply of last resort for prefix completion.
  *
  *  WHY A SECOND SUPPLY EXISTS.  The ranked list prefix completion normally reads
- *  is a resonance list, and resonance cannot rank a proper prefix: measured on
- *  the trained store, cos(prefix, form) falls from 0.9629 at a one-byte
- *  truncation to 0.6206 at three bytes, against a reachThreshold of 0.8750.
- *  Three bytes of truncation put the answer out of reach on GEOMETRY, not on a
- *  bug, so no k and no re-ranking recovers it.
+ *  is a resonance list, and resonance cannot rank a proper prefix: a form is as
+ *  near as the share of it the question writes, so the longer what it goes on
+ *  to say, the further it stands, behind every short form that shares a piece
+ *  of the opening — on GEOMETRY, so no k and no re-ranking recovers it.
  *
  *  WHY THIS ROUTE WORKS WHERE THE FOLD DOES NOT.  A query's own fold is
  *  useless here: content addressing is not phrase-position-invariant, so a

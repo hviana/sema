@@ -7,14 +7,7 @@
 
 import { bytesEqual, concat2, indexOf, sharedEnds } from "../bytes.js";
 import { dominates, phraseCap, reachByScale, twoQuanta } from "../geometry.js";
-import {
-  type Content,
-  contentOf,
-  holding,
-  magnitude,
-  placed,
-  total,
-} from "../kernel.js";
+import { type Content, contentOf, holding, placed, total } from "../kernel.js";
 import {
   clipped,
   type Span,
@@ -137,7 +130,7 @@ export class Held {
     const stretch = said.subarray(from, to);
     const z = contentOf(stretch);
     const all = stretch.length >= x.form.length;
-    const own = magnitude(z), mass = total(own);
+    const own = z.own, mass = total(own);
     if (mass <= 0 || (!all && framing(ctx, x.raw.subarray(from, to)))) {
       return null;
     }
@@ -444,18 +437,6 @@ export class Held {
       return gone > 0 &&
         Math.max(gone, put) >= spanBytes(told) - spanBytes(clipped(told, lost));
     });
-  }
-
-  /** Whether the question writes something the store knows in place of any
-   *  piece of the form that says something: one byte short of a window, as
-   *  {@link asksPast} reads it. */
-  swaps(id: number): boolean {
-    const x = this.at(id);
-    const least = this.ctx.space.maxGroup - 1;
-    return x !== null && this.instead(x, [0, x.form.length])
-      .some(([[a, b], [s, e]]) =>
-        e - s >= least && isKnown(this.ctx, this.question, [a, b])
-      );
   }
 
   /** Where the form says what it is about; null when it does not.  A form that

@@ -127,7 +127,7 @@ function refused(
   }
   // A stretch cut from a question answers for all of it: `What is the currency
   // of`, whose question goes on to France, is not Japan's.
-  if (pre.within?.names(id, proposed) === false || pre.within?.swaps(id)) {
+  if (pre.within?.names(id, proposed) === false) {
     return refuse(
       "anchorNotHeld",
       "the question this stretch is part of writes something else in place of " +

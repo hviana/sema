@@ -65,11 +65,15 @@ g = Σᵢ R(i) · Σₘ Pₘ · Cₘ(the m−1 bytes before i) · v(bᵢ) / Nₘ
 - **Composed, never read again.** A node keeps its core, its length and a border
   of about 190 bytes; a parent turns its children to their places and touches
   only the units near a joint. Any tree over the same bytes gives the same
-  vector (`test/189`).
+  vector (`test/191`).
 - `src/kernel.ts` is the same inner product computed on the bytes.
 
 What it cannot do: tell a swapped word from damage (only the store's evidence
-can), or beat `1/√D` of noise. The derivation and its measurements are in
+can), or beat `1/√D` of noise. Streams that share their grams stand close
+whatever they say: smooth numeric runs (`ramp`, `test/63`) read up to 0.51
+unrelated against 0.78 and more for kin, and a corpus of alike texts packs its
+gists so that a raw index keeps 74% of the true ten nearest (`test/65`). The
+bytes order what the index returns. The derivation and its measurements are in
 `research/fold-factorization/SCALE.md`.
 
 ## One shape, two algebras

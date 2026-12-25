@@ -249,6 +249,8 @@ export interface Folded {
    *  boundary scan never re-walks subtrees (the old per-level walk was
    *  O(n log n) over the whole input). */
   len: number;
+  /** Its key in a row that must be split ({@link FoldAlgebra}), once read. */
+  key?: number;
 }
 
 export interface Grid {
@@ -890,7 +892,10 @@ const vectorFolds = new LifeMemo<FoldAlgebra<Folded>>();
 function vectorFold(space: Space): FoldAlgebra<Folded> {
   return vectorFolds.of(space, () => ({
     join: (items) => joinFlat(items),
-    key: (item) => itemKey(shapeCoords((p) => shapeCoord(space, item.tree, p))),
+    key: (item) =>
+      item.key ??= itemKey(
+        shapeCoords((p) => shapeCoord(space, item.tree, p)),
+      ),
   }));
 }
 

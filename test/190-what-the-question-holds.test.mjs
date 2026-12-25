@@ -37,7 +37,9 @@
 //   190.19 several damaged places are still one name, text or not;
 //   190.20 a name known elsewhere is not a damaged one here, and a part
 //         written of one form is no answer to a question of two;
-//   190.21 the index proposes and the bytes order what it proposes.
+//   190.21 the index proposes and the bytes order what it proposes;
+//   190.22 one part swapped or several, known or never seen, is one law;
+//   190.23 a known question keeps its answer whatever is asked beside it.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -665,4 +667,85 @@ test("190.21 the index proposes and the bytes order what it proposes", async () 
     if (i > 0) assert.ok(exact[i - 1] >= exact[i]);
   });
   await m.store.close();
+});
+
+test("190.22 one part swapped or several is another question alike", async () => {
+  await asks(
+    await mindOf([
+      ["What is the capital city of France today?", "Paris"],
+      ["Who painted the ceiling of the old chapel?", "Bartolo"],
+    ]),
+    [
+      ["What is the capital city of Kenya today?", ""],
+      ["Which is the capital city of Kenya today?", ""],
+      ["Which is the capital city of France today?", "Paris"],
+    ],
+  );
+  // A question that opens as another sentence asks past what it names: the
+  // piece it words its own way is no swap.
+  const born = (n, c) => `${n} nasceu em ${c}.`;
+  await asks(
+    await mindOf([
+      ["Quem escreveu O Vale Azul?", "Ilse Brandtner"],
+      ["Ilse Brandtner", born("Ilse Brandtner", "Graz")],
+      ["Quem escreveu Noite de Sal?", "Pavel Dorosh"],
+      ["Pavel Dorosh", born("Pavel Dorosh", "Lviv")],
+    ]),
+    [
+      [
+        "Onde nasceu o escritor de O Vale Azul?",
+        born("Ilse Brandtner", "Graz"),
+      ],
+      ["Onde nasceu o escritor de Noite de Sal?", born("Pavel Dorosh", "Lviv")],
+    ],
+  );
+  // Raw records: runs overwritten by what no record holds, and slips.
+  let x = 61;
+  const seq = (n) =>
+    Uint8Array.from(
+      { length: n },
+      () => (x = (x * 48271) % 0x7fffffff) >> 8 & 255,
+    );
+  const facts = Array.from({ length: 8 }, () => [seq(60), seq(12)]);
+  const m = await mindOf(facts);
+  for (const [q, a] of facts) {
+    for (
+      const [places, long, want] of [
+        [[27], 6, []],
+        [[10, 27, 44], 6, []],
+        [[27], 3, a],
+        [[10, 27, 44], 3, a],
+      ]
+    ) {
+      const hurt = q.slice();
+      for (const at of places) hurt.set(seq(long), at);
+      const got = [...(await m.respond(hurt)).bytes ?? []];
+      assert.deepEqual(got, [...want], `${places} by ${long}`);
+    }
+  }
+  await m.store.close();
+});
+
+test("190.23 a known question keeps its answer beside one of a stranger", async () => {
+  const towns = ["Coventry", "Lancaster", "Manchester", "Edinburgh"];
+  const runs = ["Ada", "Bruno", "Celia", "Dov"];
+  const market = (t) => `Who runs the market in ${t}?`;
+  const bridge = (t) => `When was the bridge of ${t} rebuilt?`;
+  await asks(
+    await mindOf(towns.flatMap((t, i) => [
+      [bridge(t), `The bridge of ${t} was rebuilt in ${1927 + i * 7}.`],
+      [market(t), `The market in ${t} is run by ${runs[i]}.`],
+    ])),
+    [
+      [bridge("Derby"), ""],
+      ...towns.map((t, i) => [
+        `${market(t)} ${bridge("Derby")}`,
+        `The market in ${t} is run by ${runs[i]}.`,
+      ]),
+      ...towns.map((t, i) => [
+        `${bridge(t)} ${market("Derby")}`,
+        `The bridge of ${t} was rebuilt in ${1927 + i * 7}.`,
+      ]),
+    ],
+  );
 });

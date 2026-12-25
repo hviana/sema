@@ -447,6 +447,41 @@ test("inference: input is processed at a roughly constant KB/s (linear, not quad
   );
 });
 
+test("inference: a repetitive input costs its length, and none is too deep", async () => {
+  // A gram repeated meets every copy of itself, and a cover is as deep as the
+  // question is long.
+  const mind = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:" }),
+  });
+  const known = ["Who guards the gate of Tolmere?", "Old Bram does."];
+  await mind.ingest([known, ...corpus(50, "rep")]);
+  const spans = [2000, 4000, 8000];
+  for (const unit of ["-", "abcdefg"]) {
+    const asked = (n) => `${known[0]} ${unit.repeat(n / unit.length)}`;
+    await mind.respondText(asked(spans[0])); // warm up
+    const times = [];
+    for (const n of spans) {
+      const samples = [];
+      for (let r = 0; r < 3; r++) {
+        const t0 = performance.now();
+        assert.equal(await mind.respondText(asked(n)), known[1]);
+        samples.push(performance.now() - t0);
+      }
+      times.push(fastest(samples));
+    }
+    const k = logLogSlope(spans, times);
+    console.log(
+      `    repeated ${JSON.stringify(unit)}: ${
+        times.map((t) => t.toFixed(0)).join(" / ")
+      } ms · k ≈ ${k.toFixed(2)}`,
+    );
+    assert.ok(k < 1.6, `length exponent ${k.toFixed(2)}`);
+    assert.ok(times.at(-1) < 15_000, `${times.at(-1)} ms for 8 KB`);
+  }
+  await mind.store.close();
+});
+
 // A further topic is the market's answer to what an answer leaves unexplained,
 // and so on inside it.  Every stretch is part of what the one before left, so no
 // byte is asked twice: the markets number at most what the topics leave between

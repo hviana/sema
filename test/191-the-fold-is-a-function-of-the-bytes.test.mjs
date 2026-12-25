@@ -1,14 +1,14 @@
-// 189 — the content fold (src/position.ts) and its exact kernel (src/kernel.ts).
+// 191 — the content fold (src/position.ts) and its exact kernel (src/kernel.ts).
 //
-//   189.1 any grouping of the same bytes gives the same vector: a node is
+//   191.1 any grouping of the same bytes gives the same vector: a node is
 //         composed from its children's cores and borders, never read again;
-//   189.2 the vector's cosine estimates the kernel's, within two noise units (1/√D: numerator and norm);
-//   189.3 a repeat counts for what it adds: ‖g‖² is the content that is new;
-//   189.4 a question damaged in several places is its form, however few symbols
+//   191.2 the vector's cosine estimates the kernel's, within two noise units (1/√D: numerator and norm);
+//   191.3 a repeat counts for what it adds: ‖g‖² is the content that is new;
+//   191.4 a question damaged in several places is its form, however few symbols
 //         the forms are written in;
-//   189.5 a vector no byte is known of is refused, never bound another way;
-//   189.6 what a span weighs is what it says that is new, never its length;
-//   189.7 a stretch holds and is held by the direction it is read in.
+//   191.5 a vector no byte is known of is refused, never bound another way;
+//   191.6 what a span weighs is what it says that is new, never its length;
+//   191.7 a stretch holds and is held by the direction it is read in.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -43,7 +43,7 @@ function grouped(b, ri) {
   );
 }
 
-test("189.1 any grouping of the same bytes gives the same vector", () => {
+test("191.1 any grouping of the same bytes gives the same vector", () => {
   const r = rng(5), ri = (k) => Math.floor(r() * k);
   for (const n of [2, 7, 9, 150, 191, 192, 383, 384, 900]) {
     for (const symbols of [2, 26, 200]) {
@@ -55,7 +55,7 @@ test("189.1 any grouping of the same bytes gives the same vector", () => {
   }
 });
 
-test("189.2 the cosine estimates the exact kernel within two noise units", () => {
+test("191.2 the cosine estimates the exact kernel within two noise units", () => {
   const r = rng(9), ri = (k) => Math.floor(r() * k);
   const text = enc(
     "the quick brown fox jumps over the lazy dog while it rains in the park " +
@@ -73,7 +73,7 @@ test("189.2 the cosine estimates the exact kernel within two noise units", () =>
   assert.ok(rms < 2 / Math.sqrt(D), `rms ${rms}`);
 });
 
-test("189.3 the magnitude is the content that is new", () => {
+test("191.3 the magnitude is the content that is new", () => {
   const r = rng(3);
   const fresh = Uint8Array.from({ length: 600 }, () => Math.floor(r() * 256));
   const same = new Uint8Array(600).fill(65);
@@ -81,7 +81,7 @@ test("189.3 the magnitude is the content that is new", () => {
   assert.ok(norm(flat(same)) ** 2 / 600 < 0.1);
 });
 
-test("189.4 a question damaged in several places is its form, however few symbols it is written in", async () => {
+test("191.4 a question damaged in several places is its form, however few symbols it is written in", async () => {
   const r = rng(21), ab = () => "AB"[Math.floor(r() * 2)];
   const forms = Array.from(
     { length: 20 },
@@ -95,7 +95,7 @@ test("189.4 a question damaged in several places is its form, however few symbol
   await m.store.close();
 });
 
-test("189.5 composition is of content: a vector no byte is known of is refused", () => {
+test("191.5 composition is of content: a vector no byte is known of is refused", () => {
   const parts = [enc("melting "), enc("point")].map(flat);
   const whole = flat(enc("melting point"));
   const near = (v) => cosine(v, whole);
@@ -109,7 +109,7 @@ test("189.5 composition is of content: a vector no byte is known of is refused",
   assert.throws(() => bindRow([parts[0], randomUnit(D, rng(4))]));
 });
 
-test("189.6 same length, other recurrence: a span weighs what it says that is new", () => {
+test("191.6 same length, other recurrence: a span weighs what it says that is new", () => {
   const text = "a quick brown fox jumps over it.", run = "=".repeat(32);
   const both = contentOf(enc(text + run));
   const half = shareOf(both, [[0, 32]]), rest = shareOf(both, [[32, 64]]);
@@ -123,7 +123,7 @@ test("189.6 same length, other recurrence: a span weighs what it says that is ne
   assert.ok(long.mass < 2 * short.mass, `${long.mass} against ${short.mass}`);
 });
 
-test("189.7 a stretch is held whole by what contains it, which it holds in part", () => {
+test("191.7 a stretch is held whole by what contains it, which it holds in part", () => {
   const part = contentOf(enc("largest ocean"));
   const whole = contentOf(enc("What is the largest ocean on this planet?"));
   const [ofPart, ofWhole] = shares(part, whole);

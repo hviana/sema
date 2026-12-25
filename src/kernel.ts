@@ -7,6 +7,7 @@
 // copies stand.
 import { FAR, REACH, SCALES } from "./position.js";
 import { DEFAULT_CONFIG } from "./config.js";
+import { LifeMemo } from "./memo.js";
 
 const W = DEFAULT_CONFIG.geometry.maxGroup;
 /** What two copies of a unit `d` positions apart keep of one another: the mean
@@ -35,6 +36,8 @@ export interface Content {
   n: number;
   grams: Array<Map<Gram, number[]>>;
   mass: number;
+  /** Its own magnitude over its whole grams, per scale. */
+  own: readonly number[];
 }
 
 /** What a content holds in memory, in bytes: per scale, at most one gram a byte
@@ -64,22 +67,102 @@ export function contentOf(bytes: Uint8Array): Content {
     }
     return at;
   });
-  const c: Content = { n, grams, mass: 0 };
-  c.mass = inner(c, c);
+  const c: Content = { n, grams, mass: 0, own: [] };
+  c.own = innerAt(c, c, 0);
+  // Each gram the start cuts short is new, and meets itself alone.
+  const cut = total(SCALES.map((m) => Math.min(m - 1, n)));
+  c.mass = (total(c.own) + cut) / SCALES.length;
   return c;
+}
+
+/** Places one step apart that weigh the same. */
+interface Run {
+  from: number;
+  step: number;
+  count: number;
+  weight: number;
+  /** What a copy of them keeps, summed over every distance of the step up to
+   *  each: `sums[d] = KEPT[d] + KEPT[d − step] + …`. */
+  sums: Float64Array;
+}
+const SUMS: Float64Array[] = [];
+function sumsOf(step: number): Float64Array {
+  if (SUMS[step] === undefined) {
+    const sums = SUMS[step] = KEPT.slice();
+    for (let d = step; d < FAR; d++) sums[d] += sums[d - step];
+  }
+  return SUMS[step];
+}
+
+/** The runs of a list long enough to be a repetition's, or null.  Past REACH a
+ *  periodic gram weighs the same at every place, so they are few however long
+ *  the span is; steps go up to REACH, past which nothing is a repeat. */
+const RUNS = new LifeMemo<Run[]>();
+const runsOf = (places: number[]): Run[] | null =>
+  places.length < 2 * RATES.length
+    ? null
+    : RUNS.of(places, () => split(places));
+function split(places: number[]): Run[] {
+  const runs: Run[] = [];
+  for (let i = 0; i < places.length;) {
+    const from = places[i], weight = places[i + 1];
+    const step = i + 2 < places.length ? places[i + 2] - from : 1;
+    let j = i + 2;
+    while (
+      step < REACH && j < places.length && places[j + 1] === weight &&
+      places[j] - places[j - 2] === step
+    ) j += 2;
+    const count = (j - i) / 2, by = count > 1 ? step : 1;
+    runs.push({ from, step: by, count, weight, sums: sumsOf(by) });
+    i = j;
+  }
+  return runs;
+}
+
+const lastOf = (r: Run): number => r.from + (r.count - 1) * r.step;
+
+/** What a run says at `at`: its weight, by what is kept of each of its places
+ *  from there. */
+function keptOf(run: Run, at: number): number {
+  const { from, step, count, weight, sums } = run;
+  if (count === 1) {
+    const d = Math.abs(at - from);
+    return d < FAR ? weight * KEPT[d] : 0;
+  }
+  /** Over the distances `near`, `near + step` … up to `far`. */
+  const over = (near: number, far: number): number => {
+    if (near >= FAR) return 0;
+    if (far >= FAR) far -= Math.ceil((far - FAR + 1) / step) * step;
+    return sums[far] - (near >= step ? sums[near - step] : 0);
+  };
+  const last = lastOf(run);
+  if (at >= last) return weight * over(at - last, at - from);
+  if (at < from) return weight * over(from - at, last - at);
+  const before = (at - from) % step;
+  return weight * (over(before, at - from) + over(step - before, last - at));
 }
 
 /** Σ of the weights two lists of places share, the second moved by `shift`.
  *  Past the longest wavelength nothing is kept, so a place meets a window of
- *  the other list and a long repetitive span costs its length. */
+ *  the other list — and of a repetition, its few runs. */
 function pairs(l: number[], r: number[], shift: number): number {
+  const runs = runsOf(r);
   let sum = 0, from = 0;
   for (let i = 0; i < l.length; i += 2) {
     const at = l[i] - shift;
-    while (from < r.length && r[from] <= at - FAR) from += 2;
-    for (let j = from; j < r.length && r[j] < at + FAR; j += 2) {
-      sum += l[i + 1] * r[j + 1] * KEPT[Math.abs(at - r[j])];
+    let said = 0;
+    if (runs !== null) {
+      while (from < runs.length && lastOf(runs[from]) <= at - FAR) from++;
+      for (let j = from; j < runs.length && runs[j].from < at + FAR; j++) {
+        said += keptOf(runs[j], at);
+      }
+    } else {
+      while (from < r.length && r[from] <= at - FAR) from += 2;
+      for (let j = from; j < r.length && r[j] < at + FAR; j += 2) {
+        said += r[j + 1] * KEPT[Math.abs(at - r[j])];
+      }
     }
+    sum += l[i + 1] * said;
   }
   return sum;
 }
@@ -120,9 +203,6 @@ function innerAt(x: Content, y: Content, shift: number): number[] {
 export const total = (byScale: readonly number[]): number =>
   byScale.reduce((a, b) => a + b, 0);
 
-/** A span's own magnitude over its whole grams, per scale. */
-export const magnitude = (x: Content): number[] => innerAt(x, x, 0);
-
 /** WHAT TWO SPANS SAY TOGETHER, when either may stand anywhere in the other: max
  *  over shifts of the transported product, per scale.  The shifts tried are the
  *  ones most new grams agree on: a repeat proposes no place of its own, so a
@@ -159,7 +239,7 @@ export function placed(x: Content, y: Content): number[] {
  *  other, and more where the longer one repeats it; spans that share pieces but
  *  not their order hold little of one another. */
 export function holding(x: Content, y: Content): number[] {
-  const least = Math.min(total(magnitude(x)), total(magnitude(y)));
+  const least = Math.min(total(x.own), total(y.own));
   return placed(x, y).map((v) => least > 0 ? v / least : 0);
 }
 
@@ -168,7 +248,7 @@ export function holding(x: Content, y: Content): number[] {
 export function shares(x: Content, y: Content): [number, number] {
   const said = total(placed(x, y));
   return [x, y].map((c) => {
-    const own = total(magnitude(c));
+    const own = total(c.own);
     return own > 0 ? Math.min(1, said / own) : 0;
   }) as [number, number];
 }
