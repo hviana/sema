@@ -60,12 +60,13 @@ import {
   walkCache,
 } from "./junction.js";
 import type { Vec } from "../vec.js";
-import { contentOf, shareOf, shares } from "../kernel.js";
+import { contentOf, gramShare, shareOf, shares } from "../kernel.js";
 import { concatBytes, indexOf, latin1, sharedEnds } from "../bytes.js";
 import {
   clipped,
   restates,
   type Span,
+  spanBytes,
   spansWithin,
   unionSpans,
   windowSpans,
@@ -1200,10 +1201,9 @@ export async function voteRegions(
     // evidence of none: the frame, not the span's own content, is what they
     // share, and each holds the same share of it.  So the region votes only when
     // what its top proposal concludes holds more of it than any other
-    // conclusion does ({@link electByMargin}), by more than
-    // 1/√D ({@link estimatorNoise}): the rivals weighed are those the index
-    // proposed, and one within its resolution may have gone unproposed.  A KNOWN region
-    // (content-addressed) IS learnt content and skips the contrast.
+    // conclusion does ({@link electByMargin}), by more
+    // than one gram of what the store does not hold of it, which is chance.  A
+    // KNOWN region (content-addressed) IS learnt content and skips the contrast.
     //
     // The margin GATES; it does NOT scale the weight.  A surviving region votes
     // at its own strength, the scale {@link consensusFloor} is derived for:
@@ -1213,13 +1213,13 @@ export async function voteRegions(
     let contrastiveRival: ConsensusContrastiveRivalTrace | undefined;
     if (!known) {
       // The one contrastive election (`electByMargin`), the region's own top
-      // proposal as the candidate; the bar is the estimator's noise scaled by
-      // what the region does NOT address (`cov`).
+      // proposal as the candidate; the bar is one gram, scaled by what
+      // the region does NOT address (`cov`).
       const props = [
         voter,
         ...(await ensureHits()).filter((h) => h.id !== voter.id),
       ];
-      const appliedFloor = estimatorNoise(ctx.store.D) * (1 - cov);
+      const appliedFloor = gramShare(end - start) * (1 - cov);
       const el = electByMargin(ctx, N, reachMemo, props, appliedFloor, {
         firstOnly: true,
         examined: (i) => {
@@ -1272,7 +1272,7 @@ export async function voteRegions(
         ? {
           contrastiveMargin,
           // The bar the gate applied, as the rejection path's `appliedFloor`.
-          contrastiveNoiseFloor: estimatorNoise(ctx.store.D) * (1 - cov),
+          contrastiveNoiseFloor: gramShare(end - start) * (1 - cov),
           ...(contrastiveRival ? { contrastiveRival } : {}),
         }
         : {}),
@@ -1287,12 +1287,35 @@ export async function voteRegions(
   };
 }
 
+/** WHAT THE VOTES FOR AN ANCHOR ADD UP TO, AND THE HEAVIEST OF THEM.  A byte of
+ *  the question is evidence once: the heaviest vote is counted whole, and each
+ *  after it by the part of its bytes that none before it read. */
+function marginal(
+  pooled: PooledConclusion<AItem>,
+  regionVotes: readonly RegionVote[],
+): { counted: number; best: RegionVote | undefined } {
+  const byWeight = pooled.contributions.flatMap((c) => {
+    const { item } = c.premises[0];
+    return item.kind !== "region"
+      ? []
+      : [{ rv: regionVotes[item.ri], cost: c.rule.cost }];
+  }).sort((a, b) => b.rv.wFocus - a.rv.wFocus || b.cost - a.cost);
+  let counted = 0, read: Span[] = [];
+  for (const { rv, cost } of byWeight) {
+    const parts = unionSpans(rv.parts ?? [[rv.start, rv.end]]);
+    const all = spanBytes(parts);
+    if (all > 0) counted += cost * (1 - spanBytes(clipped(parts, read)) / all);
+    read = unionSpans([...read, ...parts]);
+  }
+  return { counted, best: byWeight[0]?.rv };
+}
+
 /** The consensus vote as EVIDENCE POOLING, not shortest path: each surviving
  *  region is an axiom; it contributes to every root it climbed to (or, for a
  *  terminal answer node, to the contexts that lead to it) by a `combine:
- *  "sum"` rule, so independent regions corroborating the same anchor ADD
- *  rather than compete to be the cheapest route (see {@link Rule.combine} in
- *  derive/src/deduction.ts).  Run through the very engine {@link
+ *  "sum"` rule, so regions corroborating the same anchor ADD, each by the bytes
+ *  no other read ({@link marginal}), rather than compete to be the cheapest
+ *  route (see {@link Rule.combine} in derive/src/deduction.ts).  Run through the very engine {@link
  *  GraphSearch} covers with — `lightestDerivation` — so a pooled-evidence
  *  decision is, like a followed edge or a spliced connector, one weighted
  *  rule of the SAME deduction system, not a separate hand-rolled tally that
@@ -1317,9 +1340,6 @@ export function poolVotes(
   regionAxioms: Map<number, number>;
   /** Per-anchor LARGEST single-region contribution — see Attention.peak. */
   regionPeak: Map<number, number>;
-  /** Per-anchor INDEPENDENT evidence: what its heaviest votes that share no byte
-   *  add up to.  What two votes read off the same bytes is one evidence. */
-  independent: Map<number, number>;
   /** Anchors with support from at least one NON-corroborating region. */
   anchored: Set<number>;
   steps: DerivationStep[];
@@ -1450,12 +1470,12 @@ export function poolVotes(
   // the absence of any gate
   // inversion across the three modes.
   const regionPeak = new Map<number, number>();
-  const independent = new Map<number, number>();
   const steps: DerivationStep[] = [];
   let order = 0;
   for (const pc of pool.values()) {
+    const { counted, best } = marginal(pc, regionVotes);
     if (pc.item.kind === "anchor") {
-      votes.set(pc.item.id, pc.cost);
+      votes.set(pc.item.id, counted);
       const premises: DerivationItem[] = [];
       const seenRi = new Set<number>();
       let breadthSum = 0;
@@ -1514,32 +1534,16 @@ export function poolVotes(
         move: "pool-vote",
         premises,
         conclusion: { kind: "form", span: [-1, -1], node: pc.item.id },
-        cost: pc.cost,
+        cost: counted,
         producers: [],
       });
     } else if (pc.item.kind === "anchorFocus") {
-      votesIdf.set(pc.item.id, pc.cost);
-      const byWeight = pc.contributions.flatMap((c) => {
-        const p0 = c.premises[0].item;
-        return p0.kind !== "region"
-          ? []
-          : [{ rv: regionVotes[p0.ri], cost: c.rule.cost }];
-      }).sort((a, b) => b.rv.wFocus - a.rv.wFocus || b.cost - a.cost);
-      const bestRv = byWeight[0]?.rv;
-      let alone = 0;
-      const read: Span[] = [];
-      for (const { rv, cost } of byWeight) {
-        const parts = rv.parts ?? [[rv.start, rv.end] as const];
-        if (clipped(parts, read).length > 0) continue;
-        read.push(...parts);
-        alone += cost;
-      }
-      independent.set(pc.item.id, alone);
-      if (bestRv) {
+      votesIdf.set(pc.item.id, counted);
+      if (best) {
         support.set(pc.item.id, {
-          start: bestRv.start,
-          end: bestRv.end,
-          w: bestRv.wFocus,
+          start: best.start,
+          end: best.end,
+          w: best.wFocus,
         });
       }
     }
@@ -1552,7 +1556,6 @@ export function poolVotes(
     regionSpans,
     regionAxioms,
     regionPeak,
-    independent,
     anchored,
     steps,
   };
@@ -1576,7 +1579,6 @@ export function commitVotes(
     regionSpans,
     regionAxioms,
     regionPeak,
-    independent,
     anchored,
     steps,
   } = pooled;
@@ -1730,8 +1732,7 @@ export function commitVotes(
         // makes the verdict mode-independent, and changes nothing in the
         // engine's own mode, where the two readings coincide.
         passesNaturalBreak = point.idfVote >= rootCut;
-        // The floor prices INDEPENDENT regions.
-        passesConsensusFloor = (independent.get(point.anchor) ?? 0) >= floor;
+        passesConsensusFloor = point.idfVote >= floor;
         // CO-DOMINANT — an anchor of the dominant's own vote inherits its
         // exemption: which of the two is top says nothing of the question.
         // Votes are sums of exact shares, equal up to the rounding of a sum of
@@ -2288,6 +2289,7 @@ export async function structuralResonance(
   }
   | null
 > {
+  const floor = gramShare(ra.end - ra.start + rb.end - rb.start);
   const variants = buildStructuralVariants(ctx, ra, rb, sides, query);
   if (trace) trace.variantBudget = ctx.cfg.haloQueryK;
 
@@ -2328,7 +2330,7 @@ export async function structuralResonance(
   }
   if (proposals.length === 0) {
     if (trace) {
-      trace.noiseFloor = estimatorNoise(ctx.store.D);
+      trace.noiseFloor = floor;
       trace.outcome = "empty";
     }
     return null;
@@ -2370,7 +2372,7 @@ export async function structuralResonance(
     N,
     reachMemo,
     proposals.map((p) => ({ id: p.id, held: p.effectiveScore })),
-    estimatorNoise(ctx.store.D),
+    floor,
     {
       excluded: (roots) =>
         (ownRootsA !== undefined && within(roots, ownRootsA)) ||
@@ -2381,7 +2383,7 @@ export async function structuralResonance(
     },
   );
   if (trace) {
-    trace.noiseFloor = estimatorNoise(ctx.store.D);
+    trace.noiseFloor = floor;
     if (won.reach !== null) trace.contrastiveMargin = won.margin;
     seenReach.forEach((r, i) =>
       recordExamined(
@@ -2749,7 +2751,7 @@ async function crossRegionVotes(
               variants: [],
               mergedProposals: 0,
               examined: [],
-              noiseFloor: estimatorNoise(ctx.store.D),
+              noiseFloor: gramShare(ra.end - ra.start + rb.end - rb.start),
               outcome: "ineligible",
               ineligibleReasons: reasons,
             };

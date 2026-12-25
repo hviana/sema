@@ -301,6 +301,12 @@ export function standing(
   return { held, owed };
 }
 
+/** What one gram is of a span of `length` bytes: two contents that hold it alike
+ *  to within that are told apart by a coincidence. */
+export function gramShare(length: number): number {
+  return 1 / (SCALES.length * Math.max(1, length));
+}
+
 /** WHAT `said` HOLDS OF A SPAN, AND WHAT THE REST ADDS TO IT: the novelty of the
  *  grams whole in one of its runs, and that of those whole in one run of the
  *  rest, where a repeat of what is said counts for as little as any repeat.

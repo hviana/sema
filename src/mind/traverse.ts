@@ -272,14 +272,13 @@ export function heldWithin(ctx: MindContext, id: number): boolean {
 // ── Graph climbing ───────────────────────────────────────────────────────
 
 /** Climb the structural DAG from a node to its edge-bearing ancestor contexts.
- *  Ascent stops at hub nodes (parents > √N) — their reach is non-discriminative.
- *  When the start node has no structural parents, climbs from the chunks it
- *  overlaps (its containment rows), so a window's reach is its NEIGHBOURHOOD's:
+ *  Ascent stops at hub nodes ({@link readAllowance}) — their reach is
+ *  non-discriminative.  It climbs from the start node's structural parents and
+ *  from the chunks it overlaps (its containment rows): how many places hold a
+ *  window says nothing of how many experiences do, so only these are counted,
+ *  and a window's reach is its NEIGHBOURHOOD's:
  *  a window beside a common chunk inherits that commonness, and the climb relies
  *  on it (saturation.md).
- *
- *  `both`: the seed climbs its parents AND the chunks it overlaps — for an
- *  enumerator, whose candidates are checked exactly afterwards (below).
  *
  *  `memo`, when given, caches whole climbs by start id for the duration of ONE
  *  query (the store is read-only while a query is in flight, so a climb is a
@@ -336,6 +335,8 @@ export function edgeAncestors(
   }
 
   const bound = boundFor(contextCount);
+  // Structure is counted past what one deposit's own fold gives a node.
+  const places = readAllowance(ctx);
   const roots: number[] = [];
   const seen = new Set<number>([id]);
   const ctxSeen = new Set<number>();
@@ -354,12 +355,13 @@ export function edgeAncestors(
   //     predecessors are √N+ distinct contexts) — no read needed, prevCount
   //     is an indexed O(1);
   //   • distinct contexts crossing √N decides it;
-  //   • a node with more than √N parents decides its own expansion (the
-  //     classic hub guard; the walk aborts rather than continue, which no
+  //   • a node with more parents than one deposit's fold and √N allow
+  //     (`readAllowance`) decides its own expansion (the classic hub guard;
+  //     the walk aborts rather than continue, which no
   //     consumer can distinguish — saturated reaches are never voted).
   // Below every decision threshold the walk is EXACT — identical roots and
   // contexts to the unbounded climb — because prevFirst(√N) IS the full prev
-  // list and parentsFirst(√N+1) IS the full parent list whenever they do not
+  // list and the capped parent read IS the full parent list whenever they do not
   // decide.  Work is bounded by √N contexts × the climb's local structure,
   // never by the corpus.
 
@@ -370,8 +372,8 @@ export function edgeAncestors(
   // every parent BEYOND a node's first is an entry into another containing
   // structure (hash-consing: a shared subtree's extra parents are other
   // deposits' chunks).  The per-node guard already declares a node with more
-  // than √N parents non-discriminative; a climb whose ACCUMULATED lateral
-  // entries exceed √N has spread across just as many distinct containing
+  // parents than that non-discriminative; a climb whose ACCUMULATED lateral
+  // entries exceed as many has spread across just as many distinct containing
   // structures — the same commonness, distributed along the cone instead of
   // concentrated at one node — and is decided: saturated.  A deep chain in
   // ONE structure accrues no laterals, so legitimate deep scaffolding (a
@@ -428,15 +430,15 @@ export function edgeAncestors(
         return false;
       }
     }
-    const parents = ctx.store.parentsFirst(x, bound + 1);
-    if (parents.length > bound) {
+    const parents = ctx.store.parentsFirst(x, places + 1);
+    if (parents.length > places) {
       // decided: hub
       if (ctx.trace) {
         satStop = {
           reason: "parent-fan-out",
           node: x,
           observed: parents.length,
-          limit: bound,
+          limit: places,
         };
       }
       return false;
@@ -452,14 +454,14 @@ export function edgeAncestors(
     }
     if (fresh > 1) {
       lateral += fresh - 1;
-      if (lateral > bound) {
+      if (lateral > places) {
         // decided: cone-wide hub
         if (ctx.trace) {
           satStop = {
             reason: "lateral-cone-limit",
             node: x,
             observed: lateral,
-            limit: bound,
+            limit: places,
           };
         }
         return false;
@@ -483,16 +485,6 @@ export function edgeAncestors(
   // add contexts; √N distinct contexts decide).
   let containerOff = 0;
   let containersExhausted = false;
-  const places = readAllowance(ctx);
-  if (structural && windowRarity(ctx, id, places + 1) > places) {
-    saturated = true;
-    satStop = {
-      reason: "place-fan-out",
-      node: id,
-      observed: places + 1,
-      limit: places,
-    };
-  }
   climb:
   while (!saturated) {
     if (stack.length === 0) {
@@ -986,83 +978,14 @@ export function answersOtherQuestions(
   if (asked === null || queryLen - siteLen < ctx.space.maxGroup) return false;
   const nx = ctx.store.nextFirst(id, 2);
   if (nx.length === 0) return false;
-  const absent = asksAbsentRelation(ctx, id);
-  if (!heldWithin(ctx, id) && !subjectOfSeveral(ctx, id) && !absent) {
-    return false;
-  }
+  if (!heldWithin(ctx, id) && !subjectOfSeveral(ctx, id)) return false;
   if (
-    nx.length < 2 && ctx.store.learntWhole(id) && !absent &&
+    nx.length < 2 && ctx.store.learntWhole(id) &&
     !scaffoldingForm(ctx, id, siteLen)
   ) {
     return false;
   }
   return namedContinuations(ctx, id, asked) === null;
-}
-
-/** THE QUESTION ASKS A RELATION THE FORM DOES NOT HOLD.  A relation is a form
- *  the corpus writes at the end of other subjects' questions: ` director`
- *  ends `The Paw director`, and leads to that film's director.  When the
- *  question spells one beside the form, and no context establishing a fact
- *  of the form writes it, every fact the form holds answers another question:
- *  `Who is the director of Burt Reynolds?` voiced his citizenship.  A form
- *  learnt whole keeps its one continuation only for a question that asks no
- *  relation it lacks.  Read only where the form ends the question, from the
- *  question's recognised sites; at most `chainReach(W)` predecessors per fact
- *  and per relation. */
-export function asksAbsentRelation(ctx: MindContext, id: number): boolean {
-  const sites = ctx._edgeAsked?.sites;
-  if (sites === undefined) return false;
-  const W = ctx.space.maxGroup;
-  const allowance = chainReach(W);
-  const form = read(ctx, id);
-  const raw = ctx._edgeAsked!.raw;
-  const at = indexOf(raw, form, 0);
-  if (at < 0) return false;
-  // The form must END the question, up to sub-window glue (`?`, `'s`): a
-  // question that goes on past it asks of what the form leads to — `the place
-  // of death of Juan Carlos Gumucio's wife` — a chain the walk names hop by
-  // hop, its relation held by the hop that ends it.
-  if (raw.length - (at + form.length) >= W) return false;
-  const cap = phraseCap(raw.length, W);
-  const establishing = (fact: number): Uint8Array[] =>
-    ctx.store.prevFirst(fact, allowance)
-      .filter((p) => p !== id)
-      .map((p) => read(ctx, p, cap));
-  // The form's own facts, by the contexts that establish them.
-  const own = ctx.store.nextFirst(id, allowance).flatMap(establishing);
-  return sites.some((s) => {
-    if (s.payload < 0 || s.end - s.start < W) return false;
-    if (s.start < at + form.length && at < s.end) return false; // the form
-    // Some other SUBJECT's question is that subject, learnt whole, and then
-    // the relation: `The Paw` + ` director`.  The relation is read as the
-    // question writes it: the stored question's tail that the question
-    // spells up to the site's end (a site may be a piece of it, `ctor`).  The
-    // glue between subject and relation — up to W − 1 bytes, below the fold's
-    // identity scale — belongs to neither.  A form that only ends other
-    // questions (` from?`, a dialogue's `… are you from?`) is no relation.
-    const asked = raw.subarray(0, s.end);
-    const fact = ctx.store.nextFirst(s.payload, 1)[0];
-    if (fact === undefined) return false;
-    for (const p of establishing(fact)) {
-      let k = 0;
-      while (
-        k < p.length && k < asked.length &&
-        p[p.length - 1 - k] === asked[asked.length - 1 - k]
-      ) k++;
-      if (k < s.end - s.start || k >= p.length) continue;
-      const head = p.length - k;
-      let subject = false;
-      for (let glue = 0; glue < W && glue < head && !subject; glue++) {
-        const id = resolve(ctx, p.subarray(0, head - glue));
-        subject = id !== null && ctx.store.learntWhole(id);
-      }
-      if (!subject) continue;
-      // …and none of the form's own facts is established writing it.
-      const relation = p.subarray(head);
-      return !own.some((q) => indexOf(q, relation, 0) >= 0);
-    }
-    return false;
-  });
 }
 
 /** AN ANSWER TO ANOTHER QUESTION, VOICED BY ANOTHER ROAD: `answer` is a
@@ -5354,6 +5277,9 @@ function oldestContextsOf(
  *  `max(√N, W²)·W` nodes: a frontier left unread past them is commonness past
  *  the hub, which singles nothing out (saturation.md).
  *
+ *  `told` asks who SAYS it instead: a holder is what somebody else led to, for
+ *  what is told is told of something.
+ *
  *  THREE ANSWERS, NOT TWO: `held` (a holder was found), `apart` (the net was
  *  read to its end and none was), `saturated` (the budget ran out first).
  *  Exhaustion is not a found competitor, and a caller decides what it does
@@ -5365,6 +5291,7 @@ export function heldElsewhere(
   point: number,
   voiced: number,
   beside: ReadonlyArray<readonly [number, number]> = [],
+  told = false,
 ): "held" | "apart" | "saturated" {
   const W = ctx.space.maxGroup;
   const budget = readAllowance(ctx) * W;
@@ -5432,7 +5359,8 @@ export function heldElsewhere(
     frontier,
     (bytes, y) => {
       const next = ctx.store.nextFirst(y, hubBound(ctx));
-      if (next.length === 0 || next.includes(point) || next.includes(voiced)) {
+      const bears = told ? ctx.store.prevFirst(y, 1).length : next.length;
+      if (bears === 0 || next.includes(point) || next.includes(voiced)) {
         return null;
       }
       const t = offsetCanon(ctx, bytes().subarray(0, cap));

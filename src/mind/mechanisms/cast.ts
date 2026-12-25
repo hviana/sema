@@ -1393,13 +1393,7 @@ export async function counterfactualTransfer(
       // continuation edge reached it (that alignment IS the query evidence
       // the hop rests on).
       cmpAccounted,
-      // It answers for each that leads to what it does not say itself: a form
-      // that holds what it leads to is a fact, and cited (`Ice is cold`).
-      [dominant.anchor, bestAnalog.anchor].filter((id) => {
-        const next = guidedFirst(ctx, id);
-        return next !== undefined &&
-          indexOf(read(ctx, id), read(ctx, next), 0) < 0;
-      }),
+      [dominant.anchor, bestAnalog.anchor],
     );
   } else if (bestAnalog !== null) {
     ctx.trace?.step(

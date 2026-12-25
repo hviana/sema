@@ -164,7 +164,6 @@ export async function think(
   const rec = meter
     ? meter.timeSync("recognise", () => recognise(ctx, query))
     : recognise(ctx, query);
-  ctx._edgeAsked.sites = rec.sites;
 
   // The shared pre-computation container. Eager fields only
   // (recognition, guide) — every expensive analysis (consensus

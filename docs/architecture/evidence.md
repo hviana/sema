@@ -387,13 +387,11 @@ fragments with several.
 - `answersOtherQuestions` (`traverse.ts`): a fragment (inside others; several
   continuations or one only inherited), a subject of several questions (each
   continuation also established by a context holding more,
-  `Ronald Neame date of birth`), or a form ending the question and asked a
-  relation it holds no fact of (`asksAbsentRelation`: `director` ends
-  `The Paw director`, no context establishing the form's facts writing it),
-  leaving out a question window, leads somewhere only if the question names a
-  continuation. Its pieces go with it; no anchor or precedent sharing no window
-  past it voices them (`answersUnasked`; `test/154.21`, `154.22`, `76`). Read by
-  the licence, for every candidate, the cover's sites and CAST's roles.
+  `Ronald Neame date of birth`), leaving out a question window, leads somewhere
+  only if the question names a continuation. Its pieces go with it; no anchor or
+  precedent sharing no window past it voices them (`answersUnasked`;
+  `test/154.21`, `154.22`, `76`). Read by the licence, for every candidate, the
+  cover's sites and CAST's roles.
 - `bindPrecedent`: with no form near the question, the tops it mostly witnesses
   are precedents.
 - recall's anchor, CAST schemas: a co-instance is never voiced; a comparison

@@ -62,17 +62,15 @@ Further competence checks:
   from the other's (its runs, its form, the fact it voices), not scaffolding,
   held by no other context (`heldElsewhere`), nor one window alone inside the
   form, which is chance (`test/190.27`), or a stranger's fact is glued to the
-  answer. A stored question is cited only where the asker's names its subject or
-  holds it from end to end: halves of two ask neither (`test/57`). A form the
-  question writes something else in is cited only where it writes what followed
-  that form (`cold`, of `Ice is cold`; `test/190.15`). A frame-tier analog
-  leaves no stored window of the question unexplained, the largest gap is
-  smaller than the dominant's context, and the climb committed one root: several
-  roots are several things asked (`test/32` C1). Past the similarity gates, the
-  analog is the candidate holding the most question bytes (`namedBytes`), none
-  on a tie (`test/29` C5). A seat, the dominant's or the analog's, that says the
-  question back gives way to its continuation: one it writes, or a stored form
-  it holds from end to end, elided or damaged (`test/47`, `test/57`).
+  answer. Which of the two may be voiced is the market's to judge
+  (`licence.md`). A frame-tier analog leaves no stored window of the question
+  unexplained, the largest gap is smaller than the dominant's context, and the
+  climb committed one root: several roots are several things asked (`test/32`
+  C1). Past the similarity gates, the analog is the candidate holding the most
+  question bytes (`namedBytes`), none on a tie (`test/29` C5). A seat, the
+  dominant's or the analog's, that says the question back gives way to its
+  continuation: one it writes, or a stored form it holds from end to end, elided
+  or damaged (`test/47`, `test/57`).
 
 ## Cost
 

@@ -15,6 +15,7 @@ import {
   unexplainedSpans,
 } from "./derivation.js";
 import { CONCEPT, STEP } from "./graph-search.js";
+import { contentOf, shareOf } from "../kernel.js";
 import { Held } from "./held.js";
 import type { MechanismResult, Precomputed } from "./pipeline-mechanism.js";
 import { read, resolve } from "./primitives.js";
@@ -27,6 +28,8 @@ import {
   guidedFirst,
   hubBound,
   licensedReading,
+  offsetCanon,
+  scaffoldSpans,
 } from "./traverse.js";
 import type { MindContext } from "./types.js";
 
@@ -165,6 +168,18 @@ export function licence(
   };
 }
 
+/** Whether the `fact` a licensed form leads to is what the question asks of it:
+ *  the form is all of what is asked, or the question asks nothing else of what
+ *  the fact is told of ({@link Held.asksOther}). */
+export function answersAs(
+  l: Licence,
+  fact: number | undefined,
+  proposed: readonly number[],
+): boolean {
+  return l.whole === true || fact === undefined ||
+    !l.held.asksOther(l.id, fact, proposed);
+}
+
 /** The licence of form `id` on what the other forms a candidate used leave of
  *  the question: what it explained by one is no evidence against another. */
 async function licenceOfRest(
@@ -223,13 +238,42 @@ function formsRead(
     : ctx.store.prevFirst(fact, hubBound(ctx));
 }
 
+/** Whether a form is read for what it says itself: it leads to nothing, or to
+ *  what it states (`Ice is cold`).  It is a fact, and nothing says what it
+ *  answers. */
+function isCited(ctx: MindContext, id: number, most: number): boolean {
+  const next = guidedFirst(ctx, id);
+  return next === undefined ||
+    indexOf(read(ctx, id, most), read(ctx, next, most), 0) >= 0;
+}
+
+/** WHETHER THESE SPANS EXPLAIN MOST OF THE QUESTION, by what each byte of it adds
+ *  (`shareOf`): silence explains nothing, and what explains less than it leaves
+ *  is no better.  What is nothing but frame neither explains nor is owed. */
+function explainsMost(
+  ctx: MindContext,
+  query: Uint8Array,
+  accounted: ReadonlyArray<readonly [number, number]>,
+): boolean {
+  const content = contentOf(offsetCanon(ctx, query));
+  const frame = scaffoldSpans(ctx, query);
+  const all = shareOf(content, [...accounted, ...frame]);
+  return all - shareOf(content, frame) >= 1 - all;
+}
+
 /** THE ONE JUDGEMENT OF A CANDIDATE, whoever proposed it: null when what it read
  *  answers another question, else the candidate, and whether it is where the
  *  question starts from rather than what it asks.  What it read off no stored
  *  form — computed, constructed, cut from the question — stands on its own
- *  accounting.  An answer several forms lead to alike, whatever each writes
- *  where the question writes otherwise ({@link Held.vary}), is the corpus's for
- *  any filler, and none of them has to be the question's. */
+ *  accounting.
+ *
+ *  Each thing voiced is owed to a form the question asks.  Forms that lead to
+ *  the whole answer are other ways to it, and one asked is enough; of forms that
+ *  each voice a part, every one is asked, or cited for what it says itself
+ *  ({@link isCited}) beside another, where the question names what one is about.
+ *  An answer several forms lead to alike, whatever each writes where the question
+ *  writes otherwise ({@link Held.vary}), is the corpus's for any filler, and none
+ *  of them has to be the question's. */
 export async function judge(
   ctx: MindContext,
   query: Uint8Array,
@@ -239,10 +283,25 @@ export async function judge(
   const forms = formsRead(ctx, query, r);
   if (forms.length === 0) {
     if (
-      r.used === undefined ||
+      r.piece === true ||
       unexplainedSpans(query.length, r.accounted).length === 0
     ) return r;
-    const used = [...r.used], proposed = await pre.proposed();
+    const used = [...r.used ?? []], proposed = await pre.proposed();
+    // What stands on no form the question asks is evidence as a whole, or none.
+    if (
+      (used.length === 0 ||
+        !used.every((id) => pre.held.asks(id, proposed))) &&
+      !explainsMost(ctx, query, r.accounted)
+    ) {
+      ctx.trace?.step(
+        "unexplained",
+        [rItem(query, "query"), rItem(r.bytes, "answer")],
+        [],
+        "refused — read off no form the question asks, and most of the " +
+          "question is left unexplained",
+      );
+      return null;
+    }
     // Where one form tells what another is asked of, they are a chain, and what
     // they share, voiced for nothing they lead to, is its middle: what the
     // other says is owed.  Two asked of it alike meet there.
@@ -266,27 +325,31 @@ export async function judge(
       : r;
   }
   const fact = resolve(ctx, r.bytes);
+  const leads = (id: number): boolean =>
+    fact !== null && ctx.store.nextFirst(id, hubBound(ctx)).includes(fact);
   if (
-    forms.length >= AGREEMENT && fact !== null &&
-    forms.every((id) =>
-      ctx.store.nextFirst(id, hubBound(ctx)).includes(fact)
-    ) &&
+    forms.length >= AGREEMENT && forms.every(leads) &&
     pre.held.vary(forms, await pre.proposed())
   ) return isUnasked(ctx, query, pre, r.bytes, forms) ? null : r;
-  const told: Licence[] = [];
+  const most = phraseCap(query.length, ctx.space.maxGroup) + r.bytes.length;
+  const proposed = await pre.proposed();
+  const told: Licence[] = [], cited: number[] = [];
   for (const id of forms) {
     const l = await pre.licence(id) ??
       await licenceOfRest(ctx, query, pre, id, r.used);
-    if (l !== null) told.push(l);
-    else if (r.reads !== undefined) return null;
+    const next = leads(id) ? fact! : guidedFirst(ctx, id);
+    if (l !== null && answersAs(l, next, proposed)) told.push(l);
+    else if (leads(id)) continue;
+    else if (forms.length >= AGREEMENT && isCited(ctx, id, most)) {
+      cited.push(id);
+    } else return null;
   }
-  if (told.length === 0) return null;
+  if (told.length === 0 && !cited.some((id) => pre.held.names(id))) return null;
   // The question itself is asked, and nothing past it.
-  if (told.every((l) => l.whole)) {
+  if (cited.length === 0 && told.every((l) => l.whole)) {
     return { ...r, premise: false, replaced: false };
   }
   if (isUnasked(ctx, query, pre, r.bytes, forms)) return null;
-  const proposed = await pre.proposed();
   const held = told.length === 1 ? told[0].held : pre.held;
   // What names the step from a form to what it leads to is explained with it,
   // and a form whose step is named is what the question is asked of.  Less than
@@ -298,7 +361,7 @@ export async function judge(
     return next === undefined ? [] : askedEvidence(ctx, id, next);
   });
   const accounted = [...r.accounted, ...evidence];
-  const ids = told.map((l) => l.id);
+  const ids = [...told.map((l) => l.id), ...cited];
   const premise = held.owes(ids, r.bytes, accounted, proposed);
   return {
     ...r,

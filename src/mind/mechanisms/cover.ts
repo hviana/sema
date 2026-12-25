@@ -6,11 +6,7 @@
 // produced.
 
 import { twoQuanta } from "../../geometry.js";
-import {
-  asksAbsentRelation,
-  heldPoints,
-  subjectOfSeveral,
-} from "../traverse.js";
+import { heldPoints, subjectOfSeveral } from "../traverse.js";
 import { compose, coverSites, heldSites } from "../composition.js";
 import type { PipelineMechanism } from "../pipeline-mechanism.js";
 
@@ -24,14 +20,9 @@ export const coverMechanism: PipelineMechanism = {
   // instances' relations every pick reads: a site the question holds under
   // its equivalence (`heldSites`), on the sites the run itself stands on.
   readsPoints(ctx, query, pre) {
-    // A site refused before the points — a subject of several questions, or
-    // one asked a relation it lacks — may be named by its use once they are
-    // shown (traverse.ts, `subjectOfSeveral`, `asksAbsentRelation`).
-    if (
-      pre.rec.sites.some((s) =>
-        subjectOfSeveral(ctx, s.payload) || asksAbsentRelation(ctx, s.payload)
-      )
-    ) {
+    // A subject of several questions, refused before the points, may be named
+    // by its use once they are shown (traverse.ts, `subjectOfSeveral`).
+    if (pre.rec.sites.some((s) => subjectOfSeveral(ctx, s.payload))) {
       return true;
     }
     if (heldPoints(ctx, twoQuanta(ctx.space.maxGroup)).length === 0) {

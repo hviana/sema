@@ -288,8 +288,7 @@ export type SaturationReason =
   | "predecessor-fan-in"
   | "distinct-context-limit"
   | "parent-fan-out"
-  | "lateral-cone-limit"
-  | "place-fan-out";
+  | "lateral-cone-limit";
 
 /** One saturation stop's provenance: which reason fired, at which node, the
  *  observed count against the bound that decided it. */
@@ -418,9 +417,6 @@ export interface MindContext extends GraphSearchHost {
       index: WindowIndex;
       points?: readonly number[];
       forms?: readonly number[];
-      /** What recognition read in the question: its stored forms that lead
-       *  somewhere, with their spans (`asksAbsentRelation`). */
-      sites?: readonly Site[];
     }
     | null;
   _edgeChoice: Map<number, number>;

@@ -6,9 +6,15 @@
 A candidate declares the forms it was read off (`MechanismResult.reads`); where
 it names none and voices a stored fact, they are the forms the store itself says
 lead to it. The market judges it by them before weighing it (`judge`,
-`src/mind/licence.ts`): refused, an answer, or a **premise**. Computed,
-constructed or cut from the question, it reads none and stands on its own
-accounting, and is a premise where the forms it speaks for (`used`) leave
+`src/mind/licence.ts`): refused, an answer, or a **premise**. Each thing it
+voices is owed to a form the question asks: of forms that lead to the whole
+answer one asked is enough, and of forms that each voice a part (a comparison, a
+composition) every one is asked, or is a fact **cited** for what it says itself
+(`Ice is cold`) beside another, where the question names one of them. What reads
+none, constructed or cut from the question, stands on its own accounting: where
+the question asks no form it speaks for, it explains most of the question, by
+what each byte adds (`shareOf`), frame aside, or it is refused. A computed piece
+owes none of it. It is a premise where the forms it speaks for (`used`) leave
 something owed (`Where was Mira Osk born?`, of a `Mira Osk` two facts meet at;
 `test/160.7`). The composition stands only on licensed sites (`compose`), so one
 refused topic does not take the others with it. What named the step from a form
@@ -29,21 +35,36 @@ that are no chance, in order and elsewhere, and what stands between them. The
 question asks an experience (`Held.asks`) when
 
 - it **says** it: what it is **about**, the longest run the form and what
-  followed it share that is no frame, or all of a form where they share none;
+  followed it share that is no frame, or the whole form, but for damage; where
+  they share none, what it is about is somewhere in the form, and the question
+  writes as much of that as it leaves out;
 - it says it **and no other**: beside each rival, a proposed form that leads
-  elsewhere or that others lead to, it writes what is the experience's own; or
-  what it holds of the one's own passes what it holds of the other's by what a
-  window adds (`WINDOW_MASS`); or, where a rival is about the same, it leaves
-  out less of what the experience is about, or, but for damage, of what is its
-  own (`test/190.32`);
+  elsewhere or that others lead to, only what each says and the other does not
+  counts, what it is about first. What the question holds of the one's own
+  passes what it holds of the other's by what a window adds (`WINDOW_MASS`), or
+  it writes the one's but for damage, and the other's with more or not at all
+  (`test/190.32`);
 - what it writes of it is **its own in the store** (`Held.isIts`): of a form it
   leaves a window or more out of, no other experience holds all it writes
   (`heldElsewhere`), proposed or not. The larger the corpus, the more of a form
   that takes: `Habsburg` names the one Habsburg a small store knows, and none of
   several;
-- it puts **no other thing** in the place of a part: a window or more, of a size
-  with it, where the place is known by what stands at both sides, or what a
-  rival says there (`test/190.36`).
+- it puts **no other thing** in the place of what the experience is about: where
+  the place is known by what stands at both sides, and one of the two is a
+  window and neither less than half of one, for less is damage; nor, in any
+  place, what a rival says there (`test/190.36`). Other words elsewhere are
+  another way of asking.
+
+**What the fact tells** is read beside its subject too (`Held.asksOther`): where
+the question ends on that subject and writes, in the place of what the fact says
+of it, what the store tells of others, it asks another thing; and so it does,
+wherever it writes it, in two windows that are no frame, where it writes nothing
+of what the experience tells (`director` beside `Burt Reynolds`, of whom only a
+citizenship is known). What it writes of another form it asks is of that one.
+`The
+father of Mary is Louis` is no answer to
+`What is the cause of death of Mary?` once the store tells anyone's cause of
+death.
 
 **Written** is a quantity of the kernel, not a count of bytes: of a part, the
 novelty of the grams standing on it, 1/N each (`standing`, `kernel.ts`). The
@@ -77,12 +98,14 @@ question that is nothing else asks only who speaks of it (`Held.isPieceOf`,
 
 **Owed.** A form that is asked is only a **premise** (`mechanism-market.md`)
 where the question writes, past the forms read and what they answer, a window or
-more that another experience tells (`Held.owes`): what lies a step past what
-followed it, wherever it is written, or what followed it, around the forms. What
-the store never heard asks nothing that could be told: over questions of who
-governs a town alone, `How many people live in Tokbri?` is answered as one of
-them worded anew, and a chain whose last hop is worded nowhere stops at the last
-fact it reaches. A form with another thing in the place of a piece of it is
+more that asks on (`Held.owes`): what another experience tells a step past what
+followed it, wherever it is written, what the store tells next of the answer
+itself, in two windows that are no frame, or what stands around the forms and
+the store holds; on one side alone it may be an address (`Please tell me: …`).
+What the store never heard asks nothing that could be told: over questions of
+who governs a town alone, `How many people live in Tokbri?` is answered as one
+of them worded anew, and a chain whose last hop is worded nowhere stops at the
+last fact it reaches. A form with another thing in the place of a piece of it is
 `replaced` (`Held.replaces`): what stands there stays owed, however common, so
 the walk takes the step it asks.
 

@@ -16,7 +16,9 @@ With nothing fitted, a wrong answer indicts a law, never a parameter.
 **`D`: chance.** Random unit vectors have cosine about `N(0, 1/D)`, so one noise
 unit is `1/√D`.
 
-- `estimatorNoise = 1/√D`
+- `estimatorNoise = 1/√D` It bars what vectors estimate; quantities the kernel
+  reads off the bytes carry no such noise, and two contents of `n` bytes are
+  told apart by more than one gram, `gramShare = 1/(|SCALES|·n)` (`kernel.ts`).
 - `significanceBar = 3/√D`, three noise units above chance: the null of
   independent vectors. Halos share the corpus's common company, so on them it
   only ranks and company as evidence is held to `conceptThreshold`; a role

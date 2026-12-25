@@ -117,6 +117,14 @@ export class Alu {
   >;
   private _grammar?: ExprGrammar;
   private _anchors?: ReadonlyArray<ConceptAnchor>;
+  /** How many {@link apply} calls ended in a caught throw this session, and
+   *  the most recent caught error.  A caught throw is USUALLY a routine
+   *  decline (a symbol fed to arithmetic — the "rule does not fire"
+   *  contract), but the same catch would also swallow a genuine kernel bug;
+   *  these two fields make that observable instead of silent.  Zero cost when
+   *  nothing throws. */
+  applyCaught = 0;
+  lastApplyError: unknown = null;
   private readonly decoder = new TextDecoder();
   /** The query parser, wired to the host port — internal; hosts reach it only
    *  through {@link parse} and {@link compute}. */
@@ -497,7 +505,12 @@ export class Alu {
       );
       const out = this.budgeted(() => ctx.apply(name, operands));
       return isFiniteValue(out) ? out : null;
-    } catch {
+    } catch (err) {
+      // The "rule does not fire" contract — but never invisibly: the counter
+      // and lastApplyError let a debugger distinguish a routine decline from
+      // a kernel bug that would otherwise read as "computation unknown".
+      this.applyCaught++;
+      this.lastApplyError = err;
       return null;
     }
   }

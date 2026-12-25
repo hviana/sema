@@ -17,16 +17,17 @@ The trace records the first stop that decides as
 ## `edgeAncestors` — expand until decided (`mind/traverse.ts`)
 
 The model walk climbs parents, and the chunks a window overlaps (its
-neighbourhood), to the contexts it reaches, and stops at the first of six
-saturations, each exact below its threshold (`bound = √N`):
+neighbourhood), to the contexts it reaches, and stops at the first of five
+saturations, each exact below its threshold (`bound = √N` for contexts; for
+structure `readAllowance = max(√N, W²)`, since one deposit's own fold gives a
+node up to `W²` parents):
 
 1. **Predecessor fan-in.** `prevCount(node, bound + 1) > bound`: one LIMITed
    count proves more than `bound` contexts.
 2. **Distinct contexts.** `ctxSeen.size > bound` after `prevFirst(node, bound)`.
-3. **Parent fan-out.** `parentsFirst(node, bound + 1)` returns more than
-   `bound`, and the node is not expanded.
+3. **Parent fan-out.** The node has more parents than that, and is not expanded.
 4. **Lateral cone.** The extra parents summed over every expanded node exceed
-   `bound`. Commonness spread across the cone is caught as surely as commonness
+   it. Commonness spread across the cone is caught as surely as commonness
    concentrated at one node, while a deep chain inside one structure accrues no
    laterals and reaches its root at any depth.
 5. **Byte atoms.** Atoms carry no parent or containment rows, so their reach is
@@ -35,9 +36,9 @@ saturations, each exact below its threshold (`bound = √N`):
    A query whose only regions are single bytes commits no point of attention
    through them (`test/35-attention-confidence`).
 
-6. **Place fan-out.** A node with parents that stands in more than
-   `readAllowance` places (`windowRarity`) is common however few of them are
-   parents (`place-fan-out`); below that, both surfaces are climbed.
+Parents and containers are both climbed, and only contexts are counted on the
+containers' side: a window one experience repeats stands in many places and is
+common to nobody.
 
 Below every stop, the walk equals the unbounded climb, and its work is
 `O(bound)` contexts, seeds streamed in `bound`-sized pages. A stop ends a VOTE;
@@ -92,6 +93,13 @@ ranked anchor begins with distinguish none. A further point focused there is no
 root (`leading-scaffolding`; the dominant is exempt, `test/17`), the votes of
 regions inside it are dropped. The join refuses a meet no window of which
 reaches less than every form.
+
+## A byte of the question is evidence once
+
+The votes for an anchor add up, the heaviest whole and each after it by the part
+of its bytes none before it read (`marginal`). The order, the cut and the floor
+read that one sum, so overlapping regions, or a region and the joint binding it
+is part of, are not several confirmations.
 
 ## The ranking is an estimate
 
