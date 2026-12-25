@@ -277,8 +277,11 @@ export async function judge(
   const proposed = await pre.proposed();
   const held = told.length === 1 ? told[0].held : pre.held;
   // What names the step from a form to what it leads to is explained with it,
-  // and a form whose step is named is what the question is asked of.
-  const evidence = told.flatMap(({ id }) => {
+  // and a form whose step is named is what the question is asked of.  Less than
+  // a window names none.
+  const left = unexplainedSpans(query.length, r.accounted)
+    .some(([s, e]) => e - s >= ctx.space.maxGroup);
+  const evidence = !left ? [] : told.flatMap(({ id }) => {
     const next = guidedFirst(ctx, id);
     return next === undefined ? [] : askedEvidence(ctx, id, next);
   });

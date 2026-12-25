@@ -24,7 +24,13 @@ import {
 } from "../geometry.js";
 import type { AncestorReach, MindContext, SaturationStop } from "./types.js";
 import { canonResolve, read, resolve } from "./primitives.js";
-import { flatId, keyEnds, windowAt, windowIds } from "./canonical.js";
+import {
+  flatId,
+  keyEnds,
+  sweepReach,
+  windowAt,
+  windowIds,
+} from "./canonical.js";
 // Imported at the TOP, where every other import is.  They used to sit 800 lines
 // down under a note claiming the position mattered ("before trace module is
 // loaded") — it does not: an ES module's static imports are HOISTED, so the
@@ -2424,7 +2430,8 @@ function slotEntity(
   const rows: Array<Array<[number, number]>> = [];
   for (let st = open; st >= Math.max(0, open - chainReach(W)); st--) {
     const row: Array<[number, number]> = [];
-    for (let en = reach; en - st >= W && en > open; en--) row.push([st, en]);
+    const last = Math.min(reach, st + sweepReach(ctx));
+    for (let en = last; en - st >= W && en > open; en--) row.push([st, en]);
     rows.push(row);
   }
   // A stored form in its own spelling holds its names exactly; only a
@@ -2491,7 +2498,7 @@ function closingEntity(
   end: number,
 ): { span: [number, number]; id: number } | null {
   const W = ctx.space.maxGroup;
-  const first = Math.max(0, open - W + 1);
+  const first = Math.max(0, open - W + 1, end - sweepReach(ctx));
   const last = Math.min(raw.length, end + chainReach(W));
   const rows: Array<Array<[number, number]>> = [];
   for (let en = end; en <= last; en++) {
@@ -5542,14 +5549,14 @@ const hubWindowMemo = new LifeMemo<WeakMap<Uint8Array, Uint8Array>>(() =>
   new WeakMap()
 );
 
-/** Whether every window of `bytes` the store holds climbs to more forms than a
- *  hub may: common to too many, it tells none, though no other is proposed; nor does
- *  less than a window. */
+/** Whether the store holds every window of `bytes`, and each climbs to more forms
+ *  than a hub may: common to too many, it tells none, though no other is
+ *  proposed; nor does less than a window. */
 export function framing(ctx: MindContext, bytes: Uint8Array): boolean {
-  const ids = windowIds(ctx, bytes);
+  const ids = windowIds(ctx, bytes), reach = sharedReachMemo(ctx);
   return ids.size === Math.max(0, bytes.length - ctx.space.maxGroup + 1) &&
     [...ids.values()]
-      .every((id) => edgeAncestors(ctx, id, corpusN(ctx)).saturated);
+      .every((id) => edgeAncestors(ctx, id, corpusN(ctx), reach).saturated);
 }
 
 /** The query's SCAFFOLDING CORE, as spans: the bytes every W-window over which

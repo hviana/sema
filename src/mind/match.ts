@@ -248,27 +248,59 @@ export function orderedRuns(
   query: Uint8Array,
   ct: Uint8Array,
 ): Array<{ qs: number; qe: number; cs: number }> {
+  type Stretch = { qs: number; cs: number; len: number };
   const runs: Array<{ qs: number; qe: number; cs: number }> = [];
   const least = Math.min(ctx.space.maxGroup, ct.length);
+  /** The runs of one part of both, `all` the longest first and, of those as
+   *  long, the first of the query first.  What stands before a run is read
+   *  inside and what stands after it next, so a stretch that ends before the
+   *  part is done with. */
   const within = (
-    all: ReturnType<typeof sharedStretches>,
+    all: readonly Stretch[],
     [q0, q1]: [number, number],
     [c0, c1]: [number, number],
   ): void => {
-    const cut = all.map((r) => {
-      const a = Math.max(0, q0 - r.qs, c0 - r.cs);
-      const b = Math.min(r.len, q1 - r.qs, c1 - r.cs);
-      return { qs: r.qs + a, qe: r.qs + b, cs: r.cs + a, len: b - a };
-    }).filter((r) => r.len >= least);
-    if (cut.length === 0) return;
-    const r = cut.reduce((a, b) =>
-      b.len > a.len || (b.len === a.len && b.qs < a.qs) ? b : a
-    );
-    within(cut, [q0, r.qs], [c0, r.cs]);
-    runs.push({ qs: r.qs, qe: r.qe, cs: r.cs });
-    within(cut, [r.qe, q1], [r.cs + r.len, c1]);
+    let done = 0;
+    while (Math.min(q1 - q0, c1 - c0) >= least) {
+      let best: Stretch | null = null;
+      for (let i = done; i < all.length; i++) {
+        const { qs, cs, len } = all[i];
+        // Cut to the part a stretch only shortens.
+        if (
+          best !== null &&
+          (len < best.len || (len === best.len && qs >= best.qs))
+        ) break;
+        if (qs + len - q0 < least || cs + len - c0 < least) {
+          if (i === done) done++;
+          continue;
+        }
+        const from = Math.max(0, q0 - qs, c0 - cs);
+        const cut: number = Math.min(len, q1 - qs, c1 - cs) - from;
+        if (
+          cut >= least &&
+          (best === null || cut > best.len ||
+            (cut === best.len && qs + from < best.qs))
+        ) best = { qs: qs + from, cs: cs + from, len: cut };
+      }
+      if (best === null) return;
+      const { qs, cs, len } = best;
+      if (Math.min(qs - q0, cs - c0) >= least) {
+        within(
+          all.slice(done).filter((r) => r.qs < qs && r.cs < cs),
+          [q0, qs],
+          [c0, cs],
+        );
+      }
+      runs.push({ qs, qe: qs + len, cs });
+      [q0, c0] = [qs + len, cs + len];
+    }
   };
-  within(sharedStretches(ctx, query, ct), [0, query.length], [0, ct.length]);
+  within(
+    sharedStretches(ctx, query, ct)
+      .sort((a, b) => b.len - a.len || a.qs - b.qs),
+    [0, query.length],
+    [0, ct.length],
+  );
   return runs;
 }
 

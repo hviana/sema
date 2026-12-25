@@ -249,42 +249,53 @@ export function shares(x: Content, y: Content): [number, number] {
 export const WINDOW_MASS = W * SCALES.length;
 
 /** WHAT STANDS ON `parts` OF A SPAN, and what of it survives where another span
- *  writes the runs `said`: the magnitude, by how new each is on the parts, of
- *  the whole grams that touch them and one run writes, `held`; and `owed`, what
- *  `left` leaves of all that touch them, by how many of a gram's symbols are
- *  inside.  A gram whose piece of the parts is written and the rest not is on
- *  the joint of the part and what stands beside it (fold-contract.md, Δ), and
- *  counts for neither. */
+ *  writes the runs `said`: `held`, the novelty of the whole grams that touch the
+ *  parts and that one run writes, and `owed`, what `left` leaves of all that
+ *  touch them, by how many of a gram's symbols are inside.
+ *
+ *  Novelty, 1/N a gram, is a MEASURE: over parts it adds, so what is held and
+ *  what is lost make the whole.  The magnitude ‖g‖² does not, its repeats meeting
+ *  in pairs, and so weighs a whole span ({@link inner}), never a part of one.
+ *  Newness is counted on the parts alone: what repeats what stands outside them
+ *  is new here.
+ *
+ *  A gram whose piece of the parts is written and the rest not is on the joint of
+ *  the part and what stands beside it (fold-contract.md, Δ), and counts for
+ *  neither.  One pass over the span, however many the parts and the runs. */
 export function standing(
   x: Content,
   parts: ReadonlyArray<readonly [number, number]>,
   said: ReadonlyArray<readonly [number, number]>,
   left: (inside: number) => number = () => 0,
 ): { held: number; owed: number } {
+  const on = new Uint8Array(x.n), run = new Int32Array(x.n);
+  for (const [a, b] of parts) on.fill(1, a, b);
+  said.forEach(([a, b], r) => run.fill(r + 1, a, b));
   let held = 0, owed = 0;
   x.grams.forEach((grams, s) => {
-    const m = SCALES[s];
+    const m = SCALES[s],
+      leaves = Array.from({ length: m + 1 }, (_, k) => left(k));
     for (const [gram, places] of grams) {
       if (!isWhole(gram)) continue;
       const seen: number[] = [];
+      let near = 0;
       for (let i = 0; i < places.length; i += 2) {
-        const to = places[i] + 1, from = to - m;
-        let inside = 0, first = to, last = from;
-        for (const [a, b] of parts) {
-          const [c, d] = [Math.max(a, from), Math.min(b, to)];
-          if (d <= c) continue;
-          inside += d - c;
-          first = Math.min(first, c);
-          last = Math.max(last, d);
+        const to = places[i], from = to + 1 - m;
+        let inside = 0, first = 0, last = 0;
+        for (let k = from; k <= to; k++) {
+          if (on[k] === 0) continue;
+          if (inside++ === 0) first = k;
+          last = k;
         }
         if (inside === 0) continue;
-        while (seen.length > 0 && to - seen[0] >= REACH) seen.shift();
+        while (near < seen.length && to - seen[near] >= REACH) near++;
         seen.push(to);
-        const run = said.find(([a, b]) => a <= first && last <= b);
-        const whole = run !== undefined && run[0] <= from && to <= run[1];
-        if (run !== undefined && !whole) continue;
-        if (whole) held += 1 / seen.length;
-        owed += left(inside) / seen.length;
+        const fresh = 1 / (seen.length - near), r = run[first];
+        const written = r > 0 && r === run[last];
+        const whole = written && r === run[from] && r === run[to];
+        if (written && !whole) continue;
+        if (whole) held += fresh;
+        owed += leaves[inside] * fresh;
       }
     }
   });

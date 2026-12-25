@@ -28,6 +28,7 @@
 
 import type { MindContext } from "./types.js";
 import { LifeMemo } from "../memo.js";
+import { chainReach } from "../geometry.js";
 import { flatBytesKids } from "../store.js";
 
 /** The two sliding-window lengths the WRITE side interns over a stream's leaf
@@ -40,6 +41,13 @@ import { flatBytesKids } from "../store.js";
  *  regions are not caused by the index's scale. */
 export function canonicalWindows(W: number): [number, number] {
   return [W - 1, W];
+}
+
+/** How far recognition's exact sweep reaches from every start: `W⁴ + 2r`.
+ *  A stored form longer than this is read only at the stream's edges. */
+export function sweepReach(ctx: MindContext): number {
+  const W = ctx.space.maxGroup;
+  return chainReach(W) * W * W + 2 * ctx.space.seats.length;
 }
 
 /** THE FLAT NODE over a byte span — the node the write side interns for a

@@ -17,8 +17,8 @@ import {
   offsetCanon,
   windowRarity,
 } from "./traverse.js";
-import { atomIsHub, boundFor, chainReach } from "../geometry.js";
-import { flatId, windowIds } from "./canonical.js";
+import { atomIsHub, boundFor } from "../geometry.js";
+import { flatId, sweepReach, windowIds } from "./canonical.js";
 import { bytesEqual, indexOf, latin1 } from "../bytes.js";
 import { isChunk, type Sema } from "../sema.js";
 import { spansWithin } from "./derivation.js";
@@ -443,13 +443,6 @@ export function segment(ctx: MindContext, bytes: Uint8Array): Segment[] {
   walk(tree, 0);
   flush();
   return out;
-}
-
-/** How far recognition's exact sweep reaches from every start: `W⁴ + 2r`.
- *  A stored form longer than this is read only at the stream's edges. */
-export function sweepReach(ctx: MindContext): number {
-  const W = ctx.space.maxGroup;
-  return chainReach(W) * W * W + 2 * ctx.space.seats.length;
 }
 
 /** THE THINGS a span of bytes holds — the one entity reader of the walk's
