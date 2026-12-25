@@ -35,8 +35,8 @@ Each row is a contract that broke at least once when it existed twice:
 - `answersOtherQuestions` (`mind/traverse.ts`): the fragment predicate: inside
   other forms, several or only inherited continuations, the question partly
   outside (`evidence.md`).
-- `otherInstance` (`mind/traverse.ts`): another instance of the question,
-  refused by recall, fusion, CAST and the join (`evidence.md`).
+- `Held.isAnother` (`mind/held.ts`): another instance of the question, no analog
+  and no stream (`evidence.md`).
 - `heldWithin` (`mind/traverse.ts`): the piece: a node a larger form holds
   (parents or containers); its negation is a deposited top.
 - `thingsIn` (`mind/recognition.ts`): the things a span holds, exact or
@@ -55,9 +55,9 @@ Each row is a contract that broke at least once when it existed twice:
   search: `bridge(left, right)`, or a bare join traced as `bridgeMiss`.
 - `bytesKey` (`bytes.ts`): the content key of a sequence of byte strings,
   length-prefixed, so injective for arbitrary bytes (`test/02`).
-- `Held` (`mind/held.ts`): what the question holds of a stored experience, read
-  to the byte and by the exact kernel; `judge` (`mind/licence.ts`): whether it
-  answers (`licence.md`).
+- `Held` (`mind/held.ts`): whether the question asks a stored experience, by the
+  exact kernel on the runs the two share; `judge` (`mind/licence.ts`): whether
+  it answers (`licence.md`).
 - `locate` / `alignGraded` / `frameSlots` / `project` (`mind/match.ts`): the
   matcher family; gates belong to the consumers (`match-project.md`).
 - `witness` / `windowIndex` (`mind/evidence.ts`): order-free W-window coverage,

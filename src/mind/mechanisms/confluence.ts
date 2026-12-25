@@ -48,11 +48,10 @@ import {
   entitiesIn,
   heldEntity,
   hubBound,
-  otherInstance,
   reachOf,
   thingIn,
 } from "../traverse.js";
-import { dominates, instanceCap, twoQuanta } from "../../geometry.js";
+import { dominates, twoQuanta } from "../../geometry.js";
 import { STEP } from "../graph-search.js";
 import { insideAnsweredTurn, unionSpans, windowSpans } from "../derivation.js";
 import { indexOf } from "../../bytes.js";
@@ -216,6 +215,7 @@ export async function confluenceJoin(
   // anchor) and it does NOT prune the case it exists to protect.  The other
   // conjunctive fixture (the Leonardo one) finds them at ranks 0 and 1.  Scope:
   // these are the repo's conjunctive fixtures, and no more.
+  const proposed = await pre.proposed();
   const streams: Stream[] = [];
   const rankedCapped = ranked.length > pre.k ? ranked.slice(0, pre.k) : ranked;
   // CONJUNCTIVITY EARLY-EXIT: a conjunctive query's top-ranked anchors
@@ -232,8 +232,8 @@ export async function confluenceJoin(
   for (const cand of rankedCapped) {
     if (streams.some((s) => s.anchor === cand.anchor)) continue;
     // ANOTHER INSTANCE OF THE QUESTION CONSTRAINS NOTHING.  A stored form
-    // that is the question's frame around another filler (traverse.ts,
-    // `otherInstance`) holds the question's windows because it asks the same
+    // that is the question's frame around another filler (held.ts,
+    // `isAnother`) holds the question's windows because it asks the same
     // of something else: what it binds is the frame, and the entity its
     // evidence meets another stream at is ITS filler, never what this
     // question asks about.  Measured on the 2Wiki fixtures: `What is the
@@ -241,12 +241,7 @@ export async function confluenceJoin(
     // `What is the place of birth of Bernard Fanning?` at `Bernard Fanning`,
     // and his birthplace was voiced — the one reading every consumer of such
     // a form already refuses by.
-    if (
-      otherInstance(
-        ctx,
-        read(ctx, cand.anchor, instanceCap(query.length) + 1),
-      ) !== null
-    ) {
+    if (pre.held.isAnother(cand.anchor, proposed)) {
       ctx.trace?.step(
         "coInstanceStream",
         [rItem(query, "query"), rNode(ctx, cand.anchor, "anchor")],

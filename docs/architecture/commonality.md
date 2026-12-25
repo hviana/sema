@@ -21,8 +21,8 @@ the container-as-hub saturation in `saturation.md`).
   discriminates. The climb reads the graded form of the same cut, weighing a
   region by `ln(N/c)`.
 - Past the climb's bound the count is not known, and the node says nothing in
-  particular (`saturation.md`): a slot whose every window is such holds no
-  filler (`framing`).
+  particular (`saturation.md`): a slot whose every window is stored and such
+  holds no filler (`framing`).
 - Read by the consensus climb, `confluence`'s gate and the licence (`Held`).
 
 **The cohort: the structures aligned to this question.**

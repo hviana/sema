@@ -4,16 +4,10 @@
 //               that leads somewhere (has a continuation edge or a halo).
 //   segment   — leaf-parent segmentation using the geometry's own groupings.
 import { rItem } from "./trace.js";
-import { rolesAgree, spelledOtherwise } from "./role.js";
+import { isWrittenAs } from "./role.js";
 
 import type { MindContext, Recognition, Segment } from "./types.js";
-import {
-  canonResolve,
-  foldTree,
-  perceive,
-  read,
-  resolve,
-} from "./primitives.js";
+import { canonResolve, foldTree, perceive, resolve } from "./primitives.js";
 import {
   bearsEdge,
   corpusN,
@@ -242,36 +236,7 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     if (seen.has(key)) return;
     seen.add(key);
     if (!leadsSomewhere(ctx, id)) return;
-    // A CANONICAL SITE IS A SUBSTITUTION, NOT AN IDENTITY: the stored member's
-    // bytes are not the span's, and the canonicalizer says the difference does
-    // not matter — whichever path named it (the fold, the exact sweep's flat
-    // entry resolving to its class, the canonical sweep).  Where the corpus
-    // never stands the member where the question stands the span, it does —
-    // `father` in `Who was the father of Ollanta Humala?` is no `Father`, a
-    // film stored before ` director`, and following the film's edge voiced
-    // `The director of Father is Wang Shuo.`  So the substitution is refused
-    // as every substitution is, below the proposal floor (role.ts); an exact
-    // site is never asked.
-    const canonical = id >= 0 &&
-      !bytesEqual(read(ctx, id, end - start + 1), bytes.subarray(start, end));
-    if (canonical && rolesAgree(ctx, bytes, start, end, id) === false) {
-      // …and a role refutes only where the class has another use to be: one
-      // the corpus writes in no spelling but the member's is the member, in
-      // a frame the corpus has not yet written around it.
-      const span = bytes.subarray(start, end);
-      const refused = spelledOtherwise(ctx, span, read(ctx, id)) !== "apart";
-      if (ctx.meter) ctx.meter[refused ? "roleRefusals" : "roleKept"]++;
-      ctx.trace?.step(
-        refused ? "roleRefused" : "roleKept",
-        [rItem(span, "span", undefined, [start, end])],
-        [rItem(read(ctx, id), "member", id)],
-        refused
-          ? "the span stands where the corpus never stands the member"
-          : "the corpus writes the span's class only as the member — its " +
-            "frame here refutes nothing",
-      );
-      if (refused) return;
-    }
+    if (!isWrittenAs(ctx, bytes, [start, end], id)) return;
     sites.push({ start, end, payload: id });
   };
 

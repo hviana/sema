@@ -89,7 +89,7 @@ export async function recallByResonance(
 
   // 1. THE QUESTION WRITTEN DIFFERENTLY: an exchange its own opening leads to
   // (`spelled`), or a hit whose bytes are the question's, under its equivalence
-  // or but for slips; the licence reads them (`licenceOfQuestion`, licence.ts).
+  // or but for damage; the licence reads them (`licenceOfQuestion`).
   // One that only restates the question is read backwards: what followed the
   // same bytes elsewhere is no answer to them.
   const propose = significanceBar(ctx.store.D);

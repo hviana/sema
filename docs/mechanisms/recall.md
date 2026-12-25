@@ -25,11 +25,10 @@ a stored form:
 
 ## The forms proposed
 
-Else three forms are read in turn: the one that explains most of the question
-and is about nothing it writes otherwise (`Held.fullest`), the climb's first
-point and the nearest gist. Each that the question holds (`licence.md`) is
-proposed with what it leads to; the market judges it and chooses. None is
-silence.
+Else three forms are read in turn: of those the question asks, the one that
+explains most of it (`Held.byExplained`), the climb's first point and the
+nearest gist. Each that the question holds (`licence.md`) is proposed with what
+it leads to; the market judges it and chooses. None is silence.
 
 ## Cost
 

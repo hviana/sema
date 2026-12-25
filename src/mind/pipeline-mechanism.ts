@@ -35,7 +35,6 @@ import {
   type FrameInstance,
   type GradedRun,
   instancesOf,
-  project,
   skillExemplar,
 } from "./match.js";
 import { climbAttentionAll } from "./attention.js";
@@ -150,7 +149,12 @@ export class Precomputed {
   private _held?: Held;
   /** What the question holds of the experiences proposed to it (held.ts). */
   get held(): Held {
-    return this._held ??= new Held(this.ctx, this.query);
+    return this._held ??= new Held(
+      this.ctx,
+      this.query,
+      null,
+      this.within !== undefined,
+    );
   }
 
   /** THE VECTOR PROPOSES, THE BYTES DECIDE: the proposals in the order of the

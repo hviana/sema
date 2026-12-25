@@ -17,6 +17,7 @@ import { CONCEPT, STEP } from "./graph-search.js";
 import { Held } from "./held.js";
 import type { MechanismResult, Precomputed } from "./pipeline-mechanism.js";
 import { read, resolve } from "./primitives.js";
+import { isWrittenAs } from "./role.js";
 import { rItem, rNode } from "./trace.js";
 import {
   answersOtherQuestions,
@@ -25,7 +26,6 @@ import {
   guidedFirst,
   hubBound,
   licensedReading,
-  writesTheQuestion,
 } from "./traverse.js";
 import type { MindContext } from "./types.js";
 
@@ -57,22 +57,19 @@ export interface Judged extends MechanismResult {
   replaced?: boolean;
 }
 
-/** WHETHER A STORED FORM IS THE QUESTION: its bytes, under the response's
- *  equivalence or but for slips (`writesTheQuestion`), or the one exchange its
- *  opening leads to (`spelledWholes`) — several are an ambiguity the exact
- *  reading found, which no other reading overrides (tempting-but-wrong 12). */
+/** WHETHER A STORED FORM IS THE QUESTION: the one its bytes are, or, where it is
+ *  none that leads on, one it writes but for damage ({@link Held.is}). */
 async function isTheQuestion(
   ctx: MindContext,
   query: Uint8Array,
   pre: Precomputed,
   id: number,
 ): Promise<boolean> {
-  if (id === pre.queryResolved) return true;
-  const spelled = pre.spelled();
-  if (spelled.length > 0) return spelled.length === 1 && spelled[0] === id;
-  const form = read(ctx, id, phraseCap(query.length, ctx.space.maxGroup) + 1);
-  return restates(query, form, 0, { equate: ctx.canon, whole: true }) ||
-    writesTheQuestion(ctx, form, (await pre.resonance()).map((h) => h.id));
+  const itself = pre.queryResolved;
+  if (itself !== null && (id === itself || ctx.store.hasNext(itself))) {
+    return id === itself;
+  }
+  return pre.held.is(id, (await pre.resonance()).map((h) => h.id));
 }
 
 /** The licence of a form that is the question itself: all of it is accounted
@@ -112,12 +109,14 @@ export function licence(
   const form = read(ctx, id, phraseCap(query.length, ctx.space.maxGroup) + 1);
   const as = licensedReading(ctx, form);
   const held = as === null ? pre.held : new Held(ctx, as.bytes);
-  const spans = held.spans(id);
+  const spans = held.spans(id, proposed);
   const rival = held.against(id, proposed);
   const { within } = pre;
+  const isForm = as !== null || !held.full(id) || spans.length !== 1 ||
+    isWrittenAs(ctx, query, spans[0], id);
   // A stretch says no more of a form than the question it is cut from: what that
   // one writes in place of a part of it is no less there.
-  const asked = rival === null &&
+  const asked = rival === null && isForm &&
     !(within !== undefined && within.answered === null &&
       within.replaces(id, proposed));
   // A stretch may leave to the question it is cut from what that one says for
@@ -177,7 +176,7 @@ async function licenceOfRest(
   if (others.length === 0) return null;
   const [rest] = unexplainedSpans(
     query.length,
-    others.flatMap((other) => pre.held.spans(other)),
+    others.flatMap((other) => pre.held.spans(other, proposed)),
   ).sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
   if (rest === undefined) return null;
   const held = new Held(ctx, query.subarray(...rest));
@@ -185,7 +184,9 @@ async function licenceOfRest(
   return {
     id,
     held,
-    accounted: held.spans(id).map(([s, e]) => [rest[0] + s, rest[0] + e]),
+    accounted: held.spans(id, proposed).map((
+      [s, e],
+    ) => [rest[0] + s, rest[0] + e]),
     moves: CONCEPT,
     note: "the question asks this form beside what its others explain",
   };
@@ -240,7 +241,7 @@ export async function judge(
       ? used.filter((id) => !asks(pre.held)(id) && asks(said)(id))
       : [];
     if (next.length > 0) {
-      const owed = next.flatMap((id) => pre.held.spans(id));
+      const owed = next.flatMap((id) => pre.held.spans(id, proposed));
       return {
         ...r,
         premise: true,

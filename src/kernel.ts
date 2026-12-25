@@ -234,15 +234,6 @@ export function placed(x: Content, y: Content): number[] {
   return best;
 }
 
-/** HOW MUCH OF ONE THE OTHER HOLDS, per scale: {@link placed} over the smaller of
- *  the two magnitudes.  In all, at least about 1 when either is a stretch of the
- *  other, and more where the longer one repeats it; spans that share pieces but
- *  not their order hold little of one another. */
-export function holding(x: Content, y: Content): number[] {
-  const least = Math.min(total(x.own), total(y.own));
-  return placed(x, y).map((v) => least > 0 ? v / least : 0);
-}
-
 /** HOW MUCH OF EACH OF TWO SPANS THE OTHER HOLDS, 0 to 1, wherever the one
  *  stands in the other. */
 export function shares(x: Content, y: Content): [number, number] {
@@ -258,52 +249,47 @@ export function shares(x: Content, y: Content): [number, number] {
 export const WINDOW_MASS = W * SCALES.length;
 
 /** WHAT STANDS ON `parts` OF A SPAN, and what of it survives where another span
- *  writes the runs `said`: the magnitude of the whole grams that touch the parts
- *  `held` in one run, and `lost`, what they write of the parts changed; and of
- *  the two together what `left` leaves, of a gram with `inside` symbols there.  A
- *  gram whose piece of the parts is written and the rest not is on the joint of
- *  the part and what stands beside it (fold-contract.md, Δ), and says nothing of
- *  either. */
+ *  writes the runs `said`: the magnitude, by how new each is on the parts, of
+ *  the whole grams that touch them and one run writes, `held`; and `owed`, what
+ *  `left` leaves of all that touch them, by how many of a gram's symbols are
+ *  inside.  A gram whose piece of the parts is written and the rest not is on
+ *  the joint of the part and what stands beside it (fold-contract.md, Δ), and
+ *  counts for neither. */
 export function standing(
   x: Content,
   parts: ReadonlyArray<readonly [number, number]>,
   said: ReadonlyArray<readonly [number, number]>,
   left: (inside: number) => number = () => 0,
-): { held: number; lost: number; owed: number } {
-  const news = NEWS.of(x, () => newnessOf(x));
-  const all = { held: 0, lost: 0, owed: 0 };
-  SCALES.forEach((m, s) => {
-    for (let to = m; to <= x.n; to++) {
-      const from = to - m;
-      let inside = 0, first = to, last = from;
-      for (const [a, b] of parts) {
-        const [c, d] = [Math.max(a, from), Math.min(b, to)];
-        if (d <= c) continue;
-        inside += d - c;
-        first = Math.min(first, c);
-        last = Math.max(last, d);
+): { held: number; owed: number } {
+  let held = 0, owed = 0;
+  x.grams.forEach((grams, s) => {
+    const m = SCALES[s];
+    for (const [gram, places] of grams) {
+      if (!isWhole(gram)) continue;
+      const seen: number[] = [];
+      for (let i = 0; i < places.length; i += 2) {
+        const to = places[i] + 1, from = to - m;
+        let inside = 0, first = to, last = from;
+        for (const [a, b] of parts) {
+          const [c, d] = [Math.max(a, from), Math.min(b, to)];
+          if (d <= c) continue;
+          inside += d - c;
+          first = Math.min(first, c);
+          last = Math.max(last, d);
+        }
+        if (inside === 0) continue;
+        while (seen.length > 0 && to - seen[0] >= REACH) seen.shift();
+        seen.push(to);
+        const run = said.find(([a, b]) => a <= first && last <= b);
+        const whole = run !== undefined && run[0] <= from && to <= run[1];
+        if (run !== undefined && !whole) continue;
+        if (whole) held += 1 / seen.length;
+        owed += left(inside) / seen.length;
       }
-      if (inside === 0) continue;
-      const run = said.find(([a, b]) => a <= first && last <= b);
-      const whole = run !== undefined && run[0] <= from && to <= run[1];
-      if (run !== undefined && !whole) continue;
-      const mass = news[s][to - 1];
-      all[whole ? "held" : "lost"] += mass;
-      all.owed += mass * left(inside);
     }
   });
-  return all;
+  return { held, owed };
 }
-/** How new the gram ending at each place is, per scale. */
-const NEWS = new LifeMemo<Float64Array[]>();
-const newnessOf = (x: Content): Float64Array[] =>
-  x.grams.map((grams) => {
-    const news = new Float64Array(x.n);
-    for (const l of grams.values()) {
-      for (let i = 0; i < l.length; i += 2) news[l[i]] = l[i + 1];
-    }
-    return news;
-  });
 
 /** WHAT TWO SPANS EXPLAIN OF ONE ANOTHER, 0 to 1: the one share times the other.
  *  Where they stand in place it is the square of their cosine over whole grams;

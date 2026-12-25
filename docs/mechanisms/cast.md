@@ -55,7 +55,7 @@ Further competence checks:
   restating one of its continuations keeps that answer (`test/29` D2), and one
   writing both structures out asks two things (`test/86`). A substitute that is
   a stored question the asker does not ask is refused, unless its fact goes on
-  about the opening quoted (`Held.names`, `test/86`).
+  about the opening quoted (`test/86`).
 - **Comparison.** The dominant is seated against one analog (`seatOfNode`),
   corroborated by `analogyStrength`: halo company at `conceptThreshold`, else
   the frame tier (`test/47`). The question names each with a run it holds apart
@@ -72,8 +72,7 @@ Further competence checks:
   analog is the candidate holding the most question bytes (`namedBytes`), none
   on a tie (`test/29` C5). A seat, the dominant's or the analog's, that says the
   question back gives way to its continuation: one it writes, or a stored form
-  it holds from end to end, elided or damaged (`Held.echoes`; `test/47`,
-  `test/57`).
+  it holds from end to end, elided or damaged (`test/47`, `test/57`).
 
 ## Cost
 

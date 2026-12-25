@@ -24,8 +24,6 @@ import {
   hubWindows,
   offsetCanon,
   thingIn,
-  otherInstance,
-  unlicensedSwap,
 } from "../traverse.js";
 import {
   analogyStrength,
@@ -42,7 +40,6 @@ import {
   AGREEMENT,
   cohortFrame,
   dominates,
-  instanceCap,
   phraseCap,
   twoQuanta,
 } from "../../geometry.js";
@@ -466,28 +463,22 @@ export async function counterfactualTransfer(
   );
   const lastRun = (p: Point) => p.runs[p.runs.length - 1];
   const qv = pre.content;
-  // NO TRANSFER THROUGH ANOTHER INSTANCE OF THE QUESTION.  A co-instance
-  // (traverse.ts, `otherInstance`) is the question's frame around another
-  // filler: what it shares with the query is frame, and its seat is that
-  // filler's own answer.  It evidences the frame (evidence.md) and is voiced by
-  // no schema — not as the comparison's dominant or analog, not as the
-  // substitution's subject or displaced structure.  `Where was the father of
+  const compared = points.map((p) => p.anchor);
+
+  // NO TRANSFER THROUGH ANOTHER INSTANCE OF THE QUESTION (held.ts,
+  // `isAnother`): what it shares with the query is frame, and its seat is
+  // its own filler's answer, so no schema voices it: `Where was the father of
   // Z born?` took `Where was Y born?` as subject and voiced its opening:
   // `Where was fatherThe father of Z is X.`  One read per point, memoised.
   const coInstances = new Map<number, boolean>();
   const isCoInstance = (anchor: number): boolean => {
     let v = coInstances.get(anchor);
     if (v === undefined) {
-      // `What is the largest planet in our solar system?` is no analog of
-      // `… largest country …`: it is another question (licence.ts).
-      const raw = read(ctx, anchor, instanceCap(query.length) + 1);
-      v = otherInstance(ctx, raw) !== null || unlicensedSwap(ctx, raw) !== null;
+      v = pre.held.isAnother(anchor, compared);
       coInstances.set(anchor, v);
     }
     return v;
   };
-
-  const compared = points.map((p) => p.anchor);
 
   // TWO THINGS NAMED.  A comparison voices two structures, so the question
   // must name EACH with material of its own: W-windows of the question the

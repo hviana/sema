@@ -516,10 +516,9 @@ test("inference: the markets a question opens grow with its topics, and unknown 
     );
     const told = asked.filter((_, i) => got.includes(`Keeper ${i + 100} `));
     assert.equal(told.length, k);
-    assert.ok(
-      mind.lastCost.counters.topicGroundings <= 2 * k + 1,
-      `${k} topics opened ${mind.lastCost.counters.topicGroundings} markets`,
-    );
+    // A counter nothing touched is left out of the report.
+    const { topicGroundings: opened = 0 } = mind.lastCost.counters;
+    assert.ok(opened <= 2 * k + 1, `${k} topics opened ${opened} markets`);
   }
   await mind.respond(unknownInput(1024));
   const topics = mind.lastCost.counters.topicGroundings;

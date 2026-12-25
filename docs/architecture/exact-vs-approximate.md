@@ -13,8 +13,8 @@ whole question (`Precomputed.resonance`) puts its proposals in the order of the
 exact kernel on their bytes (`src/kernel.ts`), the climb elects the proposal
 that explains most of a region, and it of the region, where its conclusion holds
 more of the region than any other does (`electByMargin`, `attention.ts`), and
-recall says the question IS a stored form only where it holds most of what tells
-that form from each rival (`Held.holds`).
+recall answers by a stored form only where the question asks it (`Held.asks`,
+`licence.md`).
 
 Two different contents share an id only in the store's near dedup at deposit,
 off by default, and there structure proposes and bytes decide: one differing run
@@ -31,12 +31,11 @@ than a window of it is missing.
 
 Three relations, never standing in for one another:
 
-- **Identity**: the same content, by content address. A part of a form is
-  identical (`identicalAt`) within one window each side, of like size, its raw
-  parts at `conceptThreshold`, or where no stored form tells the position apart
-  (`discriminates`): `sea-level` is `sea level`; `melting point` is not a stored
-  `boiling point`. An exchange asked with one span of its last turn changed is
-  that exchange (`spelledWholes`; `test/13` F).
+- **Identity**: the same content, by content address. A form the question writes
+  but for damage is the question (`Held.is`, `licence.md`): `sea-level` is
+  `sea level`; `melting point` is not a stored `boiling point`. An exchange
+  asked with one span of its last turn changed is proposed by its opening
+  (`spelledWholes`; `test/13` F).
 - **Company**: halo similarity on the windows touching the mismatch
   (`partingHalo`), or on the parts themselves from one window up. It proposes;
   alone it is a hypothesis (grade 1), never testimony.
@@ -52,10 +51,10 @@ company at `conceptThreshold` (counted), 2 shown; grade 1 transfers where
 nothing refutes, yielding to 2. Every substitution reads it, each side at its
 strongest grade (`licensedVariants`). A use names a step only at grade 2
 (`evidence.md`); a swapped span answers only where the corpus shows the swap
-(`unlicensedSwap`, `licensedReading`). A canonical site swaps spelling, refused
-where its role and the member's (`role.ts`) meet below `significanceBar` on a
-side both read and the corpus writes the class in another spelling
-(`spelledOtherwise`). Bars: `thresholds.md`.
+(`licensedReading`). A canonical site swaps spelling, refused where its role and
+the member's meet below `significanceBar` on a side both read and the corpus
+writes the class in another spelling (`role.ts`, `isWrittenAs`). Bars:
+`thresholds.md`.
 
 ## Graded ladders — exact first, never reordered
 

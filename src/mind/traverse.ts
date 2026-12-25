@@ -38,7 +38,6 @@ import {
   indexOf,
   latin1,
   oneSpanApart,
-  sameBytes,
   sharedEnds,
 } from "../bytes.js";
 import { type WindowIndex, windowIndex, witness } from "./evidence.js";
@@ -1738,18 +1737,6 @@ export function substitutes(
   return substitutionGrade(ctx, stored, asked, company) > 0;
 }
 
-/** PARTS WITHIN IDENTITY'S TOLERANCE — the bytes where two spellings part may be
- *  the same thing written differently only there: one window at most, of like
- *  size.  Whether they ARE is the corpus's to say ({@link discriminates}). */
-function withinTolerance(
-  ctx: MindContext,
-  a: Uint8Array,
-  b: Uint8Array,
-): boolean {
-  if (Math.max(a.length, b.length) > ctx.space.maxGroup) return false;
-  return dominates(Math.min(a.length, b.length), Math.max(a.length, b.length));
-}
-
 /** WHETHER A POSITION OF A STORED FORM DISCRIMINATES: another stored form among
  *  `proposals` holds the same bytes around `[s, e)` of `form` — its whole
  *  opening and close, under the response's equivalence — with something else
@@ -1788,109 +1775,6 @@ export function discriminates(
     }
   }
   return false;
-}
-
-/** THE ONE IDENTITY READING OF A PART: `form[s, e)` read where the asker
- *  has `asked` is the same thing written differently when the two are within one
- *  window (`withinTolerance`) at a position the corpus never told apart
- *  (`discriminates`, over `proposals`). */
-export function identicalAt(
-  ctx: MindContext,
-  form: Uint8Array,
-  s: number,
-  e: number,
-  asked: Uint8Array,
-  self: number | null,
-  proposals: readonly number[],
-): boolean {
-  const part = form.subarray(s, e);
-  return withinTolerance(ctx, part, asked) &&
-    !discriminates(ctx, form, s, e, self, proposals);
-}
-
-/** A form that IS the question with parts of it swapped answers it only when
- *  each swap is an equivalence the corpus licenses (`licensed`); otherwise it is
- *  another question, whatever fills the slot (`What is the largest planet in our
- *  solar system?` for `… largest ocean …`).  A part is swapped where the
- *  question writes something the store knows, which no noise falls on, or, being
- *  the form from end to end otherwise ({@link writesThroughout}), something of
- *  its own as long ({@link isReplaced}) — one part or several, the law is one.  Identical parts are no swap.  Returns the first swap the corpus
- *  does not license, else null. */
-export function unlicensedSwap(
-  ctx: MindContext,
-  raw: Uint8Array,
-): { stored: [number, number]; asked: [number, number] } | null {
-  return ctx.meter
-    ? ctx.meter.timeSync("swap", () => swapOf(ctx, raw))
-    : swapOf(ctx, raw);
-}
-
-function swapOf(
-  ctx: MindContext,
-  raw: Uint8Array,
-): { stored: [number, number]; asked: [number, number] } | null {
-  const part = partedFrom(ctx, raw);
-  if (part?.identical) return null;
-  const q = ctx._edgeAsked;
-  if (q === null) return null;
-  const gaps = [...gapsBetween(ctx, raw)];
-  // One part apart whose neighbours are no runs of their own.
-  if (part !== null && gaps.length === 0) {
-    gaps.push({ stored: [part.a, part.fe], asked: [part.a, part.qe] });
-  }
-  const whole = writesThroughout(ctx, raw);
-  for (const { stored, asked } of gaps) {
-    if (
-      (isKnown(ctx, q.raw, asked) ||
-        (whole && isReplaced(ctx, raw, stored, asked))) &&
-      !licensed(ctx, raw, stored, asked)
-    ) return { stored, asked };
-  }
-  return null;
-}
-
-/** Whether the question is the form from end to end but for parts of like size:
- *  what it opens or closes with is no other sentence around a piece of it. */
-function writesThroughout(ctx: MindContext, raw: Uint8Array): boolean {
-  const asked = ctx._edgeAsked!.bytes, W = ctx.space.maxGroup;
-  const runs = orderedRuns(ctx, asked, offsetCanon(ctx, raw));
-  if (runs.length === 0) return false;
-  const [first, last] = [runs[0], runs[runs.length - 1]];
-  const ends: Array<[number, number]> = [
-    [first.cs, first.qs],
-    [raw.length - last.cs - (last.qe - last.qs), asked.length - last.qe],
-  ];
-  return ends.every(([a, b]) =>
-    Math.max(a, b) <= W || balanced([0, a], [0, b])
-  );
-}
-
-/** Whether the question writes something of its own where the form writes a part
- *  of like size: not that part damaged ({@link isDamaged}). */
-function isReplaced(
-  ctx: MindContext,
-  raw: Uint8Array,
-  stored: [number, number],
-  asked: [number, number],
-): boolean {
-  return balanced(stored, asked) && !isDamaged(ctx, raw, stored, asked);
-}
-
-/** Whether what the question writes at `asked` is the form's part at `stored`,
- *  damaged: of like size, and within identity's tolerance ({@link
- *  withinTolerance}), or its bytes in another order, or most of them in place. */
-export function isDamaged(
-  ctx: MindContext,
-  raw: Uint8Array,
-  stored: readonly [number, number],
-  asked: readonly [number, number],
-): boolean {
-  if (!balanced(stored, asked)) return false;
-  const own = offsetCanon(ctx, raw.subarray(...stored));
-  const put = offsetCanon(ctx, ctx._edgeAsked!.raw.subarray(...asked));
-  return withinTolerance(ctx, own, put) || sameBytes(own, put) ||
-    (own.length === put.length &&
-      2 * own.filter((v, i) => v === put[i]).length > own.length);
 }
 
 /** Whether the corpus SHOWS the question's part and the form's to stand for one
@@ -1988,7 +1872,7 @@ function balanced(
  *  some of them is not scaffolding.  A window may borrow ONE byte of what
  *  stands beside the part: one that needs a byte from both sides is the frame's
  *  as much as the part's, and vouches for neither. */
-export function isKnown(
+function isKnown(
   ctx: MindContext,
   bytes: Uint8Array,
   [s, e]: readonly [number, number],
@@ -2054,152 +1938,6 @@ export function spelledWholes(ctx: MindContext, query: Uint8Array): number[] {
     }
   }
   return out;
-}
-
-/** THE FORM AND THE QUESTION, PARTED: the same opening and close (at least one
- *  window together, under the response's equivalence) around one part each, of
- *  like size (`balanced` — a description in the slot is
- *  the frame's own subject asked about, `coInstanceFiller`), and whether the
- *  two parts are the same thing written differently (`identicalAt`).  null
- *  when the form is not the question with one part apart.  An identical part is
- *  the question itself, any other a swap that needs the licence
- *  (`unlicensedSwap`). */
-function partedFrom(
-  ctx: MindContext,
-  raw: Uint8Array,
-  read: readonly number[] = [],
-): {
-  a: number;
-  fe: number;
-  qe: number;
-  storedPart: Uint8Array;
-  askedPart: Uint8Array;
-  identical: boolean;
-} | null {
-  const q = ctx._edgeAsked;
-  if (q === null) return null;
-  const W = ctx.space.maxGroup;
-  const [a, b] = sharedEnds(offsetCanon(ctx, raw), q.bytes);
-  const fe = raw.length - b, qe = q.raw.length - b;
-  if (a + b < W || fe <= a || qe <= a) return null;
-  if (!balanced([a, fe], [a, qe])) return null;
-  const storedPart = raw.subarray(a, fe), askedPart = q.raw.subarray(a, qe);
-  const identical = identicalAt(ctx, raw, a, fe, askedPart, resolve(ctx, raw), [
-    ...(q.points ?? []),
-    ...(q.forms ?? []),
-    ...read,
-  ]);
-  return { a, fe, qe, storedPart, askedPart, identical };
-}
-
-/** Whether `[s, e)` meets what tells `form` from a sibling: a proposed form
- *  that leads elsewhere, writes most of the same bytes in the same order, and
- *  something else of like size there. */
-function toldApart(
-  ctx: MindContext,
-  form: Uint8Array,
-  s: number,
-  e: number,
-  self: number | null,
-  proposals: readonly number[],
-): boolean {
-  const cap = instanceCap(form.length),
-    mine = self === null
-      ? new Set<number>()
-      : new Set(ctx.store.nextFirst(self, hubBound(ctx)));
-  for (const p of proposals) {
-    if (p === self || !ctx.store.hasNext(p)) continue;
-    const raw = read(ctx, p, cap + 1);
-    if (raw.length > cap) continue;
-    const other = offsetCanon(ctx, raw);
-    let shared = 0, apart = false, at = 0, there = 0;
-    for (
-      const r of [...orderedRuns(ctx, form, other), {
-        qs: form.length,
-        qe: form.length,
-        cs: other.length,
-      }]
-    ) {
-      const [a, b] = sharedEnds(form, other, at, r.qs, there, r.cs);
-      const mine = r.qs - at - a - b, its = r.cs - there - a - b;
-      apart ||= at + a < e && s < r.qs - b &&
-        dominates(Math.min(mine, its), Math.max(mine, its));
-      shared += a + b + r.qe - r.qs;
-      [at, there] = [r.qe, r.cs + r.qe - r.qs];
-    }
-    if (!apart || !dominates(shared, Math.max(form.length, other.length))) {
-      continue;
-    }
-    if (!ctx.store.nextFirst(p, hubBound(ctx)).some((n) => mine.has(n))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** Whether a stored form IS the question written differently — `What is the
- *  capitol of France?` for the stored `… capital …`: exact runs of at least W
- *  bytes, in the same order on both sides, pin the two together and hold most of
- *  both, and every part between two of them is a slip — within tolerance,
- *  nothing the store knows, and nothing that tells the form from a sibling
- *  ({@link toldApart}).  `read` adds the forms the caller has read beyond the
- *  climb's: the siblings are among them. */
-export function writesTheQuestion(
-  ctx: MindContext,
-  raw: Uint8Array,
-  read: readonly number[] = [],
-): boolean {
-  const q = ctx._edgeAsked;
-  if (q === null) return false;
-  const own = offsetCanon(ctx, raw),
-    ask = q.bytes,
-    n = ask.length,
-    m = own.length;
-  const kept = orderedRuns(ctx, ask, own);
-  let shared = 0;
-  for (const r of kept) shared += r.qe - r.qs;
-  if (!dominates(shared, Math.max(n, m))) return false;
-  const self = resolve(ctx, raw);
-  const forms = [...(q.points ?? []), ...(q.forms ?? []), ...read];
-  let qa = 0, ca = 0;
-  for (const r of [...kept, { qs: n, qe: n, cs: m }]) {
-    let [s, e, a, b] = [ca, r.cs, qa, r.qs];
-    qa = r.qe;
-    ca = r.cs + (r.qe - r.qs);
-    if (s === e && a === b) continue;
-    // at an OPEN END nothing bounds the part: bytes only one of the two holds
-    // there extend or cut the question, they do not misspell it (cover and the
-    // climb own them, and keep the extra mark)
-    if (
-      (s === e || a === b) && ((s === 0 && a === 0) || (e === m && b === n))
-    ) return false;
-    // an inserted or dropped mark: read the part with its neighbours, up to like size
-    while (!dominates(Math.min(e - s, b - a), Math.max(e - s, b - a))) {
-      if (s > 0 && a > 0 && own[s - 1] === ask[a - 1]) {
-        s--;
-        a--;
-      } else if (e < m && b < n && own[e] === ask[b]) {
-        e++;
-        b++;
-      } else return false;
-      if (Math.max(e - s, b - a) > ctx.space.maxGroup) return false;
-    }
-    const asked = q.raw.subarray(a, b);
-    // what the question spells there is a form the store LEARNT: known exactly,
-    // it misspells nothing
-    if (
-      q.sites?.some((x) =>
-        x.start < b && a < x.end && x.end - x.start >= ctx.space.maxGroup &&
-        !kept.some((k) => k.qs <= x.start && x.end <= k.qe)
-      )
-    ) return false;
-    if (isKnown(ctx, q.raw, [a, b])) return false;
-    if (
-      !withinTolerance(ctx, raw.subarray(s, e), asked) ||
-      toldApart(ctx, own, s, e, self, forms)
-    ) return false;
-  }
-  return true;
 }
 
 /** THE QUESTION NAMES A STEP BY ITS USE — the exact tier's third
@@ -2599,10 +2337,7 @@ function instanceEntity(
  *  refusals take: its frame around a filler of its own, unless the form
  *  witnesses all the question's slot holds.  Such a form says what the
  *  question says, and more (`Hey, buddy. What's up? …` for `hey, what's
- *  up? …`): no other filler stands where the question's does.  Nor does one
- *  where the question's slot writes all of the form's, or is the form's,
- *  damaged ({@link sameDamaged}), nor where the form's slot is itself frame
- *  ({@link framing}): what many forms say there is no filler of this one. */
+ *  up? …`): no other filler stands where the question's does. */
 export function otherInstance(
   ctx: MindContext,
   raw: Uint8Array,
@@ -2615,51 +2350,8 @@ export function otherInstance(
   if (co === null) return null;
   const W = ctx.space.maxGroup;
   const slot = asked.bytes.subarray(co.open, asked.bytes.length - co.close);
-  const own = offsetCanon(ctx, raw);
-  const mine = own.subarray(co.open, own.length - co.close);
-  if (indexOf(slot, mine, 0) >= 0 || framing(ctx, mine)) return null;
-  if (witness(slot, [windowIndex(own, W)], W).complete) return null;
-  return sameDamaged(ctx, raw, co) ? null : co;
-}
-
-/** Whether what the question writes where the form writes its filler is that
- *  filler, damaged: what the two write there in one order is most of both, and
- *  every part they differ in is within one window and is nothing the store
- *  knows, nor is the whole.  The filler is the thing `span` holds, which the
- *  frame may write the ends of (`Franse`, one letter from `France`). */
-function sameDamaged(
-  ctx: MindContext,
-  raw: Uint8Array,
-  frame: { open: number; close: number; span: [number, number] },
-): boolean {
-  const q = ctx._edgeAsked!;
-  const W = ctx.space.maxGroup;
-  const mine = raw.subarray(frame.open, raw.length - frame.close);
-  const end = q.bytes.length - frame.close;
-  const before = Math.max(0, frame.open - frame.span[0]);
-  const after = Math.max(0, frame.span[1] - (raw.length - frame.close));
-  if (isKnown(ctx, q.raw, [frame.open - before, end + after])) return false;
-  const runs = orderedRuns(
-    ctx,
-    q.bytes.subarray(frame.open, end),
-    offsetCanon(ctx, mine),
-  );
-  const shared = spanBytes(
-    runs.map(({ qs, qe }): [number, number] => [qs, qe]),
-  );
-  const ends = before + after;
-  if (
-    !dominates(ends + shared, ends + Math.max(mine.length, end - frame.open))
-  ) return false;
-  let qa = 0, ca = 0;
-  for (
-    const r of [...runs, { qs: end - frame.open, qe: 0, cs: mine.length }]
-  ) {
-    if (Math.max(r.qs - qa, r.cs - ca) > W) return false;
-    if (isKnown(ctx, q.raw, [frame.open + qa, frame.open + r.qs])) return false;
-    [qa, ca] = [r.qe, r.cs + (r.qe - r.qs)];
-  }
-  return true;
+  const form = windowIndex(offsetCanon(ctx, raw), W);
+  return witness(slot, [form], W).complete ? null : co;
 }
 
 /** The FRAME half of {@link coInstanceFiller}: the opening and close `raw`
@@ -3326,36 +3018,6 @@ function heldPointsOf(
   return out;
 }
 const same = (b: Uint8Array): Uint8Array => b;
-
-/** WHETHER A FORM IS THE QUESTION WITH ONE SPAN LEFT OUT, AT A POSITION THE
- *  CORPUS TELLS APART — the refusal {@link heldPoints} makes, asked of one
- *  form: the question writes its opening and its close (`leftOut`), and
- *  another of `proposals` opens and closes alike around something else and
- *  leads elsewhere (`discriminates`).  The question names neither, whoever
- *  proposes one of them. */
-export function omissionToldApart(
-  ctx: MindContext,
-  id: number,
-  proposals: readonly number[],
-): boolean {
-  const asked = ctx._edgeAsked;
-  if (asked === null) return false;
-  const cap = instanceCap(asked.bytes.length);
-  const raw = read(ctx, id, cap);
-  if (raw.length >= cap) return false;
-  const form = (ctx.canon ?? same)(raw);
-  if (form.length !== raw.length) return false;
-  const lo = leftOut(asked.bytes, form, ctx.space.maxGroup);
-  if (lo === null) return false;
-  return discriminates(
-    ctx,
-    raw,
-    lo.open,
-    raw.length - lo.close,
-    id,
-    [...proposals, ...framedAlike(ctx, raw, lo)],
-  );
-}
 
 /** The forms the windows of `raw`'s opening and close reach: whatever opens and
  *  closes as it does holds every one of them, so the first window that climbs to
@@ -5884,8 +5546,10 @@ const hubWindowMemo = new LifeMemo<WeakMap<Uint8Array, Uint8Array>>(() =>
  *  hub may: common to too many, it tells none, though no other is proposed; nor does
  *  less than a window. */
 export function framing(ctx: MindContext, bytes: Uint8Array): boolean {
-  return [...windowIds(ctx, bytes).values()]
-    .every((id) => edgeAncestors(ctx, id, corpusN(ctx)).saturated);
+  const ids = windowIds(ctx, bytes);
+  return ids.size === Math.max(0, bytes.length - ctx.space.maxGroup + 1) &&
+    [...ids.values()]
+      .every((id) => edgeAncestors(ctx, id, corpusN(ctx)).saturated);
 }
 
 /** The query's SCAFFOLDING CORE, as spans: the bytes every W-window over which

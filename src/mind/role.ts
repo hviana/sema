@@ -39,6 +39,7 @@ import { windowIds } from "./canonical.js";
 import { holdersFrom } from "./junction.js";
 import { read } from "./primitives.js";
 import { offsetCanon, oldestContexts, windowRarity } from "./traverse.js";
+import { rItem } from "./trace.js";
 import type { MindContext } from "./types.js";
 
 /** A role, side by side: what frames a span on its left and on its right,
@@ -156,7 +157,7 @@ function roleReach(ctx: MindContext, len: number): number {
  *  holder the climb reaches read and none writing another spelling;
  *  `saturated`, a spelling too common to enumerate, a page left unread, or a
  *  holder longer than a role reads — on which the caller abstains. */
-export function spelledOtherwise(
+function spelledOtherwise(
   ctx: MindContext,
   span: Uint8Array,
   member: Uint8Array,
@@ -225,7 +226,7 @@ export function spelledOtherwise(
  *  `false` is evidence — unrelated roles share the corpus's common frame
  *  windows and often meet above the bar (see the module note).  It reads,
  *  never decides: the caller says what a disagreement refutes. */
-export function rolesAgree(
+function rolesAgree(
   ctx: MindContext,
   query: Uint8Array,
   from: number,
@@ -244,4 +245,39 @@ export function rolesAgree(
     framed = true;
   }
   return framed ? true : null;
+}
+
+/** WHETHER A SPAN OF THE QUESTION WRITES THE STORED FORM `id`.  Under the
+ *  response's equivalence it is a substitution, not an identity: the member's
+ *  bytes are not the span's, and the canonicalizer says the difference does not
+ *  matter.  Where the corpus never stands the member where the question stands
+ *  the span, it does — `father` in `Who was the father of Ollanta Humala?` is
+ *  no `Father`, a film stored before ` director` — so it is refused as every
+ *  substitution is, below the proposal floor.  A role refutes only where the
+ *  class has another use to be: one the corpus writes in no spelling but the
+ *  member's is the member, in a frame the corpus has not yet written around it.
+ *  The same bytes are never asked. */
+export function isWrittenAs(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  [start, end]: readonly [number, number],
+  id: number,
+): boolean {
+  const span = bytes.subarray(start, end);
+  if (
+    id < 0 || bytesEqual(read(ctx, id, end - start + 1), span) ||
+    rolesAgree(ctx, bytes, start, end, id) !== false
+  ) return true;
+  const refused = spelledOtherwise(ctx, span, read(ctx, id)) !== "apart";
+  if (ctx.meter) ctx.meter[refused ? "roleRefusals" : "roleKept"]++;
+  ctx.trace?.step(
+    refused ? "roleRefused" : "roleKept",
+    [rItem(span, "span", undefined, [start, end])],
+    [rItem(read(ctx, id), "member", id)],
+    refused
+      ? "the span stands where the corpus never stands the member"
+      : "the corpus writes the span's class only as the member — its " +
+        "frame here refutes nothing",
+  );
+  return !refused;
 }

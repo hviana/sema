@@ -47,23 +47,18 @@ export function identityBudget(
  *  content damaged, and one further off is another.
  *
  *  A gram of m symbols survives when all of them do, (1 − 1/(2W))^m
- *  ({@link reachByScale}), so the bar of a cosine is the mean of that over the
+ *  ({@link damageLeaves}), so the bar of a cosine is the mean of that over the
  *  fold's {@link SCALES}.  Derived, never tuned. */
 export function reachThreshold(maxGroup: number): number {
-  const left = reachByScale(maxGroup);
+  const left = SCALES.map((m) => damageLeaves(maxGroup, m));
   return left.reduce((a, b) => a + b, 0) / left.length;
 }
 
-/** The reach bar at each scale.  What tells two contents apart is not spread
- *  evenly over the scales — where symbols are few, only the long grams differ —
- *  and damage takes the long grams first, so a reading of what is TOLD asks
- *  each scale for its own share. */
-export function reachByScale(maxGroup: number): number[] {
-  return SCALES.map((m) => damageLeaves(maxGroup, m));
-}
-
 /** What the damage {@link reachThreshold} tolerates leaves of a gram that has
- *  `symbols` of it where the damage is: all of them must survive. */
+ *  `symbols` of it where the damage is: all of them must survive.  What tells
+ *  two contents apart is not spread evenly over the scales — where symbols are
+ *  few, only the long grams differ — and damage takes the long grams first, so
+ *  a reading of what is TOLD asks this of each gram ({@link standing}). */
 export function damageLeaves(maxGroup: number, symbols: number): number {
   return (1 - 1 / (2 * maxGroup)) ** symbols;
 }
@@ -192,8 +187,7 @@ export function phraseCap(len: number, W: number): number {
 /** THE INSTANCE SCALE of a question of `len` bytes: `2·len`, the longest form
  *  that can be the question's frame around ONE other filler — a filler no
  *  longer than the question itself.  The one cap on reading a form as another
- *  instance of a question (relation frames, convergence, descriptions, and the
- *  refusals that ask `otherInstance`); a phrase-scale cap there answered the
+ *  instance of a question (relation frames, convergence, descriptions); a phrase-scale cap there answered the
  *  same on the suite and on 900 fresh queries. */
 export function instanceCap(len: number): number {
   return 2 * len;
