@@ -23,8 +23,8 @@ import {
   hubBound,
   hubWindows,
   offsetCanon,
-  otherInstance,
   thingIn,
+  otherInstance,
   unlicensedSwap,
 } from "../traverse.js";
 import {

@@ -57,9 +57,15 @@ export function reachThreshold(maxGroup: number): number {
 /** The reach bar at each scale.  What tells two contents apart is not spread
  *  evenly over the scales — where symbols are few, only the long grams differ —
  *  and damage takes the long grams first, so a reading of what is TOLD asks
- *  each scale for its own share (held.ts). */
+ *  each scale for its own share. */
 export function reachByScale(maxGroup: number): number[] {
-  return SCALES.map((m) => (1 - 1 / (2 * maxGroup)) ** m);
+  return SCALES.map((m) => damageLeaves(maxGroup, m));
+}
+
+/** What the damage {@link reachThreshold} tolerates leaves of a gram that has
+ *  `symbols` of it where the damage is: all of them must survive. */
+export function damageLeaves(maxGroup: number, symbols: number): number {
+  return (1 - 1 / (2 * maxGroup)) ** symbols;
 }
 
 /** The estimator's own noise floor: 1/√D — ONE standard deviation of the

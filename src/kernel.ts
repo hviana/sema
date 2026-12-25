@@ -253,6 +253,58 @@ export function shares(x: Content, y: Content): [number, number] {
   }) as [number, number];
 }
 
+/** What a window adds to what stands before it: a new gram a scale for each of
+ *  its symbols.  Less tells no two readings apart. */
+export const WINDOW_MASS = W * SCALES.length;
+
+/** WHAT STANDS ON `parts` OF A SPAN, and what of it survives where another span
+ *  writes the runs `said`: the magnitude of the whole grams that touch the parts
+ *  `held` in one run, and `lost`, what they write of the parts changed; and of
+ *  the two together what `left` leaves, of a gram with `inside` symbols there.  A
+ *  gram whose piece of the parts is written and the rest not is on the joint of
+ *  the part and what stands beside it (fold-contract.md, Δ), and says nothing of
+ *  either. */
+export function standing(
+  x: Content,
+  parts: ReadonlyArray<readonly [number, number]>,
+  said: ReadonlyArray<readonly [number, number]>,
+  left: (inside: number) => number = () => 0,
+): { held: number; lost: number; owed: number } {
+  const news = NEWS.of(x, () => newnessOf(x));
+  const all = { held: 0, lost: 0, owed: 0 };
+  SCALES.forEach((m, s) => {
+    for (let to = m; to <= x.n; to++) {
+      const from = to - m;
+      let inside = 0, first = to, last = from;
+      for (const [a, b] of parts) {
+        const [c, d] = [Math.max(a, from), Math.min(b, to)];
+        if (d <= c) continue;
+        inside += d - c;
+        first = Math.min(first, c);
+        last = Math.max(last, d);
+      }
+      if (inside === 0) continue;
+      const run = said.find(([a, b]) => a <= first && last <= b);
+      const whole = run !== undefined && run[0] <= from && to <= run[1];
+      if (run !== undefined && !whole) continue;
+      const mass = news[s][to - 1];
+      all[whole ? "held" : "lost"] += mass;
+      all.owed += mass * left(inside);
+    }
+  });
+  return all;
+}
+/** How new the gram ending at each place is, per scale. */
+const NEWS = new LifeMemo<Float64Array[]>();
+const newnessOf = (x: Content): Float64Array[] =>
+  x.grams.map((grams) => {
+    const news = new Float64Array(x.n);
+    for (const l of grams.values()) {
+      for (let i = 0; i < l.length; i += 2) news[l[i]] = l[i + 1];
+    }
+    return news;
+  });
+
 /** WHAT TWO SPANS EXPLAIN OF ONE ANOTHER, 0 to 1: the one share times the other.
  *  Where they stand in place it is the square of their cosine over whole grams;
  *  {@link likeness} counts the grams their ends cut short too. */

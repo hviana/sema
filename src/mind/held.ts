@@ -19,8 +19,21 @@ import {
   sameBytes,
   sharedEnds,
 } from "../bytes.js";
-import { AGREEMENT, dominates, phraseCap, twoQuanta } from "../geometry.js";
-import { type Content, contentOf, placed, total } from "../kernel.js";
+import {
+  AGREEMENT,
+  damageLeaves,
+  dominates,
+  phraseCap,
+  twoQuanta,
+} from "../geometry.js";
+import {
+  type Content,
+  contentOf,
+  placed,
+  standing,
+  total,
+  WINDOW_MASS,
+} from "../kernel.js";
 import {
   clipped,
   type Span,
@@ -44,6 +57,7 @@ interface Experience {
   /** The form's own bytes, before the equivalence. */
   raw: Uint8Array;
   form: Uint8Array;
+  content: Content;
   followed: Uint8Array;
   explained?: number;
   laid?: Laid;
@@ -60,10 +74,16 @@ interface Laid {
   kept: Span[];
   /** Where the question writes it, or what followed it. */
   spans: Span[];
+  /** Each run the two share, where it stands in the one and in the other. */
+  runs: Array<{ form: Span; asked: Span }>;
   /** What the question writes where a part of the form is missing, and whether
    *  that place is known by what stands at both sides of it: as much as stands
    *  in it, or the end of both. */
   between: Array<{ asked: Span; form: Span; anchored: boolean }>;
+  /** What the question writes at a place of the form where nothing is missing,
+   *  and less than a window: it says nothing of its own, so it is of what it
+   *  touches. */
+  inserted: Array<{ asked: Span; at: number }>;
 }
 
 /** A run two streams share. */
@@ -105,10 +125,12 @@ export class Held {
     if (raw.length === 0 || raw.length > cap) x = null;
     else {
       const [next] = ctx.store.nextFirst(id, 1);
+      const form = offsetCanon(ctx, raw);
       x = {
         id,
         raw,
-        form: offsetCanon(ctx, raw),
+        form,
+        content: contentOf(form),
         followed: next === undefined
           ? raw.subarray(0, 0)
           : offsetCanon(ctx, read(ctx, next, cap)),
@@ -130,6 +152,7 @@ export class Held {
     const { ctx } = this, W = ctx.space.maxGroup;
     const kept: Span[] = [], spans: Span[] = [];
     const between: Laid["between"] = [];
+    const inserted: Laid["inserted"] = [];
     let q = 0, c = 0, before = 0;
     for (
       const r of [
@@ -165,6 +188,9 @@ export class Held {
         kept.push(place.form);
         spans.push(place.asked);
       } else if (place.form[1] > place.form[0]) between.push(place);
+      else if (
+        c > 0 && r.cs < form.length && place.asked[1] - place.asked[0] < W
+      ) inserted.push({ at: place.form[0], asked: place.asked });
       before = r.qe - r.qs + b;
       [q, c] = [r.qe, r.cs + r.qe - r.qs];
     }
@@ -185,12 +211,25 @@ export class Held {
         }
       }
     }
+    const runs = kept.flatMap((form, i) =>
+      form[1] > form[0] ? [{ form, asked: spans[i] }] : []
+    ).sort((a, b) => a.form[0] - b.form[0])
+      .reduce((joined: Laid["runs"], run) => {
+        const last = joined.at(-1);
+        if (last?.form[1] === run.form[0] && last.asked[1] === run.asked[0]) {
+          last.form = [last.form[0], run.form[1]];
+          last.asked = [last.asked[0], run.asked[1]];
+        } else joined.push(run);
+        return joined;
+      }, []);
     const [mine, theirs] = [kept, spans].map((parts) =>
       unionSpans(parts.filter(([s, e]) => e > s))
     );
     return {
       kept: mine,
       spans: theirs,
+      runs,
+      inserted,
       // What is the form's stands in the place of nothing; and what is written
       // elsewhere is missing only from between two parts that are not.
       between: between.flatMap((place) => {
@@ -266,17 +305,42 @@ export class Held {
     return own;
   }
 
-  /** Whether the question writes these parts of a form: they are most of what
-   *  the two write there, counting what it puts in the place of a part. */
+  /** WHETHER THE QUESTION WRITES THESE PARTS OF A FORM.  Of the magnitude that
+   *  stands on them the runs the two share hold what tolerated damage leaves
+   *  ({@link damageLeaves}), or, damage coming in whole symbols, a window of
+   *  them is written and all but one; and so of what stands in their place in
+   *  the question.  A
+   *  change takes with it every gram that stands on it, so scattered pieces hold
+   *  little however many they are, and a repeat what it adds. */
   private writes(x: Experience, parts: readonly Span[]): boolean {
-    const { kept, between } = this.laid(x);
-    const put = between
-      .filter((gap) => stands(gap) && clipped([gap.form], parts).length > 0)
-      .map(({ asked }) => asked);
-    return dominates(
-      spanBytes(clipped(parts, kept)),
-      spanBytes(parts) + spanBytes(put),
-    );
+    const { runs, between, inserted } = this.laid(x);
+    const places = unionSpans([
+      ...runs.flatMap(({ form, asked: [q] }) =>
+        clipped([form], parts).map(([s, e]): Span => [
+          q + s - form[0],
+          q + e - form[0],
+        ])
+      ),
+      ...between.filter((gap) =>
+        stands(gap) && clipped([gap.form], parts).length > 0
+      ).map(({ asked }) => asked),
+      ...inserted.filter(({ at }) => parts.some(([s, e]) => s <= at && at <= e))
+        .map(({ asked }) => asked),
+    ]);
+    const W = this.ctx.space.maxGroup;
+    const holds = (c: Content, on: readonly Span[], said: readonly Span[]) => {
+      const kept = spanBytes(clipped(on, said));
+      const { held, owed } = standing(
+        c,
+        on,
+        said,
+        (inside) => damageLeaves(W, inside),
+      );
+      return held > 0 &&
+        (held >= owed || (kept >= W && spanBytes(on) - kept <= 1));
+    };
+    return holds(x.content, parts, runs.map(({ form }) => form)) &&
+      holds(this.content, places, runs.map(({ asked }) => asked));
   }
 
   /** Whether the question says `x` and not `y`: most of what is `x`'s own beside
@@ -286,14 +350,21 @@ export class Held {
   private tells(x: Experience, y: Experience): boolean {
     const own = this.own(x, y), about = this.subject(x);
     const told = clipped(own, about);
-    const [from, to] = longest(clipped(told, this.laid(x).kept));
+    const more = this.own(y, x), { kept } = this.laid(x);
+    // Only where both read the question do they contest it.
+    const holds = (z: Experience, parts: readonly Span[]): number =>
+      standing(
+        z.content,
+        parts,
+        this.laid(z).runs.filter(({ asked }) =>
+          clipped([asked], this.laid(x).spans).length > 0
+        ).map(({ form }) => form),
+      ).held;
     if (
       this.writes(x, own) || this.writes(x, told) ||
-      (spanBytes(about) < x.form.length &&
-        to - from >= twoQuanta(this.ctx.space.maxGroup))
+      holds(x, own) - holds(y, more) >= WINDOW_MASS
     ) return true;
     const [s, e] = longest(about), [a, b] = longest(this.subject(y));
-    const more = this.own(y, x), { kept } = this.laid(x);
     return told.length === 0 && this.writes(x, about) &&
       !this.writes(y, more) &&
       (spanBytes(clipped(own, kept)) === spanBytes(own) ||
@@ -373,6 +444,11 @@ export class Held {
     const all = x.form.length, about = this.subject(x);
     const { kept } = this.laid(x), said = clipped(about, kept);
     const W = this.ctx.space.maxGroup;
+    const { held, lost } = standing(
+      x.content,
+      [[0, all]],
+      this.laid(x).runs.map(({ form }) => form),
+    );
     const unsaid = clipped(about, unexplainedSpans(all, kept));
     return unsaid.length === 0 ||
       (this.isNamed(x) &&
@@ -383,7 +459,7 @@ export class Held {
       this.evidence(x) &&
         (this.writes(x, about) || this.writes(x, [[0, all]]) ||
           (spanBytes(about) === all &&
-            (rivals.length > 0 || 2 * spanBytes(said) >= all)));
+            (rivals.length > 0 || held >= lost)));
   }
 
   /** Whether the question writes a window at least of what an experience is
