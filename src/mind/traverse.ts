@@ -5333,11 +5333,11 @@ function oldestContextsOf(
   ).found;
 }
 
-/** Whether a span of the question is HELD ELSEWHERE: by a context that is
- *  neither `point` nor `voiced`, holds neither, and lies in neither.  No index
- *  says who holds a span — a window's containment rows are the chunks it
- *  OVERLAPS (`indexSubSpans`), so a climb from it proposes contexts that may
- *  not hold it — so holders are proposed by climbing and decided by their
+/** Whether a span of the question is HELD ELSEWHERE, with all of `beside`: by a
+ *  context that is neither `point` nor `voiced`, holds neither, lies in neither
+ *  and leads to neither.  No index says who holds a span — a window's
+ *  containment rows are the chunks it OVERLAPS (`indexSubSpans`), so a climb
+ *  from it proposes contexts that may not hold it — so holders are proposed by climbing and decided by their
  *  bytes, under the response's equivalence.  The climb starts from the
  *  smallest node of `point`'s own tree that holds the span (every context
  *  above it does too) and from the rarest window of each spelling — the
@@ -5356,6 +5356,7 @@ export function heldElsewhere(
   span: readonly [number, number],
   point: number,
   voiced: number,
+  beside: ReadonlyArray<readonly [number, number]> = [],
 ): "held" | "apart" | "saturated" {
   const W = ctx.space.maxGroup;
   const budget = readAllowance(ctx) * W;
@@ -5363,8 +5364,8 @@ export function heldElsewhere(
   const form = (id: number): Uint8Array => offsetCanon(ctx, read(ctx, id, cap));
   const pB = form(point);
   const vB = form(voiced);
-  const raw = question.subarray(span[0], span[1]);
-  const sp = offsetCanon(ctx, raw);
+  const raws = [span, ...beside].map(([s, e]) => question.subarray(s, e));
+  const all = raws.map((raw) => offsetCanon(ctx, raw)), [sp] = all;
   const seen = new Set<number>();
   const frontier: number[] = [];
   const push = (x: number): void => {
@@ -5385,22 +5386,26 @@ export function heldElsewhere(
     seen.add(x);
     for (const p of ctx.store.parentsFirst(x, budget)) push(p);
   }
-  const at = indexOf(pB, sp, 0);
   const pRaw = read(ctx, point, cap);
-  const own = at >= 0 && pRaw.length === pB.length
-    ? pRaw.subarray(at, at + sp.length)
-    : sp;
-  for (const bytes of [raw, sp, own]) {
+  const own = all.map((sp) => {
+    const at = indexOf(pB, sp, 0);
+    return at >= 0 && pRaw.length === pB.length
+      ? pRaw.subarray(at, at + sp.length)
+      : sp;
+  });
+  for (const spelt of [raws, all, own]) {
     let seed: number | null = null;
     let few = budget;
-    for (let o = 0; o + W <= bytes.length; o++) {
-      const wid = windowAt(ctx, bytes, o);
-      if (wid === null) continue;
-      const r = ctx.store.containersSlice(wid, 0, few).length +
-        ctx.store.parentsFirst(wid, budget).length;
-      if (r > 0 && (seed === null || r < few)) {
-        few = r;
-        seed = wid;
+    for (const bytes of spelt) {
+      for (let o = 0; o + W <= bytes.length; o++) {
+        const wid = windowAt(ctx, bytes, o);
+        if (wid === null) continue;
+        const r = ctx.store.containersSlice(wid, 0, few).length +
+          ctx.store.parentsFirst(wid, budget).length;
+        if (r > 0 && (seed === null || r < few)) {
+          few = r;
+          seed = wid;
+        }
       }
     }
     if (seed === null || seen.has(seed)) continue;
@@ -5418,9 +5423,12 @@ export function heldElsewhere(
     ctx,
     frontier,
     (bytes, y) => {
-      if (!ctx.store.hasNext(y)) return null;
+      const next = ctx.store.nextFirst(y, hubBound(ctx));
+      if (next.length === 0 || next.includes(point) || next.includes(voiced)) {
+        return null;
+      }
       const t = offsetCanon(ctx, bytes().subarray(0, cap));
-      return apart(t) && indexOf(t, sp, 0) >= 0 ? y : null;
+      return apart(t) && all.every((sp) => indexOf(t, sp, 0) >= 0) ? y : null;
     },
     {
       containers: false,

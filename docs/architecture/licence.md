@@ -34,22 +34,34 @@ question asks an experience (`Held.asks`) when
 - it says it **and no other**: beside each rival, a proposed form that leads
   elsewhere or that others lead to, it writes what is the experience's own; or
   what it holds of the one's own passes what it holds of the other's by what a
-  window adds (`WINDOW_MASS`); or, where a rival is about the same, nothing of
-  what that one has more (`test/190.32`);
+  window adds (`WINDOW_MASS`); or, where a rival is about the same, it leaves
+  out less of what the experience is about, or, but for damage, of what is its
+  own (`test/190.32`);
+- what it writes of it is **its own in the store** (`Held.isIts`): of a form it
+  leaves a window or more out of, no other experience holds all it writes
+  (`heldElsewhere`), proposed or not. The larger the corpus, the more of a form
+  that takes: `Habsburg` names the one Habsburg a small store knows, and none of
+  several;
 - it puts **no other thing** in the place of a part: a window or more, of a size
   with it, where the place is known by what stands at both sides, or what a
   rival says there (`test/190.36`).
 
-**Written** is a quantity of the kernel, not a count of bytes. Of a part, the
-magnitude is that of the grams standing on it, each weighed by how new it is
-(`standing`, `kernel.ts`); the question writes the part when the runs the two
-share hold as much of that as tolerated damage would leave of each gram
-(`damageLeaves`, `thresholds.md`), and hold as much of what stands in its place
-in the question:
+**Written** is a quantity of the kernel, not a count of bytes: of a part, the
+novelty of the grams standing on it, 1/N each (`standing`, `kernel.ts`). The
+question writes the part when the runs the two share hold as much of that as
+tolerated damage would leave of each gram (`damageLeaves`, `thresholds.md`), and
+hold as much of what stands in its place in the question:
 
 ```
-Σ held g  ≥  Σ (1 − 1/2W)^inside(g)      over the grams g on the part
+Σ held 1/N(g)  ≥  Σ (1 − 1/2W)^inside(g) / N(g)      over the grams g on the part
 ```
+
+Novelty counts grams, not bytes, so two parts of a span do not make up the span:
+the grams across their joint are in neither, and what one repeats of the other
+is new in each. The magnitude ‖g‖², whose repeats meet in pairs, weighs a whole
+span and never a part of one. Where the law asks whether **most** of a form is
+written (`Held.writesMost`), it weighs what is written against what is not, two
+contents each read alone.
 
 A change takes with it every gram that stands on it, so scattered pieces of a
 name hold little however many they are, a repeat only what it adds, and a gram

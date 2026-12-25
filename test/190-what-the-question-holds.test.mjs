@@ -12,7 +12,8 @@ import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { offsetCanon } from "../dist/src/mind/traverse.js";
 import { textCanon } from "../dist/src/canon.js";
-import { contentOf, likeness } from "../dist/src/kernel.js";
+import { contentOf, likeness, standing } from "../dist/src/kernel.js";
+import { Held } from "../dist/src/mind/held.js";
 import { defaultMechanisms } from "../dist/src/mechanisms.js";
 
 async function mindOf(corpus, seed = 7) {
@@ -1037,4 +1038,34 @@ test("190.36 what a rival writes in the form's place is the rival's", async () =
       ["current status of order 1077", "pending"],
     ],
   );
+});
+
+test("190.37 a part that several things of the store have names none of them", async () => {
+  const enc = (s) => new TextEncoder().encode(s);
+  const m = await mindOf([
+    ["Karl von Habsburg", "The father of Karl von Habsburg is Otto."],
+    ["Rothesay Castle", "The director of Rothesay Castle is Bruce Mann."],
+  ]);
+  const karl = m.resolve(enc("Karl von Habsburg"));
+  // Nobody proposes the other: that it is there is enough.
+  const named = (q) => new Held(m, enc(q)).asks(karl, [karl]);
+  const [part, damaged] = [
+    "Where was Habsburg born?",
+    "Tell me about Karl von Habsbrg",
+  ];
+  assert.deepEqual([part, damaged].map(named), [true, true]);
+  await m.ingest([
+    ["Gabriela von Habsburg", "The mother of Gabriela von Habsburg is Regina."],
+  ]);
+  assert.deepEqual([part, damaged].map(named), [false, true]);
+  await m.store.close();
+});
+
+test("190.38 what is held weighs the same whichever repeat of it that is", () => {
+  const whole = contentOf(new Uint8Array(32));
+  const [first, second] = [[0, 16], [16, 32]].map((half) =>
+    standing(whole, [[0, 32]], [half]).held
+  );
+  assert.ok(first > 0);
+  assert.equal(first, second);
 });

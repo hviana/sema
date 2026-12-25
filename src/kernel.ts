@@ -253,20 +253,22 @@ export const WINDOW_MASS = W * SCALES.length;
  *  parts and that one run writes, and `owed`, what `left` leaves of all that
  *  touch them, by how many of a gram's symbols are inside.
  *
- *  Novelty, 1/N a gram, is a MEASURE: over parts it adds, so what is held and
- *  what is lost make the whole.  The magnitude ‖g‖² does not, its repeats meeting
- *  in pairs, and so weighs a whole span ({@link inner}), never a part of one.
- *  Newness is counted on the parts alone: what repeats what stands outside them
- *  is new here.
+ *  Novelty, 1/N a gram, counts GRAMS and not bytes: two parts of a span hold less
+ *  than the span, which has besides them the grams that stand on where they meet
+ *  (fold-contract.md, Δ), and more, where one repeats the other.  So what is held
+ *  and what is lost are no two parts: the lost is what the whole adds to the
+ *  held, and the held is as new as it is among what is held, whichever repeat of
+ *  it that is.  The magnitude ‖g‖², whose repeats meet in pairs, weighs a whole
+ *  span ({@link inner}).
  *
- *  A gram whose piece of the parts is written and the rest not is on the joint of
- *  the part and what stands beside it (fold-contract.md, Δ), and counts for
- *  neither.  One pass over the span, however many the parts and the runs. */
+ *  Of a gram that goes past the parts only its piece of them is judged: where
+ *  that is written and the rest not, it counts for neither.  One pass over the
+ *  span, however many the parts and the runs. */
 export function standing(
   x: Content,
   parts: ReadonlyArray<readonly [number, number]>,
   said: ReadonlyArray<readonly [number, number]>,
-  left: (inside: number) => number = () => 0,
+  left: (inside: number) => number = () => 1,
 ): { held: number; owed: number } {
   const on = new Uint8Array(x.n), run = new Int32Array(x.n);
   for (const [a, b] of parts) on.fill(1, a, b);
@@ -277,8 +279,7 @@ export function standing(
       leaves = Array.from({ length: m + 1 }, (_, k) => left(k));
     for (const [gram, places] of grams) {
       if (!isWhole(gram)) continue;
-      const seen: number[] = [];
-      let near = 0;
+      const all = novelty(), kept = novelty();
       for (let i = 0; i < places.length; i += 2) {
         const to = places[i], from = to + 1 - m;
         let inside = 0, first = 0, last = 0;
@@ -288,18 +289,26 @@ export function standing(
           last = k;
         }
         if (inside === 0) continue;
-        while (near < seen.length && to - seen[near] >= REACH) near++;
-        seen.push(to);
-        const fresh = 1 / (seen.length - near), r = run[first];
-        const written = r > 0 && r === run[last];
+        const r = run[first], written = r > 0 && r === run[last];
         const whole = written && r === run[from] && r === run[to];
         if (written && !whole) continue;
-        if (whole) held += fresh;
-        owed += leaves[inside] * fresh;
+        if (whole) held += kept(to);
+        owed += leaves[inside] * all(to);
       }
     }
   });
   return { held, owed };
+}
+
+/** How new each next occurrence of a gram is: 1/N of those within reach. */
+function novelty(): (at: number) => number {
+  const seen: number[] = [];
+  let near = 0;
+  return (at) => {
+    while (near < seen.length && at - seen[near] >= REACH) near++;
+    seen.push(at);
+    return 1 / (seen.length - near);
+  };
 }
 
 /** WHAT TWO SPANS EXPLAIN OF ONE ANOTHER, 0 to 1: the one share times the other.

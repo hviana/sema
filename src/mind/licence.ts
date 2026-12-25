@@ -58,7 +58,8 @@ export interface Judged extends MechanismResult {
 }
 
 /** WHETHER A STORED FORM IS THE QUESTION: the one its bytes are, or, where it is
- *  none that leads on, one it writes but for damage ({@link Held.is}). */
+ *  none that leads on, one it writes but for damage ({@link Held.is}), or one
+ *  it asks and its own opening leads to (`spelledWholes`). */
 async function isTheQuestion(
   ctx: MindContext,
   query: Uint8Array,
@@ -69,7 +70,9 @@ async function isTheQuestion(
   if (itself !== null && (id === itself || ctx.store.hasNext(itself))) {
     return id === itself;
   }
-  return pre.held.is(id, (await pre.resonance()).map((h) => h.id));
+  const near = (await pre.resonance()).map((h) => h.id);
+  return pre.held.is(id, near) ||
+    (pre.spelled().includes(id) && pre.held.asks(id, near));
 }
 
 /** The licence of a form that is the question itself: all of it is accounted
@@ -122,7 +125,8 @@ export function licence(
   // A stretch may leave to the question it is cut from what that one says for
   // both: `… of France and Germany?`; what a premise answered is missing from
   // it, whatever it writes there.
-  const whole = !asked && spans.length > 0 && within !== undefined &&
+  const whole = !asked && isForm && spans.length > 0 &&
+    within !== undefined &&
     (within.answered !== null || !held.replaces(id, proposed)) &&
     within.asks(id, proposed);
   if (
