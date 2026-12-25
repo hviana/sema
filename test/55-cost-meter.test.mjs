@@ -543,7 +543,7 @@ test("15. the live record tells the two refusal gates apart", async () => {
   await mind.ingest(CORPUS);
   const steps = [];
   await mind.respondText(
-    "a famous tower and a director",
+    "the famous tower and a director",
     (s) => steps.push(s),
   );
   await store.close();

@@ -94,8 +94,8 @@ reaches less than every form.
 A region the store holds is read by its own node: it votes for the contexts the
 node names, or abstains past `√N` of them (`test/52`). Else it votes through its
 nearest resonance hit: an orphan top hit hands the vote to the nearest hit that
-climbs; a saturated one abstains only when nearest beyond `estimatorNoise`
-(`anchorFallback`).
+climbs; a saturated one abstains unless a hit that climbs explains the region as
+well (`anchorFallback`).
 
 ## Pins
 

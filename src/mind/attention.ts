@@ -109,8 +109,8 @@ export type RegionOutcome =
   | "nonpositive-df-weight"
   | "contrastive-margin-rejection";
 
-/** The best DIFFERENT-conclusion rival the contrastive-margin gate found
- *  while scanning an ordinary (approximate) region's ANN hits.
+/** Of an ordinary (approximate) region's ANN hits that conclude something its
+ *  voter does not, the one that holds most of it ({@link electByMargin}).
  *  Its roots/saturation/contextsReached are already available through
  *  `reaches` (serialiseReaches) for `node`; not duplicated here. */
 export interface ConsensusContrastiveRivalTrace {
@@ -140,7 +140,8 @@ export interface ConsensusRegionTrace {
     node: number;
     rank?: number;
     score: number;
-    /** How much of the region it holds: what the margin starts from. */
+    /** How much of the region it holds; where the region was contrasted, the
+     *  most a form of its conclusion does: what the margin starts from. */
     held: number;
   };
 
@@ -267,7 +268,7 @@ export interface StructuralResonanceVariantTrace {
   annHitsReturned: number;
 }
 
-/** One merged structural-resonance proposal actually examined via
+/** One structural-resonance proposal actually examined via
  *  edgeAncestors.  Retains node/variant/scores, but NOT
  *  roots/saturation/contextsReached/idf (already in `reaches`). */
 export interface StructuralResonanceCandidateTrace {
@@ -1239,8 +1240,8 @@ export async function voteRegions(
     // sharing a frame with several stored forms is held by each of them and is
     // evidence of none: the frame, not the span's own content, is what they
     // share, and each holds the same share of it.  So the region votes only when
-    // its top proposal holds more of it than the best rival that concludes
-    // otherwise (a different climb root-set), by more than one coordinate of
+    // what its top proposal concludes holds more of it than any other
+    // conclusion does ({@link electByMargin}), by more than one coordinate of
     // the fold resolves (1/√D, {@link estimatorNoise}).  A KNOWN region
     // (content-addressed) IS learnt content and skips the contrast.
     //
@@ -1266,6 +1267,7 @@ export async function voteRegions(
         },
       });
       contrastiveMargin = el.margin;
+      if (selected) selected.held = el.held;
       if (td && el.rival !== null) {
         const { id, score, held } = props[el.rival];
         const rank = (hits as readonly Hit[] | null)?.findIndex((x: Hit) =>
@@ -1992,19 +1994,27 @@ function said(ctx: MindContext, span: Content, hits: readonly Hit[]): Said[] {
       ? [h.score, h.score]
       : shares(span, node);
     return { ...h, held, mutual: held * back };
-  }).sort((a, b) => b.mutual - a.mutual);
+  }).sort((a, b) => b.mutual - a.mutual || a.id - b.id);
 }
 
 /** THE CONTRASTIVE ELECTION — the one admission of every APPROXIMATE
  *  proposal the climb weighs: a region's resonance hits, and the
- *  structural-resonance tier's merged proposals.  Proposals arrive best first.
- *  The candidate is the first whose reach CONCLUDES (roots, not saturated,
- *  idf > 0, not `excluded`) — or, with `firstOnly`, the first proposal itself,
- *  a region's own reading.  Its margin is what it holds of the span less what the first
- *  later proposal concluding DIFFERENTLY holds (all of it when none does); it is
- *  elected when the margin clears `floor`.  `examined` sees every reach read,
- *  for the trace. */
-function electByMargin(
+ *  structural-resonance tier's proposals.
+ *
+ *  Two measures, two questions.  WHO SPEAKS is asked of what a proposal and the
+ *  span explain of one another, the order the proposals arrive in: the first
+ *  whose reach CONCLUDES (roots, not saturated, idf > 0, not `excluded`) — or,
+ *  with `firstOnly`, the first itself, a region's own reading.  WHETHER THE
+ *  SPAN TELLS ITS CONCLUSION FROM ANOTHER is asked of what each holds of the
+ *  span, and it is asked of conclusions, each standing with the form that holds
+ *  most: a form that concludes nothing the winner does not stands for the
+ *  winner, however long it is, and any other against it.
+ *
+ *  `margin` is `held`, what the winner's conclusion holds, less what the
+ *  `rival` does (all of it when none concludes otherwise); it is elected when
+ *  the margin clears `floor`.  `examined` sees every reach read, for the
+ *  trace. */
+export function electByMargin(
   ctx: MindContext,
   N: number,
   reachMemo: Map<number, AncestorReach> | undefined,
@@ -2019,46 +2029,74 @@ function electByMargin(
   at: number;
   reach: AncestorReach | null;
   idf: number;
+  held: number;
   margin: number;
   rival: number | null;
   elected: boolean;
 } {
-  let at = -1;
-  let reach: AncestorReach | null = null;
-  let idf = 0;
-  let rival: number | null = null;
-  for (let i = 0; i < proposals.length; i++) {
+  const climb = (i: number): AncestorReach => {
     const r = edgeAncestors(ctx, proposals[i].id, N, reachMemo);
     opts.examined?.(i, r);
-    const concludes = !r.saturated && r.roots.length > 0;
-    if (reach === null && opts.firstOnly) {
-      [at, reach, idf] = [i, r, concludes ? idfOf(r, N) : 0];
-      if (!concludes) break;
-      continue;
-    }
-    if (!concludes) continue;
-    const df = idfOf(r, N);
-    if (df <= 0 || (opts.excluded?.(r.roots) ?? false)) continue;
-    if (reach === null) {
-      [at, reach, idf] = [i, r, df];
-    } else if (!sameRoots(r.roots, reach.roots)) {
+    return r;
+  };
+  const concludes = (r: AncestorReach): boolean =>
+    !r.saturated && r.roots.length > 0;
+  const eligible = (r: AncestorReach): boolean =>
+    concludes(r) && idfOf(r, N) > 0 && !(opts.excluded?.(r.roots) ?? false);
+
+  let at = -1;
+  let reach: AncestorReach | null = null;
+  for (let i = 0; i < proposals.length && reach === null; i++) {
+    const r = climb(i);
+    if (opts.firstOnly || eligible(r)) [at, reach] = [i, r];
+  }
+  let held = at < 0 ? 0 : proposals[at].held;
+  let rival: number | null = null;
+  if (reach === null || !concludes(reach)) {
+    return {
+      at,
+      reach,
+      idf: 0,
+      held,
+      margin: -Infinity,
+      rival,
+      elected: false,
+    };
+  }
+  // By what each holds, the first to conclude otherwise is the most any does,
+  // and whoever stands for the winner past it could not bring it level.
+  const byHeld = proposals.map((_, i) => i).filter((i) => i > at)
+    .sort((i, j) => proposals[j].held - proposals[i].held);
+  for (const i of byHeld) {
+    const r = climb(i);
+    if (!eligible(r)) continue;
+    if (!within(r.roots, reach.roots)) {
       rival = i;
       break;
     }
+    held = Math.max(held, proposals[i].held);
   }
-  const margin = reach === null
-    ? -Infinity
-    : proposals[at].held - (rival === null ? 0 : proposals[rival].held);
-  return { at, reach, idf, margin, rival, elected: margin > floor };
+  const margin = held - (rival === null ? 0 : proposals[rival].held);
+  return {
+    at,
+    reach,
+    idf: idfOf(reach, N),
+    held,
+    margin,
+    rival,
+    elected: margin > floor,
+  };
 }
 
-/** Set equality of two climb root lists (the "same conclusion" test the
- *  contrastive margin skips rivals by). */
+/** Whether every root of `a` is one of `b`'s: `a` concludes nothing else. */
+function within(a: readonly number[], b: readonly number[]): boolean {
+  const own = new Set(b);
+  return a.every((r) => own.has(r));
+}
+
+/** Whether two climbs reach the same roots. */
 function sameRoots(a: readonly number[], b: readonly number[]): boolean {
-  if (a.length !== b.length) return false;
-  const s = new Set(a);
-  for (const x of b) if (!s.has(x)) return false;
-  return true;
+  return a.length === b.length && within(a, b);
 }
 
 export function canonicalChunkId(
@@ -2343,25 +2381,17 @@ export function buildStructuralVariants(
   return variants;
 }
 
-/** Deterministic best-of tie-break for two proposals ranked for the SAME
- *  candidate id — what they explain, then annScore, then semanticConfidence,
- *  then variant kind, then sibling ids. */
-function betterProposal(
+/** Best first: what the two explain of one another; of a tie, the lowest id,
+ *  then the variant: its confidence, its kind, its siblings. */
+function byProposal(
   a: StructuralResonanceProposal,
   b: StructuralResonanceProposal,
-): boolean {
-  if (a.mutual !== b.mutual) return a.mutual > b.mutual;
-  if (a.annScore !== b.annScore) return a.annScore > b.annScore;
-  if (a.semanticConfidence !== b.semanticConfidence) {
-    return a.semanticConfidence > b.semanticConfidence;
-  }
-  if (VARIANT_KIND_ORDER[a.variant] !== VARIANT_KIND_ORDER[b.variant]) {
-    return VARIANT_KIND_ORDER[a.variant] < VARIANT_KIND_ORDER[b.variant];
-  }
-  if ((a.leftSiblingId ?? -1) !== (b.leftSiblingId ?? -1)) {
-    return (a.leftSiblingId ?? -1) < (b.leftSiblingId ?? -1);
-  }
-  return (a.rightSiblingId ?? -1) < (b.rightSiblingId ?? -1);
+): number {
+  return b.mutual - a.mutual || a.id - b.id ||
+    b.semanticConfidence - a.semanticConfidence ||
+    VARIANT_KIND_ORDER[a.variant] - VARIANT_KIND_ORDER[b.variant] ||
+    (a.leftSiblingId ?? -1) - (b.leftSiblingId ?? -1) ||
+    (a.rightSiblingId ?? -1) - (b.rightSiblingId ?? -1);
 }
 
 /** {@link structuralResonance}, charged to its own profiling phase — it is
@@ -2417,7 +2447,7 @@ export async function structuralResonance(
   if (trace) trace.variantBudget = ctx.cfg.haloQueryK;
 
   const middleBytes = query.subarray(ra.end, rb.start);
-  const proposals = new Map<number, StructuralResonanceProposal>();
+  const proposals: StructuralResonanceProposal[] = [];
   for (const variant of variants) {
     const spelled = concatBytes([variant.left, middleBytes, variant.right]);
     const hits = said(
@@ -2435,7 +2465,7 @@ export async function structuralResonance(
       });
     }
     for (const hit of hits) {
-      const candidate: StructuralResonanceProposal = {
+      proposals.push({
         id: hit.id,
         annScore: hit.score,
         held: hit.held,
@@ -2445,15 +2475,13 @@ export async function structuralResonance(
         variant: variant.kind,
         leftSiblingId: variant.leftSiblingId,
         rightSiblingId: variant.rightSiblingId,
-      };
-      const prev = proposals.get(hit.id);
-      if (prev === undefined || betterProposal(candidate, prev)) {
-        proposals.set(hit.id, candidate);
-      }
+      });
     }
   }
-  if (trace) trace.mergedProposals = proposals.size;
-  if (proposals.size === 0) {
+  if (trace) {
+    trace.mergedProposals = new Set(proposals.map((p) => p.id)).size;
+  }
+  if (proposals.length === 0) {
     if (trace) {
       trace.noiseFloor = estimatorNoise(ctx.store.D);
       trace.outcome = "empty";
@@ -2461,9 +2489,7 @@ export async function structuralResonance(
     return null;
   }
 
-  const sorted = [...proposals.values()].sort((a, b) =>
-    b.mutual - a.mutual || a.id - b.id
-  );
+  proposals.sort(byProposal);
 
   // One shared shape for every `examined` entry: only `outcome`
   // varies across the six exit points below, so build it once instead of
@@ -2487,9 +2513,9 @@ export async function structuralResonance(
   };
 
   // ── ADMISSION BY MARGIN, not by votes (see voteRegions' note) ─────────
-  // What this site measures: how much more of the whole its variant spells the
-  // best proposal holds (times its confidence) than the runner-up, against
-  // `estimatorNoise(D)`.  What it does NOT measure: how many regions voted,
+  // What this site measures: how much more of the whole a variant spells the
+  // best proposal's conclusion holds (times the variant's confidence) than any
+  // other does, against `estimatorNoise(D)`.  What it does NOT measure: how many regions voted,
   // or whether the query's regions agree — that is voteRegions' question, and
   // here an imagined whole has already replaced them.  The two bars are both
   // derived (thresholds.md), and neither is a tuning of the other.
@@ -2501,7 +2527,7 @@ export async function structuralResonance(
     ctx,
     N,
     reachMemo,
-    sorted.map((p) => ({ id: p.id, held: p.effectiveScore })),
+    proposals.map((p) => ({ id: p.id, held: p.effectiveScore })),
     estimatorNoise(ctx.store.D),
     {
       excluded: (roots) =>
@@ -2517,7 +2543,7 @@ export async function structuralResonance(
     if (won.reach !== null) trace.contrastiveMargin = won.margin;
     seenReach.forEach((r, i) =>
       recordExamined(
-        sorted[i],
+        proposals[i],
         i === won.at
           ? "selected"
           : i === won.rival
@@ -2528,7 +2554,7 @@ export async function structuralResonance(
           ? "no-roots"
           : idfOf(r, N) <= 0
           ? "nonpositive-idf"
-          : won.reach !== null && sameRoots(r.roots, won.reach.roots)
+          : won.reach !== null && within(r.roots, won.reach.roots)
           ? "same-as-selected"
           : "same-as-endpoint",
       )
@@ -2540,7 +2566,7 @@ export async function structuralResonance(
       : "margin-rejected";
   }
   if (!won.elected || won.reach === null) return null;
-  const proposal = sorted[won.at];
+  const proposal = proposals[won.at];
   return {
     proposal,
     reach: won.reach,

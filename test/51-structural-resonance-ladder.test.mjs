@@ -11,8 +11,10 @@ import { SQliteStore } from "../dist/src/store-sqlite.js";
 import {
   buildStructuralVariants,
   climbAttention,
+  electByMargin,
   structuralResonance,
 } from "../dist/src/mind/attention.js";
+import { contentOf, shares } from "../dist/src/kernel.js";
 import { gistOf, resolve } from "../dist/src/mind/primitives.js";
 import {
   junctionContainers,
@@ -549,4 +551,181 @@ test("13. double-synonym: both sides replaced, each by an equivalent the corpus 
     ["red square"],
   );
   await m.store.close();
+});
+
+// ── The contrastive election (`electByMargin`) ───────────────────────────
+//
+// The bytes of each form say what it holds of the span and what the two
+// explain of one another; what a form concludes is given (`leads`), so each
+// case states exactly who competes with whom.
+
+const elect = (span, forms, opts = {}) => {
+  const mind = opts.mind;
+  const reach = new Map();
+  const said = forms.map(({ bytes, leads }, i) => {
+    const [held, back] = shares(contentOf(span), contentOf(bytes));
+    const id = 1000 + i;
+    reach.set(id, {
+      roots: leads,
+      contextsReached: leads.length,
+      saturated: false,
+    });
+    return { id, held, mutual: held * back, bytes, leads };
+  }).sort((a, b) => b.mutual - a.mutual);
+  const seen = [];
+  const won = electByMargin(mind, 100, reach, said, 1 / 32, {
+    examined: (i) => seen.push(i),
+    ...(opts.excluded ? { excluded: opts.excluded } : {}),
+  });
+  return { ...won, winner: said[won.at], against: said[won.rival], seen, said };
+};
+const orders = (xs) =>
+  xs.length < 2
+    ? [xs]
+    : xs.flatMap((x, i) =>
+      orders(xs.filter((_, j) => j !== i)).map((o) => [x, ...o])
+    );
+/** `n` bytes, the first `shared` the span's own (byte i is i), the rest none
+ *  of its. */
+const opening = (n, shared) =>
+  Uint8Array.from({ length: n }, (_, i) => (i < shared ? i : 128 + i));
+
+test("a rival is not hidden by a lesser one that explains the span better than it", async () => {
+  const mind = mk();
+  const span = opening(32, 32);
+  const A = { bytes: opening(27, 26), leads: [1] };
+  const B = { bytes: opening(21, 20), leads: [2] };
+  const C = { bytes: opening(42, 27), leads: [3] };
+  // A is what the span and a form explain best of one another; C holds more of
+  // the span and concludes otherwise; B is less than A on both.
+  const [a, b, c] = [A, B, C].map(({ bytes }) => {
+    const [held, back] = shares(contentOf(span), contentOf(bytes));
+    return { held, mutual: held * back };
+  });
+  assert.ok(a.mutual > b.mutual && b.mutual > c.mutual, "the premise's order");
+  assert.ok(c.held > a.held && a.held > b.held, "and what each holds");
+
+  for (const forms of [...orders([A, C]), ...orders([A, B, C])]) {
+    const won = elect(span, forms, { mind });
+    assert.equal(won.winner.leads[0], 1);
+    assert.equal(won.against.leads[0], 3, "the rival that holds most decides");
+    assert.equal(won.margin, a.held - c.held);
+    assert.equal(won.elected, false);
+  }
+  // Without C the span does tell A from B.
+  assert.equal(elect(span, [A, B], { mind }).elected, true);
+  await mind.store.close();
+});
+
+test("no lesser competitor turns a refusal into an election, in any order", async () => {
+  const mind = mk();
+  // A plain LCG: every draw is the same in every run.
+  let x = 51;
+  const draw = (n) =>
+    Math.floor(
+      (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296 * n,
+    );
+  let refused = 0;
+  for (let round = 0; round < 400; round++) {
+    const span = opening(16 + draw(24), 64);
+    const form = (leads) => {
+      const from = draw(span.length - 4);
+      const kept = span.subarray(from, from + 4 + draw(span.length - from - 3));
+      const own = Uint8Array.from({ length: draw(40) }, () => 100 + draw(120));
+      return { bytes: Uint8Array.from([...kept, ...own]), leads: [leads] };
+    };
+    const forms = Array.from({ length: 2 + draw(3) }, (_, i) => form(i));
+    const before = elect(span, forms, { mind });
+    if (before.elected) continue;
+    refused++;
+    const lesser = form(99);
+    const [held, back] = shares(contentOf(span), contentOf(lesser.bytes));
+    if (held >= before.winner.held || held * back >= before.winner.mutual) {
+      continue;
+    }
+    for (const o of [[lesser, ...forms], [...forms, lesser]]) {
+      const after = elect(span, o, { mind });
+      assert.equal(after.elected, false, `round ${round}`);
+      assert.equal(after.margin, before.margin);
+    }
+  }
+  assert.ok(refused > 20, `the draw must refuse (${refused})`);
+  await mind.store.close();
+});
+
+test("a long form that concludes what the winner does stands for it, and one that concludes otherwise against it", async () => {
+  const mind = mk();
+  const span = enc("planet.");
+  const word = { bytes: enc("plan"), leads: [1, 2] };
+  const holders = [
+    { bytes: enc("The largest planet is Jupiter."), leads: [1] },
+    { bytes: enc("What is the largest planet of all?"), leads: [2] },
+  ];
+  const won = elect(span, [word, ...holders], { mind });
+  assert.equal(won.winner.bytes, word.bytes, "the word speaks for the span");
+  assert.equal(won.rival, null, "nothing concludes otherwise");
+  assert.equal(won.elected, true);
+  assert.ok(won.held > won.winner.held, "its conclusion holds what they hold");
+
+  // The same length and the same share, leading elsewhere: the span does not
+  // tell the two apart.
+  const apart = { bytes: enc("The nearest planet is Mercury."), leads: [3] };
+  const lost = elect(span, [word, holders[0], apart], { mind });
+  assert.equal(lost.against.leads[0], 3);
+  assert.equal(lost.elected, false);
+  await mind.store.close();
+});
+
+test("a form two variants propose stands with the one that holds most, and an excluded one with none", async () => {
+  const mind = mk();
+  const span = opening(32, 32);
+  const winner = { bytes: opening(27, 26), leads: [1] };
+  // One conclusion read twice: the reading that explains the span better holds
+  // less of it.
+  const twice = [
+    { bytes: opening(21, 20), leads: [2] },
+    { bytes: opening(42, 27), leads: [2] },
+  ];
+  assert.equal(elect(span, [winner, ...twice], { mind }).elected, false);
+  const excluded = (roots) => roots[0] === 2;
+  assert.equal(
+    elect(span, [winner, ...twice], { mind, excluded }).elected,
+    true,
+  );
+  await mind.store.close();
+});
+
+test("an election reads no more reaches than it has proposals", async () => {
+  const mind = mk();
+  const span = opening(32, 32);
+  const forms = Array.from(
+    { length: 12 },
+    (_, i) => ({ bytes: opening(30 + i, 27 - i), leads: [i % 2] }),
+  );
+  const { seen, said } = elect(span, forms, { mind });
+  assert.equal(new Set(seen).size, seen.length);
+  assert.ok(seen.length <= said.length);
+  await mind.store.close();
+});
+
+test("a question's second thing is answered whatever the index happens to propose", async () => {
+  const CORPUS = [
+    ["Difoce", "Difoce is famous for the Panalwa harbor"],
+    ["Zotel", "Zotel is famous for the Xegonha castle"],
+    ["Guquidi", "Guquidi is famous for the Numo library"],
+    ["Diquidi", "Diquidi is famous for the Papa tower"],
+    ["Pamarwa", "Pamarwa is famous for the Zoquigu market"],
+  ];
+  for (let seed = 1; seed <= 12; seed++) {
+    const m = mk(seed);
+    await m.ingest(CORPUS);
+    const answer = await m.respondText("Guquidi and the Papa tower");
+    assert.match(answer, /Numo library/, `seed ${seed}`);
+    assert.match(
+      answer,
+      /Diquidi is famous for the Papa tower/,
+      `seed ${seed}`,
+    );
+    await m.store.close();
+  }
 });

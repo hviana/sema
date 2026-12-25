@@ -61,12 +61,9 @@ const ANALOGY = [
   ["water is frigid so water is freezing", "freezing"],
 ];
 
-// The query names the two contexts by forms the store does NOT hold as its own
-// nodes (`frigid steel` reverses what was learnt): a region the store holds
-// votes through its own node, exactly, and an exact vote has no noise for a
-// band to resolve — `steel is frigid` stopped covering the band for that
-// reason.
-const QUERY = "frigid steel";
+// The query names two contexts by a word of each, and what else its regions
+// hold parts them by less than the band at every seed.
+const QUERY = "brittle or frigid";
 
 /** The climb's per-anchor commit record for one query. */
 async function commitRecord(seed, train, query) {
@@ -86,10 +83,9 @@ async function commitRecord(seed, train, query) {
 const bandOf = (a) => Math.sqrt(Math.max(1, a.contributingVotes ?? 1)) * SIGMA;
 
 test("an anchor inside its band of the dominant is never refused by the floor", async () => {
-  // THE REGRESSION, stated exactly. Without the band, seed 1 rejects the
-  // runner-up with ["below-natural-break","below-consensus-floor"] at a margin
-  // of 0.013 — a third of its own resolution — while the dominant that beat it
-  // by that margin was exempt from both gates. Measured at 6 of 24 seeds.
+  // THE REGRESSION, stated exactly. Without the band the runner-up is refused
+  // by the consensus floor at a margin of 0.002 — a small part of its own
+  // resolution — while the dominant that beat it by that margin was exempt.
   let rescued = 0;
   for (const seed of [1, 7, 8, 18, 20, 22, 23, 42]) {
     const anchors = await commitRecord(seed, ANALOGY, QUERY);

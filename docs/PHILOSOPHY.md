@@ -171,8 +171,10 @@ attention's job, the consensus climb (`attention.ts`).
    corroborating evidence, is every stored window its cut split.
 2. **Lookup.** A region that is a stored form looks itself up exactly. Any other
    region searches by gist, is weighed on the bytes of what it finds, and pays a
-   margin: what it finds must hold more of it than the best rival conclusion
-   does, by the noise floor, scaled by how much of it is not stored.
+   margin. What it and a form explain best of one another speaks for it; the
+   conclusion that form leads to must then hold more of it than any other
+   conclusion does, each through the form that holds most, by the noise floor,
+   scaled by how much of it is not stored.
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
    stored contexts it reaches. The climb stops at a named saturation when a node
    reaches more than `√N` contexts, because past that point reading further

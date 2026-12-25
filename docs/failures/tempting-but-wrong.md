@@ -1,6 +1,6 @@
-# Tempting but Wrong — 14 Traps
+# Tempting but Wrong — 15 Traps
 
-Fourteen shortcuts that look plausible and break an invariant. Each states what
+Fifteen shortcuts that look plausible and break an invariant. Each states what
 not to do, why it fails, and what to do instead. **Some things are universal:
 discovering bugs:**
 
@@ -179,3 +179,16 @@ shortcuts that pass review and fail the evidence.
   meet is no conclusion, and the market decides as it would without it. A
   refusal needs evidence that the answer is incompatible, which a bounded search
   over stored facts cannot give.
+
+### 15. Electing and contrasting forms by one measure
+
+- **Tempting:** let what a form and the span explain of one another both pick
+  the winner and set its margin; or, the margin being on what each form holds,
+  count every form of other roots as a rival.
+- **Refuted:** on one measure the length of a form passes for evidence, so of
+  several forms sharing a frame with the span the shortest always wins and the
+  margin refuses nothing. On plain holding, every long form that contains the
+  winner vetoes it: `planet.` could not speak through `plan` because the very
+  facts `plan` leads to hold more of it.
+- **Instead:** the two measures answer two questions, and the second is asked of
+  conclusions, not of forms (`electByMargin`, `attention.ts`; `test/51`).

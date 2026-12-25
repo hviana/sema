@@ -338,17 +338,13 @@ test("7. resonance outcomes: ineligible reasons are named and a margin-rejected 
   }
 
   // A margin rejection needs resonance to actually PRODUCE a proposal and
-  // then find it indistinguishable from its runner-up.  On the tight
-  // `red then square` the single surviving proposal clears the noise floor and
-  // is accepted; spreading the two attributes apart puts many more pairs in
-  // play, and the pair that reaches resonance proposes an ANN neighbour its
-  // rival matches — which is exactly the case this field exists to report.
+  // then find it indistinguishable from another conclusion.  On the tight
+  // `red then square` the conclusion elected holds clearly more of the whole
+  // than any other and is accepted; with `and` between them another holds as
+  // much — which is exactly the case this field exists to report.
   const mMargin = mk(1);
   await mMargin.ingest(NO_BRIDGE_CORPUS);
-  const { steps: marginSteps } = await trace(
-    mMargin,
-    "red and then later on a square",
-  );
+  const { steps: marginSteps } = await trace(mMargin, "red and then square");
   await mMargin.store.close();
   const marginStep = climbStep(marginSteps);
   const marginRejected = (marginStep.data.crossRegion?.probes ?? []).filter(
