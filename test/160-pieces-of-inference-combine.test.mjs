@@ -88,7 +88,7 @@ test("160.4 a further topic is the market's answer to its own run of the questio
     const r = await ground(q, run);
     asked.push([
       new TextDecoder().decode(q.subarray(run[0], run[1])),
-      r && new TextDecoder().decode(r),
+      r && new TextDecoder().decode(r.bytes),
     ]);
     return r;
   };

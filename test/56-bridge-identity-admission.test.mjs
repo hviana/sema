@@ -18,7 +18,7 @@
 // them as one.  Only byte-exact alignment does — and the bridge, which does
 // exactly that, refused it for producing NO substitution.
 //
-// WHAT MUST NOT REGRESS (the documented prefix trap, bridge.ts): when the
+// WHAT MUST NOT REGRESS (the prefix trap): when the
 // query is a strict byte-PREFIX of several candidates that continue
 // differently, the bridge must still refuse — nothing corroborates picking
 // one continuation over another, and the surplus IS the invented answer.
@@ -146,7 +146,7 @@ test("7. an omitted CORPUS-COMMON span is explained; a RARE one is not", async (
 
   const N = corpusN(mind);
   const W = mind.space.maxGroup;
-  // The predicate under test, mirrored exactly (bridge.ts explainedSpan).
+  // The predicate under test, mirrored exactly.
   const explained = (text) => {
     const b = new TextEncoder().encode(text);
     if (b.length < W) return true;

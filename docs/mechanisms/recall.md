@@ -36,7 +36,12 @@ Where it says the form, that is read to the byte (`Held.tells`): it writes more
 than half of what `y` does not, in whatever order. So a slip in a name, the
 question put the other way round, and a chain (from `Who composed W?` to
 `Where was the composer of W born?`) all hold it, and what the question writes
-beside the form is no evidence for a rival (`test/190.11`–`190.13`).
+beside the form is no evidence for a rival (`test/190.11`–`190.13`). What
+followed says part of the form again; a question that ends before that part asks
+for it (`What is the kettle made of?`, of `The kettle is made of copper`;
+`test/190.15`). One topic beside another writes all of what tells the form, or
+is read by the kernel law below: half of a form that names nothing is as much of
+a rival's (`test/190.17`).
 
 Where it holds only a stretch `z` of a longer experience, the kernel weighs it.
 `H(a, b)` is the product of the two contents, transported to where they agree
@@ -61,21 +66,24 @@ of elsewhere, a window or more of its own. So is one that keeps the **frame** a
 rival has too and, in the place between, takes away as much of what tells the
 two apart as it keeps, or writes as much of its own (`Held.rewrites`,
 `test/190.9`): damage leaves most of a name, and a frame alone
-(`the population of`) is none. Both count bytes: a name never stored that keeps
-most of a stored one's bytes, in order, is read as that one damaged. A question
-that names it, and that no rival it names explains better, is answered though it
-holds little of the form's wording. Either way it is only a **premise**
+(`the population of`) is none. A part only moved is no other thing, and a
+subject the frame itself writes (`opened`) is not named by the frame
+(`test/190.16`). Both count bytes: a name never stored that keeps most of a
+stored one's bytes, in order, is read as that one damaged. A question that names
+it, and that no rival it names explains better, is answered though it holds
+little of the form's wording. Either way it is only a **premise**
 (`mechanism-market.md`) where the question **asks past** it: says, beside what
 the experience accounts for, something the store knows and the experience does
-not write (`Held.asksPast`).
+not write (`Held.asksPast`). A form written in full, whatever stands between its
+parts, is no premise (`Held.writes`, `test/190.14`).
 
 **A stretch of a question** (`closure.md`) is a topic of its own when it says
 most of a form or what the form is about: `Thank you very much!` closes many. It
 may leave to the rest of the question what the two share: `and France?`, after
 the capital of Italy was asked, completes the question about France in full, and
-writes nothing else (`Held.elided`, `test/37` 37.9). What the two share may
-stand after it as well: of several things each asked
-`the X tower, who sweeps it?`, every one is answered (`test/14`).
+writes nothing else (`Held.elided`, `test/36`). What the two share may stand
+after it as well: of several things each asked `the X tower, who sweeps it?`,
+every one is answered (`test/14`).
 
 **Said another way.** Where the corpus shows the question's part and the form's
 to stand for one another (`exact-vs-approximate.md`), the question is read as
@@ -113,8 +121,8 @@ echoed. Else silence.
 
 ## Cost
 
-The question itself costs `STEP`; a held form costs `CONCEPT`, and one more per
-licensed part. The floor is `STEP`.
+The question itself, and a form it writes in full, cost `STEP`; a held form
+costs `CONCEPT`, and one more per licensed part. The floor is `STEP`.
 
 ## Pins
 

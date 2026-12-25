@@ -1880,7 +1880,7 @@ export abstract class AbstractStore implements Store {
    *  DECIDED BY BYTES.  A proposal must be a form a deposit learnt WHOLE,
    *  identical but for one span within the {@link identityBudget} of its
    *  length: a fixed window merges short forms that mean different things
-   *  (`X date of birth` / `X date of death`, and ten answers were lost).  No
+   *  (`X date of birth` / `X date of death`).  No
    *  vector is read: the bytes say all of it, whatever the index holds. */
   private nearDedupTarget(
     kids: NodeId[],

@@ -185,7 +185,7 @@ export type {
   SaturationReason,
   SaturationStop,
 } from "./types.js";
-import { think } from "./pipeline.js";
+import { think, type Thought } from "./pipeline.js";
 import { articulate } from "./articulation.js";
 import { ingest, reindexContainment } from "./learning.js";
 import { rItem } from "./trace.js";
@@ -740,7 +740,7 @@ export class Mind implements MindContext {
     query: Uint8Array,
     [a, b]: readonly [number, number],
     whole: Held,
-  ): Promise<Uint8Array | null> {
+  ): Promise<Thought | null> {
     // THE RUN IS READ WITH THE QUESTION, never again: its recognition and its
     // climb are the question's within it (`recognitionWithin`,
     // `attentionWithin`), and what is a function of bytes alone — perception,
@@ -787,8 +787,7 @@ export class Mind implements MindContext {
     this._edgeChoice = new Map();
     this._prevSeen = null;
     try {
-      return (await think(this, stretch, this.mechanisms, whole))?.bytes ??
-        null;
+      return await think(this, stretch, this.mechanisms, whole);
     } finally {
       Object.assign(this, outer);
     }

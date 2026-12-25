@@ -28,7 +28,9 @@ import { DEFAULT_CONFIG } from "./config.js";
 import { LifeMemo } from "./memo.js";
 
 const W = DEFAULT_CONFIG.geometry.maxGroup;
-/** The gram lengths: half a window, the window, two. */
+/** The gram lengths: half a window, the window, two.  The fold's own: the
+ *  window a mind groups by (`geometry.maxGroup`) shapes the tree, never what a
+ *  span's vector is. */
 export const SCALES: readonly number[] = [W >> 1, W, 2 * W];
 /** The shortest and the longest wavelength. */
 const LO = W, HI = W ** 5;

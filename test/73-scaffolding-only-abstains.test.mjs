@@ -34,9 +34,9 @@ test("a question of nothing but the shared frame names no form", async () => {
 
 test("a window's places are counted on both surfaces: a shared opening is scaffolding", async () => {
   // `Wher` opens 54 questions, each folding it as its first chunk: ONE chunk
-  // overlaps it, and it is the child of 54 forms.  Counted by containers
-  // alone it read as rare (1 place); the places a window is held are both
-  // surfaces, as `windowRarity` counts them, so it is frame.
+  // overlaps it, and it is the child of 54 forms.  The places a
+  // window is held are both surfaces, as `windowRarity` counts them, so it is
+  // frame.
   const { hubWindows } = await import("../dist/src/mind/traverse.js");
   const towns = ["Ashgrove", "Brindle", "Coldmere", "Dunmarsh", "Elmstead"];
   const items = [];

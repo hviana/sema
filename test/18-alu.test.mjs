@@ -163,9 +163,9 @@ test("a mind registered without the ALU does not compute", async () => {
 // ── 8b. Every reading ends: an operation consumes the term that named it ──
 
 test("an operation named after its operand ends, whatever the operation", async () => {
-  // A fired span that left its own operator in the stream fired again for ever:
-  // "9 sqrt" grew the heap until the process died.  Infix is an operand on both
-  // sides; a unary op after its number names nothing.
+  // A fired span that leaves its own operator in the stream fires again for
+  // ever.  Infix is an operand on both sides; a unary op after its number names
+  // nothing.
   const parser = new QueryParser(new Alu());
   for (const { form } of new Alu().registry.formEntries()) {
     for (
@@ -181,7 +181,7 @@ test("an operation named after its operand ends, whatever the operation", async 
   assert.equal(await m.respondText("7 minus 2"), "5");
   assert.equal(await m.respondText("sqrt 144"), "12");
   assert.notEqual(await m.respondText("in 2.6.10 not"), "in 2.6.0");
-  // Nor does a size run away: these held the process for minutes.
+  // Nor does a size run away: each of these is refused before it is computed.
   assert.equal(await m.respondText("9^9^9^9"), "");
   await m.respondText("what is pow 9 pow 9 9");
   await m.store.close();

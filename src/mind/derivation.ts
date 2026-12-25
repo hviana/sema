@@ -155,6 +155,17 @@ export function spansWithin<T extends { start: number; end: number }>(
     .map((x) => ({ ...x, start: x.start - a, end: x.end - a }));
 }
 
+/** The parts of `spans` that lie in one of `others`. */
+export function clipped(
+  spans: ReadonlyArray<Span>,
+  others: ReadonlyArray<Span>,
+): Span[] {
+  return spans.flatMap(([a, b]) =>
+    others.map(([s, e]): Span => [Math.max(a, s), Math.min(b, e)])
+      .filter(([s, e]) => e > s)
+  );
+}
+
 /** The `[start, end)` gaps of `[0, queryLen)` NOT covered by `accounted` — the
  *  union-of-spans reading the ladder prices at PASS per byte, and the raw
  *  material every closure decision measures.  Clipped to the question, sorted

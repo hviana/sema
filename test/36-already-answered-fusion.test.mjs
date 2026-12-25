@@ -82,7 +82,7 @@ test("fuseAttention: a stretch whose continuation is already answered in the que
   // conversation's own turn + reply, and are owed: only the reading of what the
   // question goes on to say can refuse `reply-greet`.  Around the other side of
   // primary, a genuine further topic with no embedded answer.
-  const text = "greet reply-greet then OTHER red circle";
+  const text = "greet reply-greet then OTHER red then circle";
   const at = text.indexOf("then OTHER");
   const out = await fused(m, enc(text), "PRIMARYANCHORTEXT", [at, at + 10]);
   assert.ok(

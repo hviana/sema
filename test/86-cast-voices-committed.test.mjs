@@ -194,8 +194,7 @@ test("an analogy still transfers from a structure the query never names", async 
 });
 
 test("a question that writes two structures out displaces neither", async () => {
-  // Redirection read the second as what replaces the first, accounted for both,
-  // and voiced `4` alone.
+  // The second replaces nothing of the first: each is asked, and each answered.
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([
     ["What is the capital of France?", "The capital of France is Paris."],

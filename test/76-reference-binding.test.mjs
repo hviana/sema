@@ -690,9 +690,8 @@ test("PRECEDENT: precedents that disagree without a majority say nothing", async
 test("PRECEDENT: a lone precedent answers no question but its own", async () => {
   // `TINTA … AZUL …` against the one deposit `TINTA … BRANCA …` is `the capital
   // of Peru` against the one deposit `the capital of France`: one precedent
-  // shows nothing of whether what varies decides the answer, and saying it for
-  // being near voiced `Paris` for Peru.  A second deposit that varies elsewhere
-  // and says the same is what shows it.
+  // shows nothing of whether what varies decides the answer.  A second deposit
+  // that varies elsewhere and says the same is what shows it.
   const m = await mindWith([COLOUR, CAPITAL]);
   for (const q of [PAINT_Q, "What is the capital of Peru?"]) {
     assert.equal(clean((await m.respond(q)).bytes).trim(), "", q);

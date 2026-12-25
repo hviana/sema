@@ -18,6 +18,7 @@ import { unspoken, type WindowIndex, windowIndex } from "./evidence.js";
 import { containsSpan, follow, orderedRuns } from "./match.js";
 import { joinWithBridge, pivotInto } from "./resonance.js";
 import {
+  clipped,
   closed,
   closeOver,
   type ClosureLayer,
@@ -616,15 +617,18 @@ export function fusionLayer(
       { start: query.length, bytes: primary },
     ];
     const whole = pre.within ?? pre.held;
-    const lent: Span[] = [];
     const t = ctx.trace?.enter("fuseAttention", [
       rItem(primary, "primary"),
       ...owed.map(([a, b]) => rItem(query.subarray(a, b), "unexplained")),
     ]);
     for (const [a, b] of owed) {
       if (ctx.meter) ctx.meter.topicGroundings++;
-      const g = await ctx.groundStretch(query, [a, b], whole);
-      if (g === null || g.length === 0) continue;
+      const thought = await ctx.groundStretch(query, [a, b], whole);
+      if (thought === null || thought.bytes.length === 0) continue;
+      const g = thought.bytes;
+      // What it stands on is priced already: it is no further topic.
+      const own = thought.accounted.map(([s, e]): Span => [a + s, a + e]);
+      if (clipped(own, left).length === 0) continue;
       // Already answered: the question goes on to say it (an exchange's own
       // reply, or a fact it stands on) or what it leads to (the asker states an
       // answer, and `g` is what was asked), or a piece does, or the derivation
@@ -651,11 +655,6 @@ export function fusionLayer(
         continue;
       }
       pieces.push({ start: a, bytes: g });
-      if (pre.within === undefined && asked !== null) {
-        for (const id of ctx.store.prevFirst(asked, hubBound(ctx))) {
-          lent.push(...pre.held.lent(id, [a, b]));
-        }
-      }
     }
     if (pieces.length === 1) {
       t?.done(
@@ -665,9 +664,7 @@ export function fusionLayer(
       return null;
     }
 
-    // What a stretch elides is written with the answer's own form, and places
-    // neither.
-    pieces[0].start = placeOf(state.accounted, lent)?.[0] ?? query.length;
+    pieces[0].start = at?.[0] ?? query.length;
     pieces.sort((a, b) => a.start - b.start);
     let out = pieces[0].bytes;
     for (let i = 1; i < pieces.length; i++) {

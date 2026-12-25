@@ -61,8 +61,10 @@ own end, in order, and is never revisited.
   topic: a stretch answers when it holds an experience (`recall.md`), judged by
   the question it was cut from (`Precomputed.within`), and nothing the
   derivation came through (`through`) or the question already says, verbatim or
-  in its order (`isSaid`), is said again (`test/36`, `test/37`, `test/153`). An
-  answer stands where what it alone accounts for does (`placeOf`).
+  in its order (`isSaid`), is said again (`test/36`, `test/37`, `test/153`). One
+  that stands only on what the answer already accounts for is no further topic
+  (`test/190.14`). An answer stands where what it alone accounts for does
+  (`placeOf`).
 
 ## What the law decides, and what it does not
 

@@ -686,18 +686,6 @@ export async function computeAttention(
     const kept = allVotes.filter((v) => v.end > opening);
     if (kept.length < allVotes.length) pooled = poolVotes(ctx, kept);
   }
-  // The floor prices INDEPENDENT regions: what is held against it is read with
-  // a joint binding and its own parts as one piece of evidence (heldByJoint).
-  // The ranking keeps all.
-  const alone = cross.votes.length > 0
-    ? poolVotes(
-      ctx,
-      heldByJoint(
-        rvs.votes.filter((v) => !cross.superseded.has(v)),
-        cross.votes,
-      ).filter((v) => v.end > opening),
-    ).votesIdf
-    : null;
   return commitVotes(
     ctx,
     pooled,
@@ -707,7 +695,6 @@ export async function computeAttention(
     td,
     cfg,
     opening,
-    alone,
   );
 }
 
@@ -1331,42 +1318,6 @@ export async function voteRegions(
   };
 }
 
-/** A JOINT BINDING HOLDS THE VOTES OF ITS OWN PARTS.  Where a region lies
- *  in one of a joint vote's parts and climbs to the same root, the two are one
- *  piece of evidence for that root: the heavier stands.  The counterpart of
- *  `superseded`, which explains away a part that climbed elsewhere.  Read only
- *  against the consensus floor, which prices independent regions. */
-function heldByJoint(
-  own: readonly RegionVote[],
-  joint: readonly RegionVote[],
-): RegionVote[] {
-  const drop = new Map<RegionVote, Set<number>>();
-  const lose = (v: RegionVote, r: number): void => {
-    const d = drop.get(v);
-    if (d) d.add(r);
-    else drop.set(v, new Set([r]));
-  };
-  for (const j of joint) {
-    const parts = j.parts ?? [[j.start, j.end] as const];
-    for (const r of j.roots) {
-      const inside = own.filter((v) =>
-        v.roots.includes(r) &&
-        parts.some((p) => p[0] <= v.start && v.end <= p[1])
-      );
-      let sum = 0;
-      for (const v of inside) sum += v.wFocus;
-      if (sum > j.wFocus) lose(j, r);
-      else for (const v of inside) lose(v, r);
-    }
-  }
-  return [...own, ...joint].flatMap((v) => {
-    const d = drop.get(v);
-    if (!d) return [v];
-    const roots = v.roots.filter((r) => !d.has(r));
-    return roots.length ? [{ ...v, roots }] : [];
-  });
-}
-
 /** The consensus vote as EVIDENCE POOLING, not shortest path: each surviving
  *  region is an axiom; it contributes to every root it climbed to (or, for a
  *  terminal answer node, to the contexts that lead to it) by a `combine:
@@ -1633,7 +1584,6 @@ export function commitVotes(
   td?: TraceDraft,
   cfg?: ClimbConsensusCfg,
   opening = 0,
-  alone: Map<number, number> | null = null,
 ): AttentionRead {
   const {
     votes,
@@ -1867,8 +1817,7 @@ export function commitVotes(
         // makes the verdict mode-independent, and changes nothing in the
         // engine's own mode, where the two readings coincide.
         passesNaturalBreak = point.idfVote >= rootCut;
-        passesConsensusFloor =
-          (alone?.get(point.anchor) ?? point.idfVote) >= floor;
+        passesConsensusFloor = point.idfVote >= floor;
         // CO-DOMINANT — an anchor the estimator cannot separate from the
         // dominant inherits the dominant's exemption, because that exemption's
         // only warrant is being TOP, and "top" is not a fact about the corpus

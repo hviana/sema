@@ -23,7 +23,15 @@
 //         beside a form is no rival's evidence against it;
 //   190.12 one mark replaced, swapped or damaged anywhere in a name, or a few
 //         bytes of a raw sequence, still name it; half of it does not;
-//   190.13 a question put in another order is the same question.
+//   190.13 a question put in another order is the same question;
+//   190.14 a form written in full is held in full, however short its parts and
+//         whatever stands between them, and no half of it is;
+//   190.15 a statement answers the question it is the answer to, in the
+//         question's own order; another thing's does not;
+//   190.16 a run the answer happens to share with the frame is not what the
+//         form is about;
+//   190.17 a topic written in full is answered beside one the store does not
+//         know.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -375,4 +383,124 @@ test("190.13 a question put in another order is the same question", async () => 
       );
     }
   }
+});
+
+test("190.14 a form written in full is held in full, and no half of it is", async () => {
+  // Every part is known, so the cover can always say the parts instead.
+  const said = async (first, second, joints, cases) => {
+    const m = await mindOf([
+      ...first.map((p) => [p, "is one kind"]),
+      ...second.map((p) => [p, "is another"]),
+      ...joints,
+    ]);
+    for (const [q, want] of cases) {
+      const got = await m.respondText(q);
+      if (want !== null) assert.equal(got, want, q);
+      else {for (const [, a] of joints) {
+          assert.ok(!got.includes(a), `${q}: ${got}`);
+        }}
+    }
+    await m.store.close();
+  };
+  await said(["red", "blue"], ["circle", "square"], [
+    ["red circle", "code alpha"],
+    ["red square", "code beta"],
+    ["blue circle", "code gamma"],
+  ], [
+    ["red then circle", "code alpha"],
+    ["red and also square", "code beta"],
+    ["blue square", null],
+  ]);
+  // Parts below one window.
+  await said(["lep", "mok"], ["set", "dun"], [
+    ["lep dun", "code nun"],
+    ["mok set", "code car"],
+    ["mok dun", "code pol"],
+  ], [
+    ["mok with a set", "code car"],
+    ["lep then dun", "code nun"],
+    ["lep with a set", null],
+  ]);
+  await said(["红", "蓝"], ["圆", "方"], [
+    ["红圆", "code one"],
+    ["红方", "code two"],
+    ["蓝圆", "code three"],
+  ], [["红的圆", "code one"], ["蓝和圆", "code three"], ["蓝方", null]]);
+});
+
+test("190.15 a statement answers the question it is the answer to", async () => {
+  const LANGS = [
+    [
+      (t, v) => `The ${t} is made of ${v}`,
+      (t) => `What is the ${t} made of?`,
+      [["kettle", "copper"], ["ladder", "oak"], ["basket", "tin"]],
+      "bucket",
+    ],
+    [
+      (t, v) => `La ${t} est faite de ${v}`,
+      (t) => `De quoi est faite la ${t} ?`,
+      [["marmite", "cuivre"], ["lampe", "verre"], ["porte", "fer"]],
+      "statue",
+    ],
+    [
+      (t, v) => `Мой ${t} сделан из ${v}`,
+      (t) => `Из чего сделан мой ${t}?`,
+      [["чайник", "меди"], ["фонарь", "стекла"], ["молоток", "дуба"]],
+      "забор",
+    ],
+  ];
+  const next = (v) => `${v[0].toUpperCase()}${v.slice(1)} it is, says Ann`;
+  for (const [say, put, things, other] of LANGS) {
+    for (const after of [(v) => v, next]) {
+      await asks(
+        await mindOf(things.map(([t, v]) => [say(t, v), after(v)])),
+        [...things.map(([t, v]) => [put(t), after(v)]), [put(other), ""]],
+      );
+    }
+  }
+});
+
+test("190.16 a run the answer shares with the frame is not the subject", async () => {
+  // `built`, `ange`, `main`: one form's answer says a piece of the frame again.
+  await asks(
+    await mindOf([
+      ["When was Kenlor built?", "It was built in Mirtan."],
+      ["When was Dursol built?", "Gelpa."],
+      ["When was Fawotan built?", "Bremhes."],
+      ["Que mange-t-on à Lyon ?", "Des oranges"],
+      ["Que mange-t-on à Nice ?", "De la socca"],
+      ["What is the main export of Ghana?", "It remains cocoa"],
+      ["What is the main export of Chile?", "Copper"],
+    ]),
+    [
+      ["When was Kenlor built?", "It was built in Mirtan."],
+      ["When was Zoquir built?", ""],
+      ["Que mange-t-on à Nice ?", "De la socca"],
+      ["Que mange-t-on à Brest ?", ""],
+      ["What is the main export of Peru?", ""],
+    ],
+  );
+});
+
+test("190.17 a topic written in full is answered beside one the store does not know", async () => {
+  const known = [
+    ["Когда основан музей Ненело?", "Барлотан Гелфа"],
+    ["Когда основан музей Геллин?", "Кенкенгел Пару"],
+    ["Когда основан музей Папа?", "Вифа Кенмир"],
+    ["Кто управляет портом Барпа?", "Дурвитан Нефа"],
+    ["Кто управляет портом Зогел?", "Зодурне Танви"],
+    ["Какая река течёт через Фару?", "Гелпа Солдур"],
+    ["Какая река течёт через Лосол?", "Панеру Таннело"],
+  ];
+  await asks(
+    await mindOf(known),
+    [
+      "когда основан музей Линсолгел?",
+      "кто управляет портом Визокен?",
+      "какая река течёт через Линбарру?",
+    ].flatMap((unknown) =>
+      known.filter((_, i) => i === 0 || i === 2 || i === 6)
+        .map(([q, a]) => [`${q.slice(0, -1)} и ${unknown}`, a])
+    ),
+  );
 });

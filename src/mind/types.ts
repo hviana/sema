@@ -4,6 +4,7 @@
 // it without pulling in the full MindContext.
 
 import type { Held } from "./held.js";
+import type { Thought } from "./pipeline.js";
 import type { Vec } from "../vec.js";
 import type { Content } from "../kernel.js";
 import type { Sema } from "../sema.js";
@@ -433,7 +434,7 @@ export interface MindContext extends GraphSearchHost {
     query: Uint8Array,
     run: readonly [number, number],
     whole: Held,
-  ): Promise<Uint8Array | null>;
+  ): Promise<Thought | null>;
   /** Session cache of node-id → content as the kernel reads it (`contentAt`,
    *  traverse.ts).  A node's bytes are immutable and the reading is a pure
    *  function of them, so an entry is never invalidated.  Bounded LRU

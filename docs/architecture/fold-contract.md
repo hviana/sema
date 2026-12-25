@@ -56,7 +56,9 @@ g = Σᵢ R(i) · Σₘ Pₘ · Cₘ(the m−1 bytes before i) · v(bᵢ) / Nₘ
 ```
 
 - **Position and content follow one scale law.** The wavelengths of `R` are
-  log-uniform over `W … W⁵`, the gram lengths `m` are `W/2, W, 2W`.
+  log-uniform over `W … W⁵`, the gram lengths `m` are `W/2, W, 2W`. This `W` is
+  the fold's own, fixed: a mind configured with another window
+  (`geometry.maxGroup`) builds other trees, and the same vectors.
 - **A repeat counts for what it adds.** `Nₘ(i)` counts the gram's occurrences
   within the mean wavelength, so a template or a filler run does not make two
   spans alike, and `‖g‖²` is the amount of new content, not the length.

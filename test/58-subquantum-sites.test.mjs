@@ -4,7 +4,7 @@
 // recognition.emit is the single choke point every pass emits sites through
 // (structural subtree, chunk sub-runs, canonical leaf-id chains, edge trims).
 // Below W, byte overlap carries no identity information — "below one river
-// window, byte overlap is chance", the same floor the bridge's attestedQ
+// window, byte overlap is chance", the same floor substitution
 // applies ("spans shorter than W carry no window of their own and can never
 // substitute"). No new constant.
 //

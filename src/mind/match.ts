@@ -131,7 +131,8 @@ export function locate(
  *  `ct` (a learned context's bytes), by seed-and-extend over
  *  `space.maxGroup`-sized n-gram seeds.  Where locate() finds ONE position of
  *  a short frame, this finds EVERY run two whole structures share — the
- *  matcher CAST detects a woven query with.  Returns non-overlapping runs
+ *  matcher CAST detects a woven query with.  Longest first, a stretch that
+ *  reaches into one already kept is cut there.  Returns non-overlapping runs
  *  sorted by query position. */
 export function alignRuns(
   ctx: MindContext,
@@ -139,12 +140,20 @@ export function alignRuns(
   ct: Uint8Array,
 ): Array<{ qs: number; qe: number; cs: number }> {
   const runs: Array<{ qs: number; qe: number; cs: number }> = [];
-  for (const r of sharedStretches(ctx, query, ct)) {
-    const clash = runs.some((o) =>
-      (r.qs < o.qe && o.qs < r.qe) ||
-      (r.cs < o.cs + (o.qe - o.qs) && o.cs < r.cs + r.len)
-    );
-    if (!clash) runs.push({ qs: r.qs, qe: r.qe, cs: r.cs });
+  const least = Math.min(ctx.space.maxGroup, ct.length);
+  for (const { qs, cs, len } of sharedStretches(ctx, query, ct)) {
+    let from = 0, to = len;
+    for (const o of runs) {
+      for (const at of [o.qs - qs, o.cs - cs]) {
+        const end = at + o.qe - o.qs;
+        if (end <= from || at >= to) continue;
+        if (at <= from) from = end;
+        else to = at;
+      }
+    }
+    if (to - from >= least) {
+      runs.push({ qs: qs + from, qe: qs + to, cs: cs + from });
+    }
   }
   return runs.sort((a, b) => a.qs - b.qs);
 }

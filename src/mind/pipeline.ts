@@ -21,6 +21,7 @@ import {
   closeOver,
   type DerivationState,
   remainderOf,
+  type Span,
   spanBytes,
   unexplainedSpans,
   windowOf,
@@ -51,6 +52,8 @@ export type Provenance = string;
 export interface Thought {
   bytes: Uint8Array;
   provenance: Provenance;
+  /** The spans of the question it stands on. */
+  accounted: ReadonlyArray<Span>;
 }
 
 /** Structured payload of the "decideGrounding" rationale step — the same
@@ -878,5 +881,5 @@ export async function think(
     // did the work is the layer that says so.
     "grounded, reasoned forward",
   );
-  return { bytes: fused.product, provenance };
+  return { bytes: fused.product, provenance, accounted: fused.accounted };
 }

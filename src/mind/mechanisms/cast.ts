@@ -511,7 +511,8 @@ export async function counterfactualTransfer(
   };
   const isOfAnother = (anchor: number): boolean =>
     isCoInstance(anchor) ||
-    (leadsElsewhere(anchor) && pre.held.names(anchor, compared) === false);
+    (pre.held.names(anchor, compared) === false &&
+      !pre.held.saysWhatFollowed(anchor));
   const isUnasked = (anchor: number): boolean =>
     leadsElsewhere(anchor) &&
     ctx.store.prevFirst(anchor, 1).length === 0 &&
@@ -890,8 +891,7 @@ export async function counterfactualTransfer(
     last !== undefined && last.point !== dominant &&
     voiceable(last.point) && !stranger && displaced &&
     !isCoInstance(last.point.anchor) &&
-    (pre.held.tellsOf(last.point.anchor, last.run.qe - last.run.qs) ||
-      !isUnasked(last.point.anchor)) &&
+    !isUnasked(last.point.anchor) &&
     !(whole(dominant) && whole(last.point))
   ) {
     const g = await project(ctx, last.point.anchor, qv);

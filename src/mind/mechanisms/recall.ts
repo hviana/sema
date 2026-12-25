@@ -376,13 +376,13 @@ export async function recallByResonance(
     const held = as === null ? pre.held : new Held(ctx, as.bytes);
     const named = held.names(id, proposed);
     if (refused(ctx, query, pre, id, g, proposed, named)) continue;
-    const reading = named === false ? null : held.holds(id, proposed);
+    // A topic beside another that names nothing is read to the letter.
+    const beside = pre.within !== undefined && named !== true;
+    const reading = named === false ? null : held.holds(id, proposed, beside);
     // A stretch of a question is a topic of its own when it says most of a form,
     // or what the form is about: `Thank you very much!` closes any exchange.
-    const holds = pre.within === undefined || named || held.says(id)
-      ? reading
-      : null;
-    if (holds === null && (named !== true || !held.foremost(id, proposed))) {
+    const holds = !beside || held.says(id) ? reading : null;
+    if (holds === null && named !== true) {
       ctx.trace?.step(
         "anchorNotHeld",
         [rItem(query, "query"), rNode(ctx, id, "anchor")],
@@ -405,11 +405,15 @@ export async function recallByResonance(
     const accounted = (holds ?? held.spans(id)).map((span): [number, number] =>
       as === null ? [...span] : as.back(span)
     );
-    const moves = CONCEPT * (1 + (as === null ? 0 : as.parts));
-    // A form the question says, names and swaps nothing of is one of its topics:
-    // what it asks past it is another's.
+    // A form written in full is read, not approximated.
+    const written = holds !== null && held.writes(id);
+    const moves = written && as === null
+      ? STEP
+      : CONCEPT * (1 + (as === null ? 0 : as.parts));
+    // A form the question writes in full, or says, names and swaps nothing of, is
+    // one of its topics: what it asks past it is another's.
     if (
-      !held.asksPast(id) ||
+      !held.asksPast(id) || written ||
       (holds !== null && named === true && !held.swaps(id))
     ) {
       return ground(
