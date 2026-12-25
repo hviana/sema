@@ -275,13 +275,16 @@ export function parseValue(bytes: Uint8Array): Value {
   return parseScalar(bytes, ASCII.decode(bytes));
 }
 
-/** Canonically format a real as a decimal string: round to `precision` places,
- *  then trim trailing zeros (and a bare trailing point), normalising -0 to 0.
+/** Canonically format a real as a decimal string: round to `precision` places —
+ *  to as many digits, where that would read nothing of it — then trim trailing zeros (and a bare trailing point), normalising -0 to 0.
  *  Determinism here is load-bearing — the search keys an output span by its
  *  bytes, so two derivations of the same number MUST spell it identically. */
 export function formatReal(x: number, precision: number): string {
   if (!Number.isFinite(x)) return String(x); // "Infinity" / "NaN" / "-Infinity"
-  let s = x.toFixed(precision);
+  const lead = x === 0 ? 0 : -Math.floor(Math.log10(Math.abs(x)));
+  let s = x.toFixed(
+    lead <= precision ? precision : Math.min(100, lead + precision - 1),
+  );
   if (s.indexOf(".") >= 0) s = s.replace(/\.?0+$/, "");
   if (s === "-0" || s === "") s = "0";
   return s;

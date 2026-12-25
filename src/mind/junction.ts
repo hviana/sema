@@ -17,7 +17,12 @@ import { LifeMemo } from "../memo.js";
 import type { MindContext } from "./types.js";
 import { read, resolve } from "./primitives.js";
 import { windowIds } from "./canonical.js";
-import { hubBound, readAllowance, substitutionGrade } from "./traverse.js";
+import {
+  hubBound,
+  rarestWindow,
+  readAllowance,
+  substitutionGrade,
+} from "./traverse.js";
 import { haloSiblings } from "./match.js";
 import { indexOf } from "../bytes.js";
 
@@ -166,9 +171,10 @@ export function licensedVariants(
 
 /** Seed node ids to ascend from for one side of a junction: the side's own
  *  node when it is a stored form, plus — when the node has no structural
- *  parents — its canonical window ids.  A non-W-aligned node may have no
- *  parents, but its constituent W-grams typically do; the window ids
- *  provide alternative ascent paths.  The `parentsFirst(…, 1)` probe is a
+ *  parents — its canonical window ids; the window that singles the side out,
+ *  when it is none.  A non-W-aligned node may have no parents, but its
+ *  constituent W-grams typically do; the window ids provide alternative ascent
+ *  paths.  The `parentsFirst(…, 1)` probe is a
  *  single indexed lookup, far cheaper than computing every window id, so
  *  the window-id path is only taken when the node alone cannot ascend.
  *  Exported for callers (synonym junctions) that hold one side FIXED across
@@ -180,9 +186,8 @@ export function junctionSeeds(ctx: MindContext, b: Uint8Array): number[] {
     const wids = [...windowIds(ctx, b).values()];
     return [r, ...wids];
   }
-  const wids = [...windowIds(ctx, b).values()];
-  if (wids.length <= 2) return wids;
-  return [wids[0], wids[wids.length - 1]];
+  const wid = rarestWindow(ctx, b, Infinity);
+  return wid === null ? [] : [wid];
 }
 
 /** Session cache of the identity walks' pure reads (capped bytes,

@@ -34,4 +34,6 @@ export interface ExtensionHost {
   /** The price of one move on the decider's cost scale (`STEP`,
    *  cost-model.md): what a mechanism reports its work in. */
   step: number;
+  /** Told what a mechanism computed, in its own steps (`Meter.computeSteps`). */
+  spent?(steps: number): void;
 }

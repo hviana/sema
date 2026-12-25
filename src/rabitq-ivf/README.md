@@ -22,9 +22,8 @@ detected by length.
 
 ## The index
 
-- **Clusters, not a graph.** The collection is partitioned into clusters, each
-  with a binary pivot code and its member codes packed in fixed-size chunk
-  blobs.
+- **Clusters.** The collection is partitioned into clusters, each with a binary
+  pivot code and its member codes packed in fixed-size chunk blobs.
 - **Insert = route + append.** Find a nearest pivot and append to that cluster's
   tail chunk. Routing is two-level: Hamming-scan the RAM-resident majority-bit
   super-pivots (one per 64 clusters), then the members of the 4 nearest groups.
@@ -32,8 +31,10 @@ detected by length.
   essentially flat in collection size.
 - **Query = probe + scan.** Rank all pivots with the accurate RaBitQ estimator,
   scan the `ceil(efSearch/4)` nearest clusters with the same estimator, keep the
-  top k. Per-query storage reads are bounded by nprobe × chunks-per-cluster —
-  constant once the collection has split.
+  top k, equal distances by lowest id. Per-query storage reads are bounded by
+  nprobe × chunks-per-cluster — constant once the collection has split. The
+  pivots stay in memory and are read whole: one comparison per 2,000 to 4,000
+  vectors, counted with the rest.
 - **Adaptive, deterministic splits.** A cluster reaching 4096 entries is
   median-split on the margin between two farthest-point seeds (two exact halves,
   cascade-proof), and both halves get fresh majority-bit pivots. Splitting and

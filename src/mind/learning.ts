@@ -12,7 +12,7 @@ import {
   perceiveDeposit,
   resolve,
 } from "./primitives.js";
-import { canonicalWindows, flatId } from "./canonical.js";
+import { canonicalWindows } from "./canonical.js";
 import { flatBytesKids } from "../store.js";
 import { rItem, rNode } from "./trace.js";
 import { hubBound } from "./traverse.js";
@@ -247,17 +247,12 @@ async function propagateSuffixes(
   const bytes = ctx.store.bytes(src);
   const n = bytes.length;
   if (n < twoQuanta(W)) return;
-  // Existence prefilter — the write side of the canonical contract: every
-  // deposit interns its WHOLE byte stream as a flat branch of per-byte leaf
-  // ids (deposit(), canonical.ts).  A suffix is a stored form exactly when
-  // that flat twin exists, so one content-hash probe per offset decides;
-  // only a hit pays for resolve()'s deposit-shaped perception.  This keeps
-  // the scan free of river folds — O(1) probes over cheap byte hashes
-  // instead of O(suffix) vector folds per offset.  The probe is addressed by
-  // the bytes, so the store's negative filter refuses most offsets before any
-  // id list is built.
+  // Every deposit interns its WHOLE byte stream as a flat branch (canonical.ts),
+  // so a suffix is a stored form exactly when that flat twin exists: one O(1)
+  // probe per offset decides, and only a hit pays for `resolve`.
+  const probe = ctx.store.flatSpans?.(bytes);
   for (let i = 1; i <= n - W; i++) {
-    if (flatId(ctx, bytes.subarray(i)) === null) continue;
+    if (probe && probe(i, n) === null) continue;
     const id = resolve(ctx, bytes.subarray(i));
     if (id === null || id === src) continue;
     const known = ctx.store.parentsExceed(id, 1) ||
@@ -413,8 +408,8 @@ function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
  *  (measured on the fixture above: 0.0165 against a 0.0375 control — still
  *  nothing).  Whether two synonyms become distributional siblings cannot be
  *  allowed to depend on which was trained first.  So the walk descends through
- *  EVERY constituent within its budget and superposes each one that is not a
- *  hub, at whatever depth it sits.  A partner's own unique chunks contribute
+ *  EVERY constituent and superposes each one that is not a hub, at whatever
+ *  depth it sits.  A partner's own unique chunks contribute
  *  terms unique to that partner, which dilute but never mislead; the shared
  *  units contribute the signal.
  *
@@ -463,8 +458,7 @@ function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
  * conceptThreshold until the overlap is most of the content, which is the
  * semantics "same company" should have.
  *
- *  Bounded: at most {@link PROFILE_VISITS} constituents are classified, each
- *  by ONE LIMITed structural-parent read, so a pour costs O(1) reads in the
+ *  Bounded: the sketch's √D constituents are classified, each by ONE LIMITed structural-parent read, so a pour costs O(1) reads in the
  *  partner's size and performs no scan. */
 function companyProfile(ctx: MindContext, id: number): Vec {
   const acc = zeros(ctx.space.D);

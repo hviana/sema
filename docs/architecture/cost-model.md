@@ -13,7 +13,7 @@ When nothing explains the question, silence is the lightest answer.
 
 | Cost      | Value       | Charged for                                                                                                                                  |
 | --------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MICRO`   | `1e-3`      | a recognised advance, and a recomposed form's onward edge; it is also the A\* heuristic's unit per byte                                      |
+| `MICRO`   | `1e-3`      | a recognised advance (a recomposed form's onward edge is free: its parts were paid for); it is also the A\* heuristic's unit per byte        |
 | `STEP`    | `1`         | every edge hop, computed result and projection. Charging every hop makes the lightest derivation the shortest chain                          |
 | `CONCEPT` | `10`        | an act mediated by a halo (a synonym hop, the consensus climb), and abandoning a chain early, so that a real fixpoint always beats giving up |
 | `PASS`    | `1000`/byte | carrying a byte nothing explains. It dominates everything, so the search always prefers to recognise                                         |

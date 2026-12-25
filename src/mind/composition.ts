@@ -523,9 +523,15 @@ export async function compose(
         !scaffold.some(([a, b]) => a <= s.i && s.j <= b)
       )
       .map((s) => [s.i, s.j]);
-    const reads = recs.flatMap((x) =>
-      sites.find((s) => s.start === x.i && s.end === x.j)?.payload ?? []
-    );
+    const reads = recs.flatMap((x) => {
+      const at = sites.find((s) => s.start === x.i && s.end === x.j);
+      // A form written anew stands on those it was written from.
+      return (at !== undefined
+        ? [at]
+        : sites.filter((s) =>
+          x.i <= s.start && s.end <= x.j && ctx.store.hasNext(s.payload)
+        )).map((s) => s.payload);
+    });
     return [{
       bytes: composed,
       reads,

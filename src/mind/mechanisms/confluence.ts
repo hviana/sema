@@ -192,41 +192,17 @@ export async function confluenceJoin(
   const bindsAConstituent = (cover: Array<[number, number]>): boolean =>
     cover.some(([cs, ce]) => ce - cs >= twoQuanta(W));
 
-  // THE VOTE ENTERS AS ORDER, NEVER AS A BAR.  This is the only one of the
-  // climb's four consumers (recall, fuseAttention, cast, here) that uses the
-  // evidence's MAGNITUDE without a floor, and it is legitimate by construction:
-  // `ranked` answers "which anchor is stronger" — a question about votes, so the
-  // comparison stays within one dimension — and the vote is otherwise only
-  // REPORTED (Stream.vote travels to the rationale's constraint nodes).  What
-  // actually SELECTS a constraint is byte-structural and never the magnitude: a
-  // run of at least 2W (`bindsAConstituent`, with its accidental-sharing
-  // counter-examples above), disjoint covers (`disjoint`), and scaffolding never
-  // binds at all (`dominates(reachOf(…), N)`).  The MEET such a stream may
-  // produce is selected the same way: a span shorter than 2W is rejected, and
-  // the winner is the one with the smallest `reach` (ties broken by the longer
-  // span) — a corpus quantity and bytes, never the vote, which appears only in
-  // the trace item.  The only cut in this loop is a
-  // BUDGET, and it is measured: stopping the scan at 2W anchors saves 50-70% of
-  // confluence's cost on non-conjunctive queries while preserving every genuinely
-  // conjunctive case, whose top anchors ARE its constraints.
-  // MEASURED (this goal, on THIS file's own conjunctive fixture): the two
-  // streams appear at ranks 1 and 4 against a budget of 2W = 8, on a query whose
-  // `ranked` is 9 — so the cut IS live (it would have returned null at the 8th
-  // anchor) and it does NOT prune the case it exists to protect.  The other
-  // conjunctive fixture (the Leonardo one) finds them at ranks 0 and 1.  Scope:
-  // these are the repo's conjunctive fixtures, and no more.
+  // THE VOTE ENTERS AS ORDER, NEVER AS A BAR: `ranked` answers "which anchor is
+  // stronger", a question about votes.  What SELECTS a constraint is
+  // byte-structural: a run of at least 2W (`bindsAConstituent`), disjoint covers
+  // (`disjoint`), and scaffolding never binds.  The MEET is selected the same
+  // way, by the smallest `reach`, then the longer span.
   const proposed = await pre.proposed();
   const streams: Stream[] = [];
   const rankedCapped = ranked.length > pre.k ? ranked.slice(0, pre.k) : ranked;
-  // CONJUNCTIVITY EARLY-EXIT: a conjunctive query's top-ranked anchors
-  // (largest vote weight) must already form at least two independent
-  // constraint streams.  When the first W anchors yield fewer than 2, the
-  // query has at most one topic — no join to compute.  The full pre.k scan
-  // would produce the same null result after reading every anchor's bytes
-  // and computing window identities (profiled at 18K–50K leaf lookups per
-  // refusing query), so cutting the scan short here saves 50–70% of
-  // confluence cost on non-conjunctive queries while preserving every
-  // genuinely conjunctive case (whose top anchors ARE its constraints).
+  // The scan is BUDGETED at two quanta of anchors: a conjunctive question's
+  // strongest anchors are its constraints, and where that many hold fewer than
+  // two streams it is refused unread past them.
   const earlyExit = Math.min(rankedCapped.length, ctx.space.maxGroup * 2);
   let exitAfter = earlyExit;
   for (const cand of rankedCapped) {

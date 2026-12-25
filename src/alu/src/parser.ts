@@ -48,7 +48,7 @@ import {
   prefetchResonance,
   withOppositesOnDemand,
 } from "./resonance.js";
-import { int, real, symbol, symbolSpans, type Value } from "./value.js";
+import { symbol, symbolSpans, type Value } from "./value.js";
 import { nonSpaceRuns, PAREN_CLOSE, PAREN_OPEN } from "./text.js";
 import { latin1 } from "../../bytes.js";
 
@@ -98,6 +98,8 @@ export interface AluHost {
   continuation(bytes: Uint8Array): Promise<Uint8Array | null>;
   segment(bytes: Uint8Array): Span[];
   reach: number;
+  /** Told the kernel steps a computation took: the host's own accounting. */
+  spent?(steps: number): void;
 }
 
 /** A host that knows nothing beyond structure: no resonance, whitespace-run
@@ -168,7 +170,7 @@ export class QueryParser {
     const runs = this.arithmeticRuns(query, tokens).map(([i, j]) => ({
       i,
       j,
-      bytes: this.evalRun(query.subarray(i, j)),
+      bytes: this.alu.evaluate(query.subarray(i, j)),
     }));
     // BRACKETED runs — "(3 + 4) * (10 - 2)" — extend across grouping
     // notation the flat alternation cannot cross.  The expression grammar
@@ -178,7 +180,11 @@ export class QueryParser {
     // authority law: contained spans are its material); one that does not
     // evaluate leaves the flat readings untouched.
     const bracketed = this.bracketedRuns(query, tokens)
-      .map(([i, j]) => ({ i, j, bytes: this.evalRun(query.subarray(i, j)) }))
+      .map(([i, j]) => ({
+        i,
+        j,
+        bytes: this.alu.evaluate(query.subarray(i, j)),
+      }))
       .filter((r): r is ComputedSpan => r.bytes !== null);
     const absorbed = (r: { i: number; j: number }) =>
       bracketed.some((b) => b.i <= r.i && r.j <= b.j);
@@ -308,6 +314,20 @@ export class QueryParser {
   ): Array<[number, number]> {
     const bridged = (from: number, to: number): boolean =>
       from >= to || this.host.segment(query.subarray(from, to)).length <= 1;
+    // An operand bound past its run to a term — the "2" of "x^2+1", the "3" of
+    // "2+3*x" — is part of an expression no run of numerals evaluates.
+    const open = (at: number, step: 1 | -1): boolean => {
+      const [own, op, past] = [
+        tokens[at],
+        tokens[at + step],
+        tokens[at + 2 * step],
+      ];
+      const flush = (a: Token, b: Token) =>
+        step > 0 ? a.j === b.i : b.j === a.i;
+      return op?.kind === "operator" && past?.kind === "term" &&
+        this.alu.isInfix(query.subarray(op.i, op.j)) &&
+        flush(own, op) && flush(op, past);
+    };
     const runs: Array<[number, number]> = [];
     let k = 0;
     while (k < tokens.length) {
@@ -323,7 +343,9 @@ export class QueryParser {
         bridged(tokens[end].j, tokens[end + 1].i) // pure-spacing gap coheres
       ) end++;
       while (end > k && tokens[end].kind === "operator") end--; // end on operand
-      if (end > k) runs.push([tokens[k].i, tokens[end].j]);
+      if (end > k && !open(k, -1) && !open(end, 1)) {
+        runs.push([tokens[k].i, tokens[end].j]);
+      }
       k = end + 1;
     }
     return runs;
@@ -410,19 +432,6 @@ export class QueryParser {
       }
     }
     return runs;
-  }
-
-  /** Evaluate an infix-arithmetic run to its canonical result bytes, through
-   *  the kernel's recursive expression evaluator, or null if it does not
-   *  evaluate.  A whole result stays an exact int; otherwise the canonical
-   *  rounded real — deterministic, so the search's chart memoises identical
-   *  results identically. */
-  private evalRun(runBytes: Uint8Array): Uint8Array | null {
-    const x = this.alu.evalExpression(runBytes, "", 0);
-    if (x === null || !Number.isFinite(x)) return null;
-    return this.alu.codec.encode(
-      Number.isInteger(x) ? int(BigInt(x)) : real(x),
-    );
   }
 
   // ── (2) operations named by NAME or MEANING ───────────────────────────────

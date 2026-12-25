@@ -33,6 +33,7 @@
 // why the miss is reported as a STATE rather than as prose (the text helper
 // turns it into words).
 
+import { spanBytes, unionSpans } from "./derivation.js";
 import { recognise } from "./recognition.js";
 import { corpusN, edgeAncestors } from "./traverse.js";
 import type { MindContext } from "./types.js";
@@ -113,7 +114,11 @@ export function searchCorpus(
   // mind's own line between chance and evidence — derived, never declared.
   const floor = ctx.space.maxGroup;
   const resolved = recognise(ctx, queryBytes).sites
-    .map((s) => ({ id: s.payload, len: store.contentLen(s.payload, 512) }))
+    .map(({ payload: id, start, end }) => ({
+      id,
+      span: [start, end] as const,
+      len: end - start,
+    }))
     .filter((r) => r.len >= floor);
   // Biggest first, lowest id breaking ties: a clause is evidence, a character is
   // noise, and equal evidence must not be decided by iteration order.
@@ -121,26 +126,26 @@ export function searchCorpus(
     .sort((a, b) => b.len - a.len || a.id - b.id)
     .slice(0, ctx.cfg.corpusClimbs);
 
-  // Weight each context by how much query content reached it.  The climb runs
+  // Weight each context by how much of the query reached it, each byte once.  The climb runs
   // at the corpus's own scale (its hub bound is √N, as every climb's is); the
   // declared budget is how many of the contexts it reaches are taken.
-  const weight = new Map<number, number>();
+  const reachedBy = new Map<number, Array<readonly [number, number]>>();
   const N = corpusN(ctx);
-  for (const { id, len } of byLength) {
+  for (const { id, span } of byLength) {
     for (
       const root of edgeAncestors(ctx, id, N).roots.slice(
         0,
         ctx.cfg.corpusContextsPerClimb,
       )
     ) {
-      weight.set(root, (weight.get(root) ?? 0) + len);
+      reachedBy.set(root, [...reachedBy.get(root) ?? [], span]);
     }
   }
 
   const pairs: CorpusPair[] = [];
-  const ranked = [...weight.entries()].sort(
-    (a, b) => b[1] - a[1] || a[0] - b[0],
-  );
+  const ranked = [...reachedBy].map(([id, spans]) =>
+    [id, spanBytes(unionSpans(spans))] as const
+  ).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   for (const [id, w] of ranked) {
     if (pairs.length >= want) break;
     const pair = pairOf(ctx, id, w);
@@ -149,12 +154,12 @@ export function searchCorpus(
   return {
     pairs,
     resolved: byLength.length,
-    reached: weight.size,
+    reached: reachedBy.size,
     totalContexts: store.edgeSourceCount(),
     browsed: false,
     miss: pairs.length > 0
       ? "matched"
-      : weight.size === 0
+      : reachedBy.size === 0
       ? "nothing-resolved"
       : "no-continuations",
   };

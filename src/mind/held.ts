@@ -29,6 +29,7 @@ import {
   total,
   WINDOW_MASS,
 } from "../kernel.js";
+import { SCALES } from "../position.js";
 import {
   clipped,
   type Span,
@@ -154,6 +155,7 @@ export class Held {
     const kept: Span[] = [], spans: Span[] = [];
     const between: Laid["between"] = [];
     const inserted: Laid["inserted"] = [];
+    const aside: Run[] = [];
     let q = 0, c = 0, before = 0;
     for (
       const r of [
@@ -180,20 +182,34 @@ export class Held {
       const after = r.cs === form.length ? Infinity : r.qe - r.qs + b;
       place.anchored = Math.min(before + a, after) >=
         Math.max(r.qs - b - q, r.cs - b - c) - a;
-      // In less than a window no run is seeded: what the two still write there
-      // in one order is read by the symbol.
+      // Less than a window seeds no run: what the two still write there in one
+      // order is read by the symbol, where it can be no chance.
+      const [put, gone] = [place.asked, place.form].map(([s, e]) => e - s);
       if (
-        Math.max(
-          place.asked[1] - place.asked[0],
-          place.form[1] - place.form[0],
-        ) < W
+        Math.max(put, gone) < W ||
+        ofASize(place) && Math.max(put, gone) < twoQuanta(W)
       ) {
-        const [i, j, n] = longestCommon(
+        const shared = symbolRuns(
           asked.subarray(...place.asked),
           form.subarray(...place.form),
         );
-        kept.push([place.form[0] + j, place.form[0] + j + n]);
-        spans.push([place.asked[0] + i, place.asked[0] + i + n]);
+        if (
+          Math.max(put, gone) < W ||
+          !byChance(W, shared.map(([, , n]) => n), put, gone)
+        ) {
+          shared.forEach(([i, j, n], k) => {
+            const run = {
+              qs: place.asked[0] + i,
+              qe: place.asked[0] + i + n,
+              cs: place.form[0] + j,
+            };
+            if (k > 0) aside.push(run);
+            else {
+              kept.push([run.cs, run.cs + n]);
+              spans.push([run.qs, run.qe]);
+            }
+          });
+        }
       }
       if (place.form[1] > place.form[0]) between.push(place);
       else if (
@@ -215,7 +231,7 @@ export class Held {
           return all;
         }, []);
     // What was passed over may stand in the one order all the same.
-    const main = joined(kept.length), aside: Run[] = [];
+    const main = joined(kept.length);
     const add = (r: Run): void => {
       kept.push([r.cs, r.cs + r.qe - r.qs]);
       spans.push([r.qs, r.qe]);
@@ -964,11 +980,29 @@ function elsewhere(
   return found;
 }
 
+/** The runs two short parts share, whatever their order, each where it stands in
+ *  the one and in the other, and its length: the longest first, and of the rest
+ *  those of a gram at least. */
+function symbolRuns(
+  a: Uint8Array,
+  b: Uint8Array,
+): Array<[number, number, number]> {
+  const [x, y] = [Int16Array.from(a), Int16Array.from(b)];
+  const runs: Array<[number, number, number]> = [];
+  for (;;) {
+    const run = longestCommon(x, y), [i, j, n] = run;
+    if (n < (runs.length === 0 ? 1 : SCALES[0])) return runs;
+    runs.push(run);
+    x.fill(-1, i, i + n);
+    y.fill(-2, j, j + n);
+  }
+}
+
 /** The longest run two short parts share: where it stands in each, and its
  *  length. */
 function longestCommon(
-  a: Uint8Array,
-  b: Uint8Array,
+  a: Int16Array,
+  b: Int16Array,
 ): [number, number, number] {
   let best: [number, number, number] = [0, 0, 0];
   a.forEach((_, i) =>

@@ -79,7 +79,7 @@ export type GItem =
     via: boolean;
     /** Set when this form was born by RECOMPOSING rewritten parts into a deeper
      *  learned whole (the fuse of ≥2 recognised completions that names an
-     *  edge-bearing node).  Its onward continuation is charged at MICRO, not
+     *  edge-bearing node).  Its onward continuation is free, not a
      *  STEP: once parts are recomposed into a learned form, following that form
      *  to its grounded answer is the recomposition completing — so the
      *  consolidated, more-explanatory reading wins over leaving the parts split.
@@ -1873,32 +1873,10 @@ export class GraphSearch {
     // trained form ("hi" recovered from "W[hi]ch").  At hub scale, where
     // atoms themselves no longer discriminate, that coincidence is noise.
     //
-    // A FOLD BOUNDARY IS NOT EVIDENCE.  This gate used to exempt any fuse
-    // starting at `starts.has(l.i)` — documented as "a position the query's
-    // OWN fold chose as a boundary (real structural evidence)".  The plain
-    // river fold CHOOSES NOTHING: `riverFold` groups fixed-arity
-    // (`for (i = 0; i < complete; i += mg)`), so `starts` is exactly
-    // {0, W, 2W, 3W, …} for every query.  Measured on three unrelated
-    // queries: starts = 0,4,8,12,16,20,24,28[,32] in every case — the set
-    // carries ZERO content information, and the exemption therefore fired at
-    // a quarter of all offsets by arithmetic alone.
-    //
-    // What it cost (17.9M-node store, W=4): "In which country is the Eiffel
-    // Tower?" fused the atoms "h"+"i" at offset 4 — trusted only because
-    // 4 ≡ 0 (mod 4) — into the trained form "hi", followed its continuation
-    // edge, and grounded "Hello there. If you are looking for Open
-    // Assistant, look no further." as a FACT, explaining 2 of 37 bytes
-    // (density 0.054, a fifth of the 1/W honesty bar `thinGrounding`
-    // reports and does not enforce).
-    //
-    // So the exemption is removed rather than replaced: there is no cheap
-    // signal here that means what it claimed to mean, and inventing one
-    // would be worse than admitting the absence. Genuine cross-leaf forms
-    // are not lost — recognition.ts's canonical pass already probes EVERY
-    // byte offset for the write side's interned windows and emits them as
-    // sites, which arrive here as `l.rec`/`r.rec` and stay exempt. What
-    // remains excluded at hub scale is precisely the case with no evidence
-    // behind it: two byte atoms that happen to spell something.
+    // Where the fold cuts is no evidence for it: the river groups by fixed
+    // arity.  Genuine cross-leaf forms are not lost — recognition.ts probes
+    // EVERY byte offset for the write side's interned windows and emits them as
+    // sites, which arrive here as `l.rec`/`r.rec` and stay exempt.
     //
     // Below hub scale nothing changes (`!atomsAreHubs`): on a small store
     // coincidence is rare and every chain is real evidence.
@@ -1968,7 +1946,7 @@ export class GraphSearch {
     if (node !== undefined) {
       // A RECOMPOSITION: two already-rewritten parts (both rec completions)
       // fused into a node that itself CONTINUES.  Tag the form so its onward
-      // step is charged at MICRO (see formRules) — the graph learned this whole,
+      // step is free (see formRules) — the graph learned this whole,
       // so following it to its grounded answer must win over leaving the parts
       // split.  An ordinary cross-leaf fuse (not from rewrites) is not tagged and
       // keeps the normal STEP cost.

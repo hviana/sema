@@ -60,12 +60,15 @@ excluded-as-hub.
 contributes less than `1/√D`, the estimator's noise, and dilutes every accepted
 term.
 
-## Storage — the 2-bit row is the halo
+## Storage — the row is the exact sum
 
-| Layer     | Form                                                                                                                                  |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| durable   | 2-bit Lloyd–Max quantizer: decision at ±0.9816σ, levels ±0.4528σ / ±1.5104σ, σ = norm/√D. A pour decodes the row, adds and re-encodes |
-| ANN index | 1-bit RaBitQ, answering only "which halos are near this one?"                                                                         |
+| Layer     | Form                                                                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| durable   | integers: each profile is rounded once, to ±1 or ±3 half-deviations a component, and added. 2 bits at one episode, then the fewest that hold the sum (4, 8, 16, 32) |
+| ANN index | 1-bit RaBitQ, answering only "which halos are near this one?"                                                                                                       |
+
+Nothing is rounded again, so a halo keeps the proportion of its episodes however
+many they are, and the same episodes in any order are the same row.
 
 A halo re-enters the index when its mass is at most 4 or a power of two, so
 index writes are `O(log mass)`.
@@ -94,7 +97,7 @@ read, and `resonateHalo` is the capped ANN query.
 
 ## Pins
 
-- `test/08` — halo persistence, the 2-bit round trip, the `haloMass`/`hasHalo`
+- `test/08` — halo persistence, the exact sum, the `haloMass`/`hasHalo`
   contract, and the index surviving a reopen.
 - `test/76-type-level-company` — company shared by type: synonyms meet through
   their constituents.

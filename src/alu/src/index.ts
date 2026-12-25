@@ -56,7 +56,7 @@ export {
 } from "./resonance.js";
 
 export {
-  type ApplyScalar,
+  type ApplyOp,
   ExprGrammar,
   freeVariables,
   type IsUnaryFn,

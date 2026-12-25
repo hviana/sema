@@ -28,7 +28,10 @@ from them.
   namespace, as a separately tested exhibit, never as the silent substrate of a
   real-number computation.
 - **Arithmetic is polymorphic over domains.** Exact operands (`bit`, `int`) run
-  on `bigint`. Once a `real` appears, the expression lifts to IEEE doubles.
+  on `bigint`, infix or named alike. Once a `real` appears, the expression lifts
+  to IEEE doubles.
+- **It abstains.** An evaluation has a budget of steps, and one that exceeds it,
+  or iterates without converging, has no answer.
 - **The higher-order list operations take an operation as an argument.** It is
   resolved by the same machinery as any operator: a surface form, or else its
   resonant meaning (`OpContext.resolveOp`). For example, `reduce(xs, +)` is a

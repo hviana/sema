@@ -1269,6 +1269,9 @@ export class Mind implements MindContext {
         return mind.space.maxGroup;
       },
       step: STEP,
+      spent: (steps) => {
+        if (this.meter) this.meter.computeSteps += steps;
+      },
     };
   }
 
@@ -1374,16 +1377,29 @@ export class Mind implements MindContext {
     store.eachWhole((id) => wholes.push(id));
     for (const id of wholes) await reindexContainment(this, id);
     store.commit();
-    const memo = new BoundedMap<number, Vec>(64_000_000, (v) => v.byteLength);
-    const gist = (id: number): Vec => storedGist(this, id, memo);
-    const subtree = (root: number): void => {
-      const stack = [root];
-      const seen = new Set<number>(stack);
+    await this.reindex(wholes);
+    await this.buildCanonIndex();
+    store.commit();
+    store.markDerivedCurrent();
+  }
+
+  /** Put into the vector indexes what they lack of the base: every target with
+   *  its subtree, every whole with its children, every bridge, every halo. */
+  private async reindex(wholes: readonly number[]): Promise<void> {
+    const store = this.store;
+    const memo = new BoundedMap<number, Vec>(
+      STORED_GIST_BYTES,
+      (v) => v.byteLength,
+    );
+    const put = (id: number): boolean =>
+      store.reindexGist(id, () => storedGist(this, id, memo));
+    store.eachTarget((root) => {
+      const stack = [root], seen = new Set<number>(stack);
       while (stack.length > 0) {
         const id = stack.pop()!;
         const kids = id < 0 ? null : store.get(id)?.kids;
-        if (!kids) continue;
-        store.reindexGist(id, gist(id));
+        // A target is indexed with its subtree, or not at all.
+        if (!kids || !put(id) && id === root) continue;
         for (const k of kids) {
           if (!seen.has(k)) {
             seen.add(k);
@@ -1391,31 +1407,24 @@ export class Mind implements MindContext {
           }
         }
       }
-    };
-    store.eachTarget((id) => {
-      if (id >= 0) subtree(id);
     });
     for (const id of wholes) {
-      store.reindexGist(id, gist(id));
-      for (const k of store.get(id)?.kids ?? []) {
-        if (k >= 0) store.reindexGist(k, gist(k));
-      }
+      put(id);
+      for (const k of store.get(id)?.kids ?? []) if (k >= 0) put(k);
     }
-    store.eachBridge((id) => store.reindexGist(id, gist(id)));
+    store.eachBridge(put);
     await store.reindexHalos();
-    await this.buildCanonIndex();
-    store.commit();
-    store.markDerivedCurrent();
   }
 
   /** CATCH THE DERIVED LAYER UP WITH THE BASE.  The layers commit base first,
    *  so a crash between their commits leaves the derived layer behind: the
    *  store re-derives on open what it can alone (the reverse index), and this
-   *  re-derives the containment of the deposits it had not seen — or the whole
-   *  layer, when its file was lost.  Cheap when nothing is behind (one check),
-   *  and run before every ingest: a write path, never an answer (asking never
-   *  writes). */
+   *  re-derives the containment of the deposits it had not seen and what the
+   *  vector indexes lack — or the whole layer, when its file was lost.  Cheap
+   *  when nothing is behind (one check), and run before every ingest, as the
+   *  seed's mark is: a write path, never an answer (asking never writes). */
   async repairDerived(): Promise<void> {
+    await this.store.stampSeed(this.cfg.seed);
     const from = this.store.derivedLag();
     if (from === null) return;
     if (from === 0) return this.rebuildDerived();
@@ -1424,6 +1433,8 @@ export class Mind implements MindContext {
       if (id >= from) behind.push(id);
     });
     for (const id of behind) await reindexContainment(this, id);
+    this.store.commit();
+    await this.reindex(behind);
     this.store.commit();
     this.store.markDerivedCurrent();
   }

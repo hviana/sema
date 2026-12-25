@@ -67,7 +67,7 @@ export interface SQliteStoreOptions extends Partial<StoreConfig> {
 const SCHEMA_BASE = `
 
 -- Content-addressed lookup goes through ONE small integer index: h is the
--- FNV-1a hash of the row's content key (leaf bytes, or the packed kid ids of a
+-- 32-bit hash of the row's content key (leaf bytes, or the packed kid ids of a
 -- mixed branch). Indexing the hash instead of the blob itself means the lookup
 -- index stores ~9 bytes per node rather than a full copy of every leaf and kid
 -- blob (which doubled the table); the point query fetches the h-candidates and
@@ -409,7 +409,7 @@ export class SQliteStore extends AbstractStore implements Store {
   private configure(db: DatabaseSync): DatabaseSync {
     // Page size matched to the store's row grain BEFORE any table exists (a
     // no-op on a non-empty database). Every table here holds small rows —
-    // packed kid/contain pairs, byte-packed flat branches, quantized halos —
+    // packed kid/contain pairs, byte-packed flat branches, packed halos —
     // so SQLite's default 4 KiB pages carry mostly slack; 1 KiB pages keep
     // leaf-page fill high at a negligible extra tree depth.
     db.exec("PRAGMA page_size = 1024;");
@@ -609,8 +609,8 @@ export class SQliteStore extends AbstractStore implements Store {
   /** {@link Store.markDerivedCurrent} */
   override markDerivedCurrent(): void {
     this._derivedFrom = null;
-    this._dbBeginTx();
-    this._dbCommitTx(); // stamps derived.base with the current node count
+    this._stamped = -1; // the mark may have been dropped with its layer
+    this._dbStampDerived();
   }
 
   // ── negative dedup filter: load / rebuild / persist ────────────────────
@@ -720,12 +720,20 @@ export class SQliteStore extends AbstractStore implements Store {
     this._canonBloomPersist();
     this._inTx = false; // clear first so a throw can't wedge us mid-commit
     this.sqlite.exec("COMMIT");
-    if (this._derivedFrom === null) {
-      this._dbSetMeta("derived.base", String(this._nextId));
-    }
     this.derived!.exec("COMMIT");
     this.boundWal();
   }
+
+  /** Written once the indexes hold the base's last commit: a crash before it
+   *  leaves them behind the mark, and the repair begins there. */
+  protected override _dbStampDerived(): void {
+    if (!this.sqlite || this._derivedFrom !== null) return;
+    if (this._stamped === this._nextId) return;
+    this._dbSetMeta("derived.base", String(this._nextId));
+    this._stamped = this._nextId;
+  }
+  /** The node count `derived.base` holds. */
+  private _stamped = -1;
 
   /** End a log that has grown past {@link WAL_BOUND_BYTES}.  The store keeps
    *  a write transaction open from one commit to the next, and a log restarts
@@ -1197,7 +1205,7 @@ export class SQliteStore extends AbstractStore implements Store {
     ).n;
   }
 
-  // -- Halos (durable 2-bit quantized rows) --
+  // -- Halos (durable rows: exact integer sums) --
 
   protected _dbGetHalo(
     id: NodeId,
@@ -1462,6 +1470,14 @@ export class SQliteStore extends AbstractStore implements Store {
 
   protected _vecContentLastReads(): number {
     return this.content ? this.content.lastQueryStorageReads : 0;
+  }
+
+  protected _vecContentLastScored(): number {
+    return this.content ? this.content.lastQueryDistanceComputations : 0;
+  }
+
+  protected _vecHaloLastScored(): number {
+    return this.halos ? this.halos.lastQueryDistanceComputations : 0;
   }
 
   protected _vecContentPhysicalSize(): number {

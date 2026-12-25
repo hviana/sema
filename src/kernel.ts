@@ -1,8 +1,9 @@
 // kernel.ts — the content fold's inner product, exactly, on the bytes.
 //
 // position.ts writes a span as a vector whose dot product ESTIMATES `inner`: to
-// the order of 1/√D, and to what neighbouring atoms resemble.  The vector proposes; this decides
-// (exact-vs-approximate.md).  Two spans meet at every gram they share, of each
+// the order of 1/√D, to what neighbouring atoms resemble, and to what copies
+// `FAR` apart still keep of one another, which is nothing here.  The vector
+// proposes; this decides (exact-vs-approximate.md).  Two spans meet at every gram they share, of each
 // scale, weighted by how new it is on either side and by how far apart the two
 // copies stand.
 import { FAR, REACH, SCALES } from "./position.js";

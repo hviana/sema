@@ -22,7 +22,8 @@ the container-as-hub saturation in `saturation.md`).
   region by `ln(N/c)`.
 - Past the climb's bound the count is not known, and the node says nothing in
   particular (`saturation.md`): a slot whose every window is stored and such
-  holds no filler (`framing`).
+  holds no filler (`framing`). A span is looked up by the window that reaches
+  fewest contexts, the first of equals (`rarestWindow`).
 - Read by the consensus climb, `confluence`'s gate and the licence (`Held`).
 
 **The cohort: the structures aligned to this question.**
@@ -41,8 +42,7 @@ the container-as-hub saturation in `saturation.md`).
   54 parents). Reuse, not holders (read by bytes, `heldElsewhere`).
 - Cut: `0` anchors nothing, `≥ 2` marks reuse, and past the hub bound,
   scaffolding.
-- Read by `hubWindows`, `scaffoldExtents` and every rarest-window choice (a
-  frame's siblings).
+- Read by `hubWindows` and `scaffoldExtents`.
 
 **Scaffolding is nobody's evidence and nobody's debt.** A window in more than
 `√N` places explains nothing, because every fact holds it. So a step cannot pay

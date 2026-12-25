@@ -39,7 +39,6 @@ import {
   isFiniteValue,
   nd,
   parseValue,
-  real,
   type Value,
   type ValueCodec,
 } from "./value.js";
@@ -102,12 +101,15 @@ export interface AluOptions {
   /** Numerical convergence tolerance and iteration ceiling. */
   tol?: number;
   maxIter?: number;
+  /** Kernel steps one computation may take before it has no answer. */
+  maxSteps?: number;
 }
 
 export class Alu {
   readonly registry = new OperationRegistry();
   readonly codec: ValueCodec;
-  private readonly rt: OpRuntime;
+  private readonly rt: OpRuntime & { steps: number };
+  private readonly maxSteps: number;
   /** Symbolic operator forms (no ASCII letter/digit), as byte patterns, sorted
    *  longest-first so the scanner matches "<=" before "<". */
   private readonly symbolicForms: Array<
@@ -115,23 +117,23 @@ export class Alu {
   >;
   private _grammar?: ExprGrammar;
   private _anchors?: ReadonlyArray<ConceptAnchor>;
-  /** How many {@link apply} calls ended in a caught throw this session, and
-   *  the most recent caught error.  A caught throw is USUALLY a routine
-   *  decline (a symbol fed to arithmetic — the "rule does not fire"
-   *  contract), but the same catch would also swallow a genuine kernel bug;
-   *  these two fields make that observable instead of silent.  Zero cost when
-   *  nothing throws. */
-  applyCaught = 0;
-  lastApplyError: unknown = null;
   private readonly decoder = new TextDecoder();
   /** The query parser, wired to the host port — internal; hosts reach it only
    *  through {@link parse} and {@link compute}. */
   private readonly parser: QueryParser;
 
-  constructor(opts: AluOptions = {}, host: AluHost = STRUCTURAL_HOST) {
+  constructor(
+    opts: AluOptions = {},
+    private readonly host: AluHost = STRUCTURAL_HOST,
+  ) {
     const precision = opts.precision ?? 6;
     this.codec = decimalCodec(precision);
-    this.rt = { tol: opts.tol ?? 1e-10, maxIter: opts.maxIter ?? 1000 };
+    this.maxSteps = opts.maxSteps ?? 1 << 18;
+    this.rt = {
+      tol: opts.tol ?? 1e-10,
+      maxIter: opts.maxIter ?? 1000,
+      steps: this.maxSteps,
+    };
 
     registerLogic(this.registry);
     registerBits(this.registry);
@@ -253,7 +255,7 @@ export class Alu {
       const scalarCtx = this.registry.context(NO_RESONANCE, this.rt);
       this._grammar = new ExprGrammar(
         this.registry,
-        (name, args) => asReal(scalarCtx.apply(name, args.map(real))),
+        (name, args) => scalarCtx.apply(name, args),
       );
     }
     return this._grammar;
@@ -266,7 +268,40 @@ export class Alu {
     variable: string,
     at: number,
   ): number | null {
+    const v = this.budgeted(() => this.evalWhole(bytes, variable, at));
+    return v === null ? null : asReal(v);
+  }
+
+  /** The canonical bytes of a closed expression's value, or null. */
+  evaluate(bytes: Uint8Array): Uint8Array | null {
+    const v = this.budgeted(() => this.evalWhole(bytes, "", 0));
+    return v === null ? null : this.codec.encode(v);
+  }
+
+  private evalWhole(
+    bytes: Uint8Array,
+    variable: string,
+    at: number,
+  ): Value | null {
     return this.grammar.eval(this.decoder.decode(bytes), variable, at);
+  }
+
+  /** Run one computation under its budget of steps, and tell the host what it
+   *  took. */
+  private budgeted<T>(compute: () => T): T {
+    this.rt.steps = this.maxSteps;
+    try {
+      return compute();
+    } finally {
+      this.host.spent?.(this.maxSteps - Math.max(0, this.rt.steps));
+    }
+  }
+
+  /** Whether a surface form binds two operands in infix notation. */
+  isInfix(form: Uint8Array): boolean {
+    return this.lookupOperator(this.decoder.decode(form)).some((name) =>
+      this.registry.get(name)!.infix !== undefined
+    );
   }
 
   /** Whether a name is a registered operation. */
@@ -460,14 +495,9 @@ export class Alu {
         this.rt,
         this.makeEvalExpr(),
       );
-      const out = ctx.apply(name, operands);
+      const out = this.budgeted(() => ctx.apply(name, operands));
       return isFiniteValue(out) ? out : null;
-    } catch (err) {
-      // The "rule does not fire" contract — but never invisibly: the counter
-      // and lastApplyError let a debugger distinguish a routine decline from
-      // a kernel bug that would otherwise read as "computation unknown".
-      this.applyCaught++;
-      this.lastApplyError = err;
+    } catch {
       return null;
     }
   }
@@ -476,8 +506,10 @@ export class Alu {
    *  grammar}: the numerical layer's integrand is evaluated by a recursive
    *  application of the same derived-from-nand arithmetic. */
   private makeEvalExpr(): EvalExpr {
-    return (bytes, variable, at) =>
-      this.grammar.eval(this.decoder.decode(bytes), variable, at);
+    return (bytes, variable, at) => {
+      const v = this.evalWhole(bytes, variable, at);
+      return v === null ? null : asReal(v);
+    };
   }
 
   /** Decode operand byte spans, apply `name`, and encode the result — the pure

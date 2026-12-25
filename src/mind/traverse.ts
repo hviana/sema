@@ -1555,14 +1555,7 @@ function convergent(
   const W = ctx.space.maxGroup;
   if (asked.length < W || stored.length < W) return false;
   const bound = hubBound(ctx);
-  let win: number | null = null;
-  let fewest = Infinity;
-  for (const o of sampledWindows(0, asked.length, W)) {
-    const wid = windowAt(ctx, asked, o);
-    if (wid === null) continue;
-    const r = windowRarity(ctx, wid, bound + 1);
-    if (r > 0 && r < fewest) [fewest, win] = [r, wid];
-  }
+  const win = rarestWindow(ctx, asked, Infinity);
   if (win === null) return false;
   // A context is a frame around its span — the bare form leading to its own
   // fact (`blue`, `crimson` → `is a color`) shows a category, not a role.
@@ -1628,17 +1621,6 @@ function minimalPairs(
   // category, and to different facts (a synonym's own definition) refute
   // nothing — so a holder that is the span itself is no pair.
   const bound = hubBound(ctx);
-  const rarest = (): number | null => {
-    let win: number | null = null;
-    let fewest = Infinity;
-    for (const o of sampledWindows(0, from.length, W)) {
-      const wid = windowAt(ctx, from, o);
-      if (wid === null) continue;
-      const r = windowRarity(ctx, wid, bound + 1);
-      if (r > 0 && r < fewest) [fewest, win] = [r, wid];
-    }
-    return win;
-  };
   if (ctx.meter) ctx.meter.substitutionLicences++;
   let shown = false;
   const read_ = new Set<number>();
@@ -1689,7 +1671,7 @@ function minimalPairs(
   const self = resolve(ctx, from);
   if (self !== null && pairs(self) === "refuted") return "refuted";
   if (!shown) {
-    const win = rarest();
+    const win = rarestWindow(ctx, from, Infinity);
     if (win !== null && win !== self && pairs(win) === "refuted") {
       return "refuted";
     }
@@ -5186,6 +5168,37 @@ export function windowRarity(
     ctx.store.parentsFirst(id, cap).length;
 }
 
+/** THE WINDOW OF `bytes` THAT SINGLES THEM OUT: the one fewest experiences
+ *  hold, and of those the one in fewest places — or null where each reaches
+ *  more than `most`.  Every reader that climbs from one window of a span climbs
+ *  from this one.  Read inside `spans`, at the offsets `free` admits. */
+export function rarestWindow(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  most: number,
+  spans: ReadonlyArray<readonly [number, number]> = [[0, bytes.length]],
+  free: (offset: number) => boolean = () => true,
+): number | null {
+  const W = ctx.space.maxGroup, N = corpusN(ctx);
+  const cap = Math.min(most, hubBound(ctx)) + 1;
+  let best: number | null = null, fewest = Infinity, places = Infinity;
+  for (const [s, e] of spans) {
+    for (let o = s; o + W <= Math.min(e, bytes.length); o++) {
+      const wid = free(o) ? windowAt(ctx, bytes, o) : null;
+      if (wid === null) continue;
+      const at = windowRarity(ctx, wid, cap);
+      if (at === 0) continue;
+      const reach = edgeAncestors(ctx, wid, N, sharedReachMemo(ctx));
+      const held = reach.saturated ? cap : reach.roots.length;
+      if (held > most) continue;
+      if (held < fewest || held === fewest && at < places) {
+        [best, fewest, places] = [wid, held, at];
+      }
+    }
+  }
+  return best;
+}
+
 /** Further instances of a frame a co-instance has shown: the contexts the
  *  question's RAREST frame window reaches.  A window every frame shares is held
  *  by every instance; the rarest one reaches the fewest contexts, and a
@@ -5203,20 +5216,7 @@ function siblingInstances(
   const W = ctx.space.maxGroup;
   const bound = hubBound(ctx);
   const hub = hubWindows(ctx, question);
-  let best: number | null = null;
-  let rarity = bound + 1;
-  for (const [s, e] of frame) {
-    for (let o = s; o + W <= e && o + W <= question.length; o++) {
-      if (hub[o]) continue;
-      const wid = windowAt(ctx, question, o);
-      if (wid === null) continue;
-      const r = windowRarity(ctx, wid, bound + 1);
-      if (r > 0 && r < rarity) {
-        rarity = r;
-        best = wid;
-      }
-    }
-  }
+  const best = rarestWindow(ctx, question, bound, frame, (o) => !hub[o]);
   if (best === null) return [];
   const reach = edgeAncestors(ctx, best, corpusN(ctx), sharedReachMemo(ctx));
   if (!reach.saturated) return reach.roots.slice(0, allowance);
@@ -5660,35 +5660,24 @@ export function formsOpenedBy(
   ctx: MindContext,
   query: Uint8Array,
 ): number[] {
-  const store = ctx.store;
   const W = ctx.space.maxGroup;
   // The widest canonical window (W) is the most discriminative one the write
   // side ever interned; a query too short to spell one carries no window
   // evidence.
   const bound = hubBound(ctx);
 
-  let best: number | null = null;
-  let bestN = 0;
-  for (const wid of windowIds(ctx, query).values()) {
-    const n = windowRarity(ctx, wid, bound);
-    // Empty says the window spans no chunk; saturated says it is a hub, whose
-    // containment discriminates nothing.  Neither is evidence.
-    if (n === 0 || n >= bound) continue;
-    if (best === null || n < bestN) {
-      best = wid;
-      bestN = n;
-    }
-  }
+  // A hub's containment discriminates nothing: it is no evidence.
+  const best = rarestWindow(ctx, query, bound);
   if (best === null) return [];
 
   // The forms above the rarest window, proposed by the one ascent
   // (`holdersFrom`); the prefix guards decide them by their bytes.
   return holdersFrom(
     ctx,
-    store.containersSlice(best, 0, bound),
+    [best],
     (_bytes, id) => id,
     {
-      containers: false,
+      containers: true,
       order: "bfs",
       maxDepth: Infinity,
       maxBytes: Infinity,

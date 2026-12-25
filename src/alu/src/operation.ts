@@ -51,6 +51,17 @@ export interface OpRuntime {
   tol: number;
   /** Hard iteration ceiling, so a non-converging step still terminates. */
   maxIter: number;
+  /** The kernel steps this computation may still take, counted down; a bare
+   *  registry bounds none.  A
+   *  question of a few bytes can ask for unbounded work (`range 0 300000000`),
+   *  and what is not finished within it has no answer. */
+  steps?: number;
+}
+
+/** Take `n` steps of a computation's budget; it ends where none are left. */
+export function spend(rt: OpRuntime, n = 1): void {
+  if (rt.steps === undefined) return;
+  if ((rt.steps -= n) < 0) throw new Error("ALU: out of steps");
 }
 
 /** Evaluate a symbolic EXPRESSION at a binding of its free variable, returning a
@@ -250,6 +261,7 @@ export class OperationRegistry {
       resolveOp: (op: Value, arity?: number) =>
         self.resolveOp(op, resonance, arity),
       apply(name: string, args: Value[]): Value {
+        spend(rt);
         const op = self.ops.get(name);
         if (!op) throw new Error(`ALU: unknown operation "${name}"`);
         // ── ELEMENT-WISE BROADCAST ────────────────────────────────────────

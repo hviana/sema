@@ -6,6 +6,7 @@
 // corpus does not say that it answers another question, and the question asks
 // nothing past it.
 
+import { indexOf } from "../bytes.js";
 import { AGREEMENT, phraseCap } from "../geometry.js";
 import {
   clipped,
@@ -196,16 +197,30 @@ async function licenceOfRest(
   };
 }
 
-/** The forms a candidate read: as it declares, or else those of the question
- *  and of the response's proposals that lead to what it voices. */
-async function formsRead(
+/** The forms a candidate read: as it declares, or else, where it voices a fact
+ *  of the store, those the store says lead to it.  What the question itself
+ *  writes, and what several forms it speaks for hold alike, where they meet, was
+ *  read off no one form. */
+function formsRead(
   ctx: MindContext,
-  pre: Precomputed,
+  query: Uint8Array,
   r: MechanismResult,
-): Promise<readonly number[]> {
-  if (r.reads !== undefined && r.reads.length > 0) return r.reads;
+): readonly number[] {
+  // A byte is no experience: it asks no licence.
+  if (r.reads !== undefined && r.reads.length > 0) {
+    return r.reads.filter((id) => id >= 0);
+  }
   const fact = resolve(ctx, r.bytes);
-  return fact === null ? [] : ctx.store.prevFirst(fact, hubBound(ctx));
+  if (fact === null || indexOf(query, r.bytes, 0) >= 0) return [];
+  const most = phraseCap(query.length, ctx.space.maxGroup) + r.bytes.length;
+  const holds = (id: number): boolean =>
+    [id, ...ctx.store.nextFirst(id, 1)].some((at) =>
+      indexOf(read(ctx, at, most), r.bytes, 0) >= 0
+    );
+  const spoken = [...r.used ?? []];
+  return spoken.length >= AGREEMENT && spoken.every(holds)
+    ? []
+    : ctx.store.prevFirst(fact, hubBound(ctx));
 }
 
 /** THE ONE JUDGEMENT OF A CANDIDATE, whoever proposed it: null when what it read
@@ -221,7 +236,7 @@ export async function judge(
   pre: Precomputed,
   r: MechanismResult,
 ): Promise<Judged | null> {
-  const forms = await formsRead(ctx, pre, r);
+  const forms = formsRead(ctx, query, r);
   if (forms.length === 0) {
     if (
       r.used === undefined ||

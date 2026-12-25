@@ -37,7 +37,7 @@
 // "all operations support nd" meet exactly here.
 
 import { asBit, asInt, int, isNd, nd, type Value } from "./value.js";
-import type { OpContext, OperationRegistry } from "./operation.js";
+import { type OpContext, type OperationRegistry, spend } from "./operation.js";
 
 /** The element list of an nd, or throw — so a structural op called on a non-list
  *  declines (the Alu facade maps the throw to "this rule does not fire"). */
@@ -93,9 +93,10 @@ export function registerNd(r: OperationRegistry): void {
 
   // range(n) = [0, 1, …, n−1]; range(a, b) = [a, a+1, …, b−1].  The index
   // generator map/reduce iterate over when there is no input list yet.
-  r.derive("range", "variadic", ["range", "iota", "upto"], (args) => {
+  r.derive("range", "variadic", ["range", "iota", "upto"], (args, ctx) => {
     const lo = args.length >= 2 ? asInt(args[0]) : 0n;
     const hi = args.length >= 2 ? asInt(args[1]) : asInt(args[0]);
+    spend(ctx.rt, Number(hi - lo));
     const out: Value[] = [];
     for (let k = lo; k < hi; k++) out.push(int(k));
     return nd(out);

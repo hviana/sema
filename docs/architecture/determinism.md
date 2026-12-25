@@ -41,7 +41,7 @@ prevails only by evidence.
 - **`chooseAmong`** takes what the candidate and the question explain of one
   another (`mutual`), over at most `hubCap`, and resolves ties by stable scan.
 - **Ties in the junction bridge** go to the shortest interior, then the lowest
-  node id.
+  node id; **in a vector index**, to the lowest id.
 
 When you add a choice among equals, name its tie-break explicitly and make it
 corpus-determined.

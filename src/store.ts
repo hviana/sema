@@ -28,7 +28,7 @@
 // SQliteStore (in store-sqlite.ts) extends it and provides only the bare
 // essentials required for SQLite + VectorDatabase communication.
 
-import { addInto, copy, normalize, Vec } from "./vec.js";
+import { copy, normalize, Vec } from "./vec.js";
 import type { StoreConfig } from "./config.js";
 import { boundFor, chainReach, identityBudget } from "./geometry.js";
 import type { Meter } from "./meter.js";
@@ -310,6 +310,8 @@ export interface Store {
    *  caller explicitly overrides it — the same discipline that recovers
    *  `train.D` and `geometry.maxGroup` from the metadata. */
   readonly trainSeed: number | null;
+  /** Record the seed the first deposit was folded under, and `D` with it. */
+  stampSeed(seed: number): Promise<void>;
 
   /** The work accumulator for the inference call in flight, or null.  The
    *  Mind attaches one per profiled response and detaches it after (see
@@ -354,10 +356,9 @@ export interface Store {
    *  lookup a hit would repeat.  Optional, like the probe it answers for. */
   flatBranchMayExist?(bytes: Uint8Array): boolean;
   /** A {@link findFlatBranch} over spans of ONE buffer: `probe(start, end)`
-   *  answers exactly `findFlatBranch(bytes.subarray(start, end))`, but a span's
-   *  content hash extends the one its start was last probed at, so a scanner
-   *  that sweeps ends upward per start pays O(1) per probe instead of
-   *  O(span).  The buffer must not change while the prober is used.
+   *  answers exactly `findFlatBranch(bytes.subarray(start, end))`, with the
+   *  span's content hash read off the buffer's own sums: O(1) per probe, in
+   *  any order, instead of O(span).  The buffer must not change while the prober is used.
    *  Optional, like the probe it accelerates. */
   flatSpans?(bytes: Uint8Array): (start: number, end: number) => NodeId | null;
   /** The branch nodes that list `id` among their children — the reverse of
@@ -518,7 +519,7 @@ export interface Store {
   /** A node's halo, or null if it has none / too little mass. */
   halo(id: NodeId): Vec | null;
   /** Whether {@link halo} would return non-null — the EXISTENCE probe.
-   *  {@link halo} decodes and normalizes the full D-element quantized row on
+   *  {@link halo} decodes and normalizes the full D-element row on
    *  every call; existence-only consumers (recognition's admission predicate,
    *  the search's fuse guard) must ask this instead: one row read, a mass
    *  compare, no decode. */
@@ -620,7 +621,7 @@ export interface Store {
   eachBridge(cb: (id: NodeId) => void): void;
   /** Put `id` into the content index under `gist`, once — the base holds no
    *  gist, so the rebuilder supplies it. */
-  reindexGist(id: NodeId, gist: Vec): void;
+  reindexGist(id: NodeId, gist: () => Vec): boolean;
   /** Put every halo into the halo index, from the base's accumulators. */
   reindexHalos(): Promise<void>;
   /** Where the derived layer stands behind the base: null when it is current,
@@ -726,18 +727,51 @@ export function unpackKids(blob: Uint8Array): NodeId[] {
   return Array.from(i32);
 }
 
-/** 32-bit FNV-1a of a byte blob — the integer content hash `idx_node_h` keys
- *  on. Collisions are resolved by verifying the stored blob, never trusted. */
-const FNV_OFFSET = 0x811c9dc5 >>> 0;
-const FNV_PRIME = 0x01000193;
+// The integer content hash `idx_node_h` keys on, 32 bits; collisions are
+// resolved by verifying the stored blob, never trusted.  A polynomial in an odd
+// base, whose powers have inverses modulo 2^32: from the prefix sums of one
+// buffer the hash of ANY of its spans is one subtraction and one product
+// ({@link SpanHashes}), so a sweep costs its probes, not their bytes.
+const HASH_BASE = 0x9e3779b1;
+const HASH_UNBASE = 0x0e8b2f51; // HASH_BASE · HASH_UNBASE ≡ 1 (mod 2^32)
+
+/** Spread a span's sum over the 32 bits, its length with it. */
+function hashMix(sum: number, length: number): number {
+  let h = sum ^ length;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
 
 function hashOf(bytes: Uint8Array): number {
-  let h = FNV_OFFSET;
+  let sum = 0, power = 1;
   for (let i = 0; i < bytes.length; i++) {
-    h ^= bytes[i];
-    h = Math.imul(h, FNV_PRIME) >>> 0;
+    sum = (sum + Math.imul(bytes[i] + 1, power)) | 0;
+    power = Math.imul(power, HASH_BASE);
   }
-  return h >>> 0;
+  return hashMix(sum, bytes.length);
+}
+
+/** {@link hashOf} of every span of one buffer, each in O(1). */
+class SpanHashes {
+  private readonly sums: Int32Array;
+  private readonly unpowers: Int32Array;
+  constructor(bytes: Uint8Array) {
+    const n = bytes.length;
+    this.sums = new Int32Array(n + 1);
+    this.unpowers = new Int32Array(n + 1);
+    let power = 1;
+    this.unpowers[0] = 1;
+    for (let i = 0; i < n; i++) {
+      this.sums[i + 1] = this.sums[i] + Math.imul(bytes[i] + 1, power);
+      this.unpowers[i + 1] = Math.imul(this.unpowers[i], HASH_UNBASE);
+      power = Math.imul(power, HASH_BASE);
+    }
+  }
+  of(start: number, end: number): number {
+    const sum = (this.sums[end] - this.sums[start]) | 0;
+    return hashMix(Math.imul(sum, this.unpowers[start]), end - start);
+  }
 }
 
 /** Re-index a halo only when its mass is small or a power of two — O(log mass)
@@ -746,64 +780,60 @@ function geometricMass(mass: number): boolean {
   return mass <= 4 || (mass & (mass - 1)) === 0;
 }
 
-// Halo accumulators are stored 2-bit quantized: the exact float32 L2 norm
-// followed by D two-bit codes (sign + magnitude class) — 4 + D/4 bytes, 16×
-// smaller than float32 and 4× smaller than int8, which made halo rows the
-// single largest table in an episodically-trained store.
-//
-// Two bits is the COARSEST grain that preserves what halos are read for. A
-// halo is a superposition of high-dimensional random signatures, so its
-// elements are Gaussian; the four levels below are the Lloyd-Max optimal
-// quantizer for a unit Gaussian (decision threshold ±0.9816σ, reconstruction
-// ±0.4528σ / ±1.5104σ), whose output keeps ≥0.88 correlation with the exact
-// accumulator. Every consumer is a thresholded resonance — direct cosines
-// against the concept midpoint, or queries into the halo VectorDatabase whose
-// stored codes are 1-bit RaBitQ anyway — and a 0.88-correlated direction moves
-// none of those comparisons across the midpoint. One bit is NOT enough: a pure
-// sign grid compresses cosine c to (2/π)·asin(c), which drags mid-band concept
-// resonance below the midpoint and severs legitimate cross-name transfer.
-// σ is derived from the stored norm (σ = norm/√D), so the codec carries no
-// per-corpus state; the decoded vector is rescaled to the exact norm, keeping
-// incremental pours magnitude-true.
-const HALO_Q_THRESHOLD = 0.9816; // Lloyd-Max decision point, unit Gaussian
-const HALO_Q_LO = 0.4528; //          reconstruction level, inner cell
-const HALO_Q_HI = 1.5104; //          reconstruction level, outer cell
-function haloEncode(v: Vec): Uint8Array {
-  const D = v.length;
-  const out = new Uint8Array(4 + ((D + 3) >> 2));
-  let n2 = 0;
-  for (let i = 0; i < D; i++) n2 += v[i] * v[i];
-  const norm = Math.sqrt(n2);
-  new DataView(out.buffer).setFloat32(0, norm, true);
-  const bar = HALO_Q_THRESHOLD * (norm / Math.sqrt(D));
+// A halo is the EXACT sum of its episodes.  Each signature is rounded once, to
+// the four levels ±1 and ±3 of half a component's own deviation (1/(2√D)) — two
+// bits, near the best four levels a Gaussian component has, which keep 0.94 of
+// its direction — and what accumulates are integers.  So nothing is rounded
+// again however many episodes a halo has, and their order leaves no trace in
+// it.  The row takes the fewest bits per component that hold its largest one,
+// read back from its length: two for the one episode most halos have.
+const HALO_BITS = [2, 4, 8, 16, 32] as const;
+
+/** The components of a row: `acc[i]` in units of 1/(2√D). */
+function haloUnits(row: Uint8Array, D: number): Int32Array {
+  const out = new Int32Array(D), bits = (row.length * 8) / D;
+  const view = new DataView(row.buffer, row.byteOffset, row.length);
   for (let i = 0; i < D; i++) {
-    const x = v[i];
-    // bit0: sign, bit1: |x| beyond the Gaussian decision threshold.
-    const code = (x > 0 ? 1 : 0) | ((x > bar || -x > bar) ? 2 : 0);
-    out[4 + (i >> 2)] |= code << ((i & 3) << 1);
+    out[i] = bits === 2
+      ? 2 * (row[i >> 2] >> 2 * (i & 3) & 3) - 3
+      : bits === 4
+      ? (row[i >> 1] << (i & 1 ? 24 : 28)) >> 28
+      : bits === 8
+      ? view.getInt8(i)
+      : bits === 16
+      ? view.getInt16(2 * i, true)
+      : view.getInt32(4 * i, true);
   }
   return out;
 }
-function haloDecode(blob: Uint8Array, D: number): Vec {
-  const norm = new DataView(blob.buffer, blob.byteOffset, 4).getFloat32(
-    0,
-    true,
-  );
-  const out = new Float32Array(D);
-  if (norm === 0) return out;
-  const sigma = norm / Math.sqrt(D);
-  let n2 = 0;
+
+/** The row holding `row`'s episodes and one more, `add`. */
+function haloPour(row: Uint8Array | null, add: Vec): Uint8Array {
+  const D = add.length, sigma = 1 / Math.sqrt(D);
+  const acc = row ? haloUnits(row, D) : new Int32Array(D);
+  let most = 0;
   for (let i = 0; i < D; i++) {
-    const code = (blob[4 + (i >> 2)] >> ((i & 3) << 1)) & 3;
-    const mag = (code & 2 ? HALO_Q_HI : HALO_Q_LO) * sigma;
-    const x = code & 1 ? mag : -mag;
-    out[i] = x;
-    n2 += x * x;
+    acc[i] += (add[i] < 0 ? -1 : 1) * (Math.abs(add[i]) > sigma ? 3 : 1);
+    most = Math.max(most, Math.abs(acc[i]));
   }
-  // Rescale to the exact stored norm so accumulation stays magnitude-true.
-  const s = norm / Math.sqrt(n2);
-  for (let i = 0; i < D; i++) out[i] *= s;
+  const bits = row === null
+    ? 2
+    : HALO_BITS.find((b) => b > 2 && most < 2 ** (b - 1))!;
+  const out = new Uint8Array(D * bits / 8);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < D; i++) {
+    if (bits === 2) out[i >> 2] |= (acc[i] + 3) / 2 << 2 * (i & 3);
+    else if (bits === 4) out[i >> 1] |= (acc[i] & 15) << (i & 1 ? 4 : 0);
+    else if (bits === 8) view.setInt8(i, acc[i]);
+    else if (bits === 16) view.setInt16(2 * i, acc[i], true);
+    else view.setInt32(4 * i, acc[i], true);
+  }
   return out;
+}
+
+/** The direction of a halo's row. */
+function haloDecode(row: Uint8Array, D: number): Vec {
+  return normalize(Float32Array.from(haloUnits(row, D)));
 }
 
 // ── AbstractStore: template-method base with all domain logic ────────────
@@ -827,6 +857,8 @@ export abstract class AbstractStore implements Store {
   // -- Transaction --
   protected abstract _dbBeginTx(): void;
   protected abstract _dbCommitTx(): void;
+  /** Record that every derived layer holds what the base committed. */
+  protected _dbStampDerived(): void {}
 
   // -- Node CRUD --
   protected abstract _dbInsertNode(
@@ -914,7 +946,7 @@ export abstract class AbstractStore implements Store {
   protected abstract _dbEdgeSrcExists(src: NodeId): boolean;
   protected abstract _dbEdgeDistinctSrcCount(): number;
 
-  // -- Halos (durable 2-bit quantized rows) --
+  // -- Halos (durable rows: exact integer sums) --
   protected abstract _dbMarkWhole(id: NodeId): void;
   protected abstract _dbIsWhole(id: NodeId): boolean;
   protected abstract _dbGetHalo(
@@ -949,6 +981,10 @@ export abstract class AbstractStore implements Store {
   protected abstract _vecContentHas(id: NodeId): boolean;
   protected abstract _vecContentSize(): number;
   protected abstract _vecContentLastReads(): number;
+  /** Vectors the last content query scored, cluster pivots included. */
+  protected abstract _vecContentLastScored(): number;
+  /** The same, of the last halo query. */
+  protected abstract _vecHaloLastScored(): number;
   protected abstract _vecContentPhysicalSize(): number;
   protected abstract _vecContentClusterCount(): number;
   protected abstract _vecContentCompact(): void;
@@ -1178,6 +1214,14 @@ export abstract class AbstractStore implements Store {
    *  {@link Store.trainSeed} for why this must govern inference. */
   get trainSeed(): number | null {
     return this._trainSeed;
+  }
+
+  /** {@link Store.stampSeed} */
+  async stampSeed(seed: number): Promise<void> {
+    if (this._trainSeed !== null) return;
+    await this.setMeta("train.seed", String(seed));
+    await this.setMeta("train.D", String(this.D));
+    this._trainSeed = seed;
   }
 
   /** Await the async initialisation performed by the concrete constructor. */
@@ -1467,41 +1511,11 @@ export abstract class AbstractStore implements Store {
     return this._findFlatHashed(hashOf(bytes), bytes);
   }
 
-  /** {@link Store.flatSpans}.  Each start keeps the hash of the span it was
-   *  last probed to, plus the hash one byte short of it; a probe ending at or
-   *  past that end extends it, one ending one byte short of it reuses the
-   *  second, and any other probe hashes from the start.  `hashOf` is FNV-1a,
-   *  a left fold over the bytes, so an extended hash IS the span's hash —
-   *  same key, same filter answer, same lookup. */
+  /** {@link Store.flatSpans} */
   flatSpans(bytes: Uint8Array): (start: number, end: number) => NodeId | null {
-    const n = bytes.length;
-    const runEnd = new Int32Array(n + 1).fill(-1);
-    const runH = new Uint32Array(n + 1);
-    const shortH = new Uint32Array(n + 1);
+    const hashes = new SpanHashes(bytes);
     return (start, end) => {
-      let h: number;
-      let from: number;
-      const e0 = runEnd[start];
-      if (e0 >= 0 && e0 <= end) {
-        h = runH[start];
-        from = e0;
-      } else if (e0 >= 0 && e0 - 1 === end && end > start) {
-        h = shortH[start];
-        from = end;
-      } else {
-        h = FNV_OFFSET;
-        from = start;
-      }
-      let prev = h;
-      for (let i = from; i < end; i++) {
-        prev = h;
-        h = Math.imul(h ^ bytes[i], FNV_PRIME) >>> 0;
-      }
-      if (from < end) {
-        runEnd[start] = end;
-        runH[start] = h;
-        shortH[start] = prev;
-      }
+      const h = hashes.of(start, end);
       // The negative filter answers on the hash alone, so a span that is not
       // stored costs no view of its bytes: a sweep of every span of a form
       // asks this tens of millions of times a question on a trained store.
@@ -2073,7 +2087,7 @@ export abstract class AbstractStore implements Store {
 
     // Vectors the index actually scored for THIS descent — the counter that
     // exposes a query whose ANN cost is growing with the corpus.
-    if (this.meter) this.meter.annVectorReads += this._vecContentLastReads();
+    if (this.meter) this.meter.annVectorReads += this._vecContentLastScored();
 
     const rc = this._resonateCache ??= new Map();
     if (rc.size >= RESONATE_CACHE_MAX) rc.clear();
@@ -2182,6 +2196,8 @@ export abstract class AbstractStore implements Store {
     this._dbCommitTx();
 
     if (toRemove.length > 0) {
+      // What a walk indexed is no longer all there.
+      this._walkedIds.clear();
       // Compact to physically reclaim space from tombstones.
       try {
         if (this._vecContentPhysicalSize() > this._vecContentSize() * 1.5) {
@@ -2275,18 +2291,19 @@ export abstract class AbstractStore implements Store {
   }
 
   /** {@link Store.reindexGist} */
-  reindexGist(id: NodeId, gist: Vec): void {
-    if (this.indexed(id)) return;
-    this._contentBuffer.push({ id, vector: gist });
+  reindexGist(id: NodeId, gist: () => Vec): boolean {
+    if (this.indexed(id)) return false;
+    this._contentBuffer.push({ id, vector: gist() });
     this._bufferedIds.add(id);
     if (this.pending() >= this.batchSize) this.flush();
+    return true;
   }
 
   /** {@link Store.reindexHalos} */
   async reindexHalos(): Promise<void> {
     await this._ensureReady();
     this._dbEachHalo((id, vec) => {
-      this._haloBuffer.set(id, normalize(haloDecode(vec, this.D)));
+      this._haloBuffer.set(id, haloDecode(vec, this.D));
       if (this.pending() >= this.batchSize) this.flush();
     });
     this.flush();
@@ -2472,7 +2489,7 @@ export abstract class AbstractStore implements Store {
   halo(id: NodeId): Vec | null {
     if (this.meter) this.meter.haloReads++;
     const r = this._dbGetHalo(id);
-    return r ? normalize(haloDecode(r.vec, this.D)) : null;
+    return r ? haloDecode(r.vec, this.D) : null;
   }
 
   /** {@link Store.hasHalo} — MUST mirror {@link halo}'s null condition
@@ -2496,16 +2513,14 @@ export abstract class AbstractStore implements Store {
     // resonates a query region to it, and articulation reads its halo.
     this.indexGist(id);
     const r = this._dbGetHalo(id);
-    const acc = r ? haloDecode(r.vec, this.D) : new Float32Array(this.D);
-    addInto(acc, add);
     const mass = (r?.mass ?? 0) + 1;
-    const row = haloEncode(acc);
+    const row = haloPour(r?.vec ?? null, add);
     this._dbBeginTx();
     this._dbUpsertHalo(id, row, mass);
 
     // Re-index on a geometric schedule only.
     if (geometricMass(mass)) {
-      this._haloBuffer.set(id, normalize(haloDecode(row, this.D)));
+      this._haloBuffer.set(id, haloDecode(row, this.D));
       await this.maybeFlush();
     }
   }
@@ -2532,6 +2547,7 @@ export abstract class AbstractStore implements Store {
       k * this.overfetch,
       this.efFor(this._vecHaloClusterCount()),
     );
+    if (this.meter) this.meter.annVectorReads += this._vecHaloLastScored();
     const out: Hit[] = [];
     for (const r of results) {
       const id = r.id as NodeId;
@@ -2553,6 +2569,8 @@ export abstract class AbstractStore implements Store {
 
   protected flushContent(): number {
     if (this._contentBuffer.length === 0) return 0;
+    // The base first: an index never names a node the base may still lose.
+    this._dbCommitTx();
     const batch = this._contentBuffer.splice(0);
     this._bufferedIds.clear();
     this._vecContentUpsert(batch);
@@ -2562,6 +2580,7 @@ export abstract class AbstractStore implements Store {
 
   protected flushHalos(): number {
     if (this._haloBuffer.size === 0) return 0;
+    this._dbCommitTx();
     const batch = [...this._haloBuffer.entries()];
     this._haloBuffer.clear();
     this._vecHaloUpsert(
@@ -2588,10 +2607,11 @@ export abstract class AbstractStore implements Store {
   /** Flush all three buffers; compact vector indices on a write-volume cadence. */
   protected flush(): void {
     this.flushContain();
-    const written = this.flushContent() + this.flushHalos();
     // Commit the deferred write transaction on the same cadence as the vector
     // buffers, so node rows / edges / halos become durable in coalesced batches.
     this._dbCommitTx();
+    const written = this.flushContent() + this.flushHalos();
+    this._dbStampDerived();
     if (written === 0) return;
     this._writtenSinceCompact += written;
     if (this._writtenSinceCompact >= this.compactEveryNWrites) {

@@ -63,7 +63,9 @@ import type { Vec } from "../vec.js";
 import { contentOf, shareOf, shares } from "../kernel.js";
 import { concatBytes, indexOf, latin1, sharedEnds } from "../bytes.js";
 import {
+  clipped,
   restates,
+  type Span,
   spansWithin,
   unionSpans,
   windowSpans,
@@ -920,47 +922,12 @@ export async function voteRegions(
     // longer, it is the question ("red" asked on its own — test/34).
     const subWindow = end - start < W &&
       !(start === 0 && end === query.length);
-    // EXACTNESS IS A PROPERTY OF THE CONTENT, NOT OF THIS QUERY'S GROUPING.
-    // `known` used to mean "these bytes resolve to ONE stored node", which
-    // conflates two different things: whether the store has seen the content,
-    // and whether this query's cut happened to group it the same way the
-    // deposit did.  Under fixed-arity folding those coincided; under
-    // content-defined cuts they routinely do not.
-    //
-    // Measured over 42 voting regions (attributes / capitals / artists),
-    // against a graded reading — what fraction of the region's river windows
-    // are content-addressed:
-    //
-    //   known=true   cov=1.0  90%   cov=0   0%   0<cov<1  10%
-    //   known=false  cov=1.0   5%   cov=0  52%   0<cov<1  43%
-    //
-    // The 5% are regions where EVERY window resolves — the content is
-    // entirely in the store — yet the region was called unknown purely
-    // because this cut grouped it differently, so it paid the contrastive
-    // margin as though it were an approximate gist. That is grouping churn
-    // taxed as uncertainty.
-    //
-    // Only the fully-addressed case is promoted here: every window resolving
-    // is exact evidence about the content by the same content-addressing the
-    // whole-region test uses, just read at the window scale, the
-    // floor below which overlap is chance. The partial band
-    // (43%) is deliberately NOT promoted — it is genuinely mixed evidence and
-    // the margin is the right price for it.  Paid only when the cheap whole-
-    // region test already failed, and bounded by the region's own length.
-    // HOW MUCH OF THIS REGION IS CONTENT-ADDRESSED — a fraction, not a bit.
-    // Measured over 42 voting regions, `known` as a boolean loses a wide band:
-    // 43% of "unknown" regions are PARTIALLY addressed and 5% are fully
-    // addressed while failing the whole-region test (grouping churn). Promoting
-    // the partial band wholesale was measured too and is over-crediting — it
-    // buys test/00 with a region attested 1 window in 5, granting a 20%-attested
-    // region the same full exemption a fully-attested one gets.
-    //
-    // So the coverage SCALES the bar instead of switching it: a region pays the
-    // estimator's noise floor in proportion to how much of it is NOT
-    // content-addressed. cov=1 pays nothing (identical to the old exemption),
-    // cov=0 pays the full floor (identical to the old gate), cov=0.2 pays 0.8
-    // of it. No new constant — estimatorNoise is unchanged and the coverage is
-    // read off the store by the same content addressing `known` already used.
+    // EXACTNESS IS A PROPERTY OF THE CONTENT, NOT OF THIS QUERY'S GROUPING: a
+    // region is known when its bytes are one stored node, and when every river
+    // window of it is stored, though the deposit grouped them otherwise.  Held
+    // in part it is mixed evidence: it pays the contrast's bar in proportion to
+    // what of it is NOT content-addressed.  Read only where the whole-region
+    // test failed, bounded by the region's length.
     const windowCoverage = (): number => {
       if (end - start < W) return 0;
       let tot = 0, hit = 0;
@@ -1233,8 +1200,9 @@ export async function voteRegions(
     // evidence of none: the frame, not the span's own content, is what they
     // share, and each holds the same share of it.  So the region votes only when
     // what its top proposal concludes holds more of it than any other
-    // conclusion does ({@link electByMargin}), by more than one coordinate of
-    // the fold resolves (1/√D, {@link estimatorNoise}).  A KNOWN region
+    // conclusion does ({@link electByMargin}), by more than
+    // 1/√D ({@link estimatorNoise}): the rivals weighed are those the index
+    // proposed, and one within its resolution may have gone unproposed.  A KNOWN region
     // (content-addressed) IS learnt content and skips the contrast.
     //
     // The margin GATES; it does NOT scale the weight.  A surviving region votes
@@ -1303,11 +1271,7 @@ export async function voteRegions(
       ...(contrastiveMargin !== undefined
         ? {
           contrastiveMargin,
-          // THE BAR THE GATE ACTUALLY APPLIED — the same expression
-          // the rejection path's `appliedFloor` defines, inline here because
-          // this payload is built in a scope that does not carry that local.
-          // Publishing the raw estimatorNoise(D) instead made a region that
-          // PASSED look closer to its limit than it was.
+          // The bar the gate applied, as the rejection path's `appliedFloor`.
           contrastiveNoiseFloor: estimatorNoise(ctx.store.D) * (1 - cov),
           ...(contrastiveRival ? { contrastiveRival } : {}),
         }
@@ -1353,6 +1317,9 @@ export function poolVotes(
   regionAxioms: Map<number, number>;
   /** Per-anchor LARGEST single-region contribution — see Attention.peak. */
   regionPeak: Map<number, number>;
+  /** Per-anchor INDEPENDENT evidence: what its heaviest votes that share no byte
+   *  add up to.  What two votes read off the same bytes is one evidence. */
+  independent: Map<number, number>;
   /** Anchors with support from at least one NON-corroborating region. */
   anchored: Set<number>;
   steps: DerivationStep[];
@@ -1483,6 +1450,7 @@ export function poolVotes(
   // the absence of any gate
   // inversion across the three modes.
   const regionPeak = new Map<number, number>();
+  const independent = new Map<number, number>();
   const steps: DerivationStep[] = [];
   let order = 0;
   for (const pc of pool.values()) {
@@ -1551,13 +1519,22 @@ export function poolVotes(
       });
     } else if (pc.item.kind === "anchorFocus") {
       votesIdf.set(pc.item.id, pc.cost);
-      let bestRv: RegionVote | null = null;
-      for (const c of pc.contributions) {
+      const byWeight = pc.contributions.flatMap((c) => {
         const p0 = c.premises[0].item;
-        if (p0.kind !== "region") continue;
-        const rv = regionVotes[p0.ri];
-        if (!bestRv || rv.wFocus > bestRv.wFocus) bestRv = rv;
+        return p0.kind !== "region"
+          ? []
+          : [{ rv: regionVotes[p0.ri], cost: c.rule.cost }];
+      }).sort((a, b) => b.rv.wFocus - a.rv.wFocus || b.cost - a.cost);
+      const bestRv = byWeight[0]?.rv;
+      let alone = 0;
+      const read: Span[] = [];
+      for (const { rv, cost } of byWeight) {
+        const parts = rv.parts ?? [[rv.start, rv.end] as const];
+        if (clipped(parts, read).length > 0) continue;
+        read.push(...parts);
+        alone += cost;
       }
+      independent.set(pc.item.id, alone);
       if (bestRv) {
         support.set(pc.item.id, {
           start: bestRv.start,
@@ -1575,6 +1552,7 @@ export function poolVotes(
     regionSpans,
     regionAxioms,
     regionPeak,
+    independent,
     anchored,
     steps,
   };
@@ -1598,6 +1576,7 @@ export function commitVotes(
     regionSpans,
     regionAxioms,
     regionPeak,
+    independent,
     anchored,
     steps,
   } = pooled;
@@ -1724,92 +1703,22 @@ export function commitVotes(
     let passesNaturalBreak: boolean | undefined;
     let passesConsensusFloor: boolean | undefined;
     let tiedWithDominant: boolean | undefined;
-    // ── ONE OF THREE ADMISSIONS, AND THEY ARE NOT THE SAME READING ────────
-    // This block admits by VOTES: per-region evidence pooled, gated on the
-    // natural break and on consensusFloor, with the dominant allowed to bypass
-    // both.  `structuralResonance` admits by a MARGIN over the estimator's own
-    // noise, and `crossRegionVotes` admits by STRUCTURE (which regions may pair
-    // at all, with at least one side individually discriminative).  Read
-    // together they look like one policy written three times; they are three
-    // different measurements of the same question ("is this evidence?"), and
-    // unifying them would average three readings into one — the mistake
-    // `extraction.ts` records as "do not unify the two into one machine".
-    // What they DO share, and must keep sharing, is the discipline of deriving
-    // every bar from D/W/N rather than choosing it (thresholds.md).
+    // Admission by VOTES: evidence pooled per region, gated on the natural break
+    // and on consensusFloor.  `structuralResonance` admits by a margin between
+    // conclusions, and `crossRegionVotes` by structure: three measurements, not
+    // one policy written three times.
     const rejectionReasons: AnchorRejectionReason[] = [];
     if (absorbed) {
       status = "overlap";
     } else {
       const vote = votesIdf.get(point.anchor) ?? 0;
       if (roots.length === 0) {
-        // THE DOMINANCE PRIVILEGE, AND THE TENSION IT CARRIES (measured).
-        //
-        // The first non-overlapping candidate is DOMINANT: it bypasses both
-        // vote gates below and grounds on its own.  The privilege is load-bearing — analogies,
-        // substitutions and composed contexts are precisely candidates the
-        // query does NOT contain, and the engine loses them without it.
-        //
-        // WHICH candidate receives it, though, is decided by this loop's ORDER.
-        // That order comes from `ranked`, and when two candidates carry equal
-        // evidence the stable sort preserves the ENUMERATION order, so the
-        // privilege is allocated by an ordering rather than by a rule.
-        //
-        // Measured on test/34's corpus, query "red":
-        //
-        //   0:#77 vote=1.3863 idf=1.3863 [0,3) | 1:#49 vote=1.3863 idf=1.3863 [0,3)
-        //
-        // Both candidates (`red square` #77, `red circle` #49) have IDENTICAL
-        // `vote` AND IDENTICAL `idfVote` over the SAME support span, so the
-        // comparator leaves them tied, the second is absorbed as "overlap", and
-        // the first grounds.  With this build's enumeration order that first is
-        // `red square`, 60/60 seeds, and `red circle` — the JOINT context — is
-        // never reached by "red" alone.  That is the premise test/34 exists to
-        // protect: no single region reaches the joint context, which is what
-        // makes the binding query unreachable without direct region
-        // interaction.
-        //
-        // THE TENSION: the premise therefore holds BY ENUMERATION ORDER, not by
-        // a rule, so any change to this ordering can move the privilege onto the
-        // joint context and let one region reach it.  Measured: adding
-        // `|| a.anchor - b.anchor` — the lowest-id tie-break that AGENTS.md §2
-        // sanctions as an equivalent corpus-determined tie-break — does exactly
-        // that: "red" then attends to `red circle`, test/34 fails 6/1, and the
-        // canonical suite reports 1 failure.
-        //
-        // TWO ATTEMPTS TO MAKE IT A RULE, BOTH REFUTED BY MEASUREMENT:
-        //
-        //  1. EVIDENCE SEPARATION.  Grant the privilege only when the first
-        //     candidate's evidence is separated from the next distinct
-        //     candidate's by more than the co-dominant band (sqrt(k) *
-        //     estimatorNoise(D)).  Refuted: that band exists to ADMIT the
-        //     anchors the fold does not separate from the dominant, so
-        //     withholding the privilege on ties removes
-        //     the very case it was written for.  Suite: 4 failures (the two
-        //     co-dominant band laws, breadth/scale invariance, test/29 D2).
-        //
-        //  2. QUERY-OWNED CONTENT.  Grant the privilege only to a candidate
-        //     that IS a recognised region's identity (regions.some(r => r.id ===
-        //     point.anchor)).  Measured: for "circle" that identity IS the
-        //     ranked candidate, so the privilege stays and `circle` grounds; for
-        //     "red" the identity is the `red` node itself while the candidates
-        //     are the conjunctions, so neither is privileged; for "red then
-        //     circle" the composed context carries idf 3.958 and clears both
-        //     gates on its own evidence.  All four control queries came out
-        //     right — and the suite: 10 failures, six of them in the
-        //     analogy/counterfactual/CAST suites ("an analogy still transfers
-        //     from a structure the query never names"; "a substitute the query
-        //     NAMES may still be voiced").  Refuted: the privilege exists to
-        //     admit what the query does NOT contain, so identity is the wrong
-        //     axis.
-        //
-        // WHAT A FUTURE ATTEMPT MUST RESPECT: whatever allocates this privilege
-        // has to (a) keep it available to candidates the query does not contain
-        // — analogies, substitutions, compositions — and (b) not depend on the
-        // estimator's ordering among anchors of equal evidence, because that
-        // ordering is not a fact about the corpus.  No lever satisfying both has
-        // been found.  Until one is, this premise rests on the enumeration order
-        // recorded above, and test/34 is the only test that notices if it
-        // moves.
+        // THE DOMINANCE PRIVILEGE.  The first non-overlapping candidate
+        // bypasses both vote gates and grounds on its own: analogies,
+        // substitutions and composed contexts are candidates the query does NOT
+        // contain, and few of them clear a floor.  Between candidates of equal
+        // evidence the order they were pooled in decides, which the corpus
+        // determines and no rule does (test/34 rests on it).
         dominant = true;
         status = "root";
       } else {
@@ -1821,29 +1730,15 @@ export function commitVotes(
         // makes the verdict mode-independent, and changes nothing in the
         // engine's own mode, where the two readings coincide.
         passesNaturalBreak = point.idfVote >= rootCut;
-        passesConsensusFloor = point.idfVote >= floor;
-        // CO-DOMINANT — an anchor whose vote stands closer to the dominant's
-        // than the geometry tells two contents apart inherits its exemption.
-        //
-        // The dominant bypasses both vote gates because it is TOP ("it always
-        // grounds"), and a runner-up is held to an absolute ln(N)+1/2 floor
-        // the dominant never had to clear.  Being top by less than the fold
-        // resolves is no warrant for that difference: in a small corpus
-        // neither clears the floor, and which of the two the query may settle
-        // on would rest on a margin that says nothing of it.
-        //
-        // THE BAND IS sqrt(k)·s, NOT s: s = 1/sqrt(D) is what the fold
-        // resolves of one content, and a vote is a SUM over the anchor's own k
-        // contributing regions (`regionAxioms`), whose resolutions add in
-        // quadrature.
-        //
-        // BOUNDED BY CONSTRUCTION: it admits only beside an anchor already
-        // admitted, and is a statement about the geometry, not corpus size.
-        const tieBand = Math.sqrt(
-          Math.max(1, regionAxioms.get(point.anchor) ?? 1),
-        ) * estimatorNoise(ctx.store.D);
+        // The floor prices INDEPENDENT regions.
+        passesConsensusFloor = (independent.get(point.anchor) ?? 0) >= floor;
+        // CO-DOMINANT — an anchor of the dominant's own vote inherits its
+        // exemption: which of the two is top says nothing of the question.
+        // Votes are sums of exact shares, equal up to the rounding of a sum of
+        // as many terms.
         const dominantVote = votesIdf.get(roots[0].anchor) ?? 0;
-        tiedWithDominant = dominantVote - vote < tieBand;
+        tiedWithDominant = dominantVote - vote <=
+          (regionAxioms.get(point.anchor) ?? 1) * Number.EPSILON * dominantVote;
         // A SHARED OPENING IS NOBODY'S EVIDENCE.  A further point whose focus
         // starts inside the question's shared opening (above: a system
         // preamble every deposit carries) is an anchor that preamble
@@ -2462,13 +2357,10 @@ export async function structuralResonance(
     });
   };
 
-  // ── ADMISSION BY MARGIN, not by votes (see voteRegions' note) ─────────
-  // What this site measures: how much more of the whole a variant spells the
-  // best proposal's conclusion holds (times the variant's confidence) than any
-  // other does, against `estimatorNoise(D)`.  What it does NOT measure: how many regions voted,
-  // or whether the query's regions agree — that is voteRegions' question, and
-  // here an imagined whole has already replaced them.  The two bars are both
-  // derived (thresholds.md), and neither is a tuning of the other.
+  // ADMISSION BY MARGIN, not by votes: how much more of the whole a variant
+  // spells the best proposal's conclusion holds (times the variant's
+  // confidence) than any other does.  Whether the query's regions agree is
+  // voteRegions' question; here an imagined whole has replaced them.
   // The one contrastive election (`electByMargin`).  The self-evidence
   // backstop (see the param doc above) excludes a candidate that concludes
   // nothing one side has not already voted for: it carries no JOINT evidence.

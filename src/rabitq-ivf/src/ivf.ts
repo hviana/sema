@@ -129,7 +129,8 @@ class Chunk {
   }
 }
 
-/** Bounded max-heap of (distance, ext) — keeps the k SMALLEST distances. */
+/** Bounded max-heap of (distance, ext) — keeps the k SMALLEST distances, and of
+ *  equal ones the lowest ids: what is kept is the hits', not their storage's. */
 class TopK {
   readonly ds: Float64Array;
   readonly ids: Float64Array;
@@ -141,6 +142,11 @@ class TopK {
   get worst(): number {
     return this.size < this.k ? Infinity : this.ds[0];
   }
+  /** Whether slot `i` ranks after slot `j`. */
+  private after(i: number, j: number): boolean {
+    const { ds, ids } = this;
+    return ds[i] > ds[j] || (ds[i] === ds[j] && ids[i] > ids[j]);
+  }
   push(d: number, id: number): void {
     const { ds, ids } = this;
     if (this.size < this.k) {
@@ -150,7 +156,7 @@ class TopK {
       for (;;) { // sift up
         if (i === 0) break;
         const p = (i - 1) >> 1;
-        if (ds[p] >= ds[i]) break;
+        if (!this.after(i, p)) break;
         const td = ds[p], ti = ids[p];
         ds[p] = ds[i];
         ids[p] = ids[i];
@@ -160,15 +166,15 @@ class TopK {
       }
       return;
     }
-    if (d >= ds[0]) return;
+    if (d > ds[0] || (d === ds[0] && id > ids[0])) return;
     ds[0] = d;
     ids[0] = id;
     let i = 0;
     for (;;) { // sift down
       const l = 2 * i + 1, r = l + 1;
       let m = i;
-      if (l < this.size && ds[l] > ds[m]) m = l;
-      if (r < this.size && ds[r] > ds[m]) m = r;
+      if (l < this.size && this.after(l, m)) m = l;
+      if (r < this.size && this.after(r, m)) m = r;
       if (m === i) break;
       const td = ds[m], ti = ids[m];
       ds[m] = ds[i];
@@ -183,7 +189,7 @@ class TopK {
     for (let i = 0; i < this.size; i++) {
       out[i] = { id: this.ids[i], distance: this.ds[i] < 0 ? 0 : this.ds[i] };
     }
-    out.sort((a, b) => a.distance - b.distance);
+    out.sort((a, b) => a.distance - b.distance || a.id - b.id);
     return out;
   }
 }
@@ -213,7 +219,7 @@ export class IvfIndex {
   private totalSlots = 0;
   private nextId = 1;
 
-  /** Storage row reads (chunk blob fetches) — the cache-independent
+  /** Chunks asked for, cached or not — the cache-independent
    *  scalability witness, same discipline as the graph index it replaces. */
   reads = 0;
   lastQueryDistComps = 0;
@@ -513,10 +519,10 @@ export class IvfIndex {
    *  cacheEnabled flag so the `cacheSizeMb: 0` mode stays honestly uncached;
    *  writers always retain (the copy is about to become dirty). */
   private chunkAt(cid: number, seq: number, retain = true): Chunk {
+    this.reads++;
     const key = cid * SEQ_SPAN + seq;
     const hit = this.chunkCache.get(key);
     if (hit !== undefined) return hit;
-    this.reads++;
     const row = this.sSelChunk.get(key) as [Uint8Array] | undefined;
     const c = new Chunk(row ? row[0] : new Uint8Array(this.chunkBytes));
     if (retain) this.cacheChunk(key, c);
@@ -718,6 +724,7 @@ export class IvfIndex {
     for (let cid = 0; cid < this.K; cid++) {
       // Empty clusters can exist transiently after a compact; skip.
       if (this.centEntries[cid] === 0) continue;
+      this.lastQueryDistComps++;
       const d = this.quantizer.estimate(this.centCodes, cid * cb, q);
       top.push(d, cid);
     }
@@ -730,6 +737,7 @@ export class IvfIndex {
     const cc = this.centCodes;
     for (let cid = 0; cid < this.K; cid++) {
       if (this.centEntries[cid] === 0) continue;
+      this.lastQueryDistComps++;
       top.push(
         this.quantizer.codeDistanceBytes(
           code,
@@ -1185,13 +1193,13 @@ export class IvfIndex {
         if (anyDead === 0) {
           for (let s = 0; s < n; s++, off += cb) {
             const d = distAt(c.buf, off);
-            if (d < top.worst) top.push(d, c.exts[s]);
+            if (d <= top.worst) top.push(d, c.exts[s]);
           }
         } else {
           for (let s = 0; s < n; s++, off += cb) {
             if (c.isDead(s)) continue;
             const d = distAt(c.buf, off);
-            if (d < top.worst) top.push(d, c.exts[s]);
+            if (d <= top.worst) top.push(d, c.exts[s]);
           }
         }
       }

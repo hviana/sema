@@ -235,8 +235,8 @@ export function atomReach(contextCount: number, W: number): number {
 
 /** Whether a byte atom is a hub at this corpus scale — its commonality floor
  *  {@link atomReach} exceeds the hub bound √N.  Below it (small stores) an
- *  atom votes and is recognised exactly as any stored form; above it the
- *  alphabet is scaffolding everywhere and abstains. */
+ *  atom is recognised as any stored form; above it the alphabet is scaffolding
+ *  everywhere.  It votes at neither: its reach is unknown (saturation.md). */
 export function atomIsHub(contextCount: number, W: number): boolean {
   return atomReach(contextCount, W) > boundFor(contextCount);
 }
@@ -1183,15 +1183,14 @@ function gridDims(grid: Grid): number[] {
   return dims;
 }
 
-function hilbertPoint(index: number, n: number, bits: number): number[] {
+/** The point an index of the curve names.  The index is written in digits of
+ *  one bit per axis, coarsest first. */
+function hilbertPoint(index: readonly number[], n: number): number[] {
   const x = new Array<number>(n).fill(0);
-  for (let b = 0; b < bits; b++) {
-    for (let d = 0; d < n; d++) {
-      const bit = (index >>> (b * n + (n - 1 - d))) & 1;
-      x[d] |= bit << b;
-    }
+  for (const digit of index) {
+    for (let d = 0; d < n; d++) x[d] = x[d] << 1 | digit >> (n - 1 - d) & 1;
   }
-  const N = 1 << bits;
+  const N = 1 << index.length;
   let t = x[n - 1] >> 1;
   for (let i = n - 1; i > 0; i--) x[i] ^= x[i - 1];
   x[0] ^= t;
@@ -1214,26 +1213,29 @@ export function hilbertBytes(grid: Grid): Uint8Array {
   const n = dims.length;
   if (n === 0 || grid.data.length === 0) return new Uint8Array(0);
   if (n === 1) return grid.data.slice(0, dims[0]);
-  const maxAxis = Math.max(...dims);
-  const bits = Math.max(1, Math.ceil(Math.log2(maxAxis)));
-  const side = 1 << bits;
-  const total = Math.pow(side, n);
+  const bits = Math.max(1, Math.ceil(Math.log2(Math.max(...dims))));
   const stride = new Array<number>(n);
   stride[n - 1] = 1;
   for (let d = n - 2; d >= 0; d--) stride[d] = stride[d + 1] * dims[d + 1];
   const out: number[] = [];
-  for (let h = 0; h < total; h++) {
-    const pt = hilbertPoint(h, n, bits);
-    let inside = true, flat = 0;
-    for (let d = 0; d < n; d++) {
-      if (pt[d] >= dims[d]) {
-        inside = false;
-        break;
-      }
-      flat += pt[d] * stride[d];
+  // A prefix of the index fills one aligned subcube: one that starts past the
+  // grid on some axis holds none of it, so the walk is the grid's, not the
+  // cube's around it.
+  const index = new Array<number>(bits).fill(0);
+  const walk = (depth: number): void => {
+    const at = hilbertPoint(index, n), low = bits - depth;
+    if (at.some((x, d) => x >> low << low >= dims[d])) return;
+    if (low === 0) {
+      out.push(grid.data[at.reduce((sum, x, d) => sum + x * stride[d], 0)]);
+      return;
     }
-    if (inside) out.push(grid.data[flat]);
-  }
+    for (let digit = 0; digit < 1 << n; digit++) {
+      index[depth] = digit;
+      walk(depth + 1);
+    }
+    index[depth] = 0;
+  };
+  walk(0);
   return Uint8Array.from(out);
 }
 

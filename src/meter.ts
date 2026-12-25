@@ -138,12 +138,16 @@ export class Meter {
   /** Steps the question named by the USE of a span (traverse.ts `byUse`). */
   useNamings = 0;
 
+  // ── Extensions ──────────────────────────────────────────────────────────
+  /** Steps the mechanisms' own computations took (`ExtensionHost.spent`). */
+  computeSteps = 0;
+
   // ── Store: approximate search (the ANN indexes) ─────────────────────────
   /** `resonate` calls that descended the content index. */
   annQueries = 0;
   /** `resonate` calls served from the per-flush read cache. */
   annCacheHits = 0;
-  /** Stored vectors the content index actually scored — the dominant cost of
+  /** Vectors an index scored, its cluster pivots included — the dominant cost of
    *  a query on a large store, and the one counter that grows with N when a
    *  budget is missing. */
   annVectorReads = 0;

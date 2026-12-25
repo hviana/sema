@@ -212,20 +212,8 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     // already applies ("spans shorter than W carry no window of their own").
     // No new constant.
     //
-    // This REPLACES the false premise it used to share with fuse() and
-    // tryChain: those gates asked "does this offset sit on a fold boundary?"
-    // and read the answer from `starts`, which is exactly {0, W, 2W, …}
-    // because riverFold groups fixed-arity — arithmetic, not evidence.
-    //
-    // Measured on the 17.9M-node store, over the sites of 7 probes (1 good, 11
-    // junk by hand-labelling, corrected for whole-query forms): len >= W
-    // rejects "hi"(2) "of"(2) "is"(2) "di"(2) "the"(3), admits "Eiffel
-    // Tower"(12) and both whole-query forms len >= W-1 admits "the" — W-1 is
-    // the write side's straddle neighbour for RETRIEVAL, never a claim about
-    // units commonality.md saturation admits 11/11 junk: edgeAncestors on a
-    // site node reaches 1..48 contexts, so dominates(ctx, N) needs ctx > 162805
-    // and never fires; every site reads DISC rarity does not separate: "hi" has
-    // 1 container, "the" 572
+    // A fold boundary is none either: the river groups by fixed arity, so
+    // where it cuts is arithmetic.
     //
     // A span covering the WHOLE query is exempt: then it is not a fragment of
     // something longer, it is the question ("hi" asked on its own).
