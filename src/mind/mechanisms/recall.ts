@@ -412,7 +412,7 @@ export async function recallByResonance(
       : CONCEPT * (1 + (as === null ? 0 : as.parts));
     // A form the question writes in full is one of its topics: what it asks past
     // it is another's.
-    if (!held.asksPast(id, g) || written) {
+    if (!held.asksPast(id, g, proposed) || written) {
       return ground(
         g,
         holds !== null

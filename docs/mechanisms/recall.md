@@ -77,8 +77,9 @@ it, and that no rival it names explains better, is answered though it holds
 little of the form's wording. Either way it is only a **premise**
 (`mechanism-market.md`) where the question **asks past** it: says something the
 store knows, a window or more, or in place of a piece of the form as long, that
-neither the experience nor the answer writes (`Held.asksPast`, `test/190.5`). A
-form written in full, whatever stands between its parts, is no premise
+neither the experience nor the answer writes; or what other forms of its frame
+lead on to past their answers, and it does not (`Held.asksPast`, `test/190.5`).
+A form written in full, whatever stands between its parts, is no premise
 (`Held.writes`, `test/190.14`). What the store never heard tells nothing apart:
 over questions of who governs a town alone, `How many people live in Tokbri?` is
 answered as one of them worded anew, and a chain whose last hop is worded

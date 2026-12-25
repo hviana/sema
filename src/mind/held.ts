@@ -534,7 +534,11 @@ export class Held {
    *  does a part they write elsewhere but for less than is ever known
    *  (`isKnown`).  Less than a window, the ending the two share apart, asks
    *  something only where it replaces a piece of the form as long. */
-  asksPast(id: number, answer: Uint8Array): boolean {
+  asksPast(
+    id: number,
+    answer: Uint8Array,
+    proposed: readonly number[],
+  ): boolean {
     const x = this.at(id);
     if (x === null) return false;
     const { ctx, asked } = this, W = ctx.space.maxGroup;
@@ -547,13 +551,69 @@ export class Held {
     const instead = this.instead(x, [0, x.form.length])
       .filter(([a, b]) => dominates(a[1] - a[0], b[1] - b[0]))
       .map(([part]) => part);
-    return unexplainedSpans(asked.length, written).some((span) => {
+    const past = unexplainedSpans(asked.length, written);
+    return past.some((span) => {
       const [s, e] = span;
       const part = asked.subarray(s, e);
       return isKnown(ctx, this.question, span) &&
         (Math.min(e, close) - s >= W || clipped([span], instead).length > 0) &&
         indexOf(said, part, 0) < 0 &&
         spanBytes(witness(part, [index], W).residue) >= W - 1;
+    }) || this.asksOnward(id, x, said, past, proposed);
+  }
+
+  /** Whether it says there what a form of the same frame leads on to past its
+   *  answer, and this one does not: the hop the store holds of others alone. */
+  private asksOnward(
+    id: number,
+    x: Experience,
+    said: Uint8Array,
+    past: readonly Span[],
+    proposed: readonly number[],
+  ): boolean {
+    const { ctx, asked } = this, { store } = ctx, W = ctx.space.maxGroup;
+    const cap = hubBound(ctx);
+    /** Two edges on, or back, no more than one hub's worth in all. */
+    const twice = (
+      id: number,
+      step: (id: number, most: number) => number[],
+    ): number[] => {
+      const out: number[] = [];
+      for (const n of step(id, cap)) {
+        if (out.length >= cap) break;
+        out.push(...step(n, cap - out.length));
+      }
+      return out;
+    };
+    const next = (n: number, most: number) => store.nextFirst(n, most);
+    const prev = (n: number, most: number) => store.prevFirst(n, most);
+    const onward = new Set(twice(id, next));
+    const others = [...new Set(proposed)].filter((other) =>
+      !onward.has(other) &&
+      twice(other, prev).some((from) => {
+        const y = from === id ? null : this.at(from);
+        if (y === null) return false;
+        const [a, b] = sharedEnds(x.form, y.form);
+        return a + b >= W;
+      })
+    );
+    if (others.length === 0) return false;
+    const writes = (bytes: Uint8Array, window: Uint8Array): boolean =>
+      indexOf(bytes, window, 0) >= 0;
+    const forms = (ids: Iterable<number>): Uint8Array[] =>
+      [...ids].flatMap((n) => this.at(n)?.form ?? []);
+    const mine = [said, ...forms(onward)], theirs = forms(others);
+    // What one alone of several writes is its own filler.
+    const least = Math.min(2, theirs.length);
+    return past.some(([s, e]) => {
+      for (let o = s; o + W <= e; o++) {
+        const window = asked.subarray(o, o + W);
+        if (
+          theirs.filter((b) => writes(b, window)).length >= least &&
+          !mine.some((b) => writes(b, window))
+        ) return true;
+      }
+      return false;
     });
   }
 

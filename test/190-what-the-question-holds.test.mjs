@@ -165,6 +165,27 @@ test("190.5 what the question asks past is a start, not an answer", async () => 
     [
       ["Де виріс керівник міста Бахамгор?", "Рибасед виріс у місті Лифал."],
       ["Де виріс керівник міста Лирифал?", "Седседвун виріс у місті Кохам."],
+      // What the question asks is told of the others alone.
+      ["Де виріс керівник міста Токтесли?", ""],
+      ["Скажи, хто керує містом Токтесли", "Фалгорли"],
+    ],
+  );
+  await asks(
+    await mindOf([
+      ["Who governs Ritokri?", "Palquotok"],
+      ["Palquotok", "Palquotok grew up in Vungor."],
+      ["Who governs Nequogor?", "Hambane"],
+      ["Hambane", "Hambane grew up in Quomi."],
+      ["Who governs Lirifal?", "Gorbriquo"],
+    ]),
+    [
+      [
+        "Where did the governor of Ritokri grow up?",
+        "Palquotok grew up in Vungor.",
+      ],
+      ["Where did the governor of Lirifal grow up?", ""],
+      ["Tell me who governs Lirifal", "Gorbriquo"],
+      ["Lirifal, who governs it?", "Gorbriquo"],
     ],
   );
 });
