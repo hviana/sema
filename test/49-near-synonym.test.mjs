@@ -113,9 +113,8 @@ test(
   "a proper-noun substitution must not voice a wrong fact when the true " +
     "answer leads nowhere",
   async () => {
-    // `The capital of France is` once read `of Fra[nce]` as `of Spain si[nce]`
-    // on the trained store and voiced Spain's fact: two sentences that share a
-    // few letters are no word swap.
+    // `of Fra[nce]` is not `of Spain si[nce]`: two sentences that share a few
+    // letters are no word swap, and Spain's fact is not France's.
     const m = new Mind({
       seed: 7,
       store: new SQliteStore({ path: ":memory:" }),
@@ -193,13 +192,11 @@ test("a span's distributional use reads only the contexts that hold it", async (
 // A CO-HYPONYM IS NO SUBSTITUTE.  `ocean` keeps `planet`'s kind of company —
 // each leads to a `The … is …` fact — and that is categorial, not
 // equivalence: the ocean question is another question, not a paraphrase of
-// the planet one.  Two readings let it through: the company was read over the
-// bytes the two spans share (`est ocean ` against `est planet `), and the bar
-// was the analogy bar ("beyond chance") where the synonym tiers' is
-// conceptThreshold.  The company is now read where the spans part, the swap is
-// decided by the corpus's minimal pairs (`substitutes`), and the recall tier
-// that grounds a climb anchor holds the same law (`unlicensedSwap`) — while
-// `biggest` for `largest`, once shown, reaches its fact.
+// the planet one.  The company is read where the spans part, not over the bytes
+// they share (`est ocean ` against `est planet `), the swap is decided by the
+// corpus's minimal pairs (`substitutes`), and the recall tier that grounds a
+// climb anchor holds the same law (`unlicensedSwap`) — while `biggest` for
+// `largest`, once shown, reaches its fact.
 test("a co-hyponym is no substitute; a shown equivalence is", async () => {
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([

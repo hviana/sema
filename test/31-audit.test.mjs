@@ -113,6 +113,33 @@ test("B2: a vector near two forms alike expresses neither, and each form's own e
   await m.store.close();
 });
 
+test("B3: a vector that says another thing where the form says its own expresses nothing", async () => {
+  // One of each is stored, so no twin tells the two apart.
+  const { gistOf } = await import("../dist/src/mind/primitives.js");
+  for (
+    const [stored, others] of [
+      ["The capital of France is Paris.", [
+        "The capital of France is Lyon.",
+        "The capital of Norway is Paris.",
+      ]],
+      ["Мост через реку построил Рогов.", [
+        "Мост через реку построил Белов.",
+        "Храм через реку построил Рогов.",
+      ]],
+    ]
+  ) {
+    const m = newMind();
+    await m.ingest([[stored, "an answer"]]);
+    const express = async (text) =>
+      new TextDecoder().decode(
+        await m.express(gistOf(m, new TextEncoder().encode(text))),
+      );
+    assert.equal(await express(stored), stored);
+    for (const t of others) assert.equal(await express(t), "", t);
+    await m.store.close();
+  }
+});
+
 // ═══════════════════════════════════════════════════════════════════════
 // Section C — perfect self-match with multiple predecessors
 // ═══════════════════════════════════════════════════════════════════════

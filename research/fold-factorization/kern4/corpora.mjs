@@ -1,5 +1,5 @@
 // External corpora, split BEFORE any choice: dev (exploration) | val (choosing between finalists) | fin (read once, at the end)
-import{readFileSync,readdirSync}from"node:fs";const TS="/home/user/sema/node_modules/typescript/lib/";
+import{readFileSync,readdirSync}from"node:fs";const TS=new URL("../../../node_modules/typescript/lib/",import.meta.url).pathname;
 const te=new TextEncoder(),rd=f=>readFileSync(f,"utf8"),J=(d,x,n=40)=>readdirSync(d).filter(f=>f.endsWith(x)).sort().slice(0,n).map(f=>rd(d+"/"+f)).join("\n");
 const msg=l=>Object.values(JSON.parse(rd(TS+l+"/diagnosticMessages.generated.json"))).join(" ");const sq=s=>s.replace(/\s+/g," ");
 export const TEXT={dev:{en:()=>sq(J("/usr/share/vim/vim91/doc","usr_41.txt")+J("/usr/share/vim/vim91/doc","ing.txt",9)),fr:()=>msg("fr"),es:()=>msg("es"),py:()=>J("/usr/lib/python3.12",".py",60)},

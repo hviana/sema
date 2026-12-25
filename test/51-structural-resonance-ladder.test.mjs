@@ -1,6 +1,6 @@
 // 51-structural-resonance-ladder.test.mjs — the graded cross-region junction
-// ladder (exact → single-synonym → structural-resonance ANN)
-// specified this session.  See junction.ts (junctionSynonyms,
+// ladder (exact → single-synonym → structural-resonance ANN).
+// See junction.ts (junctionSynonyms,
 // loadJunctionSynonymSides) and attention.ts (crossRegionVotes,
 // structuralResonance).
 
@@ -676,11 +676,11 @@ test("a long form that concludes what the winner does stands for it, and one tha
   await mind.store.close();
 });
 
-test("a form two variants propose stands with the one that holds most, and an excluded one with none", async () => {
+test("a conclusion stands with the form that holds most of the span, and an excluded one with none", async () => {
   const mind = mk();
   const span = opening(32, 32);
   const winner = { bytes: opening(27, 26), leads: [1] };
-  // One conclusion read twice: the reading that explains the span better holds
+  // Two forms of one conclusion: the one that explains the span better holds
   // less of it.
   const twice = [
     { bytes: opening(21, 20), leads: [2] },
@@ -708,24 +708,49 @@ test("an election reads no more reaches than it has proposals", async () => {
   await mind.store.close();
 });
 
-test("a question's second thing is answered whatever the index happens to propose", async () => {
-  const CORPUS = [
-    ["Difoce", "Difoce is famous for the Panalwa harbor"],
-    ["Zotel", "Zotel is famous for the Xegonha castle"],
-    ["Guquidi", "Guquidi is famous for the Numo library"],
-    ["Diquidi", "Diquidi is famous for the Papa tower"],
-    ["Pamarwa", "Pamarwa is famous for the Zoquigu market"],
-  ];
+/** Every seed's answer to `question`. */
+const everySeed = async (names, question, wants) => {
+  const PLACES = ["harbor", "castle", "library", "tower", "market"];
   for (let seed = 1; seed <= 12; seed++) {
     const m = mk(seed);
-    await m.ingest(CORPUS);
-    const answer = await m.respondText("Guquidi and the Papa tower");
-    assert.match(answer, /Numo library/, `seed ${seed}`);
-    assert.match(
-      answer,
-      /Diquidi is famous for the Papa tower/,
-      `seed ${seed}`,
+    await m.ingest(
+      names.map(([e, v], i) => [e, `${e} is famous for the ${v} ${PLACES[i]}`]),
     );
+    const answer = await m.respondText(question);
+    for (const want of wants) assert.match(answer, want, `seed ${seed}`);
     await m.store.close();
   }
+};
+
+test("a lesser form of another conclusion does not refuse the name a question ends on", async () => {
+  // `Guquidi` and `Diquidi` share their ending; which of their longer forms the
+  // index proposes changes with the seed.
+  await everySeed(
+    [
+      ["Difoce", "Panalwa"],
+      ["Zotel", "Xegonha"],
+      ["Guquidi", "Numo"],
+      ["Diquidi", "Papa"],
+      ["Pamarwa", "Zoquigu"],
+    ],
+    "Guquidi and the Papa tower",
+    [/Numo library/, /Diquidi is famous for the Papa tower/],
+  );
+});
+
+test("a whole that concludes only what one of its sides does is no joint evidence", async () => {
+  // Every form writes ` the `, so the side it stands in votes for all five; a
+  // whole spelled with it that leads to one of them says nothing that side has
+  // not.
+  await everySeed(
+    [
+      ["Gonwa", "Cenaltel"],
+      ["Fodi", "Nutapa"],
+      ["Tagu", "Molo"],
+      ["Loha", "Zobri"],
+      ["Sendi", "Nuzoha"],
+    ],
+    "Loha and the Molo library",
+    [/Zobri tower/, /Tagu is famous for the Molo library/],
+  );
 });

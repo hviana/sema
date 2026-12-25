@@ -53,10 +53,9 @@ const TWO_HOP = "What is the capital of the country of Eiffel Tower?";
 // ONE deposit opens with the question's `What is the`, and leads elsewhere by
 // nothing else the question writes: `What is the status of my request 0?` is
 // the question with known parts swapped (`unlicensedSwap`), and no weave is
-// built on it.  The fixture once gave all fifty that opening, and the substitution then took its subject from a
-// filler deposit the question names by nothing of its own (`What is the` opens
-// fifty contexts) — the separate defect a substitution subject named apart
-// closes (test/29).  With the opening the subject's alone, the substitution
+// built on it.  Were it every filler's, a substitution would take its subject
+// from one the question names by nothing of its own (`What is the` would open
+// fifty contexts), which test/29 pins.  With the opening the subject's alone, the substitution
 // still fires, and the displaced structure it would voice without the gate is
 // still `France capital`, uncommitted.
 const filler = (i) => [

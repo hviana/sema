@@ -40,28 +40,31 @@ each rival `y` that leads elsewhere, `q` holds what tolerated damage leaves
 H(q,x) − H(q,y)  ≥  Σₘ reachₘ · (z² − H(z,y))ₘ        no rival: y = 0
 ```
 
-What `x` and `y` share, an opening every form has or a template, cancels: it is
-evidence for neither. A stretch every form writes names none, though no rival is
-proposed. A question that writes all of `x` in order holds it however far apart
-the parts stand.
+What `x` and `y` share, an opening every form has or a template, stands on both
+sides and tells little: only over equal magnitudes would it cancel. A stretch
+every form writes names none, though no rival is proposed. A question that
+writes all of `x` in order holds it however far apart the parts stand.
 
 **Named.** An experience is about the longest run its form and what followed it
-share (`Held.names`). A question that writes something else there, or another
-thing where the form writes one the store tells of elsewhere
-(`the currency of
-Peru` for `the currency of Japan`), is refused. One that
-writes it, and that no rival it names explains better, is answered though it
-holds little of the form's wording. Either way it is only a **premise**
-(`mechanism-market.md`) where the question **asks past** it: says, beside what
-the experience accounts for, something the store knows and the experience does
-not write (`Held.asksPast`).
+share; a form that writes all of what followed (`rubber is elastic`, `elastic`)
+is about the rest of it (`Held.names`). The question names it by writing most of
+it, or most of what tells it from every rival. One that writes something else
+there is refused, and so is one that writes, in place of a piece the store tells
+of elsewhere, a window or more of its own. So is one that keeps the **frame** a
+rival has too and, in the place between, writes its own instead of most of what
+tells the two apart (`Held.rewrites`): damage falls anywhere, another thing
+falls exactly there, and a frame alone (`the population of`) is no name
+(`test/190.9`). A question that names it, and that no rival it names explains
+better, is answered though it holds little of the form's wording. Either way it
+is only a **premise** (`mechanism-market.md`) where the question **asks past**
+it: says, beside what the experience accounts for, something the store knows and
+the experience does not write (`Held.asksPast`).
 
 **A stretch of a question** (`closure.md`) is a topic of its own when it says
 most of a form or what the form is about: `Thank you very much!` closes many. It
-may leave to the rest of the question what the two share:
-`… of Italy and
-France?` writes `What is the capital of France?` in full and in
-order, and the stretch writes nothing else (`Held.elided`, `test/37` 37.9).
+may leave to the rest of the question what the two share: `and France?`, after
+the capital of Italy was asked, completes the question about France in full and
+in order, and writes nothing else (`Held.elided`, `test/37` 37.9).
 
 **Said another way.** Where the corpus shows the question's part and the form's
 to stand for one another (`exact-vs-approximate.md`), the question is read as
@@ -78,8 +81,7 @@ occupant, or another question's answer, as the asker's:
 - an anchor that is a co-instance of the question (`evidence.md`);
 - an anchor with something the store knows in place of one of its pieces, or
   between two of them, unlicensed (`unlicensedSwap`, `exact-vs-approximate.md`):
-  `… largest planet …` is no answer to `… largest
-  ocean …`, while `sea-level`
+  the largest `planet` is no answer about the largest `ocean`, while `sea-level`
   is `sea level`;
 - an anchor that is the question with one span left out, where another proposed
   form opens and closes alike around something else (`omissionToldApart`,

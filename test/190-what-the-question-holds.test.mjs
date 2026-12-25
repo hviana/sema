@@ -15,7 +15,10 @@
 //         two apart, and none where it has it;
 //   190.5 a thing named inside a question that asks past it is where the
 //         reasoning starts, not the answer;
-//   190.6 the law is of bytes: raw sequences, damaged, cut and foreign.
+//   190.6 the law is of bytes: raw sequences, damaged, cut and foreign;
+//   190.9 a name never stored, in the frame every form shares, is not the
+//         stored name it is spelled most like; a stored one misspelled is;
+//   190.10 a form that writes all of what followed it is about the rest.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -202,6 +205,69 @@ test("190.8 what stands beside a blank line is read as the rest is", async () =>
     assert.deepEqual(
       offsetCanon(ctx, bytes(head + "You ARE Not Allowed Tools.")),
       bytes(head.toLowerCase() + "you are not allowed tools."),
+    );
+  }
+});
+
+test("190.9 a name never stored is not the one it is spelled most like", async () => {
+  const SETS = [
+    {
+      ask: (n) => `What is the population of ${n}?`,
+      say: (n, i) => `The population of ${n} is ${i} million.`,
+      stored: ["China", "Egypt", "Norway", "Bolivia", "Kenya", "Finland"],
+      absent: ["Cuba", "Ghana", "Libya", "Malta", "India", "Bulgaria"],
+      slips: [["Chjna", 0], ["Norwaay", 2], ["Bolivja", 3], ["Fjnland", 5]],
+    },
+    {
+      ask: (n) => `¿En qué año se fundó la ciudad de ${n}?`,
+      say: (n, i) => `La ciudad de ${n} se fundó en ${1100 + i}.`,
+      stored: ["Granada", "Toledo", "Lugo", "Zamora", "Bilbao", "Huesca"],
+      absent: ["Lérida", "Cuenca", "Segovia", "Oviedo", "Burgos", "Murcia"],
+      slips: [["Granxda", 0], ["Tolledo", 1], ["Zamorra", 3], ["Hueska", 5]],
+    },
+    {
+      ask: (n) => `В каком году основан город ${n}?`,
+      say: (n, i) => `Город ${n} основан в ${1100 + i} году.`,
+      stored: ["Тула", "Самара", "Псков", "Воронеж", "Казань", "Тверь"],
+      absent: ["Калуга", "Липецк", "Курск", "Рязань", "Пенза", "Пермь"],
+      slips: [["Самхра", 1], ["Воронжеж", 3], ["Казаннь", 4]],
+    },
+    {
+      ask: (n) => `${n}の首都はどこですか？`,
+      say: (n, i) => `${n}の首都は第${i}市です。`,
+      stored: ["中国", "ペルー", "イタリア", "トルコ", "カナダ", "ドイツ"],
+      absent: ["タイ", "ロシア", "スイス", "ケニア", "ブラジル", "スペイン"],
+      slips: [["イタツリア", 2]],
+    },
+  ];
+  for (const { ask, say, stored, absent, slips } of SETS) {
+    await asks(await mindOf(stored.map((n, i) => [ask(n), say(n, i)])), [
+      ...absent.map((n) => [ask(n), ""]),
+      ...slips.map(([n, i]) => [ask(n), say(stored[i], i)]),
+    ]);
+  }
+});
+
+test("190.10 a form that writes its own answer is about the rest of it", async () => {
+  const SETS = [
+    [
+      [["Rubber", "elastic"], ["Honey", "sticky"], ["Glass", "brittle"], [
+        "Steel",
+        "hard",
+      ]],
+      (n, p) => `${n} is ${p}`,
+      (n) => [`what about ${n.toLowerCase()}`, `tell me about ${n}`],
+    ],
+    [
+      [["O chumbo", "pesado"], ["O vidro", "frágil"], ["O carvão", "preto"]],
+      (n, p) => `${n} é ${p}`,
+      (n) => [`O que é ${n.toLowerCase()}?`, `fale sobre ${n.toLowerCase()}`],
+    ],
+  ];
+  for (const [things, say, asked] of SETS) {
+    await asks(
+      await mindOf(things.map(([n, p]) => [say(n, p), p])),
+      things.flatMap(([n, p]) => asked(n).map((q) => [q, p])),
     );
   }
 });

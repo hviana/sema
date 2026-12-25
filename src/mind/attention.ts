@@ -1982,8 +1982,9 @@ interface Said extends Hit {
 
 /** THE INDEX PROPOSES, THE BYTES DECIDE (`shares`, kernel.ts): the proposals for
  *  a span, the one that explains most of it, and it of the one, first.  Past √D
- *  times the span a node's share is under the estimator's own noise and it is
- *  not read: its score, the estimate of the same quantity, stands
+ *  times the span what the span holds of a node is under the estimator's own
+ *  noise and it is not read: its score, which estimates the geometric mean of
+ *  the two shares, stands for each — less than so long a node may hold
  *  (bounded-reads.md).  A CONFIDENCE is not a score: a tier that holds one
  *  multiplies by it. */
 function said(ctx: MindContext, span: Content, hits: readonly Hit[]): Said[] {
@@ -2008,12 +2009,15 @@ function said(ctx: MindContext, span: Content, hits: readonly Hit[]): Said[] {
  *  SPAN TELLS ITS CONCLUSION FROM ANOTHER is asked of what each holds of the
  *  span, and it is asked of conclusions, each standing with the form that holds
  *  most: a form that concludes nothing the winner does not stands for the
- *  winner, however long it is, and any other against it.
+ *  winner, however long it is, and any other against it.  Conclusions are the
+ *  roots climbed to: a question and its own answer are two, and a winner that
+ *  leads to several stands with the forms of each and splits its vote.
  *
  *  `margin` is `held`, what the winner's conclusion holds, less what the
  *  `rival` does (all of it when none concludes otherwise); it is elected when
  *  the margin clears `floor`.  `examined` sees every reach read, for the
- *  trace. */
+ *  trace; none past the rival is, so where the margin refuses, `held` is what
+ *  was read before it. */
 export function electByMargin(
   ctx: MindContext,
   N: number,
@@ -2092,11 +2096,6 @@ export function electByMargin(
 function within(a: readonly number[], b: readonly number[]): boolean {
   const own = new Set(b);
   return a.every((r) => own.has(r));
-}
-
-/** Whether two climbs reach the same roots. */
-function sameRoots(a: readonly number[], b: readonly number[]): boolean {
-  return a.length === b.length && within(a, b);
 }
 
 export function canonicalChunkId(
@@ -2413,7 +2412,7 @@ async function meteredStructuralResonance(
 }
 
 /** The final approximate tier: compose every retained structural variant,
- *  ANN-query each, merge proposals by candidate id, and validate the winner
+ *  ANN-query each, and validate the winner
  *  through the SAME structural gates every other tier answers to (saturation,
  *  roots, IDF, contrastive margin).  Returns null when nothing survives. */
 export async function structuralResonance(
@@ -2429,7 +2428,7 @@ export async function structuralResonance(
    *  one — the self-evidence backstop structural-resonance needs and the
    *  exact tier gets for free from literal byte containment (the tier's whole
    *  premise: recover a JOINT context neither side votes for alone).  A
-   *  candidate whose reach is exactly one side's own conclusion is not new
+   *  candidate that concludes nothing one side does not is not new
    *  evidence of a joint whole; it is that side's resonance rediscovering
    *  itself through a whole still mostly its own bytes. */
   ownRootsA: readonly number[] | undefined,
@@ -2520,8 +2519,8 @@ export async function structuralResonance(
   // here an imagined whole has already replaced them.  The two bars are both
   // derived (thresholds.md), and neither is a tuning of the other.
   // The one contrastive election (`electByMargin`).  The self-evidence
-  // backstop (see the param doc above) excludes a candidate that is exactly
-  // one side's own already-voted conclusion: it carries no JOINT evidence.
+  // backstop (see the param doc above) excludes a candidate that concludes
+  // nothing one side has not already voted for: it carries no JOINT evidence.
   const seenReach: AncestorReach[] = [];
   const won = electByMargin(
     ctx,
@@ -2531,8 +2530,8 @@ export async function structuralResonance(
     estimatorNoise(ctx.store.D),
     {
       excluded: (roots) =>
-        (ownRootsA !== undefined && sameRoots(roots, ownRootsA)) ||
-        (ownRootsB !== undefined && sameRoots(roots, ownRootsB)),
+        (ownRootsA !== undefined && within(roots, ownRootsA)) ||
+        (ownRootsB !== undefined && within(roots, ownRootsB)),
       examined: (i, r) => {
         seenReach[i] = r;
       },

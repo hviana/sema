@@ -87,12 +87,12 @@ are two independent ways for things to be near.
 
 **The gist: nearness of form.** Each byte value has a vector from an alphabet
 built by refinement (16 coarse directions, then 64, then 256), so neighbouring
-values resemble each other. A node's gist binds each child to its position, by a
-fixed permutation per seat, counted from both ends so that growth at one edge
-keeps the other edge's coordinates, and then adds them up. The fold is linear,
-so the cosine of two gists estimates how much of what each says, repeats
-discounted, the two say in place. The gist exists at birth: it is computed from
-the bytes alone. It puts `colour` near `colours`.
+values resemble each other. A node's gist binds what it says to where it says
+it, by a rotation that turns with the position, counted from either end, at the
+pace of each scale, and then adds it up. The fold is linear, so the cosine of
+two gists estimates how much of what each says, repeats discounted, the two say
+in place. The gist exists at birth: it is computed from the bytes alone. It puts
+`colour` near `colours`.
 
 **The halo: nearness of use.** Each time a fact is deposited, two pours happen:
 

@@ -37,10 +37,10 @@ with distinct content, and every span the fold produced is addressable.
    by bytes:** identical except one run within `identityBudget`
    (`differsByOneWindow`; `thresholds.md`), so `X date of birth` is not
    `X date of death`. This is the only place two different contents share an id,
-   and why it is opt-in: no count of bytes tells a repeat from another fact. On,
-   it merged facts one digit, one letter or one `not` apart, and answered 10 of
-   252 exact questions with a twin's answer (0 of 252 off). Off, every distinct
-   byte sequence is its own node, near repeats included.
+   and why it is opt-in: no count of bytes tells a repeat from another fact, so
+   facts one digit, one letter or one `not` apart merge, and a question about
+   one is answered with its twin's. Off, every distinct byte sequence is its own
+   node, near repeats included.
 4. **Mint** a new id.
 
 Refuted: near targets from the unflushed write buffer (the flush schedule

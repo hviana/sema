@@ -10,7 +10,7 @@
 // Implementation split across src/mind/*.ts — this file assembles the Mind class.
 
 import type { Held } from "./held.js";
-import { type Content, contentSize } from "../kernel.js";
+import { type Content, contentOf, contentSize, shareOf } from "../kernel.js";
 import { cosine, makeKeyring, rng, setVecConfig, Vec } from "../vec.js";
 import { Sema, Space } from "../sema.js";
 import { sampleCorpus, searchCorpus } from "./corpus.js";
@@ -1206,7 +1206,9 @@ export class Mind implements MindContext {
    *
    *      cos(v,x) − cos(v,y) ≥ reach · (1 − cos(x,y))      with no other,  y = 0
    *
-   *  Nearest is not near, and near two forms is neither. */
+   *  Nearest is not near, and near two forms is neither.  Nor is a vector that
+   *  lacks a window or more of `x` at either end: another thing written there
+   *  leaves as much, and nothing stored tells of it. */
   async express(idOrV: number | Vec): Promise<Uint8Array> {
     if (typeof idOrV === "number") return this.store.bytes(idOrV);
     const silence = new Uint8Array(0);
@@ -1219,12 +1221,19 @@ export class Mind implements MindContext {
       .sort((a, b) => b.near - a.near || a.id - b.id);
     if (said.length === 0) return silence;
     const [x, ...others] = said;
-    const reach = reachThreshold(this.space.maxGroup);
+    const { maxGroup: W } = this.space;
+    const reach = reachThreshold(W);
+    const { length: n } = x.bytes;
+    const but = (span: [number, number]): number =>
+      shareOf(contentOf(x.bytes), [span]);
+    const least = n <= W
+      ? reach
+      : Math.max(reach, but([0, n - W]), but([W, n]));
     const apart = others.every((y) =>
       bytesEqual(x.bytes, y.bytes) ||
       x.near - y.near >= reach * (1 - cosine(x.gist, y.gist))
     );
-    return x.near >= reach && apart ? x.bytes : silence;
+    return x.near > least && apart ? x.bytes : silence;
   }
 
   // ── Learning ─────────────────────────────────────────────────────────────
