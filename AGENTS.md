@@ -92,7 +92,7 @@ interchangeable (`determinism.md`).
 | Post-grounding walk, fusion, voicing | `src/mind/reasoning.ts`, `src/mind/articulation.ts`                                                        |
 | Canonical windows                    | `src/mind/canonical.ts`                                                                                    |
 | Consensus climb + attention          | `src/mind/attention.ts`                                                                                    |
-| What the question holds of a form    | `src/mind/held.ts`                                                                                         |
+| What answers the question            | `src/mind/licence.ts` (the judgement), `src/mind/held.ts` (what the question holds of a form)              |
 | Recognition / junction / resonance   | `src/mind/recognition.ts`, `src/mind/role.ts`, `src/mind/junction.ts`, `src/mind/resonance.ts`             |
 | Learning / ingestion                 | `src/mind/learning.ts`                                                                                     |
 | Rationale / trace / meter            | `src/mind/rationale.ts`, `src/mind/trace.ts`, `src/meter.ts`                                               |
@@ -108,7 +108,7 @@ methods; `mind.ts` is a thin assembly.
 
 Implement `PipelineMechanism` (`floor` → admissible bound or `null`; `run` →
 candidates: `bytes`/`accounted`/`moves`, optional
-`scaffolding`/`complete`/`used`/`piece`/`provenance`). Register it with
+`reads`/`scaffolding`/`complete`/`used`/`piece`/`provenance`). Register it with
 `new Mind({ mechanisms: [...defaultMechanisms, yours] })`; verify the four
 market constraints. → `docs/architecture/mechanism-market.md`
 

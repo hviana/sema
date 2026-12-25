@@ -766,28 +766,34 @@ test("a rival too long to be read is still a rival", async () => {
       () => 128 + (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) % 97,
     );
   const span = opening(8, 8);
-  const around = (n) => Uint8Array.from([...noise(n), ...span, ...noise(n)]);
-  // What is read of a form ends at √D times the span.
-  const read = span.length * Math.sqrt(mind.store.D);
-  const near = around(20);
-  for (const n of [read / 2 - 8, read / 2 + 8, read]) {
-    const long = around(n);
-    await mind.ingest([[near, "one"], [long, "two"]]);
-    const v = gistOf(mind, span);
-    const hits = [near, long].map((form) => ({
-      id: resolve(mind, form),
-      score: cosine(v, gistOf(mind, form)),
-    }));
-    const held = said(mind, span, hits);
-    const reach = new Map(
-      hits.map(({ id }, i) => [id, {
-        roots: [i],
-        contextsReached: 1,
-        saturated: false,
-      }]),
-    );
-    const won = electByMargin(mind, 100, reach, held, 1 / 32);
-    assert.equal(won.elected, false, `a rival of ${long.length} bytes`);
+  // Whole, or with a byte of it damaged.
+  for (const damaged of [false, true]) {
+    const written = span.slice();
+    if (damaged) written[5] ^= 1;
+    const around = (n) =>
+      Uint8Array.from([...noise(n), ...written, ...noise(n)]);
+    // What is read of a form ends at √D times the span.
+    const read = span.length * Math.sqrt(mind.store.D);
+    const near = around(20);
+    for (const n of [read / 2 - 8, read / 2 + 8, read]) {
+      const long = around(n);
+      await mind.ingest([[near, "one"], [long, "two"]]);
+      const v = gistOf(mind, span);
+      const hits = [near, long].map((form) => ({
+        id: resolve(mind, form),
+        score: cosine(v, gistOf(mind, form)),
+      }));
+      const held = said(mind, span, hits);
+      const reach = new Map(
+        hits.map(({ id }, i) => [id, {
+          roots: [i],
+          contextsReached: 1,
+          saturated: false,
+        }]),
+      );
+      const won = electByMargin(mind, 100, reach, held, 1 / 32);
+      assert.equal(won.elected, false, `a rival of ${long.length} bytes`);
+    }
   }
   await mind.store.close();
 });

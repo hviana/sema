@@ -52,9 +52,7 @@ export type Input = string | Uint8Array | Grid | Grid[];
 export interface Response {
   v: Vec | null;
   bytes: Uint8Array;
-  /** How the answer was grounded (see {@link Provenance}).  `"recall-echo"`
-   *  marks the last-resort fallback that returned the nearest stored form's
-   *  own bytes verbatim — an echo, NOT a grounded fact.  Absent when there is
+  /** How the answer was grounded (see {@link Provenance}).  Absent when there is
    *  no answer. */
   provenance?: import("./pipeline.js").Provenance;
 }

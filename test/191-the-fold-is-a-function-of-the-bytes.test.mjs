@@ -2,7 +2,7 @@
 //
 //   191.1 any grouping of the same bytes gives the same vector: a node is
 //         composed from its children's cores and borders, never read again;
-//   191.2 the vector's cosine estimates the kernel's, within two noise units (1/√D: numerator and norm);
+//   191.2 over text, the vector's cosine estimates the kernel's within two noise units (1/√D);
 //   191.3 a repeat counts for what it adds: ‖g‖² is the content that is new;
 //   191.4 a question damaged in several places is its form, however few symbols
 //         the forms are written in;
@@ -55,7 +55,7 @@ test("191.1 any grouping of the same bytes gives the same vector", () => {
   }
 });
 
-test("191.2 the cosine estimates the exact kernel within two noise units", () => {
+test("191.2 over text the cosine estimates the exact kernel within two noise units", () => {
   const r = rng(9), ri = (k) => Math.floor(r() * k);
   const text = enc(
     "the quick brown fox jumps over the lazy dog while it rains in the park " +

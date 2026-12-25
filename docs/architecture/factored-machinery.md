@@ -56,7 +56,8 @@ Each row is a contract that broke at least once when it existed twice:
 - `bytesKey` (`bytes.ts`): the content key of a sequence of byte strings,
   length-prefixed, so injective for arbitrary bytes (`test/02`).
 - `Held` (`mind/held.ts`): what the question holds of a stored experience, read
-  to the byte and by the exact kernel (`recall.md`).
+  to the byte and by the exact kernel; `judge` (`mind/licence.ts`): whether it
+  answers (`licence.md`).
 - `locate` / `alignGraded` / `frameSlots` / `project` (`mind/match.ts`): the
   matcher family; gates belong to the consumers (`match-project.md`).
 - `witness` / `windowIndex` (`mind/evidence.ts`): order-free W-window coverage,

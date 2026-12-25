@@ -23,9 +23,7 @@ import {
   hubBound,
   hubWindows,
   offsetCanon,
-  otherInstance,
   thingIn,
-  unlicensedSwap,
 } from "../traverse.js";
 import {
   analogyStrength,
@@ -36,6 +34,7 @@ import {
   sharedFrameStrengthOf,
 } from "../match.js";
 import { joinWithBridge } from "../resonance.js";
+import { isAnotherQuestion } from "../licence.js";
 import { CONCEPT, STEP } from "../graph-search.js";
 import { bytesEqual, indexOf, latin1, sharedEnds } from "../../bytes.js";
 import {
@@ -483,14 +482,10 @@ export async function counterfactualTransfer(
   const isCoInstance = (anchor: number): boolean => {
     let v = coInstances.get(anchor);
     if (v === undefined) {
-      // ANOTHER QUESTION, either way the law reads it: the question's frame
-      // around another thing (`otherInstance`), or the question with one
-      // piece swapped for another the corpus licenses no equivalence with
-      // (`unlicensedSwap`) — `What is the largest planet in our solar
-      // system?` is no analog of `… largest country …`, it is another
-      // question (recall's anchor reads the same).
+      // `What is the largest planet in our solar system?` is no analog of
+      // `… largest country …`: it is another question (licence.ts).
       const raw = read(ctx, anchor, instanceCap(query.length) + 1);
-      v = otherInstance(ctx, raw) !== null || unlicensedSwap(ctx, raw) !== null;
+      v = isAnotherQuestion(ctx, raw);
       coInstances.set(anchor, v);
     }
     return v;

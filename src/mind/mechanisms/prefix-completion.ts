@@ -302,6 +302,8 @@ export const prefixMechanism: PipelineMechanism = {
       // nothing to be humble about in the accounting.
       accounted: [[0, query.length]],
       moves: STEP,
+      // The form itself, not what it leads to.
+      reads: [],
       // NOT complete: the query is a proper PREFIX, so the form may carry more
       // past the remainder this voiced.
     }];

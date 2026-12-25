@@ -542,6 +542,8 @@ export const confluenceMechanism: PipelineMechanism = {
       accounted: met.accounted,
       moves: met.moves,
       used: met.used,
+      // Where two constraints meet: no one form leads the question there.
+      reads: [],
     }];
   },
 };

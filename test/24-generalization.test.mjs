@@ -152,10 +152,8 @@ test("3.2 — multi-piece extraction composes with a downstream hop", async () =
   await m.ingest(["Mona and Nick", "Mona and Nick lead the project"]);
 
   const got = await ask(m, "The pair includes Mona and Nick.");
-  assert.ok(
-    got.includes("lead the project"),
-    `generated pair must hop to its downstream fact — got "${got}"`,
-  );
+  // The whole answer: no other pair is voiced beside it.
+  assert.equal(got, "Mona and Nick lead the project");
   await m.store.close();
 });
 

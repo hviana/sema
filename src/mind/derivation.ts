@@ -27,8 +27,8 @@
 // why `traverse.ts`'s own admission predicate is LENT to the chart rather than
 // called through it.
 //
-// THE UNIT: product, accounted, remainder, cost, and the two declarations a
-// producer makes about its own result (`fixed`, `used`).  No identity field
+// THE UNIT: product, accounted, remainder, cost, and what its grounding declares
+// of it (`fixed`, `premise`, `used`).  No identity field
 // (the product is content-addressed, so its identity is `resolve(product)` — a
 // pure function, and a cache is not a field); no structure field (that is what
 // identity is computed over); no frontier field (a continuation is computed by
@@ -380,6 +380,10 @@ export interface DerivationState {
   /** FIXED — the producer SUPPLIED a fixed point: the query IS the context, so
    *  no transition may consume this state.  Declared, never inferred. */
   readonly fixed?: boolean;
+  /** PREMISE — the product is where the question starts from, not what it asks:
+   *  a derivation that ends here has not answered.  Declared by the grounding;
+   *  any step taken leaves it. */
+  readonly premise?: boolean;
   /** USED — what the product speaks for.  An EMPTY set is itself a declaration
    *  ("this answer voices nothing"); omitted means the layer must re-recognise
    *  the product to decide for itself. */
@@ -427,6 +431,11 @@ export interface Continuation {
 /** CLOSED — nothing of the asker's material is left unaccounted. */
 export function closed(d: DerivationState): boolean {
   return d.remainder.length === 0;
+}
+
+/** ANSWERS — the derivation may end where it stands: a premise may not. */
+export function answers(d: DerivationState): boolean {
+  return d.premise !== true;
 }
 
 /** THE LAW, evaluated once.
@@ -497,7 +506,7 @@ export function admissible(
  *  close a derivation whose product never changed.  A MOVE (structure this
  *  derivation has not consumed) cannot be produced by repetition, so it is the
  *  one evidence on which the question's leftover may be consumed.  The result is
- *  no longer a supplied fixed point. */
+ *  neither a supplied fixed point nor a premise. */
 function drain(
   remainder: ReadonlyArray<Span>,
   explains: ReadonlyArray<Span>,

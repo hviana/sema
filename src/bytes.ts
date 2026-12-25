@@ -113,3 +113,9 @@ export function oneSpanApart(
   const [i, j] = sharedEnds(a, b);
   return a.length - i - j <= W && b.length - i - j <= W ? i + j : null;
 }
+
+/** Whether two pieces are the same bytes in another order: nothing is put there
+ *  that was not. */
+export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return bytesEqual(a.slice().sort(), b.slice().sort());
+}

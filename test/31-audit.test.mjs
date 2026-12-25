@@ -1,7 +1,7 @@
 // 31-audit.test.mjs — flip points pinned by the inference-path audit.
 //
 // Each section freezes a decision boundary the audit found unguarded:
-//   A. Response provenance (honesty read-out, incl. the recall-echo marker)
+//   A. Response provenance (honesty read-out)
 //   B. express() confidence floor (no fabrication from unrelated vectors)
 //   C. Perfect-self-match reverse recall with MULTIPLE predecessors
 //   D. The reason() echo gate (a query that is itself a learnt continuation)
@@ -57,7 +57,6 @@ test("A3: every answer's provenance is from the closed set", async () => {
     "cover",
     "extract",
     "recall",
-    "recall-echo",
   ]);
   for (const q of ["ice", "what is ice?", "ice fire", "icy things"]) {
     const r = await m.respond(q);

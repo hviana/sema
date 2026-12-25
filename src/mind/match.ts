@@ -230,6 +230,15 @@ function sharedStretches(
   return found.sort((a, b) => b.len - a.len);
 }
 
+/** The longest stretch two streams share, or null when they share none. */
+export function longestRun(
+  ctx: MindContext,
+  query: Uint8Array,
+  ct: Uint8Array,
+): { qs: number; qe: number; cs: number } | null {
+  return sharedStretches(ctx, query, ct)[0] ?? null;
+}
+
 /** The runs two streams share in ONE order: the longest stretch they share, and
  *  the same of what stands before it on both sides and of what stands after.  A
  *  stretch that reaches into one already kept is cut there, not dropped: two

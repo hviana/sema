@@ -34,11 +34,10 @@ question's discriminating bytes (scaffolding is nobody's evidence,
 in most of their bytes (`evidence.md`). Each votes for its own continuation,
 said verbatim. A continuation holding a precedent's filler (at window scale) is
 a carriage or a fact about it: the reading abstains (`Run gcc hello.c`,
-`… hello is "Bonjour"`). The answer is the majority's; no majority is silence,
-and so is a subject's answer to another question when the precedents share no
-window beyond it (`answersUnasked`). `AGREEMENT` votes or more derive it
-(`reference`); one precedent cannot show that what varies does not decide the
-answer (France says nothing about Peru), and says nothing.
+`… hello is "Bonjour"`). The answer is the majority's, read off its precedents
+(`reads`, `licence.md`); no majority is silence. `AGREEMENT` votes or more
+derive it (`reference`); one precedent cannot show that what varies does not
+decide the answer (France says nothing about Peru), and says nothing.
 
 ## Cost
 
@@ -52,8 +51,8 @@ before `frames()`.
 ## Provenance
 
 `reference`, with the trace steps `bindReferent`, `referenceLicence`,
-`bindPrecedent` (every precedent, for and against, and the vote),
-`precedentLicence` and `unaskedPrecedent`.
+`bindPrecedent` (every precedent, for and against, and the vote) and
+`precedentLicence`.
 
 ## Pins
 

@@ -13,7 +13,7 @@
 // deterministic, needs no trained store, and cannot drift when one is
 // retrained.
 //
-// Absolute recall here (~78%) runs higher than the ~71% measured against the
+// Absolute recall here (~74%) runs higher than the ~71% measured against the
 // trained store (100,000 gists sampled from sema.*, 400 queries, exact-cosine
 // ground truth): generated word-salad folds to an easier distribution than a
 // real corpus. The FLOORS are what matter, and they are set from what this
@@ -142,7 +142,8 @@ test("quantization loses only what its own noise cannot tell apart (routing remo
   // Raw recall@k reads how close the corpus's gists stand to one another as much
   // as it reads the code: here the k-th neighbour leads the next by 0.003, a
   // tenth of sigma = 1/sqrt(D), so which of them comes back is a coin toss.  What the
-  // code owes is the estimate itself, and every neighbour the noise can tell.
+  // code owes is the estimate itself, every neighbour the noise can tell, and of
+  // the rest no fewer than it is measured to keep.
   const { vecs, D } = gists(2000);
   const sigma = 1 / Math.sqrt(D);
   const norms = vecs.map((v) => Math.sqrt(v.reduce((a, x) => a + x * x, 0)));
@@ -155,12 +156,14 @@ test("quantization loses only what its own noise cannot tell apart (routing remo
   // nprobe covers every cluster: only the 1-bit code stands between the query
   // and the exact cosine.
   const full = 4 * idx.clusterCount;
-  let apart = 0, found = 0, sq = 0, read = 0;
+  let apart = 0, found = 0, sq = 0, read = 0, near = 0, want = 0;
   for (const qi of queryIds(vecs.length, 100)) {
     const exact = vecs.map((_, j) => cosineOf(qi, j));
     const order = [...exact.keys()].sort((x, y) => exact[y] - exact[x]);
     const got = new Set(idx.searchKnn(vecs[qi], K, full).map((h) => h.id));
     for (const j of order.slice(0, K)) {
+      want++;
+      if (got.has(j)) near++;
       if (exact[j] - exact[order[K]] <= 3 * sigma) continue;
       apart++;
       if (got.has(j)) found++;
@@ -173,6 +176,8 @@ test("quantization loses only what its own noise cannot tell apart (routing remo
   idx.close();
   assert.ok(apart > 100, `premise: neighbours the noise can tell: ${apart}`);
   assert.equal(found, apart, "a neighbour 3 sigma clear of the cut was lost");
+  // Measured 73.9%: a code that lost neighbours it keeps would fall far below.
+  assert.ok(near / want >= 0.69, `recall@${K} fell to ${near / want}`);
   const rms = Math.sqrt(sq / read);
   assert.ok(
     rms < sigma,

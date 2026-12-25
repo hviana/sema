@@ -18,21 +18,33 @@ import type { AttentionRead } from "./types.js";
 import type { ExtensionHost } from "../extension.js";
 import type { Hit } from "../store.js";
 import { indexOf } from "../bytes.js";
-import { dominates, phraseCap } from "../geometry.js";
+import {
+  dominates,
+  phraseCap,
+  significanceBar,
+  twoQuanta,
+} from "../geometry.js";
 import { type Content, likeness } from "../kernel.js";
 import { windowIds } from "./canonical.js";
 import { Held } from "./held.js";
-import { spanBytes, unexplainedSpans } from "./derivation.js";
+import { type Licence, licence, licenceOfQuestion } from "./licence.js";
+import { type Span, spanBytes, unexplainedSpans } from "./derivation.js";
 import { gistOf, read, resolve } from "./primitives.js";
 import {
   alignGraded,
   type FrameInstance,
   type GradedRun,
   instancesOf,
+  project,
   skillExemplar,
 } from "./match.js";
 import { climbAttentionAll } from "./attention.js";
-import { contentAt, sharedReachMemo } from "./traverse.js";
+import {
+  contentAt,
+  heldPoints,
+  sharedReachMemo,
+  spelledWholes,
+} from "./traverse.js";
 
 // ── Precomputed ──────────────────────────────────────────────────────────────
 //
@@ -183,6 +195,65 @@ export class Precomputed {
   // ~1.5 s, every answer byte-identical to a top-k read. The two consumers now
   // read `resonance()` (the one top-k read) and the write side's window index
   // respectively — see recall.ts and prefix-completion.ts.
+
+  private _proposed?: Promise<readonly number[]>;
+  /** The forms the response proposes as what the question asks: the nearest
+   *  gists, and the climb's points of attention.  Votes and gists say where to
+   *  look, never that the question says it ({@link licence}). */
+  proposed(): Promise<readonly number[]> {
+    return this._proposed ??= this.resonance().then(async (hits) => {
+      const near = hits[0]?.score >= significanceBar(this.ctx.store.D);
+      const roots = near ? (await this.attention()).roots : [];
+      return [...hits.map((h) => h.id), ...roots.map((r) => r.anchor)];
+    });
+  }
+
+  private _spelled?: readonly number[];
+  /** The exchanges the question almost is, by its own opening (traverse.ts,
+   *  `spelledWholes`). */
+  spelled(): readonly number[] {
+    return this._spelled ??= spelledWholes(this.ctx, this.query)
+      .filter((id) => id !== this.queryResolved);
+  }
+
+  private _asked = new Map<number, Promise<Licence | null>>();
+  /** The licence of a form that is the question itself, which asks nothing of
+   *  the climb (licence.ts, `licenceOfQuestion`). */
+  licenceOfQuestion(id: number): Promise<Licence | null> {
+    let told = this._asked.get(id);
+    if (told === undefined) {
+      told = licenceOfQuestion(this.ctx, this.query, this, id);
+      this._asked.set(id, told);
+    }
+    return told;
+  }
+
+  private _licences = new Map<number, Promise<Licence | null>>();
+  /** Whether what the form `id` leads to may answer the question (licence.ts),
+   *  read once per form. */
+  licence(id: number): Promise<Licence | null> {
+    let told = this._licences.get(id);
+    if (told === undefined) {
+      told = this.licensed(id);
+      this._licences.set(id, told);
+    }
+    return told;
+  }
+
+  private async licensed(id: number): Promise<Licence | null> {
+    const { ctx, query } = this;
+    const itself = await this.licenceOfQuestion(id);
+    if (itself !== null) return itself;
+    const proposed = await this.proposed();
+    const answer = await project(ctx, id, this.content);
+    if (answer === null) return null;
+    const at = [
+      ...this.rec.sites,
+      ...heldPoints(ctx, twoQuanta(ctx.space.maxGroup)),
+    ].find((s) => s.payload === id);
+    const site: Span | undefined = at && [at.start, at.end];
+    return licence(ctx, query, this, id, answer, proposed, site);
+  }
 
   private _frames?: Promise<ReadonlyArray<FrameInstance>>;
   /** THE FRAME INVENTORY — every ranked candidate that reads as an instance of
@@ -732,16 +803,12 @@ export interface MechanismResult {
    *  its frame, its other instances) answers the question, not a stretch of
    *  it, and stays whole.  Declared, never asked who declared it. */
   piece?: boolean;
-  /** A PREMISE, NOT AN ANSWER: the question names what this speaks of and asks
-   *  past it.  It competes only with silence, and is voiced only through a step
-   *  taken from it: one the walk took, which the law admits when it carries what
-   *  the premise left owed, or a fusion that answered it. */
-  premise?: boolean;
-  /** The question writes something else in place of a piece of the form this
-   *  reads out: that is what it asks for, however common, and it is owed whole.
-   *  A form written in full is a topic answered, and leaves owed only what
-   *  tells something (`scaffoldExtents`). */
-  replaced?: boolean;
+  /** WHAT THIS ANSWER WAS READ OFF — the learnt forms whose continuations it
+   *  voices as the question's answer.  The market judges them alike for every
+   *  candidate (licence.ts): refused where one answers another question, a
+   *  premise where the question asks past them.  Omit the field and the market
+   *  finds the forms that lead to `bytes`. */
+  reads?: readonly number[];
 }
 
 // ── PipelineMechanism ────────────────────────────────────────────────────────

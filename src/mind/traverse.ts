@@ -20,10 +20,11 @@ import {
   instanceCap,
   phraseCap,
   significanceBar,
+  twoQuanta,
 } from "../geometry.js";
 import type { AncestorReach, MindContext, SaturationStop } from "./types.js";
 import { canonResolve, read, resolve } from "./primitives.js";
-import { flatId, windowAt, windowIds } from "./canonical.js";
+import { flatId, keyEnds, windowAt, windowIds } from "./canonical.js";
 // Imported at the TOP, where every other import is.  They used to sit 800 lines
 // down under a note claiming the position mattered ("before trace module is
 // loaded") — it does not: an ES module's static imports are HOISTED, so the
@@ -36,6 +37,8 @@ import {
   concatBytes,
   indexOf,
   latin1,
+  oneSpanApart,
+  sameBytes,
   sharedEnds,
 } from "../bytes.js";
 import { type WindowIndex, windowIndex, witness } from "./evidence.js";
@@ -1860,19 +1863,31 @@ function writesThroughout(ctx: MindContext, raw: Uint8Array): boolean {
 }
 
 /** Whether the question writes something of its own where the form writes a part
- *  of like size: past identity's tolerance ({@link withinTolerance}), and not
- *  that part with some of its bytes damaged. */
+ *  of like size: not that part damaged ({@link isDamaged}). */
 function isReplaced(
   ctx: MindContext,
   raw: Uint8Array,
   stored: [number, number],
   asked: [number, number],
 ): boolean {
+  return balanced(stored, asked) && !isDamaged(ctx, raw, stored, asked);
+}
+
+/** Whether what the question writes at `asked` is the form's part at `stored`,
+ *  damaged: of like size, and within identity's tolerance ({@link
+ *  withinTolerance}), or its bytes in another order, or most of them in place. */
+export function isDamaged(
+  ctx: MindContext,
+  raw: Uint8Array,
+  stored: readonly [number, number],
+  asked: readonly [number, number],
+): boolean {
   if (!balanced(stored, asked)) return false;
   const own = offsetCanon(ctx, raw.subarray(...stored));
   const put = offsetCanon(ctx, ctx._edgeAsked!.raw.subarray(...asked));
-  return !withinTolerance(ctx, own, put) && !(own.length === put.length &&
-    2 * own.filter((v, i) => v === put[i]).length > own.length);
+  return withinTolerance(ctx, own, put) || sameBytes(own, put) ||
+    (own.length === put.length &&
+      2 * own.filter((v, i) => v === put[i]).length > own.length);
 }
 
 /** Whether the corpus SHOWS the question's part and the form's to stand for one
@@ -1958,7 +1973,10 @@ export function licensedReading(ctx: MindContext, raw: Uint8Array): {
 }
 
 /** Whether two parts are of like size. */
-function balanced(a: [number, number], b: [number, number]): boolean {
+function balanced(
+  a: readonly [number, number],
+  b: readonly [number, number],
+): boolean {
   const [la, lb] = [a[1] - a[0], b[1] - b[0]];
   return dominates(Math.min(la, lb), Math.max(la, lb));
 }
@@ -1970,7 +1988,7 @@ function balanced(a: [number, number], b: [number, number]): boolean {
 export function isKnown(
   ctx: MindContext,
   bytes: Uint8Array,
-  [s, e]: [number, number],
+  [s, e]: readonly [number, number],
 ): boolean {
   const W = ctx.space.maxGroup;
   if (e - s < W - 1) return false;
@@ -1982,6 +2000,57 @@ export function isKnown(
     says ||= !hub[o];
   }
   return says && reached >= e;
+}
+
+/** THE EXCHANGES THE QUESTION ALMOST IS, PROPOSED BY STRUCTURE.  A question
+ *  that goes on from a stored context with (nearly) that context's own learnt
+ *  continuation is, to one local span, the context that continuation
+ *  completes — an accumulated exchange asked with one span of its last turn
+ *  changed.  The vector cannot be trusted to propose it (every context of the
+ *  same exchange is its near neighbour), and the structure can, exactly: the
+ *  longest stored form the question OPENS with (`keyEnds`), each of its
+ *  continuations, and between them the question's own bytes (up to W — read
+ *  from the question, never assumed).  The question's last turn and the
+ *  learnt one are one local span apart (`oneSpanApart`) and share a window at
+ *  least — below one, byte identity is not evidence — and the join is itself
+ *  a stored form.  The question as written is stored nowhere (the exact tier
+ *  ran first), so the corpus never told the two apart.  One hash per opening,
+ *  one probe per join. */
+export function spelledWholes(ctx: MindContext, query: Uint8Array): number[] {
+  const W = ctx.space.maxGroup;
+  const n = query.length;
+  // Past two windows a flat form is a deposit's whole stream, never a window.
+  const head = twoQuanta(W) - 1;
+  if (n <= head) return [];
+  const ends = keyEnds(ctx, query.subarray(0, head), query.subarray(head));
+  if (ends.at(-1) === n - head) ends.pop(); // the question itself: exact
+  if (ends.length === 0) return [];
+  const open = head + ends[ends.length - 1];
+  const from = resolve(ctx, query.subarray(0, open));
+  if (from === null) return [];
+  // A read that comes back full may have been cut off: an opening that
+  // leads to that many turns names none of them (bounded-reads.md).
+  const bound = hubBound(ctx);
+  const turns = ctx.store.nextFirst(from, bound);
+  if (turns.length >= bound) return [];
+  const out: number[] = [];
+  const rest = n - open;
+  for (const a of turns) {
+    const la = ctx.store.contentLen(a, rest + W + 1);
+    for (let sep = 0; sep <= W && sep < rest; sep++) {
+      if (Math.abs(open + sep + la - n) > W) continue;
+      const learnt = read(ctx, a, la);
+      const shared = oneSpanApart(query.subarray(open + sep), learnt, W);
+      if (shared === null || shared < W) continue;
+      const join = new Uint8Array(open + sep + la);
+      join.set(query.subarray(0, open + sep), 0);
+      join.set(learnt, open + sep);
+      if (flatId(ctx, join) === null) continue;
+      const id = resolve(ctx, join);
+      if (id !== null && !out.includes(id)) out.push(id);
+    }
+  }
+  return out;
 }
 
 /** THE FORM AND THE QUESTION, PARTED: the same opening and close (at least one
@@ -2529,7 +2598,8 @@ function instanceEntity(
  *  question says, and more (`Hey, buddy. What's up? …` for `hey, what's
  *  up? …`): no other filler stands where the question's does.  Nor does one
  *  where the question's slot writes all of the form's, or is the form's,
- *  damaged ({@link sameDamaged}). */
+ *  damaged ({@link sameDamaged}), nor where the form's slot is itself frame
+ *  ({@link framing}): what many forms say there is no filler of this one. */
 export function otherInstance(
   ctx: MindContext,
   raw: Uint8Array,
@@ -2544,7 +2614,7 @@ export function otherInstance(
   const slot = asked.bytes.subarray(co.open, asked.bytes.length - co.close);
   const own = offsetCanon(ctx, raw);
   const mine = own.subarray(co.open, own.length - co.close);
-  if (indexOf(slot, mine, 0) >= 0) return null;
+  if (indexOf(slot, mine, 0) >= 0 || framing(ctx, mine)) return null;
   if (witness(slot, [windowIndex(own, W)], W).complete) return null;
   return sameDamaged(ctx, raw, co) ? null : co;
 }
@@ -5798,6 +5868,14 @@ export function hubWindows(ctx: MindContext, bytes: Uint8Array): Uint8Array {
 const hubWindowMemo = new LifeMemo<WeakMap<Uint8Array, Uint8Array>>(() =>
   new WeakMap()
 );
+
+/** Whether every window of `bytes` the store holds climbs to more forms than a
+ *  hub may: common to too many, it tells none, though no other is proposed. */
+export function framing(ctx: MindContext, bytes: Uint8Array): boolean {
+  const stored = [...windowIds(ctx, bytes).values()];
+  return stored.length > 0 &&
+    stored.every((id) => edgeAncestors(ctx, id, corpusN(ctx)).saturated);
+}
 
 /** The query's SCAFFOLDING CORE, as spans: the bytes every W-window over which
  *  is a hub (see {@link hubWindows}) — what is nothing but frame, where

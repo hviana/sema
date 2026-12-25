@@ -163,6 +163,24 @@ test("190.5 what the question asks past is a start, not an answer", async () => 
       ["Where was the writer of Hamlet born", ""],
     ],
   );
+  // Written in full inside the question, it is a start all the same.
+  const painted = (x) => `Who painted the ceiling of ${x}?`;
+  const grew = (x) =>
+    `Where did the person who painted the ceiling of ${x} grow up?`;
+  await asks(
+    await mindOf([
+      [painted("Norwick"), "Alan Reeve"],
+      ["Alan Reeve", "Alan Reeve grew up in Dover."],
+      [painted("Tilbury"), "Rosa Quinn"],
+      ["Rosa Quinn", "Rosa Quinn grew up in Leeds."],
+      [painted("Harlow"), "June Park"],
+    ]),
+    [
+      [grew("Norwick"), "Alan Reeve grew up in Dover."],
+      [grew("Harlow"), ""],
+      [painted("Harlow"), "June Park"],
+    ],
+  );
   // A statement others lead to rivals another as a question does.
   await asks(
     await mindOf([
@@ -922,27 +940,91 @@ test("190.28 a question of strangers is not repeated in its answer", async () =>
   for (const q of asked) {
     assert.ok(got.split(q).length <= 2, `${q} said once at most: ${got}`);
   }
+});
 
-  const governs = (x) => `The province of ${x}, who governs it?`;
-  const when = (x) => `The harbour of ${x}, when was it built?`;
+test("190.29 the question's own frame is no answer", async () => {
+  const built = (x) => `Who built the bridge in the town of ${x}?`;
+  const by = (x, y) => `The bridge in the town of ${x} was built by ${y}.`;
+  const m = await mindOf([
+    ["Whitby", "Hollis"],
+    ["Durham", "Mercer"],
+    ["Oxford", "Avery"],
+    ["Exeter", "Quill"],
+    ["Luton", "Dorn"],
+  ].map(([x, y]) => [built(x), by(x, y)]));
+  await asks(m, [
+    ["who built the bridge in the town of Grimsby", ""],
+    ["Who bulit the bridge in the town of Grimsby?", ""],
+    ["Who built that old bridge in the town of Grimsby?", ""],
+    ["Who bulit the bridge in the town of Oxford?", by("Oxford", "Avery")],
+  ]);
+});
+
+test("190.30 what many forms say is no filler, and a chain is asked past it", async () => {
+  const kim = (x) => `${x} bahçesine kim bakar?`;
+  const learnt = (p, t) => `${p} mesleği ${t} şehrinde öğrendi.`;
+  const asked = (x) => `${x} bahçesine bakan kişi mesleği nerede öğrendi?`;
+  const known = [
+    ["Köylü", "Karşen", "Yelöz"],
+    ["Dağbay", "Tepgül", "Işıkar"],
+    ["Özyel", "Çeşen", "Bayköy"],
+    ["Gültep", "Lüdağ", "Şenbay"],
+    ["Karöz", "Yelışı", "Gülçe"],
+    ["Tepköy", "Bayşen", "Özdağ"],
+    ["Çeyel", "Dağlü", "Köytep"],
+    ["Işıgül", "Özkar", "Lüşen"],
+  ];
+  await asks(
+    await mindOf(
+      known.flatMap(([x, p, t]) => [[kim(x), p], [p, learnt(p, t)]]),
+    ),
+    known.map(([x, p, t]) => [asked(x), learnt(p, t)]),
+  );
+});
+
+test("190.31 letters written in another order are the form's own, in any script", async () => {
+  const f = [
+    ["솔준의 시계는 어느 조합이 고치나요?", "해가 조합"],
+    ["람람의 시계는 어느 조합이 고치나요?", "준도 조합"],
+    ["ताबिनी की घड़ी कौन सा संघ ठीक करता है?", "गीगीमो संघ"],
+    ["सूकामो की घड़ी कौन सा संघ ठीक करता है?", "देतासू संघ"],
+  ];
+  await asks(await mindOf(f), [
+    ["솔준의 시계는 어느 조이합 고치나요?", f[0][1]],
+    ["람람의 시계는 어느 조이합 고치나요?", f[1][1]],
+    ["ताबिनी की घडी़ कौन सा संघ ठीक करता है?", f[2][1]],
+    ["सूकामो की घडी़ कौन सा संघ ठीक करता है?", f[3][1]],
+  ]);
+});
+
+test("190.32 a form a rival writes all of is told by what the question leaves out", async () => {
+  const tends = (x) => `¿Quién cuida el jardín de ${x}?`;
+  const learnt = (p, t) => `${p} aprendió el oficio en ${t}.`;
+  const known = [
+    ["Mosbra", "Guimosro", "Dénvimos"],
+    ["Mosquebra", "Zalñez", "Lorlor"],
+    ["Tarque", "Brallalla", "Rolla"],
+  ];
+  await asks(
+    await mindOf(
+      known.flatMap(([x, p, t]) => [[tends(x), p], [p, learnt(p, t)]]),
+    ),
+    known.map(([x, p, t]) => [
+      `¿Dónde aprendió el oficio la persona que cuida el jardín de ${x}?`,
+      learnt(p, t),
+    ]),
+  );
+});
+
+test("190.33 a frame begun for another subject is not completed from its instances", async () => {
+  // The same law that keeps the capital of France from answering for Peru.
+  const because = (x, y, z) => `because ${x} are ${y}, ${x} are ${z}`;
   await asks(
     await mindOf([
-      [harbour("Delweljin"), "In Delweljin it is Zinlomnevyar."],
-      [harbour("Jinpollom"), "In Jinpollom it is Tavkescorlom."],
-      [
-        "Who governs the province of Quingarmarsten?",
-        "In Quingarmarsten it is Hulquinrusvor.",
-      ],
-      [harbour("Yarkesfenvor"), "In Yarkesfenvor it is Tavzinjintav."],
+      because("wolves", "fierce", "feared"),
+      because("sheep", "woolly", "shorn"),
+      because("horses", "swift", "ridden"),
     ]),
-    [[
-      [
-        governs("Lomkeskesquin"),
-        governs("Zinstenzinmar"),
-        when("Fenzinjin"),
-        when("Weljindel"),
-      ].join(" "),
-      "In Quingarmarsten it is Hulquinrusvor.In Delweljin it is Zinlomnevyar.",
-    ]],
+    [["because goats are fierce, goats are", ""]],
   );
 });

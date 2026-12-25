@@ -393,7 +393,7 @@ fragments with several.
   leaving out a question window, leads somewhere only if the question names a
   continuation. Its pieces go with it; no anchor or precedent sharing no window
   past it voices them (`answersUnasked`; `test/154.21`, `154.22`, `76`). Read by
-  cover, CAST, recall, reference.
+  the licence, for every candidate, the cover's sites and CAST's roles.
 - `bindPrecedent`: with no form near the question, the tops it mostly witnesses
   are precedents.
 - recall's anchor, CAST schemas: a co-instance is never voiced; a comparison

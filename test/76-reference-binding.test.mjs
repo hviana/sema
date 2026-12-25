@@ -806,7 +806,7 @@ test("PRECEDENT: a subject's answer is asked when the precedents share more than
     const r = await m.respond(q, ({ mechanism }) => {
       if (!mechanism.includes("fuseAttention")) steps.push(mechanism.at(-1));
     });
-    if (steps.includes("unaskedPrecedent")) refused++;
+    if (steps.includes("unaskedAnswer")) refused++;
     if (steps.includes("bindPrecedent")) {
       bound++;
       if (clean(r?.bytes) !== code) wrong++;

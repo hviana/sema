@@ -10,6 +10,7 @@
 // (pipeline-mechanism.ts).
 
 import type { Held } from "./held.js";
+import { judge, type Judged } from "./licence.js";
 import type { MindContext } from "./types.js";
 import { PASS, STEP } from "./graph-search.js";
 import { read, resolve } from "./primitives.js";
@@ -17,6 +18,7 @@ import { contentOf } from "../kernel.js";
 import { recognise } from "./recognition.js";
 import { fusionLayer, walkLayer } from "./reasoning.js";
 import {
+  answers,
   closed,
   closeOver,
   type DerivationState,
@@ -54,7 +56,7 @@ export interface Thought {
   provenance: Provenance;
   /** The spans of the question it stands on. */
   accounted: ReadonlyArray<Span>;
-  /** See {@link MechanismResult.premise}: nothing has been taken from it yet. */
+  /** See {@link Judged.premise}: nothing has been taken from it yet. */
   premise: boolean;
   /** See {@link MechanismResult.scaffolding}. */
   scaffolding: ReadonlyArray<readonly [number, number]>;
@@ -174,19 +176,10 @@ export async function think(
 
   // ── Grounding: ONE lightest-derivation choice among the mechanisms ────
 
-  interface Candidate {
-    bytes: Uint8Array;
+  /** A judged result, priced; it keeps every declaration it came with. */
+  interface Candidate extends Judged {
     provenance: string;
     weight: number;
-    moves: number;
-    used?: ReadonlySet<number>;
-    accounted: ReadonlyArray<[number, number]>;
-    complete?: boolean;
-    piece?: boolean;
-    /** See {@link MechanismResult.scaffolding}.  Absent means none/unreported. */
-    scaffolding?: MechanismResult["scaffolding"];
-    premise?: boolean;
-    replaced?: boolean;
   }
   const grade = (w: number) => Math.floor(w / STEP);
   const unaccounted = (spans: ReadonlyArray<[number, number]>): number =>
@@ -196,9 +189,18 @@ export async function think(
     moves: number,
   ): number => moves + PASS * unaccounted(accounted);
 
+  // ONE FORMULA, EVERY CANDIDATE: the chart's derivation reports how many
+  // discrete moves it made and which bytes it could not recognise; the currency
+  // prices both.  No mechanism passes a price of its own.
+  const candidate = (r: Judged, provenance: string): Candidate => ({
+    ...r,
+    provenance: r.provenance ?? provenance,
+    weight: weigh(r.accounted, r.moves),
+  });
+
   const candidates: Candidate[] = [];
   let best: Candidate | null = null;
-  /** The lightest premise ({@link MechanismResult.premise}): it bounds and
+  /** The lightest premise ({@link Judged.premise}): it bounds and
    *  outweighs nothing, and is read where no answer stands. */
   let premise: Candidate | null = null;
   const consider = (c: Candidate) => {
@@ -299,7 +301,7 @@ export async function think(
   const floors = new Map<number, number | null>();
   const runs = new Map<
     number,
-    { results: MechanismResult[]; points: boolean }
+    { results: Judged[]; points: boolean }
   >();
   let bound = Infinity;
   const worthAhead = (floor: number) =>
@@ -345,10 +347,19 @@ export async function think(
   const staleBefore = (i: number): boolean =>
     readsOffInstances(ctx) ||
     (mechanisms[i].readsPoints?.(ctx, query, pre) ?? false);
+  /** What the market weighs of what was proposed (licence.ts), whoever did. */
+  const judged = async (proposals: MechanismResult[]): Promise<Judged[]> => {
+    const out: Judged[] = [];
+    for (const r of proposals) {
+      const j = r.bytes.length === 0 ? null : await judge(ctx, query, pre, r);
+      if (j !== null) out.push(j);
+    }
+    return out;
+  };
   const runOf = async (
     i: number,
     rerunWorth?: () => boolean,
-  ): Promise<MechanismResult[]> => {
+  ): Promise<Judged[]> => {
     const held = runs.get(i);
     if (
       held !== undefined &&
@@ -362,9 +373,11 @@ export async function think(
       if (held !== undefined) meter.mechanismReruns++;
     }
     const points = pointsShown();
-    const results = meter
-      ? await meter.time(`${mech.name}.run`, () => mech.run(ctx, query, pre))
-      : await mech.run(ctx, query, pre);
+    const results = await judged(
+      meter
+        ? await meter.time(`${mech.name}.run`, () => mech.run(ctx, query, pre))
+        : await mech.run(ctx, query, pre),
+    );
     runs.set(i, { results, points });
     return results;
   };
@@ -443,25 +456,7 @@ export async function think(
       continue;
     }
     const results = await runOf(mi, () => staleBefore(mi));
-    for (const r of results) {
-      // ONE FORMULA, EVERY CANDIDATE: the chart's derivation reports how many
-      // discrete moves it made and which bytes it could not recognise; the
-      // currency prices both.  No mechanism passes a price of its own.
-      const weight = weigh(r.accounted, r.moves);
-      consider({
-        bytes: r.bytes,
-        provenance: r.provenance ?? mech.provenance,
-        weight,
-        moves: r.moves,
-        used: r.used,
-        accounted: r.accounted,
-        complete: r.complete,
-        piece: r.piece,
-        scaffolding: r.scaffolding,
-        premise: r.premise,
-        replaced: r.replaced,
-      });
-    }
+    for (const r of results) consider(candidate(r, mech.provenance));
   }
   // …AND A RESULT READ BEFORE THE CLIMB IS READ AGAIN AFTER IT, whoever ran
   // first.  A mechanism at the head of the declared order (the cover) runs
@@ -474,19 +469,7 @@ export async function think(
       if (held === undefined || held.points || !staleBefore(mi)) continue;
       const mech = mechanisms[mi];
       for (const r of await runOf(mi, () => true)) {
-        consider({
-          bytes: r.bytes,
-          provenance: r.provenance ?? mech.provenance,
-          weight: weigh(r.accounted, r.moves),
-          moves: r.moves,
-          used: r.used,
-          accounted: r.accounted,
-          complete: r.complete,
-          piece: r.piece,
-          scaffolding: r.scaffolding,
-          premise: r.premise,
-          replaced: r.replaced,
-        });
+        consider(candidate(r, mech.provenance));
       }
     }
   }
@@ -521,21 +504,14 @@ export async function think(
       pieces.some(({ i, j }) => owed.some(([a, b]) => i < b && a < j))
     ) {
       if (meter) meter.compositions++;
-      const results = meter
-        ? await meter.time("compose", () => compose(ctx, query, pre, pieces))
-        : await compose(ctx, query, pre, pieces);
+      const results = await judged(
+        meter
+          ? await meter.time("compose", () => compose(ctx, query, pre, pieces))
+          : await compose(ctx, query, pre, pieces),
+      );
       for (const r of results) {
         const before = best;
-        consider({
-          bytes: r.bytes,
-          provenance: "compose",
-          weight: weigh(r.accounted, r.moves),
-          moves: r.moves,
-          used: r.used,
-          accounted: r.accounted,
-          complete: r.complete,
-          scaffolding: r.scaffolding,
-        });
+        consider(candidate(r, "compose"));
         if (meter && best !== before) meter.composedGroundings++;
       }
     }
@@ -720,6 +696,7 @@ export async function think(
     remainder: paid,
     cost: decided.weight,
     fixed: decided.complete,
+    premise: decided.premise,
     used: decided.used,
   };
   const uncovered = state.remainder;
@@ -867,17 +844,19 @@ export async function think(
     ctx.space.maxGroup,
     [
       walkLayer(ctx, query, preConsumed, pre, voiced),
-      {
-        ...fusionLayer(ctx, query, pre),
-        // What a stretch leaves is the whole question's to ground.
-        engages: (d: DerivationState) => within === undefined && !closed(d),
-      },
+      // What a stretch leaves is the whole question's to ground.
+      ...(within === undefined
+        ? [{
+          ...fusionLayer(ctx, query, pre),
+          engages: (d: DerivationState) => !closed(d),
+        }]
+        : []),
     ],
     meter ? (name, walk) => meter.time(name, walk) : undefined,
   );
 
   // A premise of a stretch waits for what the rest of the stretch grounds.
-  const waits = decided.premise === true && fused.product === answer;
+  const waits = !answers(fused);
   if (waits && within === undefined) {
     done(null, "the premise led to nothing the question still asks");
     return null;

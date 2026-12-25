@@ -23,7 +23,6 @@ import { twoQuanta } from "../geometry.js";
 import { indexOf } from "../bytes.js";
 import {
   answersOtherQuestions,
-  askedEvidence,
   guidedFirst,
   heldPoints,
   hubBound,
@@ -339,6 +338,16 @@ export async function compose(
     let sites = coverSites(ctx, query, pre, true);
 
     sites = [...sites, ...heldSites(ctx, query, sites)];
+    // A composition stands only on what may answer the question (licence.ts).
+    // A form that leads nowhere asks no licence.
+    const licensed: typeof sites = [];
+    for (const s of sites) {
+      if (
+        s.payload < 0 || !ctx.store.hasNext(s.payload) ||
+        await pre.licence(s.payload) !== null
+      ) licensed.push(s);
+    }
+    sites = licensed;
 
     if (sites.length === 0 && pieces.length === 0) return [];
 
@@ -514,20 +523,14 @@ export async function compose(
         !scaffold.some(([a, b]) => a <= s.i && s.j <= b)
       )
       .map((s) => [s.i, s.j]);
-    // EVIDENCE TRAVELS: the question spans that NAMED each followed site's step
-    // are explained too, as recall's argument binding accounted them
-    // (mechanism-market.md).  The site is read as the question spells it, or
-    // under the response's equivalence.
-    for (const [i, j] of [...accounted]) {
-      const site = resolve(ctx, query.subarray(i, j)) ??
-        canonResolve(ctx, query.subarray(i, j));
-      if (site === null) continue;
-      const hop = guidedFirst(ctx, site);
-      if (hop !== undefined) accounted.push(...askedEvidence(ctx, site, hop));
-    }
-
+    const reads = recs.flatMap((x) =>
+      sites.find((s) =>
+        s.start === x.i && s.end === x.j && s.end - s.start < query.length
+      )?.payload ?? []
+    );
     return [{
       bytes: composed,
+      reads,
       accounted,
       // WHAT THE ANSWER SPEAKS FOR, declared: the facts it composed.  Inferred
       // instead (every form of the answer the question witnesses), an

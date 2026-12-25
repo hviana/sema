@@ -143,3 +143,52 @@ test("160.5 a further topic is read with the question: no second climb", async (
   assert.equal(withTopic.climbs, without.climbs);
   assert.equal(withTopic.regions, without.regions);
 });
+
+test("160.5 a stored fact is judged alike whoever voices it", async () => {
+  // A caller's mechanism proposes, for the least a mechanism can ask, the very
+  // fact that does not answer the question: what the market would refuse of
+  // Sema's own it refuses of the caller's, declared or not.
+  const cases = [
+    // What the question starts from, not what it asks.
+    [
+      [
+        ["Who wrote Hamlet?", "Hamlet was written by William Shakespeare."],
+        ["Who wrote Faust?", "Faust was written by Johann Goethe."],
+        ["Johann Goethe", "Johann Goethe was born in Frankfurt."],
+      ],
+      "Where was the writer of Hamlet born?",
+      "Hamlet was written by William Shakespeare.",
+    ],
+    // Another thing in the place asked about.
+    [
+      [
+        ["What is the capital of France?", "Paris"],
+        ["What is the capital of Spain?", "Madrid"],
+      ],
+      "What is the capital of Peru?",
+      "Paris",
+    ],
+  ];
+  for (const [facts, question, fact] of cases) {
+    const caller = () => ({
+      name: "caller",
+      provenance: "caller",
+      floor: async () => 1,
+      run: async () => [{
+        bytes: enc(fact),
+        accounted: [],
+        moves: 1,
+      }],
+    });
+    for (
+      const mechanisms of [defaultMechanisms, [...defaultMechanisms, caller]]
+    ) {
+      const m = new Mind({ seed: 7, mechanisms });
+      await m.ingest(facts);
+      assert.equal(await m.respondText(question), "", question);
+      // …and what answers the question is voiced.
+      assert.equal(await m.respondText(facts[0][0]), facts[0][1]);
+      await m.store.close();
+    }
+  }
+});

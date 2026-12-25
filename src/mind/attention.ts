@@ -34,6 +34,7 @@ import {
   estimatorNoise,
   phraseCap,
 } from "../geometry.js";
+import { longestRun } from "./match.js";
 import { foldTree, gistOf, perceive, read, resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
 import { flatId, windowAt } from "./canonical.js";
@@ -1914,10 +1915,10 @@ interface Said extends Hit {
 
 /** THE INDEX PROPOSES, THE BYTES DECIDE (`shares`, kernel.ts): the proposals for
  *  a span, the one that explains most of it, and it of the one, first.  A node
- *  past √D times the span is not weighed (bounded-reads.md): it is asked, as far
- *  as D times the span, whether it holds the span whole, and its score, all else
- *  that is known of it, stands for the rest.  A CONFIDENCE is not a score: a tier
- *  that holds one multiplies by it. */
+ *  past √D times the span is not weighed whole (bounded-reads.md): what it holds
+ *  of the span is weighed where, within D times the span, the two share the most,
+ *  and its score, all else that is known of it, says what the span explains of
+ *  it.  A CONFIDENCE is not a score: a tier that holds one multiplies by it. */
 export function said(
   ctx: MindContext,
   bytes: Uint8Array,
@@ -1926,13 +1927,18 @@ export function said(
   const { store } = ctx;
   const span = contentOf(bytes);
   const cap = Math.ceil(span.n * Math.sqrt(store.D));
-  const holdsWhole = (id: number) =>
-    indexOf(store.bytesPrefix(id, span.n * store.D), bytes, 0) >= 0;
+  const heldWithin = (id: number): number => {
+    const form = store.bytesPrefix(id, span.n * store.D);
+    const run = longestRun(ctx, bytes, form);
+    if (run === null) return 0;
+    const at = Math.max(0, run.cs - run.qs);
+    return shares(span, contentOf(form.subarray(at, at + span.n)))[0];
+  };
   return hits.map((h) => {
     const node = contentAt(ctx, h.id, cap);
     const [held, back] = node !== null
       ? shares(span, node)
-      : [holdsWhole(h.id) ? 1 : h.score, h.score];
+      : [heldWithin(h.id), h.score];
     return { ...h, held, mutual: held * back };
   }).sort((a, b) => b.mutual - a.mutual || a.id - b.id);
 }

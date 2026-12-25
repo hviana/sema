@@ -26,6 +26,8 @@ export interface MechanismAnswer {
   accounted: Array<[number, number]>;
   moves: number;
   piece: true;
+  /** Computed: read off no stored form. */
+  reads: readonly number[];
 }
 
 /** A factory for the ALU's mechanism under a host.  The mechanism keeps its
@@ -73,6 +75,7 @@ export function aluMechanism(opts: AluOptions = {}) {
           accounted: [[u.i, u.j]],
           moves: host.step,
           piece: true as const,
+          reads: [],
         }));
       },
     };

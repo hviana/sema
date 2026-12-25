@@ -32,8 +32,7 @@ interface MechanismResult {
   complete?;
   provenance?;
   piece?; // an answer of its one accounted stretch alone
-  premise?; // a fact the question starts from, not its answer
-  replaced?; // the question writes something else in place of a piece of it
+  reads?; // the learnt forms whose continuations it voices
 }
 ```
 
@@ -57,14 +56,19 @@ explains, the decider composes the question again (`composition.ts`, one more
 candidate `compose`): sites and pieces enter one lightest-derivation search, a
 piece used as a learnt form is: `ice 2+2` → `cold 4`.
 
-**A premise answers nothing.** A `premise` candidate competes only with silence,
-and is voiced only if the walk took it on or a fusion answered what it left:
+**One judgement.** What a candidate read is judged alike for all (`licence.md`,
+`judge`): it is refused where that answers another question, and where the
+question asks past it, it is a premise.
+
+**A premise answers nothing.** It competes only with silence, and is voiced only
+if the walk took it on or a fusion answered what it left:
 `Where was the writer of Hamlet born?` starts from who wrote it, and voices
 where he was born or nothing.
 
 **What is replaced is owed whole.** What the corpus writes everywhere is
-nobody's debt (`scaffoldExtents`), save where a `replaced` candidate reads out a
-form the question writes otherwise: that is what it asks for, however common.
+nobody's debt (`scaffoldExtents`), save where a candidate reads out a form the
+question writes otherwise (`replaced`): that is what it asks for, however
+common.
 
 ## Four constraints
 
@@ -76,11 +80,12 @@ form the question writes otherwise: that is what it asks for, however common.
 3. **Visible budget.** Every loop at corpus scale is capped by a named bound:
    `hubBound`, or `Precomputed.k = 2·recallQueryK` (`bounded-reads.md`).
 4. **Evidence travels.** A candidate carries `accounted` and `moves`, and
-   optionally `scaffolding` (spans of the question nothing recognised that the
-   answer carries through; they break ties, and are not voiced where they are
-   asked again, `closure.md`), `complete` (a continuation reached by identity,
-   which nothing after grounding may extend), `used` (the anchors it speaks
-   for), `piece` (which composes) and `provenance`, honoured whoever set them.
+   optionally `reads`, `scaffolding` (spans of the question nothing recognised
+   that the answer carries through; they break ties, and are not voiced where
+   they are asked again, `closure.md`), `complete` (a continuation reached by
+   identity, which nothing after grounding may extend), `used` (the anchors it
+   speaks for), `piece` (which composes) and `provenance`, honoured whoever set
+   them.
 
 ## Two disciplines
 
@@ -129,4 +134,5 @@ no answer.
   market ran the climb.
 - `test/153` — the run-ahead bound skips, the decision is the declared order's,
   and a result read before the climb is read again when instances name its pick.
-- `test/18`, `test/160` — no mechanism privileged; pieces compose.
+- `test/18`, `test/160` — no mechanism privileged; pieces compose; a caller's
+  candidate is judged as Sema's.

@@ -18,6 +18,7 @@ extend into facts nobody asked for.
 | `remainder` | what the asker still owes, per span, at the `W` floor; empty means **closed**       |
 | `cost`      | its position on the ladder                                                          |
 | `fixed`     | a declared fixpoint: the query _is_ the context, so no transition is offered        |
+| `premise`   | the question starts here and asks past it: a derivation may not end on it           |
 | `used`      | the anchors the product speaks for; an empty set declares that it voices nothing    |
 | `through`   | the products it stood on before this one, in order                                  |
 
@@ -40,6 +41,8 @@ No state is built by hand anywhere else (`test/137.7`).
   trusting the window alone (`test/138`).
 - **A step the question did not name pays from what it still owes.** Naming is
   the evidence law (`evidence.md`).
+- **A premise is no place to end** (`answers`): whether it is one is the
+  market's judgement, which reads the corpus (`licence.md`); any step leaves it.
 - **The law owns no search, so it cannot prevent a cycle;** the layer, which
   holds the structure, does. A fusion the law refuses is not taken, with no
   hand-built fallback.
@@ -62,7 +65,7 @@ own end, in order, and is never revisited.
   carries through of a stretch asked again is not voiced with it
   (`test/190.28`). A premise is voiced only beside what the rest of its stretch
   grounds (`test/190.26`). No vote admits a topic: a stretch answers when it
-  holds an experience (`recall.md`), judged by the question it was cut from
+  holds an experience (`licence.md`), judged by the question it was cut from
   (`Precomputed.within`), and nothing the derivation came through (`through`) or
   the question already says, verbatim or in its order (`isSaid`), is said again
   (`test/36`, `test/37`, `test/153`). One that stands only on what the answer

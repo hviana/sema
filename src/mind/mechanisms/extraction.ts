@@ -431,6 +431,8 @@ export const extractionMechanism: PipelineMechanism = {
     return [{
       bytes: ex.bytes,
       accounted: ex.accounted,
+      // Cut from the question, along a frame.
+      reads: [],
       // A frame located by an equivalence is a concept step, as a concept hop
       // is: explained, at the ladder's concept price, never as identity.
       moves: CONCEPT + STEP * ex.accounted.length +

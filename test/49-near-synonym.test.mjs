@@ -62,7 +62,7 @@ test("bare synonym words remain unaddressable without a lexical unit index", asy
 // asked with either, and the same answer.  The words it never put side by side
 // are other questions, however alike their frames: `Name the coldest planet.`
 // and `Name the biggest planet.` are as many bytes from the stored one.
-test("a trained fact is reachable through a near-synonym the corpus shows, and through no other word", async () => {
+test("a trained fact is reachable through a near-synonym the corpus shows, and not through a word it tells apart", async () => {
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([
     ...TRAIN,
