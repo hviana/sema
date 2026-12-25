@@ -23,6 +23,7 @@ import {
 import {
   type Content,
   contentOf,
+  contrast,
   placed,
   standing,
   total,
@@ -88,6 +89,9 @@ type Run = { qs: number; qe: number; cs: number };
 
 /** One question's reading of the experiences proposed to it. */
 export class Held {
+  /** All that was asked, as written, and what was answered, which it goes on
+   *  from; and the same as it is compared. */
+  private readonly raw: Uint8Array;
   private readonly asked: Uint8Array;
   private readonly content: Content;
   private readonly seen = new Map<number, Experience | null>();
@@ -98,16 +102,14 @@ export class Held {
 
   constructor(
     private readonly ctx: MindContext,
-    private readonly question: Uint8Array,
+    question: Uint8Array,
     /** What was answered already, which the question goes on from. */
     readonly answered: Uint8Array | null = null,
     /** Whether the question is a stretch cut from a longer one. */
     private readonly cut = false,
   ) {
-    this.asked = offsetCanon(
-      ctx,
-      answered === null ? question : concat2(question, answered),
-    );
+    this.raw = answered === null ? question : concat2(question, answered);
+    this.asked = offsetCanon(ctx, this.raw);
     this.content = contentOf(this.asked);
   }
 
@@ -236,6 +238,8 @@ export class Held {
     const [mine, theirs] = [kept, spans].map((parts) =>
       unionSpans(parts.filter(([s, e]) => e > s))
     );
+    const missing = unexplainedSpans(form.length, mine);
+    const besides = unexplainedSpans(asked.length, theirs);
     return {
       kept: mine,
       spans: theirs,
@@ -245,8 +249,8 @@ export class Held {
       // What is the form's stands in the place of nothing; and what is written
       // elsewhere is missing only from between two parts that are not.
       between: between.flatMap((place) => {
-        const [gone] = within(form.length, mine, place.form);
-        const [put] = within(asked.length, theirs, place.asked);
+        const [gone] = within(missing, place.form);
+        const [put] = within(besides, place.asked);
         const inside = place.form[0] > 0 && place.form[1] < form.length;
         return gone === undefined
           ? inside && put !== undefined ? [{ ...place, asked: put }] : []
@@ -375,7 +379,8 @@ export class Held {
       (inside) => damageLeaves(W, inside),
     );
     return held > 0 &&
-      (held >= owed || all - spanBytes(clipped(parts, said)) <= 1);
+      (held >= owed || all - spanBytes(clipped(parts, said)) <=
+          Math.max(1, all / (2 * W)));
   }
 
   /** Whether the question says `x` and not `y`: most of what is `x`'s own beside
@@ -413,9 +418,15 @@ export class Held {
       holds(x, own) - holds(y, more) >= WINDOW_MASS
     ) return true;
     const lost = this.missed(x, own);
-    return told.length === 0 && this.writes(x, about) &&
-      (this.missed(x, about) < this.missed(y, this.subject(y)) ||
-        lost < this.ctx.space.maxGroup && lost < this.missed(y, more));
+    const W = this.ctx.space.maxGroup;
+    // Where it writes nothing `x` does not, the one that says less besides is
+    // meant.
+    const all = unexplainedSpans(this.asked.length, this.laid(x).spans)
+      .length === 0;
+    return this.writes(x, about) &&
+      (told.length === 0 &&
+          this.missed(x, about) < this.missed(y, this.subject(y)) ||
+        (told.length === 0 || all) && lost < W && lost < this.missed(y, more));
   }
 
   /** The parts of what `x` is about that the question leaves out and says
@@ -463,7 +474,7 @@ export class Held {
         rivals.some((y) =>
           this.laid(y).spans.some(([a, b]) =>
             b - a > W && (a < s || e < b) &&
-            !framing(this.ctx, this.question.subarray(a, b)) &&
+            !framing(this.ctx, this.raw.subarray(a, b)) &&
             dominates(Math.min(b, e) - Math.max(a, s), e - s)
           )
         );
@@ -538,7 +549,7 @@ export class Held {
     return unsaid.length === 0 ||
       (this.isNamed(x) &&
         unsaid.every((part) =>
-          part[1] - part[0] >= W && framing(this.ctx, x.raw.subarray(...part))
+          part[1] - part[0] <= W && framing(this.ctx, x.raw.subarray(...part))
         )) ||
       this.writes(x, [[0, all]]) ||
       this.evidence(x) &&
@@ -561,7 +572,7 @@ export class Held {
     ).map(({ asked }) => asked);
     const most = longest(said);
     return most[1] - most[0] >= W &&
-      heldElsewhere(ctx, this.question, most, x.id, next, said) === "apart";
+      heldElsewhere(ctx, this.raw, most, x.id, next, said) === "apart";
   }
 
   /** Whether of all a form says the question writes as much as it leaves out:
@@ -569,8 +580,7 @@ export class Held {
    *  stands where they meet neither says, so they make no whole of the form. */
   private writesMost(x: Experience): boolean {
     const { kept } = this.laid(x);
-    const [said, unsaid] = [kept, unexplainedSpans(x.form.length, kept)]
-      .map((parts) => standing(x.content, parts, parts).held);
+    const [said, unsaid] = contrast(x.content, kept);
     return said >= unsaid;
   }
 
@@ -603,7 +613,13 @@ export class Held {
             len + twoQuanta(this.ctx.space.maxGroup) >= this.asked.length
           )
           .map(({ qs, len }): Span => [qs, qs + len])
-          .find((run) => !framing(this.ctx, this.question.subarray(...run))) ??
+          .find((run) =>
+            !framing(
+              this.ctx,
+              this.raw.subarray(...run),
+              this.ctx.space.maxGroup,
+            )
+          ) ??
           [0, 0]
       ),
     );
@@ -965,10 +981,21 @@ function longestCommon(
   return best;
 }
 
-/** What of a part is outside `spans`, the longest first. */
-const within = (length: number, spans: readonly Span[], part: Span): Span[] =>
-  clipped(unexplainedSpans(length, [...spans]), [part])
+/** What of a part is in the sorted `spans`, the longest first. */
+function within(spans: readonly Span[], [from, to]: Span): Span[] {
+  let at = 0;
+  for (let end = spans.length; at < end;) {
+    const mid = (at + end) >> 1;
+    if (spans[mid][1] <= from) at = mid + 1;
+    else end = mid;
+  }
+  const found: Span[] = [];
+  for (; at < spans.length && spans[at][0] < to; at++) {
+    found.push([Math.max(from, spans[at][0]), Math.min(to, spans[at][1])]);
+  }
+  return found.filter(([s, e]) => e > s)
     .sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+}
 
 /** The longest of `spans`, the first on a tie; empty when there is none. */
 function longest(spans: readonly Span[]): Span {

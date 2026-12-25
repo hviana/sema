@@ -498,7 +498,7 @@ export function thingsIn(
         if (r > 0 && r < rarest) [best, rarest] = [id, r];
       }
       if (best === null) continue;
-      const climb = edgeAncestors(ctx, best, N, undefined, true);
+      const climb = edgeAncestors(ctx, best, N);
       if (climb.saturated) continue;
       for (const root of climb.roots) {
         if (seen.has(root)) continue;

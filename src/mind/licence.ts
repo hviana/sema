@@ -203,16 +203,9 @@ async function formsRead(
   pre: Precomputed,
   r: MechanismResult,
 ): Promise<readonly number[]> {
-  if (r.reads !== undefined) return r.reads;
+  if (r.reads !== undefined && r.reads.length > 0) return r.reads;
   const fact = resolve(ctx, r.bytes);
-  if (fact === null || ctx.store.prevFirst(fact, 1).length === 0) return [];
-  const known = [
-    ...pre.rec.sites.map((s) => s.payload),
-    ...await pre.proposed(),
-  ];
-  return [...new Set(known)].filter((id) =>
-    id >= 0 && ctx.store.nextFirst(id, hubBound(ctx)).includes(fact)
-  );
+  return fact === null ? [] : ctx.store.prevFirst(fact, hubBound(ctx));
 }
 
 /** THE ONE JUDGEMENT OF A CANDIDATE, whoever proposed it: null when what it read
@@ -241,7 +234,7 @@ export async function judge(
     const asks = (held: Held) => (id: number) =>
       ctx.store.hasNext(id) && held.asks(id, proposed);
     const said = new Held(ctx, query, r.bytes);
-    const next = r.reads !== undefined && used.some(asks(pre.held))
+    const next = used.some(asks(pre.held))
       ? used.filter((id) => !asks(pre.held)(id) && asks(said)(id))
       : [];
     if (next.length > 0) {

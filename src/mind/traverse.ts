@@ -292,7 +292,6 @@ export function edgeAncestors(
   id: number,
   contextCount: number,
   memo?: Map<number, AncestorReach>,
-  both = false,
 ): AncestorReach {
   const hit = memo?.get(id);
   if (hit !== undefined) return hit;
@@ -471,7 +470,6 @@ export function edgeAncestors(
 
   const stack: number[] = [];
   const structural = cachedHasParents(ctx, id, structCache);
-  const containment = both || !structural;
   if (structural) {
     stack.push(id);
     depths?.push(0);
@@ -484,9 +482,19 @@ export function edgeAncestors(
   // above, after O(√N) pages at most (each page adds containers whose climbs
   // add contexts; √N distinct contexts decide).
   let containerOff = 0;
-  let containersExhausted = !containment;
+  let containersExhausted = false;
+  const places = readAllowance(ctx);
+  if (structural && windowRarity(ctx, id, places + 1) > places) {
+    saturated = true;
+    satStop = {
+      reason: "place-fan-out",
+      node: id,
+      observed: places + 1,
+      limit: places,
+    };
+  }
   climb:
-  for (;;) {
+  while (!saturated) {
     if (stack.length === 0) {
       if (containersExhausted) break;
       const page = ctx.store.containersSlice(id, containerOff, bound);
@@ -500,7 +508,7 @@ export function edgeAncestors(
         }
       }
       if (stack.length === 0) {
-        if (containerOff === 0) {
+        if (containerOff === 0 && !structural) {
           stack.push(id); // no containers at all
           depths?.push(0);
         } else break;
@@ -5210,7 +5218,7 @@ function siblingInstances(
     }
   }
   if (best === null) return [];
-  const reach = edgeAncestors(ctx, best, corpusN(ctx), undefined, true);
+  const reach = edgeAncestors(ctx, best, corpusN(ctx), sharedReachMemo(ctx));
   if (!reach.saturated) return reach.roots.slice(0, allowance);
   if (!enumerate) return [];
   // The ENUMERATOR's window is a side's narrowest population, hub or not: a
@@ -5560,11 +5568,15 @@ const hubWindowMemo = new LifeMemo<WeakMap<Uint8Array, Uint8Array>>(() =>
 /** Whether the store holds every window of `bytes`, and each climbs to more forms
  *  than a hub may: common to too many, it tells none, though no other is
  *  proposed; nor does less than a window. */
-export function framing(ctx: MindContext, bytes: Uint8Array): boolean {
-  const ids = windowIds(ctx, bytes), reach = sharedReachMemo(ctx);
-  return ids.size === Math.max(0, bytes.length - ctx.space.maxGroup + 1) &&
-    [...ids.values()]
-      .every((id) => edgeAncestors(ctx, id, corpusN(ctx), reach).saturated);
+export function framing(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  least = 1,
+): boolean {
+  const W = ctx.space.maxGroup, N = corpusN(ctx), reach = sharedReachMemo(ctx);
+  const common = [...windowIds(ctx, bytes).values()]
+    .filter((id) => edgeAncestors(ctx, id, N, reach).saturated);
+  return common.length > 0 && bytes.length - W + 1 - common.length < least;
 }
 
 /** The query's SCAFFOLDING CORE, as spans: the bytes every W-window over which

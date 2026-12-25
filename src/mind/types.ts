@@ -288,7 +288,8 @@ export type SaturationReason =
   | "predecessor-fan-in"
   | "distinct-context-limit"
   | "parent-fan-out"
-  | "lateral-cone-limit";
+  | "lateral-cone-limit"
+  | "place-fan-out";
 
 /** One saturation stop's provenance: which reason fired, at which node, the
  *  observed count against the bound that decided it. */

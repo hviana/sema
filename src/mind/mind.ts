@@ -189,7 +189,7 @@ import { ingest, reindexContainment } from "./learning.js";
 import { rItem } from "./trace.js";
 // The work meter is exported from src/index.ts (via src/meter.ts) — the one
 // definition; the Mind only consumes it.
-import { type CostReport, Meter } from "../meter.js";
+import { type CostReport, Meter, sumReports } from "../meter.js";
 
 // ── MindOptions ───────────────────────────────────────────────────────────
 
@@ -840,12 +840,17 @@ export class Mind implements MindContext {
     if (first.bytes.length > 0 || typeof input !== "string") return first;
     const trimmed = textEdgeTrim(bytes);
     if (trimmed.length === bytes.length || trimmed.length === 0) return first;
-    return this._respondImpl(
+    const spent = this.lastCost;
+    const again = await this._respondImpl(
       trimmed,
       inspectRationale,
       "respond",
       canon,
     );
+    if (spent !== null && this.lastCost !== null) {
+      this.lastCost = sumReports([spent, this.lastCost]);
+    }
+    return again;
   }
 
   /** Text view of {@link respond}.  NUL bytes (0x00) are stripped before

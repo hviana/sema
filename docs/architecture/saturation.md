@@ -17,7 +17,7 @@ The trace records the first stop that decides as
 ## `edgeAncestors` — expand until decided (`mind/traverse.ts`)
 
 The model walk climbs parents, and the chunks a window overlaps (its
-neighbourhood), to the contexts it reaches, and stops at the first of five
+neighbourhood), to the contexts it reaches, and stops at the first of six
 saturations, each exact below its threshold (`bound = √N`):
 
 1. **Predecessor fan-in.** `prevCount(node, bound + 1) > bound`: one LIMITed
@@ -34,6 +34,10 @@ saturations, each exact below its threshold (`bound = √N`):
    corpus size (`byte-atom-unobservable`), though its edges remain traversable.
    A query whose only regions are single bytes commits no point of attention
    through them (`test/35-attention-confidence`).
+
+6. **Place fan-out.** A node with parents that stands in more than
+   `readAllowance` places (`windowRarity`) is common however few of them are
+   parents (`place-fan-out`); below that, both surfaces are climbed.
 
 Below every stop, the walk equals the unbounded climb, and its work is
 `O(bound)` contexts, seeds streamed in `bound`-sized pages. A stop ends a VOTE;

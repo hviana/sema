@@ -524,9 +524,7 @@ export async function compose(
       )
       .map((s) => [s.i, s.j]);
     const reads = recs.flatMap((x) =>
-      sites.find((s) =>
-        s.start === x.i && s.end === x.j && s.end - s.start < query.length
-      )?.payload ?? []
+      sites.find((s) => s.start === x.i && s.end === x.j)?.payload ?? []
     );
     return [{
       bytes: composed,

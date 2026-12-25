@@ -4,17 +4,16 @@
 > answers this question; that is judged once, by one law, whoever says it.
 
 A candidate declares the forms it was read off (`MechanismResult.reads`); where
-it does not, they are the forms of the question and of the response's proposals
-(`Precomputed.proposed`) that lead to what it voices. The market judges it by
-them before weighing it (`judge`, `src/mind/licence.ts`): refused, an answer, or
-a **premise**. Computed, constructed or cut from the question, it reads none and
-stands on its own accounting, and is a premise where the forms it speaks for
-(`used`) leave something owed (`Where was Mira Osk born?`, of a `Mira Osk` two
-facts meet at; `test/160.7`). The composition stands only on licensed sites
-(`compose`), so one refused topic does not take the others with it. What named
-the step from a form to what it leads to is accounted with it (`askedEvidence`,
-`evidence.md`); read backwards, to what leads to it, a form accounts for
-nothing.
+it names none and voices a stored fact, they are the forms the store itself says
+lead to it. The market judges it by them before weighing it (`judge`,
+`src/mind/licence.ts`): refused, an answer, or a **premise**. Computed,
+constructed or cut from the question, it reads none and stands on its own
+accounting, and is a premise where the forms it speaks for (`used`) leave
+something owed (`Where was Mira Osk born?`, of a `Mira Osk` two facts meet at;
+`test/160.7`). The composition stands only on licensed sites (`compose`), so one
+refused topic does not take the others with it. What named the step from a form
+to what it leads to is accounted with it (`askedEvidence`, `evidence.md`); read
+backwards, to what leads to it, a form accounts for nothing.
 
 Each form is an **experience**: itself, and what followed it
 (`src/mind/held.ts`).
@@ -57,11 +56,11 @@ hold as much of what stands in its place in the question:
 ```
 
 Novelty counts grams, not bytes, so two parts of a span do not make up the span:
-the grams across their joint are in neither, and what one repeats of the other
-is new in each. The magnitude ‖g‖², whose repeats meet in pairs, weighs a whole
-span and never a part of one. Where the law asks whether **most** of a form is
-written (`Held.writesMost`), it weighs what is written against what is not, two
-contents each read alone.
+the grams across their joint are in neither. The magnitude ‖g‖², whose repeats
+meet in pairs, weighs a whole span and never a part of one. Where the law asks
+whether **most** of a form is written (`Held.writesMost`), it weighs what is
+written against what the rest adds to it (`contrast`, `kernel.ts`), where a
+repeat of what is written counts for as little as any repeat.
 
 A change takes with it every gram that stands on it, so scattered pieces of a
 name hold little however many they are, a repeat only what it adds, and a gram

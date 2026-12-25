@@ -1486,7 +1486,7 @@ export const castMechanism: PipelineMechanism = {
       accounted: c.accounted,
       moves: c.moves,
       used: c.used,
-      ...(c.reads?.length ? { reads: c.reads } : {}),
+      reads: c.reads,
     }));
   },
 };

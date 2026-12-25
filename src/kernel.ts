@@ -300,6 +300,48 @@ export function standing(
   return { held, owed };
 }
 
+/** WHAT `said` HOLDS OF A SPAN, AND WHAT THE REST ADDS TO IT: the novelty of the
+ *  grams whole in one of its runs, and that of those whole in one run of the
+ *  rest, where a repeat of what is said counts for as little as any repeat.
+ *  What stands where the two meet is of neither. */
+export function contrast(
+  x: Content,
+  said: ReadonlyArray<readonly [number, number]>,
+): [number, number] {
+  const run = new Int32Array(x.n + 1);
+  said.forEach(([a, b], r) => run.fill(r + 1, a, b));
+  // The runs of the rest, each its own, below 0.
+  for (let i = 0; i < x.n; i++) {
+    if (run[i] === 0) run[i] = i > 0 && run[i - 1] < 0 ? run[i - 1] : -1 - i;
+  }
+  const ends = new Int32Array(x.n + 1);
+  for (let i = x.n - 1; i >= 0; i--) {
+    ends[i] = run[i] === run[i + 1] ? ends[i + 1] : i;
+  }
+  let held = 0, adds = 0;
+  x.grams.forEach((grams, s) => {
+    const m = SCALES[s];
+    for (const [gram, places] of grams) {
+      if (!isWhole(gram)) continue;
+      const kept: number[] = [], rest: number[] = [];
+      for (let i = 0; i < places.length; i += 2) {
+        const to = places[i], from = to + 1 - m;
+        if (ends[from] < to) continue;
+        (run[from] > 0 ? kept : rest).push(to);
+      }
+      const [first, then] = [novelty(), novelty()];
+      for (const to of kept) held += first(to);
+      let k = 0, near = 0;
+      for (const to of rest) {
+        while (k < kept.length && kept[k] < to + REACH) k++;
+        while (near < k && kept[near] <= to - REACH) near++;
+        adds += 1 / (1 / then(to) + k - near);
+      }
+    }
+  });
+  return [held, adds];
+}
+
 /** How new each next occurrence of a gram is: 1/N of those within reach. */
 function novelty(): (at: number) => number {
   const seen: number[] = [];
