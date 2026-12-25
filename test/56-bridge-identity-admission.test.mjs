@@ -1,30 +1,14 @@
-// 56-bridge-identity-admission.test.mjs — the bridge's ZERO-SUBSTITUTION
-// admission: a candidate the alignment explains END TO END on BOTH sides,
-// separated from the query only by material that does not change what the
-// text SAYS, is the SAME learnt form and grounds through its own edge.
+// 56-bridge-identity-admission.test.mjs — a question that parts from a stored
+// form only by material that does not change what it SAYS is that form, and
+// answers through its own edge (src/mind/held.ts).
 //
-// "Material that does not change what it says" has ONE definition here, and it
-// is read from the corpus, never tuned (commonality.md, corpus-global
-// population): a span is EXPLAINED when it is sub-quantum (< W — typographic
-// glue) or every W-window in it is COMMON by the store's own climb (the ascent
-// saturates, or it reaches a majority of contexts). A window that reaches
-// NOTHING is novel content and is never explained — the reading that separates
-// a droppable "the process of " from a load-bearing "heavy ".
-//
-// THE GAP THIS CLOSES (measured on the 17.9M-node trained store).  The query
 // `Who wrote Romeo and Juliet?` against the trained `Who wrote "Romeo and
-// Juliet"?` — two inserted quote characters — returned honest silence.  An
-// insertion moves everything after it, so no reading of the two in place sees
-// them as one.  Only byte-exact alignment does — and the bridge, which does
-// exactly that, refused it for producing NO substitution.
+// Juliet"?`: two marks taken out move everything after them, so the two are read
+// byte by byte, wherever each part stands, and never in place.
 //
-// WHAT MUST NOT REGRESS (the prefix trap): when the
-// query is a strict byte-PREFIX of several candidates that continue
-// differently, the bridge must still refuse — nothing corroborates picking
-// one continuation over another, and the surplus IS the invented answer.
-// The two shapes are separated by the candidate-side test: an identity
-// candidate has ≤ W bytes beyond the alignment, a prefix candidate has its
-// whole completion beyond it.
+// The prefix trap stands beside it: a question that is a strict byte-PREFIX of
+// several forms holds none of what each goes on to say, and nothing corroborates
+// picking one continuation over another.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -34,9 +18,8 @@ import { SQliteStore } from "../dist/src/store-sqlite.js";
 const mk = () =>
   new Mind({ seed: 1, store: new SQliteStore({ path: ":memory:" }) });
 
-/** Corroboration for the query's own windows: the bridge only aligns against
- *  content whose W-windows are corpus-attested, so the fixture trains the
- *  phrasing family, not one isolated sentence. */
+/** The phrasing family, not one isolated sentence: what tells each form from the
+ *  others is stored too. */
 const TRAIN = [
   ['Who wrote "Romeo and Juliet"?', " William Shakespeare wrote it."],
   ['Who wrote "Hamlet"?', " William Shakespeare wrote it."],
@@ -84,21 +67,21 @@ test("3. a DIFFERENT trained question is not answered by its neighbour", async (
 test("4. PREFIX TRAP: a strict prefix of several candidates is still refused", async () => {
   const mind = mk();
   // Three facts sharing one prefix, each continuing differently.  A query
-  // that IS that prefix has no corroboration for any single completion; the
-  // candidate-side surplus is exactly the answer that would be invented.
+  // that IS that prefix has no corroboration for any single completion: what a
+  // form says past it is exactly the answer that would be invented.
   await mind.ingest([
     ["The capital city of France is Paris.", " It sits on the Seine."],
     ["The capital city of Spain is Madrid.", " It sits on the Manzanares."],
     ["The capital city of Italy is Rome.", " It sits on the Tiber."],
   ]);
   const a = await mind.respondText("The capital city of");
-  // Whatever the pipeline does with this, the bridge must not manufacture a
+  // Whatever the pipeline does with this, it must not manufacture a
   // country: an answer naming one of the three would be the invented
   // completion the trap describes.
   const named = ["Paris", "Madrid", "Rome"].filter((c) => a.includes(c));
   assert.ok(
     named.length !== 1 || a.includes("capital city of"),
-    `bridge invented a single completion (${named[0]}) for a bare prefix: ` +
+    `a single completion (${named[0]}) was invented for a bare prefix: ` +
       JSON.stringify(a),
   );
   await mind.store.close();

@@ -1,49 +1,17 @@
-// 87-codominant-commitment.test.mjs — when the estimator cannot separate two
-// anchors, the climb must not pick one of them by coin flip.
+// 87-codominant-commitment.test.mjs — two anchors whose votes stand closer than
+// the geometry tells contents apart commit together.
 //
-// THE DEFECT THIS PINS. `commitVotes` exempts the DOMINANT anchor from both
-// vote gates ("the first non-overlapping root is dominant and bypasses the two
-// vote thresholds — it always grounds"), and holds every later anchor to
-// `naturalBreak` AND an absolute `consensusFloor(N) = ln N + 1/2`. Which anchor
-// gets the exemption is decided by a sort over ESTIMATED quantities. When the
-// two are within the estimator's own resolution that sort is a coin flip — and
-// the loser is then refused by a floor the winner never had to clear.
+// `commitVotes` (src/mind/attention.ts) exempts the DOMINANT anchor from both
+// vote gates and holds every later one to `naturalBreak` and to an absolute
+// `consensusFloor(N) = ln N + 1/2`. In a corpus this small no anchor reaches
+// that floor (1.599 at N = 3, votes near 1), so without the band the query could
+// settle on one point only, by a margin that says nothing of it: 0.002 here.
 //
-// MEASURED on the corpus below, 60 seeds per D. True separation of the two
-// anchors is 0.54s / 0.75s / 1.04s (s = estimatorNoise(D) = 1/sqrt(D)):
-//
-//     D      s=1/sqrt(D)   vote SD (estimated anchor)   SD/s   top flips
-//     256    0.0625        0.0561                       0.90   19/60
-//    1024    0.0313        0.0268                       0.86   12/60
-//    4096    0.0156        0.0074                       0.48    2/60
-//
-// The SD tracks 1/sqrt(D) and the flip rate collapses with it, so the
-// reordering is the ESTIMATOR's, not the corpus's. One anchor's vote is
-// constant across all 60 seeds (exact, content-addressed evidence); the other's
-// varies. Meanwhile `consensusFloor(3) = 1.599` and neither anchor exceeds
-// ~1.01, so the runner-up could NEVER commit: the query was allowed exactly one
-// point of attention, chosen by noise.
-//
-// THE FIX is the co-dominant band: an anchor whose margin from the dominant is
-// inside sqrt(k)*s inherits the dominant's exemption. sqrt(k) because a vote is
-// a SUM over the anchor's k contributing regions, so its noise grows as
-// sqrt(k) — a bare s would be the same category error as pricing an
-// N-invariant count against an N-growing threshold. Both quantities are already
-// in hand (`regionAxioms`, `estimatorNoise(D)`), so no constant is introduced.
-//
-// WHAT THIS FILE ASSERTS, AND WHY NOT THE OUTCOME. test/29 D2 asserts
-// `provenance === "cast"` — a PROXY. It passed while the property its own title
-// names ("site-aware climb is seed-independent") was false, because CAST voiced
-// the runner-up regardless of what the climb committed. So this file asserts
-// the commitment itself, read from the trace.
-//
-// NOT "the same anchors commit at every seed" — that was tried and it is FALSE,
-// which is worth recording. At seed 7 the noise puts the two anchors 0.049
-// apart while the runner-up's band is sqrt(2)*s = 0.044, so it is genuinely
-// separated and correctly rejected. The band is a statement about resolution,
-// not a promise of a fixed root set. The exact invariant is the one below: an
-// anchor inside its own band of the dominant is never rejected by a gate the
-// dominant was exempt from.
+// The band is sqrt(k)*s: s = 1/sqrt(D) is what the fold resolves of one content,
+// and a vote is a sum over the anchor's k contributing regions. The invariant,
+// read from the trace and not from the answer: an anchor inside its own band of
+// the dominant is never rejected by a gate the dominant was exempt from. One
+// outside it may be.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -51,10 +19,10 @@ import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 
 const D = 1024;
-const SIGMA = 1 / Math.sqrt(D); // estimatorNoise(D), by its own definition
+const SIGMA = 1 / Math.sqrt(D); // what the fold resolves of one content
 
 // test/29 D1's corpus: "steel is frigid" aligns "steel is " with one context
-// and "frigid" with another, and the two score within noise of each other.
+// and "frigid" with another.
 const ANALOGY = [
   ["ice is cold so ice is brittle", "brittle"],
   ["steel is hard so steel is strong", "strong"],
@@ -83,9 +51,6 @@ async function commitRecord(seed, train, query) {
 const bandOf = (a) => Math.sqrt(Math.max(1, a.contributingVotes ?? 1)) * SIGMA;
 
 test("an anchor inside its band of the dominant is never refused by the floor", async () => {
-  // THE REGRESSION, stated exactly. Without the band the runner-up is refused
-  // by the consensus floor at a margin of 0.002 — a small part of its own
-  // resolution — while the dominant that beat it by that margin was exempt.
   let rescued = 0;
   for (const seed of [1, 7, 8, 18, 20, 22, 23, 42]) {
     const anchors = await commitRecord(seed, ANALOGY, QUERY);

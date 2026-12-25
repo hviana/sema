@@ -156,8 +156,8 @@ export class Held {
     return spans;
   }
 
-  /** The other readings of the question: the proposed forms that lead elsewhere.
-   *  A part of `x` is none. */
+  /** The other readings of the question: the proposed forms that lead elsewhere,
+   *  and what others led to.  A part of `x` is none. */
   private *rivals(
     id: number,
     x: Experience,
@@ -167,11 +167,12 @@ export class Held {
     const cap = hubBound(this.ctx);
     const leads = new Set(store.nextFirst(id, cap));
     for (const other of new Set(proposed)) {
-      if (other === id) continue;
       if (
-        leads.size > 0 &&
-        (!store.hasNext(other) ||
-          store.nextFirst(other, cap).some((n) => leads.has(n)))
+        other === id || leads.has(other) ||
+        (leads.size > 0 &&
+          (store.hasNext(other)
+            ? store.nextFirst(other, cap).some((n) => leads.has(n))
+            : store.prevFirst(other, 1).length === 0))
       ) continue;
       const y = this.at(other);
       if (y !== null && indexOf(x.form, y.form, 0) < 0) yield y;
@@ -527,21 +528,30 @@ export class Held {
     return held.size === e - s - W + 1 && (common === null || common.size > 0);
   }
 
-  /** Whether the question, beside what the experience writes, in whatever order,
-   *  says something the store knows: it asks past it.  What the store knows
-   *  nothing of asks nothing it could tell apart, nor does a part the experience
-   *  writes elsewhere but for less than is ever known (`isKnown`). */
-  asksPast(id: number): boolean {
+  /** Whether the question, beside what the experience and the `answer` it comes
+   *  to write, in whatever order, says something the store knows: it asks past
+   *  it.  What the store knows nothing of asks nothing it could tell apart, nor
+   *  does a part they write elsewhere but for less than is ever known
+   *  (`isKnown`).  Less than a window, the ending the two share apart, asks
+   *  something only where it replaces a piece of the form as long. */
+  asksPast(id: number, answer: Uint8Array): boolean {
     const x = this.at(id);
     if (x === null) return false;
-    const W = this.ctx.space.maxGroup;
-    const said = concat2(x.form, x.followed);
-    const written = alignRuns(this.ctx, this.asked, said)
+    const { ctx, asked } = this, W = ctx.space.maxGroup;
+    const own = concat2(x.form, x.followed);
+    const said = concat2(own, offsetCanon(ctx, answer));
+    const written = alignRuns(ctx, asked, own)
       .map(({ qs, qe }): Span => [qs, qe]);
     const index = windowIndex(said, W);
-    return unexplainedSpans(this.asked.length, written).some((span) => {
-      const part = this.asked.subarray(...span);
-      return isKnown(this.ctx, this.question, span) &&
+    const close = asked.length - sharedEnds(asked, x.form)[1];
+    const instead = this.instead(x, [0, x.form.length])
+      .filter(([a, b]) => dominates(a[1] - a[0], b[1] - b[0]))
+      .map(([part]) => part);
+    return unexplainedSpans(asked.length, written).some((span) => {
+      const [s, e] = span;
+      const part = asked.subarray(s, e);
+      return isKnown(ctx, this.question, span) &&
+        (Math.min(e, close) - s >= W || clipped([span], instead).length > 0) &&
         indexOf(said, part, 0) < 0 &&
         spanBytes(witness(part, [index], W).residue) >= W - 1;
     });

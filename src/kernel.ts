@@ -30,7 +30,7 @@ type Gram = number | string;
 const NAMED = 6;
 
 /** A span as the kernel reads it: per scale, where each gram ends and how new
- *  it is there; `mass` is the span's own ‖g‖². */
+ *  it is there; `mass` is its {@link inner} product with itself. */
 export interface Content {
   n: number;
   grams: Array<Map<Gram, number[]>>;

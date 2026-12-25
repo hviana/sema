@@ -31,7 +31,13 @@
 //   190.16 a run the answer happens to share with the frame is not what the
 //         form is about;
 //   190.17 a topic written in full is answered beside one the store does not
-//         know.
+//         know;
+//   190.18 what a form says in several places is told apart in each: other
+//         codes in a record's fields are another record;
+//   190.19 several damaged places are still one name, text or not;
+//   190.20 a name known elsewhere is not a damaged one here, and a part
+//         written of one form is no answer to a question of two;
+//   190.21 the index proposes and the bytes order what it proposes.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -39,6 +45,8 @@ import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { offsetCanon } from "../dist/src/mind/traverse.js";
 import { textCanon } from "../dist/src/canon.js";
+import { contentOf, likeness } from "../dist/src/kernel.js";
+import { defaultMechanisms } from "../dist/src/mechanisms.js";
 
 async function mindOf(corpus, seed = 7) {
   const m = new Mind({ seed, store: new SQliteStore({ path: ":memory:" }) });
@@ -132,6 +140,33 @@ test("190.5 what the question asks past is a start, not an answer", async () => 
       "Mirbel is famous for the Fenveve tower",
     ],
   ]);
+  // What stands between the two facts is a longer name than the question's.
+  await asks(
+    await mindOf([
+      ["Who wrote Hamlet?", "Hamlet was written by William Shakespeare."],
+      ["Who wrote Faust?", "Faust was written by Johann Goethe."],
+      ["Where was Johann Goethe born?", "Johann Goethe was born in Frankfurt."],
+    ]),
+    [
+      ["Who wrote Hamlet?", "Hamlet was written by William Shakespeare."],
+      ["Where was the writer of Hamlet born?", ""],
+      ["Where was the writer of Hamlet born", ""],
+    ],
+  );
+  // A statement others lead to rivals another as a question does.
+  await asks(
+    await mindOf([
+      ["Хто керує містом Бахамгор?", "Рибасед"],
+      ["Рибасед", "Рибасед виріс у місті Лифал."],
+      ["Хто керує містом Лирифал?", "Седседвун"],
+      ["Седседвун", "Седседвун виріс у місті Кохам."],
+      ["Хто керує містом Токтесли?", "Фалгорли"],
+    ]),
+    [
+      ["Де виріс керівник міста Бахамгор?", "Рибасед виріс у місті Лифал."],
+      ["Де виріс керівник міста Лирифал?", "Седседвун виріс у місті Кохам."],
+    ],
+  );
 });
 
 test("190.6 the law is of bytes", async () => {
@@ -503,4 +538,110 @@ test("190.17 a topic written in full is answered beside one the store does not k
         .map(([q, a]) => [`${q.slice(0, -1)} и ${unknown}`, a])
     ),
   );
+});
+
+test("190.18 a record with other codes in its fields is another record", async () => {
+  const LAWS = [
+    [
+      ([k, n, c]) => `Bin of part ${k}, size ${n}, colour ${c}?`,
+      [["AV5", 10, "GLA"], ["BX2", 12, "TOR"], ["CR8", 17, "MUV"], [
+        "DN3",
+        11,
+        "PEL",
+      ]],
+      [["DC5", 14, "REP"], ["EK9", 13, "WIB"]],
+    ],
+    [
+      ([k, n, c]) => `row;${k};qty;${n};unit;${c};state;ok`,
+      [["583", 34, "to"], ["612", 27, "ka"], ["745", 58, "mi"]],
+      [["587", 31, "zv"]],
+    ],
+  ];
+  for (const [say, stored, others] of LAWS) {
+    await asks(await mindOf(stored.map((r, i) => [say(r), `box ${i}`])), [
+      ...stored.map((r, i) => [say(r), `box ${i}`]),
+      ...others.map((r) => [say(r), ""]),
+    ]);
+  }
+});
+
+test("190.19 several damaged places are still one name", async () => {
+  let x = 97;
+  const byte = () => (x = (x * 48271) % 0x7fffffff) >> 8 & 255;
+  const seq = (n) => Uint8Array.from({ length: n }, byte);
+  const relations = [0, 1].map(() => [seq(12), seq(6)]);
+  const facts = Array.from({ length: 8 }, () => seq(16)).flatMap((key) =>
+    relations.map((
+      [open, close],
+    ) => [Uint8Array.from([...open, ...key, ...close]), seq(20)])
+  );
+  const m = await mindOf(facts);
+  // In the key alone, and in what stands about it too.
+  for (const places of [[14, 19, 25], [16, 23, 30], [8, 14, 32]]) {
+    for (const [i, [q, a]] of facts.entries()) {
+      const hurt = q.slice();
+      for (const at of places) hurt[at] ^= 1 + byte() % 255;
+      assert.deepEqual((await m.respond(hurt)).bytes, a, `${places} of ${i}`);
+    }
+  }
+  await m.store.close();
+});
+
+test("190.20 a name known elsewhere is not a damaged one here", async () => {
+  await asks(
+    await mindOf([
+      ["Ποιος κυβερνά το νησί Τανμιρ;", "Νεβαρ Σολμιρ"],
+      ["Τι παράγει η πόλη Βαρταν;", "Νεμιρ Τανμιρδουρ"],
+      ["Πότε χτίστηκε ο ναός Βαρταν;", "Σολβι Σολταν"],
+    ]),
+    [
+      ["Ποιος κυβερνά το νησί Τανμιρ;", "Νεβαρ Σολμιρ"],
+      ["Ποιος κυβερνά το νησί Βαρταν;", ""],
+    ],
+  );
+  await asks(
+    await mindOf([
+      ["Quand a-t-on fondé Solbardur ?", "Solgel Gelzosol"],
+      ["Que mange-t-on à Pagelne ?", "Xiru Linbarvi"],
+    ]),
+    [
+      ["je veux savoir quand a-t-on fondé Solbardur", "Solgel Gelzosol"],
+      ["je veux savoir que mange-t-on à Solbardur", ""],
+    ],
+  );
+});
+
+test("190.21 the index proposes and the bytes order what it proposes", async () => {
+  const names = ["Belmor", "Belmar", "Bolmer", "Delmor", "Belnor", "Zukrit"];
+  const question = "Who keeps the light of Belmer?";
+  let hits = [];
+  // A mechanism that only reads what every other one is given.
+  const reader = () => ({
+    name: "reader",
+    provenance: "recall",
+    floor: async (_ctx, _query, pre) => {
+      hits = await pre.resonance();
+      return null;
+    },
+    run: async () => [],
+  });
+  const m = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:" }),
+    mechanisms: [reader, ...defaultMechanisms],
+  });
+  await m.ingest(
+    names.map((n, i) => [`Who keeps the light of ${n}?`, `Keeper ${i}.`]),
+  );
+  await m.respondText(question);
+  assert.ok(hits.length > names.length);
+  const own = contentOf(new TextEncoder().encode(question));
+  const exact = hits.map(({ id }) =>
+    likeness(own, contentOf(m.store.bytes(id)))
+  );
+  hits.forEach(({ score }, i) => {
+    assert.ok(Math.abs(score - exact[i]) < 1e-9, `${score} is ${exact[i]}`);
+    if (i > 0) assert.ok(exact[i - 1] >= exact[i]);
+  });
+  await m.store.close();
 });

@@ -410,12 +410,9 @@ export async function recallByResonance(
     const moves = written && as === null
       ? STEP
       : CONCEPT * (1 + (as === null ? 0 : as.parts));
-    // A form the question writes in full, or says, names and swaps nothing of, is
-    // one of its topics: what it asks past it is another's.
-    if (
-      !held.asksPast(id) || written ||
-      (holds !== null && named === true && !held.swaps(id))
-    ) {
+    // A form the question writes in full is one of its topics: what it asks past
+    // it is another's.
+    if (!held.asksPast(id, g) || written) {
       return ground(
         g,
         holds !== null

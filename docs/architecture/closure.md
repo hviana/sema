@@ -63,8 +63,9 @@ own end, in order, and is never revisited.
   derivation came through (`through`) or the question already says, verbatim or
   in its order (`isSaid`), is said again (`test/36`, `test/37`, `test/153`). One
   that stands only on what the answer already accounts for is no further topic
-  (`test/190.14`). An answer stands where what it alone accounts for does
-  (`placeOf`).
+  (`test/190.14`). An answer stands where what it accounts for does, but for
+  what the question writes of the other forms it is about (`placeOf`,
+  `test/24`).
 
 ## What the law decides, and what it does not
 

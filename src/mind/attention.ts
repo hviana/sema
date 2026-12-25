@@ -204,8 +204,8 @@ export interface ConsensusAnchorTrace {
     dominant: boolean;
     passesNaturalBreak?: boolean;
     passesConsensusFloor?: boolean;
-    /** Committed because its margin from the dominant is inside the estimator's
-     *  own resolution — the co-dominant band in {@link commitVotes}.  Recorded
+    /** Committed because its margin from the dominant is inside the fold's own
+     *  resolution — the co-dominant band in {@link commitVotes}.  Recorded
      *  because commit decisions are kept in the exact shape the gates applied
      *  them: a root admitted this way must never read, in the trace, as one
      *  that cleared the two vote gates. */
@@ -1778,8 +1778,8 @@ export function commitVotes(
         //     candidate's evidence is separated from the next distinct
         //     candidate's by more than the co-dominant band (sqrt(k) *
         //     estimatorNoise(D)).  Refuted: that band exists to ADMIT the
-        //     anchors the estimator cannot separate from the dominant — its own
-        //     documented purpose — so withholding the privilege on ties removes
+        //     anchors the fold does not separate from the dominant, so
+        //     withholding the privilege on ties removes
         //     the very case it was written for.  Suite: 4 failures (the two
         //     co-dominant band laws, breadth/scale invariance, test/29 D2).
         //
@@ -1818,40 +1818,23 @@ export function commitVotes(
         // engine's own mode, where the two readings coincide.
         passesNaturalBreak = point.idfVote >= rootCut;
         passesConsensusFloor = point.idfVote >= floor;
-        // CO-DOMINANT — an anchor the estimator cannot separate from the
-        // dominant inherits the dominant's exemption, because that exemption's
-        // only warrant is being TOP, and "top" is not a fact about the corpus
-        // when the ordering moves with the seed.
+        // CO-DOMINANT — an anchor whose vote stands closer to the dominant's
+        // than the geometry tells two contents apart inherits its exemption.
         //
-        // The dominant bypasses both vote gates ("it always grounds"); the
-        // runner-up is held to an absolute ln(N)+1/2 floor the dominant never
-        // had to clear.  Which of them gets the exemption is then decided by a
-        // sort over ESTIMATED quantities.  Measured on test/29 D1's corpus,
-        // 60 seeds per D — true separation 0.54s / 0.75s / 1.04s:
+        // The dominant bypasses both vote gates because it is TOP ("it always
+        // grounds"), and a runner-up is held to an absolute ln(N)+1/2 floor
+        // the dominant never had to clear.  Being top by less than the fold
+        // resolves is no warrant for that difference: in a small corpus
+        // neither clears the floor, and which of the two the query may settle
+        // on would rest on a margin that says nothing of it.
         //
-        //     D      s=1/sqrt(D)   vote SD (estimated anchor)  SD/s   flips
-        //     256    0.0625        0.0561                      0.90   19/60
-        //    1024    0.0313        0.0268                      0.86   12/60
-        //    4096    0.0156        0.0074                      0.48    2/60
+        // THE BAND IS sqrt(k)·s, NOT s: s = 1/sqrt(D) is what the fold
+        // resolves of one content, and a vote is a SUM over the anchor's own k
+        // contributing regions (`regionAxioms`), whose resolutions add in
+        // quadrature.
         //
-        // The SD tracks 1/sqrt(D) and the flip rate collapses with it, so the
-        // reordering is the ESTIMATOR's, not the corpus's.  The loser was then
-        // refused by a floor at 1.599 that neither anchor could ever reach
-        // (corpusN 3) — a coin flip decided which single structure the query
-        // was allowed to have settled on.
-        //
-        // THE BAND IS sqrt(k)*s, NOT s.  A vote is a SUM over the anchor's own
-        // contributing regions, so its noise grows as sqrt(k); pricing a summed
-        // margin against one s would be the category error chooseNext's comment
-        // warns about.  k is `regionAxioms`, already in hand; s is
-        // `estimatorNoise(D)`, already derived.  No constant is introduced.
-        // Verified conservative: measured SD/(sqrt(k)*s) never exceeded 0.72.
-        //
-        // BOUNDED BY CONSTRUCTION: admission requires indistinguishability from
-        // an anchor ALREADY admitted, so it can only admit what the ordinary
-        // rule would have admitted had the noise fallen the other way.  It is
-        // N-independent for the same reason — a statement about the estimator,
-        // not about corpus size.
+        // BOUNDED BY CONSTRUCTION: it admits only beside an anchor already
+        // admitted, and is a statement about the geometry, not corpus size.
         const tieBand = Math.sqrt(
           Math.max(1, regionAxioms.get(point.anchor) ?? 1),
         ) * estimatorNoise(ctx.store.D);
@@ -1930,12 +1913,10 @@ interface Said extends Hit {
 }
 
 /** THE INDEX PROPOSES, THE BYTES DECIDE (`shares`, kernel.ts): the proposals for
- *  a span, the one that explains most of it, and it of the one, first.  Past √D
- *  times the span what the span holds of a node is under the estimator's own
- *  noise and it is not read: its score, which estimates the geometric mean of
- *  the two shares, stands for each — less than so long a node may hold
- *  (bounded-reads.md).  A CONFIDENCE is not a score: a tier that holds one
- *  multiplies by it. */
+ *  a span, the one that explains most of it, and it of the one, first.  A node
+ *  past √D times the span is not read (bounded-reads.md): its score, all that is
+ *  known of it, stands for each share, less than so long a node may hold.  A
+ *  CONFIDENCE is not a score: a tier that holds one multiplies by it. */
 function said(ctx: MindContext, span: Content, hits: readonly Hit[]): Said[] {
   const cap = Math.ceil(span.n * Math.sqrt(ctx.store.D));
   return hits.map((h) => {

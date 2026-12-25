@@ -1981,9 +1981,9 @@ export function isKnown(
  *  like size (`balanced` — a description in the slot is
  *  the frame's own subject asked about, `coInstanceFiller`), and whether the
  *  two parts are the same thing written differently (`identicalAt`).  null
- *  when the form is not the question with one part apart.  Read once for both
- *  sides of the law: an identical part is the question itself (`writesTheQuestion`),
- *  any other part a swap that needs the licence (`unlicensedSwap`). */
+ *  when the form is not the question with one part apart.  An identical part is
+ *  the question itself, any other a swap that needs the licence
+ *  (`unlicensedSwap`). */
 function partedFrom(
   ctx: MindContext,
   raw: Uint8Array,
@@ -2012,9 +2012,9 @@ function partedFrom(
   return { a, fe, qe, storedPart, askedPart, identical };
 }
 
-/** Whether `[s, e)` lies in what tells `form` from a sibling: a proposed
- *  form of the same frame (the bytes both open and close with hold most of it)
- *  that leads elsewhere, and parts from it over a region holding `[s, e)`. */
+/** Whether `[s, e)` meets what tells `form` from a sibling: a proposed form
+ *  that leads elsewhere, writes most of the same bytes in the same order, and
+ *  something else of like size there. */
 function toldApart(
   ctx: MindContext,
   form: Uint8Array,
@@ -2031,11 +2031,25 @@ function toldApart(
     if (p === self || !ctx.store.hasNext(p)) continue;
     const raw = read(ctx, p, cap + 1);
     if (raw.length > cap) continue;
-    const [pa, pb] = sharedEnds(offsetCanon(ctx, raw), form);
-    if (
-      !dominates(pa + pb, Math.max(form.length, raw.length)) || pa >= e ||
-      form.length - pb <= s
-    ) continue;
+    const other = offsetCanon(ctx, raw);
+    let shared = 0, apart = false, at = 0, there = 0;
+    for (
+      const r of [...orderedRuns(ctx, form, other), {
+        qs: form.length,
+        qe: form.length,
+        cs: other.length,
+      }]
+    ) {
+      const [a, b] = sharedEnds(form, other, at, r.qs, there, r.cs);
+      const mine = r.qs - at - a - b, its = r.cs - there - a - b;
+      apart ||= at + a < e && s < r.qs - b &&
+        dominates(Math.min(mine, its), Math.max(mine, its));
+      shared += a + b + r.qe - r.qs;
+      [at, there] = [r.qe, r.cs + r.qe - r.qs];
+    }
+    if (!apart || !dominates(shared, Math.max(form.length, other.length))) {
+      continue;
+    }
     if (!ctx.store.nextFirst(p, hubBound(ctx)).some((n) => mine.has(n))) {
       return true;
     }
@@ -2043,13 +2057,17 @@ function toldApart(
   return false;
 }
 
-/** The identity law for SEVERAL slips: exact runs of at least W bytes, in the
- *  same order on both sides, pin the two forms together; every part between two
- *  runs must be identical (`identicalAt`), and the runs must hold most of both. */
-function slipsOf(
+/** Whether a stored form IS the question written differently — `What is the
+ *  capitol of France?` for the stored `… capital …`: exact runs of at least W
+ *  bytes, in the same order on both sides, pin the two together and hold most of
+ *  both, and every part between two of them is a slip — within tolerance,
+ *  nothing the store knows, and nothing that tells the form from a sibling
+ *  ({@link toldApart}).  `read` adds the forms the caller has read beyond the
+ *  climb's: the siblings are among them. */
+export function writesTheQuestion(
   ctx: MindContext,
   raw: Uint8Array,
-  read: readonly number[],
+  read: readonly number[] = [],
 ): boolean {
   const q = ctx._edgeAsked;
   if (q === null) return false;
@@ -2102,19 +2120,6 @@ function slipsOf(
     ) return false;
   }
   return true;
-}
-
-/** Whether a stored form IS the question written differently: one part apart,
- *  and that part identical (`identicalAt`) — `What is the capitol of France?`
- *  for the stored `… capital …`.  The positive side of the parse
- *  {@link unlicensedSwap} reads.  `read` adds the forms the caller has read
- *  beyond the climb's: what tells the position apart is among them. */
-export function writesTheQuestion(
-  ctx: MindContext,
-  raw: Uint8Array,
-  read: readonly number[] = [],
-): boolean {
-  return slipsOf(ctx, raw, read);
 }
 
 /** THE QUESTION NAMES A STEP BY ITS USE — the exact tier's third

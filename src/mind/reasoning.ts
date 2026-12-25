@@ -664,7 +664,15 @@ export function fusionLayer(
       return null;
     }
 
-    pieces[0].start = at?.[0] ?? query.length;
+    // What the question writes of the other forms it is about places none.
+    const own = resolve(ctx, state.through?.[0] ?? primary);
+    const others = (await pre.attention()).roots
+      .filter(({ anchor }) =>
+        own === null ||
+        !ctx.store.nextFirst(anchor, hubBound(ctx)).includes(own)
+      )
+      .flatMap(({ anchor }) => pre.held.spans(anchor));
+    pieces[0].start = placeOf(state.accounted, others)?.[0] ?? query.length;
     pieces.sort((a, b) => a.start - b.start);
     let out = pieces[0].bytes;
     for (let i = 1; i < pieces.length; i++) {

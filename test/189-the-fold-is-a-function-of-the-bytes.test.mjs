@@ -4,8 +4,8 @@
 //         composed from its children's cores and borders, never read again;
 //   189.2 the vector's cosine estimates the kernel's, within two noise units (1/√D: numerator and norm);
 //   189.3 a repeat counts for what it adds: ‖g‖² is the content that is new;
-//   189.4 the question names a stored form only where it holds what tells that
-//         form from its rivals;
+//   189.4 a question damaged in several places is its form, however few symbols
+//         the forms are written in;
 //   189.5 a vector no byte is known of is refused, never bound another way;
 //   189.6 what a span weighs is what it says that is new, never its length;
 //   189.7 a stretch holds and is held by the direction it is read in.
@@ -81,7 +81,7 @@ test("189.3 the magnitude is the content that is new", () => {
   assert.ok(norm(flat(same)) ** 2 / 600 < 0.1);
 });
 
-test("189.4 a damaged question is its form; one that lacks what tells two apart is neither", async () => {
+test("189.4 a question damaged in several places is its form, however few symbols it is written in", async () => {
   const r = rng(21), ab = () => "AB"[Math.floor(r() * 2)];
   const forms = Array.from(
     { length: 20 },

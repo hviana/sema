@@ -20,8 +20,11 @@ a stored form:
 - **exact identity:** the question resolves, and reverse-recall takes the
   predecessor it and the question most explain of one another;
 - **self-match:** a hit above chance (`significanceBar`) restates the question
-  (reverse-recall), or writes it with identical parts only
-  (`writesTheQuestion`), and is `project`ed.
+  (reverse-recall), or writes it but for identical parts and slips
+  (`writesTheQuestion`), and is `project`ed. A slip is within tolerance, nothing
+  the store knows, and nowhere a proposed form that leads elsewhere and writes
+  most of the same says something else of like size: other codes in a record's
+  fields are another record (`test/190.18`).
 
 ## The forms proposed, under one law
 
@@ -31,17 +34,17 @@ point and the nearest gist. Each is an **experience**, a form and what followed
 it.
 
 **Held.** The question holds `x` when it holds what tells it from every rival
-`y`, a proposed form that leads elsewhere, and writes nothing else in its place.
-Where it says the form, that is read to the byte (`Held.tells`): it writes more
-than half of what `y` does not, in whatever order. So a slip in a name, the
-question put the other way round, and a chain (from `Who composed W?` to
-`Where was the composer of W born?`) all hold it, and what the question writes
-beside the form is no evidence for a rival (`test/190.11`–`190.13`). What
-followed says part of the form again; a question that ends before that part asks
-for it (`What is the kettle made of?`, of `The kettle is made of copper`;
-`test/190.15`). One topic beside another writes all of what tells the form, or
-is read by the kernel law below: half of a form that names nothing is as much of
-a rival's (`test/190.17`).
+`y`, a proposed form that leads elsewhere or that others lead to, and writes
+nothing else in its place. Where it says the form, that is read to the byte
+(`Held.tells`): it writes more than half of what `y` does not, in whatever
+order. So a slip in a name, the question put the other way round, and a chain
+(from `Who composed W?` to `Where was the composer of W born?`) all hold it, and
+what the question writes beside the form is no evidence for a rival
+(`test/190.11`–`190.13`). What followed says part of the form again; a question
+that ends before that part asks for it (`What is the kettle made of?`, of
+`The kettle is made of copper`; `test/190.15`). One topic beside another writes
+all of what tells the form, or is read by the kernel law below: half of a form
+that names nothing is as much of a rival's (`test/190.17`).
 
 Where it holds only a stretch `z` of a longer experience, the kernel weighs it.
 `H(a, b)` is the product of the two contents, transported to where they agree
@@ -72,10 +75,14 @@ subject the frame itself writes (`opened`) is not named by the frame
 stored one's bytes, in order, is read as that one damaged. A question that names
 it, and that no rival it names explains better, is answered though it holds
 little of the form's wording. Either way it is only a **premise**
-(`mechanism-market.md`) where the question **asks past** it: says, beside what
-the experience accounts for, something the store knows and the experience does
-not write (`Held.asksPast`). A form written in full, whatever stands between its
-parts, is no premise (`Held.writes`, `test/190.14`).
+(`mechanism-market.md`) where the question **asks past** it: says something the
+store knows, a window or more, or in place of a piece of the form as long, that
+neither the experience nor the answer writes (`Held.asksPast`, `test/190.5`). A
+form written in full, whatever stands between its parts, is no premise
+(`Held.writes`, `test/190.14`). What the store never heard tells nothing apart:
+over questions of who governs a town alone, `How many people live in Tokbri?` is
+answered as one of them worded anew, and a chain whose last hop is worded
+nowhere stops at the last fact it reaches.
 
 **A stretch of a question** (`closure.md`) is a topic of its own when it says
 most of a form or what the form is about: `Thank you very much!` closes many. It
