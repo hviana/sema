@@ -114,3 +114,23 @@ test("4. locate returns the span it found and whether its bytes are the needle's
   assert.deepEqual(lit, { start: at, end: at + 4, exact: true });
   await m.store.close();
 });
+
+test("5. a skill every learnt form shows is read off any of them", async () => {
+  // Every form shares the frame, so none is what the question is about: the
+  // skill is theirs all the same, and the question writes its frame in full.
+  for (const seed of [1, 7, 42]) {
+    const m = new Mind({ seed, store: new SQliteStore({ path: ":memory:" }) });
+    await m.ingest([
+      ["The painter of Night Watch is Rembrandt.", "Rembrandt"],
+      ["The painter of Guernica is Picasso.", "Picasso"],
+      ["The painter of Sunflowers is Vincent.", "Vincent"],
+    ]);
+    const r = await m.respond(
+      "The painter of The Scream is Edvard Munch.",
+      () => {},
+    );
+    assert.equal(new TextDecoder().decode(r.bytes), "Edvard Munch");
+    assert.equal(r.provenance, "extract");
+    await m.store.close();
+  }
+});

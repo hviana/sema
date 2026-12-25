@@ -24,9 +24,8 @@ with distinct content, and every span the fold produced is addressable.
 1. **Exact dedup.** `findLeaf` or `findBranch` looks for equal content: a cache
    first, then a durable probe, so dedup survives a cold cache or a resumed run.
 2. **Same bytes, same node.** A branch whose children name nothing reuses the
-   flat node over the same bytes. Its gist is re-captured, because the same
-   bytes fold differently standing alone and embedded, and the index must hold
-   the gist that a direct query will present (`fold-contract.md`).
+   flat node over the same bytes: the same bytes have the same gist however they
+   were folded (`fold-contract.md`).
 3. **Near dedup** (`nearDedup`, OFF by default), branches only, onto a form a
    deposit learnt whole (`learntWhole`), decided alike at any batch size, flush
    schedule or session (`nearDedupTarget`). **Proposed by structure:** a
@@ -155,9 +154,9 @@ Maintenance is incremental:
 - `test/08` — storage: the node layout, halo persistence and 2-bit round trip,
   the `haloMass`/`hasHalo` contract, survival across a reopen, what a deposit
   learnt whole, that facts one window apart stay two by default, near dedup when
-  turned on (onto a whole form, kept apart by the bar, alike at every batch
-  size), and the layers: the derived one rebuilt from the base answers byte for
-  byte, and catches up when behind or lost.
+  turned on (onto a whole form, within the budget, alike at every batch size),
+  and the layers: the derived one rebuilt from the base answers byte for byte,
+  and catches up when behind or lost.
 - `test/36-bloom` — the filters' exactness and persistence; their positions read
   the whole hash.
 - `test/153.4` — the span prober answers exactly what `findFlatBranch` answers.

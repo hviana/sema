@@ -223,16 +223,18 @@ function cachedHasNext(
   return v;
 }
 
-/** Cached {@link Store.prevCount} — pure during one respond(). */
+/** Cached {@link Store.prevCount}, up to one past the hub bound: that many is
+ *  many — pure during one respond(). */
 function cachedPrevCount(
   ctx: MindContext,
   id: number,
   cache: StructCache | null,
 ): number {
-  if (cache === null) return ctx.store.prevCount(id);
+  const most = hubBound(ctx) + 1;
+  if (cache === null) return ctx.store.prevCount(id, most);
   let v = cache.prevCount.get(id);
   if (v === undefined) {
-    v = ctx.store.prevCount(id);
+    v = ctx.store.prevCount(id, most);
     cache.prevCount.set(id, v);
   }
   return v;
@@ -840,10 +842,13 @@ export function chooseNext(
   //      evidence on the table.
   // When both are equal, first-inserted wins (backward compatible).
   let best = capped[0];
-  let bestSupport = ctx.store.prevCount(best);
+  // Past the hub bound the first tells no more than the second.
+  const supportOf = (id: number) =>
+    cachedPrevCount(ctx, id, getStructCache(ctx));
+  let bestSupport = supportOf(best);
   let bestMass = ctx.store.haloMass(best);
   for (let i = 1; i < capped.length; i++) {
-    const support = ctx.store.prevCount(capped[i]);
+    const support = supportOf(capped[i]);
     if (support < bestSupport) continue;
     const mass = ctx.store.haloMass(capped[i]);
     if (support > bestSupport || mass > bestMass) {
@@ -855,7 +860,7 @@ export function chooseNext(
 
   // NO consensusFloor gate here (tried and reverted — see
   // test/40-choosenext-scale-guard.test.mjs): that floor is calibrated for
-  // POOLED, IDF-weighted CLIMB VOTES (recallByResonance, commitVotes), where
+  // POOLED, IDF-weighted CLIMB VOTES (commitVotes), where
   // each corroborating region contributes at most ln N and the floor grows with
   // N exactly as that per-region ceiling does (thresholds.md). `bestSupport`
   // here is a different kind of quantity — a raw prevCount of how many training
@@ -886,9 +891,7 @@ export function chooseNext(
     ctx.trace.step(
       "disambiguate",
       [rItemShort(ctx, best, "halo-evidence", bestSupport)],
-      others.map((c) =>
-        rItemShort(ctx, c, "candidate", ctx.store.prevCount(c))
-      ),
+      others.map((c) => rItemShort(ctx, c, "candidate", supportOf(c))),
       `${capped.length} continuations — distributional evidence selects ` +
         `the most corroborated (distinct contexts ${bestSupport}, ` +
         `poured mass ${bestMass})`,
@@ -2619,18 +2622,23 @@ export function otherInstance(
   return sameDamaged(ctx, raw, co) ? null : co;
 }
 
-/** Whether the question's slot is the form's own, damaged in several places:
- *  what the two write there in one order is most of both, and every part they
- *  differ in is within one window and is nothing the store knows. */
+/** Whether what the question writes where the form writes its filler is that
+ *  filler, damaged: what the two write there in one order is most of both, and
+ *  every part they differ in is within one window and is nothing the store
+ *  knows, nor is the whole.  The filler is the thing `span` holds, which the
+ *  frame may write the ends of (`Franse`, one letter from `France`). */
 function sameDamaged(
   ctx: MindContext,
   raw: Uint8Array,
-  frame: { open: number; close: number },
+  frame: { open: number; close: number; span: [number, number] },
 ): boolean {
   const q = ctx._edgeAsked!;
   const W = ctx.space.maxGroup;
   const mine = raw.subarray(frame.open, raw.length - frame.close);
   const end = q.bytes.length - frame.close;
+  const before = Math.max(0, frame.open - frame.span[0]);
+  const after = Math.max(0, frame.span[1] - (raw.length - frame.close));
+  if (isKnown(ctx, q.raw, [frame.open - before, end + after])) return false;
   const runs = orderedRuns(
     ctx,
     q.bytes.subarray(frame.open, end),
@@ -2639,7 +2647,10 @@ function sameDamaged(
   const shared = spanBytes(
     runs.map(({ qs, qe }): [number, number] => [qs, qe]),
   );
-  if (!dominates(shared, Math.max(mine.length, end - frame.open))) return false;
+  const ends = before + after;
+  if (
+    !dominates(ends + shared, ends + Math.max(mine.length, end - frame.open))
+  ) return false;
   let qa = 0, ca = 0;
   for (
     const r of [...runs, { qs: end - frame.open, qe: 0, cs: mine.length }]

@@ -10,8 +10,8 @@
 //   2. DECLARED COMPETENCE — floor() returns null when impossible, a number when
 //      possible.  Binary, auditable, no learned scores.
 //   3. VISIBLE BUDGET — every mechanism carries its own caps internally (√N, k).
-//   4. TRAVELING EVIDENCE — run() returns MechanismResult with accounted, moves,
-//      and unexplained.  The pipeline computes the weight.
+//   4. TRAVELING EVIDENCE — run() returns MechanismResult with accounted and
+//      moves.  The pipeline computes the weight.
 
 import type { AncestorReach, MindContext, Recognition } from "./types.js";
 import type { AttentionRead } from "./types.js";
@@ -183,18 +183,6 @@ export class Precomputed {
         ),
     );
   }
-
-  // REMOVED — the WIDE exhaustive-√N resonance list (`wideResonance`). It ran
-  // `resonate(guide, √N, exhaustive=true)` whenever the top hit cleared
-  // conceptThreshold, so consumers could look "past the top-k". Every consumer
-  // only ever needed ≤ 2·recallQueryK proposals (recall's refusal path) or a
-  // content-addressed answer (prefix completion's formsOpenedBy), and every
-  // proposal is byte-verified downstream (exact-vs-approximate.md), so the
-  // exhaustive scan bought recall at O(index)
-  // cost for an O(k) need — measured: 244K annVectorReads per refusing query,
-  // ~1.5 s, every answer byte-identical to a top-k read. The two consumers now
-  // read `resonance()` (the one top-k read) and the write side's window index
-  // respectively — see recall.ts and prefix-completion.ts.
 
   private _proposed?: Promise<readonly number[]>;
   /** The forms the response proposes as what the question asks: the nearest
@@ -385,9 +373,7 @@ export interface WeaveInfo {
     start: number;
     end: number;
   }>;
-  /** Weighted depth at each query byte — sum of alignment weights.
-   *  `depth[i]` is the total evidence that byte i is shared among the
-   *  aligned structures. */
+  /** How many distinct aligned structures cover each query byte. */
   depth: Float64Array;
 }
 
@@ -749,11 +735,7 @@ export interface SkillInfo {
 
 /** Raw result from a mechanism's `run()`.  The pipeline computes the weight
  *  from `moves` + `PASS * unaccounted(accounted)` — the mechanism does not
- *  know about the cost ladder.
- *
- *  When `weight` is present, the pipeline uses it directly instead of
- *  computing `weigh(accounted, moves)`.  This is for mechanisms whose cost
- *  is derived externally (e.g. cover: the A*LD derivation's g-value). */
+ *  know about the cost ladder. */
 export interface MechanismResult {
   bytes: Uint8Array;
   accounted: Array<[number, number]>;
@@ -780,7 +762,7 @@ export interface MechanismResult {
 
   /** This grounding is a COMPLETE trained answer — post-grounding must not
    *  extend it.  Declared by the mechanism about its own result, exactly like
-   *  `accounted`/`used`/`unexplained`; the decider honours the property and
+   *  `accounted`/`used`; the decider honours the property and
    *  never asks which mechanism set it, so the market stays uniform.
    *
    *  Set it only when the answer is a stored form's OWN continuation reached

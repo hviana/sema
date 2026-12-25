@@ -206,7 +206,7 @@ export const total = (byScale: readonly number[]): number =>
 /** WHAT TWO SPANS SAY TOGETHER, when either may stand anywhere in the other: max
  *  over shifts of the transported product, per scale.  The shifts tried are the
  *  ones most new grams agree on: a repeat proposes no place of its own, so a
- *  periodic span costs its length. */
+ *  span of a period the fold sees as one costs its length. */
 export function placed(x: Content, y: Content): number[] {
   const votes = new Map<number, number>();
   for (let s = 0; s < SCALES.length; s++) {

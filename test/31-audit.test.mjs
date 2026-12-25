@@ -313,3 +313,19 @@ test("F1: inspectRationale sees the provenance-bearing pipeline end to end", asy
   );
   await m.store.close();
 });
+
+test("an extension's vocabulary: the form spelled exactly is the one meant", async () => {
+  // Two labelled forms one digit apart: the first is within identity's budget
+  // of the second, and is not what the span spells.
+  const { meaningOf } = await import("../dist/src/mind/resonance.js");
+  const m = new Mind({ seed: 7 });
+  const enc = (t) => new TextEncoder().encode(t);
+  const turn = (n) => enc(`rotate the picture by ${n} degrees now`);
+  const anchors = [
+    { name: "ten", form: turn(10) },
+    { name: "ninety", form: turn(90) },
+  ];
+  assert.equal(meaningOf(m, turn(90), anchors), "ninety");
+  assert.equal(meaningOf(m, turn(10), anchors), "ten");
+  await m.store.close();
+});

@@ -20,11 +20,12 @@ positions (same slots, each overlapping its counterpart); the largest is the
 question's and needs `AGREEMENT = 2` instances. Each proposes its continuation
 with its fillers replaced by the question's bytes (`substituteAll`): a
 **template** answer holds a filler (`Run gcc hello.c` carries `main.c`), a
-**constant** one holds none. All must propose the same bytes. Refusals: a fact
-filed under a filler (`Zorblax` is not born in Wellington); a voiced referent
-under one window, or voiced referents that are most of the question; fillers or
-referents not distinct, or a referent inside an answered span; an answer that
-restates the question, unless it IS the asker's referent.
+**constant** one holds none, and is read off the instances (`reads`,
+`licence.md`). All must propose the same bytes. Refusals: a fact filed under a
+filler (`Zorblax` is not born in Wellington); a voiced referent under one
+window, or voiced referents that are most of the question; fillers or referents
+not distinct, or a referent inside an answered span; an answer that restates the
+question, unless it IS the asker's referent.
 
 ## The precedent reading — when no frame licenses
 

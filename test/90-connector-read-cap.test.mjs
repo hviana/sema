@@ -130,3 +130,15 @@ test("connector probe reads by the query, not by the learnt continuation", async
   }
   await mind.store.close();
 });
+
+test("a continuation's support is counted no further than it is asked", async () => {
+  const m = new Mind({ seed: 7 });
+  const enc = (t) => new TextEncoder().encode(t);
+  await m.ingest(
+    Array.from({ length: 40 }, (_, i) => [`question number ${i}`, "Yes."]),
+  );
+  const yes = m.resolve(enc("Yes."));
+  assert.equal(m.store.prevCount(yes, 7), 7);
+  assert.equal(m.store.prevCount(yes, 100), 40);
+  await m.store.close();
+});

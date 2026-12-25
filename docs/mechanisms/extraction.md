@@ -8,9 +8,11 @@ framing bytes in the question and reads what sits between them
 
 ## Matcher — span-shaped exemplars
 
-The candidates are the climb's ranked anchors, tried up to `pre.k`
-(`Precomputed.spanShapedOf`, `skillExemplar`). An exemplar qualifies when its
-answer embeds in its context in order:
+The candidates are the climb's ranked anchors, then the forms the response
+proposes (where every form shares the frame the climb elects none, and any of
+them shows the skill), tried up to `pre.k` (`Precomputed.spanShapedOf`,
+`skillExemplar`; `test/68` 5). An exemplar qualifies when its answer embeds in
+its context in order:
 
 - **`isSpanShaped`** is the open reading, a sparse subsequence. Extraction
   accepts on it.

@@ -8,11 +8,13 @@ it does not, they are the forms of the question and of the response's proposals
 (`Precomputed.proposed`) that lead to what it voices. The market judges it by
 them before weighing it (`judge`, `src/mind/licence.ts`): refused, an answer, or
 a **premise**. Computed, constructed or cut from the question, it reads none and
-stands on its own accounting. The composition stands only on licensed sites
-(`compose`), so one refused topic does not take the others with it. What named
-the step from a form to what it leads to is accounted with it (`askedEvidence`,
-`evidence.md`); read backwards, to what leads to it, a form accounts for
-nothing.
+stands on its own accounting, and is a premise where one of the forms it speaks
+for (`used`) asks something of it (`Where was Mira Osk born?`, of a `Mira Osk`
+two facts meet at; `Held.goesOnFrom`, `test/160.7`). The composition stands only
+on licensed sites (`compose`), so one refused topic does not take the others
+with it. What named the step from a form to what it leads to is accounted with
+it (`askedEvidence`, `evidence.md`); read backwards, to what leads to it, a form
+accounts for nothing.
 
 Each form is an **experience**: itself, and what followed it
 (`src/mind/held.ts`).
@@ -67,22 +69,24 @@ of elsewhere, a window or more of its own. So is one that keeps the **frame** a
 rival has too and, in the place between, takes away as much of what tells the
 two apart as it keeps, or writes as much of its own (`Held.rewrites`,
 `test/190.9`): damage leaves most of a name, and a frame alone
-(`the population of`) is none. A part only moved, or written with its bytes in
-another order, is no other thing (`test/190.31`), and a subject the frame itself
-writes (`opened`) is not named by the frame (`test/190.16`). Both count bytes: a
-name never stored that keeps most of a stored one's bytes, in order, is read as
-that one damaged. Two characters wrong together are a window in a script of two
-bytes or more a character, and another thing there. A question that names it,
-and that no rival it names explains better, is answered though it holds little
-of the form's wording. Either way it is only a **premise**
-(`mechanism-market.md`) where the question **asks past** it: says something the
-store knows, a window or more, or in place of a piece of the form as long, that
-neither what was read nor the answer writes; or what other forms of its frame
-lead on to past their answers, and it does not (`Held.asksPast`, `test/190.5`).
-So it is, even written in full, where the question is an instance of what the
-store is asked of others: what two proposed forms open and close with alike,
-around things of their own, and this one does not
-(`When did the one who built the bridge die?`, `Held.asksAnother`,
+(`the population of`) is none. What stands there and belongs to a rival the
+question writes in full is the rival's (`order 1077`, of
+`current status of order 1042`; `test/190.36`). A part only moved, or written
+with its bytes in another order, is no other thing (`test/190.31`), and a
+subject the frame itself writes (`opened`) is not named by the frame
+(`test/190.16`). Both count bytes: a name never stored that keeps most of a
+stored one's bytes, in order, is read as that one damaged. Two characters wrong
+together are a window in a script of two bytes or more a character, and another
+thing there. A question that names it, and that no rival it names explains
+better, is answered though it holds little of the form's wording. Either way it
+is only a **premise** (`mechanism-market.md`) where the question **asks past**
+it: says something the store knows, a window or more, or in place of a piece of
+the form as long, that neither what was read nor the answer writes; or what
+other forms of its frame lead on to past their answers, and it does not
+(`Held.asksPast`, `test/190.5`). So it is, even written in full, where the
+question is an instance of what the store is asked of others: what two proposed
+forms open and close with alike, around things of their own, and this one does
+not (`When did the one who built the bridge die?`, `Held.asksAnother`,
 `test/190.26`). One beside another of its own, the end the two share written for
 each, asks nothing of it (`Held.standsBeside`), nor does one that leads to this
 form as they lead to what they write in its place (`Held.leadsLike`, `test/24`).
@@ -100,9 +104,10 @@ the last fact it reaches.
 most of a form or what the form is about: `Thank you very much!` closes many. It
 may leave to the rest of the question what the two share: `and France?`, after
 the capital of Italy was asked, completes the question about France in full, and
-writes nothing else (`Held.elided`, `test/36`). What the two share may stand
-after it as well: of several things each asked `the X tower, who sweeps it?`,
-every one is answered (`test/14`).
+writes nothing else (`Held.elided`, `test/36`); a scrap no deposit learnt whole
+is no such form (`test/190.35`). What the two share may stand after it as well:
+of several things each asked `the X tower, who sweeps it?`, every one is
+answered (`test/14`).
 
 **Said another way.** Where the corpus shows the question's part and the form's
 to stand for one another (`exact-vs-approximate.md`), the question is read as
@@ -134,14 +139,16 @@ question's answer, as the asker's:
   `unaskedAnchor`), or an unasked answer about a subject that what was read
   shares nothing past (`answersUnasked`; trace `unaskedAnswer`).
 
-An answer that `AGREEMENT` forms or more, declared, lead to alike is the
-corpus's for any filler: none of them has to be the question's (`reference.md`).
-Putting the asker's referent there is `reference`'s job: it needs the corpus's
-evidence of carriage.
+An answer that `AGREEMENT` forms or more lead to alike is the corpus's for any
+filler, and none of them has to be the question's (`reference.md`), where what
+the question writes something else in place of is another thing in each
+(`Held.vary`). Two wordings of the boiling point of water say nothing of its
+melting point. Putting the asker's referent there is `reference`'s job: it needs
+the corpus's evidence of carriage.
 
 ## Pins
 
-- `test/160.5` — a caller's candidate and Sema's are judged alike.
+- `test/160.6` — a caller's candidate and Sema's are judged alike.
 - `test/190` — the law itself: what is held, named, damaged or replaced, over
   text and raw bytes; a frame is not completed for another subject
   (`test/190.33`).

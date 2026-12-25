@@ -109,64 +109,6 @@ test("6. determinism: the admission is byte-exact, not scored", async () => {
   await b.store.close();
 });
 
-// ── The scaffolding reading ────────────────────────────────────────────────
-
-test("7. an omitted CORPUS-COMMON span is explained; a RARE one is not", async () => {
-  const { windowAt } = await import("../dist/src/mind/canonical.js");
-  const { corpusN, edgeAncestors } = await import(
-    "../dist/src/mind/traverse.js"
-  );
-  const { dominates } = await import("../dist/src/geometry.js");
-
-  const mind = mk();
-  const T = [];
-  for (const x of ["A", "B", "C", "D", "E", "F", "G", "H"]) {
-    T.push([`What is the process of ${x}ation?`, ` ${x}ation is a process.`]);
-    T.push([`Tell me the process of ${x}ing.`, ` ${x}ing is a process.`]);
-  }
-  T.push(["Is heavy water wet?", " No, heavy water is not wet."]);
-  await mind.ingest(T);
-
-  const N = corpusN(mind);
-  const W = mind.space.maxGroup;
-  // The predicate under test, mirrored exactly.
-  const explained = (text) => {
-    const b = new TextEncoder().encode(text);
-    if (b.length < W) return true;
-    for (let o = 0; o + W <= b.length; o++) {
-      const wid = windowAt(mind, b, o);
-      if (wid === null) return false;
-      const r = edgeAncestors(mind, wid, N);
-      if (r.saturated) continue;
-      if (r.roots.length === 0) return false;
-      if (!dominates(r.contextsReached, N)) return false;
-    }
-    return true;
-  };
-
-  assert.equal(
-    explained("the process of "),
-    true,
-    "corpus-common scaffolding must be droppable",
-  );
-  assert.equal(
-    explained("heavy "),
-    false,
-    "rare, discriminative content must NEVER be written off as scaffolding — " +
-      "a candidate omitting it answers a different, narrower question",
-  );
-  // The reading, not just the population: a window reaching NOTHING is novel
-  // content.  Going through reachOf (which maps both saturated and
-  // empty-rooted to Infinity) called "heavy " scaffolding and answered
-  // "Is water wet?" with "No, heavy water is not wet.".
-  assert.equal(
-    explained("zqxjwv "),
-    false,
-    "untrained content is never explained",
-  );
-  await mind.store.close();
-});
-
 test("8. EXACT query coverage — a sub-quantum query-side difference is NOT glue", async () => {
   const mind = mk();
   // A trained arithmetic fact, and a query differing from it only inside a

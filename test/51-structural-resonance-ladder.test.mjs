@@ -463,50 +463,6 @@ test("13/18. structuralResonance composes the real middle query bytes and applie
 
 // ── 15. merged duplicate candidate ids retain the BEST effective proposal ─
 
-test("15. two variants proposing the SAME candidate keep only the higher-effectiveScore one", async () => {
-  const m = mk();
-  await m.ingest(SYN_ATTR_CORPUS);
-  const ra = regionFor(m, "crimson", 0);
-  const rb = regionFor(m, "square", 13);
-  const sides = await loadJunctionSynonymSides(
-    m,
-    enc("crimson"),
-    enc("square"),
-  );
-  const variants = buildStructuralVariants(
-    m,
-    ra,
-    rb,
-    sides,
-    enc("crimson then square"),
-  );
-  // Directly exercise the merge logic's contract: build two synthetic
-  // proposals for the SAME id with different effectiveScore and confirm the
-  // higher one is what a caller keeps (mirrors betterProposal's tie-break,
-  // exercised end-to-end through structuralResonance in test 13/18 too).
-  const query = enc("crimson then square");
-  const N = corpusN(m);
-  const result = await structuralResonance(
-    m,
-    query,
-    ra,
-    rb,
-    sides,
-    12,
-    N,
-    new Map(),
-    undefined,
-    undefined,
-  );
-  // No assertion failure regardless of outcome — the real contract (merge
-  // keeps the best) is that structuralResonance never throws when several
-  // variants collide on one id, and any returned pick's effectiveScore is
-  // the MAXIMUM among that id's contributing variants — checked directly
-  // against a fresh independent computation for at least one variant/hit.
-  assert.ok(result === null || typeof result.proposal.id === "number");
-  await m.store.close();
-});
-
 // ── 22. all existing tests pass — enforced by running the full suite
 //    (`npm test`), not re-asserted here; this file only adds coverage. ──
 
@@ -795,5 +751,33 @@ test("a rival too long to be read is still a rival", async () => {
       assert.equal(won.elected, false, `a rival of ${long.length} bytes`);
     }
   }
+  await mind.store.close();
+});
+
+test("the longer the form around a span, the less the two explain of one another", async () => {
+  const mind = mk();
+  let x = 5;
+  const noise = (n) =>
+    Uint8Array.from(
+      { length: n },
+      () => 128 + (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) % 97,
+    );
+  const span = opening(8, 8);
+  const read = span.length * Math.sqrt(mind.store.D);
+  // Read whole up to `read` bytes, and in the stretch it shares past them.
+  const forms = [0.5, 0.9, 1.1, 2, 4].map((k) =>
+    Uint8Array.from([...span, ...noise(Math.round(read * k) - span.length)])
+  );
+  await mind.ingest(forms.map((form, i) => [form, `fact ${i}`]));
+  const v = gistOf(mind, span);
+  const order = said(
+    mind,
+    span,
+    forms.map((form) => ({
+      id: resolve(mind, form),
+      score: cosine(v, gistOf(mind, form)),
+    })),
+  ).map(({ id }) => forms.findIndex((form) => resolve(mind, form) === id));
+  assert.deepEqual(order, [0, 1, 2, 3, 4]);
   await mind.store.close();
 });

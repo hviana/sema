@@ -250,7 +250,7 @@ recognised (frozen rule 98), a swapped word wrongly taken 87% (98), two words 71
 (83), unrelated 2% (5). Three of the four contracts hold again. The fourth
 (`test/14`, "a further topic never nests") asks a meaningless string of 1,024 bytes
 and needs the engine to answer it with two unrelated facts; it now says nothing.
-The test is left as it is.
+The test was left as it was for these runs.
 
 **Confirmation, fixed before it runs** (`one.sh`, `dec19.patch`): all 24 sources,
 new seed 51, five synthetic regimes, seeds 51–56, arms B, B4, I4, M4. Criterion 2 is

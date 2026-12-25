@@ -793,18 +793,10 @@ export class Mind implements MindContext {
 
   /** Answer ONE self-contained input.
    *
-   *  A MULTI-TURN context is not that, and this is the wrong entry point for
-   *  it.  `respond` folds the bytes it is handed with no boundary set, because
-   *  nothing in a flat byte string says where one turn ended — only the caller
-   *  who assembled it knows, which is the whole reason `boundaries` is a
-   *  parameter of {@link perceiveImpl} and never inferred from content.  A
-   *  conversation deposited through {@link ingest} folds its contexts over
-   *  those turn boundaries, so a hand-concatenated transcript passed here
-   *  folds differently from the way it was learnt and reaches the trained
-   *  context node only by luck (measured on a 7-turn conversation: 5/7 here
-   *  against 7/7 through {@link respondTurn}, same bytes).  Use
-   *  {@link beginConversation} + {@link respondTurn}, or {@link addTurn} to
-   *  replay turns the Mind should hear but not answer. */
+   *  A MULTI-TURN context is not that: `respond` reads one input whole, and
+   *  nothing in a flat byte string says where one turn ended or which were
+   *  answered already.  Use {@link beginConversation} + {@link respondTurn}, or
+   *  {@link addTurn} to replay turns the Mind should hear but not answer. */
   async respond(
     input: Input,
     inspectRationale?: InspectRationale,

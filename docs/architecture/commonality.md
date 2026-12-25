@@ -20,7 +20,10 @@ the container-as-hub saturation in `saturation.md`).
 - Cut: `dominates(reach, N)`. A majority is scaffolding, and a minority
   discriminates. The climb reads the graded form of the same cut, weighing a
   region by `ln(N/c)`.
-- Read by the consensus climb, `confluence`'s gate and recall (`Held`).
+- Past the climb's bound the count is not known, and the node says nothing in
+  particular (`saturation.md`): a slot whose every window is such holds no
+  filler (`framing`).
+- Read by the consensus climb, `confluence`'s gate and the licence (`Held`).
 
 **The cohort: the structures aligned to this question.**
 

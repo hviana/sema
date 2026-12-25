@@ -10,8 +10,8 @@
  *  already has:
  *
  *  MEANING (resonance and grounding — the same mechanisms recall uses):
- *   • meaningOf — which of some labelled forms does a span mean?  Pure gist
- *     nearness; the extension supplies its own vocabulary and gives the answer
+ *   • meaningOf — which of some labelled forms does a span mean?  The one it
+ *     spells, but for one run within identity's budget; the extension supplies its own vocabulary and gives the answer
  *     its own reading.
  *   • continuation — the grounded form the corpus continues a form to (the
  *     continuation fixpoint recall grounds answers with), or null when the

@@ -20,8 +20,8 @@ The model walk climbs parents, and the chunks a window overlaps (its
 neighbourhood), to the contexts it reaches, and stops at the first of five
 saturations, each exact below its threshold (`bound = √N`):
 
-1. **Predecessor fan-in.** `prevCount(node) > bound`: one indexed count proves
-   more than `bound` contexts.
+1. **Predecessor fan-in.** `prevCount(node, bound + 1) > bound`: one LIMITed
+   count proves more than `bound` contexts.
 2. **Distinct contexts.** `ctxSeen.size > bound` after `prevFirst(node, bound)`.
 3. **Parent fan-out.** `parentsFirst(node, bound + 1)` returns more than
    `bound`, and the node is not expanded.

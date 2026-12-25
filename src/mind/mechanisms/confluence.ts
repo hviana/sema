@@ -206,8 +206,7 @@ export async function confluenceJoin(
   // produce is selected the same way: a span shorter than 2W is rejected, and
   // the winner is the one with the smallest `reach` (ties broken by the longer
   // span) — a corpus quantity and bytes, never the vote, which appears only in
-  // the trace item.
-  // binds at all (`dominates(reachOf(…), N)`).  The only cut in this loop is a
+  // the trace item.  The only cut in this loop is a
   // BUDGET, and it is measured: stopping the scan at 2W anchors saves 50-70% of
   // confluence's cost on non-conjunctive queries while preserving every genuinely
   // conjunctive case, whose top anchors ARE its constraints.

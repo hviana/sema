@@ -62,11 +62,13 @@ export async function extractBySkill(
   // while the exemplars' votes fall below the floor).  Iterating the
   // ranked list instead of just the roots lets extraction reach the
   // first painting-exemplar anchor regardless of its floor status.
-  //
+  // After them the forms the response proposes: where every form shares the
+  // frame the climb elects none, and any of them shows the skill.
   const { ranked } = await pre.attention();
-  if (ranked.length === 0) {
-    return fail("no consensus anchor — no skill to apply");
-  }
+  const anchors = [
+    ...new Set([...ranked.map((r) => r.anchor), ...await pre.proposed()]),
+  ];
+  if (anchors.length === 0) return fail("no form proposed — no skill to apply");
 
   // Try ranked anchors IN ORDER until one yields a USABLE extraction — not
   // merely a span-shaped exemplar, but one whose extracted span clears the
@@ -92,14 +94,11 @@ export async function extractBySkill(
   // anchor chance into a near-certainty over enough attempts: on a pure-
   // gibberish query, 170 anchors deep found an unrelated Zulu exemplar whose
   // short frame happened to byte-match, producing "xyzzy pl" — a coincidence
-  // no different in kind from the "RaBitQ estimate overshot the reach bar
-  // and grounded pure gibberish" failure recall.ts's own significance
-  // correction exists to prevent (see recallByResonance's reach-threshold
-  // comment).  Bounding the search to the ranked list's own top-k restores
+  // like any other.  Bounding the search to the ranked list's own top-k restores
   // the "genuinely relevant but not root-significant" exemplars this loop
   // was built for, without the unbounded tail's chance collisions.
   const W = ctx.space.maxGroup;
-  const searched = ranked.slice(0, pre.k);
+  const searched = anchors.slice(0, pre.k);
   let shapeMisses = 0;
   let subQuantum = 0;
   // A SECOND refusal counter, because the note below used to call an UNANCHORED
@@ -109,7 +108,7 @@ export async function extractBySkill(
   // decision (meter.ts contract 1); they exist so the refusal is legible.
   let unanchored = 0;
   for (const cand of searched) {
-    const exemplar = await pre.spanShapedOf(cand.anchor);
+    const exemplar = await pre.spanShapedOf(cand);
     if (!exemplar) {
       shapeMisses++;
       continue;
@@ -154,7 +153,7 @@ export async function extractBySkill(
             query.subarray(0, 0),
             `skipped ${shapeMisses + subQuantum + unanchored}`,
           ),
-          rNode(ctx, cand.anchor, "chosen"),
+          rNode(ctx, cand, "chosen"),
         ],
         [],
         `skipped ${shapeMisses} non-exemplar, ${subQuantum} sub-quantum and ` +
@@ -185,13 +184,13 @@ export async function extractBySkill(
       "trySkillAnchors",
       [],
       [],
-      `none of the top ${searched.length} ranked anchor(s) (of ${ranked.length} total) ` +
+      `none of the top ${searched.length} proposed form(s) (of ${anchors.length} total) ` +
         `is a span-shaped skill exemplar`,
     );
-    return fail("no consensus root is a span-shaped skill exemplar");
+    return fail("no proposed form is a span-shaped skill exemplar");
   }
   return fail(
-    "no ranked anchor yielded an extraction at or above the quantum floor",
+    "no proposed form yielded an extraction at or above the quantum floor",
   );
 }
 
@@ -422,7 +421,7 @@ export const extractionMechanism: PipelineMechanism = {
     // already cannot beat the incumbent, return it UNINVESTED (never
     // first-touch the climb just to be pruned).
     if (!worthRunning(CONCEPT + STEP)) return CONCEPT + STEP;
-    if ((await pre.attention()).ranked.length === 0) return null;
+    if ((await pre.proposed()).length === 0) return null;
     return CONCEPT + STEP;
   },
   async run(ctx, query, pre) {

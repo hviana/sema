@@ -182,7 +182,6 @@ export async function seatOfNode(
   return reverseContext(ctx, id, guide, rev) ?? fallback;
 }
 
-/** CAST's own entry gates, checked once here and reused by
 /** The main CAST entry point.  Given a query and its pre-computed pre.rec.sites,
  *  determine whether the query weaves together multiple independent learnt
  *  structures (by graded alignment — literal first, then halo-matched pre.rec.sites).
@@ -191,14 +190,7 @@ export async function seatOfNode(
  *  OWN candidate; think's grounding decider (which already compares weights
  *  across mechanisms) picks among them, so CAST no longer needs an internal
  *  priority order.
- *
- *  `climb`, when given, is {@link castFloor}'s own climb result — reused
- *  instead of re-running climbAttentionAll (see the note on {@link
- *  CastFloor}).  Its gates (`query.length`, `edgeSourceCount`,
- *  `ranked.length < 2`) MUST stay in sync with castFloor's — one is the
- *  other's admissible lower bound, checked before this runs.
- *
- *  Returns the array of {@link CastResult}s that fired (possibly empty). */
+ */
 export async function counterfactualTransfer(
   ctx: MindContext,
   query: Uint8Array,
@@ -385,8 +377,7 @@ export async function counterfactualTransfer(
   // NOT merely "has an aligned run", which every weave point has by
   // construction.  Without this disjunct the gate refuses test/29 B3 ("what if
   // the capital of France were Lyon?" must answer about Lyon), where the
-  // substitute is named outright and the climb never commits it.  This mirrors
-  // the pairing the hub fallback makes with `!rootTrusted && !namedByQuery`.
+  // substitute is named outright and the climb never commits it.
   const namedFromOpening = (p: Point): boolean =>
     p.runs.some((r) => r.cs === 0 && usable(r.qs, r.qe));
   const voiceable = (p: Point): boolean =>

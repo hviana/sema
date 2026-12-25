@@ -23,8 +23,8 @@ export interface AlphabetConfig {
 
 export interface StoreConfig {
   /** Near dedup at intern: a fresh branch whose bytes differ from a form a
-   *  deposit learnt whole by ONE span of at most W bytes, and whose gist clears
-   *  the length-aware identity bar against it, reuses that form's id — a
+   *  deposit learnt whole by ONE span within the length-aware identity budget
+   *  reuses that form's id — a
    *  byte-losing compression, decided the same way whatever the batch size,
    *  flush schedule or session.  OFF by default: one window apart can be
    *  another fact (`1000` / `9000 dollars`, `is` / `is not`), and a merged

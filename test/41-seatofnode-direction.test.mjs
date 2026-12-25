@@ -51,7 +51,10 @@ test("seatOfNode: a node with a strong forward identity is seated forward despit
 
   const id = resolve(m, enc("the question"));
   assert.ok(id !== null, "corpus must resolve");
-  assert.ok(m.store.prevCount(id) > 0, "must have a coincidental predecessor");
+  assert.ok(
+    m.store.prevCount(id, 1) > 0,
+    "must have a coincidental predecessor",
+  );
   assert.ok(m.store.hasNext(id), "must have a forward continuation");
 
   const guide = contentOf(enc("the question"));

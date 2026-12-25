@@ -145,7 +145,7 @@ export function walkLayer(
     // back.  The grounded answer alone is the honest read-out.  Deliberately a
     // broad structural gate; pinned by test/31-audit.
     const qId = pre.queryResolved;
-    if (qId !== null && ctx.store.prevCount(qId) > 0) {
+    if (qId !== null && ctx.store.prevCount(qId, 1) > 0) {
       // THE ECHO GUARD, NAMED — the audit's point 1 could not attribute two real
       // walks that stopped with no note at all, and this is where one of them went:
       // the query IS a learnt continuation, so the reasoner returns the grounded

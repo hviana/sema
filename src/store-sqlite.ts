@@ -1165,16 +1165,16 @@ export class SQliteStore extends AbstractStore implements Store {
 
   private _selPrevCount: any = null;
 
-  /** {@link Store.prevCount} — one indexed COUNT over idx_edge_dst, never a
-   *  row materialisation (a common continuation's reverse fan-in is
+  /** {@link Store.prevCount} — one indexed COUNT over idx_edge_dst that
+   *  stops at `limit` (a common continuation's reverse fan-in is
    *  corpus-sized). */
-  override prevCount(id: NodeId): number {
+  override prevCount(id: NodeId, limit: number): number {
     if (!this._selPrevCount) {
       this._selPrevCount = this.sqlite!.prepare(
-        "SELECT COUNT(*) AS n FROM edge WHERE dst = ?",
+        "SELECT COUNT(*) AS n FROM (SELECT 1 FROM edge WHERE dst = ? LIMIT ?)",
       );
     }
-    return (this._selPrevCount.get(id) as { n: number }).n;
+    return (this._selPrevCount.get(id, limit) as { n: number }).n;
   }
 
   private _selSrcExists: any = null;

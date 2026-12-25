@@ -83,6 +83,7 @@ export class Held {
     let x = this.seen.get(id);
     if (x !== undefined) return x;
     const { ctx } = this;
+    if (ctx.meter) ctx.meter.formsHeld++;
     const W = ctx.space.maxGroup;
     const cap = phraseCap(phraseCap(this.asked.length, W), W);
     const raw = read(ctx, id, cap + 1);
@@ -361,7 +362,7 @@ export class Held {
     spans: Span[];
     between: Array<{ asked: Span; form: Span }>;
   } {
-    const { ctx, asked } = this, { form } = x;
+    const { asked } = this, { form } = x;
     const kept: Span[] = [];
     const spans: Span[] = [];
     const between: Array<{ asked: Span; form: Span }> = [];
@@ -412,7 +413,8 @@ export class Held {
     const lost = unexplainedSpans(x.form.length, this.kept(x, part));
     const most = (of: readonly Span[]): boolean => {
       const gone = spanBytes(clipped(of, lost));
-      return all ? gone === 0 : 2 * gone < spanBytes(of);
+      const size = spanBytes(of);
+      return all ? gone === 0 : dominates(size - gone, size);
     };
     return rivals.length === 0 ? most([part]) : rivals.every((y) => {
       if (indexOf(y.followed, x.form, 0) >= 0) return false;
@@ -480,9 +482,11 @@ export class Held {
    *  nothing of its own it only leaves out, and a question that stands on what
    *  followed the form need not write the form. */
   private rewrites(x: Experience, rivals: readonly Experience[]): boolean {
-    const { asked } = this, { form } = x;
+    const { form } = x;
     const about = this.subject(x);
-    if (about === null || this.stands(x).said !== form) return false;
+    if (this.stands(x).said !== form) return false;
+    if (this.takes(x, rivals)) return true;
+    if (about === null) return false;
     const { whole } = this.written(x);
     const beside = this.beside(x);
     const replaces = (y: Experience, part: Span): boolean => {
@@ -520,6 +524,21 @@ export class Held {
         : indexOf(y.form, form.subarray(...about), 0) >= 0 &&
           replaces(y, [0, form.length])
     );
+  }
+
+  /** Whether what the question writes in the form's place belongs to a rival it
+   *  writes in full: it is that one's, not the form's damaged (`order 1077`
+   *  beside `current status of order 1042`). */
+  private takes(x: Experience, rivals: readonly Experience[]): boolean {
+    const { asked, ctx: { space: { maxGroup: W } } } = this;
+    const whole = rivals.flatMap((y): Span[] => {
+      const at = y.form.length < W ? -1 : indexOf(asked, y.form, 0);
+      return at < 0 ? [] : [[at, at + y.form.length]];
+    });
+    return whole.length > 0 &&
+      this.inPlace(x, x.form.length).between.some(({ asked: [a, b], form }) =>
+        b > a && form[1] > form[0] && whole.some(([s, e]) => s <= a && b <= e)
+      );
   }
 
   /** Where the form says what it is about; null when it does not.  A form that
@@ -589,6 +608,40 @@ export class Held {
         (!isDamaged(this.ctx, x.raw, form, asked) ||
           isKnown(this.ctx, this.question, asked))
       );
+  }
+
+  /** Whether one of the forms `ids` asks something of the `answer`: it writes it
+   *  whole, and leads to what it does not say itself (`Where was Mira Osk
+   *  born?`, of `Mira Osk`). */
+  goesOnFrom(ids: readonly number[], answer: Uint8Array): boolean {
+    const said = offsetCanon(this.ctx, answer);
+    return ids.some((id) => {
+      const x = this.at(id);
+      return x !== null && x.followed.length > 0 &&
+        indexOf(x.form, said, 0) >= 0 && indexOf(x.form, x.followed, 0) < 0;
+    });
+  }
+
+  /** Whether what the question writes something else in place of is another
+   *  thing in each of the forms `ids`: no piece of it is the same in them all.
+   *  Two wordings of one question (`the boiling point of water`, `… of pure
+   *  water`) say nothing of the freezing point. */
+  vary(ids: readonly number[]): boolean {
+    const replaced = ids.map((id) => {
+      const x = this.at(id);
+      return x === null ? [] : this.inPlace(x, x.form.length).between
+        .filter(({ asked: [a, b], form: [s, e] }) => b > a && e > s)
+        .map(({ form }) => x.form.subarray(...form));
+    });
+    const { maxGroup: W } = this.ctx.space;
+    return !replaced.flat().some((piece) =>
+      replaced.every((own) =>
+        own.some((other) =>
+          bytesEqual(piece, other) ||
+          (piece.length >= W && indexOf(other, piece, 0) >= 0)
+        )
+      )
+    );
   }
 
   /** Whether one other form holds every window of a part of `x`'s form. */
@@ -821,7 +874,8 @@ export class Held {
     const x = this.at(id);
     if (x === null || at < 0) return null;
     const ordered = this.whole(x);
-    const own = (ordered ?? this.scattered(x)).map(([s, e]): Span => [
+    const all = ordered ?? this.scattered(x);
+    const own = all.map(([s, e]): Span => [
       Math.max(s - at, 0),
       Math.min(e - at, stretch.length),
     ]).filter(([s, e]) => e > s);

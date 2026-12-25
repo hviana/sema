@@ -11,6 +11,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { defaultMechanisms, Mind } from "../dist/src/index.js";
+import { resolve } from "../dist/src/mind/primitives.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 
@@ -144,10 +145,10 @@ test("160.5 a further topic is read with the question: no second climb", async (
   assert.equal(withTopic.regions, without.regions);
 });
 
-test("160.5 a stored fact is judged alike whoever voices it", async () => {
-  // A caller's mechanism proposes, for the least a mechanism can ask, the very
-  // fact that does not answer the question: what the market would refuse of
-  // Sema's own it refuses of the caller's, declared or not.
+test("160.6 a stored fact is judged alike whoever voices it", async () => {
+  // A caller's mechanism proposes, for the least a mechanism can ask, a fact
+  // the store holds: the market refuses or voices it as Sema's own, and says
+  // the same whether or not the caller declares the forms it read.
   const cases = [
     // What the question starts from, not what it asks.
     [
@@ -157,7 +158,8 @@ test("160.5 a stored fact is judged alike whoever voices it", async () => {
         ["Johann Goethe", "Johann Goethe was born in Frankfurt."],
       ],
       "Where was the writer of Hamlet born?",
-      "Hamlet was written by William Shakespeare.",
+      ["Who wrote Hamlet?"],
+      "",
     ],
     // Another thing in the place asked about.
     [
@@ -166,29 +168,81 @@ test("160.5 a stored fact is judged alike whoever voices it", async () => {
         ["What is the capital of Spain?", "Madrid"],
       ],
       "What is the capital of Peru?",
-      "Paris",
+      ["What is the capital of France?"],
+      "",
+    ],
+    // The same, however many wordings of the one question lead there.
+    [
+      [
+        ["What is the boiling point of water?", "100 degrees"],
+        ["What is the boiling point of pure water?", "100 degrees"],
+        ["What is the melting point of iron?", "1538 degrees"],
+      ],
+      "What is the melting point of water?",
+      [
+        "What is the boiling point of water?",
+        "What is the boiling point of pure water?",
+      ],
+      "",
+    ],
+    // What every instance leads to, whatever fills it, is the asker's too.
+    [
+      [
+        ["How much is a ticket to Lisbon?", "It costs ten euros."],
+        ["How much is a ticket to Vienna?", "It costs ten euros."],
+        ["How much is a ticket to Krakow?", "It costs ten euros."],
+        ["What is the capital of France?", "Paris"],
+      ],
+      "How much is a ticket to Dublin?",
+      [
+        "How much is a ticket to Lisbon?",
+        "How much is a ticket to Vienna?",
+        "How much is a ticket to Krakow?",
+      ],
+      "It costs ten euros.",
     ],
   ];
-  for (const [facts, question, fact] of cases) {
-    const caller = () => ({
+  for (const [facts, question, read, want] of cases) {
+    const caller = (declared) => () => ({
       name: "caller",
       provenance: "caller",
       floor: async () => 1,
-      run: async () => [{
-        bytes: enc(fact),
+      run: async (ctx) => [{
+        bytes: enc(facts[0][1]),
         accounted: [],
         moves: 1,
+        ...(declared && { reads: read.map((q) => resolve(ctx, enc(q))) }),
       }],
     });
-    for (
-      const mechanisms of [defaultMechanisms, [...defaultMechanisms, caller]]
-    ) {
-      const m = new Mind({ seed: 7, mechanisms });
+    for (const more of [[], [caller(false)], [caller(true)]]) {
+      const m = new Mind({
+        seed: 7,
+        mechanisms: [...defaultMechanisms, ...more],
+      });
       await m.ingest(facts);
-      assert.equal(await m.respondText(question), "", question);
-      // …and what answers the question is voiced.
+      assert.equal(await m.respondText(question), want, question);
       assert.equal(await m.respondText(facts[0][0]), facts[0][1]);
       await m.store.close();
     }
   }
+});
+
+test("160.7 what two facts meet at is no answer where one asks something of it", async () => {
+  const film = (f, d, b) => [
+    [`Who directed the film ${f}?`, `${d} directed ${f}.`],
+    [`Where was ${d} born?`, `${d} was born in ${b}.`],
+  ];
+  const m = new Mind({ seed: 7 });
+  await m.ingest([
+    ...film("Halverin", "Mira Osk", "Dunvale"),
+    ...film("Toskin", "Paul Ede", "Kesh"),
+    ["What is the population of Dunvale?", "Dunvale has 4100 people."],
+    ["What is the capital of France?", "Paris"],
+    ["Who wrote Hamlet?", "Shakespeare"],
+  ]);
+  const out = await m.respondText(
+    "Where was the director of the film Halverin born?",
+  );
+  assert.ok(["", "Mira Osk was born in Dunvale."].includes(out), out);
+  await m.store.close();
 });

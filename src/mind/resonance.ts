@@ -7,8 +7,9 @@ import { rItem } from "./trace.js";
 
 import { mutual } from "../kernel.js";
 import { LifeMemo } from "../memo.js";
-import { identityBudget } from "../geometry.js";
+import { identityBudget, phraseCap } from "../geometry.js";
 import {
+  bytesEqual,
   concat2,
   concatBytes,
   indexOf,
@@ -159,7 +160,7 @@ export async function bridge(
   let memo: Map<string, Uint8Array | null> | undefined;
   let memoKey: string | undefined;
   if (ctx.climbMemo !== null) {
-    // Per guide: the pick among several junctions reads the question's gist
+    // Per guide: the pick among several junctions reads the question
     // (`pickJunction`), and a conversation's memos outlive one question.
     const life = ctx._edgeGuide ?? ctx.climbMemo;
     memo = bridgeMemo.of(life);
@@ -200,7 +201,7 @@ async function bridgeUncached(
   // allowance.  This is what lets the identity walks read every candidate
   // with a hard byte cap instead of reconstructing corpus-sized deposits.
   const maxInterior = interiorAllowance ??
-    (left.length + right.length) * ctx.space.maxGroup;
+    phraseCap(left.length + right.length, ctx.space.maxGroup);
   const maxContainer = joined.length + maxInterior;
 
   // Tier 1 — junction containers, by content-addressed identity.
@@ -364,8 +365,8 @@ export async function pivotInto(
   return null;
 }
 
-/** Which of the given labelled forms a span IS: the first it spells exactly, or
- *  to one run within the identity budget.  null when it is none of them — the
+/** Which of the given labelled forms a span IS: the one it spells exactly, else
+ *  the first it spells to one run within the identity budget.  null when it is none of them — the
  *  caller declines rather than guessing. */
 export function meaningOf(
   ctx: MindContext,
@@ -373,6 +374,7 @@ export function meaningOf(
   anchors: ReadonlyArray<{ name: string; form: Uint8Array }>,
 ): string | null {
   const budget = identityBudget(ctx.store.D, ctx.space.maxGroup, bytes.length);
-  return anchors.find((a) => oneSpanApart(bytes, a.form, budget) !== null)
-    ?.name ?? null;
+  const meant = anchors.find((a) => bytesEqual(bytes, a.form)) ??
+    anchors.find((a) => oneSpanApart(bytes, a.form, budget) !== null);
+  return meant?.name ?? null;
 }

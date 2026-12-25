@@ -133,6 +133,8 @@ export class Meter {
   haloProbes = 0;
   /** `learntWhole` — the point probe of the whole record. */
   wholeProbes = 0;
+  /** `Held.at` — stored forms read against the question on their bytes. */
+  formsHeld = 0;
   /** Steps the question named by the USE of a span (traverse.ts `byUse`). */
   useNamings = 0;
 

@@ -423,7 +423,7 @@ export async function think(
   };
   for (let mi = 0; mi < mechanisms.length; mi++) {
     const mech = mechanisms[mi];
-    if (mi > 0) await runAhead(mi);
+    await runAhead(mi);
     const floor = await floorOf(mi, worthDeclared);
     if (floor === null) {
       ctx.trace?.step(

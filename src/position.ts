@@ -232,7 +232,10 @@ function openNames(entries: number): void {
     pairEra = new Int32Array(size);
     era = 0;
   }
-  era++;
+  if (++era > 0x7fffffff) {
+    pairEra.fill(0);
+    era = 1;
+  }
   names = 256;
 }
 function nameOf(a: number, b: number): number {

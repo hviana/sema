@@ -214,9 +214,12 @@ export function licence(
   proposed: readonly number[],
   site?: Span,
 ): Licence | null {
-  // A form the whole question writes in full asks nothing of another's.
+  // A form the whole question writes in full asks nothing of another's,
+  // if it is a thing learnt and no scrap of one.
   const elided = pre.within?.elided(id, query) ?? null;
-  if (elided !== null) {
+  if (
+    elided !== null && ctx.store.learntWhole(id)
+  ) {
     return {
       id,
       held: pre.held,
@@ -224,8 +227,7 @@ export function licence(
       whole: true,
       accounted: elided.map((span): [number, number] => [...span]),
       moves: CONCEPT,
-      note:
-        "the question writes this form in full, part of it outside this stretch",
+      note: "the question this stretch is part of writes the form in full",
     };
   }
   // An equivalence the corpus shows is read before anything is weighed: the
@@ -301,8 +303,9 @@ async function formsRead(
  *  answers another question, else the candidate, and whether it is where the
  *  question starts from rather than what it asks.  What it read off no stored
  *  form — computed, constructed, cut from the question — stands on its own
- *  accounting.  An answer several forms lead to alike is the corpus's for any
- *  filler, and none of them has to be the question's. */
+ *  accounting.  An answer several forms lead to alike, whatever each writes
+ *  where the question writes otherwise ({@link Held.vary}), is the corpus's for
+ *  any filler, and none of them has to be the question's. */
 export async function judge(
   ctx: MindContext,
   query: Uint8Array,
@@ -310,11 +313,18 @@ export async function judge(
   r: MechanismResult,
 ): Promise<Judged | null> {
   const forms = await formsRead(ctx, pre, r);
-  if (forms.length === 0) return r;
+  if (forms.length === 0) {
+    return r.used !== undefined && pre.held.goesOnFrom([...r.used], r.bytes)
+      ? { ...r, premise: true }
+      : r;
+  }
   const fact = resolve(ctx, r.bytes);
   if (
-    r.reads !== undefined && forms.length >= AGREEMENT && fact !== null &&
-    forms.every((id) => ctx.store.nextFirst(id, hubBound(ctx)).includes(fact))
+    forms.length >= AGREEMENT && fact !== null &&
+    forms.every((id) =>
+      ctx.store.nextFirst(id, hubBound(ctx)).includes(fact)
+    ) &&
+    pre.held.vary(forms)
   ) return isUnasked(ctx, query, pre, r.bytes, forms) ? null : r;
   const told: Licence[] = [];
   for (const id of forms) {
@@ -357,12 +367,19 @@ function isUnasked(
   answer: Uint8Array,
   forms: readonly number[],
 ): boolean {
-  if (
-    restates(query, answer, 0, { equate: ctx.canon, whole: true }) ||
-    restates(query, answer, 0, { proper: true })
-  ) return true;
   const most = phraseCap(query.length, ctx.space.maxGroup) + 1;
   const told = forms.map((id) => read(ctx, id, most));
+  const again = (asked: Uint8Array, said: Uint8Array): boolean =>
+    restates(asked, said, 0, { equate: ctx.canon, whole: true });
+  // What was taught as a rewriting (`a` leads to `A`) answers by rewriting.
+  const rewriting = forms.every((id, i) => {
+    const next = guidedFirst(ctx, id);
+    return next !== undefined && again(told[i], read(ctx, next, most));
+  });
+  if (
+    (!rewriting && again(query, answer)) ||
+    restates(query, answer, 0, { proper: true })
+  ) return true;
   if (!answersUnasked(ctx, query, pre.rec.sites, answer, told)) return false;
   ctx.trace?.step(
     "unaskedAnswer",

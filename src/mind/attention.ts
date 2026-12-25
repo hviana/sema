@@ -1100,7 +1100,11 @@ export async function voteRegions(
       // The whole-segment candidate reuses the ranking the region needs
       // anyway, so only the two edge probes are new work.
       const h0 = await ensureHits();
-      let best = h0.length > 0 ? weigh(h0[0]) : null;
+      let best: ReturnType<typeof weigh> = null;
+      for (const h of h0) {
+        const cand = weigh(h);
+        if (cand !== null && (best === null || cand.w > best.w)) best = cand;
+      }
       let bestSpan: [number, number, Vec] | null = null;
       for (const s0 of [start, end - W]) {
         const bytes = query.subarray(s0, s0 + W);
@@ -1664,8 +1668,7 @@ export function commitVotes(
     .sort((a, b) => b - a);
   const rootCut = naturalBreak(idfDesc);
   // A FURTHER point of attention (beyond the dominant one, which always
-  // grounds) must clear the same absolute significance floor
-  // recallByResonance trusts a climb anchor with — log(N) + 1/2, three-ish
+  // grounds) must clear an absolute significance floor — log(N) + 1/2, three-ish
   // halvings of confidence above pure chance at this corpus scale — not
   // merely beat whatever its immediate neighbour in the ratio happens to be.
   // Without it, naturalBreak's ratio is scale-free but not FLOOR-free: on a
@@ -1917,8 +1920,8 @@ interface Said extends Hit {
  *  a span, the one that explains most of it, and it of the one, first.  A node
  *  past √D times the span is not weighed whole (bounded-reads.md): what it holds
  *  of the span is weighed where, within D times the span, the two share the most,
- *  and its score, all else that is known of it, says what the span explains of
- *  it.  A CONFIDENCE is not a score: a tier that holds one multiplies by it. */
+ *  and its score, all else that is known of it, says with that what the span
+ *  explains of it.  A CONFIDENCE is not a score: a tier that holds one multiplies by it. */
 export function said(
   ctx: MindContext,
   bytes: Uint8Array,
@@ -1927,18 +1930,21 @@ export function said(
   const { store } = ctx;
   const span = contentOf(bytes);
   const cap = Math.ceil(span.n * Math.sqrt(store.D));
-  const heldWithin = (id: number): number => {
+  const heldNearest = (id: number): number => {
     const form = store.bytesPrefix(id, span.n * store.D);
     const run = longestRun(ctx, bytes, form);
     if (run === null) return 0;
     const at = Math.max(0, run.cs - run.qs);
     return shares(span, contentOf(form.subarray(at, at + span.n)))[0];
   };
+  // The cosine is the two shares' geometric mean.
+  const beyond = (h: Hit): [number, number] => {
+    const held = heldNearest(h.id);
+    return [held, held > 0 ? Math.min(1, h.score * h.score / held) : 0];
+  };
   return hits.map((h) => {
     const node = contentAt(ctx, h.id, cap);
-    const [held, back] = node !== null
-      ? shares(span, node)
-      : [heldWithin(h.id), h.score];
+    const [held, back] = node !== null ? shares(span, node) : beyond(h);
     return { ...h, held, mutual: held * back };
   }).sort((a, b) => b.mutual - a.mutual || a.id - b.id);
 }
@@ -2736,7 +2742,10 @@ async function crossRegionVotes(
       const right = query.subarray(rb.start, rb.end);
       // Phrase-scale contract, exactly as the bridge: the glue between the two
       // forms may be up to W× the content it joins.
-      const maxInterior = (left.length + right.length) * ctx.space.maxGroup;
+      const maxInterior = phraseCap(
+        left.length + right.length,
+        ctx.space.maxGroup,
+      );
       const cap = left.length + right.length + maxInterior;
 
       // The graded ladder: exact DAG junction, then single-synonym, then —

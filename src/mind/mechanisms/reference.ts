@@ -218,6 +218,9 @@ async function bindFrame(
   );
   return {
     bytes: bound!,
+    // A constant answer is what every instance leads to; one that carries a
+    // referent is no stored form's.
+    reads: voiced.length === 0 ? frame.map((i) => i.id) : [],
     // WHAT THE ANSWER EXPLAINS: the frame it matched and the referents it
     // carries — one STEP per carried referent plus the follow across the
     // frame's continuation.  A slot the answer does not carry is not explained.

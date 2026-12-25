@@ -1,7 +1,7 @@
 // 123 — the derived formulas the house writes PER SIDE have to agree.
 //
-// Three derived quantities are written per side by design: `atomIsHub`/
-// `atomReach`, `leadsSomewhere` and the interior's phrase scale.
+// `atomIsHub`/`atomReach`, `leadsSomewhere` and the interior's phrase scale are
+// read on more than one side.
 // `graph-search.ts` is *host-based* on purpose (it does not know
 // `MindContext`), so the formula repeats — and a repeated formula drifts (the
 // hub bound once did, on its `Math.max(2, …)` floor).  The hub bound has one
@@ -18,18 +18,6 @@ import { readFileSync } from "node:fs";
 
 const SRC = (p) =>
   readFileSync(new URL(`../dist/src/${p}`, import.meta.url), "utf8");
-
-/** Extract `pattern` and return normalised group 1 — or fail, naming the file. */
-function extract(file, pattern, what) {
-  const text = SRC(file);
-  const m = text.match(pattern);
-  assert.ok(
-    m !== null,
-    `could not find ${what} in ${file} — the pair test would compare nothing ` +
-      `(pattern: ${pattern}). Update the pattern WITH the formula.`,
-  );
-  return m[1].replace(/\s+/g, "").replace(/ctx\.store|this\.store/g, "S");
-}
 
 test("123. the duplicated derived formulas agree, home by home", () => {
   // ── (1) hubBound = ⌈√max(2, N)⌉ has ONE home: geometry.ts's `boundFor`.
@@ -61,20 +49,24 @@ test("123. the duplicated derived formulas agree, home by home", () => {
     );
   }
 
-  // ── (4) the interior phrase-scale allowance, in resonance.ts and attention.ts ──
-  const resonance = extract(
-    "mind/resonance.js",
-    /maxInterior\s*=\s*[^;]*?\(\s*([A-Za-z_.]+\.length\s*\+\s*[A-Za-z_.]+\.length)\s*\)\s*\*\s*([A-Za-z_.]+\.maxGroup)/,
-    "bridgeUncached's maxInterior",
-  );
-  const attention = extract(
-    "mind/attention.js",
-    /maxSiblingBytes\s*=\s*\(([A-Za-z_.]+Len\s*\+\s*[A-Za-z_.]+Len)\)\s*\*\s*([A-Za-z_.]+\.maxGroup)/,
-    "maxSiblingBytes",
-  );
-  assert.equal(
-    resonance.replace(/[A-Za-z_.]*\.length/g, "LEN"),
-    attention.replace(/[A-Za-z_.]*Len/g, "LEN"),
-    "the interior phrase-scale allowance has drifted between resonance.ts and attention.ts",
-  );
+  // ── (4) the phrase-scale allowance `len·W` has ONE home: geometry.ts's
+  // `phraseCap`, which both sides of a junction read.
+  const SCALE = /[lL]ength\s*\)?\s*\*\s*[A-Za-z_.]*maxGroup/;
+  for (
+    const [file, name] of [
+      ["mind/resonance.js", "maxInterior"],
+      ["mind/attention.js", "maxSiblingBytes"],
+    ]
+  ) {
+    assert.match(
+      SRC(file),
+      new RegExp(`${name}\\s*=[^;]*phraseCap\\(`),
+      `${name} in ${file} does not read \`phraseCap\``,
+    );
+    assert.doesNotMatch(
+      SRC(file),
+      SCALE,
+      `${file} spells the phrase scale again instead of importing it`,
+    );
+  }
 });

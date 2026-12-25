@@ -28,7 +28,7 @@
 // SQliteStore (in store-sqlite.ts) extends it and provides only the bare
 // essentials required for SQLite + VectorDatabase communication.
 
-import { addInto, copy, dot, normalize, Vec } from "./vec.js";
+import { addInto, copy, normalize, Vec } from "./vec.js";
 import type { StoreConfig } from "./config.js";
 import { boundFor, chainReach, identityBudget } from "./geometry.js";
 import type { Meter } from "./meter.js";
@@ -415,15 +415,8 @@ export interface Store {
   nodeCount(): number;
 
   // ── soft resonance over node gists ─────────────────────────────────────
-  /** The k nodes whose gist resonates most with v.  `exhaustive` widens the
-   *  IVF probe to every cluster (see {@link AbstractStore.efFor}'s doc) —
-   *  for refusal-path-only callers where an approximate top-√C-clusters
-   *  search is not the same discriminator as the caller's own byte-exact
-   *  verification: a rarer paraphrase shares less with v than hundreds of
-   *  forms of the same frame do, and may never reach a probed cluster, no
-   *  matter how large k is — k only reorders WITHIN the clusters already
-   *  probed. */
-  resonate(v: Vec, k: number, exhaustive?: boolean): Promise<Hit[]>;
+  /** The k nodes whose gist resonates most with v. */
+  resonate(v: Vec, k: number): Promise<Hit[]>;
   /** Mark a node as a RESONANCE TARGET — promote its gist into the content
    *  index so {@link resonate} can find it.  A node's gist is captured at intern
    *  but indexed LAZILY (only targets are indexed; the ~99.5% intermediate DAG
@@ -506,11 +499,12 @@ export interface Store {
    *  capped read for reverse fan-ins, which are corpus-sized on a common
    *  continuation. */
   prevFirst(id: NodeId, limit: number): NodeId[];
-  /** How many nodes `id` follows — the reverse-edge SUPPORT count.  Decision
-   *  points that only weigh evidence (chooseNext) must use this instead of
-   *  materialising {@link prev}, whose list is corpus-sized for a common
-   *  continuation ("Yes.").  One indexed COUNT, never a row materialisation. */
-  prevCount(id: NodeId): number;
+  /** How many nodes `id` follows, up to `limit` — the reverse-edge SUPPORT
+   *  count.  Decision points that only weigh evidence (chooseNext) must use this
+   *  instead of materialising {@link prev}, whose list is corpus-sized for a
+   *  common continuation ("Yes.").  A LIMITed indexed count: it steps no more
+   *  than `limit` entries. */
+  prevCount(id: NodeId, limit: number): number;
   /** How many DISTINCT nodes bear a continuation edge — the number of learnt
    *  contexts (the document count for inverse-document-frequency weighting in
    *  the consensus climb).  O(1) from an index; a coarse count is fine. */
@@ -1586,7 +1580,7 @@ export abstract class AbstractStore implements Store {
     const run = [id];
     let n = id;
     while (run.length < cap) {
-      if (this.hasNext(n) || this.prevCount(n) > 0) break;
+      if (this.hasNext(n) || this.prevCount(n, 1) > 0) break;
       const ps = this._dbGetParentsFirst(n, 2);
       if (ps.length !== 1) break;
       n = ps[0];
@@ -1722,31 +1716,6 @@ export abstract class AbstractStore implements Store {
 
   // ── Core interning: dedup → near-dedup → mint ──────────────────────────
 
-  /** Re-index a node under a DIFFERENT gist for the same content.
-   *
-   *  Normally a node's gist is a pure function of its id, so indexGist skips
-   *  anything already indexed.  Step 1b of {@link intern} breaks that: it
-   *  reuses an id for the same BYTES folded a different way, and the two
-   *  foldings have different gists.  The index holds one vector per id, so
-   *  the node must carry the gist a direct query of those bytes will present
-   *  — otherwise it is unreachable from exactly the query that names it.
-   *
-   *  A no-op when the gists agree, so the ordinary path pays one comparison
-   *  and nothing else. */
-  private recaptureGist(id: NodeId, gist: Vec): void {
-    const v = normalize(copy(gist));
-    const current = this._pendingGist.get(id);
-    // Same direction — the ordinary case, where the bytes folded identically.
-    if (current !== undefined && dot(current, v) >= 1 - 1e-6) return;
-    if (current === undefined && !this.indexed(id)) {
-      this.captureIfUnindexed(id, gist);
-      return;
-    }
-    this._pendingGist.set(id, v);
-    this._contentBuffer.push({ id, vector: v });
-    this._bufferedIds.add(id);
-  }
-
   private async intern(
     leaf: Uint8Array | null,
     kids: NodeId[] | null,
@@ -1774,18 +1743,7 @@ export abstract class AbstractStore implements Store {
       if (leafIds !== null) {
         const flatHit = this.findBranch(leafIds);
         if (flatHit !== null) {
-          // The id is reused — same bytes, same node, as documented above.
-          // But the GIST is not a pure function of the id here, which is the
-          // assumption indexGist makes: these bytes fold one way standing
-          // alone and another way embedded, because any bounded-memory cut
-          // rule sees no context before a stream's first bytes.  Whichever
-          // folding arrived first owned the index entry, and a query naming
-          // exactly these bytes — which perceives the STANDALONE folding —
-          // could not reach the node at all (test/02: express returned
-          // nothing for a node whose bytes were right there).  Re-index with
-          // the incoming gist, which is the standalone perception and so the
-          // one a direct query will present.
-          this.recaptureGist(flatHit, gist);
+          this.captureIfUnindexed(flatHit, gist);
           return flatHit;
         }
       }
@@ -2076,7 +2034,7 @@ export abstract class AbstractStore implements Store {
 
   // ── Soft resonance ─────────────────────────────────────────────────────
 
-  async resonate(v: Vec, k: number, exhaustive = false): Promise<Hit[]> {
+  async resonate(v: Vec, k: number): Promise<Hit[]> {
     await this._ensureReady();
     // Synchronous flush of any buffered index writes: the FIRST resonance
     // after a large ingest pays that flush here, so it shows up in respond
@@ -2089,7 +2047,7 @@ export abstract class AbstractStore implements Store {
     // same values still hits.  Lazy-init: null after any index write; the
     // first miss after a flush recreates it.  When voteRegions resonates
     // identical perceived sub-regions, only the first call descends the ANN.
-    const rk = vecKey(v) + ":" + k + (exhaustive ? ":x" : "");
+    const rk = vecKey(v) + ":" + k;
     const cache = this._resonateCache;
     if (cache) {
       const hit = cache.get(rk);
@@ -2104,11 +2062,7 @@ export abstract class AbstractStore implements Store {
     const results = this._vecContentQuery(
       normalize(copy(v)),
       k * this.overfetch,
-      // Exhaustive: probe every cluster (ef ≥ 4·clusters guarantees the
-      // IVF's own ef→nprobe=ceil(ef/4) mapping reaches all of them) — the
-      // natural ceiling for a search that is ALREADY refusal-path-only and
-      // must not miss a candidate hiding in an unprobed cluster.
-      exhaustive ? 4 * clusters : this.efFor(clusters),
+      this.efFor(clusters),
     );
     const out: Hit[] = [];
     for (const r of results) {
@@ -2466,10 +2420,10 @@ export abstract class AbstractStore implements Store {
   }
 
   /** {@link Store.prevCount}.  Subclasses with an indexed reverse-edge count
-   *  should override; this default materialises (correct, not optimal). */
-  prevCount(id: NodeId): number {
+   *  should override; this default materialises `limit` rows. */
+  prevCount(id: NodeId, limit: number): number {
     if (this.meter) this.meter.prevProbes++;
-    return this._dbGetPrevEdges(id).length;
+    return this._dbGetPrevEdgesFirst(id, limit).length;
   }
 
   edgeSourceCount(): number {

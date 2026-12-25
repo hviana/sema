@@ -5,16 +5,16 @@
 > `findBranch`, `canonResolve`.
 
 **Why.** Every score is a RaBitQ estimate: 1-bit stored codes against an 8-bit
-query, never re-ranked (`geometry.ts`). A decision taken on a score inherits the
-estimator's error, and an identity minted from one corrupts every count built on
-it; a content address cannot be near-but-wrong. So vectors (gists and halos) say
-where to look, and bytes say what is there. The one read of the whole question
-(`Precomputed.resonance`) puts its proposals in the order of the exact kernel on
-their bytes (`src/kernel.ts`), the climb elects the proposal that explains most
-of a region, and it of the region, where its conclusion holds more of the region
-than any other does (`electByMargin`, `attention.ts`), and recall says the
-question IS a stored form only where it holds most of what tells that form from
-each rival (`Held.holds`).
+query, never re-ranked by the index (`geometry.ts`). A decision taken on a score
+inherits the estimator's error, and an identity minted from one corrupts every
+count built on it; a content address cannot be near-but-wrong. So vectors (gists
+and halos) say where to look, and bytes say what is there. The one read of the
+whole question (`Precomputed.resonance`) puts its proposals in the order of the
+exact kernel on their bytes (`src/kernel.ts`), the climb elects the proposal
+that explains most of a region, and it of the region, where its conclusion holds
+more of the region than any other does (`electByMargin`, `attention.ts`), and
+recall says the question IS a stored form only where it holds most of what tells
+that form from each rival (`Held.holds`).
 
 Two different contents share an id only in the store's near dedup at deposit,
 off by default, and there structure proposes and bytes decide: one differing run

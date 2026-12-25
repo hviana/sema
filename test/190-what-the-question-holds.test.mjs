@@ -5,49 +5,6 @@
 // decides is whether the question says what TELLS the form from the others, read
 // by the fold's own inner product on the bytes, and whether it writes what the
 // experience is about.
-//
-//   190.1 a question about nothing stored is silent, however much frame it
-//         shares; the same frame around a stored thing answers;
-//   190.2 another thing in the form's place is no damage of it, and damage is
-//         no other thing;
-//   190.3 parts of two forms are no form;
-//   190.4 a near twin is an ambiguity where the question lacks what tells the
-//         two apart, and none where it has it;
-//   190.5 a thing named inside a question that asks past it is where the
-//         reasoning starts, not the answer;
-//   190.6 the law is of bytes: raw sequences, damaged, cut and foreign;
-//   190.9 a name never stored, in the frame every form shares, is not the
-//         stored name it is spelled most like; a stored one misspelled is;
-//   190.10 a form that writes all of what followed it is about the rest;
-//   190.11 a chain is followed whatever else is stored: what the question writes
-//         beside a form is no rival's evidence against it;
-//   190.12 one mark replaced, swapped or damaged anywhere in a name, or a few
-//         bytes of a raw sequence, still name it; half of it does not;
-//   190.13 a question put in another order is the same question;
-//   190.14 a form written in full is held in full, however short its parts and
-//         whatever stands between them, and no half of it is;
-//   190.15 a statement answers the question it is the answer to, in the
-//         question's own order; another thing's does not;
-//   190.16 a run the answer happens to share with the frame is not what the
-//         form is about;
-//   190.17 a topic written in full is answered beside one the store does not
-//         know;
-//   190.18 what a form says in several places is told apart in each: other
-//         codes in a record's fields are another record;
-//   190.19 several damaged places are still one name, text or not;
-//   190.20 a name known elsewhere is not a damaged one here, and a part
-//         written of one form is no answer to a question of two;
-//   190.21 the index proposes and the bytes order what it proposes;
-//   190.22 one part swapped or several, known or never seen, is one law;
-//   190.23 a known question keeps its answer beside the same asked of a
-//         stranger;
-//   190.24 a chain is followed where the question opens as no form does, and
-//         where the store tells the relation of many;
-//   190.25 a form a rival repeats a piece of is still told from it;
-//   190.26 what is asked of others is not answered by naming the one asked of;
-//   190.27 one window shared with a stored name is no topic and no analog;
-//   190.28 what is asked again of a stretch is not voiced with it, and what one
-//         piece stands on is no further topic.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -1026,5 +983,58 @@ test("190.33 a frame begun for another subject is not completed from its instanc
       because("horses", "swift", "ridden"),
     ]),
     [["because goats are fierce, goats are", ""]],
+  );
+});
+
+test("190.34 a letter wrong in a name is that name, whatever is told of it", async () => {
+  const towns = [
+    ["France", "Paris"],
+    ["Norway", "Oslo"],
+    ["Hungary", "Budapest"],
+    ["Kenya", "Nairobi"],
+    ["Denmark", "Copenhagen"],
+  ];
+  const asked = (x) => `What is the capital of ${x}?`;
+  const slips = towns.flatMap(([x, c]) =>
+    [1, x.length >> 1, x.length - 1].map((p) => [
+      asked(`${x.slice(0, p)}z${x.slice(p + 1)}`),
+      c,
+    ])
+  );
+  await asks(
+    await mindOf(towns.flatMap(([x, c]) => [
+      [asked(x), c],
+      [x, `${x} has a long history.`],
+    ])),
+    // …and a stranger's name in its place is not.
+    [...slips, [asked("Peru"), ""]],
+  );
+});
+
+test("190.35 a scrap of a name is no form the question writes in full", async () => {
+  const f = [
+    ["What is the capital of France?", "Paris"],
+    ["What is the capital of Spain?", "Madrid"],
+    ["What is the capital of Italy?", "Rome"],
+    ["What is the capital of Norway?", "Oslo"],
+    ["Tell me the king from France", "king fact number 4."],
+    ["Tell me the flag from France", "flag fact number 4."],
+  ];
+  await asks(await mindOf(f), [["France, what is the capital?", "Paris"]]);
+});
+
+test("190.36 what a rival writes in the form's place is the rival's", async () => {
+  await asks(
+    await mindOf([
+      ["status of order 1042", "shipped"],
+      ["current status of order 1042", "shipped"],
+      ["status of order 1077", "pending"],
+      ["What is the capital of France?", "Paris"],
+      ["Who wrote Hamlet?", "Shakespeare"],
+    ]),
+    [
+      ["current status of order 1042", "shipped"],
+      ["current status of order 1077", "pending"],
+    ],
   );
 });
