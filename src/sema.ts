@@ -41,8 +41,9 @@ export const bindSeat = (space: Space, v: Vec, seat: number): Vec =>
  * the lowest seats and the right half uses the highest seats.  Growing a node
  * at one edge therefore preserves the coordinates anchored at the other edge,
  * while every position remains injective as long as
- * `0 <= index < size <= seatCount`.  The helper is shared by perception and by
- * synthetic/canonical folds so there is exactly one structural algebra. */
+ * `0 <= index < size <= seatCount`.  Read by the key that groups an over-long
+ * row (geometry.ts, `shapeCoord`); a content vector places its bytes itself
+ * (position.ts). */
 export function twoEndedSeat(
   seatCount: number,
   size: number,

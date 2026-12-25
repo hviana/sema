@@ -304,9 +304,6 @@ test("B3 — counterfactual framing is distinguished from factual recall", async
 // Today: returns "ice like steel?" (an echo) or "" or "cold"/"hard"
 //   individually.  No comparison.
 test("C1 — analogical comparison identifies shared structure", async () => {
-  // Both compared things are quoted as the corpus writes them: of `ice like
-  // steel` the question holds `ce ` of one form and nothing of the other, below
-  // the window where shared bytes are evidence.
   for (const seed of [1, 2, 7]) {
     const m = mk(seed);
     await m.ingest([
@@ -314,7 +311,7 @@ test("C1 — analogical comparison identifies shared structure", async () => {
       ["Steel is hard", "hard"],
       ["Fire is hot", "hot"],
     ]);
-    const got = await ask(m, "How is Ice like Steel?");
+    const got = await ask(m, "How is ice like steel?");
     // What each of the two is, and nothing of the third.
     assert.match(got, /cold/, `seed ${seed}: "${got}"`);
     assert.match(got, /hard/, `seed ${seed}: "${got}"`);

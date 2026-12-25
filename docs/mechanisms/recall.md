@@ -30,10 +30,18 @@ and is about nothing it writes otherwise (`Held.fullest`), the climb's first
 point and the nearest gist. Each is an **experience**, a form and what followed
 it.
 
-**Held.** `H(a, b)` is the product of the two contents, transported to where
-they agree best (`kernel.ts`, `placed`), over the smaller magnitude, scale by
-scale. Of what tells `z`, the stretch of `x` the question `q` stands on, from
-each rival `y` that leads elsewhere, `q` holds what tolerated damage leaves
+**Held.** The question holds `x` when it holds what tells it from every rival
+`y`, a proposed form that leads elsewhere, and writes nothing else in its place.
+Where it says the form, that is read to the byte (`Held.tells`): it writes more
+than half of what `y` does not, in whatever order. So a slip in a name, the
+question put the other way round, and a chain (from `Who composed W?` to
+`Where was the composer of W born?`) all hold it, and what the question writes
+beside the form is no evidence for a rival (`test/190.11`–`190.13`).
+
+Where it holds only a stretch `z` of a longer experience, the kernel weighs it.
+`H(a, b)` is the product of the two contents, transported to where they agree
+best (`kernel.ts`, `placed`), over the smaller magnitude, scale by scale. Of
+what tells `z` from each rival, `q` holds what tolerated damage leaves
 (`reachByScale`, `thresholds.md`):
 
 ```
@@ -42,8 +50,7 @@ H(q,x) − H(q,y)  ≥  Σₘ reachₘ · (z² − H(z,y))ₘ        no rival: y
 
 What `x` and `y` share, an opening every form has or a template, stands on both
 sides and tells little: only over equal magnitudes would it cancel. A stretch
-every form writes names none, though no rival is proposed. A question that
-writes all of `x` in order holds it however far apart the parts stand.
+every form writes names none, though no rival is proposed.
 
 **Named.** An experience is about the longest run its form and what followed it
 share; a form that writes all of what followed (`rubber is elastic`, `elastic`)
@@ -51,20 +58,24 @@ is about the rest of it (`Held.names`). The question names it by writing most of
 it, or most of what tells it from every rival. One that writes something else
 there is refused, and so is one that writes, in place of a piece the store tells
 of elsewhere, a window or more of its own. So is one that keeps the **frame** a
-rival has too and, in the place between, writes its own instead of most of what
-tells the two apart (`Held.rewrites`): damage falls anywhere, another thing
-falls exactly there, and a frame alone (`the population of`) is no name
-(`test/190.9`). A question that names it, and that no rival it names explains
-better, is answered though it holds little of the form's wording. Either way it
-is only a **premise** (`mechanism-market.md`) where the question **asks past**
-it: says, beside what the experience accounts for, something the store knows and
-the experience does not write (`Held.asksPast`).
+rival has too and, in the place between, takes away as much of what tells the
+two apart as it keeps, or writes as much of its own (`Held.rewrites`,
+`test/190.9`): damage leaves most of a name, and a frame alone
+(`the population of`) is none. Both count bytes: a name never stored that keeps
+most of a stored one's bytes, in order, is read as that one damaged. A question
+that names it, and that no rival it names explains better, is answered though it
+holds little of the form's wording. Either way it is only a **premise**
+(`mechanism-market.md`) where the question **asks past** it: says, beside what
+the experience accounts for, something the store knows and the experience does
+not write (`Held.asksPast`).
 
 **A stretch of a question** (`closure.md`) is a topic of its own when it says
 most of a form or what the form is about: `Thank you very much!` closes many. It
 may leave to the rest of the question what the two share: `and France?`, after
-the capital of Italy was asked, completes the question about France in full and
-in order, and writes nothing else (`Held.elided`, `test/37` 37.9).
+the capital of Italy was asked, completes the question about France in full, and
+writes nothing else (`Held.elided`, `test/37` 37.9). What the two share may
+stand after it as well: of several things each asked
+`the X tower, who sweeps it?`, every one is answered (`test/14`).
 
 **Said another way.** Where the corpus shows the question's part and the form's
 to stand for one another (`exact-vs-approximate.md`), the question is read as

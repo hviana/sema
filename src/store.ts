@@ -419,12 +419,10 @@ export interface Store {
    *  IVF probe to every cluster (see {@link AbstractStore.efFor}'s doc) —
    *  for refusal-path-only callers where an approximate top-√C-clusters
    *  search is not the same discriminator as the caller's own byte-exact
-   *  verification: a rarer
-   *  paraphrase can score lower than hundreds of unrelated hits by pure
-   *  fold-geometry structural distance (a middle-of-string mismatch
-   *  perturbs the tree hash far more than a tail mismatch of the same
-   *  byte length) and so never even reach a probed cluster, no matter how
-   *  large k is — k only reorders WITHIN the clusters already probed. */
+   *  verification: a rarer paraphrase shares less with v than hundreds of
+   *  forms of the same frame do, and may never reach a probed cluster, no
+   *  matter how large k is — k only reorders WITHIN the clusters already
+   *  probed. */
   resonate(v: Vec, k: number, exhaustive?: boolean): Promise<Hit[]>;
   /** Mark a node as a RESONANCE TARGET — promote its gist into the content
    *  index so {@link resonate} can find it.  A node's gist is captured at intern

@@ -1,7 +1,8 @@
 # One scale law for position and content
 
-Successor of [NOVELTY.md](NOVELTY.md); scripts in `kern7/`. **Exploratory: development
-data only, one draw or a few seeds, nothing frozen, nothing adopted.**
+Successor of [NOVELTY.md](NOVELTY.md); scripts in `kern7/`. Sections 1 to 6 are
+**exploratory**: development data, one draw or a few seeds. Section 7 freezes the
+fold, which is the one in `src/position.ts`; section 8 measures it in the engine.
 
 Four faults were left: the weight, content at a single scale (4 bytes, all or
 nothing), a magnitude that says only the length, and a ceiling (the fold is a

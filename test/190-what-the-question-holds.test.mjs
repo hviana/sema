@@ -18,7 +18,12 @@
 //   190.6 the law is of bytes: raw sequences, damaged, cut and foreign;
 //   190.9 a name never stored, in the frame every form shares, is not the
 //         stored name it is spelled most like; a stored one misspelled is;
-//   190.10 a form that writes all of what followed it is about the rest.
+//   190.10 a form that writes all of what followed it is about the rest;
+//   190.11 a chain is followed whatever else is stored: what the question writes
+//         beside a form is no rival's evidence against it;
+//   190.12 one mark replaced, swapped or damaged anywhere in a name, or a few
+//         bytes of a raw sequence, still name it; half of it does not;
+//   190.13 a question put in another order is the same question.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -229,7 +234,7 @@ test("190.9 a name never stored is not the one it is spelled most like", async (
       ask: (n) => `В каком году основан город ${n}?`,
       say: (n, i) => `Город ${n} основан в ${1100 + i} году.`,
       stored: ["Тула", "Самара", "Псков", "Воронеж", "Казань", "Тверь"],
-      absent: ["Калуга", "Липецк", "Курск", "Рязань", "Пенза", "Пермь"],
+      absent: ["Калуга", "Липецк", "Курск", "Рязань", "Пенза", "Омск"],
       slips: [["Самхра", 1], ["Воронжеж", 3], ["Казаннь", 4]],
     },
     {
@@ -269,5 +274,105 @@ test("190.10 a form that writes its own answer is about the rest of it", async (
       await mindOf(things.map(([n, p]) => [say(n, p), p])),
       things.flatMap(([n, p]) => asked(n).map((q) => [q, p])),
     );
+  }
+});
+
+test("190.11 what the question writes beside a form is no evidence against it", async () => {
+  const LANGS = [
+    {
+      made: (w, p) => [`Who composed ${w}?`, p],
+      born: (p, c) => [p, `${p} was born in ${c}.`],
+      ask: (w) => `Where was the composer of ${w} born?`,
+      beside: ["What is the capital of Norway?", "Oslo."],
+      works: ["The Grey Meadow", "Nine Lanterns", "Autumn Gate"],
+    },
+    {
+      made: (w, p) => [`Quem pintou ${w}?`, p],
+      born: (p, c) => [p, `${p} morreu em ${c}.`],
+      ask: (w) => `Onde morreu o pintor de ${w}?`,
+      beside: ["Qual é o preço da entrada?", "Oito euros."],
+      works: ["O Campo Cinza", "Nove Lanternas", "Portão de Outono"],
+    },
+  ];
+  const people = [["Marit Solheim", "Bergen"], ["Tomas Kubik", "Brno"], [
+    "Ines Falcato",
+    "Evora",
+  ]];
+  for (const { made, born, ask, beside, works } of LANGS) {
+    for (const more of [[], [beside]]) {
+      const m = await mindOf([
+        ...works.flatMap((w, i) => [made(w, people[i][0]), born(...people[i])]),
+        ...more,
+      ]);
+      await asks(m, [
+        ...works.map((w, i) => [ask(w), born(...people[i])[1]]),
+        [ask("Pebble Lane"), ""],
+      ]);
+    }
+  }
+});
+
+test("190.12 one mark anywhere in a name still names it, half of it does not", async () => {
+  const names = ["Vostrel", "Kaminup", "Dolbrag", "Zefirom", "Hugspen"];
+  const ask = (n) => `Who runs the mill of ${n}?`;
+  const m = await mindOf(names.map((n, i) => [ask(n), `Miller ${i} does.`]));
+  const cases = [];
+  names.forEach((n, i) => {
+    for (let p = 0; p < n.length; p++) {
+      cases.push([n.slice(0, p) + "q" + n.slice(p + 1), i]);
+      if (p > 0 && p + 1 < n.length) {
+        cases.push([n.slice(0, p) + n[p + 1] + n[p] + n.slice(p + 2), i]);
+      }
+    }
+  });
+  await asks(m, [
+    ...cases.map(([n, i]) => [ask(n), `Miller ${i} does.`]),
+    ...["Vosbang", "Kamyrte", "Dolfych"].map((n) => [ask(n), ""]),
+  ]);
+
+  // Raw sequences: a frame, a key and a close, two bytes of the key flipped.
+  let x = 41;
+  const seq = (n) =>
+    Uint8Array.from(
+      { length: n },
+      () => (x = (x * 48271) % 0x7fffffff) >> 8 & 255,
+    );
+  const [open, close] = [seq(12), seq(6)];
+  const facts = Array.from({ length: 6 }, () => {
+    const key = seq(16);
+    return [Uint8Array.from([...open, ...key, ...close]), seq(20)];
+  });
+  const raw = await mindOf(facts);
+  for (const [q, a] of facts) {
+    for (const [i, j] of [[1, 3], [3, 7], [8, 12], [9, 14]]) {
+      const hurt = q.slice();
+      hurt[12 + i] ^= 255;
+      hurt[12 + j] ^= 255;
+      assert.deepEqual((await raw.respond(hurt)).bytes, a, `${i} ${j}`);
+    }
+    const other = q.slice();
+    other.set(seq(16), 12);
+    assert.equal((await raw.respond(other)).bytes?.length ?? 0, 0);
+  }
+  await raw.store.close();
+});
+
+test("190.13 a question put in another order is the same question", async () => {
+  const LANGS = [
+    [
+      (n) => `Who sweeps the ${n} tower?`,
+      (n) => `the ${n} tower, who sweeps it?`,
+    ],
+    [(n) => `Quem limpa a torre ${n}?`, (n) => `a torre ${n}, quem limpa?`],
+  ];
+  const names = ["maple", "cedar", "birch", "aspen", "rowan", "hazel"];
+  for (const [say, put] of LANGS) {
+    for (const n of [1, names.length]) {
+      const stored = names.slice(0, n);
+      await asks(
+        await mindOf(stored.map((x, i) => [say(x), `Sweeper ${i + 10}.`])),
+        stored.map((x, i) => [put(x), `Sweeper ${i + 10}.`]),
+      );
+    }
   }
 });

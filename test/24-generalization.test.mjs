@@ -433,7 +433,7 @@ test("3.1 — the number of topics is read from the question, not a constant", a
     1,
     "a single-topic query must yield exactly one root (no fragmentation)",
   );
-  assert.ok(await climb(TWO_TOPIC_QUERY) >= 2);
+  assert.equal(await climb(TWO_TOPIC_QUERY), 2);
 
   const topics = [
     [

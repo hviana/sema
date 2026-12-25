@@ -474,13 +474,13 @@ test("inference: the markets a question opens grow with its topics, and unknown 
       i,
     ) => [`Who looks after the ${x} garden?`, `Keeper ${i + 100} does.`]),
   );
-  for (const k of [2, 6, 12]) {
+  for (const k of [1, 2, 6, 12]) {
     const asked = names.slice(0, k);
     const got = await mind.respondText(
       asked.map((x) => `the ${x} garden, who looks after it?`).join(" "),
     );
     const told = asked.filter((_, i) => got.includes(`Keeper ${i + 100} `));
-    assert.ok(told.length >= k - 1, `${k} topics, answered ${told.length}`);
+    assert.equal(told.length, k);
     assert.ok(
       mind.lastCost.counters.topicGroundings <= 2 * k + 1,
       `${k} topics opened ${mind.lastCost.counters.topicGroundings} markets`,

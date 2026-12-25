@@ -1838,6 +1838,12 @@ function swapOf(
       return knownElsewhere(ctx, raw);
     }
   }
+  // …and one it still writes most of, byte for byte, is that part damaged.
+  const own = offsetCanon(ctx, storedPart);
+  if (
+    own.length === askedCanon.length &&
+    2 * own.filter((v, i) => v === askedCanon[i]).length > own.length
+  ) return knownElsewhere(ctx, raw);
   return licensed(ctx, raw, [a, fe], [a, qe])
     ? null
     : { stored: [a, fe], asked: [a, qe] };

@@ -804,7 +804,11 @@ test("PRECEDENT: a subject's answer is asked when the precedents share more than
   let refused = 0, bound = 0, wrong = 0;
   for (const [q, code] of questions) {
     const steps = [];
-    const r = await m.respond(q, (st) => steps.push(st.mechanism.at(-1)));
+    // The question's own grounding: a stretch its answer leaves unexplained is
+    // asked again (fuseAttention), and may well add nothing.
+    const r = await m.respond(q, ({ mechanism }) => {
+      if (!mechanism.includes("fuseAttention")) steps.push(mechanism.at(-1));
+    });
     if (steps.includes("unaskedPrecedent")) refused++;
     if (steps.includes("bindPrecedent")) {
       bound++;
