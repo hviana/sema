@@ -336,7 +336,7 @@ test("separation: unrelated streams stay inside the noise the derived bars assum
 test("the derived bars stay derived — no tuned constants creep in", () => {
   const mean = (of) =>
     SCALES.reduce((sum, m) => sum + of(m), 0) / SCALES.length;
-  assert.equal(reachThreshold(W), mean((m) => (1 - 1 / (2 * W)) ** m));
+  assert.equal(reachThreshold(), mean((m) => (1 - 1 / (2 * W)) ** m));
   assert.equal(estimatorNoise(D), 1 / Math.sqrt(D));
   assert.equal(significanceBar(D), 3 / Math.sqrt(D));
   assert.equal(identityBudget(D, W, 64), 64 / Math.sqrt(D));

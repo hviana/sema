@@ -13,8 +13,8 @@ composition) every one is asked, or is a fact **cited** for what it says itself
 (`Ice is cold`) beside another, where the question names one of them. What reads
 none, constructed or cut from the question, stands on its own accounting: where
 the question asks no form it speaks for, it explains most of the question, by
-what each byte adds (`shareOf`), frame aside, or it is refused. A computed piece
-owes none of it. It is a premise where the forms it speaks for (`used`) leave
+its novelty (`contrast`), frame aside, or it is refused. A computed piece owes
+none of it. It is a premise where the forms it speaks for (`used`) leave
 something owed (`Where was Mira Osk born?`, of a `Mira Osk` two facts meet at;
 `test/160.7`). The composition stands only on licensed sites (`compose`), so one
 refused topic does not take the others with it. What named the step from a form

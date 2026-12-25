@@ -4,7 +4,6 @@
 // index and grounds the learned form it holds: the question itself first, then
 // the forms the response proposes, each under the one law (held.ts).
 
-import { significanceBar } from "../../geometry.js";
 import type { MindContext } from "../types.js";
 import { read, resolve } from "../primitives.js";
 import { hubBound } from "../traverse.js";
@@ -91,12 +90,7 @@ export async function recallByResonance(
   // or but for damage; the licence reads them (`licenceOfQuestion`).
   // One that only restates the question is read backwards: what followed the
   // same bytes elsewhere is no answer to them.
-  const propose = significanceBar(ctx.store.D);
-  const near = [
-    ...pre.spelled(),
-    ...whole.filter((h) => h.score >= propose).map((h) => h.id),
-  ];
-  for (const id of near) {
+  for (const id of [...pre.spelled(), ...whole.map((h) => h.id)]) {
     const l = await pre.licenceOfQuestion(id);
     if (l === null) continue;
     const twin = restates(query, read(ctx, id), 0, {

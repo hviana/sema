@@ -10,7 +10,7 @@
 // Implementation split across src/mind/*.ts — this file assembles the Mind class.
 
 import type { Held } from "./held.js";
-import { type Content, contentOf, contentSize, shareOf } from "../kernel.js";
+import { type Content, contentOf, contentSize, likeness } from "../kernel.js";
 import { cosine, makeKeyring, rng, setVecConfig, Vec } from "../vec.js";
 import { Sema, Space } from "../sema.js";
 import { sampleCorpus, searchCorpus } from "./corpus.js";
@@ -1212,13 +1212,12 @@ export class Mind implements MindContext {
     if (said.length === 0) return silence;
     const [x, ...others] = said;
     const { maxGroup: W } = this.space;
-    const reach = reachThreshold(W);
+    const reach = reachThreshold();
     const { length: n } = x.bytes;
-    const but = (span: [number, number]): number =>
-      shareOf(contentOf(x.bytes), [span]);
-    const least = n <= W
-      ? reach
-      : Math.max(reach, but([0, n - W]), but([W, n]));
+    const whole = contentOf(x.bytes);
+    const but = (...span: [number, number]): number =>
+      likeness(contentOf(x.bytes.subarray(...span)), whole);
+    const least = n <= W ? reach : Math.max(reach, but(0, n - W), but(W, n));
     const apart = others.every((y) =>
       bytesEqual(x.bytes, y.bytes) ||
       x.near - y.near >= reach * (1 - cosine(x.gist, y.gist))

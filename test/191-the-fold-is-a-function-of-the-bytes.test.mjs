@@ -18,7 +18,7 @@ import {
   contentOf,
   likeness,
   mutual,
-  shareOf,
+  contrast,
   shares,
 } from "../dist/src/kernel.js";
 import { cosine, normalize, randomUnit, rng } from "../dist/src/vec.js";
@@ -112,12 +112,13 @@ test("191.5 composition is of content: a vector no byte is known of is refused",
 test("191.6 same length, other recurrence: a span weighs what it says that is new", () => {
   const text = "a quick brown fox jumps over it.", run = "=".repeat(32);
   const both = contentOf(enc(text + run));
-  const half = shareOf(both, [[0, 32]]), rest = shareOf(both, [[32, 64]]);
-  assert.ok(half > 0.7 && rest < 0.3, `text ${half}, run ${rest}`);
-  assert.ok(Math.abs(half + rest - 1) < 1e-9, "the two are all of it");
-  // Diverse bytes are all equally new: there the share is the length's.
+  const [half, rest] = contrast(both, [[0, 32]]);
+  assert.ok(half > 4 * rest, `text ${half}, run ${rest}`);
+  // Diverse bytes are all equally new, wherever they stand.
   const plain = contentOf(enc("abcdefghijklmnopqrstuvwxyz012345"));
-  assert.ok(Math.abs(shareOf(plain, [[0, 8]]) - 1 / 4) < 0.05);
+  const [head, middle, tail] = [0, 12, 24]
+    .map((at) => contrast(plain, [[at, at + 8]])[0]);
+  assert.ok(head === middle && middle === tail, `${head} ${middle} ${tail}`);
   // Near magnitudes, other lengths: the run three times as long says no more.
   const [short, long] = [32, 96].map((n) => contentOf(enc("=".repeat(n))));
   assert.ok(long.mass < 2 * short.mass, `${long.mass} against ${short.mass}`);

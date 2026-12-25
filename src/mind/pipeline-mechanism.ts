@@ -25,7 +25,13 @@ import {
   significanceBar,
   twoQuanta,
 } from "../geometry.js";
-import { type Content, likeness } from "../kernel.js";
+import {
+  type Content,
+  likeness,
+  placed,
+  total,
+  WINDOW_MASS,
+} from "../kernel.js";
 import { windowIds } from "./canonical.js";
 import { Held } from "./held.js";
 import { type Licence, licence, licenceOfQuestion } from "./licence.js";
@@ -184,14 +190,30 @@ export class Precomputed {
     );
   }
 
+  /** Whether a hit shares with the question more than chance: a window of what
+   *  they say, or all of the shorter; of a form too long to read, what its gist
+   *  estimates past the noise. */
+  private isNear({ id, score }: Hit): boolean {
+    const { ctx, content } = this;
+    const c = contentAt(
+      ctx,
+      id,
+      phraseCap(this.query.length, ctx.space.maxGroup),
+    );
+    return c === null ? score >= significanceBar(ctx.store.D) : total(
+      placed(content, c),
+    ) >= Math.min(WINDOW_MASS, total(content.own), total(c.own));
+  }
+
   private _proposed?: Promise<readonly number[]>;
   /** The forms the response proposes as what the question asks: the nearest
    *  gists, and the climb's points of attention.  Votes and gists say where to
    *  look, never that the question says it ({@link licence}). */
   proposed(): Promise<readonly number[]> {
     return this._proposed ??= this.resonance().then(async (hits) => {
-      const near = hits[0]?.score >= significanceBar(this.ctx.store.D);
-      const roots = near ? (await this.attention()).roots : [];
+      const roots = hits.some((h) => this.isNear(h))
+        ? (await this.attention()).roots
+        : [];
       return [...hits.map((h) => h.id), ...roots.map((r) => r.anchor)];
     });
   }

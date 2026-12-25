@@ -393,7 +393,7 @@ export class Held {
       content,
       parts,
       said,
-      (inside) => damageLeaves(W, inside),
+      damageLeaves,
     );
     return held > 0 &&
       (held >= owed || all - spanBytes(clipped(parts, said)) <=

@@ -13,9 +13,10 @@ import {
   restates,
   type Span,
   unexplainedSpans,
+  unionSpans,
 } from "./derivation.js";
 import { CONCEPT, STEP } from "./graph-search.js";
-import { contentOf, shareOf } from "../kernel.js";
+import { contentOf, contrast } from "../kernel.js";
 import { Held } from "./held.js";
 import type { MechanismResult, Precomputed } from "./pipeline-mechanism.js";
 import { read, resolve } from "./primitives.js";
@@ -247,9 +248,10 @@ function isCited(ctx: MindContext, id: number, most: number): boolean {
     indexOf(read(ctx, id, most), read(ctx, next, most), 0) >= 0;
 }
 
-/** WHETHER THESE SPANS EXPLAIN MOST OF THE QUESTION, by what each byte of it adds
- *  (`shareOf`): silence explains nothing, and what explains less than it leaves
- *  is no better.  What is nothing but frame neither explains nor is owed. */
+/** WHETHER THESE SPANS EXPLAIN MOST OF THE QUESTION, by the novelty they hold and
+ *  what the rest adds to it ({@link contrast}): silence explains nothing, and
+ *  what explains less than it leaves is no better.  What is nothing but frame
+ *  neither explains nor is owed. */
 function explainsMost(
   ctx: MindContext,
   query: Uint8Array,
@@ -257,8 +259,8 @@ function explainsMost(
 ): boolean {
   const content = contentOf(offsetCanon(ctx, query));
   const frame = scaffoldSpans(ctx, query);
-  const all = shareOf(content, [...accounted, ...frame]);
-  return all - shareOf(content, frame) >= 1 - all;
+  const [held, left] = contrast(content, unionSpans([...accounted, ...frame]));
+  return held - contrast(content, unionSpans(frame))[0] >= left;
 }
 
 /** THE ONE JUDGEMENT OF A CANDIDATE, whoever proposed it: null when what it read

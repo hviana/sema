@@ -49,8 +49,8 @@ export function identityBudget(
  *  A gram of m symbols survives when all of them do, (1 − 1/(2W))^m
  *  ({@link damageLeaves}), so the bar of a cosine is the mean of that over the
  *  fold's {@link SCALES}.  Derived, never tuned. */
-export function reachThreshold(maxGroup: number): number {
-  const left = SCALES.map((m) => damageLeaves(maxGroup, m));
+export function reachThreshold(): number {
+  const left = SCALES.map(damageLeaves);
   return left.reduce((a, b) => a + b, 0) / left.length;
 }
 
@@ -59,8 +59,8 @@ export function reachThreshold(maxGroup: number): number {
  *  two contents apart is not spread evenly over the scales — where symbols are
  *  few, only the long grams differ — and damage takes the long grams first, so
  *  a reading of what is TOLD asks this of each gram ({@link standing}). */
-export function damageLeaves(maxGroup: number, symbols: number): number {
-  return (1 - 1 / (2 * maxGroup)) ** symbols;
+export function damageLeaves(symbols: number): number {
+  return (1 - 1 / (2 * SCALES[1])) ** symbols;
 }
 
 /** The estimator's own noise floor: 1/√D — ONE standard deviation of the

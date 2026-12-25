@@ -60,7 +60,7 @@ import {
   walkCache,
 } from "./junction.js";
 import type { Vec } from "../vec.js";
-import { contentOf, gramShare, shareOf, shares } from "../kernel.js";
+import { contentOf, contrast, gramShare, shares } from "../kernel.js";
 import { concatBytes, indexOf, latin1, sharedEnds } from "../bytes.js";
 import {
   clipped,
@@ -2934,13 +2934,14 @@ async function crossRegionVotes(
             query.subarray(regions[ei].start, regions[ei].end)
           ),
         ];
-        mutual = confidence * shareOf(
+        const [said, rest] = contrast(
           contentOf(whole),
-          parts.map((p): [number, number] => {
+          unionSpans(parts.map((p): [number, number] => {
             const at = indexOf(whole, p, 0);
             return [at, at + p.length];
-          }),
+          })),
         );
+        mutual = said > 0 ? confidence * said / (said + rest) : 0;
       }
 
       const w = (mutual * idf) / reach.roots.length;

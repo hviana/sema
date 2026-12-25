@@ -4,9 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  damageLeaves,
   estimatorNoise,
   identityBudget,
-  reachByScale,
   reachThreshold,
   significanceBar,
 } from "../dist/src/geometry.js";
@@ -68,12 +68,12 @@ test("identity, reach, and significance remain derived laws", () => {
   // A gram of m symbols survives when all of them do, so the bar is the mean
   // of (1 - 1/2W)^m over the scales the fold reads.
   assert.deepEqual(
-    reachByScale(W),
+    SCALES.map(damageLeaves),
     SCALES.map((m) => (1 - 1 / (2 * W)) ** m),
   );
   assert.equal(
-    reachThreshold(W),
-    reachByScale(W).reduce((a, b) => a + b, 0) / SCALES.length,
+    reachThreshold(),
+    mean(SCALES.map(damageLeaves)),
   );
   assert.equal(significanceBar(D), 3 / Math.sqrt(D));
   // Identity tolerates one run of at most a window and 1/sqrt(D) of the span:
@@ -95,7 +95,7 @@ test("the reach bar is what one symbol damaged in every two quanta leaves", () =
       const b = a.map((x) => rand() < rate ? (x + 1 + byte() % 255) % 256 : x);
       return likeness(contentOf(a), contentOf(b));
     }));
-  const bar = reachThreshold(W);
+  const bar = reachThreshold();
   assert.ok(Math.abs(left(1 / (2 * W)) - bar) < estimatorNoise(D));
   assert.ok(left(1 / W) < bar - significanceBar(D));
 });

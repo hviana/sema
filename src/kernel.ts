@@ -12,16 +12,22 @@ import { LifeMemo } from "./memo.js";
 
 const W = DEFAULT_CONFIG.geometry.maxGroup;
 /** What two copies of a unit `d` positions apart keep of one another: the mean
- *  of cos(d/λ) over the fold's log-uniform wavelengths, by quadrature. */
-const RATES = Array.from(
-  { length: 64 },
-  (_, h) => 1 / (W * Math.pow(W ** 4, (h + 0.5) / 64)),
-);
-const KEPT = Float64Array.from({ length: FAR }, (_, d) => {
-  let s = 0;
-  for (const r of RATES) s += Math.cos(r * d);
-  return s / RATES.length;
-});
+ *  of cos(d/λ) over the fold's log-uniform wavelengths.  It is 1 at 0 and falls
+ *  by (cos(d/W) − cos(d/FAR)) / (d · ln(FAR/W)), summed here by Simpson's rule,
+ *  whose error a unit step leaves below 1e-6. */
+const KEPT = (() => {
+  const falls = (d: number): number =>
+    d === 0
+      ? 0
+      : (Math.cos(d / W) - Math.cos(d / FAR)) / (d * Math.log(FAR / W));
+  const kept = new Float64Array(FAR);
+  kept[0] = 1;
+  for (let d = 1; d < FAR; d++) {
+    kept[d] = kept[d - 1] +
+      (falls(d - 1) + 4 * falls(d - 0.5) + falls(d)) / 6;
+  }
+  return kept;
+})();
 
 /** Opens the key of a gram its span cut short: no byte. */
 const CUT = "\u0100";
@@ -99,10 +105,10 @@ function sumsOf(step: number): Float64Array {
  *  periodic gram weighs the same at every place, so they are few however long
  *  the span is; steps go up to REACH, past which nothing is a repeat. */
 const RUNS = new LifeMemo<Run[]>();
+/** Fewer places than this are met one by one, to the same sum. */
+const FEW = W ** 3;
 const runsOf = (places: number[]): Run[] | null =>
-  places.length < 2 * RATES.length
-    ? null
-    : RUNS.of(places, () => split(places));
+  places.length < 2 * FEW ? null : RUNS.of(places, () => split(places));
 function split(places: number[]): Run[] {
   const runs: Run[] = [];
   for (let i = 0; i < places.length;) {
@@ -366,26 +372,6 @@ function novelty(): (at: number) => number {
 export function mutual(x: Content, y: Content): number {
   const [ofX, ofY] = shares(x, y);
   return ofX * ofY;
-}
-
-/** HOW MUCH OF A SPAN STANDS INSIDE `spans` of it, 0 to 1 — its bytes counted by
- *  how new each is there, over the scales, so a repeat weighs what it adds and
- *  not what it takes up.  Diverse bytes are all equally new: their share is
- *  their count. */
-export function shareOf(
-  x: Content,
-  spans: ReadonlyArray<readonly [number, number]>,
-): number {
-  let inside = 0, all = 0;
-  for (const grams of x.grams) {
-    for (const l of grams.values()) {
-      for (let i = 0; i < l.length; i += 2) {
-        all += l[i + 1];
-        if (spans.some(([s, e]) => s <= l[i] && l[i] < e)) inside += l[i + 1];
-      }
-    }
-  }
-  return all > 0 ? inside / all : 0;
 }
 
 /** The cosine of two spans. */
