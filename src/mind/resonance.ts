@@ -38,17 +38,17 @@ import { thingsIn } from "./recognition.js";
 //      similarity guess: any deposit containing L's bytes shares L's node (or
 //      L's canonical-window ids — position-independent identities), so
 //      climbing parents + containment links from L and R reaches every
-//      container exactly.  The legacy resonance seed (gist of the bare
+//      container exactly.  The resonance seed (gist of the bare
 //      concatenation — an object never learnt) could rank the true container
 //      out of its top-k; the ascent cannot.
 //
 //   2. EDGE JUNCTIONS.  A continuation edge IS junction information: when a
 //      learnt continuation of L contains R, the prefix before R is the learnt
 //      glue ("what comes after L on the way to R"); symmetrically, a learnt
-//      context of R that contains L yields its suffix after L.  The legacy
+//      context of R that contains L yields its suffix after L.  The
 //      bridge ignored edges entirely.
 //
-//   3. RESONANCE (the legacy path), kept as the last resort: containment
+//   3. RESONANCE, the last resort: containment
 //      links absent or saturated, the ANN may still surface a container.
 //
 // Selection among several junctions: the response guide (ctx._edgeGuide — the
@@ -254,32 +254,34 @@ async function bridgeUncached(
     return synonym.interior;
   }
 
-  // Tier 4 — the legacy resonance path (approximate, last resort).
+  // Tier 4 — resonance (approximate, last resort).
   const hits = await ctx.store.resonate(
     gistOf(ctx, joined),
     ctx.cfg.recallQueryK * 2,
   );
-  // `hits` arrive nearest-first, so the first containment-passing hit is also
-  // the best-scoring container — no further evidence comparison is needed.
-  for (const h of hits) {
-    // Same phrase-scale cap as the identity tiers: a hit longer than any
-    // admissible container is skipped without reconstructing it.
-    const f = read(ctx, h.id, maxContainer + 1);
-    if (f.length > maxContainer) continue;
-    if (f.length <= joined.length) continue; // no room for a connector
-    const li = indexOf(f, left, 0);
-    if (li < 0) continue;
-    const ri = indexOf(f, right, li + left.length);
-    if (ri < 0) continue;
-    ctx.trace?.step(
-      "bridge",
-      [rItem(left, "left"), rItem(right, "right")],
-      [rItem(f.subarray(li + left.length, ri), "connector", h.id)],
-      "resonant container — found by whole-gist resonance (approximate fallback)",
-    );
-    return f.subarray(li + left.length, ri);
-  }
-  return null;
+  const resonant = pickJunction(
+    ctx,
+    hits.flatMap((h): Junction[] => {
+      // Same phrase-scale cap as the identity tiers: a hit longer than any
+      // admissible container is skipped without reconstructing it.
+      const f = read(ctx, h.id, maxContainer + 1);
+      if (f.length > maxContainer) return [];
+      if (f.length <= joined.length) return []; // no room for a connector
+      const li = indexOf(f, left, 0);
+      if (li < 0) return [];
+      const ri = indexOf(f, right, li + left.length);
+      if (ri < 0) return [];
+      return [{ id: h.id, interior: f.subarray(li + left.length, ri) }];
+    }),
+  );
+  if (resonant === null) return null;
+  ctx.trace?.step(
+    "bridge",
+    [rItem(left, "left"), rItem(right, "right")],
+    [rItem(resonant.interior, "connector", resonant.id)],
+    "resonant container — found by whole-gist resonance (approximate fallback)",
+  );
+  return resonant.interior;
 }
 
 /** Join two spans with the learnt connector between them, when one exists —

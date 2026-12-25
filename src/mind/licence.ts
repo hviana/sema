@@ -171,13 +171,13 @@ export function licence(
 /** Whether the `fact` a licensed form leads to is what the question asks of it:
  *  the form is all of what is asked, or the question asks nothing else of what
  *  the fact is told of ({@link Held.asksOther}). */
-export function answersAs(
+export async function answersAs(
   l: Licence,
   fact: number | undefined,
-  proposed: readonly number[],
-): boolean {
+  pre: Precomputed,
+): Promise<boolean> {
   return l.whole === true || fact === undefined ||
-    !l.held.asksOther(l.id, fact, proposed);
+    !l.held.asksOther(l.id, fact, await pre.proposed());
 }
 
 /** The licence of form `id` on what the other forms a candidate used leave of
@@ -327,18 +327,25 @@ export async function judge(
   const fact = resolve(ctx, r.bytes);
   const leads = (id: number): boolean =>
     fact !== null && ctx.store.nextFirst(id, hubBound(ctx)).includes(fact);
+  // The question itself leads to it, and nothing past it is asked.
+  if (forms.every(leads)) {
+    for (const id of forms) {
+      if ((await pre.licenceOfQuestion(id))?.whole) {
+        return { ...r, premise: false, replaced: false };
+      }
+    }
+  }
   if (
     forms.length >= AGREEMENT && forms.every(leads) &&
     pre.held.vary(forms, await pre.proposed())
   ) return isUnasked(ctx, query, pre, r.bytes, forms) ? null : r;
   const most = phraseCap(query.length, ctx.space.maxGroup) + r.bytes.length;
-  const proposed = await pre.proposed();
   const told: Licence[] = [], cited: number[] = [];
   for (const id of forms) {
     const l = await pre.licence(id) ??
       await licenceOfRest(ctx, query, pre, id, r.used);
     const next = leads(id) ? fact! : guidedFirst(ctx, id);
-    if (l !== null && answersAs(l, next, proposed)) told.push(l);
+    if (l !== null && await answersAs(l, next, pre)) told.push(l);
     else if (leads(id)) continue;
     else if (forms.length >= AGREEMENT && isCited(ctx, id, most)) {
       cited.push(id);
@@ -350,6 +357,7 @@ export async function judge(
     return { ...r, premise: false, replaced: false };
   }
   if (isUnasked(ctx, query, pre, r.bytes, forms)) return null;
+  const proposed = await pre.proposed();
   const held = told.length === 1 ? told[0].held : pre.held;
   // What names the step from a form to what it leads to is explained with it,
   // and a form whose step is named is what the question is asked of.  Less than

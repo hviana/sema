@@ -881,28 +881,11 @@ export class GraphSearch {
         }
       },
       isGoal: (it) => it.kind === "cover" && it.p === queryLen,
-      // Admissible, consistent lower bound on the cost remaining to the goal
-      // cover(queryLen) — this is what makes the adapted A*LD search OUTPUT-SENSITIVE
-      // (work proportional to the answer, not to how densely the corpus enriched
-      // the query's sub-forms).  Without it the engine runs as uninformed
-      // Dijkstra and pops every zero-cost fuse before the goal; with it the
-      // agenda is ordered g + h, so the frontier is driven FORWARD toward full
-      // coverage instead of wallowing in low-position fragment fusions.
-      //
-      // The bound: whatever an item is, reaching the goal still requires the
-      // cover frontier to advance to queryLen, and the CHEAPEST any single
-      // covered position can be is the recognised-completion bridge (ε = MICRO,
-      // the minimum local cost in the ladder — every other move costs ≥ STEP).
-      // So the remaining query past the item's right edge is a guaranteed
-      // ≥ ε-per-byte cost.  cover(p) still owes [p,queryLen); a form/out at
-      // [i,j) can contribute coverage no further than j, so it still owes
-      // [j,queryLen).  Using ε (≤ every real per-byte cost, incl. PASS) keeps it
-      // a true lower bound; counting only the suffix past the right edge keeps it
-      // consistent (each forward rule pays ≥ ε per byte it advances the edge).
-      heuristic: (it) => {
-        const right = it.kind === "cover" ? it.p : it.j;
-        return (queryLen - right) * MICRO;
-      },
+      // Whatever an item is, the cover still has to cross it or what lies past
+      // it: one bridge at least, and a bridge is never cheaper than MICRO.  It
+      // may cross any number of bytes at that price, so no count of them bounds
+      // the cost.
+      heuristic: (it) => it.kind === "cover" && it.p === queryLen ? 0 : MICRO,
       rules: (it, costOf) => {
         if (it.kind === "cover") {
           return this.coverRules(it, coversDone, coverableByStart);

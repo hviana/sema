@@ -488,7 +488,7 @@ export interface Store {
    *  count-instead-of-materialise principle {@link prevCount} serves for the
    *  reverse relation.  One indexed point probe. */
   hasNext(id: NodeId): boolean;
-  /** What `id` follows (for reverse recall). */
+  /** What `id` follows (for reverse recall), in insertion order. */
   prev(id: NodeId): NodeId[];
   /** The first `limit` continuations of `id`, in the SAME order {@link next}
    *  returns (insertion order) — the CAPPED read for consumers bounded by the
@@ -496,9 +496,8 @@ export interface Store {
    *  read through this may grow with the corpus. */
   nextFirst(id: NodeId, limit: number): NodeId[];
   /** The first `limit` predecessors of `id`, in the SAME order {@link prev}
-   *  returns (NEWEST-first — prev is seq-descending; see the adapter) — the
-   *  capped read for reverse fan-ins, which are corpus-sized on a common
-   *  continuation. */
+   *  returns — the capped read for reverse fan-ins, which are corpus-sized on a
+   *  common continuation. */
   prevFirst(id: NodeId, limit: number): NodeId[];
   /** How many nodes `id` follows, up to `limit` — the reverse-edge SUPPORT
    *  count.  Decision points that only weigh evidence (chooseNext) must use this

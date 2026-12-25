@@ -178,11 +178,16 @@ export function lightestDerivation<I>(
         reconstruct(p, system, g, proof)
       );
       const prior = system.pool.get(key);
-      system.pool.set(key, {
-        item,
-        cost: (prior?.cost ?? 0) + cost,
-        contributions: [...(prior?.contributions ?? []), { rule, premises }],
-      });
+      if (prior === undefined) {
+        system.pool.set(key, {
+          item,
+          cost,
+          contributions: [{ rule, premises }],
+        });
+      } else {
+        prior.cost += cost;
+        prior.contributions.push({ rule, premises });
+      }
       return;
     }
     const current = g.get(key);

@@ -214,22 +214,12 @@ export async function ingestOne(
   const { tree, rootId, ids } = await deposit(ctx, input, true);
   ctx.store.indexTarget(rootId);
   await ctx.store.markWhole(rootId);
-  const parts: number[] = tree.kids
-    ? tree.kids.map((k) => ids.get(k)!)
-    : [rootId];
-  const stride = ctx.space.maxGroup;
-  if (parts.length > stride) {
-    for (let i = 0; i + stride < parts.length; i += stride) {
-      await ctx.store.link(parts[i], parts[i + stride]);
-    }
-    if ((parts.length - 1) % stride !== 0) {
-      const lastStart = Math.floor((parts.length - 1) / stride) * stride;
-      if (lastStart < parts.length - 1) {
-        await ctx.store.link(parts[lastStart], parts[parts.length - 1]);
-      }
-    }
-  } else {
-    for (const id of parts) ctx.store.indexTarget(id);
+  // The parts are chained in the order they were lived.  A byte is no
+  // experience: a text of one segment has no parts.
+  const parts = (tree.kids ?? []).map((k) => ids.get(k)!)
+    .filter((id) => id >= 0);
+  for (let i = 1; i < parts.length; i++) {
+    await ctx.store.link(parts[i - 1], parts[i]);
   }
   return Object.assign(tree, { id: rootId });
 }

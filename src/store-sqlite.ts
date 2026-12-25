@@ -1143,7 +1143,7 @@ export class SQliteStore extends AbstractStore implements Store {
   protected _dbGetPrevEdges(id: NodeId): NodeId[] {
     if (!this._selPrev) {
       this._selPrev = this.sqlite!.prepare(
-        "SELECT src FROM edge WHERE dst = ? ORDER BY seq DESC",
+        "SELECT src FROM edge WHERE dst = ? ORDER BY seq ASC",
       );
     }
     return (this._selPrev.all(id) as Array<{ src: number }>).map((r) => r.src);
@@ -1164,7 +1164,7 @@ export class SQliteStore extends AbstractStore implements Store {
   protected _dbGetPrevEdgesFirst(id: NodeId, limit: number): NodeId[] {
     if (!this._selPrevFirst) {
       this._selPrevFirst = this.sqlite!.prepare(
-        "SELECT src FROM edge WHERE dst = ? ORDER BY seq DESC LIMIT ?",
+        "SELECT src FROM edge WHERE dst = ? ORDER BY seq ASC LIMIT ?",
       );
     }
     return (this._selPrevFirst.all(id, limit) as Array<{ src: number }>)

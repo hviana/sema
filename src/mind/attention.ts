@@ -1622,17 +1622,9 @@ export function commitVotes(
         ).length,
       };
     })
-    // THE ORDER IS NOT A PREFERENCE: with equal evidence it decides ADMISSION,
-    // through the stable sort and the first-come overlap absorption below.
-    // Measured on test/34's corpus, query "red": the two candidates (`red
-    // circle` and `red square`) carry IDENTICAL `vote` and IDENTICAL `idfVote`
-    // (1.3863 each, three seeds), so this comparator leaves them tied and the
-    // stable sort keeps the ENUMERATION order — which is corpus-determined and
-    // admits `red square`, 60/60 seeds.  Adding an id tie-break (`|| a.anchor -
-    // b.anchor`) picks `red circle` instead and makes a single region reach the
-    // JOINT context, which is the premise `test/34` exists to protect.  The
-    // gates read IDF; this line only decides who gets looked at first.
-    .sort((a, b) => b.vote - a.vote);
+    // With equal evidence the order decides which overlapping point is placed
+    // first: the first taught (determinism.md).
+    .sort((a, b) => b.vote - a.vote || a.anchor - b.anchor);
   const overlaps = (a: Attention, b: Attention) =>
     a.start < b.end && b.start < a.end;
   // Read the root cut from the anchors the QUERY pointed at.  A vote standing
@@ -1718,9 +1710,7 @@ export function commitVotes(
         // THE DOMINANCE PRIVILEGE.  The first non-overlapping candidate
         // bypasses both vote gates and grounds on its own: analogies,
         // substitutions and composed contexts are candidates the query does NOT
-        // contain, and few of them clear a floor.  Between candidates of equal
-        // evidence the order they were pooled in decides, which the corpus
-        // determines and no rule does (test/34 rests on it).
+        // contain, and few of them clear a floor.
         dominant = true;
         status = "root";
       } else {

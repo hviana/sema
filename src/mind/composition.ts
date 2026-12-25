@@ -348,7 +348,7 @@ export async function compose(
         : await pre.licence(s.payload);
       if (
         l === undefined ||
-        l !== null && answersAs(l, guidedFirst(ctx, l.id), await pre.proposed())
+        l !== null && await answersAs(l, guidedFirst(ctx, l.id), pre)
       ) licensed.push(s);
     }
     sites = licensed;
