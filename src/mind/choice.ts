@@ -4,6 +4,7 @@ import {
   type AskedEntry,
   byUse,
   eachMoreSpecific,
+  inherits,
   none,
   witnessedEntry,
 } from "./asked.js";
@@ -290,7 +291,10 @@ export function chainNext(ctx: MindContext, id: number): number | undefined {
  *  when the question names one (the exact tier below).  So does a fragment
  *  with ONE continuation that no deposit learnt whole (`learntWhole`): every
  *  continuation it holds is inherited, and which one depends on deposit order
- *  (`ther` carried only the last `… mother` fact it was found reused in).  A
+ *  (`ther` carried only the last `… mother` fact it was found reused in).  Nor
+ *  does what tells its facts apart name one ({@link saidApart}): that says which
+ *  fact of a thing is asked, and what a piece inherits is of several — `here` in `Where was the
+ *  director of …?` is no `The Gentleman from Nowhere`.  A
  *  form learnt whole (`Tell me about X`'s `X`, a defined term) keeps its one
  *  continuation.  A form that is
  *  (nearly) the whole question is not a piece of it: the question says
@@ -313,7 +317,17 @@ export function answersOtherQuestions(
   ) {
     return false;
   }
-  return namedContinuations(ctx, id, asked) === null;
+  const { named, several, byFacts } = askedEntry(
+    ctx,
+    id,
+    ctx.store.nextFirst(id, hubBound(ctx)),
+    asked,
+  );
+  return named === null || several === true ||
+    byFacts === true &&
+      named.every((fact) =>
+        inherits(ctx, id, fact, phraseCap(queryLen, ctx.space.maxGroup))
+      );
 }
 
 /** AN ANSWER TO ANOTHER QUESTION, VOICED BY ANOTHER ROAD: `answer` is a
@@ -476,6 +490,7 @@ function askedEntry(
       entry = {
         named: [...named.keys()],
         several: entry.named === null && named.size > 1,
+        ...(entry.named === null ? { byFacts: true as const } : {}),
         spans: new Map([...named].map(([n, spans]) => [n, [
           ...entry.spans.get(n) ?? [],
           ...spans.map(([s, e]): [number, number] => [s, e]),

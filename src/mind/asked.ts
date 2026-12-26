@@ -50,6 +50,24 @@ export function eachMoreSpecific(
   );
 }
 
+/** Whether `id` only INHERITS the continuation `to`: a longer context that leads
+ *  there ends in it, and a deposit hands what a context leads to down to the
+ *  forms it ends with (learning.ts, `propagateSuffixes`).  Read off the
+ *  `chainReach(W)` oldest contexts of `to`, those of up to `cap` bytes. */
+export function inherits(
+  ctx: MindContext,
+  id: number,
+  to: number,
+  cap: number,
+): boolean {
+  const form = read(ctx, id, cap + 1);
+  return ctx.store.prevFirst(to, chainReach(ctx.space.maxGroup)).some((p) => {
+    const context = read(ctx, p, cap + 1);
+    return context.length > form.length && context.length <= cap &&
+      bytesEqual(context.subarray(context.length - form.length), form);
+  });
+}
+
 export interface AskedEntry {
   named: number[] | null;
   /** Per named continuation, the question spans that witnessed it. */
@@ -60,6 +78,8 @@ export interface AskedEntry {
   byUse?: true;
   /** No context names one, and the facts read themselves leave several. */
   several?: boolean;
+  /** No context names one: the facts, read themselves, tell it from the rest. */
+  byFacts?: true;
   /** The use is licensed as an equivalence (`substitutionGrade`). */
   licensed?: true;
 }

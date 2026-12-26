@@ -342,6 +342,35 @@ test("154.6 a fragment the question names nothing of is not bound", async () => 
   await mind.store.close();
 });
 
+test("154.6b what a piece inherits is not named by what tells its facts apart", async () => {
+  // `here` ends three titles and is handed the fact of each: a film's director,
+  // another's composer, another's date.  ` director of ` tells the first from
+  // the others, and says nothing of which title is asked.
+  for (const alone of [["here"], ["Is it here", "come here", "stay here"]]) {
+    const mind = await fixture();
+    for (const text of alone) await mind.ingest(text);
+    await mind.ingest(deposits([
+      ["Love Is Elsewhere", "composer", "Vladimir Cosma"],
+      ["The Gentleman from Nowhere", "director", "William Castle"],
+      ["A Road to Somewhere", "publication date", "2010"],
+      ["My Name Is Modesty", "director", "Scott Spiegel"],
+    ]));
+    assert.equal(
+      await mind.respondText(
+        "Where was the director of film My Name Is Modesty born?",
+      ),
+      "The director of My Name Is Modesty is Scott Spiegel.",
+    );
+    assert.equal(
+      await mind.respondText(
+        "Who is the director of The Gentleman from Nowhere?",
+      ),
+      "The director of The Gentleman from Nowhere is William Castle.",
+    );
+    await mind.store.close();
+  }
+});
+
 test("154.7 a comparison needs the question to name two things", async () => {
   const mind = await fixture();
   const notes = [];
