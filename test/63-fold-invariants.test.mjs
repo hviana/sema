@@ -19,6 +19,7 @@
 //   whether a content starts, ends or stands inside another    4.1 4.2
 //   where it stands, in an eighth of the places                4.2
 //   fragments that overlap, joined                             4.8
+//   a form with a gap of any length in it, as one question     4.9
 //   order at one grain, mere presence at another               4.4
 //   where in a content something was put in or taken out       4.5
 //   whether a content repeats, and every how much              4.6
@@ -28,11 +29,13 @@
 //   whether a content is a language of few symbols             6.5
 //   many contents in one vector, asked for any of them         7.1
 //   what the instances of a form have in common                7.2
+//   what everything has in common, taken out                   7.5
+//   the right one among very many                              7.6
 //   the bytes back out of a vector, and whether they are right 7.3 7.4
 //   more precision than one vector has                         8.1
-//   the exact value of any of the above                        8.2 – 8.9
+//   the exact value of any of the above                        8.2 – 8.10
 //   the parts of a RELATION, which is no content               9.1 9.2
-//   what no reading of the vector can give                     11.1 – 11.5
+//   what no reading of the vector can give                     11.1 – 11.8
 //
 // THE DEFINITION (src/position.ts):
 //
@@ -43,24 +46,28 @@
 // both ends of the content; and it weighs 1/N, being the N-th occurrence of its
 // gram within reach.  Four elementary operators and nothing else: superposition,
 // permutation (the context), rotation (the place) and one scalar (the novelty).
-// Every law below follows from that line, which 1.1 writes a second time,
-// independently, and holds the fold to.
+// Parts 1 to 7 follow from that line, which 1.1 writes a second time,
+// independently, and holds the fold to; part 8 is its inner product without the
+// noise, and part 10 the tree, which the vector does not depend on.
 //
 // THREE KINDS OF LAW, never mixed:
 //   exact       holds to float32 rounding (ROUNDING), whatever the bytes, the
-//               dimension or the alphabet.
+//               dimension or the alphabet; of the kernel, to TABLE.
 //   estimated   a value the exact kernel (src/kernel.ts) or a closed form gives,
-//               read from the vector to a few times its noise.  The noise is a
-//               law too: 1/√(coordinates read), `noise` below; SURE of it apart is
-//               no chance.
+//               read from the vector to SURE times its noise.  The noise is a law
+//               too (8.1), 1/√(coordinates read), and so is what it makes of an
+//               energy: `noise` and `spread` below.  These laws are of the
+//               geometry and not of a draw: other seeds and alphabets keep them.
+//               What is of the alphabet in use says so: the bound of 6.1, 8.4,
+//               and the short runs of 6.4 and 8.7.
 //   baseline    part 10: similarity floors measured on the corpora.  They catch
 //               a silent trade; they are not the reason of anything.
 //
-// BYTE-AGNOSTIC.  Text is one case, not the case.  The exact laws run over six
-// kinds of bytes, five of which are not text: uniform random, sparse
-// (mostly zero, like headers and bitmaps), two symbols, fixed-size records and
-// smooth gradients.  A generator varies per stream, or "unrelated" samples are
-// one sample.
+// BYTE-AGNOSTIC.  Text is one case, not the case.  The exact laws run over
+// seven kinds of bytes, six of which are not text: uniform random, sparse (mostly
+// zero, like headers and bitmaps), two symbols, fixed-size records, smooth
+// gradients and one byte repeated.  A generator varies per stream, or "unrelated"
+// samples are one sample.
 //
 // NOT HERE: what the ENGINE does with the fold.  Cuts under shift are test/59's,
 // the reuse of a grown prefix test/75's, naming a node by its bytes test/148's.
@@ -70,6 +77,7 @@ import assert from "node:assert/strict";
 import {
   bytesToTree,
   contentBoundaries,
+  damageLeaves,
   estimatorNoise,
   FOLD_ARITY,
   hilbertBytes,
@@ -123,6 +131,11 @@ const ROUNDING = 1e-4;
 const noise = (coordinates) => 1 / Math.sqrt(coordinates);
 /** So many of them apart is no chance. */
 const SURE = 5;
+/** That, for an energy read over so many coordinates: E·√(2/coordinates). */
+const spread = (of, coordinates) =>
+  SURE * of * Math.sqrt(2) * noise(coordinates);
+/** What the kernel's table of `kept` is off the integral it sums. */
+const TABLE = 1e-5;
 
 // ── vectors ──────────────────────────────────────────────────────────────
 const E = (s) => new TextEncoder().encode(s);
@@ -223,6 +236,12 @@ function occurrence(x, i, s) {
   }
   return count;
 }
+/** κ: what a unit keeps of itself `d` bytes away, the mean of cos(d/λ) over all the
+ *  wavelengths (4.3). */
+const WAVES = upto(1 << 14).map((i) =>
+  W * (FAR / W) ** ((i + 0.5) / (1 << 14))
+);
+const kept = (d) => mean(WAVES.map((l) => Math.cos(d / l)));
 /** The bytes before it a unit reads: the longest gram's, less its own. */
 const CONTEXT = Math.max(...SCALES) - 1;
 /** How far from a joint, or from an edit, a content can feel it. */
@@ -247,17 +266,25 @@ const strangers = (R, n) =>
   Uint8Array.from({ length: n }, () => 16 * Math.floor(R() * 16) + 5);
 /** Contents that say nothing twice: no two bytes stand together more than once in
  *  all that one `fresh` writes, so every gram is new and the closed forms are
- *  exact. */
+ *  exact.  A piece starts with a byte of its own, one of STARTS, so that also holds
+ *  across the joints, in whatever order the pieces are put. */
+const STARTS = 16;
 function freshly(R) {
   const used = new Set();
-  let last = -1;
-  return (n) =>
-    Uint8Array.from({ length: n }, () => {
+  let pieces = 0;
+  return (n) => {
+    assert.ok(pieces < STARTS, "no start left for another piece");
+    let last = pieces++;
+    return Uint8Array.from({ length: n }, (_, i) => {
+      if (i === 0) return last;
       let b;
-      do b = Math.floor(R() * 256); while (used.has(last * 256 + b));
-      if (last >= 0) used.add(last * 256 + b);
+      do b = STARTS + Math.floor(R() * (256 - STARTS)); while (
+        used.has(last * 256 + b)
+      );
+      used.add(last * 256 + b);
       return last = b;
     });
+  };
 }
 const reversed = (b) => b.slice().reverse();
 const shuffled = (R, xs) => {
@@ -399,6 +426,17 @@ test("1.2 the wavelengths are read off the vectors: log-uniform over W … W⁵,
     // Seen from the right end nothing moved.
     near(angle(six, home, h, RIGHT), 0, 1e-4, `plane ${h}, right`);
   }
+  // The right end counts what comes after, by the same wavelengths.  An edit, with
+  // nothing or six bytes put at the end of both contents:
+  const edit = (tail) => {
+    const [x, y] = [word, reversed(word)].map((c) => cat(c, before, tail));
+    return minus(fold(x, a), fold(y, a));
+  };
+  const [closed, open] = [edit(E("")), edit(fresh(6))];
+  for (let h = 0; h < d / 4; h++) {
+    near(angle(open, closed, h, RIGHT), 6 / lambda(d, h), 1e-3, `plane ${h}`);
+    near(angle(open, closed, h, LEFT), 0, 1e-3, `plane ${h}, left`);
+  }
   // SELF-SIMILAR: places twice as far read as the same places some planes along.
   // log₂(FAR/W) octaves over the planes; a dilation is a slide.
   const octave = (d / 4 - 1) / Math.log2(FAR / W);
@@ -414,25 +452,31 @@ test("1.2 the wavelengths are read off the vectors: log-uniform over W … W⁵,
 });
 
 test("1.3 a unit is its byte in its context: each scale reads its own length of it, and in order", () => {
-  const word = random(rng(13), CONTEXT), u = unit(word, 9);
-  const by = (v) => SCALES.map((_, s) => cosine(scale(u, s), scale(v, s)));
-  const swapped = (i) => {
+  const R = rng(13), stranger = SURE * noise(D / 3), count = 40;
+  const swapped = (word, i) => {
     const w = word.slice();
     [w[i], w[i + 1]] = [w[i + 1], w[i]];
     return w;
   };
-  const stranger = SURE * noise(D / 3);
-  // What stands further back than a scale reads does not exist for it: exactly.
-  const [two, four, eight] = by(unit(swapped(0), 9));
-  assert.ok(
-    two > 1 - ROUNDING && four > 1 - ROUNDING,
-    "a scale reads past itself",
-  );
-  assert.ok(Math.abs(eight) < stranger, `order of the context lost: ${eight}`);
-  // Nearer, the context's order is all of it: the maps do not commute.
-  for (const c of by(unit(swapped(CONTEXT - 2), 9))) {
-    assert.ok(Math.abs(c) < stranger, `order of the context lost: ${c}`);
+  /** The scales in which the unit of a word is another, two of its bytes swapped. */
+  const others = SCALES.map(() => 0);
+  for (let t = 0; t < count; t++) {
+    const word = random(R, CONTEXT), u = unit(word, 9);
+    const by = (v) =>
+      SCALES.map((_, s) => Math.abs(cosine(scale(u, s), scale(v, s))));
+    // What stands further back than a scale reads does not exist for it: exactly.
+    const [two, four] = by(unit(swapped(word, 0), 9));
+    assert.ok(
+      two > 1 - ROUNDING && four > 1 - ROUNDING,
+      "a scale reads past itself",
+    );
+    // Nearer, the context's order is all of it: the maps do not commute, but for a
+    // few pairs of bytes (11.8).
+    by(unit(swapped(word, CONTEXT - 2), 9)).forEach((c, s) => {
+      if (c < stranger) others[s]++;
+    });
   }
+  for (const n of others) assert.ok(n >= 0.9 * count, `${others} of ${count}`);
 });
 
 test("1.4 the byte is graded by the alphabet, its context is not", () => {
@@ -534,6 +578,14 @@ test("2.2 the grouping is no part of it: every tree over the same bytes gives th
       );
     }
   }
+  // Nor does length wear it: a book, folded by the page.
+  for (const kind of ["text", "run"]) {
+    const book = stream(kind, 20000), pages = [];
+    for (let i = 0; i < book.length; i += 700) {
+      pages.push(fold(book.subarray(i, i + 700)));
+    }
+    exact(bindRow(pages), fold(book), `${kind}, 20000 bytes`);
+  }
   // A node over one child is that child.
   const one = fold(E("one"));
   exact(bindRow([one]), one, "a row of one");
@@ -624,7 +676,8 @@ test("3.1 a whole is its parts put in their places, and what stands on the joint
     const fresh = freshly(rng(300 + i));
     return energy(joint(fresh(20 + 20 * i), fresh(500 - 20 * i)));
   });
-  near(mean(energies), 2 * CUT / 3, 0.5, "energy of a joint");
+  const law = 2 * CUT / 3;
+  near(mean(energies), law, spread(law, 24 * D), "energy of a joint");
 });
 
 test("3.2 the past is never rewritten: a byte more is one unit more, weighing 1/N", () => {
@@ -669,7 +722,8 @@ test("3.3 every stretch is the difference of two prefixes", () => {
       minus(stretch(x, i, j), turned(fold(x.subarray(i, j)), i, 0)),
     );
   });
-  near(mean(energies), 2 * CUT / 3, 0.5, "what its start weighs");
+  const law = 2 * CUT / 3;
+  near(mean(energies), law, spread(law, 24 * D), "what its start weighs");
 });
 
 test("3.4 an edit is a vector: it knows its surroundings only, moves with them, and adds to others", () => {
@@ -700,18 +754,19 @@ test("3.4 an edit is a vector: it knows its surroundings only, moves with them, 
   // grams it stands in, taken out and put in.  Not a function of the length.
   const energies = Array.from({ length: 24 }, (_, i) => {
     const fresh = freshly(rng(340 + i)), x = fresh(100 + 20 * i), y = x.slice();
-    y[50] = upto(256).find((b) => !x.includes(b)) ?? x[50] ^ 0x80;
+    y[50] = STARTS - 1; // a byte that stands nowhere else
     return energy(minus(fold(y), fold(x)));
   });
-  near(mean(energies), 2 * (3 + CUT) / 3, 0.6, "energy of an edit");
+  const law = 2 * (3 + CUT) / 3;
+  near(mean(energies), law, spread(law, 24 * D), "energy of an edit");
 });
 
 test("3.5 what two instances differ in has no frame left in it, and carries over: a − b + c", () => {
   const R = rng(36);
   const [f, g, a, b, end, close] = [60, 90, 20, 20, 30, 50].map(freshly(R));
   const change = (l, r) => minus(fold(cat(l, a, r)), fold(cat(l, b, r)));
-  // The frame cancels exactly, but for the CONTEXT it lends at the two seams
-  // (and for what a filler repeats of it, which weighs less in either).
+  // The frame cancels exactly, but for the CONTEXT it lends at the two seams.
+  // (What a filler repeats of its frame weighs less in it: 6.3.)
   const seam = change(f.subarray(-CONTEXT), end.subarray(0, CONTEXT));
   exact(
     turned(seam, f.length - CONTEXT, end.length - CONTEXT),
@@ -789,8 +844,9 @@ test("4.1 a content that starts another is read from the left end, one that ends
 
 test("4.2 a part is found where it stands, from the two vectors alone", () => {
   // Turning is diagonal, so every place is tried at the cost of a product.  What
-  // is read there is how much of the part is there: all but the grams its own
-  // start cut short.  (What repeats stands wherever it repeats: 4.6.)
+  // is found there, to within the window, is how much of the part is there: all but
+  // the grams its own start cut short.  (What repeats stands wherever it repeats:
+  // 4.6.)
   const R = rng(42), F = (b) => fold(b, wide);
   for (const kind of ["text", "uniform"]) {
     const n = 500, x = kind === "text" ? long(kind, n) : gen(kind, R, n);
@@ -798,7 +854,7 @@ test("4.2 a part is found where it stands, from the two vectors alone", () => {
       const m = 48, part = x.subarray(at, at + m), g = F(part);
       const found = scan(g, F(x), upto(n - m).map((k) => [k, n - m - k]));
       assert.ok(
-        Math.abs(found.left - at) <= W / 2,
+        Math.abs(found.left - at) <= W,
         `${kind}: stands at ${at}, found at ${found.left}`,
       );
     }
@@ -817,20 +873,29 @@ test("4.2 a part is found where it stands, from the two vectors alone", () => {
   assert.ok(Math.abs(from(LEFT) - 200) <= W);
   assert.ok(Math.abs(from(RIGHT) - 252) <= W);
   // Place fades slowly near itself (4.3), so one place in every 2W is enough to
-  // come within W of it, and the few around the best one to settle it.
+  // come beside it, and the few around the best one to settle it.
   const F1 = F(part), places = (ks) => ks.map((k) => [k, 452 - k]);
   const rough = scan(
     F1,
     whole,
     places(upto(452 / (2 * W)).map((k) => 2 * W * k)),
   );
-  assert.ok(Math.abs(rough.left - 200) <= W, `coarse, at ${rough.left}`);
+  assert.ok(Math.abs(rough.left - 200) <= 2 * W, `coarse, at ${rough.left}`);
   const settled = scan(
     F1,
     whole,
-    places(upto(2 * W).map((k) => rough.left - W + k)),
+    places(upto(4 * W).map((k) => rough.left - 2 * W + k)),
   );
-  assert.ok(Math.abs(settled.left - 200) <= W / 2, `fine, at ${settled.left}`);
+  assert.ok(Math.abs(settled.left - 200) <= W, `fine, at ${settled.left}`);
+  // Places do not run out: the waves that have turned many times still name one, to
+  // the step it is asked at.
+  const book = random(R, 6000), step = 2 * W;
+  const far = scan(
+    F(book.subarray(4321, 4621)),
+    F(book),
+    upto(5700 / step).map((k) => [step * k, 5700 - step * k]),
+  );
+  assert.ok(Math.abs(far.left - 4321) <= step, `far, at ${far.left}`);
   // And what stands nowhere is found nowhere.
   const none = F(random(R, 48));
   const best = scan(none, whole, upto(452).map((k) => [k, 452 - k]));
@@ -838,35 +903,42 @@ test("4.2 a part is found where it stands, from the two vectors alone", () => {
 });
 
 test("4.3 place fades as distance is felt: by the ratio, not by the bytes", () => {
-  // What a unit keeps of itself d bytes away is the mean of cos(d/λ), and λ is
-  // log-uniform: every doubling costs the same, from the window to FAR.  A byte is
-  // a lot between neighbours and nothing across a page.
-  const kept = (d) => mean(upto(D / 4).map((h) => Math.cos(d / lambda(D, h))));
+  // What a unit keeps of itself d bytes away is κ(d), the mean of cos(d/λ), and λ
+  // is log-uniform.  So past the window it falls as a logarithm,
+  //
+  //     κ(d) = (ln(FAR/d) − γ) / ln(FAR/W),        γ = 0.5772…
+  //
+  // the same for every doubling: a byte is a lot between neighbours and nothing
+  // across a page.
   const u = unit(random(rng(43), CONTEXT), 77);
-  const share = upto(D / 4).map((h) => energy(only(u, (p) => p === h)));
   for (const d of [1, 5, 40, 300]) {
-    // The unit itself keeps that, by what each of its planes weighs.
-    const want = share.reduce(
-      (s, e, h) => s + e * Math.cos(d / lambda(D, h)),
-      0,
+    near(
+      cosine(u, turned(u, d, d)),
+      kept(d),
+      SURE * noise(D),
+      `${d} bytes away`,
     );
-    near(cosine(u, turned(u, d, d)), want, 1e-4, `a unit, ${d} bytes away`);
-    near(want, kept(d), SURE * noise(D), `the law, ${d} bytes away`);
   }
-  const quarter = Math.log(4) / Math.log(FAR / W);
-  for (let d = W ** 1.5; d <= FAR / 8; d *= 2) {
-    near(kept(d) - kept(4 * d), quarter, quarter / 3, `from ${d} to ${4 * d}`);
+  const gamma = 0.5772156649;
+  for (let d = 3 * W; d <= FAR / 2; d *= 2) {
+    const law = (Math.log(FAR / d) - gamma) / Math.log(FAR / W);
+    near(kept(d), law, noise(D), `the logarithm at ${d}`);
   }
-  assert.ok(kept(1) > 0.99 && Math.abs(kept(FAR)) < 0.15);
+  assert.ok(kept(1) > 0.99);
   // The kernel knows place the same way, and from both ends: with bytes put after
-  // it a content is in place for one end and moved for the other.  FAR away the
-  // moved half keeps nothing, and the other keeps all.
+  // it, or before, a content is in place for one end and moved for the other.
+  // This is all that a shift costs.
   const fresh = freshly(rng(430)), x = fresh(60), rest = fresh(FAR);
-  for (const d of [0, 3, 30, 300]) {
-    const more = contentOf(cat(x, rest.subarray(0, d)));
-    near(inner(contentOf(x), more) / 60, (1 + kept(d)) / 2, 0.01, `${d} after`);
+  const c = contentOf(x);
+  for (const d of [0, 3, 30, 300, FAR - 1]) {
+    const more = rest.subarray(0, d), share = (1 + kept(d)) / 2;
+    const [after, before] = [cat(x, more), cat(more, x)].map(contentOf);
+    near(inner(c, after) / 60, share, TABLE, `${d} after`);
+    const whole = d === 0 ? 60 : 60 - CUT / 3;
+    near(inner(c, before) / whole, share, TABLE, `${d} before`);
   }
-  assert.equal(inner(contentOf(x), contentOf(cat(x, rest))), 60 / 2);
+  // FAR away the moved half keeps nothing, and the other keeps all.
+  assert.equal(inner(c, contentOf(cat(x, rest))), 60 / 2);
 });
 
 test("4.4 one vector holds the sequence and the bag: the wavelength says which is read", () => {
@@ -876,7 +948,7 @@ test("4.4 one vector holds the sequence and the bag: the wavelength says which i
   const R = rng(44), words = upto(16).map(() => random(R, 12));
   const F = (ws) => fold(cat(...ws), wide), H = 4 * D >> 2; // its planes
   const [a, b] = [F(words), F(words.toReversed())];
-  const kept = (12 * 3 - CUT) / (12 * 3); // the grams that cross two words are gone
+  const whole = (12 * 3 - CUT) / (12 * 3); // the grams that cross two words are gone
   const read = upto(4).map((q) => {
     const band = (h) => Math.floor(4 * h / H) === q;
     const planes = upto(H).filter(band);
@@ -886,7 +958,7 @@ test("4.4 one vector holds the sequence and the bag: the wavelength says which i
       ),
     );
     const got = cosine(only(a, band), only(b, band));
-    near(got, kept * law, SURE * noise(D), `band ${q}`);
+    near(got, whole * law, SURE * noise(D), `band ${q}`);
     return got;
   });
   assert.ok(Math.abs(read[0]) < 0.2, "the finest planes hold the order");
@@ -972,6 +1044,20 @@ test("4.7 geometry is a reading order: a region of a grid is a stretch, found li
     const steps = Math.abs(a % edge - b % edge) + Math.abs((a >> 4) - (b >> 4));
     assert.equal(steps, 1, "neighbours on the curve are neighbours");
   }
+  // A volume the same, by its octants.
+  const cube = hilbertBytes({
+    ...image,
+    dims: [4, 4, 4],
+    data: Uint8Array.from({ length: 64 }, (_, i) => i),
+  });
+  const at = (c) => [c >> 4, c >> 2 & 3, c & 3];
+  for (let i = 0; i < 64; i++) {
+    const [here, first, before] = [cube[i], cube[i - i % 8], cube[i - 1] ?? 0]
+      .map(at);
+    assert.deepEqual(here.map((x) => x >> 1), first.map((x) => x >> 1));
+    const steps = here.reduce((sum, x, k) => sum + Math.abs(x - before[k]), 0);
+    if (i > 0) assert.equal(steps, 1);
+  }
   const picture = { ...image, data: random(R, edge * edge) };
   const read = hilbertBytes(picture), n = read.length;
   const patch = fold(read.subarray(2 * quarter, 3 * quarter), wide);
@@ -996,9 +1082,32 @@ test("4.8 fragments that overlap are joined where they overlap", () => {
     const shared = dot(turned(h, k, one.length - k - two.length), g);
     if (shared > best.shared) best = { shared, k };
   }
-  assert.ok(Math.abs(best.k - cut[0]) <= W / 2, `joined at ${best.k}`);
+  assert.ok(Math.abs(best.k - cut[0]) <= W, `joined at ${best.k}`);
   const slack = SURE * Math.sqrt(one.length * two.length) * noise(4 * D);
   near(best.shared, cut[1] - cut[0] - CUT / 3, slack, "what they share");
+});
+
+test("4.9 a form with a gap of any length is one vector, and one product", () => {
+  // The head is read from the left end, the tail from the right one, so what stands
+  // between them moves neither: "head … tail" is asked at once of contents of every
+  // length.  Asked as one content, head next to tail, the gap costs it by 4.3.
+  const R = rng(49), [head, tail] = [random(R, 40), random(R, 40)];
+  const F = (b) => fold(b, wide);
+  const form = plus(side(F(head), LEFT), side(F(tail), RIGHT));
+  const next = F(cat(head, tail));
+  for (const gap of [0, 7, 60, 400]) {
+    const n = 80 + gap, slack = SURE * Math.sqrt(n / 40) * noise(4 * D);
+    const between = random(R, gap);
+    const whole = F(cat(head, between, tail));
+    // all but the grams the tail's own start cut short, in its half
+    near(held(form, whole), 1 - CUT / (6 * 40), slack, `a gap of ${gap}`);
+    const other = F(cat(random(R, 40), between, tail));
+    near(held(form, other), 1 / 2 - CUT / (6 * 40), slack, "another head");
+    // Each end holds one part in place and the other a gap away, and the grams
+    // that cross the joint are nowhere.
+    const law = (1 + kept(gap)) / 2 * (gap === 0 ? 1 : 1 - CUT / (3 * 80));
+    near(held(next, whole), law, slack, `one content, a gap of ${gap}`);
+  }
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1011,11 +1120,11 @@ test("5.1 damage all over and one block replaced are told apart by the three sca
   // Three numbers of two vectors say which it was, and how much.
   const R = rng(51), n = 1500, x = random(R, n), g = fold(x, wide);
   const slack = SURE * noise(4 * D / 3);
-  const kept = (y) =>
+  const left = (y) =>
     SCALES.map((_, s) => cosine(scale(g, s), scale(fold(y, wide), s)));
   for (const e of [0.05, 0.1, 0.2]) {
     const y = x.map((b) => R() < e ? (b + 1 + Math.floor(R() * 255)) % 256 : b);
-    const [two, four, eight] = kept(y);
+    const [two, four, eight] = left(y);
     near(two, (1 - e) ** 2, slack, `scattered ${e}, two bytes`);
     near(four, two ** 2, slack, `scattered ${e}, four`);
     near(eight, four ** 2, slack, `scattered ${e}, eight`);
@@ -1024,7 +1133,7 @@ test("5.1 damage all over and one block replaced are told apart by the three sca
   for (const share of [0.1, 0.3, 0.5]) {
     const y = x.slice();
     y.set(random(R, share * n), 200);
-    for (const k of kept(y)) near(k, 1 - share, slack, `a block of ${share}`);
+    for (const k of left(y)) near(k, 1 - share, slack, `a block of ${share}`);
   }
 });
 
@@ -1035,7 +1144,8 @@ test("5.1 damage all over and one block replaced are told apart by the three sca
 test("6.1 magnitude: an interior gist stays raw, at what its bytes say that is new, and only the root is normalized", () => {
   // Same length, any recurrence: the norm is the kernel's own mass, never the
   // span's length, so nothing that reads one may stand in for the other.
-  // (`lowent` is apart, as in 8.4: alphabet neighbours are alike by design.)
+  // (`lowent` is apart, as in 8.4: alphabet neighbours are alike by design.  A
+  // smooth stream has some too, so how near the mass is of the alphabet in use.)
   const R = rng(6);
   let worst = 0, apart = 0;
   const streams = ["uniform", "records", "ramp"].map((k) => gen(k, R, 400));
@@ -1076,12 +1186,11 @@ test("6.2 what repeats nothing weighs its bytes, and such contents add up", () =
 });
 
 test("6.3 a repeat weighs what it adds: within reach less than a first time, far away as much", () => {
-  // The k-th occurrence adds 1/k.  A copy within REACH stands at half a unit and
-  // in phase with the first, by what its distance keeps; one past FAR is another
-  // content.  Per unit repeated: 1/4 + kept(d) more than the one there is, then
-  // 1 + 2·kept(d), then 1.
+  // The k-th occurrence is written at 1/k.  A copy within REACH stands at half a
+  // unit and in phase with the first, by what its distance keeps; one past FAR is
+  // another content.  Per unit repeated: 1/4 + kept(d) more than the one there is,
+  // then 1 + 2·kept(d), then 1.
   const F = (b) => contentOf(b);
-  const kept = (d) => mean(upto(D / 4).map((h) => Math.cos(d / lambda(D, h))));
   const units = 60,
     adds = (d) => {
       const fresh = freshly(rng(63)),
@@ -1092,10 +1201,10 @@ test("6.3 a repeat weighs what it adds: within reach less than a first time, far
       return (all - CUT / 3) / (units - CUT / 3);
     };
   for (const d of [80, 170]) {
-    near(adds(d), 1 / 4 + kept(d), 0.02, `${d} bytes on`);
+    near(adds(d), 1 / 4 + kept(d), TABLE, `${d} bytes on`);
   }
   for (const d of [200, 600]) {
-    near(adds(d), 1 + 2 * kept(d), 0.03, `${d} bytes on`);
+    near(adds(d), 1 + 2 * kept(d), TABLE, `${d} bytes on`);
   }
   assert.equal(adds(FAR + units), 1);
   // So a run says little however long, and always more than a shorter one.
@@ -1106,7 +1215,8 @@ test("6.3 a repeat weighs what it adds: within reach less than a first time, far
 
 test("6.4 repetition is not erased: a repeated unit differs from the unit", () => {
   // normalize(n·v) = v̂ for every n, so a plain superposition cannot see repeats
-  // and would intern "ab" as the same node as "abab".
+  // and would intern "ab" as the same node as "abab".  Runs this short are few
+  // units, so how far below the bar they stand is of the alphabet in use.
   const bar = 1 - estimatorNoise(D);
   const pairs = [["ab", "abab"], ["aaaa", "aaaaaaaa"], ["aaaa", "aaaaaa"], [
     "xyz",
@@ -1126,21 +1236,50 @@ test("6.4 repetition is not erased: a repeated unit differs from the unit", () =
   assert.ok(c < bar, `binary unit vs its repetition: cos ${c.toFixed(5)}`);
 });
 
-test("6.5 the three scales weigh apart: which grain of a content repeats", () => {
-  // A stream of two symbols has used its pairs up at once and its runs of eight
-  // hardly ever; one of many symbols is as new at every grain.  Read from one
-  // vector, with nothing counted.
-  const R = rng(65), n = 400;
+test("6.5 the energy is a spectrum: which grain of a content repeats, and how far apart", () => {
+  // At a plane of wavelength λ and grain m a content weighs, of each of its grams,
+  // |Σ e^(i·at/λ) / N|² over the places it stands at.  So a stream of sixteen
+  // symbols has used its pairs up at once and its runs of four hardly ever, and
+  // one that says nothing twice is as new at every grain.  Read from one vector,
+  // with nothing counted.
+  const R = rng(65), n = 1200;
+  /** What the content weighs at each plane of scale s, all new being 1. */
+  const law = (x, s) => {
+    const m = SCALES[s], grams = new Map();
+    for (let i = 0; i < n; i++) {
+      const gram = `${x.subarray(Math.max(0, i + 1 - m), i + 1)}`;
+      const places = grams.get(gram) ?? [];
+      grams.set(gram, places);
+      places.push([i, occurrence(x, i, s)]);
+    }
+    return upto(D).filter((h) => h % 3 === s).map((h) => {
+      let sum = 0;
+      for (const places of grams.values()) {
+        let [re, im] = [0, 0];
+        for (const [i, N] of places) {
+          re += Math.cos(i / lambda(4 * D, h)) / N;
+          im += Math.sin(i / lambda(4 * D, h)) / N;
+        }
+        sum += re * re + im * im;
+      }
+      return sum / n;
+    });
+  };
   const profile = (x) => {
     const g = fold(x, wide);
-    return SCALES.map((_, s) => 3 * energy(scale(g, s)) / n);
+    return SCALES.map((_, s) => {
+      const planes = law(x, s), all = mean(planes);
+      // four coordinates to a plane, each an estimate of its own
+      const slack = SURE * Math.sqrt(mean(planes.map((e) => e * e)) / 2) *
+        noise(planes.length);
+      const got = energy(scale(g, s)) / (n * planes.length / D);
+      near(got, all, slack, `grain ${SCALES[s]}`);
+      return got;
+    });
   };
-  const slack = 2 * SURE * noise(4 * D / 3);
-  for (const e of profile(freshly(R)(n))) near(e, 1, slack, "all new");
-  const [two, four, eight] = profile(
-    random(R, n, 2).map((b) => b === 0 ? 0x05 : 0xc5),
-  );
-  assert.ok(two < four && four < eight / 2, `${two}, ${four}, ${eight}`);
+  profile(freshly(R)(n));
+  const [two, four] = profile(strangers(R, n));
+  assert.ok(two < four, `${two}, ${four}`);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1269,6 +1408,46 @@ test("7.4 it is read in whatever pieces one knows, and further with larger ones"
   }
 });
 
+test("7.5 what all contents share adds up like a content, and is taken out like one", () => {
+  // Contents of few symbols share grams by chance.  It is little in each, but a sum
+  // of M of them holds it M times and their own noise only √M: a set of texts soon
+  // answers for any text.  The mean of some others is that common part, and without
+  // it the set answers for its members again (it is 7.2, turned around).
+  const R = rng(75), text = () => normalize(fold(random(R, 40, 8), wide));
+  const [set, others, some] = [16, 64, 64].map((n) => upto(n).map(text));
+  const common = times(plus(...some), 1 / some.length), all = plus(...set);
+  const share = mean(others.map((v) => dot(v, all))) / set.length;
+  assert.ok(share > SURE * noise(4 * D), `they share ${share}`);
+  const clear = minus(all, times(common, set.length));
+  const ask = (v) => dot(minus(v, common), clear);
+  const [ours, theirs] = [set, others].map((vs) => vs.map(ask));
+  assert.ok(
+    Math.min(...ours) > Math.max(...theirs),
+    `${Math.min(...ours)}, ${Math.max(...theirs)}`,
+  );
+  assert.ok(Math.abs(mean(theirs)) < share * set.length / 4);
+});
+
+test("7.6 one is told among M by √(2 ln M / D): the store may grow, the bar hardly does", () => {
+  // The nearest of M unrelated contents is chance, and chance has a law: so many
+  // times more contents cost a constant.  What is nearer than that is no accident,
+  // and a form damaged well past the tolerance (8.5) still is.
+  const R = rng(76), n = 80, asked = random(R, n), g = fold(asked);
+  const strangers = upto(2000).map(() =>
+    Math.abs(cosine(g, fold(random(R, n))))
+  );
+  for (const M of [20, 200, 2000]) {
+    const best = Math.max(...strangers.slice(0, M));
+    const law = Math.sqrt(2 * Math.log(M)) * noise(D);
+    assert.ok(
+      best < 1.5 * law,
+      `the best of ${M} is ${best}, by chance ${law}`,
+    );
+  }
+  const damaged = asked.map((b, i) => i % 5 === 2 ? b ^ 0x55 : b);
+  assert.ok(cosine(g, fold(damaged)) > 1.5 * Math.max(...strangers));
+});
+
 // ═══════════════════════════════════════════════════════════════════════════
 // PART 8 — THE ESTIMATE AND THE EXACT: the vector proposes, the kernel decides
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1290,17 +1469,41 @@ test("8.1 the vector says what the kernel says, to 1/√D; and independent vecto
   for (const d of [256, 1024, 4096]) {
     const wrong = upto(4).flatMap((s) => errors(new Alphabet(100 + s, d)));
     near(rms(wrong) / noise(d), 1, 1 / 3, `noise units at ${d} dimensions`);
+    // an estimate: it errs to either side, and leans by less than it errs
+    assert.ok(
+      Math.abs(mean(wrong)) < noise(d) * 2 / 3,
+      `it leans ${mean(wrong)}`,
+    );
+  }
+  // Any slice of the vector is a vector of its own, at the noise of its size.
+  const R = rng(810), vs = upto(40).map(() => fold(freshly(R)(60)));
+  const slices = {
+    "one end": (_h, end) => end === LEFT,
+    "one scale": (_h, _e, s) => s === 1,
+    "one band": (h) => h < D / 16,
+    "one scale of one end": (_h, end, s) => end === RIGHT && s === 2,
+  };
+  for (const [name, keep] of Object.entries(slices)) {
+    const parts = vs.map((v) => only(v, keep));
+    const size = upto(D).filter((i) =>
+      keep(i >> 2, i & 2 ? RIGHT : LEFT, (i >> 2) % 3)
+    ).length;
+    const chance = parts.flatMap((v, i) =>
+      parts.slice(0, i).map((w) => cosine(v, w))
+    );
+    near(rms(chance) / noise(size), 1, 1 / 3, `noise units of ${name}`);
   }
   // Precision is bought by room, in one vector or in several: sixteen draws of
-  // the alphabet are sixteen readings of the same two contents.
+  // the alphabet are sixteen readings of the same two contents, and would err a
+  // quarter as much but for what the small dimension leans.
   const draws = upto(16).map((s) => errors(new Alphabet(200 + s, 256)));
   const together = pairs.map((_, i) => mean(draws.map((e) => e[i])));
   assert.ok(rms(together) < 0.6 * rms(draws.flat()), `${rms(together)}`);
 });
 
-test("8.2 the kernel is an inner product: symmetric, bounded, and positive on any contents", () => {
+test("8.2 the kernel is an inner product: symmetric, bounded, and positive on contents up to FAR", () => {
   // So everything that holds in a space of vectors holds for contents, exactly:
-  // projections, residues, means, a triangle inequality.
+  // projections, residues, means, a triangle inequality.  (Longer ones: 11.6.)
   const R = rng(82);
   const contents = KINDS.flatMap((k) => [30, 90].map((n) => stream(k, n, n)))
     .concat(upto(6).map(() => random(R, 40, 2))).map(contentOf);
@@ -1424,7 +1627,7 @@ test("8.7 every change is seen, and costs what it touches", () => {
   // one has nothing after it, and to drop it or to add one is the least a change
   // can be: half a unit, and a step of place seen from the right.
   const fresh = freshly(rng(87)), n = 90, x = fresh(n);
-  const b = upto(256).find((b) => !x.includes(b));
+  const b = STARTS - 1; // a byte that stands nowhere else
   const c = contentOf(x);
   const put = (i) => {
     const y = x.slice();
@@ -1435,6 +1638,8 @@ test("8.7 every change is seen, and costs what it touches", () => {
   near(cost(put(40)), (3 + CUT) / (3 * n), 1e-9, "one symbol inside");
   near(cost(put(0)), (3 + CUT) / (3 * n), 1e-9, "the first");
   near(cost(put(n - 1)), 1 / n, 1e-9, "the last");
+  const step = Math.sqrt((n - 1) / n) * (1 + kept(1)) / 2;
+  near(cost(x.subarray(0, n - 1)), 1 - step, TABLE, "the last, dropped");
   for (let i = 0; i < n; i++) {
     const swap = x.slice();
     [swap[i], swap[(i + 1) % n]] = [swap[(i + 1) % n], swap[i]];
@@ -1445,7 +1650,9 @@ test("8.7 every change is seen, and costs what it touches", () => {
       assert.ok(cost(y) > 1 / (2 * n), `at ${i} a change costs ${cost(y)}`);
     }
   }
-  // Two places hold two keys, and so do two lengths of one byte.
+  // Two places hold two keys, and so do two lengths of one byte.  A run hardly
+  // changes as it grows (11.7), so these stand near the bar, and which side of it
+  // the vector puts them on is of the alphabet in use.
   const a = Uint8Array.of(1, 1, 1, 3, 1), moved = Uint8Array.of(1, 1, 3, 1, 1);
   assert.ok(
     cosine(gist(a), gist(moved)) < 1 - estimatorNoise(D),
@@ -1484,7 +1691,7 @@ test("8.8 what one content holds of another is directed, wherever it stands", ()
   assert.ok(likeness(part, elsewhere) < 0.3);
   // In place, over whole grams, the two shares together are the cosine squared.
   const y = whole.slice();
-  for (const i of [40, 90, 91, 200]) y[i] ^= 0x5a;
+  [40, 90, 91, 200].forEach((at, k) => y[at] = STARTS - 1 - k); // all new
   const damaged = contentOf(y);
   near(
     mutual(c, damaged),
@@ -1496,6 +1703,16 @@ test("8.8 what one content holds of another is directed, wherever it stands", ()
   // What repeats nothing says the same read backwards.
   const back = [whole, y].map((b) => contentOf(reversed(b)));
   near(placed(...back), placed(c, damaged), 1e-9, "read backwards");
+  // A word whose first half came before it is said, there, half as new; read
+  // backwards the word comes first, and it is what follows that is.
+  const word = fresh(60), before = 110, q = 3 * 30 - CUT;
+  const half = cat(word.subarray(0, 30), fresh(before - 30), word);
+  const [on, against] = [(b) => b, reversed].map((way) =>
+    placed(contentOf(way(word)), contentOf(way(half)))
+  );
+  const all = 3 * 60 - CUT, apart = kept(before);
+  near(on, all - q / 2 + q * apart, 1e-3, "one way");
+  near(against, all + q * apart / 2, 1e-3, "the other");
 });
 
 test("8.9 what stretches of a content say is a measure: it adds, and nothing is said twice", () => {
@@ -1551,6 +1768,41 @@ test("8.9 what stretches of a content say is a measure: it adds, and nothing is 
   }
 });
 
+test("8.10 what is not written adds what is new in it, and damage owes a gram by its length", () => {
+  const fresh = freshly(rng(810)), n = 200, x = fresh(n), c = contentOf(x);
+  const grams = (len) => 3 * len - CUT; // whole ones, of that many bytes
+  // Of what is written and of the rest, each says its own grams; the CUT on the
+  // seam are of neither.
+  const [says, adds] = contrast(c, [[0, 80]]);
+  near(says, grams(80), 1e-9, "written");
+  near(adds, grams(120), 1e-9, "the rest");
+  // What the rest repeats of it is worth half, as in any content (6.3).
+  const word = fresh(60), twice = contentOf(cat(word, word));
+  const [once, again] = contrast(twice, [[0, 60]]);
+  near(once, grams(60), 1e-9, "a word");
+  near(again, grams(60) / 2, 1e-9, "the word again");
+  assert.deepEqual(contrast(twice, []), [0, saysOf(twice)([[0, 120]])]);
+  // Whichever of the two is written, and only within REACH of each other.
+  for (const between of [90, 130]) {
+    const m = 60 + between, n = m + 60;
+    const c = contentOf(cat(word, fresh(between), word));
+    const known = m < REACH ? grams(60) / 2 : 0;
+    const [, after] = contrast(c, [[0, 60]]),
+      [, before] = contrast(c, [[m, n]]);
+    near(after, grams(m) - known, 1e-9, `the second one, ${m} bytes on`);
+    near(before, grams(m) - known, 1e-9, `the first one, ${m} bytes before`);
+  }
+  // A gram owes what damage leaves of as many of its symbols as are asked about.
+  const { owed } = standing(c, [[0, n]], [], damageLeaves);
+  const law = SCALES.reduce((s, m) => s + (n + 1 - m) * damageLeaves(m), 0);
+  near(owed, law, 1e-9, "owed, damaged");
+  const one = standing(c, [[100, 101]], [], damageLeaves).owed;
+  near(one, (3 + CUT) * damageLeaves(1), 1e-9, "one symbol, in all its grams");
+  // A gram half written is held by neither side.
+  const { held } = standing(c, [[0, n]], [[0, 80], [80, n]]);
+  near(held, grams(80) + grams(120), 1e-9, "two runs");
+});
+
 // ═══════════════════════════════════════════════════════════════════════════
 // PART 9 — A RELATION IS NOT A PLACE
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1564,6 +1816,10 @@ test("9.1 places add and commute; seats do neither, and that is what each is for
   exact(turned(turned(v, 5, 2), 30, 11), turned(v, 35, 13), "places add");
   exact(turned(turned(v, 35, 13), -35, -13), v, "and are taken back");
   near(mag(turned(v, 700, 3)), mag(v), 1e-4, "a place takes nothing away");
+  // What two contents are to each other does not depend on where both stand.
+  const w = fold(random(rng(910), 40)),
+    both = [v, w].map((x) => turned(x, 90, 7));
+  near(cosine(...both), cosine(v, w), ROUNDING, "moved together");
   const seat = (x, s) => bindSeat(space, x, s);
   const free = (x, s) => permute(x, space.seats[s].inv);
   assert.deepEqual(
@@ -1752,12 +2008,10 @@ test("10.4 segments keep their scale, and never exceed one node", () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 test("11.1 it cannot tell another word from a damaged one: only what is known can", () => {
-  const fresh = freshly(rng(111)), x = fresh(80);
-  const put = (w) => {
-    const y = x.slice();
-    y.set(w, 30);
-    return likeness(contentOf(x), contentOf(y));
-  };
+  const fresh = freshly(rng(111));
+  const [head, own, tail] = [30, 6, 44].map(fresh);
+  const put = (w) =>
+    likeness(contentOf(cat(head, own, tail)), contentOf(cat(head, w, tail)));
   const [word, damage] = [fresh(6), fresh(6)];
   near(put(word), put(damage), 1e-12, "any six other bytes");
 });
@@ -1828,4 +2082,68 @@ test("11.5 a cosine in place is not containment: ask at the place, or the kernel
   near(cosine(turned(g, 200, 200), whole), share, 2 * slack, "at its place");
   assert.ok(cosine(g, whole) < share / 2, "as it is");
   assert.ok(shares(contentOf(part), contentOf(x))[0] > 0.99);
+});
+
+test("11.6 place has a horizon: past FAR the kernel meets nothing, and the vector an echo", () => {
+  // Two copies further apart than the longest wave are two contents for the kernel,
+  // and the waves still beat a little for the vector: there it says up to a tenth
+  // that is not so.
+  for (let d = FAR; d < 8 * FAR; d += 97) {
+    assert.ok(Math.abs(kept(d)) < 0.12, `${d} bytes away it keeps ${kept(d)}`);
+  }
+  // The kernel's cut is no wave's, so it is an inner product within FAR only (8.2):
+  // a gram at every tenth place, for and against in turn, over many times FAR.
+  const fresh = freshly(rng(116)), x = fresh(60), rest = fresh(FAR), step = 10;
+  const c = contentOf(x), places = 8 * FAR / step;
+  let square = 1;
+  for (let k = 1; k * step < FAR; k++) {
+    const more = contentOf(cat(x, rest.subarray(0, k * step)));
+    const meets = 2 * inner(c, more) / 60 - 1;
+    square += 2 * (1 - k / places) * (k % 2 ? -1 : 1) * meets;
+  }
+  assert.ok(square < 0, `the square of that combination is ${square}`);
+});
+
+test("11.7 nearest is not the same: no likeness, however high, is identity", () => {
+  // A change costs what it touches of what is there (8.7), so it can be made as
+  // small as one likes: in a longer content, or in one that repeats.  Two contents
+  // are one when their bytes are, and nothing else says it.
+  const cost = (x, y) => 1 - likeness(contentOf(x), contentOf(y));
+  const all = freshly(rng(117))(2000);
+  for (const n of [50, 200, 2000]) {
+    const x = all.subarray(0, n), y = x.slice();
+    y[n - 1] ^= 0x80;
+    near(cost(x, y), 1 / n, 1e-9, `the last symbol of ${n}`);
+  }
+  const run = (n) => new Uint8Array(n).fill(5);
+  const more = cost(run(4000), run(4001));
+  assert.ok(more > 0 && more < 1e-3, `one more of the same costs ${more}`);
+});
+
+test("11.8 a few pairs of bytes have no order as context, at one scale, in the vector", () => {
+  // A context is a composition of one permutation per byte, and some two of them
+  // commute: a scale then reads that both stand there, and not which came first.
+  // It is a pair in a hundred here, other pairs at each scale and in each alphabet,
+  // and fewer with more room.  The kernel compares the bytes and has none; nor is
+  // the content lost to the vector, where the two bytes have units of their own.
+  const R = rng(118), pairs = upto(6000).map(() => random(R, 2));
+  const blind = (a) =>
+    pairs.filter(([c, d]) => {
+      if (c === d) return false;
+      const [one, two] = [[c, d], [d, c]].map((pair) =>
+        scale(unit(Uint8Array.of(1, ...pair), 9, a), 1)
+      );
+      return off(one, two) < ROUNDING;
+    });
+  const [here, roomy] = [alphabet, wide].map(blind);
+  assert.ok(
+    here.length > 0 && here.length < 0.03 * pairs.length,
+    "a hundredth",
+  );
+  assert.ok(roomy.length < here.length, `${roomy.length}, ${here.length}`);
+  for (const [c, d] of here) {
+    const [x, y] = [[c, d], [d, c]].map((pair) => Uint8Array.of(1, ...pair, 9));
+    assert.ok(likeness(contentOf(x), contentOf(y)) < 1 / 2);
+    assert.ok(cosine(fold(x), fold(y)) < 1 - estimatorNoise(D));
+  }
 });

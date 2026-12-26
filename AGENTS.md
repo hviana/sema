@@ -6,6 +6,11 @@ says why the parts fit. Then `docs/INDEX.md` routes each task to the law it
 touches in `docs/architecture/`. You should be able to develop against this
 document and `docs/` alone.
 
+**Before writing any rule, read the table that opens
+`test/63-fold-invariants.test.mjs`**: it maps what the engine may need to the
+law of the fold's geometry that already gives it. Write a rule only for what the
+geometry cannot say (its part 11).
+
 ## 1. Orientation
 
 Sema is a deterministic reasoning engine with no ML runtime: a content-addressed
