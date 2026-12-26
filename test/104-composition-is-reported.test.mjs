@@ -24,7 +24,7 @@ import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 
-/** test/39's corpus: a projection that must follow onto genuinely new content. */
+/** test/29's corpus (B1): a projection whose two pieces the corpus never joins. */
 async function fixture() {
   const store = new SQliteStore({ path: ":memory:" });
   const mind = new Mind({ seed: 7, store });
@@ -32,9 +32,7 @@ async function fixture() {
     ["Ice is cold", "cold"],
     ["Fire is hot", "hot"],
     ["Steel is hard", "hard"],
-    ["Water is wet", "wet"],
-    ["Ice is cold", "Water is wet"],
-    ["Something else entirely", "Water is wet"],
+    ["If ice were hot, it would melt", "melt"],
   ]);
   return mind;
 }
@@ -45,7 +43,7 @@ test("a composed seam is reported: the miss names its two pieces", async () => {
   const mind = await fixture();
   const steps = [];
   const answer = text(
-    await mind.respond("What if steel were cold?", (s) => steps.push(s)),
+    await mind.respond("What if steel were hot?", (s) => steps.push(s)),
   );
 
   const misses = steps.filter((s) => s.mechanism.at(-1) === "bridgeMiss");
@@ -53,21 +51,20 @@ test("a composed seam is reported: the miss names its two pieces", async () => {
     misses.length > 0,
     "the composition must be visible: the shared joiner reports a miss",
   );
-  // The seam this lot exists for: the followed continuation is joined on.
   // The INTERNAL seam — the join the mechanism itself made — names the two
-  // pieces as they were BEFORE the join: the projection and the followed
-  // continuation, side by side.  The answer-level assembly can only report the
-  // bytes it is handed, so this step is what makes the gluing auditable.
+  // pieces as they were BEFORE the join: the subject and what the displaced
+  // structure says after its seat.  The answer-level assembly can only report
+  // the bytes it is handed, so this step is what makes the gluing auditable.
   const internal = misses.some((s) => {
     const parts = (s.inputs ?? []).map((i) => String(i.text));
-    return parts.some((t) => t.trim() === "wet") &&
-      parts.some((t) => t.includes("cold"));
+    return parts.some((t) => t.trim() === "Steel") &&
+      parts.some((t) => t.includes("would melt"));
   });
   assert.ok(internal, "the internal seam must be named, pre-join");
-  // Reporting, not refusing: the follow's content is still used (test/39).
+  // Reporting, not refusing: the composition is still the answer.
   assert.ok(
-    answer.includes("wet"),
-    `the followed content must still be used, got "${answer}"`,
+    answer.includes("Steel were hot, it would melt"),
+    `the composition must still be used, got "${answer}"`,
   );
   await mind.store.close();
 });

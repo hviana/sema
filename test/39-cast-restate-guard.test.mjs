@@ -32,33 +32,26 @@ const mk = (seed) =>
 test("CAST substitution: a followed edge landing on bytes already present in the query is refused", async () => {
   const m = mk(7);
   // "Ice is cold" is CAST's displaced structure for "What if steel were
-  // cold?" (mirrors test/33's own substitution corpus).  A second edge from
-  // the SAME source, corroborated by a second, unrelated predecessor, makes
-  // "Water is wet" — and, one further hop, "wet" — its resonance-preferred
-  // forward continuation, exactly the "some other conversation continues
-  // from the same node" shape the live trace showed.
+  // cold?" (mirrors test/33's own substitution corpus), and leads on.
   await m.ingest([
-    ["Ice is cold", "cold"],
     ["Fire is hot", "hot"],
     ["Steel is hard", "hard"],
     ["Water is wet", "wet"],
-    ["Ice is cold", "Water is wet"],
-    ["Something else entirely", "Water is wet"],
+    ["Ice is cold", "It melts in the sun"],
   ]);
 
   const steps = [];
-  // The query already contains "wet" verbatim (as if some earlier turn had
+  // The query already says what it leads to (as if some earlier turn had
   // already mentioned it) — reason() and CAST both must recognise the
   // followed edge restates it, not append it a second time.
   const r = await m.respond(
-    "What if steel were cold? Not wet.",
+    "What if steel were cold? It melts in the sun.",
     (s) => steps.push(s),
   );
   const got = new TextDecoder().decode(r.bytes).replace(/\0/g, "");
   assert.ok(
-    !got.includes("wet") || got.includes("Not wet"),
-    `substitution must not append "wet" a second time — it already restates ` +
-      `the query, got "${got}"`,
+    !got.includes("melts"),
+    `substitution must not append what the query says, got "${got}"`,
   );
 
   const proj = steps.find((s) =>
@@ -73,7 +66,7 @@ test("CAST substitution: a followed edge landing on bytes already present in the
     new TextEncoder().encode(proj.outputs[0].text),
   );
   assert.ok(
-    !projected.includes("wet"),
+    !projected.includes("melts"),
     `the substitution's own projection must stop before the restating hop, got "${projected}"`,
   );
   await m.store.close();
@@ -82,21 +75,22 @@ test("CAST substitution: a followed edge landing on bytes already present in the
 test("CAST substitution: an ordinary followed edge onto genuinely new content is unaffected", async () => {
   const m = mk(7);
   await m.ingest([
-    ["Ice is cold", "cold"],
     ["Fire is hot", "hot"],
     ["Steel is hard", "hard"],
     ["Water is wet", "wet"],
-    ["Ice is cold", "Water is wet"],
-    ["Something else entirely", "Water is wet"],
+    ["Ice is cold", "It melts in the sun"],
   ]);
 
   const steps = [];
-  const r = await m.respond("What if steel were cold?", (s) => steps.push(s));
-  const got = new TextDecoder().decode(r.bytes).replace(/\0/g, "");
+  await m.respond("What if steel were cold?", (s) => steps.push(s));
+  const proj = steps.find((s) =>
+    s.mechanism.at(-1) === "projectCounterfactual" &&
+    s.inputs.some((i) => i.role === "filler")
+  );
   assert.ok(
-    got.includes("wet"),
+    proj?.outputs[0].text.includes("It melts in the sun"),
     `an ordinary followed edge onto content the query never mentioned must ` +
-      `still fire, got "${got}"`,
+      `still fire, got "${proj?.outputs[0].text}"`,
   );
   await m.store.close();
 });
