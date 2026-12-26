@@ -61,7 +61,7 @@ interface Experience {
   /** All its form says that is no frame. */
   all?: Span[];
   run?: Span;
-  beside: Map<number, Span[]>;
+  beside: Map<number, Laid>;
 }
 
 /** An experience laid on the question. */
@@ -412,12 +412,37 @@ export class Held {
 
   /** What of `x` the other reading does not write: its own beside it. */
   private own(x: Experience, y: Experience): Span[] {
-    let own = x.beside.get(y.id);
-    if (own === undefined) {
-      own = unexplainedSpans(x.form.length, this.lay(x.form, y.form).kept);
-      x.beside.set(y.id, own);
+    return unexplainedSpans(x.form.length, this.besideOf(x, y).kept);
+  }
+
+  /** `x` laid on the form of another reading. */
+  private besideOf(x: Experience, y: Experience): Laid {
+    let laid = x.beside.get(y.id);
+    if (laid === undefined) {
+      x.beside.set(y.id, laid = this.lay(x.form, y.form));
     }
-    return own;
+    return laid;
+  }
+
+  /** WHETHER A PART OF A FORM IS WHAT THE MEMORY VARIES THERE: several of the
+   *  other readings write what stands around it, and each its own in its place.
+   *  What they all write is how such a thing is asked; what each writes anew is
+   *  the thing.  One the question names beside the other ({@link isNamedBeside})
+   *  is this thing, asked in other words. */
+  private isSlot(
+    x: Experience,
+    [s, e]: Span,
+    rivals: readonly Experience[],
+  ): boolean {
+    const W = this.ctx.space.maxGroup;
+    let agree = 0;
+    return rivals.some((y) =>
+      this.besideOf(x, y).between.some(({ form: [a, b], asked }) =>
+        asked[1] - asked[0] >= W &&
+        dominates(Math.min(b, e) - Math.max(a, s), Math.max(b - a, e - s))
+      ) && !this.isNamedBeside(x, y) &&
+      ++agree >= AGREEMENT
+    );
   }
 
   /** WHETHER THE QUESTION WRITES THESE PARTS OF A FORM.  Of the novelty that
@@ -543,7 +568,8 @@ export class Held {
    *  those of every form (`framing`), are another way of asking.  Of a thing the
    *  question writes a window of up to there, what is missing is damage up to a
    *  window: what is written past it is where the question goes on (`Germnay and
-   *  who wrote …`). */
+   *  who wrote …`).  And it is, for all the form tells of what it is about, where
+   *  the memory varies what stands there ({@link isSlot}). */
   private isOtherThing(
     x: Experience,
     gap: Laid["between"][0],
@@ -552,14 +578,17 @@ export class Held {
     const W = this.ctx.space.maxGroup, { asked: [s, e], form } = gap;
     const gone = spanBytes(clipped([form], this.subject(x)));
     const [less, more] = [e - s, gone].sort((a, b) => a - b);
-    return gap.anchored && e > s &&
-      (rivals.some((y) => this.isSaidBy(y, gap)) ||
-        (more >= W && dominates(less, W) &&
-          !(gone < W && rivals.length > 0 &&
-            rivals.every((y) =>
-              this.own(x, y).some(([a, b]) => form[0] - a >= W && form[0] < b)
-            )) &&
-          !framing(this.ctx, this.raw.subarray(s, e))));
+    const another = Math.max(e - s, form[1] - form[0]) >= W &&
+      dominates(Math.min(e - s, form[1] - form[0]), W);
+    return another && this.isSlot(x, form, rivals) ||
+      gap.anchored && e > s &&
+        (rivals.some((y) => this.isSaidBy(y, gap)) ||
+          (more >= W && dominates(less, W) &&
+            !(gone < W && rivals.length > 0 &&
+              rivals.every((y) =>
+                this.own(x, y).some(([a, b]) => form[0] - a >= W && form[0] < b)
+              )) &&
+            !framing(this.ctx, this.raw.subarray(s, e))));
   }
 
   /** Whether `y` says what the question writes at a place, in a run of two
@@ -856,15 +885,37 @@ export class Held {
    *  form agree on it, a part of what it is `about` and another, each two windows
    *  of the question that are no frame. */
   private agrees(x: Experience, about: readonly Span[]): boolean {
-    const least = twoQuanta(this.ctx.space.maxGroup);
-    const places = this.laid(x).runs.filter(({ form, asked }) =>
-      form[1] - form[0] >= least &&
-      !framing(this.ctx, this.raw.subarray(...asked))
-    );
+    const places = this.places(x);
     return places.length >= AGREEMENT &&
-      places.some(({ form }) =>
-        clipped([form], about).some(([s, e]) => e - s >= least)
+      this.places(x, about).length > 0;
+  }
+
+  /** Whether the question names `x` by what is its own beside the other: in two
+   *  places of it, or, in one, most of what it is about: what the experience
+   *  itself tells, or, where it tells none, all that is its own. */
+  private isNamedBeside(x: Experience, y: Experience): boolean {
+    const own = this.own(x, y), places = this.places(x, own);
+    const about = this.isTwice(x) ? this.subject(x) : own;
+    return places.length >= AGREEMENT ||
+      places.some((place) =>
+        dominates(
+          spanBytes(clipped(clipped(about, own), [place])),
+          spanBytes(about),
+        )
       );
+  }
+
+  /** Where the question writes two windows, that are no frame, of these parts of
+   *  a form, all of it if none is given. */
+  private places(
+    x: Experience,
+    parts: readonly Span[] = [[0, x.form.length]],
+  ): Span[] {
+    const least = twoQuanta(this.ctx.space.maxGroup);
+    return this.laid(x).runs.filter(({ form, asked }) =>
+      clipped([form], parts).some(([s, e]) => e - s >= least) &&
+      !framing(this.ctx, this.raw.subarray(...asked))
+    ).map(({ form }) => form);
   }
 
   /** Whether the question writes less than a window in the place of any of these
@@ -1005,8 +1056,9 @@ export class Held {
   /** Whether two parts of the form, neither of them frame, stand each in the
    *  other's place around what lies between them: `did A defeat B`, of `did B
    *  defeat A`.  Of an experience that tells what it is about, both are told by
-   *  what followed too: the rest of it is a way of asking, wherever it stands.  A part that only moved leaves its place to none, and a form that
-   *  says next to nothing besides the two (`A and B`) tells no place of either. */
+   *  what followed too: the rest of it is a way of asking, wherever it stands.  A
+   *  part that only moved leaves its place to none, and a form that says next to
+   *  nothing besides the two (`A and B`) tells no place of either. */
   private isExchanged(x: Experience): boolean {
     const { runs } = this.laid(x), W = this.ctx.space.maxGroup;
     const beside = ([, end]: Span, [start]: Span): boolean =>
@@ -1166,7 +1218,8 @@ export class Held {
   /** What the question puts in the place of what a form opens with, where it is
    *  the thing `beside` tells: that opening, and the thing as its form writes it,
    *  each but for what the two forms share, which is neither's.  The question
-   *  names the form by what stands past it, and goes on there as the form does;
+   *  names the form by what stands past it, most of it or two windows of it in
+   *  one place, and goes on there as the form does;
    *  naming it before, it asks the form's own question of the thing. */
   opening(id: number, beside: number): { seat: Span; put: Uint8Array } | null {
     const x = this.at(id), y = this.at(beside);
@@ -1188,7 +1241,9 @@ export class Held {
     );
     // Nothing is displaced where the form is written on from its opening.
     const seat: Span = [first[0], Math.min(first[1], gap.form[1])];
+    const past: Span[] = [[seat[1], x.form.length]];
     return thing[1] === thing[0] || put === undefined || seat[1] <= seat[0] ||
+        !this.writesMost(x, past) && this.places(x, past).length === 0 ||
         this.apart(id, beside).some(([s]) => s < gap.asked[0]) ||
         !this.goesOn(id, gap.form[1], quoted)
       ? null

@@ -23,6 +23,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
+import { Held } from "../dist/src/mind/held.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 
 const mk = (seed = 7) =>
@@ -940,4 +941,22 @@ test("a piece of another's name is no substitute", async () => {
     assert.ok((await ask(m, "Herman Weiss date of birth")).includes("1856"));
     await m.store.close();
   }
+});
+
+test("a form is opened with another's thing only where the question names what stands past it", async () => {
+  const m = mk();
+  const river = "Which of the glaciers melts slowly under the pale summer sun?";
+  await m.ingest([
+    [river, "The one that feeds the lake."],
+    ["Mirel", "The director of Mirel is Kearen Pang."],
+  ]);
+  const enc = (s) => new TextEncoder().encode(s);
+  const opens = (q) =>
+    new Held(m, enc(q)).opening(m.resolve(enc(river)), m.resolve(enc("Mirel")));
+  assert.equal(opens("Does Mirel melts"), null);
+  assert.equal(
+    new TextDecoder().decode(opens("Does Mirel melts slowly under").put),
+    "Mirel",
+  );
+  await m.store.close();
 });

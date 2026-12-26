@@ -75,8 +75,11 @@ question asks an experience (`Held.asks`) when
   there is no frame; nor, in any place and of any size, what a rival says there
   (`test/190.36`); nor two of its parts, told by what followed too, each in the
   other's place around what stands between them, though a part that only moved
-  is no other thing (`test/190.41`). Other words elsewhere are another way of
-  asking.
+  is no other thing (`test/190.41`); nor anything of a window where the memory
+  **varies** what stands there: several of the other experiences write what is
+  around it and each its own in it (`Held.isSlot`, `test/190.47`), unless the
+  question names the experience by what is its own beside them. Other words
+  elsewhere are another way of asking.
 
 **Which fact** a form of several leads to is the one the question tells apart
 (`chooseNext`, `evidence.md`). **What the fact tells** is read beside its

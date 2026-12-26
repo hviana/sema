@@ -1196,3 +1196,46 @@ test("190.46 a name written without its middle is that name, and of no one else"
     ],
   );
 });
+
+test("190.47 what the memory varies at a place is what is asked there", async () => {
+  const idioms = [
+    ["belum beranak sudah berbesan", "membahagi untung yang belum di tangan"],
+    ["air muka", "wajah seseorang"],
+    ["buah tangan", "hadiah dari perjalanan"],
+    ["panjang tangan", "suka mencuri"],
+  ];
+  const means = (x) => `Apakah maksud "${x}"?`;
+  const words = [
+    ["found nowhere in this world", "otherworldly"],
+    ["that no eye can see", "invisible"],
+    ["living for only a day", "ephemeral"],
+  ];
+  const word = (x) => `Give one word for the phrase: ${x}`;
+  const m = await mindOf([
+    ...idioms.map(([x, a]) => [means(x), a]),
+    ...words.map(([x, a]) => [word(x), a]),
+    [
+      "Explain how photosynthesis turns sunlight into energy.",
+      "By photosynthesis plants store light as sugar.",
+    ],
+    [
+      "Explain how neighborhood watches keep a street safe.",
+      "Neighborhood watches put more eyes on a street.",
+    ],
+    [
+      "Explain how glaciers carve a valley.",
+      "The glaciers grind the rock they slide on.",
+    ],
+  ]);
+  await asks(m, [
+    ...idioms.map(([x, a]) => [means(x), a]),
+    [means("belum tentu hilir mudiknya"), ""],
+    [word("too great to be imagined"), ""],
+    // What is named whole is that thing, whatever is written beside it.
+    [
+      "Explain how photosynthesis works.",
+      "By photosynthesis plants store light as sugar.",
+    ],
+  ]);
+  await m.store.close();
+});
