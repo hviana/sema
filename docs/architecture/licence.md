@@ -20,14 +20,15 @@ answer speaks of for a reason of its own, the one put in the place of another
 leaves out too, and nothing else has to be explained (`test/29`, `test/160.8`).
 What reads none, constructed or cut from the question, stands on its own
 accounting: where the question asks no form it speaks for, it explains most of
-the question, by its novelty (`contrast`), frame aside, or it is refused. A
-computed piece owes none of it. It is a premise where the forms it speaks for
-(`used`) leave something owed (`Where was Mira Osk born?`, of a `Mira Osk` two
-facts meet at; `test/160.7`). The composition stands only on licensed sites
-(`compose`), so one refused topic does not take the others with it. What named
-the step from a form to what it leads to is accounted with it (`askedEvidence`,
-`evidence.md`); read backwards, to what leads to it, a form accounts for
-nothing.
+the question, by its novelty (`contrast`), frame aside, or it is refused; so
+does what was read off a form that is all frame (`What`), which any question
+holds (`test/190.45`). A computed piece owes none of it. It is a premise where
+the forms it speaks for (`used`) leave something owed
+(`Where was Mira Osk born?`, of a `Mira Osk` two facts meet at; `test/160.7`).
+The composition stands only on licensed sites (`compose`), so one refused topic
+does not take the others with it. What named the step from a form to what it
+leads to is accounted with it (`askedEvidence`, `evidence.md`); read backwards,
+to what leads to it, a form accounts for nothing.
 
 Each form is an **experience**: itself, and what followed it
 (`src/mind/held.ts`).
@@ -46,7 +47,9 @@ question asks an experience (`Held.asks`) when
   followed it share that is no frame, or the whole form, but for damage; where
   they share none, what it is about is somewhere in the form, and the question
   writes as much of that as it leaves out, and nothing in the place of an answer
-  the form itself writes;
+  the form itself writes. Where it leaves out more, two places of the form that
+  agree on it, one of them in what it is about, say it in other words
+  (`test/17`);
 - it says it **and no other**: beside each rival, a proposed form that leads
   elsewhere or that others lead to, only what each says and the other does not
   counts, what each is about first, though the one be a piece of the other's:
@@ -70,9 +73,10 @@ question asks an experience (`Held.asks`) when
   the place is known by what stands at both sides, and one of the two is a
   window and neither less than half of one, for less is damage, and what is put
   there is no frame; nor, in any place and of any size, what a rival says there
-  (`test/190.36`); nor two of its parts each in the other's place around what
-  stands between them, though a part that only moved is no other thing
-  (`test/190.41`). Other words elsewhere are another way of asking.
+  (`test/190.36`); nor two of its parts, told by what followed too, each in the
+  other's place around what stands between them, though a part that only moved
+  is no other thing (`test/190.41`). Other words elsewhere are another way of
+  asking.
 
 **Which fact** a form of several leads to is the one the question tells apart
 (`chooseNext`, `evidence.md`). **What the fact tells** is read beside its

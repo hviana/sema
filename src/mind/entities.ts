@@ -426,26 +426,29 @@ export function entitiesBetween(
  *  (`entitiesIn`'s law), not a piece that inherits continuations. */
 export function heldEntity(
   ctx: MindContext,
-  question: Uint8Array,
   learnt = false,
 ): [number, number] | null {
-  const points = ctx._edgeAsked?.points;
-  if (points === undefined) return null;
-  const W = ctx.space.maxGroup;
+  const asked = ctx._edgeAsked, points = asked?.points;
+  if (asked === null || points === undefined) return null;
+  const all = asked.raw.length, W = ctx.space.maxGroup;
   const cache = getStructCache(ctx);
-  let best: [number, number] | null = null;
+  let best: { span: [number, number]; exact: boolean } | null = null;
   for (const id of points.slice(0, chainReach(W))) {
-    const raw = read(ctx, id, question.length);
-    if (raw.length < W || raw.length + W > question.length) continue;
-    if (best !== null && raw.length <= best[1] - best[0]) continue;
-    let at = indexOf(question, raw, 0);
-    if (at < 0 && ctx.canon !== null) {
-      const form = ctx.canon(raw);
-      if (form.length === raw.length) at = indexOf(question, form, 0);
+    const raw = read(ctx, id, all);
+    if (raw.length < W || raw.length + W > all) continue;
+    const longer = best === null
+      ? raw.length
+      : raw.length - (best.span[1] - best.span[0]);
+    if (longer < 0 || (longer === 0 && best!.exact)) continue;
+    // As the question writes it, then as it compares.
+    let at = indexOf(asked.raw, raw, 0);
+    const exact = at >= 0;
+    if (!exact && longer > 0) {
+      at = indexOf(asked.bytes, offsetCanon(ctx, raw), 0);
     }
     if (at < 0 || !cachedHasNext(ctx, id, cache)) continue;
     if (learnt && !ctx.store.learntWhole(id)) continue;
-    best = [at, at + raw.length];
+    best = { span: [at, at + raw.length], exact };
   }
-  return best;
+  return best?.span ?? null;
 }

@@ -221,9 +221,12 @@ function buildFromExemplar(
   const { contextBytes, answerBytes } = exemplar;
 
   const ansCtxRuns = answerRunsInContext(ctx, contextBytes, answerBytes);
-  if (ansCtxRuns === null || ansCtxRuns.length === 0) {
-    return null;
-  }
+  // Under a window bytes agree by chance: a piece that short is read off no
+  // place of the exemplar.
+  if (
+    ansCtxRuns === null ||
+    ansCtxRuns.some((r) => r.ansLen < ctx.space.maxGroup)
+  ) return null;
 
   if (ansCtxRuns.length > 1) {
     ctx.trace?.step(

@@ -30,7 +30,7 @@ import {
 import { hubBound } from "./scale.js";
 import { licensedReading } from "./substitution.js";
 import { offsetCanon } from "./align.js";
-import { scaffoldSpans } from "./windows.js";
+import { framing, scaffoldSpans } from "./windows.js";
 import type { MindContext } from "./types.js";
 
 /** What the question says of a form it may be answered by. */
@@ -329,21 +329,8 @@ export async function judge(
       !named.some(({ form }) => leads(form)) &&
       (used.length === 0 ||
         !used.every((id) => pre.held.asks(id, proposed))) &&
-      !explainsMost(
-        offsetCanon(ctx, query),
-        r.accounted,
-        scaffoldSpans(ctx, query),
-      )
-    ) {
-      ctx.trace?.step(
-        "unexplained",
-        [rItem(query, "query"), rItem(r.bytes, "answer")],
-        [],
-        "refused — read off no form the question asks, and most of the " +
-          "question is left unexplained",
-      );
-      return null;
-    }
+      leavesMost(ctx, query, r.bytes, r.accounted)
+    ) return null;
     // Where one form tells what another is asked of, they are a chain, and what
     // they share, voiced for nothing they lead to, is its middle: what the
     // other says is owed.  Two asked of it alike meet there.
@@ -412,6 +399,12 @@ export async function judge(
     return next === undefined ? [] : askedEvidence(ctx, id, next);
   });
   const accounted = [...r.accounted, ...evidence];
+  // A form that is all frame (`What`) is any question's: read off nothing else,
+  // the answer is this one's as what stands on no form is.
+  if (
+    forms.every((id) => framing(ctx, read(ctx, id, most))) &&
+    leavesMost(ctx, query, r.bytes, accounted)
+  ) return null;
   const ids = [...told.map((l) => l.id), ...cited];
   const answered = await Promise.all(
     told.map((l) =>
@@ -427,6 +420,27 @@ export async function judge(
     replaced: premise ||
       told.some((l) => !l.whole && l.held.replaces(l.id, proposed)),
   };
+}
+
+/** Whether what is accounted for leaves most of what the question says, its
+ *  scaffolding aside, unexplained: the answer is no evidence as a whole. */
+function leavesMost(
+  ctx: MindContext,
+  query: Uint8Array,
+  answer: Uint8Array,
+  accounted: readonly Span[],
+): boolean {
+  if (
+    explainsMost(offsetCanon(ctx, query), accounted, scaffoldSpans(ctx, query))
+  ) return false;
+  ctx.trace?.step(
+    "unexplained",
+    [rItem(query, "query"), rItem(answer, "answer")],
+    [],
+    "refused — read off no form the question asks for itself, and most of the " +
+      "question is left unexplained",
+  );
+  return true;
 }
 
 /** Whether the answer read off `forms` is the question or a piece of it handed

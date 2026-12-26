@@ -787,7 +787,23 @@ export class Held {
     return said === spanBytes(about) || this.writes(x, this.all(x)) ||
       this.evidence(x) && (this.writes(x, about) ||
           (!this.isTwice(x) && this.writesMost(x, about) &&
-            this.isOpen(x, unexplainedSpans(x.form.length, about))));
+            this.isOpen(x, unexplainedSpans(x.form.length, about))) ||
+          this.agrees(x, about));
+  }
+
+  /** Whether the question says an experience in other words: two places of the
+   *  form agree on it, a part of what it is `about` and another, each two windows
+   *  of the question that are no frame. */
+  private agrees(x: Experience, about: readonly Span[]): boolean {
+    const least = twoQuanta(this.ctx.space.maxGroup);
+    const places = this.laid(x).runs.filter(({ form, asked }) =>
+      form[1] - form[0] >= least &&
+      !framing(this.ctx, this.raw.subarray(...asked))
+    );
+    return places.length >= AGREEMENT &&
+      places.some(({ form }) =>
+        clipped([form], about).some(([s, e]) => e - s >= least)
+      );
   }
 
   /** Whether the question writes less than a window in the place of any of these
@@ -927,13 +943,18 @@ export class Held {
 
   /** Whether two parts of the form, neither of them frame, stand each in the
    *  other's place around what lies between them: `did A defeat B`, of `did B
-   *  defeat A`.  A part that only moved leaves its place to none, and a form that
+   *  defeat A`.  Of an experience that tells what it is about, both are told by
+   *  what followed too: the rest of it is a way of asking, wherever it stands.  A part that only moved leaves its place to none, and a form that
    *  says next to nothing besides the two (`A and B`) tells no place of either. */
   private isExchanged(x: Experience): boolean {
     const { runs } = this.laid(x), W = this.ctx.space.maxGroup;
     const beside = ([, end]: Span, [start]: Span): boolean =>
       start >= end && start - end < W;
-    const says = ({ asked }: Laid["runs"][0]): boolean =>
+    const told: Span[] = this.isTwice(x)
+      ? alignRuns(this.ctx, x.form, x.followed).map(({ qs, qe }) => [qs, qe])
+      : [[0, x.form.length]];
+    const says = ({ form, asked }: Laid["runs"][0]): boolean =>
+      dominates(spanBytes(clipped(told, [form])), form[1] - form[0]) &&
       !framing(this.ctx, this.raw.subarray(...asked));
     return runs.some((mid, i) => {
       const [a, b] = [runs[i - 1], runs[i + 1]];

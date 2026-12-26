@@ -462,7 +462,7 @@ export function relationFrames(
     const at = `${co.open}:${co.close}`;
     let x = book.entity.get(at);
     if (x === undefined) {
-      x = slotSteps(ctx, asked.bytes, co.open, asked.bytes.length - co.close);
+      x = slotSteps(ctx, whole!.raw, co.open, whole!.raw.length - co.close);
       book.entity.set(at, x);
     }
     return x;
@@ -508,7 +508,7 @@ export function relationFrames(
       if (not !== undefined) made.not = not;
       if (all.length > 1) {
         made.then = all.slice(1);
-        made.filler = asked.bytes.subarray(said!.x.span[0], said!.x.span[1]);
+        made.filler = whole!.raw.subarray(said!.x.span[0], said!.x.span[1]);
       }
       return made;
     });
@@ -628,7 +628,7 @@ export function relationFrames(
   // question's frame reached hundreds of contexts and no instance).
   if (!spelled.anyAgreed()) {
     if (book.held === undefined && asked === whole) {
-      const x = heldEntity(ctx, asked.bytes);
+      const x = heldEntity(ctx);
       book.held = x === null ? [] : siblingInstances(
         ctx,
         asked.bytes,

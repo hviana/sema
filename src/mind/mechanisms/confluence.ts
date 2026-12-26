@@ -278,7 +278,6 @@ export async function confluenceJoin(
     }
     return st.evidence;
   };
-  const asked = ctx._edgeAsked;
 
   // Two streams are INDEPENDENT constraints when the query content they
   // hold is disjoint — each answers a different part of what was asked.
@@ -297,8 +296,7 @@ export async function confluenceJoin(
   let met: Meet | null = null;
   // Whether the question names a thing of its own (see THE SEAT IS A THING).
   let names: boolean | undefined;
-  const asksAThing = (): boolean =>
-    names ??= heldEntity(ctx, asked?.bytes ?? query, true) !== null;
+  const asksAThing = (): boolean => names ??= heldEntity(ctx, true) !== null;
 
   for (let i = 0; i < streams.length; i++) {
     for (let j = i + 1; j < streams.length; j++) {

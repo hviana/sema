@@ -22,7 +22,6 @@ import {
 } from "./instances.js";
 import { LifeMemo, RECORD_BYTES, recordBytes } from "../memo.js";
 import type { MindContext } from "./types.js";
-import type { WindowIndex } from "./evidence.js";
 import { derivedTable, getStructCache } from "./traverse.js";
 import { bytesEqual, bytesKey, indexOf } from "../bytes.js";
 import { decodeText } from "./rationale.js";
@@ -101,7 +100,7 @@ const convergesKept = derivedTable<string, Array<[Arrival, Arrival]>>((ps) =>
 
 function readConvergence(
   ctx: MindContext,
-  whole: { bytes: Uint8Array; index: WindowIndex; points?: readonly number[] },
+  whole: NonNullable<MindContext["_edgeAsked"]>,
 ): ConvergenceReading | null {
   const W = ctx.space.maxGroup;
   const Q = whole.bytes;
@@ -135,8 +134,8 @@ function readConvergence(
   const askedAt = (key: string): ConvergenceReading["x"] | null => {
     if (!things.has(key)) {
       const [o, cl, qa, len] = key.split(":").map(Number);
-      const q1 = entity(null, Q, o, o + qa);
-      const q2 = entity(null, Q, o + qa + len, Q.length - cl);
+      const q1 = entity(null, whole.raw, o, o + qa);
+      const q2 = entity(null, whole.raw, o + qa + len, Q.length - cl);
       things.set(key, q1 && q2 && q1.id !== q2.id ? [q1, q2] : null);
     }
     return things.get(key)!;

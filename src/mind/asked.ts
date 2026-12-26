@@ -117,7 +117,7 @@ export function byUse(
   // evidence, wherever they stand.
   let held: [number, number] = [q.length, q.length];
   if (asked === whole) {
-    const h = heldEntity(ctx, whole.bytes, true);
+    const h = heldEntity(ctx, true);
     if (h === null) return none();
     if (
       h[1] - h[0] !== node.length ||

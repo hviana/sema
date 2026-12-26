@@ -1127,3 +1127,19 @@ test("190.41 two parts put each in the other's place ask another thing, a part t
     ["Defeat Bruno Lima, did Ana Duarte?", "Yes, in game 0."],
   ]);
 });
+
+test("190.45 a word every question opens with is asked by none, and a piece under a window shows no skill", async () => {
+  const m = await mindOf([
+    ["What", "What is a song by Melinda Marx"],
+    ...Array.from(
+      { length: 60 },
+      (_, i) => [`What colour is item number ${i * 79 % 997}?`, `colour ${i}`],
+    ),
+  ]);
+  await asks(m, [
+    ["What time is it?", ""],
+    ["What zzqj?", ""],
+    ["What", "What is a song by Melinda Marx"],
+    ["What colour is item number 79?", "colour 1"],
+  ]);
+});
