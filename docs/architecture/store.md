@@ -116,7 +116,9 @@ Every in-memory cache is a budgeted `BoundedMap` (`caches.md`).
 
 `walThread` consolidates the logs on their own thread (`store-wal-worker.ts`):
 same files, each log capped at 256 MiB (`test/08`); a failed pass is retried,
-and a thread that ends hands consolidation back to the commits.
+and a thread that ends hands consolidation back to the commits. The store never
+blocks on the thread: what needs its files (`close`, `clearDerived`) awaits its
+answer or its end.
 
 Maintenance is incremental:
 

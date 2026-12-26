@@ -1,3 +1,4 @@
+/// <reference lib="es2024.sharedmemory" />
 // store-sqlite.ts — SQLite + rabitq-ivf persistence adapter.
 //
 // SQliteStore extends AbstractStore and implements only the bare essentials
@@ -1465,12 +1466,22 @@ export class SQliteStore extends AbstractStore implements Store {
 
   // -- The derived layer --
 
+  /** {@link Store.clearDerived}, the vector files being replaced: the WAL
+   *  thread lets go of them first. */
+  override async clearDerived(): Promise<void> {
+    await this._ensureReady();
+    await this.pauseWalThread();
+    try {
+      await super.clearDerived();
+    } finally {
+      if (this._wal) Atomics.store(this._wal.flag, 0, WAL_RUN);
+    }
+  }
+
   /** {@link AbstractStore._dbClearDerived} — inside the caller's transaction.
    *  The vector indexes live in their own files, so they are closed, removed
    *  and opened empty. */
   protected _dbClearDerived(): void {
-    // The vector files are replaced below: the WAL thread lets go of them.
-    this.askWalThread(WAL_PAUSE);
     this.derived!.exec(
       "DELETE FROM kid; DELETE FROM contain; " +
         "DELETE FROM bloom; " +
@@ -1494,7 +1505,6 @@ export class SQliteStore extends AbstractStore implements Store {
       if (name === "content") this.content = this.openVectorDB(name);
       else this.halos = this.openVectorDB(name);
     }
-    if (this._wal) Atomics.store(this._wal.flag, 0, WAL_RUN);
   }
 
   /** The WAL thread ({@link SQliteStoreOptions.walThread}) and the word the
@@ -1503,13 +1513,18 @@ export class SQliteStore extends AbstractStore implements Store {
     | { worker: Worker; flag: Int32Array; ended: Promise<void> }
     | null = null;
 
-  /** Ask the WAL thread to pause, and wait for its answer: it closes its
-   *  connections first, so the caller may replace the files. */
-  private askWalThread(ask: number): void {
+  /** Ask the WAL thread to pause, and await its answer: it closes its
+   *  connections first, so the caller may replace the files.  A thread that has
+   *  ended holds none and never answers, so its end is awaited too; a blocking
+   *  wait would keep it from being heard. */
+  private async pauseWalThread(): Promise<void> {
     const w = this._wal;
     if (w === null) return;
-    Atomics.store(w.flag, 0, ask);
-    Atomics.wait(w.flag, 0, ask, 60_000);
+    w.worker.ref(); // the answer is awaited: the process lives to see it
+    Atomics.store(w.flag, 0, WAL_PAUSE);
+    const answer = Atomics.waitAsync(w.flag, 0, WAL_PAUSE);
+    await Promise.race([answer.value, w.ended]);
+    w.worker.unref();
   }
 
   /** The store's connections close first, so the WAL thread's are the last:

@@ -1257,6 +1257,53 @@ test("a WAL thread consolidates beside the writer: same store, no log left", asy
   assert.ok(beside.answer.length > 0, "and it answers");
 });
 
+test("rebuilding the derived layer awaits the WAL thread, answering or ended", async () => {
+  // The vector files are replaced under the thread, so it is asked to let go of
+  // them.  One that ended while the writer was busy never answers, and a blocking
+  // wait would also keep its end from being heard.
+  const { mkdtempSync, rmSync, existsSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  for (const ends of [false, true]) {
+    const dir = mkdtempSync(join(tmpdir(), "wal-")), stem = join(dir, "s");
+    const store = new SQliteStore({ path: stem, D: 256, walThread: true });
+    const mind = new Mind({ seed: 7, store });
+    await mind.ingest([
+      ["What is the capital of France?", "Paris"],
+      ["Who wrote Hamlet?", "Shakespeare"],
+    ]);
+    const { worker, flag } = store._wal;
+    if (ends) {
+      worker.terminate();
+      const busy = new Int32Array(new SharedArrayBuffer(4));
+      Atomics.wait(busy, 0, 0, 500);
+    }
+    const from = performance.now();
+    await mind.rebuildDerived();
+    assert.ok(performance.now() - from < 20_000, "it waited for no one");
+    assert.equal(store._wal === null, ends);
+    if (ends) {
+      // the commits consolidate again
+      for (const db of [store.sqlite, store.derived]) {
+        const [every] = Object.values(
+          db.prepare("PRAGMA wal_autocheckpoint").get(),
+        );
+        assert.ok(every > 0);
+      }
+    } else assert.equal(Atomics.load(flag, 0), 0, "the thread runs again");
+    assert.equal(await mind.respondText("Who wrote Hamlet?"), "Shakespeare");
+    await mind.ingest([["Who painted Guernica?", "Picasso"]]);
+    assert.equal(await mind.respondText("Who painted Guernica?"), "Picasso");
+    await store.close();
+    for (
+      const f of [".sqlite", ".derived.sqlite", ".content.vec", ".halo.vec"]
+    ) {
+      assert.equal(existsSync(`${stem}${f}-wal`), false, `${f}: a log is left`);
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("every window of a deposit is found again, those of a one-byte segment too", async () => {
   // A segment of one byte folds to a bare leaf, in no chunk.  Dropped from the
   // stream, its windows are lost and one that was never written is minted.
