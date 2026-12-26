@@ -100,8 +100,6 @@ export interface MindConfig {
    *  `recallQueryK` meant `new Mind({recallQueryK: 100000})` un-bounded the very
    *  payload the bound exists for (found by an adversarial review). */
   rationaleSampleK: number;
-  normalizeEpsilon: number;
-  cosineEpsilon: number;
 
   geometry: GeometryConfig;
   alphabet: AlphabetConfig;
@@ -121,8 +119,6 @@ export const DEFAULT_CONFIG: MindConfig = {
   corpusSampleProbes: 6000,
   corpusPreviewBytes: 220,
   corpusSampleFloorBytes: 12,
-  normalizeEpsilon: 1e-12,
-  cosineEpsilon: 1e-12,
   geometry: {
     maxGroup: 4,
   },
@@ -146,7 +142,12 @@ export const DEFAULT_CONFIG: MindConfig = {
 
 // ── Config resolver: partial input + defaults = full config ──
 
-export function resolveConfig(opts: Partial<MindConfig> = {}): MindConfig {
+export function resolveConfig(
+  opts: Partial<Omit<MindConfig, "geometry" | "alphabet">> & {
+    geometry?: Partial<GeometryConfig>;
+    alphabet?: Partial<AlphabetConfig>;
+  } = {},
+): MindConfig {
   return {
     seed: opts.seed ?? DEFAULT_CONFIG.seed,
     recallQueryK: opts.recallQueryK ?? DEFAULT_CONFIG.recallQueryK,
@@ -162,8 +163,6 @@ export function resolveConfig(opts: Partial<MindConfig> = {}): MindConfig {
       DEFAULT_CONFIG.corpusPreviewBytes,
     corpusSampleFloorBytes: opts.corpusSampleFloorBytes ??
       DEFAULT_CONFIG.corpusSampleFloorBytes,
-    normalizeEpsilon: opts.normalizeEpsilon ?? DEFAULT_CONFIG.normalizeEpsilon,
-    cosineEpsilon: opts.cosineEpsilon ?? DEFAULT_CONFIG.cosineEpsilon,
     geometry: {
       maxGroup: opts.geometry?.maxGroup ?? DEFAULT_CONFIG.geometry.maxGroup,
     },

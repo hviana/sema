@@ -10,7 +10,7 @@
 
 import type { Held } from "./held.js";
 import { type Content, contentOf, contentSize, likeness } from "../kernel.js";
-import { cosine, makeKeyring, rng, setVecConfig, Vec } from "../vec.js";
+import { cosine, makeKeyring, rng, Vec } from "../vec.js";
 import { Sema, Space } from "../sema.js";
 import { sampleCorpus, searchCorpus } from "./corpus.js";
 import type { CorpusPair, CorpusResult } from "./corpus.js";
@@ -71,9 +71,8 @@ export interface ConversationState {
    *  on.  Empty for a single-turn or new conversation. */
   boundaries: number[];
   /** Byte spans occupied by replies produced by this Mind. Unlike boundary
-   *  parity, this remains exact when a turn receives an empty reply. Optional
-   *  so states saved before the field existed remain restorable. */
-  answeredSpans?: Array<[number, number]>;
+   *  parity, this remains exact when a turn receives an empty reply. */
+  answeredSpans: Array<[number, number]>;
 }
 
 /** An active conversation handle.  Opaque — interact through the Mind's
@@ -231,6 +230,9 @@ function previewCorpusText(bytes: Uint8Array): string {
   return decodeText(bytes).replace(/\uFFFD+$/, "").replace(/\s+/g, " ").trim();
 }
 
+/** What of a mind is code, and no snapshot holds. */
+export type MindParts = Pick<MindOptions, "mechanisms" | "canon" | "profile">;
+
 export interface MindOptions {
   seed?: number;
   recallQueryK?: number;
@@ -244,11 +246,8 @@ export interface MindOptions {
   corpusSampleProbes?: number;
   corpusPreviewBytes?: number;
   corpusSampleFloorBytes?: number;
-  normalizeEpsilon?: number;
-  cosineEpsilon?: number;
   geometry?: Partial<import("../config.js").GeometryConfig>;
   alphabet?: Partial<import("../config.js").AlphabetConfig>;
-  storeConfig?: Partial<import("../config.js").StoreConfig>;
   store?: Store;
   /** The grounding mechanisms, in declared order: factories handed the
    *  {@link ExtensionHost}.  Default: `defaultMechanisms` (src/mechanisms.ts);
@@ -454,52 +453,31 @@ export class Mind implements MindContext {
 
   // ── construction ─────────────────────────────────────────────────────────
 
-  constructor(opts?: MindOptions);
-  constructor(cfg: MindConfig, store: Store, _fromStore: true);
-  constructor(
-    optsOrCfg?: MindOptions | MindConfig,
-    storeArg?: Store,
-    _fromStore?: true,
-  ) {
-    let factories: readonly MechanismFactory[] = defaultMechanisms;
-    if (_fromStore !== undefined) {
-      this.cfg = resolveConfig(optsOrCfg as Partial<MindConfig>);
-      this.store = storeArg!;
-    } else {
-      const {
-        store: optsStore,
-        mechanisms: optsMechanisms,
-        canon: optsCanon,
-        profile: optsProfile,
-        ...rest
-      } = (optsOrCfg ?? {}) as MindOptions;
-      this._canonOpt = optsCanon ?? null;
-      this._profile = optsProfile === true;
-      // `explicitSeed` is read BEFORE resolveConfig folds the default in, so
-      // the store can be consulted only when the caller did not choose.
-      const explicitSeed = (rest as Partial<MindConfig>).seed;
-      this.cfg = resolveConfig(rest as Partial<MindConfig>);
-      this.store = optsStore ?? new SQliteStore({
-        maxGroup: this.cfg.geometry.maxGroup,
-      });
-      // THE ARTIFACT'S SEED GOVERNS.  `train.seed` is recovered by the store at
-      // open, exactly like `train.D` and `geometry.maxGroup`.  The seed feeds
-      // `makeKeyring`, `Space.rand` and the `Alphabet` below, so folding a
-      // query under config.ts's default (42) against a store trained with
-      // another seed (e.g. 7) lands in a DIFFERENT vector space than the one
-      // the artifact's nodes were folded into: recognition and resonance read
-      // the wrong space, and answers silently diverge — pinned by test/97,
-      // where only adoption reproduces the artifact's own answer.  An explicit
-      // caller seed still wins — this only replaces the unconfigured default.
-      if (explicitSeed === undefined && this.store.trainSeed !== null) {
-        this.cfg.seed = this.store.trainSeed;
-      }
-      factories = optsMechanisms ?? defaultMechanisms;
-    }
-    setVecConfig({
-      normalizeEpsilon: this.cfg.normalizeEpsilon,
-      cosineEpsilon: this.cfg.cosineEpsilon,
+  constructor(opts: MindOptions = {}) {
+    const { store, mechanisms, canon, profile, ...rest } = opts;
+    this._canonOpt = canon ?? null;
+    this._profile = profile === true;
+    this.cfg = resolveConfig(rest);
+    this.store = store ?? new SQliteStore({
+      maxGroup: this.cfg.geometry.maxGroup,
     });
+    // THE ARTIFACT'S WINDOW GOVERNS: its nodes were folded under it, and a
+    // question folded under another names none of them.
+    this.cfg.geometry.maxGroup = this.store.maxGroup;
+    // THE ARTIFACT'S SEED GOVERNS.  `train.seed` is recovered by the store at
+    // open, exactly like `train.D` and `geometry.maxGroup`.  The seed feeds
+    // `makeKeyring`, `Space.rand` and the `Alphabet` below, so folding a
+    // query under config.ts's default (42) against a store trained with
+    // another seed (e.g. 7) lands in a DIFFERENT vector space than the one
+    // the artifact's nodes were folded into: recognition and resonance read
+    // the wrong space, and answers silently diverge — pinned by test/97,
+    // where only adoption reproduces the artifact's own answer.  An explicit
+    // caller seed still wins — this only replaces the unconfigured default.
+    if (rest.seed === undefined && this.store.trainSeed !== null) {
+      this.cfg.seed = this.store.trainSeed;
+    }
+    const factories: readonly MechanismFactory[] = mechanisms ??
+      defaultMechanisms;
 
     const seedRand = rng((this.cfg.seed ^ 0x9e3779) >>> 0);
     const seats = makeKeyring(
@@ -930,15 +908,9 @@ export class Mind implements MindContext {
         .filter((b) => b > 0 && b < initBytes.length)
         .sort((a, b) => a - b)
       : [];
-    const initAnswered = state?.answeredSpans
-      ? state.answeredSpans.map(([start, end]) =>
-        [start, end] as [number, number]
-      )
-      : initBoundaries.flatMap((start, i, cuts) =>
-        i % 2 === 0 && i + 1 < cuts.length
-          ? [[start, cuts[i + 1]] as [number, number]]
-          : []
-      );
+    const initAnswered = (state?.answeredSpans ?? []).map(([start, end]) =>
+      [start, end] as [number, number]
+    );
     // The same incremental fold `_growContext` uses, so a RESTORED
     // conversation starts with segment state its next turn can reuse — a
     // resumed conversation is otherwise identical to a live one and must not
@@ -1402,14 +1374,23 @@ export class Mind implements MindContext {
     await this.store.saveSnapshot(meta);
     return meta;
   }
-  static async load(snapshot: Uint8Array, store: Store): Promise<Mind> {
+  /** The mind a {@link save} describes, over its store.  Its parts are code
+   *  and no snapshot holds them: a mind built with its own is given them. */
+  static async load(
+    snapshot: Uint8Array,
+    store: Store,
+    parts: MindParts = {},
+  ): Promise<Mind> {
     const cfg = JSON.parse(new TextDecoder().decode(snapshot)) as MindConfig;
-    return new Mind(cfg, store, true);
+    return new Mind({ ...cfg, ...parts, store });
   }
 
-  static async loadFromStore(store: Store): Promise<Mind> {
+  static async loadFromStore(
+    store: Store,
+    parts: MindParts = {},
+  ): Promise<Mind> {
     const meta = await store.loadSnapshot();
     if (!meta) throw new Error("no snapshot in store");
-    return Mind.load(meta, store);
+    return Mind.load(meta, store, parts);
   }
 }

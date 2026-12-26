@@ -49,32 +49,20 @@ export function dot(a: Vec, b: Vec): number {
 
 const norm = (v: Vec): number => Math.sqrt(dot(v, v));
 
-// Epsilon thresholds (settable once via setVecConfig).
-let _normalizeEpsilon = 1e-12;
-let _cosineEpsilon = 1e-12;
+/** Below this norm a vector is zero: it has no direction. */
+const ZERO_NORM = 1e-12;
 
 /** In-place normalization. */
 export function normalize(v: Vec): Vec {
   const n = norm(v);
-  if (n > _normalizeEpsilon) { for (let i = 0; i < v.length; i++) v[i] /= n; }
+  if (n > ZERO_NORM) { for (let i = 0; i < v.length; i++) v[i] /= n; }
   return v;
 }
 
 /** Resonance: 1 = same, 0 = unrelated. */
 export function cosine(a: Vec, b: Vec): number {
   const na = norm(a), nb = norm(b);
-  return na > _cosineEpsilon && nb > _cosineEpsilon ? dot(a, b) / (na * nb) : 0;
-}
-
-/** Set vector epsilon thresholds. Called once by Mind at construction. */
-export function setVecConfig(cfg: {
-  normalizeEpsilon?: number;
-  cosineEpsilon?: number;
-}): void {
-  if (cfg.normalizeEpsilon !== undefined) {
-    _normalizeEpsilon = cfg.normalizeEpsilon;
-  }
-  if (cfg.cosineEpsilon !== undefined) _cosineEpsilon = cfg.cosineEpsilon;
+  return na > ZERO_NORM && nb > ZERO_NORM ? dot(a, b) / (na * nb) : 0;
 }
 
 export interface Permutation {

@@ -304,6 +304,9 @@ export interface Store {
    *  caller explicitly overrides it — the same discipline that recovers
    *  `train.D` and `geometry.maxGroup` from the metadata. */
   readonly trainSeed: number | null;
+  /** The perception window W the store's nodes were folded under: written at
+   *  the first opening, recovered at every other. */
+  readonly maxGroup: number;
   /** Record the seed the first deposit was folded under, and `D` with it. */
   stampSeed(seed: number): Promise<void>;
 
@@ -1142,6 +1145,11 @@ export abstract class AbstractStore implements Store {
    *  {@link Store.trainSeed} for why this must govern inference. */
   get trainSeed(): number | null {
     return this._trainSeed;
+  }
+
+  /** {@link Store.maxGroup} */
+  get maxGroup(): number {
+    return this._maxGroup;
   }
 
   /** {@link Store.stampSeed} */

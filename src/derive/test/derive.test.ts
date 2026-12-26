@@ -77,3 +77,32 @@ test("the agenda's ties surface in the order they were pushed", () => {
   while (heap.size > 0) out.push(heap.pop()?.value);
   assert.deepEqual(out, ["a", "b", "c", "d", "e", "f", "g"]);
 });
+
+test("a pooling rule counts once, on the final costs of all its premises", () => {
+  // B is reachable at 9, and at 2 + 1 = 3 through C: the bridge is offered at
+  // A and at B, and pools 1 + 3 + 1 = 5 once.
+  const rule = {
+    premises: ["A", "B"],
+    conclusion: "P",
+    cost: 1,
+    combine: "sum" as const,
+  };
+  const system: DeductionSystem<string> = {
+    key: (s) => s,
+    axioms: () => [
+      { item: "A", cost: 1 },
+      { item: "B", cost: 9 },
+      { item: "C", cost: 2 },
+    ],
+    isGoal: () => false,
+    *rules(item) {
+      if (item === "C") yield { premises: ["C"], conclusion: "B", cost: 1 };
+      if (item === "A" || item === "B") yield rule;
+    },
+    pool: new Map(),
+  };
+  assert.equal(lightestDerivation(system), null);
+  const pooled = system.pool!.get("P")!;
+  assert.equal(pooled.cost, 5);
+  assert.equal(pooled.contributions.length, 1);
+});
