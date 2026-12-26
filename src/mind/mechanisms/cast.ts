@@ -13,6 +13,7 @@
 // whether what is voiced answers it is the market's to judge (licence.ts).
 
 import type { MindContext } from "../types.js";
+import type { Held } from "../held.js";
 import type { Content } from "../../kernel.js";
 import { read } from "../primitives.js";
 import { argmaxBy } from "../choice.js";
@@ -60,23 +61,22 @@ interface Pair {
   secondNamed: Span[];
 }
 
-/** What establishes a node, for one who asks of it: the context that names it
- *  (`...painted by Leonardo da Vinci.`), else what it says itself, else what it
- *  leads to — the first that does not hand the question back.  A predecessor
- *  that does not hold its bytes only came before it somewhere, and says nothing
- *  of it. */
-export async function seatOf(
+/** What establishes a node, for one who sets it beside another: the context that
+ *  names it (`...painted by Leonardo da Vinci.`), else what it says itself, where
+ *  that is told: not what the question hands over already, nor what is only asked,
+ *  its fact the news.  A predecessor that does not hold its bytes only came
+ *  before it somewhere, and says nothing of it. */
+export function seatOf(
   ctx: MindContext,
+  held: Held,
   id: number,
   guide: Content,
   echoes: (said: Uint8Array) => boolean,
-): Promise<Uint8Array | null> {
+): Uint8Array | null {
   const own = read(ctx, id);
   const back = reverseContext(ctx, id, guide);
   if (back !== null && indexOf(back, own, 0) >= 0 && !echoes(back)) return back;
-  if (!echoes(own)) return own;
-  const next = (await follow(ctx, id, guide))?.bytes;
-  return next === undefined || echoes(next) ? null : next;
+  return echoes(own) || held.leads(id) ? null : own;
 }
 
 /** `form` with `put` in the seat, and wherever else it writes what the seat
@@ -177,7 +177,10 @@ export async function counterfactualTransfer(
   const seated = argmaxBy(
     both.flatMap((pair) => {
       const [first, second] = [pair.first.anchor, pair.second.anchor];
-      const at = held.alike(first, second) ? null : held.opening(first, second);
+      // Asked of itself, the first has nothing displaced.
+      const at = held.alike(first, second) || held.asks(first, [first, second])
+        ? null
+        : held.opening(first, second);
       if (at === null) return [];
       const form = read(ctx, pair.first.anchor);
       const said = reseated(form, at.seat, at.put, ctx.space.maxGroup);
@@ -185,9 +188,14 @@ export async function counterfactualTransfer(
     }),
     ({ pair }) => says([...pair.firstNamed, ...pair.secondNamed]),
   )?.item;
-  if (seated !== undefined) {
+  const next = seated === undefined
+    ? null
+    : await follow(ctx, seated.pair.first.anchor, content);
+  // What the form asks is answered of what was there, and of nothing else.
+  const itsOwn = next !== null && indexOf(next.bytes, seated!.gone, 0) >= 0 &&
+    held.leads(seated!.pair.first.anchor);
+  if (seated !== undefined && !itsOwn) {
     const { pair, said, put, gone } = seated;
-    const next = await follow(ctx, pair.first.anchor, content);
     // What follows is told of the seat, unless it names what was there.
     const goesOn = next !== null && indexOf(said, next.bytes, 0) < 0 &&
       indexOf(next.bytes, gone, 0) < 0 && !echoes(next.bytes);
@@ -269,17 +277,7 @@ export async function counterfactualTransfer(
   // ── COMPARISON ─────────────────────────────────────────────────────
   // The analog is one the question names: company, or a frame the two are
   // established by, only ranks those it does.
-  const compared = points.map((p) => p.anchor);
-  const seat = (p: Point): Promise<Uint8Array | null> => {
-    const own = read(ctx, p.anchor);
-    return seatOf(
-      ctx,
-      p.anchor,
-      content,
-      (said) =>
-        echoes(said) || bytesEqual(said, own) && held.asks(p.anchor, compared),
-    );
-  };
+  const seat = (p: Point) => seatOf(ctx, held, p.anchor, content, echoes);
   if (!both.some(({ first }) => first === dominant)) {
     ctx.trace?.step(
       "validateAnalogy",
@@ -288,11 +286,11 @@ export async function counterfactualTransfer(
       "the question names one structure, not two — there is nothing to compare",
     );
   }
-  const a = await seat(dominant);
+  const a = seat(dominant);
   const analogs = [];
   for (const pair of a === null ? [] : both) {
     if (pair.first !== dominant) continue;
-    const b = await seat(pair.second);
+    const b = seat(pair.second);
     if (b === null || indexOf(a!, b, 0) >= 0 || indexOf(b, a!, 0) >= 0) {
       continue;
     }

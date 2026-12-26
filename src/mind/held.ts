@@ -1115,12 +1115,14 @@ export class Held {
       [[at, at + thing[1] - thing[0]]],
       this.own(y, x),
     );
-    return thing[1] === thing[0] || put === undefined ||
+    // Nothing is displaced where the form is written on from its opening.
+    const seat: Span = [first[0], Math.min(first[1], gap.form[1])];
+    return thing[1] === thing[0] || put === undefined || seat[1] <= seat[0] ||
         this.apart(id, beside).some(([s]) => s < gap.asked[0]) ||
         !this.goesOn(id, gap.form[1], quoted)
       ? null
       : {
-        seat: [first[0], Math.min(first[1], gap.form[1])],
+        seat,
         put: y.raw.subarray(...put),
       };
   }
@@ -1142,6 +1144,21 @@ export class Held {
       );
     };
     return x !== null && y !== null && (leads(x, y) || leads(y, x));
+  }
+
+  /** Whether what followed a form is news beside it: it is a name or a question,
+   *  and what is told is the fact. */
+  leads(id: number): boolean {
+    const x = this.at(id);
+    return x !== null &&
+      unexplainedSpans(
+        x.followed.length,
+        alignRuns(this.ctx, x.followed, x.form)
+          .map(({ qs, qe }): Span => [qs, qe]),
+      ).some(([s, e]) =>
+        e - s >= this.ctx.space.maxGroup &&
+        !framing(this.ctx, x.followed.subarray(s, e))
+      );
   }
 
   /** Whether two forms tell the same, each of its own thing: what is asked of

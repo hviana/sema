@@ -1,35 +1,12 @@
-// 86-cast-voices-committed.test.mjs — CAST may only SPEAK through a structure
-// the climb committed to, or one the query itself named.
+// 86-cast-voices-committed.test.mjs — what CAST may speak of: a structure the
+// climb settled on, or one the question names.
 //
-// THE INVARIANT. cast.ts already states it, in the refusal note its own weave
-// gate emits: "CAST refuses to transfer through content the climb itself never
-// settled on". That gate asks only that the weave TOUCH a committed point
-// (`points.some(isRoot)`) — the right question for MEMBERSHIP, since a weave
-// needs uncommitted structure to compare against; that is what an analogy IS.
-// It is the wrong question for VOICING: satisfied by any committed bystander,
-// it licensed every OTHER aligned point to put its own learnt content into the
-// answer while a committed root that contributed nothing held the door open.
-//
-// WHAT THAT COST, measured on the fixture below (N ~ 103, consensusFloor 5.13):
-//
-//   climbConsensus committed ONE root:  "Eiffel Tower country"  #5   vote 8.13
-//   projectCounterfactual voiced:
-//     filler              "What is th"      #535  vote 0.15   <- a FILLER deposit
-//     displaced-structure "France capital"  #90   vote 0.57
-//   answer "What is the capitalThe capital of France is Paris."   [cast]
-//
-// Neither was committed, both scored 9-34x BELOW the floor, and the root that
-// licensed the weave supplied no bytes at all.
-//
-// What CAST projects is judged as any candidate is (`judge`, licence.ts): what it
-// read off no form the question asks, leaving most of it unexplained, is not
-// weighed. The trace says what was projected and what was weighed.
-//
-// THE OTHER HALF OF THE CONTRACT is tests 2 and 3. Commitment is not the only
-// warrant — a structure the asker QUOTED is content the query did ask about —
-// and an analogy must still transfer from a structure the query never names,
-// provided the climb settled on it. A gate that bought the invariant by killing
-// either would be no fix at all.
+// A weave needs a committed point, and holds uncommitted ones beside it: that is
+// what an analogy is.  Voicing one is another matter.  `France capital`, of which
+// `What is the capital of the country of Eiffel Tower?` writes ` capital` alone,
+// is asked nothing, and what the chain from the committed root reaches answers.
+// The other half are tests 2 and 3: a structure the asker quotes is asked about,
+// and an analogy transfers from a structure the climb settled on.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -42,18 +19,8 @@ const CHAIN = [
   ["France", "The capital of France is Paris."],
 ];
 const TWO_HOP = "What is the capital of the country of Eiffel Tower?";
-// The SHAPE matters: this filler family reproduces the defect at every N from
-// 50 up, across seeds 7/42/99 and D 512/1024, and survives a full entity
-// rename — so it is a structural fixture, not a byte-pattern one.
-//
-// ONE deposit opens with the question's `What is the`, and leads elsewhere by
-// nothing else the question writes: `What is the status of my request 0?` is
-// the question with known parts swapped, and no weave is
-// built on it.  Were it every filler's, a substitution would take its subject
-// from one the question names by nothing of its own (`What is the` would open
-// fifty contexts), which test/29 pins.  With the opening the subject's alone, the substitution
-// still fires, and the displaced structure it would voice without the gate is
-// still `France capital`, uncommitted.
+// One filler opens with the question's `What is the`, and leads elsewhere by
+// nothing else the question writes.
 const filler = (i) => [
   i === 0 ? "What is the weather for today" : `Status of request ${i}?`,
   `I have token number ${i} waiting.`,
@@ -95,10 +62,6 @@ async function voicedVsCommitted(query, train) {
 }
 
 test("a structure the climb did not commit to answers nothing", async () => {
-  // The displaced structure is #90 ("France capital", uncommitted, and of what it
-  // is about the question writes ` capital` alone).  CAST projects through it,
-  // and what it voices is judged as anyone's: it never reaches the decider, and
-  // the chain from the committed root answers.
   const { committed, voiced, weighed, answer } = await voicedVsCommitted(
     TWO_HOP,
     [...CHAIN, ...Array.from({ length: 50 }, (_, i) => filler(i))],
@@ -107,10 +70,7 @@ test("a structure the climb did not commit to answers nothing", async () => {
     committed.size > 0,
     "fixture no longer reaches the consensus climb",
   );
-  assert.ok(
-    voiced.some((v) => !committed.has(v.node)),
-    "fixture no longer projects through an uncommitted structure",
-  );
+  assert.deepEqual(voiced.filter((v) => !committed.has(v.node)), []);
   assert.deepEqual(weighed.map((i) => i.text), []);
   assert.equal(answer, "The capital of France is Paris.");
 });

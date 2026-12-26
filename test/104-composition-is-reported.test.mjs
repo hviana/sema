@@ -51,14 +51,13 @@ test("a composed seam is reported: the miss names its two pieces", async () => {
     misses.length > 0,
     "the composition must be visible: the shared joiner reports a miss",
   );
-  // The INTERNAL seam — the join the mechanism itself made — names the two
-  // pieces as they were BEFORE the join: the subject and what the displaced
-  // structure says after its seat.  The answer-level assembly can only report
-  // the bytes it is handed, so this step is what makes the gluing auditable.
-  const internal = misses.some((s) => {
+  // What the mechanism itself put together names its two pieces as they were
+  // BEFORE: the thing, and the form whose seat it takes.
+  const internal = steps.some((s) => {
+    if (s.mechanism.at(-1) !== "projectCounterfactual") return false;
     const parts = (s.inputs ?? []).map((i) => String(i.text));
     return parts.some((t) => t.trim() === "Steel") &&
-      parts.some((t) => t.includes("would melt"));
+      parts.some((t) => t === "If ice were hot, it would melt");
   });
   assert.ok(internal, "the internal seam must be named, pre-join");
   // Reporting, not refusing: the composition is still the answer.

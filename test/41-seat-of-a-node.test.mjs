@@ -1,10 +1,11 @@
 // 41-seat-of-a-node.test.mjs — what a comparison voices for each structure it
 // compares (`seatOf`, cast.ts): the context that names it, else what it says
-// itself, else what it leads to, the first that does not hand the question back.
+// itself, where that is told and is no question whose answer is the news.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
+import { Held } from "../dist/src/mind/held.js";
 import { seatOf } from "../dist/src/mind/mechanisms/cast.js";
 import { resolve } from "../dist/src/mind/primitives.js";
 import { contentOf } from "../dist/src/kernel.js";
@@ -25,8 +26,9 @@ const seat = async (of, said = []) => {
   await m.ingest(FACTS);
   const id = resolve(m, enc(of));
   assert.ok(id !== null, of);
-  const out = await seatOf(
+  const out = seatOf(
     m,
+    new Held(m, enc(of), null),
     id,
     contentOf(enc(of)),
     (b) => said.includes(dec(b)),
@@ -40,11 +42,11 @@ test("what names a thing establishes it", async () => {
 });
 
 test("what only came before it says nothing of it", async () => {
-  assert.equal(await seat("the question"), "the question");
-  assert.equal(await seat("the question", ["the question"]), "the real answer");
+  assert.equal(await seat("the entity"), "the entity");
 });
 
-test("what only hands the question back seats nothing", async () => {
+test("what is only asked, or only hands the question back, seats nothing", async () => {
+  assert.equal(await seat("the question"), null);
   assert.equal(await seat("the entity", ["the entity"]), null);
 });
 
