@@ -57,7 +57,7 @@ test("the work does not explode with the hub's degree", async () => {
   await big.store.close();
 });
 
-test("a chain ends at a fork the question names nothing of, and runs on where one is named", async () => {
+test("a chain ends where the question names no further step", async () => {
   // `alpha` leads to `beta`, and `beta` to forty-one things.  The question
   // names none of them, so the chain ends at `beta` — an arbitrary reply is
   // some other question's answer — and `alpha beta`, which already says
@@ -65,12 +65,12 @@ test("a chain ends at a fork the question names nothing of, and runs on where on
   const mind = await hub(40);
   assert.equal(await mind.respondText(QUERY), "");
   assert.ok(
-    (mind.lastCost?.counters.chainsUndecided ?? 0) > 0,
-    "the chain must have ended at the undecided fork",
+    (mind.lastCost?.counters.chainsEnded ?? 0) > 0,
+    "the chain must have ended at the fork",
   );
   assert.equal(await mind.respondText("alpha"), "beta");
-  // A fork with ONE continuation is no choice: the chain runs through it.
+  // One continuation is asked for no more than forty.
   await mind.ingest([["delta", "epsilon"], ["epsilon", "zeta"]]);
-  assert.equal(await mind.respondText("delta"), "zeta");
+  assert.equal(await mind.respondText("delta"), "epsilon");
   await mind.store.close();
 });

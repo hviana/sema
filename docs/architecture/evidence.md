@@ -376,16 +376,17 @@ fragments with several.
   by the facts themselves, rivals of one another: those of which the question
   writes a part the rest do not say (`saidApart`, `test/154.26`). The use of a
   span comes after, and support last.
-- `chainNext` (`choice.ts`): past the first hop a chain takes a fork only where
-  it has one continuation or the question names one.
+- `chainNext` (`choice.ts`): past the first hop a chain takes only the
+  continuation the question names.
 - `askedEvidence` (`choice.ts`): the question spans that named a pick, which a
   projecting mechanism then accounts for.
 - `preConsumed` (`pipeline.ts`): when a grounding declares no `used`: the forms
   inside its answer that the question already holds. The entity the answer added
   stays pivotable.
-- the walk (`reasoning.ts`): a named pivot moves; an unnamed one is offered only
-  while the derivation still owes something, and the closure law decides it by
-  carrying.
+- the walk (`reasoning.ts`): a named step moves, and so does the one out of a
+  form nothing leads to, a context and no answer yet; an unnamed one is offered
+  only while the derivation still owes something, and the closure law decides it
+  by carrying.
 - `answersOtherQuestions` (`choice.ts`): a fragment (inside others; several
   continuations or one only inherited), a subject of several questions (each
   continuation also established by a context holding more,

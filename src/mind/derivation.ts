@@ -492,7 +492,15 @@ export function admissible(
   // `The father of …` facts back to the asker's own entity (the drift
   // test/110's brake exists for).  A declared move is its own ground and is
   // read as before.
-  return carries(d.remainder, t.product, query, W, d.product);
+  //
+  // AND WHAT THE DERIVATION EXPLAINED IS ASKED NO MORE, whether or not its
+  // product writes it: `What is the capital of France?`, answered `Paris`, owes
+  // nothing that `Paris is famous for its croissants` could pay with its ` is `.
+  const unexplained = clipped(
+    d.remainder,
+    unexplainedSpans(query.length, d.accounted),
+  );
+  return carries(unexplained, t.product, query, W, d.product);
 }
 
 /** ADVANCE — the transition itself: the state that results from consuming `t`

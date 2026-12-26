@@ -346,7 +346,7 @@ export function witnessedEntry(
       // fact of every `Where was … born?` question), so witnessing it names
       // every one of them — measured on the 2Wiki fixture with one-hop
       // questions deposited, ` born?` named nine strangers' birthplaces.  The
-      // structural predicate pivotInto already reads: a form with parents or
+      // structural predicate pivotsOf already reads: a form with parents or
       // containers was never a context on its own.
       if (
         cachedHasParents(ctx, c, cache) || ctx.store.hasContainers(c)

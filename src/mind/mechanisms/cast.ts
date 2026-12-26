@@ -148,7 +148,7 @@ export async function seatOfNode(
   // establishing check just above.
   if (!allowForward) return fallback;
   const fwd = await follow(ctx, id, guide);
-  if (fwd !== null) return fwd;
+  if (fwd !== null) return fwd.bytes;
   return reverseContext(ctx, id, guide, rev) ?? fallback;
 }
 
@@ -610,10 +610,12 @@ export async function counterfactualTransfer(
     const filler = fillerOf(subj.point, subj.run);
     const tail = proj.ctx.subarray(seat.cs);
     let answer = await joinWithBridge(ctx, filler, tail);
+    // The seat INSERT, and the edges followed where they are voiced.
+    let moves = STEP;
     const fwd = await follow(ctx, proj.anchor, qv);
     if (
-      fwd !== null && indexOf(answer, fwd, 0) < 0 &&
-      !restates(query, fwd, 0, { equate: ctx.canon, proper: true })
+      fwd !== null && indexOf(answer, fwd.bytes, 0) < 0 &&
+      !restates(query, fwd.bytes, 0, { equate: ctx.canon, proper: true })
     ) {
       // THROUGH THE SHARED JOINER, not a bare concatenation.
       //
@@ -631,7 +633,8 @@ export async function counterfactualTransfer(
       // comes first: a bare join stays possible (the house rule is "joined
       // bare, never silent") but it is now VISIBLE, and an attested connector
       // is used when the corpus has one.
-      answer = await joinWithBridge(ctx, answer, fwd);
+      answer = await joinWithBridge(ctx, answer, fwd.bytes);
+      moves += fwd.moves;
     }
     ctx.trace?.step(
       "projectCounterfactual",
@@ -646,8 +649,7 @@ export async function counterfactualTransfer(
       answer,
       "counterfactual substitution — the subject fills the analog's seat",
       new Set([subj.point.anchor, proj.anchor]),
-      // The acts performed: one seat INSERT projection + one edge FOLLOW.
-      STEP + STEP,
+      moves,
       // What substitution actually READ: the two points it transfers
       // between — the subject filling the seat, and the displaced
       // structure whose seat it fills — not every OTHER point the weave
@@ -690,8 +692,8 @@ export async function counterfactualTransfer(
     displaced: Point,
     voiced: Uint8Array,
   ): Promise<boolean> => {
-    const d = await follow(ctx, displaced.anchor, qv);
-    if (d === null) return false;
+    const d = (await follow(ctx, displaced.anchor, qv))?.bytes;
+    if (d === undefined) return false;
     const [p, q] = sharedEnds(d, voiced);
     if (
       p + q < quantum || d.length - p - q <= 0 || voiced.length - p - q <= 0
@@ -760,8 +762,8 @@ export async function counterfactualTransfer(
     // …nor by a fact that leads to it: `Corwin Ashdale, Lord Pellam's father`
     // names one thing twice.
     if (
-      g !== null && indexOf(g, dominant.ctx, 0) < 0 &&
-      !(await enumerates(dominant, g))
+      g !== null && indexOf(g.bytes, dominant.ctx, 0) < 0 &&
+      !(await enumerates(dominant, g.bytes))
     ) {
       ctx.trace?.step(
         "projectCounterfactual",
@@ -769,15 +771,14 @@ export async function counterfactualTransfer(
           rNode(ctx, dominant.anchor, "displaced-structure"),
           rNode(ctx, last.point.anchor, "substitute"),
         ],
-        [rItem(g, "projection")],
+        [rItem(g.bytes, "projection")],
         "the substitute's own fact replaces the displaced structure's answer",
       );
       record(
-        g,
+        g.bytes,
         "counterfactual redirection — the named substitute's fact is followed",
         new Set([dominant.anchor, last.point.anchor]),
-        // One forward projection across the substitute's own fact.
-        STEP,
+        g.moves,
         // What redirection READ: the displaced structure's own recognized
         // seat (still explained — this schema RECOGNIZES it as the slot
         // being overridden, it just doesn't answer from it) plus the named
@@ -1191,8 +1192,7 @@ export async function counterfactualTransfer(
         (bytesEqual(x, own) && pre.held.asks(anchor, compared));
       if (!echoes(seat)) return seat;
       if (!echoes(own)) return own;
-      const fwd = await follow(ctx, anchor, qv);
-      return fwd !== null && fwd.length > 0 ? fwd : seat;
+      return (await follow(ctx, anchor, qv))?.bytes ?? seat;
     };
     [a, b] = [
       await voice(dominant.anchor, a),

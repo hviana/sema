@@ -14,7 +14,7 @@
  *     spells, or writes but for damage; the extension supplies its own
  *     vocabulary and gives the answer its own reading.
  *   • continuation — the grounded form the corpus continues a form to (the
- *     continuation fixpoint recall grounds answers with), or null when the
+ *     continuation recall grounds answers with), or null when the
  *     form leads nowhere.  The mind answers only "where does this form lead?";
  *     what that continuation MEANS is the extension's business.
  *

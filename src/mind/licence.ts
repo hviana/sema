@@ -14,7 +14,7 @@ import {
   type Span,
   unexplainedSpans,
 } from "./derivation.js";
-import { CONCEPT, STEP } from "./graph-search.js";
+import { CONCEPT } from "./graph-search.js";
 import { explainsMost, saysIn } from "./evidence.js";
 import { Held } from "./held.js";
 import type { MechanismResult, Precomputed } from "./pipeline-mechanism.js";
@@ -36,7 +36,8 @@ import type { MindContext } from "./types.js";
 /** What the question says of a form it may be answered by. */
 export interface Licence {
   id: number;
-  /** The spans of the question the form accounts for, and what reading it cost. */
+  /** The spans of the question the form accounts for, and the moves reading it
+   *  took: none where the question writes it in full. */
   accounted: Array<[number, number]>;
   moves: number;
   note: string;
@@ -94,7 +95,7 @@ export async function licenceOfQuestion(
     held: pre.held,
     whole: true,
     accounted: ctx.store.hasNext(id) ? [[0, query.length]] : [],
-    moves: STEP,
+    moves: 0,
     note: "the form is the question",
   };
 }
@@ -164,7 +165,7 @@ export function licence(
     ),
     // A form written in full is read, not approximated.
     moves: as === null && held.full(id)
-      ? STEP
+      ? 0
       : CONCEPT * (1 + (as === null ? 0 : as.parts)),
     note: "the question asks this form",
   };

@@ -129,7 +129,7 @@ test("151.4 a hub's degree does not grow the work the cover generates", async ()
     answers.push(await mind.respondText("hello zqxv wbjk"));
     const c = mind.lastCost.counters;
     assert.ok(
-      c.chainsUndecided > 0,
+      c.chainsEnded > 0,
       "the chain ends at the fork, and no reply is explored",
     );
     generated.push(c.searchPops - (c.searchDominated ?? 0));

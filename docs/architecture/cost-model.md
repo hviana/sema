@@ -11,12 +11,12 @@ When nothing explains the question, silence is the lightest answer.
 
 ## The ladder
 
-| Cost      | Value       | Charged for                                                                                                                                  |
-| --------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MICRO`   | `1e-3`      | a recognised advance (a recomposed form's onward edge is free: its parts were paid for); it is also the A\* heuristic                        |
-| `STEP`    | `1`         | every edge hop, computed result and projection. Charging every hop makes the lightest derivation the shortest chain                          |
-| `CONCEPT` | `10`        | an act mediated by a halo (a synonym hop, the consensus climb), and abandoning a chain early, so that a real fixpoint always beats giving up |
-| `PASS`    | `1000`/byte | carrying a byte nothing explains. It dominates everything, so the search always prefers to recognise                                         |
+| Cost      | Value       | Charged for                                                                                                                                      |
+| --------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MICRO`   | `1e-3`      | a recognised advance (a recomposed form's onward edge is free: its parts were paid for); it is also the A\* heuristic                            |
+| `STEP`    | `1`         | every edge hop, computed result and projection. Charging every hop makes the lightest derivation the shortest chain                              |
+| `CONCEPT` | `10`        | an act mediated by a halo (a synonym hop, the consensus climb), and stopping a chain before what the question names, so that the named step wins |
+| `PASS`    | `1000`/byte | carrying a byte nothing explains. It dominates everything, so the search always prefers to recognise                                             |
 
 The order `MICRO < STEP < CONCEPT < PASS` is the contract; ratios set horizons
 (`CONCEPT/STEP` edges cost one concept hop). The market weighs on the same

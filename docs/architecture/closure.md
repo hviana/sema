@@ -39,8 +39,10 @@ No state is built by hand anywhere else (`test/137.7`).
   `test/134`, `test/135`). Only a declared move consumes, and only the material
   its window proves. Both shortcuts fail: draining whole spans (`test/110`) and
   trusting the window alone (`test/138`).
-- **A step the question did not name pays from what it still owes.** Naming is
-  the evidence law (`evidence.md`).
+- **A step the question did not name pays from what nothing has explained.**
+  Naming is the evidence law (`evidence.md`). `What is the capital of France?`,
+  answered `Paris`, owes nothing a further fact of Paris could pay, though
+  `Paris` writes none of it (`test/154.25b`).
 - **A premise is no place to end** (`answers`): whether it is one is the
   market's judgement, which reads the corpus (`licence.md`); any step leaves it.
 - **The law owns no search, so it cannot prevent a cycle;** the layer, which
@@ -77,8 +79,9 @@ own end, in order, and is never revisited.
 
 - **The offer of a hop is a consequence.** The chart offers the corpus's
   continuations under the read cap, each a move priced `STEP`, and the search
-  decides (`test/112`). Past the first hop a fork offers only the continuation
-  the question names (`chainNext`, `test/154.25`); naming none, the chain ends.
+  decides (`test/112`). Past the first hop only the continuation the question
+  names is offered (`chainNext`, `test/154.25`); naming none, the chain ends,
+  however few there are.
 - **The depth of a join is a consequence.** A join consumes the shortest tail
   prefix that names a learnt key leading somewhere, and chains until the tail is
   consumed (`test/108`). It is priced only for the facts the lightest derivation

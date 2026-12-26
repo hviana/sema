@@ -33,7 +33,7 @@ import { type Content } from "../kernel.js";
 import type { Hit } from "../store.js";
 import { LifeMemo } from "../memo.js";
 import type { MindContext } from "./types.js";
-import type { Site } from "./graph-search.js";
+import { CONCEPT, type Site, STEP } from "./graph-search.js";
 import { cosine, Vec } from "../vec.js";
 import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
 import { chainNext, chooseAmong, chooseNext, guidedFirst } from "./choice.js";
@@ -948,39 +948,45 @@ export async function conceptHop(
   return best?.hop ?? null;
 }
 
-/** FORWARD projection: follow continuation edges from a node to its fixpoint.
- *  The first hop may cross a concept (halo) link — a synonym.  The rest
- *  follow direct edges.  Convergence is intrinsic: the seen set guards
- *  against cycles.  `guide` disambiguates the first hop's continuations by
- *  the corpus's support; every later hop is a chain's (`chainNext`), and so
- *  is the first when `id` is itself something reached (`chain`), not held by
- *  the question. */
+/** What a node was projected to, and the moves that took. */
+export interface Projection {
+  readonly bytes: Uint8Array;
+  readonly moves: number;
+}
+
+/** FORWARD projection: follow continuation edges from a node as far as the
+ *  question asks.  The first hop may cross a concept (halo) link — a synonym —
+ *  and `guide` disambiguates its continuations by the corpus's support; every
+ *  later hop is one the question names (`chainNext`).  Convergence is
+ *  intrinsic: the seen set guards against cycles. */
 export async function follow(
   ctx: MindContext,
   id: number,
   guide?: Content | null,
-  chain = false,
-): Promise<Uint8Array | null> {
+): Promise<Projection | null> {
   const seen = new Set<number>([id]);
+  let moves = STEP;
 
   // First hop: a direct edge, else a concept sibling's edge (the synonym).
-  let next = chain ? chainNext(ctx, id) : chooseNext(ctx, id, guide);
+  let next = chooseNext(ctx, id, guide);
   if (next === undefined) {
-    if (chain && ctx.store.hasNext(id)) return null;
     const hop = await conceptHop(ctx, id);
     if (hop === null) return null;
     next = hop;
+    moves = CONCEPT;
   }
 
-  // Direct successors to the fixpoint.  Only the FIXPOINT's bytes are
+  // Direct successors to the chain's end.  Only the END's bytes are
   // returned, so the walk tracks node ids and reads bytes exactly once at the end.
   while (!seen.has(next)) {
     seen.add(next);
     const fwd = chainNext(ctx, next);
     if (fwd === undefined || seen.has(fwd)) break;
     next = fwd;
+    moves += STEP;
   }
-  return read(ctx, next);
+  const bytes = read(ctx, next);
+  return bytes.length > 0 ? { bytes, moves } : null;
 }
 
 /** REVERSE projection: the context a learnt continuation follows, voiced as
@@ -1057,17 +1063,18 @@ function pickByMass(ctx: MindContext, ids: readonly number[]): number {
 }
 
 /** THE projection: ground a matched node to answer bytes — FORWARD to its
- *  continuation fixpoint (which may cross a concept hop), else REVERSE to
+ *  continuation (which may cross a concept hop), else REVERSE to
  *  the context it follows.  This is the direction ladder every mechanism's
  *  final grounding step reduces to. */
 export async function project(
   ctx: MindContext,
   id: number,
   guide?: Content | null,
-): Promise<Uint8Array | null> {
+): Promise<Projection | null> {
   const fc = await follow(ctx, id, guide);
-  if (fc) return fc;
-  return reverseContext(ctx, id, guide);
+  if (fc !== null) return fc;
+  const bytes = reverseContext(ctx, id, guide);
+  return bytes && { bytes, moves: STEP };
 }
 
 // ── The span-shape family ───────────────────────────────────────────────────
@@ -1104,9 +1111,9 @@ export async function skillExemplar(
 ): Promise<{ contextBytes: Uint8Array; answerBytes: Uint8Array } | null> {
   if (ctx.store.hasNext(anchor)) {
     const contextBytes = read(ctx, anchor);
-    const answerBytes = await follow(ctx, anchor, guide);
+    const answerBytes = (await follow(ctx, anchor, guide))?.bytes;
     if (
-      answerBytes !== null && isSpanShaped(ctx, contextBytes, answerBytes)
+      answerBytes !== undefined && isSpanShaped(ctx, contextBytes, answerBytes)
     ) {
       return { contextBytes, answerBytes };
     }

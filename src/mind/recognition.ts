@@ -410,7 +410,7 @@ export function segment(ctx: MindContext, bytes: Uint8Array): Segment[] {
 }
 
 /** THE THINGS a span of bytes holds — the one entity reader of the walk's
- *  pivot (`pivotInto`) and the engine's derive-through (`entityProposals`):
+ *  pivot (`pivotsOf`) and the engine's derive-through (`entityProposals`):
  *  every stored form recognition reads in the bytes, and in their canonical
  *  spelling, that a deposit learnt WHOLE and that leads on.  The canonical
  *  spelling is the canonical class read WITHOUT an index — a deposit spelled

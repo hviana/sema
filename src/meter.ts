@@ -360,9 +360,9 @@ export class Meter {
   /** Canonical sites recognition refused because the span stands where the
    *  stored member never stands (role.ts, `rolesAgree`). */
   roleRefusals = 0;
-  /** Chains ended at a node with several continuations the question names none
-   *  of (choice.ts, `chainNext`). */
-  chainsUndecided = 0;
+  /** Chains ended at a node that leads on, where the question names no step
+   *  (choice.ts, `chainNext`). */
+  chainsEnded = 0;
   /** Canonical sites kept though their role disagreed: the corpus writes the
    *  span's class in no spelling but the member's (role.ts,
    *  `spelledOtherwise`). */

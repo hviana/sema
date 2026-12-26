@@ -15,8 +15,9 @@ import { offsetCanon } from "./align.js";
 import { unspoken, type WindowIndex, windowIndex } from "./evidence.js";
 import { containsSpan, follow } from "./match.js";
 import { orderedRuns } from "./align.js";
-import { joinWithBridge, pivotInto } from "./resonance.js";
+import { joinWithBridge, pivotsOf } from "./resonance.js";
 import {
+  admissible,
   clipped,
   closed,
   closeOver,
@@ -115,8 +116,12 @@ export function walkLayer(
    *  the derivation has already restated, so a later step is NAMED only by
    *  question material none of them said. */
   const spoken: WindowIndex[] = [];
-  const speak = (product: Uint8Array) =>
+  /** What of the question no product has restated yet. */
+  let unsaid: { bytes: Uint8Array; index: WindowIndex } | null = null;
+  const speak = (product: Uint8Array) => {
     spoken.push(windowIndex(offsetCanon(ctx, product), ctx.space.maxGroup));
+    unsaid = null;
+  };
   /** `prev` lets a caller hand in an already-read reverse-edge list — hop 0
    *  reuses the guard's, below, instead of re-reading it. */
   const consumeNode = (
@@ -190,7 +195,7 @@ export function walkLayer(
   // NO PRODUCER OWNS THE NEXT STEP.  A grounding that declared what it voiced
   // (cast/join) moves through a further term inside its answer only where the
   // question asks: `Who is the director of The Jerk?` does not walk on to `The
-  // country of citizenship of Carl Reiner is American.`  What it voiced bounds what may be pivoted through (`voiced`, pivotInto); whether a
+  // country of citizenship of Carl Reiner is American.`  What it voiced bounds what may be pivoted through (`voiced`, pivotsOf); whether a
   // step is taken is the naming rule below, the same for every mechanism.
   let hop = 0;
   let t: ReturnType<Rationale["enter"]> | undefined;
@@ -202,6 +207,24 @@ export function walkLayer(
     | { kind: "absorb"; cur: Uint8Array; curId: number | null; fwd: Uint8Array }
     | { kind: "pivot"; cur: Uint8Array; pivot: number; fc: Uint8Array }
     | null = null;
+
+  /** The continuations of `id` that it names. */
+  const namesOf = (id: number): number[] | null => {
+    const asked = ctx._edgeAsked;
+    if (asked === null) return null;
+    unsaid ??= { bytes: asked.bytes, index: unspoken(asked.index, spoken) };
+    return namedContinuations(ctx, id, unsaid);
+  };
+
+  /** Whether a step the question does not name pays what it still owes. */
+  const pays = (d: DerivationState, product: Uint8Array): boolean =>
+    !closed(d) &&
+    admissible(
+        d,
+        { product, contains: true, cost: STEP },
+        query,
+        ctx.space.maxGroup,
+      ) !== null;
 
   const offer: Offer = async (d) => {
     if (!begun) {
@@ -219,13 +242,11 @@ export function walkLayer(
     consumeNode(curId, hop === 0 ? groundedPrev ?? undefined : undefined);
     hop++;
 
-    // Forward-absorb: follow only UNCONSUMED continuations.  The gate below
-    // checks an unconsumed edge EXISTS, but follow()'s chooseNext knows nothing
-    // of `consumed` and may still walk to a consumed fixpoint — absorbing it
-    // would repeat content the grounding stage already spoke for, so a consumed
-    // fixpoint falls through to the pivot step instead.  Offered with `moves`:
-    // completing the answer's OWN learnt form is an identity step, not a claim
-    // about the asker's material.
+    // Forward-absorb: the answer is itself a learnt form, and what it leads to
+    // is a step like any other: named by the question, or paid for by what it
+    // still owes.  What leads on and
+    // nothing leads to is a context, no answer yet: what follows it is the first
+    // the question is told.
     // THE READ, KEPT — its LENGTH is free and it is the only instrument the
     // bound has: a read that came back full may have been cut off, and a read
     // that came back short did not.  No second read is paid for this.
@@ -257,35 +278,40 @@ export function walkLayer(
       );
     }
     if (curId !== null && outs.some((n) => !consumed.has(n))) {
-      const fwd = await follow(ctx, curId, qv, true);
-      const fwdId = fwd !== null ? resolve(ctx, fwd) : null;
-      if (
-        fwd !== null && !bytesEqual(fwd, cur) &&
-        (fwdId === null || !consumed.has(fwdId)) &&
-        !restates(query, fwd, 0, { equate: ctx.canon, proper: true })
-      ) {
+      const names = namesOf(curId);
+      const untold = ctx.store.prevCount(curId, 1) === 0;
+      const next = names?.length === 1
+        ? names[0]
+        : names === null && (untold || outs.length === 1)
+        ? guidedFirst(ctx, curId)
+        : undefined;
+      const fwd = next === undefined || consumed.has(next)
+        ? null
+        : read(ctx, next);
+      const why = next === undefined
+        ? "the question tells none of its continuations from the rest"
+        : fwd === null
+        ? "its continuation had already been spoken for"
+        : restates(query, fwd, 0, { equate: ctx.canon, proper: true })
+        ? "its continuation only restates the question"
+        : names === null && !untold && !pays(d, fwd)
+        ? "the question names no further step, and this one pays nothing owed"
+        : null;
+      if (fwd !== null && why === null) {
         consumeAll(curId);
         pending = { kind: "absorb", cur, curId, fwd };
-        return { product: fwd, contains: true, reaches: true, cost: STEP };
+        return {
+          product: fwd,
+          contains: true,
+          reaches: names !== null || untold,
+          cost: STEP,
+        };
       }
-      // THE ABSORB'S OWN REFUSALS, TOLD APART — a learnt continuation existed
-      // and was declined, so the walk falls through to the pivot rather than
-      // ending.  Which of the four reasons it was is exactly what the rationale
-      // could not say before: `null` at the end of the walk is one state, and
-      // this is another (AGENTS §6 — the note belongs where the mechanism emits
-      // it, not in a counter beside it).
-      const whyAbsorb = fwd === null
-        ? "the unconsumed edge led nowhere"
-        : bytesEqual(fwd, cur)
-        ? "the continuation reached was the product already in hand"
-        : fwdId !== null && consumed.has(fwdId)
-        ? "the continuation reached had already been spoken for"
-        : "this continuation only restates the question";
       ctx.trace?.step(
         "absorbCandidateRefused",
         [rItem(cur, "answer")],
-        [],
-        `${whyAbsorb} — falling through to the pivot`,
+        fwd === null ? [] : [rItem(fwd, "withheld")],
+        `${why} — falling through to the pivot`,
       );
     }
 
@@ -303,89 +329,75 @@ export function walkLayer(
       );
     }
 
-    // Pivot: the longest unconsumed learnt context the answer contains.
+    // Pivot: a learnt context the answer holds, the one with a step the question
+    // names first (choice.ts, `namedContinuations`): `Where was the place of
+    // death of the director of film Beat Girl?` names `Edmond T. Gréville place
+    // of death` once the first hop has restated `director` and `Beat Girl`, and
+    // `Who is the father of Frederick II?` names nothing past `Peter III of
+    // Aragon`, because `father` was restated by the hop that reached him.  A
+    // named step MOVES to structure the question asked for; an unnamed one pays
+    // from what is owed, by the law's own measure, and from a CLOSED derivation
+    // is not offered at all.
     consumeAll(curId);
-    const pivot = await pivotInto(ctx, cur, consumed, voiced);
-    if (pivot === null) {
-      // THE ENUMERATION, DECLARED — the one duty the law cannot perform for the
-      // layer: only the layer knows that it has nothing left to offer.  Before
-      // this note the walk ended in a bare `null`, indistinguishable from the
-      // causes below it; a reader of the rationale could not tell "exhausted"
-      // from "the candidate was refused" (AGENTS §6: a gap in instrumentation
-      // is a defect IN the instrumentation).
-      ctx.trace?.step(
-        "enumerationExhausted",
-        [rItem(cur, "answer")],
-        [],
-        "the layer has no further candidate — its enumeration is exhausted",
-      );
-      return null;
-    }
-    const fc = await follow(ctx, pivot, qv);
-    consumeAll(pivot);
-    if (
-      fc === null || bytesEqual(fc, cur) ||
-      restates(query, fc, 0, { equate: ctx.canon, proper: true })
-    ) {
-      // THE THREE REFUSALS, TOLD APART — a candidate was reached and declined,
-      // which is NOT the same state as having none: the law reads both as "no
-      // continuation", but the rationale should not.
-      const why = fc === null
+    for (;;) {
+      const pivots = pivotsOf(ctx, cur, consumed, voiced);
+      const asks = (id: number): boolean => {
+        const hop = guidedFirst(ctx, id);
+        return hop !== undefined && (namesOf(id)?.includes(hop) ?? false);
+      };
+      const asked = pivots.find(asks);
+      const pivot = asked ?? pivots[0];
+      if (pivot === undefined) {
+        // THE ENUMERATION, DECLARED: only the layer knows that it has nothing
+        // left to offer.
+        ctx.trace?.step(
+          "enumerationExhausted",
+          [rItem(cur, "answer")],
+          [],
+          "the layer has no further candidate — its enumeration is exhausted",
+        );
+        return null;
+      }
+      if (asked === undefined && closed(d)) {
+        ctx.trace?.step(
+          "pivotUnasked",
+          [rItem(cur, "answer"), rNode(ctx, pivot, "pivot")],
+          [],
+          "the derivation owes nothing and the question names no further step — not offered",
+        );
+        return null;
+      }
+      const hop = await follow(ctx, pivot, qv);
+      const fc = hop?.bytes;
+      consumeAll(pivot);
+      const why = fc === undefined
         ? "the pivot's context carried no continuation"
         : bytesEqual(fc, cur)
         ? "the continuation reached was the product already in hand"
-        : "this continuation only restates the question";
-      ctx.trace?.step(
-        "pivotCandidateRefused",
-        [rItem(cur, "answer")],
-        [],
-        `${why} — refused`,
-      );
-      return null;
-    }
-    // THE STEP THE QUESTION ASKS FOR.  The hop `follow` took is NAMED when one
-    // of its establishing contexts is witnessed by what of the question no
-    // product has restated yet, plus the pivot itself (choice.ts,
-    // `namedContinuations`): `Where was the place of death of the director of
-    // film Beat Girl?` names `Edmond T. Gréville place of death` once the first
-    // hop has restated `director` and `Beat Girl` — and `Who is the father of
-    // Frederick II?` names nothing past `Peter III of Aragon`, because `father`
-    // was restated by the hop that reached him.  A named step MOVES to structure
-    // the question asked for, so it is admitted on that ground; an unnamed one
-    // must carry the question's remainder as before, and from a CLOSED
-    // derivation — nothing left owed — it is not offered at all: the question
-    // asks for no further step, and the law would otherwise admit any.
-    const asked = ctx._edgeAsked;
-    let named = false;
-    if (asked !== null) {
-      const unsaid = {
-        bytes: asked.bytes,
-        index: unspoken(asked.index, spoken),
+        : restates(query, fc, 0, { equate: ctx.canon, proper: true })
+        ? "this continuation only restates the question"
+        : null;
+      // Refused with others left to offer, a step is no end of the walk.
+      const owes = asked === undefined && pivots.length > 1 &&
+        fc !== undefined &&
+        !pays(d, fc);
+      if (hop === null || fc === undefined || why !== null || owes) {
+        ctx.trace?.step(
+          "pivotCandidateRefused",
+          [rItem(cur, "answer"), rNode(ctx, pivot, "pivot")],
+          [],
+          `${why ?? "it pays nothing the question still owes"} — refused`,
+        );
+        continue;
+      }
+      pending = { kind: "pivot", cur, pivot, fc };
+      return {
+        product: fc,
+        contains: true,
+        reaches: asked !== undefined,
+        cost: hop.moves,
       };
-      const names = namedContinuations(ctx, pivot, unsaid);
-      const hop = guidedFirst(ctx, pivot);
-      named = names !== null && hop !== undefined && names.includes(hop);
     }
-    if (!named && closed(d)) {
-      ctx.trace?.step(
-        "pivotUnasked",
-        [rItem(cur, "answer"), rNode(ctx, pivot, "pivot")],
-        [rItem(fc, "withheld")],
-        "the derivation owes nothing and the question names no further step — not offered",
-      );
-      return null;
-    }
-    pending = { kind: "pivot", cur, pivot, fc };
-    // Offered with the identity species when the question names the step;
-    // otherwise the law requires this step to carry question material the grounding left
-    // unaccounted, which is the drift the extension tests pin — refused by the
-    // law's own measure, not by a private window test.
-    return {
-      product: fc,
-      contains: true,
-      reaches: named,
-      cost: STEP,
-    };
   };
 
   const onTaken = (
@@ -404,7 +416,7 @@ export function walkLayer(
         "absorbForward",
         [rItem(p.cur, "answer", p.curId ?? undefined)],
         [rItem(p.fwd, "answer", resolve(ctx, p.fwd) ?? undefined)],
-        "the answer is itself a learnt fact — follow its continuation to the fixpoint",
+        "the answer is itself a learnt fact — take the step past it the question asks",
       );
     } else {
       if (ctx.meter) ctx.meter.pivotSteps++;
@@ -498,7 +510,7 @@ export function walkLayer(
       // A FIXPOINT: no further step was offered, or the law refused the one that
       // was.  There is no allowance to exhaust, so the note is true by
       // construction.
-      "the multi-hop chain's fixpoint",
+      "the multi-hop chain's end",
     );
   };
 

@@ -174,7 +174,8 @@ test("completion alternates decompose and recompose to a fixpoint", async () => 
 test("re-completion does not over-expand a contained form", async () => {
   const m = mk();
   await m.ingest([["ice", "ice is cold"], ["hielo", "ice"]]);
-  const r = await m.respondText("hielo");
+  assert.equal(await m.respondText("hielo"), "ice");
+  const r = await m.respondText("ice");
   // "ice is cold" exactly — not "ice is cold is cold".
   assert.equal(r.replace(/\0+/g, ""), "ice is cold");
   await m.store.close();

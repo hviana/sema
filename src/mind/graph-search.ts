@@ -91,6 +91,11 @@ export type GItem =
      *  span.  Popping it asks for the target; it leads nowhere itself, so it
      *  is never part of a final derivation (see {@link Licence}). */
     ask?: boolean;
+    /** Set past a step the question does not name.  What is reached there is no
+     *  answer, only MATERIAL: it may spell, with what stands beside it, a form
+     *  a deposit learnt whole, and that form is what the question's parts came
+     *  to together ({@link GraphSearch.fuse}). */
+    unasked?: boolean;
   }
   | {
     kind: "out";
@@ -288,7 +293,7 @@ function chartKey(it: GItem): string {
   if (it.kind === "cover") return "c" + it.p;
   if (it.kind === "form") {
     return `f${it.i}.${it.j}.${it.node}.${it.via ? 1 : 0}.${it.rcmp ? 1 : 0}${
-      it.ask ? "?" : ""
+      it.ask ? "?" : it.unasked ? "~" : ""
     }`;
   }
   return `o${it.i}.${it.j}.${it.cover ? 1 : 0}.${it.rec ? 1 : 0}.${
@@ -504,8 +509,11 @@ export class GraphSearch {
 
   /** What a form the question holds leads to: of several continuations, the one
    *  the evidence prefers (choice.ts, `chooseNext`). */
-  private nextOf(node: number): number | undefined {
+  private nextOf(node: number, reached: boolean): number | undefined {
     const nx = this.store.nextFirst(node, 2);
+    // A form of what was reached is a link of a chain: at a fork the question
+    // names nothing of, nothing says which way.
+    if (reached && nx.length > 1) return this.host.chainNext?.(node);
     return (nx.length > 1 ? this.host.chooseNext?.(node) : undefined) ?? nx[0];
   }
 
@@ -601,6 +609,8 @@ export class GraphSearch {
       leaves: ReadonlyArray<Leaf>;
       splits: ReadonlySet<number>;
       pieces?: ReadonlyArray<Piece>;
+      /** The span was reached, not asked: its sites are links of a chain. */
+      reached?: boolean;
     },
     concepts: ConceptLicence,
     substitutions?: ReadonlyMap<number, Uint8Array>,
@@ -665,6 +675,7 @@ export class GraphSearch {
         substitutions,
         connectors,
         recognition.pieces,
+        recognition.reached,
       );
       const stats = meter ? { pops: 0, pushes: 0 } : undefined;
       derivation = lightestDerivation(system, stats);
@@ -714,9 +725,9 @@ export class GraphSearch {
    *  REACHED, never had.
    *
    *  Deepening cannot change which cover won: the derivation is already final
-   *  and every span keeps its i..j and its cost.  It only replaces a chosen
-   *  span's bytes with the deeper learnt form they rewrite to — what the
-   *  recursion was always for. */
+   *  and every span keeps its i..j and its cost.  It replaces a chosen span's
+   *  bytes with the deeper learnt form they rewrite to: an extension of the
+   *  answer that won, which the market does not price (closure.md). */
   private deepen(segs: Seg[]): Seg[] {
     for (const s of segs) {
       if (!s.fix || s.node === undefined) continue;
@@ -744,6 +755,7 @@ export class GraphSearch {
     substitutions?: ReadonlyMap<number, Uint8Array>,
     connectors?: ConnectorLicence,
     pieces?: ReadonlyArray<Piece>,
+    reached = false,
   ): DeductionSystem<GItem> {
     const W = this.maxGroup; // fusible span ceiling (shortest composite bound)
     const atomsAreHubs = atomIsHub(corpusN({ store: this.store }), W);
@@ -807,6 +819,11 @@ export class GraphSearch {
       if (it.kind === "cover") return false;
       if (it.kind === "out" && !completes(it)) return false;
       const best = spanBest.get(spanOf(it.i, it.j));
+      // Material crosses no span, so what it costs is weighed against nothing
+      // but how far a chain is worth following unasked: a concept's hop.
+      if (it.kind === "form" && it.unasked) {
+        return best !== undefined && best.cost + CONCEPT <= cost;
+      }
       if (best === undefined || best.cost > cost) {
         if (completes(it)) spanBest.set(spanOf(it.i, it.j), { cost, item: it });
         return false;
@@ -898,7 +915,7 @@ export class GraphSearch {
         }
         if (it.kind === "form") {
           return completing(
-            this.formRules(it, concepts, substitutions, nodeBytes),
+            this.formRules(it, concepts, substitutions, nodeBytes, reached),
             costOf,
           );
         }
@@ -1012,6 +1029,7 @@ export class GraphSearch {
     concepts: ConceptLicence,
     substitutions: ReadonlyMap<number, Uint8Array> | undefined,
     nodeBytes: (n: number) => Uint8Array,
+    reached: boolean,
   ): Iterable<Rule<GItem>> {
     // An asking form reached the agenda's front: the hop it stands for is due.
     if (it.ask) {
@@ -1041,11 +1059,10 @@ export class GraphSearch {
     }
 
     if (it.via) {
-      // A CHAIN hop (this form was itself reached by following an edge) goes on
-      // only where that is decided (choice.ts, `chainNext`); at a fork the
-      // question names nothing of, the node is what the chain reached, and it
-      // stops here at no cost.
-      const next = this.host.chainNext?.(it.node);
+      // A CHAIN hop (this form was itself reached by following an edge): the
+      // question names it, or the node is what the chain reached (choice.ts,
+      // `chainNext`) and it stops here at no cost.
+      const next = it.unasked ? undefined : this.host.chainNext?.(it.node);
       const stop = (cost: number): Rule<GItem> => ({
         premises: [it],
         conclusion: {
@@ -1053,7 +1070,7 @@ export class GraphSearch {
           i: it.i,
           j: it.j,
           bytes: nodeBytes(it.node),
-          cover: true,
+          cover: !it.unasked,
           rec: true,
           node: it.node,
         },
@@ -1067,7 +1084,7 @@ export class GraphSearch {
           conclusion: { kind: "form", i: it.i, j: it.j, node: next, via: true },
           cost: STEP,
         };
-        // Stopping before a decided link is dearer than one more hop:
+        // Stopping before what the question names is dearer than one more hop:
         // it wins only where going on dead-ends in what was already reached.
         // It emits the node's own bytes; {@link recompleteNode} is for the
         // chain's actual end, or a query would cost what the corpus happens to
@@ -1075,12 +1092,28 @@ export class GraphSearch {
         yield stop(CONCEPT);
         return;
       }
-      if (this.store.hasNext(it.node)) {
+      const onward = this.store.nextFirst(it.node, 2);
+      if (onward.length > 0) {
         yield stop(0);
+        // At a fork nothing says which way: no step is explored.
+        if (onward.length === 1) {
+          yield {
+            premises: [it],
+            conclusion: {
+              kind: "form",
+              i: it.i,
+              j: it.j,
+              node: onward[0],
+              via: true,
+              unasked: true,
+            },
+            cost: STEP,
+          };
+        }
         return;
       }
       // The chain reached a node with no WHOLE-node continuation anywhere
-      // — a genuine fixpoint, not a premature stop.  Before emitting it as
+      // — a genuine fixpoint.  Before emitting it as
       // terminal, CONTINUE THE EXPLORATION into its own structure: a
       // composite answer like "p1 p2" leads nowhere as a whole, yet
       // recognising it surfaces p1, p2 — each of which continues (→ R1,
@@ -1113,7 +1146,7 @@ export class GraphSearch {
           i: it.i,
           j: it.j,
           bytes: nodeBytes(it.node),
-          cover: true,
+          cover: !it.unasked,
           rec: true,
           node: it.node,
           fix: true,
@@ -1122,7 +1155,7 @@ export class GraphSearch {
       };
     } else {
       // The FIRST hop out of a recognised site.
-      const next = this.nextOf(it.node);
+      const next = this.nextOf(it.node, reached);
       if (next !== undefined) {
         yield {
           premises: [it],
@@ -1302,6 +1335,7 @@ export class GraphSearch {
           sites: [...recognised, ...structural],
           leaves: rec.leaves,
           splits: rec.splits,
+          reached: true,
         },
         noLicence(),
         undefined,
@@ -1542,7 +1576,7 @@ export class GraphSearch {
           this.host.canonResolve?.(keyBytes) ??
           null;
         if (k === null) continue;
-        const chosen = this.nextOf(k);
+        const chosen = this.nextOf(k, false);
         if (chosen === undefined) continue;
         key = k;
         used = len;
@@ -1611,7 +1645,9 @@ export class GraphSearch {
     const byRight = ctx.linksByRight;
     pushInto(outsByStart, it.i, it);
     pushInto(outsByEnd, it.j, it);
-    if (it.rec && it.node !== undefined) pushInto(outsByNode, it.node, it);
+    if (it.rec && it.cover && it.node !== undefined) {
+      pushInto(outsByNode, it.node, it);
+    }
     if (it.cover) pushInto(coverableByStart, it.i, it);
 
     // ── connector rule (the BRIDGE, in-search) ──────────────────────────
@@ -1631,7 +1667,7 @@ export class GraphSearch {
     // only once its two premises have met here ({@link ConnectorLicence}).
     const byLeft = ctx.linksByLeft;
     const licence = ctx.connectors;
-    if (licence && it.rec && it.node !== undefined) {
+    if (licence && it.rec && it.cover && it.node !== undefined) {
       // L = this out, R = a later out whose node is an offered target.
       for (const [rNode, key] of byLeft.get(it.node) ?? []) {
         for (const r of outsByNode.get(rNode) ?? []) {
@@ -1730,7 +1766,7 @@ export class GraphSearch {
     while (pos > from) {
       let stepped = -1;
       for (const o of outsByEnd.get(pos) ?? []) {
-        if (o.rec && o.i >= from && o.i < pos) {
+        if (o.rec && o.cover && o.i >= from && o.i < pos) {
           stepped = Math.min(
             stepped === -1 ? o.i : stepped,
             o.i,

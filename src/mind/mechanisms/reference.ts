@@ -41,7 +41,7 @@
 // which the licence withholds.
 
 import type { MindContext } from "../types.js";
-import type { FrameInstance } from "../match.js";
+import type { FrameInstance, Projection } from "../match.js";
 import { distinct, follow, substituteAll } from "../match.js";
 import { resolve } from "../primitives.js";
 import { heldWithin } from "../traverse.js";
@@ -151,6 +151,7 @@ async function bindFrame(
   let bound: Uint8Array | null = null;
   let identity = false;
   let voiced: Array<[number, number]> = [];
+  let followed = 0;
   for (const inst of frame) {
     const fillers = inst.slots.map((s) => s.filler);
     const referents = inst.slots.map((s) => query.subarray(s.qs, s.qe));
@@ -165,10 +166,11 @@ async function bindFrame(
     if (!distinct(fillers) || !distinct(referents)) {
       return fail("two slots name the same bytes — the binding is ambiguous");
     }
-    const cont = await follow(ctx, inst.id, pre.content);
-    if (cont === null || cont.length === 0) {
+    const to = await follow(ctx, inst.id, pre.content);
+    if (to === null) {
       return fail("an instance of the frame leads nowhere");
     }
+    const cont = to.bytes;
     const c = resolve(ctx, cont);
     if (
       c !== null && inst.slots.some((s) => {
@@ -201,7 +203,10 @@ async function bindFrame(
       );
       return fail("the frame's instances propose different answers");
     }
-    if (bound === null) voiced = carried;
+    if (bound === null) {
+      voiced = carried;
+      followed = to.moves;
+    }
     bound = bytes;
     if (referents.some((r) => bytesEqual(r, bytes))) identity = true;
   }
@@ -230,11 +235,11 @@ async function bindFrame(
     // referent is no stored form's.
     reads: voiced.length === 0 ? frame.map((i) => i.id) : [],
     // WHAT THE ANSWER EXPLAINS: the frame it matched and the referents it
-    // carries — one STEP per carried referent plus the follow across the
-    // frame's continuation.  A slot the answer does not carry is not explained.
+    // carries — one STEP per carried referent plus the edges followed from
+    // the frame.  A slot the answer does not carry is not explained.
     accounted: [...frame[0].matched.filter(([s, e]) => e > s), ...voiced]
       .sort((a, b) => a[0] - b[0]),
-    moves: STEP * voiced.length + STEP,
+    moves: STEP * voiced.length + followed,
     // A CONSTRUCTED answer is complete: the walk must not take bytes the corpus
     // never said for a trained fact (the binding `Run gcc main.c` once pivoted
     // on to `then execute ./a.out`).  The asker's own referent read back is not
@@ -315,10 +320,11 @@ async function bindPrecedent(
     return null;
   }
 
-  const votes: Array<{ bytes: Uint8Array; by: FrameInstance[] }> = [];
+  const votes: Array<Projection & { by: FrameInstance[] }> = [];
   for (const inst of precedents) {
-    const cont = await follow(ctx, inst.id, pre.content);
-    if (cont === null || cont.length === 0) return null;
+    const to = await follow(ctx, inst.id, pre.content);
+    if (to === null) return null;
+    const cont = to.bytes;
     const c = resolve(ctx, cont);
     for (const sl of inst.slots) {
       if (sl.filler.length < W) continue;
@@ -330,7 +336,7 @@ async function bindPrecedent(
       ) return null;
     }
     const v = votes.find((x) => bytesEqual(x.bytes, cont));
-    if (v === undefined) votes.push({ bytes: cont, by: [inst] });
+    if (v === undefined) votes.push({ ...to, by: [inst] });
     else v.by.push(inst);
   }
   // Ties keep the first, in inventory order (determinism.md) — and a tie is no
@@ -376,7 +382,8 @@ async function bindPrecedent(
     bytes: winner.bytes,
     reads: winner.by.map((p) => p.id),
     accounted: winner.by.flatMap((p) => p.matched.filter(([a, b]) => b > a)),
-    moves: STEP + STEP,
+    // The precedent taken for the question, and the edges followed from it.
+    moves: STEP + winner.moves,
     // A stored continuation, but the question is not its context: nothing is
     // walked on from it as though it were.
     complete: true,

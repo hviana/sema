@@ -52,14 +52,15 @@ as the neighbourhood silences frame windows. Holders are read by bytes
 (`heldElsewhere`: `held`, `apart`, or `saturated`, on which the caller
 abstains).
 
-## `pivotInto` — the longest wins (`mind/resonance.ts`)
+## `pivotsOf` — the longest first (`mind/resonance.ts`)
 
 Candidates are the things the answer holds (`thingsIn`, `mind/recognition.ts`),
 exact or canonical, learnt whole and leading on (past the sweep's reach, the
 contexts each stretch's rarest window climbs to that the bytes hold): the set
 the cover's derive-through reads (`entityProposals`). They rank by span length,
-descending, recognition's order breaking ties, so the first one passing the
-filters wins. A thing is a learnt whole (`s=70`, learnt only inside
+descending, recognition's order breaking ties. The walk takes the first with a
+step the question names, else the first that pays what is owed: a refused one is
+no end of the walk. A thing is a learnt whole (`s=70`, learnt only inside
 `latency_ms=70`, is none), not a structural top: the fold reuses a name's
 subtree inside its own contexts (`William Henry Fellowes`: parents 2), and
 refusing it stops the walk a hop short (`test/157`).

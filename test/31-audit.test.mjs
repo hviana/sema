@@ -164,16 +164,15 @@ test("C1: a shared answer asked verbatim reverse-recalls ONE of its contexts, no
 
 test("D1: a query that is itself a learnt continuation still answers deterministically", async () => {
   // "beta bridge" is the continuation of "alpha follows"; asking it back must
-  // not echo the conversation — it grounds to its own chain fixpoint, the
-  // same answer the chain head reaches.
+  // not echo the conversation — it grounds to its own continuation.
   const m = newMind();
   await m.ingest([
     ["alpha follows", "beta bridge"],
     ["beta bridge", "gamma end"],
     ["gamma end", "delta done"],
   ]);
-  assert.equal(await m.respondText("beta bridge"), "delta done");
-  assert.equal(await m.respondText("alpha follows"), "delta done");
+  assert.equal(await m.respondText("beta bridge"), "gamma end");
+  assert.equal(await m.respondText("alpha follows"), "beta bridge");
   await m.store.close();
 });
 

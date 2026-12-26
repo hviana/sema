@@ -1099,7 +1099,7 @@ test("154.24 a span's use is the company of what holds the span, not of its wind
   await m.store.close();
 });
 
-test("154.25 a chain runs past a fork only to the continuation the question names", async () => {
+test("154.25 a chain goes past the answer only where the question names the step", async () => {
   // `the depot` leads to `the junction`, and the junction to two lines.  A hop
   // past what the question holds is a step nobody asked: of several
   // continuations the most retold is some other question's answer — a
@@ -1121,11 +1121,31 @@ test("154.25 a chain runs past a fork only to the continuation the question name
     ["the siding", "the main line"],
   ]);
   assert.equal(await m.respondText("the depot"), "the junction");
-  assert.ok(m.lastCost.counters.chainsUndecided > 0, "ended at the fork");
+  assert.ok(m.lastCost.counters.chainsEnded > 0, "ended at the fork");
   assert.equal(await m.respondText("the depot mountain"), "the mountain line");
   assert.equal(await m.respondText("the depot harbour"), "the harbour line");
-  // One continuation is no choice: the chain runs to its fixpoint.
-  assert.equal(await m.respondText("the yard"), "the main line");
+  // One continuation is a step nobody asked all the same.
+  assert.equal(await m.respondText("the yard"), "the siding");
+  await m.store.close();
+});
+
+test("154.25b what the answer leads to is told only to a question that asks it", async () => {
+  const m = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:" }),
+  });
+  await m.ingest([
+    ["What is the capital of France?", "Paris"],
+    ["What is the capital of Spain?", "Madrid"],
+    ["Paris", "Paris is famous for its croissants"],
+  ]);
+  assert.equal(await m.respondText("What is the capital of France?"), "Paris");
+  for (const asked of ["Paris", "What is the capital of France famous for?"]) {
+    assert.equal(
+      await m.respondText(asked),
+      "Paris is famous for its croissants",
+    );
+  }
   await m.store.close();
 });
 

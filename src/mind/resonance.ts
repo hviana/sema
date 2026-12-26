@@ -1,7 +1,7 @@
 // resonance.ts — Pattern A: Resonance Search.
 //
 //   Address → Resonate → filter by Traverse/Read predicates → transform.
-//   Used by bridge, recallByResonance, meaningOf; pivotInto (exact only).
+//   Used by bridge, recallByResonance, meaningOf; pivotsOf (exact only).
 import { rItem } from "./trace.js";
 
 import { mutual } from "../kernel.js";
@@ -295,9 +295,9 @@ export async function joinWithBridge(
   return concatBytes([left, link, right]);
 }
 
-/** The pivot a produced answer bridges through: the longest UNCONSUMED learnt
- *  CONTEXT (a node bearing a continuation edge) whose bytes `answer` literally
- *  contains.  Candidates are the stored forms recognition reads in the answer
+/** The pivots a produced answer may bridge through, longest first: the
+ *  UNCONSUMED learnt CONTEXTS (nodes bearing a continuation edge) whose bytes
+ *  `answer` literally contains.  Candidates are the stored forms recognition reads in the answer
  *  (content-addressed, every offset), then confirmed by exact byte
  *  containment.
  *
@@ -313,12 +313,12 @@ export async function joinWithBridge(
  *  overlap, so C3's further term — "Mona Lisa", inside the seat sentence but
  *  part of NEITHER analog — stays a candidate; whether the walk steps through
  *  it is the naming rule's decision (reasoning.ts, evidence.md). */
-export async function pivotInto(
+export function pivotsOf(
   ctx: MindContext,
   answer: Uint8Array,
   consumed: ReadonlySet<number>,
   voiced: readonly Uint8Array[] = [],
-): Promise<number | null> {
+): number[] {
   // THE THINGS THE ANSWER HOLDS (`thingsIn`): the stored forms recognition
   // reads in it and in its canonical spelling, each a thing — learnt WHOLE by
   // a deposit, leading on — with the span where the answer holds it.  The one
@@ -333,21 +333,18 @@ export async function pivotInto(
   // `Mona Lisa` are short too — but what the deposit RECORDED: `Paris` was
   // learnt whole, `s=70` only as a piece.
   //
-  // LONGEST WINS, the corpus's order on a tie (recognition's, exact spelling
-  // first): the span IS the thing's length, so the first candidate passing the
-  // filters in descending length decides.
-  const ranked = thingsIn(ctx, answer)
+  // LONGEST FIRST, the corpus's order on a tie (recognition's, exact spelling
+  // first): the span IS the thing's length.
+  return thingsIn(ctx, answer)
     .filter((t) => !consumed.has(t.id))
     .map((t, index) => ({ ...t, index }))
+    .filter(({ span: [s, e] }) =>
+      !voiced.some((v) => indexOf(v, answer.subarray(s, e), 0) >= 0)
+    )
     .sort((a, b) =>
       (b.span[1] - b.span[0]) - (a.span[1] - a.span[0]) || a.index - b.index
-    );
-  for (const t of ranked) {
-    const bytes = answer.subarray(t.span[0], t.span[1]);
-    if (voiced.some((v) => indexOf(v, bytes, 0) >= 0)) continue;
-    return t.id;
-  }
-  return null;
+    )
+    .map((t) => t.id);
 }
 
 /** Which of the given labelled forms a span IS: the one it spells exactly, else

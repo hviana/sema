@@ -1236,8 +1236,8 @@ export class Mind implements MindContext {
   ): Promise<Uint8Array | null> {
     const id = resolveImpl(this, bytes);
     if (id === null) return null;
-    const grounded = await follow(this, id);
-    if (grounded !== null && !bytesEqual(grounded, bytes)) return grounded;
+    const grounded = (await follow(this, id))?.bytes;
+    if (grounded !== undefined && !bytesEqual(grounded, bytes)) return grounded;
     return null;
   }
 

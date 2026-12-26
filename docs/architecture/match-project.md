@@ -25,7 +25,7 @@
 
 **Project: which way to move along the store from the match.**
 
-- `follow` — forward to a fixpoint, or to a fork the question names nothing of
+- `follow` — forward one hop, and past it as far as the question names
   (`chainNext`). The first hop may be a `conceptHop`, which borrows a halo
   sibling's edge.
 - `reverseContext` — backward, to a context.

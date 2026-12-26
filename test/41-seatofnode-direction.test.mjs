@@ -22,7 +22,7 @@
 // no reliable way to tell a meaningful predecessor from an incidental one
 // by count alone (the same category error already found and removed from
 // chooseNext), so the fix restores the ONE priority every other consumer
-// of follow()/reverseContext() already uses (project(), pivotInto, cast's
+// of follow()/reverseContext() already uses (project(), pivotsOf, cast's
 // own substitution schema): forward first, reverse only as a fallback when
 // forward doesn't resolve.
 

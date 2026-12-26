@@ -260,21 +260,19 @@ function saidApart(
   );
 }
 
-/** THE NEXT LINK OF A CHAIN — what a continuation leads to in turn, where that
- *  is DECIDED: its only continuation, or the one the question names
- *  ({@link askedContinuations}).  The first hop out of what the question holds
- *  is the question's own answer, and the corpus's support may choose it
- *  ({@link chooseNext}); a hop past it is a step nobody asked, and the most
- *  retold of several is some other question's answer — a greeting's reply to
- *  the reply, a translation's translation.  undefined ends the chain there:
- *  the node is what the chain reached. */
+/** THE NEXT LINK OF A CHAIN — the one continuation of what was reached that the
+ *  question names ({@link askedContinuations}).  The first hop out of what the
+ *  question holds is its own answer, and the corpus's support may choose it
+ *  ({@link chooseNext}); a hop past it is a step nobody asked, however few the
+ *  corpus leaves to choose from — a greeting's reply to the reply, what a
+ *  capital is famous for.  undefined ends the chain there: the node is what it
+ *  reached, and what the question still owes pays for more (closure.md). */
 export function chainNext(ctx: MindContext, id: number): number | undefined {
-  const nx = ctx.store.nextFirst(id, 2);
-  if (nx.length < 2 || ctx._edgeGuide === null) return nx[0];
-  const asked = ctx._edgeAsked;
-  const named = asked === null ? null : namedContinuations(ctx, id, asked);
-  if (named !== null && named.length === 1) return named[0];
-  if (ctx.meter) ctx.meter.chainsUndecided++;
+  const named = ctx._edgeAsked === null
+    ? null
+    : namedContinuations(ctx, id, ctx._edgeAsked);
+  if (named?.length === 1) return named[0];
+  if (ctx.meter && ctx.store.hasNext(id)) ctx.meter.chainsEnded++;
   return undefined;
 }
 

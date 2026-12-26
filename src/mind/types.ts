@@ -51,7 +51,8 @@ export interface GraphSearchHost {
     starts: ReadonlySet<number>;
   };
   chooseNext?(node: number): number | undefined;
-  /** The next link of a chain, where decided (choice.ts, `chainNext`). */
+  /** The next link of a chain, where the question names it (choice.ts,
+   *  `chainNext`). */
   chainNext?(node: number): number | undefined;
   /** The lengths `p` for which `prefix ‖ tail[0..p]` IS A STORED NODE, ascending
    *  — the join's candidate set, in the tail's own coordinates.  Optional: a host

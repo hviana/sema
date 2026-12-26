@@ -100,14 +100,15 @@ export async function recallByResonance(
     const g = twin
       ? reverseContext(ctx, id, pre.content)
       : await project(ctx, id, pre.content);
-    if (g !== null) {
+    const to = g instanceof Uint8Array ? { bytes: g, moves: STEP } : g;
+    if (to !== null) {
       return ground(
-        g,
+        to.bytes,
         pre.spelled().includes(id)
           ? "self-match — the question is a learnt exchange but for one local span (the context its own opening leads to)"
           : "self-match — the form is the question written differently",
         twin ? nothing : l.accounted,
-        l.moves,
+        l.moves + to.moves,
         id,
       );
     }
@@ -124,15 +125,15 @@ export async function recallByResonance(
     const g = held && await project(ctx, id, pre.content);
     if (!g) continue;
     out.push({
-      bytes: g,
+      bytes: g.bytes,
       accounted: held.accounted,
-      moves: held.moves,
+      moves: held.moves + g.moves,
       reads: [id],
     });
     ctx.trace?.step(
       "heldForm",
       [rNode(ctx, id, "form")],
-      [rItem(g, "continuation")],
+      [rItem(g.bytes, "continuation")],
       held.note,
     );
   }
