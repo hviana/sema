@@ -1119,14 +1119,18 @@ function scaffoldingForm(
 /** The continuations of `id` that `asked` NAMES (see {@link
  *  askedContinuations}) — for a caller holding material other than the whole
  *  question: the multi-hop walk asks with what of the question no product has
- *  restated yet.  null when none is named. */
+ *  restated yet.  null when none is named, and where the facts alone tell some
+ *  of them from the rest and leave several: a choice is made among those, but
+ *  the question names none. */
 export function namedContinuations(
   ctx: MindContext,
   id: number,
   asked: { bytes: Uint8Array; index: WindowIndex },
 ): number[] | null {
   const nx = ctx.store.nextFirst(id, hubBound(ctx));
-  return nx.length === 0 ? null : askedContinuations(ctx, id, nx, asked);
+  if (nx.length === 0) return null;
+  const { named, several } = askedEntry(ctx, id, nx, asked);
+  return several ? null : named;
 }
 
 /** The continuations of `id` (among `nx`) that the question NAMES: one of
@@ -1187,6 +1191,8 @@ interface AskedEntry {
    *  bytes: an approximate reading, which may PROPOSE the pick but whose spans
    *  are evidence only when the corpus licenses the use (`licensed`). */
   byUse?: true;
+  /** No context names one, and the facts read themselves leave several. */
+  several?: boolean;
   /** The use is licensed as an equivalence (`substitutionGrade`). */
   licensed?: true;
 }
@@ -1214,6 +1220,7 @@ function askedEntry(
     if (named.size < alike.length) {
       entry = {
         named: [...named.keys()],
+        several: entry.named === null && named.size > 1,
         spans: new Map([...named].map(([n, spans]) => [n, [
           ...entry.spans.get(n) ?? [],
           ...spans.map(([s, e]): [number, number] => [s, e]),

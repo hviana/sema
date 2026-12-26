@@ -498,8 +498,8 @@ export class Held {
 
   /** Whether the question writes another thing where a part of `x` is missing.
    *  The memory testifies first: it is, wherever it stands and whatever its size,
-   *  where a rival says what is written there in a run that goes on into what is
-   *  beside it.  Where nobody says it, it is another thing in the place of what
+   *  where a rival says what is written there in a run of two windows that goes
+   *  on into what is beside it.  Where nobody says it, it is another thing in the place of what
    *  `x` is about, where the one or the other is a window and neither less than
    *  half of one, for less is damage; any other words, and those of every
    *  form (`framing`), are another way of asking. */
@@ -510,16 +510,16 @@ export class Held {
   ): boolean {
     const W = this.ctx.space.maxGroup, { asked: [s, e], form } = gap;
     const gone = spanBytes(clipped([form], this.subject(x)));
-    const [less, more] = [e - s, form[1] - form[0]].sort((a, b) => a - b);
-    return gap.anchored && less > 0 &&
+    const [less, more] = [e - s, gone].sort((a, b) => a - b);
+    return gap.anchored && e > s &&
       (rivals.some((y) =>
         this.laid(y).spans.some(([a, b]) =>
-          b - a > W && (a < s || e < b) &&
+          b - a >= twoQuanta(W) && (a < s || e < b) &&
           !framing(this.ctx, this.raw.subarray(a, b)) &&
           dominates(Math.min(b, e) - Math.max(a, s), e - s)
         )
       ) ||
-        (more >= W && dominates(less, W) && dominates(gone, W) &&
+        (more >= W && dominates(less, W) &&
           !framing(this.ctx, this.raw.subarray(s, e))));
   }
 
@@ -643,7 +643,7 @@ export class Held {
       )
     ) return false;
     const others = proposed.flatMap((id) =>
-      id !== x.id && ctx.store.hasNext(id) && this.asks(id, proposed)
+      id !== x.id && id !== said.id && this.asks(id, proposed)
         ? this.laid(this.at(id)!).spans
         : []
     );

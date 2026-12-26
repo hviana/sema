@@ -366,16 +366,16 @@ test("7. a repeated query within one response emits the abbreviated cache trace"
 });
 
 test("a region's vote does not die with an orphan top hit", async () => {
-  // The resonance order is an estimate.  `ice`'s nearest hit climbs to no
-  // context; the next hit that climbs votes instead (`anchorFallback`), and
-  // the region still elects `ice`.  Withdrawn once as changing no answer —
-  // the region then abstained.
+  // `cold ice` was read, and nothing followed it: the nearest hit of its region
+  // climbs to no context.  The next hit that climbs votes instead
+  // (`anchorFallback`), and the region still elects `ice`.
   const { Mind } = await import("../dist/src/index.js");
   const { SQliteStore } = await import("../dist/src/store-sqlite.js");
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([["ice", "frozen water"]]);
+  await m.ingest("cold ice");
   const steps = [];
-  const r = await m.respond("what is ice", (s) => steps.push(s));
+  const r = await m.respond("is cold ice good", (s) => steps.push(s));
   assert.equal(new TextDecoder().decode(r.bytes), "frozen water");
   const fb = steps.find((s) => s.mechanism.at(-1) === "anchorFallback");
   assert.ok(fb, "the orphan top hit hands the vote on");
