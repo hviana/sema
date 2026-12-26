@@ -628,10 +628,11 @@ export function fusionLayer(
       { start: query.length, bytes: primary },
     ];
     // What a premise leaves is asked of what the premise says.
+    const all = pre.within ?? pre.held;
     const whole = ([a, b]: Span): Held =>
       state.premise === true
-        ? new Held(ctx, query.subarray(a, b), primary)
-        : pre.within ?? pre.held;
+        ? new Held(ctx, query.subarray(a, b), primary, all)
+        : all;
     const t = ctx.trace?.enter("fuseAttention", [
       rItem(primary, "primary"),
       ...owed.map(([a, b]) => rItem(query.subarray(a, b), "unexplained")),

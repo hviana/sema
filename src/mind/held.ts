@@ -413,13 +413,26 @@ export class Held {
     return owed - held;
   }
 
-  /** Whether the question only leaves these parts of a form out: less than a
-   *  window of each, and nothing put in the place of any. */
+  /** Whether the question only leaves these parts of a form out, less than a
+   *  window of each, and puts nothing in the place of any. */
   private omits(x: Experience, parts: readonly Span[]): boolean {
     return parts.every(([s, e]) => e - s < this.ctx.space.maxGroup) &&
-      this.laid(x).between.every(({ form, asked: [from, to] }) =>
-        from === to || clipped([form], parts).length === 0
-      );
+      this.isEmptied(x, parts);
+  }
+
+  /** Whether the question writes on into these parts of a form, in a window at
+   *  least, and puts nothing in the place of what it leaves out. */
+  private writesInto(x: Experience, parts: readonly Span[]): boolean {
+    return this.laid(x).kept.some((run) =>
+      run[1] - run[0] >= this.ctx.space.maxGroup &&
+      clipped([run], parts).length > 0
+    ) && this.isEmptied(x, parts);
+  }
+
+  private isEmptied(x: Experience, parts: readonly Span[]): boolean {
+    return this.laid(x).between.every(({ form, asked: [from, to] }) =>
+      from === to || clipped([form], parts).length === 0
+    );
   }
 
   /** Whether of what stands on `parts` the runs `said` hold what tolerated
@@ -450,8 +463,8 @@ export class Held {
    *  damage or not at all.  What each is about is its own first, though the one
    *  be a piece of the other's (`Belve`, `Sobelve`); the rest of it where they
    *  are about the same.  Where what it writes of either's own tells
-   *  nothing, the two are told apart by what is missing: of `x`, damage, and of
-   *  the other more. */
+   *  nothing, the two are told apart by what is missing: of `x`, damage, or the
+   *  rest of what it writes on into, and of the other more. */
   private tells(x: Experience, y: Experience): boolean {
     const own = this.own(x, y), more = this.own(y, x);
     // Only where both read the question do they contest it: what `y` writes
@@ -483,7 +496,8 @@ export class Held {
         ? same || this.writes(x, this.subject(x))
         : this.writes(x, parts))
       ? against === 0 || this.lost(x, parts) < this.lost(y, rest)
-      : !none && against < WINDOW_MASS && this.omits(x, own) &&
+      : !none && against < WINDOW_MASS &&
+        (this.omits(x, own) || this.writesInto(x, own)) &&
         !this.omits(y, more);
   }
 
@@ -513,15 +527,19 @@ export class Held {
     const gone = spanBytes(clipped([form], this.subject(x)));
     const [less, more] = [e - s, gone].sort((a, b) => a - b);
     return gap.anchored && e > s &&
-      (rivals.some((y) =>
-        this.laid(y).spans.some(([a, b]) =>
-          b - a >= twoQuanta(W) && (a < s || e < b) &&
-          !framing(this.ctx, this.raw.subarray(a, b)) &&
-          dominates(Math.min(b, e) - Math.max(a, s), e - s)
-        )
-      ) ||
+      (rivals.some((y) => this.isSaidBy(y, gap)) ||
         (more >= W && dominates(less, W) &&
           !framing(this.ctx, this.raw.subarray(s, e))));
+  }
+
+  /** Whether `y` says what the question writes at a place, in a run of two
+   *  windows that goes on into what is beside it. */
+  private isSaidBy(y: Experience, { asked: [s, e] }: Laid["between"][0]) {
+    return this.laid(y).spans.some(([a, b]) =>
+      b - a >= twoQuanta(this.ctx.space.maxGroup) && (a < s || e < b) &&
+      !framing(this.ctx, this.raw.subarray(a, b)) &&
+      dominates(Math.min(b, e) - Math.max(a, s), e - s)
+    );
   }
 
   /** WHETHER THE QUESTION ASKS SOMETHING ELSE OF WHAT A FACT IS TOLD OF.  A fact
@@ -732,13 +750,15 @@ export class Held {
     return against;
   }
 
-  /** The reading `x` is not told from; null where the question asks it. */
+  /** The reading `x` is not told from; null where the question asks it.  One in
+   *  whose place the question writes what `x` says is no other reading of it. */
   private untold(x: Experience, proposed: readonly number[]): number | null {
     if (bytesEqual(x.form, this.asked)) return null;
     const rivals = this.rivals(x, proposed);
     const against = !this.says(x) || this.isReplaced(x, rivals)
       ? x.id
-      : rivals.find((y) => !this.tells(x, y))?.id ??
+      : rivals.find((y) => !this.tells(x, y) && !this.isGivenTo(x, y))
+        ?.id ??
         this.asksAnotherFact(x) ??
         (this.isIts(x) ? null : x.id);
     return against === null || this.isOnlyOf(x, proposed) ? null : against;
@@ -899,8 +919,48 @@ export class Held {
       : edgeAncestors(ctx, id, corpusN(ctx)).roots.flatMap(led);
   }
 
+  /** Whether the question writes another thing in the place of a piece of the
+   *  form: here, or, of a stretch that goes on from an answer, where it was cut
+   *  from, and most of that piece is not what was answered. */
   private isReplaced(x: Experience, rivals: readonly Experience[]): boolean {
-    return this.laid(x).between.some((gap) =>
+    return this.replaced(x, rivals).length > 0 ||
+      this.answered !== null && (this.within?.replacedOf(x.id, rivals) ?? [])
+          .some(({ form }) =>
+            !dominates(
+              spanBytes(clipped(this.laid(x).kept, [form])),
+              form[1] - form[0],
+            )
+          );
+  }
+
+  /** Whether in the place of a piece of `y` the question writes what `x` is
+   *  about, and `x` says it. */
+  private isGivenTo(x: Experience, y: Experience): boolean {
+    const about = this.written(x, this.subject(x));
+    return this.replaced(y, [x]).some((gap) =>
+      this.isSaidBy(x, gap) &&
+      dominates(
+        spanBytes(clipped(about, [gap.asked])),
+        gap.asked[1] - gap.asked[0],
+      )
+    );
+  }
+
+  private replacedOf(
+    id: number,
+    rivals: readonly Experience[],
+  ): Laid["between"] {
+    const x = this.at(id);
+    return x === null
+      ? []
+      : this.replaced(x, this.rivals(x, rivals.map((y) => y.id)));
+  }
+
+  private replaced(
+    x: Experience,
+    rivals: readonly Experience[],
+  ): Laid["between"] {
+    return this.laid(x).between.filter((gap) =>
       this.isOtherThing(x, gap, rivals)
     );
   }
