@@ -34,7 +34,8 @@ the container-as-hub saturation in `saturation.md`).
   covering byte `i`, never weight.
 - Cut (`cohortFrame`): `depth[i] > AGREEMENT ∧ dominates(depth[i], aligned)`; a
   pair (`AGREEMENT = 2`) is ambiguous when insertions are possible.
-- Read by CAST and the two-thing reading's slot (`confluence.md`).
+- Read by the weave, over what the climb proposes beside its runs, and by the
+  two-thing reading's slot (`confluence.md`).
 
 **Places: where a window occurs.**
 

@@ -204,8 +204,8 @@ exact runs (`mark`) inside a name only the canonical class spells, so there the
 canonical class is asked for longer spans holding the exact one; a form in its
 own spelling holds its names exactly. The readings that refuse a co-instance
 (`coInstanceFiller`: never voiced, never compared) find the entity the same way,
-or CAST compares the question with an instance whose slot opens with a
-description. The rest of the slot is read in order:
+or a comparison seats an instance whose slot opens with a description. The rest
+of the slot is read in order:
 
 - **Less than one window** says nothing.
 - **A description other forms hold** around another entity is read off them
@@ -350,9 +350,9 @@ asked of the pair the company chose.
 
 A fragment that answers other questions is set aside before the cover takes it
 as a site (`answersOtherQuestions`); a site that is all of the question is the
-cover, its pieces unread (`test/13` G1). The same predicate refuses CAST's
-substitution subject and redirection substitute (`ong)?`, the tail of every
-`… (… Song)?` question).
+cover, its pieces unread (`test/13` G1). The same predicate refuses every form
+an answer only names (`names`, `licence.md`): `ong)?`, the tail of every
+`… (… Song)?` question.
 
 A fragment with a single continuation is no safer when no deposit learnt it
 whole (`learntWhole`): every continuation it holds is inherited. Suffix

@@ -37,12 +37,12 @@ const stepsNamed = (steps, name) =>
 test("1 — CAST's schemas each contribute their own candidate to the decider", async () => {
   const m = mk(7);
   await m.ingest([
+    ["If ice were hot, it would melt", "melt"],
     ["Ice is cold", "cold"],
-    ["Fire is hot", "hot"],
     ["Steel is hard", "hard"],
-    ["Water is wet", "wet"],
+    ["Fire is hot", "hot"],
   ]);
-  const { r, steps } = await trace(m, "Is steel cold?");
+  const { r, steps } = await trace(m, "What if steel were hot?");
   assert.equal(r.provenance, "cast");
 
   const schemas = stepsNamed(steps, "castSchema");

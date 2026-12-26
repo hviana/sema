@@ -49,7 +49,7 @@ shortcuts that pass review and fail the evidence.
 
 ### 3. Reading one population's cut with another population's measure
 
-- **Tempting:** "common" is common, so corpus reach can decide CAST's frame,
+- **Tempting:** "common" is common, so corpus reach can decide a cohort's frame,
   weight can stand for distinct structures, and a window's containers, or its
   holders, for the contexts it reaches.
 - **Refuted:**

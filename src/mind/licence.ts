@@ -204,7 +204,9 @@ async function licenceOfRest(
   ).sort((a, b) => says([b]) - says([a]));
   if (rest === undefined) return null;
   const held = new Held(ctx, query.subarray(...rest));
-  if (!held.asks(id, proposed)) return null;
+  // What the others explain may be what the question puts in the place of a piece
+  // of this one, which the rest then only seems to ask.
+  if (!held.asks(id, proposed) || pre.held.replaces(id, proposed)) return null;
   return {
     id,
     held,

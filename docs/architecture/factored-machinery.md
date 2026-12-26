@@ -77,5 +77,5 @@ Each row is a contract that broke at least once when it existed twice:
 - `test/137` — the law lives once and below: no hand-built transition outside
   `advance`, no inline re-spelling of a law reading, and no dead export.
 - `test/47` — the frame reading split into matcher, inventory and gate.
-- `test/50` — CAST's shared guards: dismissed content, the frame from
-  `AGREEMENT` and `dominates`.
+- `test/50` — a comparison that dismisses what the store knows is refused by the
+  one judgement.

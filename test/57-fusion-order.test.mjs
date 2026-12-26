@@ -89,7 +89,7 @@ test("2b. a topic is never ECHOED back instead of answered", async () => {
   //
   // It hinged on CASE. The comparison schema seats a directly-aligned analog
   // by its own bytes rather than chasing a forward edge, which is correct when
-  // those bytes are an answer (test/43 pins that) and an echo when they are
+  // those bytes are an answer and an echo when they are
   // the question the asker just asked. The guard against that is a restatement
   // check, and a BYTE-EXACT one missed here: the trained node is "What is the
   // largest planet?" while the query says "And what is the largest planet?" —

@@ -228,9 +228,9 @@ differently:
 
 - `cover` composes the question from its sites and follows their edges, by graph
   search.
-- CAST aligns the attention points to the question and cuts that cohort into
-  frame and filler. It then carries structure between them: substitution,
-  redirection, comparison.
+- CAST takes two structures the question names, each apart from the other, and
+  carries one's structure to the other's thing by where the two stand:
+  substitution, redirection, comparison.
 - `confluence` intersects what independent anchors establish, or where two
   things' derivations meet.
 - `extraction` reads out a located frame.
@@ -308,8 +308,8 @@ was given.
 Each follows from a gap visible on the path, and none is a plan.
 
 - **One cut.** Frame against filler is computed in several places: the three
-  commonality measures, `frameSlots`, `coInstanceFiller` and CAST's `depth[]`.
-  Is it one operation read over different populations, or several, as
+  commonality measures, `frameSlots`, `coInstanceFiller` and the weave's
+  `depthOf`. Is it one operation read over different populations, or several, as
   `commonality.md` holds?
 - **Form, use and identity together.** Two forms with near halos that can stand
   for each other in every stored frame — Leibniz's substitution _salva veritate_

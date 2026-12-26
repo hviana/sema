@@ -1071,6 +1071,87 @@ export class Held {
       (this.isTwice(x) || this.writesMost(x, this.subject(x)));
   }
 
+  /** Where the question names a form apart from the one `beside` it: what it
+   *  quotes of it ({@link quotes}), of the windows that neither the other nor its
+   *  fact says. */
+  apart(id: number, beside: number): Span[] {
+    const x = this.at(id), y = this.at(beside), W = this.ctx.space.maxGroup;
+    if (x === null || y === null) return [];
+    // Where a window of what the two share opens.
+    const opens = (by: Uint8Array): Span[] =>
+      alignRuns(this.ctx, this.asked, by).flatMap(({ qs, qe }): Span[] =>
+        qe - qs < W ? [] : [[qs, qe - W + 1]]
+      );
+    return clipped(
+      opens(x.form),
+      unexplainedSpans(this.asked.length, [
+        ...opens(y.form),
+        ...opens(y.followed),
+      ]),
+    ).map(([s, e]): Span => [s, e - 1 + W])
+      .filter((span) => this.quotes(id, [span]));
+  }
+
+  /** What the question puts in the place of what a form opens with, where it is
+   *  the thing `beside` tells: that opening, and the thing as its form writes it,
+   *  each but for what the two forms share, which is neither's.  The question
+   *  names the form by what stands past it, and goes on there as the form does;
+   *  naming it before, it asks the form's own question of the thing. */
+  opening(id: number, beside: number): { seat: Span; put: Uint8Array } | null {
+    const x = this.at(id), y = this.at(beside);
+    if (x === null || y === null) return null;
+    const [first] = this.own(x, y);
+    // Less than a window of it, written still, is chance.
+    const gap = first &&
+      this.laid(x).between.find(({ form }) =>
+        clipped([form], [first]).length > 0 &&
+        form[0] - first[0] < this.ctx.space.maxGroup
+      );
+    if (gap === undefined) return null;
+    const quoted = this.apart(beside, id);
+    const thing = longest(clipped(quoted, [gap.asked]));
+    const at = indexOf(y.form, this.asked.subarray(...thing), 0);
+    const [put] = clipped(
+      [[at, at + thing[1] - thing[0]]],
+      this.own(y, x),
+    );
+    return thing[1] === thing[0] || put === undefined ||
+        this.apart(id, beside).some(([s]) => s < gap.asked[0]) ||
+        !this.goesOn(id, gap.form[1], quoted)
+      ? null
+      : {
+        seat: [first[0], Math.min(first[1], gap.form[1])],
+        put: y.raw.subarray(...put),
+      };
+  }
+
+  /** Whether one of two forms tells the thing the other is told of, which its form
+   *  and what followed it both write: they are a chain, and neither stands beside
+   *  the other. */
+  chained(id: number, beside: number): boolean {
+    const x = this.at(id), y = this.at(beside), W = this.ctx.space.maxGroup;
+    const leads = (from: Experience, to: Experience): boolean => {
+      const { followed } = from;
+      const shared = (by: Uint8Array): Span[] =>
+        alignRuns(this.ctx, followed, by).map(({ qs, qe }): Span => [qs, qe]);
+      return clipped(
+        clipped(shared(to.form), shared(to.followed)),
+        unexplainedSpans(followed.length, shared(from.form)),
+      ).some(([s, e]) =>
+        e - s >= W && !framing(this.ctx, followed.subarray(s, e))
+      );
+    };
+    return x !== null && y !== null && (leads(x, y) || leads(y, x));
+  }
+
+  /** Whether two forms tell the same, each of its own thing: what is asked of
+   *  both is asked of each. */
+  alike(id: number, beside: number): boolean {
+    const x = this.at(id), y = this.at(beside);
+    return x !== null && y !== null &&
+      this.isNewsIn(y, x.followed);
+  }
+
   /** Whether the question goes on as a form does from `from`, as far as it goes:
    *  it puts less than a window in the place of any of the rest, but for what is
    *  of the spans `beside`. */
@@ -1155,7 +1236,7 @@ export class Held {
     const alike = all.filter((y) =>
       xs.some((x) =>
         y.fact !== undefined && y.fact === x.fact ||
-        this.given(x, y).length > 0 && this.isToldAlike(y, x)
+        this.given(x, y).length > 0 && this.isNewsIn(y, x.followed)
       )
     );
     const left = unexplainedSpans(asked.length, [
@@ -1199,18 +1280,15 @@ export class Held {
       known.some(([, e]) => e <= from) && known.some(([s]) => s >= to);
   }
 
-  /** Whether two experiences tell the same, each of its own: most of what
-   *  followed `y`, but for what its form says already, followed `x`. */
-  private isToldAlike(y: Experience, x: Experience): boolean {
-    const shared = (a: Uint8Array, b: Uint8Array): Span[] =>
-      alignRuns(this.ctx, a, b).map(({ qs, qe }): Span => [qs, qe]);
-    const parts = unexplainedSpans(
-      y.followed.length,
-      shared(y.followed, y.form),
-    );
+  /** Whether `said` says most of what an experience tells: what followed it, but
+   *  for what its form says already. */
+  private isNewsIn(y: Experience, said: Uint8Array): boolean {
+    const shared = (by: Uint8Array): Span[] =>
+      alignRuns(this.ctx, y.followed, by).map(({ qs, qe }): Span => [qs, qe]);
+    const parts = unexplainedSpans(y.followed.length, shared(y.form));
     const [held, left] = contrast(
       contentOf(y.followed),
-      clipped(shared(y.followed, x.followed), parts),
+      clipped(shared(said), parts),
       parts,
     );
     return held > 0 && held >= left;

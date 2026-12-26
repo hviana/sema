@@ -23,8 +23,6 @@ export interface WeaveInfo {
     start: number;
     end: number;
   }>;
-  /** How many distinct aligned structures cover each query byte. */
-  depth: Uint16Array;
 }
 
 export function computeWeave(
@@ -43,9 +41,7 @@ export function computeWeave(
   // QUERY weaves together — query-scale structures.  A context an order of
   // magnitude beyond the query is not woven BY the query (the query can at
   // most quote a fragment of it, and fragment-level evidence is exactly what
-  // recognition and the cover already handle); CAST's own comparison gate
-  // demands `ctx.length ≤ query.length` before it fires, and its
-  // substitution seats sit within a quantum of a context's start.  W is the
+  // recognition and the cover already handle).  W is the
   // perceptual quantum — the same scale multiplier the bridge's phrase-scale
   // contract uses.  The prefix-capped read makes an oversized anchor cost a
   // bounded read instead of reconstructing (and then canonically
@@ -61,7 +57,7 @@ export function computeWeave(
   // Cutting each point's runs by the ones already accepted would make the
   // order of the votes decide which run a schema reads as the filler, the seat
   // or the name.  Which structures belong to the weave is the climb's call; its
-  // local measures decide only what is FRAME inside it (cast.ts).
+  // local measures decide only what is FRAME inside it.
   //
   // TWO PASSES.  What counts as FRAME is read off the whole weave, never off
   // whatever has been processed so far: a candidate's own frame reading would
@@ -173,8 +169,8 @@ export function computeWeave(
 
   // A byte is FRAME when more than half the weave shares it, and a SPAN is
   // frame when more than half its bytes are — the same two-level
-  // half-dominance reading cast.ts's own frame gate uses, over the same count
-  // of the same POINTS ({@link depthOf}).
+  // half-dominance reading, over the count of the weave's POINTS
+  // ({@link depthOf}).
   const literal = depthOf(points, query.length);
   const literalPoints = points.length;
   const framed = (from: number, to: number): boolean => {
@@ -321,7 +317,7 @@ export function computeWeave(
   }
   points.length = 0;
   points.push(...kept);
-  return { points, depth: depthOf(points, query.length) };
+  return { points };
 }
 
 /** How many of the weave's own points cover each byte of the question. */

@@ -69,6 +69,6 @@ consumer owns its own refusal:
 ## Pins
 
 - `test/47` — the frame reading split into matcher, inventory and gate.
-- `test/50` — the shared guards of CAST and `reference`.
+- `test/50` — no comparison dismisses what the store knows.
 - `test/76-reference-binding`, `test/31` I1 — `frameSlots` reports every
   pairing; the two readings of "contained" differ.

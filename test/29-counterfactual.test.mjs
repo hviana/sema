@@ -76,7 +76,7 @@ test("A1 — find structural analog and substitute property", async () => {
 //
 // A ROLE IS A PROPERTY OF THE CONTEXT THAT ESTABLISHES A NAME, NEVER OF THE
 // NAME'S OWN BYTES — so the tier is read on each analog's establishing
-// context, the same reverse context seatOfNode uses to VOICE it.  Measured on
+// context, the same one `seatOf` uses to VOICE it.  Measured on
 // this corpus: "Michelangelo" against "Homer" reads 0.000, while "The David
 // was sculpted by Michelangelo." against "The Iliad was written by Homer."
 // reads 0.452.
@@ -853,7 +853,7 @@ test("D2 — redirection does not replace an answer the question restates", asyn
 // A SUBSTITUTION VOICES A STRUCTURE THE QUESTION NAMES.  The displaced
 // structure is the one the answer speaks, so the question must name it with
 // material of its own, as a comparison must name both of its structures
-// (`namesApart`): `When did Orlan's mother die?` displaced `Where did Orlan
+// (`Held.apart`): `When did Orlan's mother die?` displaced `Where did Orlan
 // Vesk study at?` on ` did ` and `Orlan`, which other contexts hold too, and
 // voiced `When did Orlan Vesk study at?` with that question's answer (2Wiki:
 // `When did Prince John Konstantinovich Of Russia's mother die?` →
