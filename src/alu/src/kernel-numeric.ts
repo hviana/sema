@@ -26,7 +26,7 @@
 // auto-fired from an arbitrary query span.
 
 import { asReal, real, type Value } from "./value.js";
-import type { OpContext, OperationRegistry } from "./operation.js";
+import type { OpContext, OperationRegistry, OpTraits } from "./operation.js";
 import { linsolve } from "./kernel-arith.js";
 
 /** The convergence primitive: iterate `step` from `x0` until successive iterates
@@ -225,14 +225,17 @@ export function sqrtNewton(x: number, tol: number, maxIter: number): number {
   return solve((t) => t * t - x, Math.max(x, 1), tol, maxIter);
 }
 
-/** A local minimum of f near x0: a root of f′ = 0 (optimize = solve(diff f)). */
+/** A local minimum of f near x0: a root of f′ = 0 (optimize = solve(diff f)) that
+ *  f rises from on both sides.  A maximum or a saddle is none: NaN. */
 export function optimize(
   f: (x: number) => number,
   x0: number,
   tol: number,
   maxIter: number,
 ): number {
-  return solve((x) => diff(f, x, tol, maxIter), x0, tol, maxIter);
+  const x = solve((x) => diff(f, x, tol, maxIter), x0, tol, maxIter);
+  const h = Math.cbrt(tol) * Math.max(1, Math.abs(x));
+  return f(x - h) > f(x) && f(x + h) > f(x) ? x : NaN;
 }
 
 /** Integrate an ODE y′ = f(t, y) from (t0, y0) to t1 by classical RK4 stepping
@@ -359,12 +362,14 @@ export function registerNumeric(r: OperationRegistry): void {
     name: string,
     forms: string[],
     f: (x: number, tol: number, maxIter: number) => number,
+    traits?: OpTraits,
   ): void => {
     r.derive(
       name,
       1,
       forms,
       (args, ctx) => real(f(asReal(args[0]), ctx.rt.tol, ctx.rt.maxIter)),
+      traits,
     );
   };
   one("exp", ["exp", "e^"], expSeries);
@@ -379,7 +384,7 @@ export function registerNumeric(r: OperationRegistry): void {
   one("log", ["log", "ln"], logNewton);
   one("sin", ["sin"], sinSeries);
   one("cos", ["cos"], cosSeries);
-  one("sqrt", ["sqrt", "√"], sqrtNewton);
+  one("sqrt", ["sqrt", "√"], sqrtNewton, { prefix: true });
 
   // ── operations over an EXPRESSION (the recursive-call case) ───────────────
   // A derivative, an integral, a limit, an optimisation — these act on a

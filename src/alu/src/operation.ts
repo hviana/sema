@@ -136,6 +136,9 @@ export interface OpTraits {
   structural?: boolean;
   /** Usable as an infix operator, with the given binding. */
   infix?: InfixSyntax;
+  /** Its sign is written before its operands, as its name is (`√16`).  Declared
+   *  where the sign is notation and no prose mark: `~5 km` negates nothing. */
+  prefix?: boolean;
   /** The FIRST operand is an EXPRESSION (a function's bytes) rather than a
    *  value; the remaining `arity − 1` operands are its points/bounds.  The
    *  numerical layer's diff/integrate/solve/limit/optimize declare this. */

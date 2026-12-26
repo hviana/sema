@@ -280,7 +280,12 @@ export class QueryParser {
     const { operands, operators } = this.alu.scan(query);
     const claimed = [
       ...operands.map((o): Token => ({ i: o.i, j: o.j, kind: "operand" })),
-      ...operators.map((o): Token => ({ i: o.i, j: o.j, kind: "operator" })),
+      // a sign that stands before its operands names its operation as a word does
+      ...operators.map((o): Token => ({
+        i: o.i,
+        j: o.j,
+        kind: this.alu.isPrefix(query.subarray(o.i, o.j)) ? "term" : "operator",
+      })),
     ].sort((a, b) => a.i - b.i);
     const tokens: Token[] = [];
     let prev: Token | null = null;
@@ -466,7 +471,7 @@ export class QueryParser {
       if (readings.has(term)) return;
       const span = query.subarray(term.i, term.j);
       const key = latin1(span);
-      const literal = this.alu.lookupOperator(key);
+      const literal = this.alu.lookupOperator(TEXT.decode(span));
       if (literal.length > 0) {
         readings.set(term, literal);
         return;
@@ -519,7 +524,9 @@ export class QueryParser {
     const exprEnd = operands.length > points
       ? operands[operands.length - points].i
       : operands[0]?.i ?? query.length;
-    const cleaned = this.cleanExprText(latin1(query.subarray(term.j, exprEnd)));
+    const cleaned = this.cleanExprText(
+      TEXT.decode(query.subarray(term.j, exprEnd)),
+    );
     if (cleaned.length === 0) return null;
     const args: Uint8Array[] = [UTF8.encode(cleaned)];
     for (const o of operands.slice(-points)) {
@@ -640,7 +647,7 @@ export class QueryParser {
   }
 }
 
-const UTF8 = new TextEncoder();
+const UTF8 = new TextEncoder(), TEXT = new TextDecoder();
 
 /** One token of the query's single lex: a numeric OPERAND or symbolic
  *  OPERATOR (the scanner's reading) or an unclaimed TERM between them.  The

@@ -165,8 +165,17 @@ export function registerArith(r: OperationRegistry): void {
     "divide",
     2,
     ["/", "÷", "divide", "over"],
-    (args, ctx) =>
-      ctx.apply("multiply", [args[0], ctx.apply("reciprocal", [args[1]])]),
+    (args, ctx) => {
+      // An exact quotient of exact numbers is exact.
+      if (joinDomain(args) !== "real") {
+        const [n, d] = args.map(asInt);
+        if (d !== 0n && n % d === 0n) return int(n / d);
+      }
+      return ctx.apply("multiply", [
+        args[0],
+        ctx.apply("reciprocal", [args[1]]),
+      ]);
+    },
     { infix: MULTIPLICATIVE },
   );
 

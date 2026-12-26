@@ -656,6 +656,30 @@ test("optimize: a minimiser of an expression", () => {
   );
 });
 
+test("optimize: a maximum is no minimum", () => {
+  const u = new Alu();
+  assert.equal(u.apply("optimize", [symbol(enc("-x^2")), real(0)]), null);
+  assert.equal(u.apply("optimize", [symbol(enc("x^3")), real(0)]), null);
+});
+
+test("divide: an exact quotient of exact numbers is exact", () => {
+  const u = new Alu();
+  const over = (s: string) => dec(u.evaluate(enc(s))!);
+  assert.equal(over("9007199254740993 / 1"), "9007199254740993");
+  assert.equal(over("9007199254740993 / 3"), "3002399751580331");
+  assert.equal(over("7 / 2"), "3.5");
+});
+
+test("a sign is read as its bytes spell it, whatever the script", async () => {
+  const u = new Alu();
+  const read = async (s: string) =>
+    (await u.parse(enc(s))).map((r) => dec(r.bytes));
+  assert.deepEqual(await read("√16"), ["4"]);
+  assert.deepEqual(await read("derivative of θ^2 at 3"), ["6"]);
+  assert.deepEqual(await read("∫ x^2 0 3"), ["9"]);
+  assert.deepEqual(await read("it is ~5 km away!"), []);
+});
+
 test("an expression op declines (null) when no evaluator can read the operand", () => {
   const u = new Alu();
   // a non-expression symbol → the evaluator fails → apply returns null

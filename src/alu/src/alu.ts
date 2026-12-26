@@ -312,6 +312,14 @@ export class Alu {
     );
   }
 
+  /** Whether a sign stands before its operands and names its operation there. */
+  isPrefix(form: Uint8Array): boolean {
+    return this.lookupOperator(this.decoder.decode(form)).some((name) => {
+      const op = this.registry.get(name)!;
+      return op.prefix === true || op.expression === true;
+    });
+  }
+
   /** Whether a name is a registered operation. */
   has(name: string): boolean {
     return this.registry.has(name);
