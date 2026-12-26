@@ -13,7 +13,6 @@ import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { offsetCanon } from "../dist/src/mind/align.js";
 import { textCanon } from "../dist/src/canon.js";
 import { contentOf, likeness, standing } from "../dist/src/kernel.js";
-import { Held } from "../dist/src/mind/held.js";
 import { defaultMechanisms } from "../dist/src/mechanisms.js";
 
 async function mindOf(corpus, seed = 7) {
@@ -1041,23 +1040,28 @@ test("190.36 what a rival writes in the form's place is the rival's", async () =
 });
 
 test("190.37 a part that several things of the store have names none of them", async () => {
-  const enc = (s) => new TextEncoder().encode(s);
+  const OTTO = "The father of Karl von Habsburg is Otto.";
   const m = await mindOf([
-    ["Karl von Habsburg", "The father of Karl von Habsburg is Otto."],
+    ["Karl von Habsburg", OTTO],
     ["Rothesay Castle", "The director of Rothesay Castle is Bruce Mann."],
   ]);
-  const karl = m.resolve(enc("Karl von Habsburg"));
-  // Nobody proposes the other: that it is there is enough.
-  const named = (q) => new Held(m, enc(q)).asks(karl, [karl]);
-  const [part, damaged] = [
-    "Where was Habsburg born?",
-    "Tell me about Karl von Habsbrg",
+  const said = async (cases) => {
+    for (const [q, want] of cases) {
+      assert.equal(await m.respondText(q), want, q);
+    }
+  };
+  const always = [
+    ["Tell me about Karl von Habsbrg", OTTO],
+    // What tells one from the other is asked too.
+    ["Who is the father of Habsburg?", OTTO],
+    // Nobody tells where any of them was born.
+    ["Where was Habsburg born?", ""],
   ];
-  assert.deepEqual([part, damaged].map(named), [true, true]);
+  await said([["Tell me about Habsburg", OTTO], ...always]);
   await m.ingest([
     ["Gabriela von Habsburg", "The mother of Gabriela von Habsburg is Regina."],
   ]);
-  assert.deepEqual([part, damaged].map(named), [false, true]);
+  await said([["Tell me about Habsburg", ""], ...always]);
   await m.store.close();
 });
 
