@@ -338,8 +338,11 @@ export class Held {
 
   /** WHAT THE EXPERIENCE IS ABOUT, as the experience itself says it: of the runs
    *  its form and what followed share, the one that says most and is no frame, or
-   *  of what led to it where nothing did; the rest of a form that writes all of what followed; all
-   *  its form says ({@link all}) when it says none. */
+   *  of what led to it where nothing did; the rest of a form that writes all of
+   *  what followed, or of one the question writes but for that run, and nothing in
+   *  its place: what it leaves open is what it asks for (`What is the kettle made
+   *  of?`, of `The kettle is made of copper`); all its form says ({@link all})
+   *  when it says none. */
   private subject(x: Experience): Span[] {
     return x.about ??= this.aboutOf(x);
   }
@@ -352,10 +355,13 @@ export class Held {
     const other = led === undefined ? followed : led.form;
     const W = this.ctx.space.maxGroup;
     const at = followed.length === 0 ? -1 : indexOf(form, followed, 0);
-    if (at >= 0 && followed.length < form.length) {
-      const rest = unexplainedSpans(form.length, [[at, at + followed.length]]);
+    const beside = (told: Span): Span[] => {
+      const rest = unexplainedSpans(form.length, [told]);
       const said = clipped(rest, this.all(x));
       return said.length > 0 ? said : rest;
+    };
+    if (at >= 0 && followed.length < form.length) {
+      return beside([at, at + followed.length]);
     }
     const says = saysIn(form);
     const [s, e] = alignRuns(this.ctx, form, other)
@@ -365,8 +371,22 @@ export class Held {
         0,
         0,
       ]);
+    if (e > s && e - s < form.length && this.leavesOpen(x, [s, e])) {
+      return beside([s, e]);
+    }
     x.twice = e > s && e - s < form.length;
     return e > s ? [[s, e]] : this.all(x);
+  }
+
+  /** Whether the question writes most of a form, and of this part of it nothing,
+   *  nor anything in its place. */
+  private leavesOpen(x: Experience, part: Span): boolean {
+    const { kept, between } = this.laid(x), W = this.ctx.space.maxGroup;
+    return clipped(kept, [part]).length === 0 &&
+      dominates(spanBytes(kept), x.form.length - (part[1] - part[0])) &&
+      between.every(({ form, asked: [s, e] }) =>
+        e - s < W || clipped([form], [part]).length === 0
+      );
   }
 
   /** What of `x` the other reading does not write: its own beside it. */
@@ -1490,8 +1510,8 @@ function settled(
 }
 
 /** What two streams share out of order and by no chance, the longest first, of
- *  what is `free` of each: the pieces of every stretch free in both, against
- *  the free parts they stand in.  It reads each stretch once. */
+ *  what is `free` of each: the pieces of every stretch free in both, each
+ *  against the free parts it stands in.  It reads each stretch once. */
 function elsewhere(
   W: number,
   stretches: ReturnType<typeof sharedStretches>,
@@ -1522,7 +1542,7 @@ function elsewhere(
         around(q, run.qs, run.qe, 2 * len + 1),
         around(c, run.cs, cs + i, 2 * len + 1),
       ];
-      if (byChance(W, [len], a, b)) continue;
+      if (byChance(W, [i - from], a, b)) continue;
       q.fill(0, run.qs, run.qe);
       c.fill(0, run.cs, cs + i);
       left -= i - from;

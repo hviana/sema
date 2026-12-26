@@ -194,10 +194,33 @@ export function orderedRuns(
   type Stretch = { qs: number; cs: number; len: number };
   const runs: Array<{ qs: number; qe: number; cs: number }> = [];
   const least = Math.min(ctx.space.maxGroup, ct.length);
+  /** Where the query writes a run of the other that it writes several times: of
+   *  those before `end`, the one the next run of the other stands nearest after;
+   *  the first, where nothing tells. */
+  const nearest = (
+    all: readonly Stretch[],
+    { qs, cs, len }: Stretch,
+    end: number,
+  ): number => {
+    let at = qs, least = Infinity;
+    for (const same of all) {
+      if (same.cs > cs || same.cs + same.len < cs + len) continue;
+      const from = same.qs + cs - same.cs;
+      if (from < qs || from + len > end) continue;
+      for (const next of all) {
+        // One that reaches into the run is cut there.
+        const cut = Math.max(0, from + len - next.qs, cs + len - next.cs);
+        const gap = next.qs + cut - from - len;
+        if (cut < next.len && gap < least) [at, least] = [from, gap];
+      }
+    }
+    return at;
+  };
   /** The runs of one part of both, `all` the longest first and, of those as
-   *  long, the first of the query first.  What stands before a run is read
-   *  inside and what stands after it next, so a stretch that ends before the
-   *  part is done with. */
+   *  long, the first of the query first.  A stretch the query writes several
+   *  times stands where what the other goes on to is nearest ({@link nearest}).
+   *  What stands before a run is read inside and what stands after it next, so a
+   *  stretch that ends before the part is done with. */
   const within = (
     all: readonly Stretch[],
     [q0, q1]: [number, number],
@@ -226,7 +249,8 @@ export function orderedRuns(
         ) best = { qs: qs + from, cs: cs + from, len: cut };
       }
       if (best === null) return;
-      const { qs, cs, len } = best;
+      const { cs, len } = best;
+      const qs = nearest(all, best, q1);
       if (Math.min(qs - q0, cs - c0) >= least) {
         within(
           all.slice(done).filter((r) => r.qs < qs && r.cs < cs),
