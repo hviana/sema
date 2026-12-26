@@ -506,14 +506,9 @@ export class Held {
     rivals: readonly Experience[],
   ): boolean {
     const W = this.ctx.space.maxGroup, { asked: [s, e], form } = gap;
-    const about = this.subject(x);
-    const gone = spanBytes(clipped([form], about));
+    const gone = spanBytes(clipped([form], this.subject(x)));
     const [less, more] = [e - s, gone].sort((a, b) => a - b);
-    // Its place is known by what stands beside it.  Where what the form is about
-    // is written up to there, a window at least, what the form goes on to past it (`Herman Weiss
-    // date of birth`) is no part of that place.
-    const goesOn = about.some(([a, b]) => form[0] - a >= W && form[0] < b);
-    return (gap.anchored || goesOn && gap.beside >= more) && e > s &&
+    return gap.anchored && e > s &&
       (rivals.some((y) => this.isSaidBy(y, gap)) ||
         (more >= W && dominates(less, W) &&
           !framing(this.ctx, this.raw.subarray(s, e))));
@@ -1222,6 +1217,25 @@ export class Held {
   replaces(id: number, proposed: readonly number[]): boolean {
     const x = this.at(id);
     return x !== null && this.isReplaced(x, this.rivals(x, proposed));
+  }
+
+  /** Whether the question starts to write what a form is about and goes on to
+   *  another thing (`Herman Willkie`, of `Herman Weiss`): it names another.  What
+   *  the form says past that (`date of birth`) is no part of the name.  Of a
+   *  question that asks the form this may be another way of asking
+   *  ({@link replaces}); a name put in the place of another is said no other
+   *  way. */
+  breaksOff(id: number): boolean {
+    const x = this.at(id), W = this.ctx.space.maxGroup;
+    if (x === null) return false;
+    const about = this.subject(x);
+    return this.laid(x).between.some(({ form, asked: [s, e], beside }) => {
+      const gone = spanBytes(clipped([form], about));
+      const [less, more] = [e - s, gone].sort((a, b) => a - b);
+      return about.some(([a, b]) => form[0] - a >= W && form[0] < b) &&
+        beside >= more && more >= W && dominates(less, W) &&
+        !framing(this.ctx, this.raw.subarray(s, e));
+    });
   }
 
   /** Whether the question writes something, and no frame, between two parts of a

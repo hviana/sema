@@ -236,8 +236,7 @@ export async function counterfactualTransfer(
   const dominant = argmaxBy(points, (p) => says(p.spans))!.item;
 
   // ── REDIRECTION ────────────────────────────────────────────────────
-  // A substitute the question writes otherwise is another thing's name
-  // (`Herman Willkie` is no `Herman Weiss`).
+  // A name the question only starts to write is another's.
   // The substitute is named from its opening, past where the dominant is written,
   // which only leaves the place its answer had.  One the question writes in full
   // asks for its own answer, and two told the same way are both asked of.
@@ -245,7 +244,7 @@ export async function counterfactualTransfer(
     pairs.filter(({ first, second, secondNamed }) => {
       if (
         first !== dominant ||
-        held.replaces(second.anchor, [first.anchor, second.anchor])
+        held.breaksOff(second.anchor)
       ) return false;
       const form = offsetCanon(ctx, read(ctx, second.anchor));
       const asked = offsetCanon(ctx, query);
