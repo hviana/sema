@@ -134,7 +134,8 @@ export function licence(
   // it, whatever it writes there.
   const whole = !asked && isForm && within !== undefined &&
     held.touches(id, proposed) &&
-    (within.answered !== null || !held.replaces(id, proposed)) &&
+    (within.answered !== null ||
+      !held.replaces(id, proposed) && !held.fills(id)) &&
     within.asks(id, proposed);
   if (
     !asked && !whole ||

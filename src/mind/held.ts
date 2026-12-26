@@ -1209,6 +1209,18 @@ export class Held {
     return x !== null && this.isReplaced(x, this.rivals(x, proposed));
   }
 
+  /** Whether the question writes something, and no frame, between two parts of a
+   *  form: what the form has there is not left unsaid. */
+  fills(id: number): boolean {
+    const x = this.at(id);
+    return x !== null &&
+      this.laid(x).between.some(({ asked: [s, e], form }) =>
+        form[0] > 0 && form[1] < x.form.length &&
+        2 * (e - s) >= this.ctx.space.maxGroup &&
+        !framing(this.ctx, this.raw.subarray(s, e))
+      );
+  }
+
   /** WHETHER A FORM IS ANOTHER INSTANCE OF THE QUESTION, which does not ask it:
    *  its frame around another filler ({@link otherInstance}), or another thing
    *  in the place of most of it, and nothing past it.  The two share a frame,
