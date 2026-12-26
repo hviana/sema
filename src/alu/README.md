@@ -55,7 +55,7 @@ operand's domain.
 
 **An `nd` is the only container.** A matrix is an `nd` of `nd`s, and a ragged or
 heterogeneous table needs no new type. Its literal is `[e0,e1,…]`, which
-round-trips through `parseValue`.
+`recogniseValue` reads back: in a query it is one operand.
 
 **Broadcast is defined once** (`OperationRegistry.context`). A scalar operation
 applied to a list lifts element-wise and recurses into nesting:

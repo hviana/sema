@@ -23,7 +23,13 @@
 // working without the caller having to spell out the variable.
 
 import type { InfixSyntax, OperationRegistry } from "./operation.js";
-import { isDigitByte, isSpaceByte, numeralEnd } from "./text.js";
+import {
+  isDigitByte,
+  isSpaceByte,
+  matchBracket,
+  numeralEnd,
+  OPEN,
+} from "./text.js";
 import { isFiniteValue, parseValue, real, type Value } from "./value.js";
 
 /** Apply a kernel op by canonical name.  The expression evaluator routes every
@@ -49,7 +55,8 @@ const isLetter = (c: string) =>
   (c >= "A" && c <= "Z") || (c >= "a" && c <= "z") || c.charCodeAt(0) > 127;
 const isSpace = (c: string) => isSpaceByte(c.charCodeAt(0));
 
-/** Tokenize an expression string: numerals (the irreducible floor), operator
+/** Tokenize an expression string: numerals (the irreducible floor) and, where
+ *  `read` knows them, lists of them, operator
  *  tokens (matched longest-first against `operators` — the registry's own
  *  symbolic surface forms), identifiers, and parentheses.  When no operator
  *  vocabulary is given, each symbolic character stands alone (enough for name
@@ -58,6 +65,7 @@ const isSpace = (c: string) => isSpaceByte(c.charCodeAt(0));
 export function tokenize(
   s: string,
   operators?: readonly string[],
+  read: (bytes: Uint8Array) => Value = parseValue,
 ): Token[] | null {
   const toks: Token[] = [];
   let i = 0;
@@ -67,10 +75,13 @@ export function tokenize(
       i++;
       continue;
     }
-    const j = numeralEnd((k) => s.charCodeAt(k), s.length, i);
+    const at = (k: number) => s.charCodeAt(k);
+    const j = at(i) === OPEN
+      ? matchBracket(at, s.length, i) + 1
+      : numeralEnd(at, s.length, i);
     if (j > i) {
       const text = s.slice(i, j);
-      const value = parseValue(new TextEncoder().encode(text));
+      const value = read(new TextEncoder().encode(text));
       if (value.domain === "symbol") return null;
       toks.push({ kind: "num", text, value });
       i = j;
@@ -162,6 +173,7 @@ export class ExprGrammar {
   constructor(
     private readonly registry: OperationRegistry,
     private readonly apply: ApplyOp,
+    private readonly read: (bytes: Uint8Array) => Value,
   ) {
     const tokens = new Set<string>();
     let maxPrec = 0;
@@ -204,7 +216,7 @@ export class ExprGrammar {
 
   /** Tokenize with this grammar's operator vocabulary. */
   tokenize(s: string): Token[] | null {
-    return tokenize(s, this.operatorTokens);
+    return tokenize(s, this.operatorTokens, this.read);
   }
 
   /** The free-variable candidates of `s` under this grammar. */

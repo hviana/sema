@@ -94,6 +94,7 @@ export function registerNd(r: OperationRegistry): void {
   // range(n) = [0, 1, …, n−1]; range(a, b) = [a, a+1, …, b−1].  The index
   // generator map/reduce iterate over when there is no input list yet.
   r.derive("range", "variadic", ["range", "iota", "upto"], (args, ctx) => {
+    if (args.length > 2) throw new Error("range: takes one bound or two");
     const lo = args.length >= 2 ? asInt(args[0]) : 0n;
     const hi = args.length >= 2 ? asInt(args[1]) : asInt(args[0]);
     spend(ctx.rt, Number(hi - lo));
@@ -132,10 +133,8 @@ export function registerNd(r: OperationRegistry): void {
     "variadic",
     ["reduce", "fold", "accumulate"],
     (args, ctx) => {
-      if (args.length < 2) {
-        throw new Error(
-          "reduce: needs a list and an operation",
-        );
+      if (args.length < 2 || args.length > 3) {
+        throw new Error("reduce: takes a list, an operation and a seed");
       }
       const xs = listOf(args[0]);
       const f = resolveFn(ctx, args[1], 2);

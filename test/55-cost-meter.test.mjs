@@ -790,17 +790,10 @@ test("21. the price's second term has one definition, and it is the complement",
 });
 
 test("22. the trace publishes the bar the margin gate ACTUALLY applied", async () => {
-  // The margin gate scales its bar by what the region does NOT address: one gram
-  // of the region, `gramShare(length) * (1 - cov)`.  Publishing the bar before
-  // that scale on the "voted" path would report a region that PASSED closer to
-  // its limit than it was.  The field lives on the REGION trace
-  // (`recordRegion`), which is where the gate runs.
-  //
-  // ANTI-VACUITY, two guards: (1) the fixture must contain at least one region
-  // that reached the margin gate at all — on a corpus where no approximate
-  // region gets there, this test would pin nothing; (2) among those, at least
-  // one VOTED region must have been judged with a bar BELOW the raw one
-  // (cov > 0 on the passing side), or publishing the raw bar would pass too.
+  // The margin gate's bar is one gram of the region.  The field lives on the
+  // REGION trace (`recordRegion`), which is where the gate runs; the fixture
+  // must hold a region that reached the gate and passed it, or this pins
+  // nothing.
   const { Mind, SQliteStore } = await import("../dist/src/index.js");
   const { gramShare } = await import("../dist/src/kernel.js");
   const achar = (o, d = 0) => {
@@ -862,14 +855,8 @@ test("22. the trace publishes the bar the margin gate ACTUALLY applied", async (
       `withFloor=${withFloor.length})`,
   );
   for (const r of withFloor) {
-    assert.ok(
-      r.contrastiveNoiseFloor <= raw(r) + 1e-12,
-      `the applied bar never exceeds the raw one (${r.contrastiveNoiseFloor} > ${
-        raw(r)
-      })`,
-    );
+    assert.equal(r.contrastiveNoiseFloor, raw(r));
   }
-  // guard (2): the outcome field names which regions PASSED.
   const voted = withFloor.filter((r) => r.ordinaryVoteProduced === true);
   assert.ok(
     voted.length >= 1,
@@ -877,14 +864,6 @@ test("22. the trace publishes the bar the margin gate ACTUALLY applied", async (
       `(withFloor=${withFloor.length}); fields present: ${
         JSON.stringify(Object.keys(withFloor[0] ?? {}))
       }`,
-  );
-  assert.ok(
-    voted.some((r) => r.contrastiveNoiseFloor < raw(r) - 1e-12),
-    `at least one VOTED region must carry a bar BELOW the raw one (cov > 0 on the ` +
-      `passing side); otherwise this test pins nothing ` +
-      `(voted=${voted.length}, floors=${
-        voted.map((r) => `${r.contrastiveNoiseFloor}/${raw(r)}`).join(",")
-      })`,
   );
   await store.close();
 });

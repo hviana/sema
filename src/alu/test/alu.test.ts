@@ -1161,3 +1161,37 @@ test("recogniseValue does NOT over-read: inconsistent or wordy spans stay scalar
   // a stray unbalanced bracket is not a container → opaque symbol
   assert.equal(u.recogniseValue(enc("[1,2")).domain, "symbol");
 });
+
+test("an operation takes every operand it governs, or computes nothing", async () => {
+  const u = new Alu();
+  const all = async (q: string) =>
+    (await u.parse(enc(q))).map((c) => [q.slice(c.i, c.j), dec(c.bytes)]);
+  for (
+    const [q, said] of [
+      ["sum 1, 2 and 3", "6"],
+      ["max 2 4 9", "9"],
+      ["gcd 12 18 27", "3"],
+      ["sum [1,2,3]", "6"],
+      ["reverse [1,2,3]", "[3,2,1]"],
+      ["rank [1,2]", "1"],
+      ["[1,2,3]+[4,5,6]", "[5,7,9]"],
+      ["[1,2]*2+1", "[3,5]"],
+      ["at [5,6,7] 1", "6"],
+      ["1 and 0", "0"],
+    ]
+  ) assert.deepEqual(await all(q), [[q, said]], q);
+  // One it does not take, and a quantity that is no truth value.
+  for (
+    const q of [
+      "sqrt 9 16",
+      "subtract 9 2 1",
+      "7 minus 2 3",
+      "range 1 2 3",
+      "derivative of x^2 at 3 5",
+      "pages 10 and 20",
+      "2 or 3",
+      "room 2 not 3",
+      "see [1] and [2]",
+    ]
+  ) assert.deepEqual(await all(q), [], q);
+});

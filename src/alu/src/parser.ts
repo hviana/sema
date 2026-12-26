@@ -45,7 +45,7 @@ import {
   prefetchResonance,
   withOppositesOnDemand,
 } from "./resonance.js";
-import { symbol, symbolSpans, type Value } from "./value.js";
+import { isNd, symbol, symbolSpans, type Value } from "./value.js";
 import { nonSpaceRuns, PAREN_CLOSE, PAREN_OPEN } from "./text.js";
 import { latin1 } from "../../bytes.js";
 
@@ -117,15 +117,6 @@ export class QueryParser {
    *  opposition relation leads from a form to its opposite; the host never
    *  needs to know that is what it grounded). */
   private readonly resonance: AluResonance;
-
-  /** Session memo of a term's meaning-based op reading, keyed by its bytes.
-   *  The host reads it once per WORD per query, against every anchor, and it is
-   *  a pure function of the bytes (the concept anchors are fixed for the Alu's
-   *  lifetime), so the reading never changes.
-   *  Bounded: cleared wholesale when full (words recur; a rare clear only
-   *  re-pays readings, never changes one). */
-  private readonly meaningMemo = new Map<string, readonly string[]>();
-  private static readonly MEANING_MEMO_MAX = 4096;
 
   constructor(
     private readonly alu: Alu,
@@ -273,10 +264,13 @@ export class QueryParser {
    *  term it bounds stays whole ("-sqrt 9"). */
   private lex(query: Uint8Array): Token[] {
     const { operands, operators } = this.alu.scan(query);
+    const lists = this.alu.lists(query);
+    const inList = (o: Span) => lists.some((l) => l.i <= o.i && o.j <= l.j);
     const claimed = [
-      ...operands.map((o): Token => ({ i: o.i, j: o.j, kind: "operand" })),
+      ...[...lists, ...operands.filter((o) => !inList(o))]
+        .map((o): Token => ({ i: o.i, j: o.j, kind: "operand" })),
       // a sign that stands before its operands names its operation as a word does
-      ...operators.map((o): Token => ({
+      ...operators.filter((o) => !inList(o)).map((o): Token => ({
         i: o.i,
         j: o.j,
         kind: this.alu.isPrefix(query.subarray(o.i, o.j)) ? "term" : "operator",
@@ -465,24 +459,13 @@ export class QueryParser {
     await Promise.all(terms.map(async (term) => {
       if (readings.has(term)) return;
       const span = query.subarray(term.i, term.j);
-      const key = latin1(span);
       const literal = this.alu.lookupOperator(TEXT.decode(span));
       if (literal.length > 0) {
         readings.set(term, literal);
         return;
       }
-      const hit = this.meaningMemo.get(key);
-      if (hit !== undefined) {
-        readings.set(term, hit);
-        return;
-      }
       const m = await this.host.meaningOf(span, anchors);
-      const meant: readonly string[] = m ? [m] : [];
-      if (this.meaningMemo.size >= QueryParser.MEANING_MEMO_MAX) {
-        this.meaningMemo.clear();
-      }
-      this.meaningMemo.set(key, meant);
-      readings.set(term, meant);
+      readings.set(term, m ? [m] : []);
     }));
     const out: ComputedSpan[] = [];
     for (const term of terms) {
@@ -539,6 +522,10 @@ export class QueryParser {
    *  "gcd 12 18", and "opposite large" are one rule, and the NEAREST token is
    *  the operand ("opposite large 5" inverts "large", not the 5).
    *
+   *  It takes all it governs or computes nothing: a variadic op every operand
+   *  that runs on ("sum 1, 2 and 3", "max [4,9,2]"), and one of fixed arity none
+   *  past it ("sqrt 9 16" is no notation).
+   *
    *  Two structural refinements make this read like notation rather than a
    *  special case:
    *
@@ -564,40 +551,57 @@ export class QueryParser {
   private async applyToStream(
     query: Uint8Array,
     name: string,
-    term: Span,
+    term: Token,
     tokens: Token[],
   ): Promise<ComputedSpan | null> {
     const arity = this.alu.arityOf(name);
     if (arity === 0) return null; // a constant consumes nothing → not a rule
+    const many = this.alu.isVariadic(name);
 
+    // What the operator governs: as many tokens as it takes, and past them the
+    // operands that run on.
     const picked: Token[] = [];
     let from = term.j;
     for (const tok of tokens) {
       if (tok.i < term.j || tok.kind === "operator" || tok.fragment) continue;
-      if (picked.length === arity) break;
       if (tok.i - from > this.host.reach) break; // next token too far
-      picked.push(tok);
       from = tok.j;
+      const runsOn = picked.length > 0 && isOperand(picked[picked.length - 1]);
+      if (
+        runsOn && (many || picked.length < arity) && this.joins(query, tok)
+      ) continue;
+      if (picked.length >= arity && !(runsOn && isOperand(tok))) break;
+      picked.push(tok);
     }
 
     // WORD-INFIX: borrow the numeric operand just before the operator.
     let start = term.i;
-    if (picked.length > 0 && picked.length === arity - 1) {
-      let before: Token | undefined;
-      for (const t of tokens) {
-        if (t.j > term.i) break;
-        if (t.kind === "operand") before = t;
-      }
-      if (before && term.i - before.j <= this.host.reach) {
-        picked.unshift(before);
-        start = before.i;
-      }
+    const at = tokens.indexOf(term);
+    const before = tokens.slice(0, at).filter(isOperand).pop();
+    const lent = before && term.i - before.j <= this.host.reach;
+    if (lent && picked.length > 0 && picked.length === arity - 1) {
+      picked.unshift(before);
+      start = before.i;
+    } else if (
+      arity > 1 && picked.length >= arity && before !== undefined &&
+      tokens[at - 1] === before
+    ) return null; // one on this side too: more than one reading takes
+    const args = picked.map((t) =>
+      this.alu.recogniseValue(t.value ?? query.subarray(t.i, t.j))
+    );
+    // A list alone is the operands of a fold.
+    const [only] = args;
+    const operands = args.length === 1 && isNd(only) && this.alu.isFold(name)
+      ? only.items
+      : args;
+    // Under-supplied, or an operand it does not take: it computes nothing.
+    if (
+      many ? operands === args && args.length < arity : args.length !== arity
+    ) {
+      return null;
     }
-    if (picked.length !== arity) return null; // under-supplied → decline
-
-    const args = picked.map((t) => t.value ?? query.subarray(t.i, t.j));
     const symbols = picked.flatMap((t, k) =>
-      t.kind === "term" ? [args[k]] : []
+      t.kind === "term" ? [query.subarray(t.i, t.j)] : []
     );
     let grounded = false;
     const bytes = await withOppositesOnDemand(
@@ -610,11 +614,19 @@ export class QueryParser {
         },
       },
       symbols,
-      (resonance) => this.alu.applyBytes(name, args, resonance),
+      (resonance) => this.alu.applyValues(name, operands, resonance),
     );
     if (bytes === null) return null;
-    if (symbols.length === args.length && !grounded) return null;
+    if (symbols.length === picked.length && !grounded) return null;
     return { i: start, j: picked[picked.length - 1].j, bytes };
+  }
+
+  /** Whether a term joins operands into one list: it names conjunction, and
+   *  between quantities that is what it says (`sum 1, 2 and 3`). */
+  private joins(query: Uint8Array, term: Token): boolean {
+    return term.kind === "term" && this.alu.lookupOperator(
+      TEXT.decode(query.subarray(term.i, term.j)),
+    ).includes("and");
   }
 
   /** Strip non-math filler tokens from a raw expression string — keep numbers,
@@ -638,7 +650,7 @@ export class QueryParser {
         keep.push(t.text);
       }
     }
-    return keep.join("");
+    return keep.join(" ");
   }
 }
 
@@ -656,6 +668,8 @@ interface Token extends Span {
   value?: Uint8Array;
   fragment?: boolean;
 }
+
+const isOperand = (t: Token): boolean => t.kind === "operand";
 
 /** Sentinel closing the lex walk (never emitted). */
 const END: Token = { i: Infinity, j: Infinity, kind: "operator" };

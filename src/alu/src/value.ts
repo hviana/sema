@@ -144,16 +144,18 @@ export function asInt(v: Value): bigint {
   }
 }
 
-/** A value as a logic bit — nonzero numbers read as 1, zero as 0.  Throws on a
- *  symbol (an opaque form is not a truth value). */
+/** A value as a logic bit: 0 and 1 are truth values, and no other quantity, nor
+ *  an opaque form, is one. */
 export function asBit(v: Value): 0 | 1 {
   switch (v.domain) {
     case "bit":
       return v.b;
     case "int":
-      return v.n === 0n ? 0 : 1;
-    case "real":
-      return v.x === 0 ? 0 : 1;
+    case "real": {
+      const n = Number(v.domain === "int" ? v.n : v.x);
+      if (n === 0 || n === 1) return n;
+      throw new TypeError("asBit: a quantity is not a truth value");
+    }
     case "symbol":
       throw new TypeError("asBit: a symbol value is not a truth value");
     case "nd":

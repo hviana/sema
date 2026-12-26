@@ -237,18 +237,19 @@ export function registerArith(r: OperationRegistry): void {
       ctx.apply("multiply", [ctx.apply("sign", [args[0]]), args[0]]),
   );
 
-  // min / max select on the comparison — the control flow layer 1 provides.
+  // min / max select on the comparison — the control flow layer 1 provides —
+  // and fold, as add does.
   r.derive(
     "min",
-    2,
+    "variadic",
     ["min"],
-    (args, ctx) => cmpSign(args, ctx) <= 0n ? args[0] : args[1],
+    (args, ctx) => args.reduce((a, b) => cmpSign([a, b], ctx) <= 0n ? a : b),
   );
   r.derive(
     "max",
-    2,
+    "variadic",
     ["max"],
-    (args, ctx) => cmpSign(args, ctx) >= 0n ? args[0] : args[1],
+    (args, ctx) => args.reduce((a, b) => cmpSign([a, b], ctx) >= 0n ? a : b),
   );
 
   // ── derived: power ───────────────────────────────────────────────────────
@@ -294,17 +295,16 @@ export function registerArith(r: OperationRegistry): void {
   }, { infix: EXPONENT });
 
   // gcd via Euclid (mod) — number theory standing on the integer primitives.
-  r.derive("gcd", 2, ["gcd"], (args, ctx) => {
-    let a = asInt(args[0]);
-    let b = asInt(args[1]);
-    a = a < 0n ? -a : a;
-    b = b < 0n ? -b : b;
-    while (b !== 0n) {
-      const t = asInt(ctx.apply("mod", [int(a), int(b)]));
-      a = b;
-      b = t < 0n ? -t : t;
-    }
-    return int(a);
+  r.derive("gcd", "variadic", ["gcd"], (args, ctx) => {
+    const size = (n: bigint): bigint => n < 0n ? -n : n;
+    return int(
+      args.map((v) => size(asInt(v))).reduce((a, b) => {
+        while (b !== 0n) {
+          [a, b] = [b, size(asInt(ctx.apply("mod", [int(a), int(b)])))];
+        }
+        return a;
+      }),
+    );
   });
 
   // ── polymorphic inverse (the bridge to the symbol domain) ────────────────

@@ -37,6 +37,7 @@ import {
   asReal,
   decimalCodec,
   isFiniteValue,
+  isNd,
   nd,
   parseValue,
   type Value,
@@ -264,6 +265,7 @@ export class Alu {
       this._grammar = new ExprGrammar(
         this.registry,
         (name, args) => scalarCtx.apply(name, args),
+        (bytes) => this.recogniseValue(bytes),
       );
     }
     return this._grammar;
@@ -329,6 +331,36 @@ export class Alu {
   arityOf(name: string): number {
     const op = this.registry.get(name);
     return op ? this.infixArity(op) : 0;
+  }
+
+  /** Whether an op takes as many operands as it is given. */
+  isVariadic(name: string): boolean {
+    return this.registry.get(name)?.arity === "variadic";
+  }
+
+  /** Whether an op folds what it is given into one: a list is many operands. */
+  isFold(name: string): boolean {
+    return this.isVariadic(name) && !this.registry.get(name)!.structural;
+  }
+
+  /** The explicit lists of quantities in `bytes`, outermost first: each is one
+   *  operand.  A bracket around anything else is no list. */
+  lists(bytes: Uint8Array): Array<{ i: number; j: number }> {
+    const counts = (v: Value): boolean =>
+      isNd(v)
+        ? v.items.length > 0 && v.items.every(counts)
+        : v.domain !== "symbol";
+    const out: Array<{ i: number; j: number }> = [];
+    for (let i = 0; i < bytes.length; i++) {
+      if (bytes[i] !== OPEN) continue;
+      const j = matchBracket((k) => bytes[k], bytes.length, i) + 1;
+      if (j <= i || !counts(this.recogniseValue(bytes.subarray(i, j)))) {
+        continue;
+      }
+      out.push({ i, j });
+      i = j - 1;
+    }
+    return out;
   }
 
   /** Whether an op acts on an EXPRESSION (a function) rather than plain numbers
@@ -433,7 +465,10 @@ export class Alu {
   recogniseValue(bytes: Uint8Array): Value {
     const s = bytes.subarray(trimStart(bytes), trimEnd(bytes));
     // CONTAINER: a balanced [ … ] group spanning the whole (trimmed) span.
-    if (s.length >= 2 && s[0] === OPEN && matchBracket(s, 0) === s.length - 1) {
+    if (
+      s.length >= 2 && s[0] === OPEN &&
+      matchBracket((k) => s[k], s.length, 0) === s.length - 1
+    ) {
       return nd(this.recogniseContainer(s.subarray(1, s.length - 1)));
     }
     // SEQUENCE: ≥2 numeric operands with a consistent connective between them.
