@@ -25,7 +25,6 @@ import { answersOtherQuestions, guidedFirst } from "./choice.js";
 import { heldPoints } from "./points.js";
 import { hubBound } from "./scale.js";
 import { offsetCanon } from "./align.js";
-import { scaffoldSpans } from "./windows.js";
 import { conceptHop } from "./match.js";
 import { bridge } from "./resonance.js";
 import { liftAnswer, liftedScaffolding, segRestatesQuery } from "./types.js";
@@ -508,19 +507,8 @@ export async function compose(
     // restated span contributes nothing to the composed answer, so it must
     // not be priced as if it did (PASS-carried bytes are priced already;
     // the diagnostic label reflects the same distinction).
-    //
-    // …and a span made of nothing but corpus-global scaffolding names nothing:
-    // every window of it is a piece of more than √N stored forms, so the form
-    // recognised there — the song `What`, in the trained store — is one of
-    // thousands it could be.  Voicing that form's fact explains no byte the
-    // asker owes: measured, `What country is Jerry Bock a citizen of?` was won
-    // by `The performer of What is Melinda Marx.` glued onto the right fact.
-    const scaffold = scaffoldSpans(ctx, query);
     const accounted: Array<[number, number]> = segs
-      .filter((s) =>
-        s.rec && !segRestatesQuery(s, query, W, ctx.canon) &&
-        !scaffold.some(([a, b]) => a <= s.i && s.j <= b)
-      )
+      .filter((s) => s.rec && !segRestatesQuery(s, query, W, ctx.canon))
       .map((s) => [s.i, s.j]);
     const reads = recs.flatMap((x) => {
       const at = sites.find((s) => s.start === x.i && s.end === x.j);

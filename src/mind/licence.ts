@@ -288,13 +288,23 @@ function isCited(ctx: MindContext, id: number, most: number): boolean {
  *  A form the answer speaks of for a reason of its own is only named
  *  ({@link isNamed}).  An answer several forms lead to alike, whatever each
  *  writes where the question writes otherwise ({@link Held.vary}), is the
- *  corpus's for any filler, and none of them has to be the question's. */
+ *  corpus's for any filler, and none of them has to be the question's.
+ *
+ *  A part of the question that is all scaffolding (`scaffoldSpans`) is a piece of
+ *  more than √N stored forms: whatever was read there explains nothing of it. */
 export async function judge(
   ctx: MindContext,
   query: Uint8Array,
   pre: Precomputed,
-  r: MechanismResult,
+  candidate: MechanismResult,
 ): Promise<Judged | null> {
+  const scaffold = scaffoldSpans(ctx, query);
+  const r: MechanismResult = scaffold.length === 0 ? candidate : {
+    ...candidate,
+    accounted: candidate.accounted.filter(([s, e]) =>
+      e - s === query.length || !scaffold.some(([a, b]) => a <= s && e <= b)
+    ),
+  };
   const forms = formsRead(ctx, query, r), named = r.names ?? [];
   const fact = resolve(ctx, r.bytes);
   const leads = (id: number): boolean =>
