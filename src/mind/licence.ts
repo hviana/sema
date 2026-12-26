@@ -214,17 +214,17 @@ async function licenceOfRest(
 }
 
 /** Whether the question names a form where it is said to ({@link Held.names}),
- *  or, of one whose fact is not the answer `alone`, quotes it
+ *  or, of one whose fact the answer does not `tell`, quotes it
  *  ({@link Held.quotes}); and what it leads to is not other questions' alone
  *  (`answersOtherQuestions`). */
 function isNamed(
   ctx: MindContext,
   query: Uint8Array,
   pre: Precomputed,
-  alone: boolean,
+  told: boolean,
   { form, by }: NonNullable<MechanismResult["names"]>[number],
 ): boolean {
-  return (alone ? pre.held.names(form, by) : pre.held.quotes(form, by)) &&
+  return (told ? pre.held.names(form, by) : pre.held.quotes(form, by)) &&
     !answersOtherQuestions(ctx, form, query.length, read(ctx, form).length);
 }
 
@@ -303,8 +303,17 @@ export async function judge(
   const fact = resolve(ctx, r.bytes);
   const leads = (id: number): boolean =>
     fact !== null && ctx.store.nextFirst(id, hubBound(ctx)).includes(fact);
+  const most = phraseCap(query.length, ctx.space.maxGroup) + r.bytes.length;
+  // Of a form that only leads to it ({@link isCited}), the answer tells the fact
+  // it is, or says where the question does not.
+  const tells = (id: number): boolean => {
+    if (leads(id) || isCited(ctx, id, most)) return leads(id);
+    const said = read(ctx, guidedFirst(ctx, id)!, most);
+    return said.length >= ctx.space.maxGroup &&
+      indexOf(r.bytes, said, 0) >= 0 && indexOf(query, said, 0) < 0;
+  };
   const stranger = named.find((n) =>
-    !isNamed(ctx, query, pre, leads(n.form), n)
+    !isNamed(ctx, query, pre, tells(n.form), n)
   );
   if (stranger !== undefined) {
     ctx.trace?.step(
@@ -375,7 +384,6 @@ export async function judge(
     forms.length >= AGREEMENT && forms.every(leads) &&
     pre.held.vary(forms, await pre.proposed())
   ) return isUnasked(ctx, query, pre, r.bytes, forms) ? null : r;
-  const most = phraseCap(query.length, ctx.space.maxGroup) + r.bytes.length;
   const told: Licence[] = [], cited: number[] = [];
   for (const id of forms) {
     const l = await pre.licence(id) ??

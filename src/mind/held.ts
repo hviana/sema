@@ -42,6 +42,7 @@ import { windowIds } from "./canonical.js";
 import { alignRuns, orderedRuns, sharedStretches } from "./match.js";
 import { read } from "./primitives.js";
 import {
+  askedEvidence,
   corpusN,
   edgeAncestors,
   frameSpans,
@@ -499,10 +500,10 @@ export class Held {
   /** Whether the question writes another thing where a part of `x` is missing.
    *  The memory testifies first: it is, wherever it stands and whatever its size,
    *  where a rival says what is written there in a run of two windows that goes
-   *  on into what is beside it.  Where nobody says it, it is another thing in the place of what
-   *  `x` is about, where the one or the other is a window and neither less than
-   *  half of one, for less is damage; any other words, and those of every
-   *  form (`framing`), are another way of asking. */
+   *  on into what is beside it.  Where nobody says it, it is another thing in the
+   *  place of what `x` is about, where the one or the other is a window and
+   *  neither less than half of one, for less is damage; any other words, and
+   *  those of every form (`framing`), are another way of asking. */
   private isOtherThing(
     x: Experience,
     gap: Laid["between"][0],
@@ -568,6 +569,7 @@ export class Held {
         .flatMap((id) => id === said.id ? [] : this.at(id) ?? []);
     const idle = (s: number, e: number): boolean =>
       e - s < W || framing(ctx, this.raw.subarray(s, e));
+    const unnamed = unexplainedSpans(asked.length, this.naming(x, said));
     /** Whether what the question `put` on one side of the run, where the fact has
      *  what is `gone`, is told of others: as much of it as the fact writes there,
      *  with the `joint` the two share between it and the subject; or stands
@@ -586,6 +588,7 @@ export class Held {
         return false;
       }
       const part = span(n);
+      if (spanBytes(clipped([part], unnamed)) < W) return false;
       return rivals.some((y) =>
         clipped(this.own(said, y), [place(n)]).length > 0
       ) || this.isKnown(part) &&
@@ -621,6 +624,15 @@ export class Held {
         );
   }
 
+  /** Where the question names a fact among those told of a form: what the other
+   *  questions that lead to such a fact write as it does asks nothing else. */
+  private naming(x: Experience, said: Experience): Span[] {
+    const { _edgeAsked: all } = this.ctx;
+    return all !== null && bytesEqual(all.bytes, this.asked)
+      ? askedEvidence(this.ctx, x.id, said.id)
+      : [];
+  }
+
   /** Whether the question writes nothing of what the experience tells of its
    *  `subject`, and in two windows that are no frame, wherever they stand, what
    *  is told of others.  What it writes of another form it asks is of that
@@ -635,6 +647,7 @@ export class Held {
     const mine = [
       ...this.laid(x).spans,
       ...this.lay(said.form, asked).spans,
+      ...this.naming(x, said),
     ];
     const beside = unexplainedSpans(all, this.lay(subject, asked).spans);
     if (
@@ -726,8 +739,27 @@ export class Held {
     const against = !this.says(x) || this.isReplaced(x, rivals)
       ? x.id
       : rivals.find((y) => !this.tells(x, y))?.id ??
+        this.asksAnotherFact(x) ??
         (this.isIts(x) ? null : x.id);
     return against === null || this.isOnlyOf(x, proposed) ? null : against;
+  }
+
+  /** The form within `x` that leads to its fact and to others, where the
+   *  question names another of them, by more than it writes of `x`: `mother`
+   *  stands in `grandmother`, and where the other questions of the kind go by
+   *  the father, so does this one. */
+  private asksAnotherFact(x: Experience): number | undefined {
+    const { ctx } = this, { store } = ctx, { id, form, fact } = x;
+    const writes = (z: Experience, evidence: readonly Span[] = []): number =>
+      spanBytes(unionSpans([...this.laid(z).spans, ...evidence]));
+    if (fact === undefined) return undefined;
+    return store.prevFirst(fact, hubBound(ctx)).find((from) => {
+      const y = from === id ? null : this.at(from);
+      return y?.fact !== undefined && y.fact !== fact &&
+        indexOf(form, y.form, 0) >= 0 &&
+        askedEvidence(ctx, from, fact).length === 0 &&
+        writes(y, askedEvidence(ctx, from, y.fact)) > writes(x);
+    });
   }
 
   /** Whether the question says an experience: every byte of what it is about, or

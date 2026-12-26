@@ -33,7 +33,7 @@ async function withStore(fn) {
 test("145.1 the instrument is alive: a deposit moves the edge-source count", async () => {
   await withStore(async (mind, store) => {
     const before = store.edgeSourceCount();
-    await mind.ingest("a b c");
+    await mind.ingest("a b c d e f g h i");
     const after = store.edgeSourceCount();
     assert.ok(
       after > before,
@@ -45,9 +45,9 @@ test("145.1 the instrument is alive: a deposit moves the edge-source count", asy
 
 test("145.2 the instrument discriminates: the same text moves nothing", async () => {
   await withStore(async (mind, store) => {
-    await mind.ingest("a b c");
+    await mind.ingest("a b c d e f g h i");
     const once = store.edgeSourceCount();
-    await mind.ingest("a b c");
+    await mind.ingest("a b c d e f g h i");
     assert.equal(
       store.edgeSourceCount(),
       once,

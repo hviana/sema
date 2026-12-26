@@ -31,9 +31,9 @@ test("144.1 depositing the same text twice adds no structure", async () => {
   try {
     const mind = new Mind({ seed: 7, store });
     const before = store.edgeSourceCount();
-    await mind.ingest("a b c");
+    await mind.ingest("a b c d e f g h i");
     const once = store.edgeSourceCount();
-    await mind.ingest("a b c");
+    await mind.ingest("a b c d e f g h i");
     const twice = store.edgeSourceCount();
 
     // SANITY FIRST: the quantity has to be one the deposit moves, otherwise the

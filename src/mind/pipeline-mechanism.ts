@@ -331,7 +331,8 @@ export class Precomputed {
       // exact tier reads co-instances of the question from (traverse.ts,
       // `relationFrames`): approximate reads propose, witnessing decides.
       // A pick made before the points existed read less evidence than one
-      // made after, so the response's pick memo starts over (traverse.ts,
+      // made after, so the response's pick memo starts over, and the
+      // reading of each experience by the fact it picked (traverse.ts,
       // guidedNext: a pick is a function of the store, the guide AND the
       // points — traced and untraced responses must agree).
       const asked = this.ctx._edgeAsked;
@@ -341,6 +342,7 @@ export class Precomputed {
           asked.forms = forms;
           asked.points = read.ranked.map((a) => a.anchor);
           this.ctx._edgeChoice.clear();
+          this._held = undefined;
         }
       }
       return read;
