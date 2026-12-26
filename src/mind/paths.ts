@@ -319,7 +319,7 @@ const openedKept = derivedTable<string, Opened | null>((os) =>
  *  establishes, in the store's order, and what reading them cost — or null
  *  for a hub, whose facts come back at the bound.  It depends on the entity
  *  and its spelling alone, never on where a search is headed, so it is read
- *  once (`DerivationCache`) and every search standing there — an instance's
+ *  once (`derivedTable`) and every search standing there — an instance's
  *  other continuation, another instance of the same filler, the cohort's
  *  arrival — walks what is kept and is charged what it cost. */
 function opensFrom(
@@ -362,8 +362,7 @@ function opensFrom(
   return out;
 }
 
-/** The breadth-first search a derivation is read by (`pathSearch`,
- *  `pathTo`): from `z`, through facts each established by a context holding
+/** The breadth-first search a derivation is read by: from `z`, through facts each established by a context holding
  *  the entity the search stands on, until `arrive` completes some ways at the
  *  depth it stands at — the shortest the corpus holds.  Each entity expanded
  *  is one read of its facts out of `allowance`, each establishing context read

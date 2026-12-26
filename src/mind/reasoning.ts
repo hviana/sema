@@ -1,7 +1,7 @@
 // reasoning.ts — multi-hop reasoning + multi-topic fusion.
 //
-//   reason       — extend an answer forward across facts (multi-hop)
-//   fuseAttention — answer what an answer leaves unexplained (multi-topic)
+//   walkLayer   — extend an answer forward across facts (multi-hop)
+//   fusionLayer — answer what an answer leaves unexplained (multi-topic)
 import { rItem, rNode } from "./trace.js";
 
 import { bytesEqual, concat2, concatBytes, indexOf } from "../bytes.js";
@@ -20,7 +20,6 @@ import {
   admissible,
   clipped,
   closed,
-  closeOver,
   type ClosureLayer,
   type Continuation,
   type DerivationState,
@@ -55,37 +54,12 @@ function meterTransition(
     spanBytes(after.remainder);
 }
 
-/** Extend a grounded answer forward across facts (multi-hop reasoning) — the
- *  WALK, run as one layer of the closure engine ({@link walkLayer}).
- *  Pivots on the longest unconsumed learnt context each answer contains,
- *  then follows the pivot's continuation to the next fact.  **The chain ends
- *  when it STOPS, never when a count runs out**: every exit is a refusal (no
- *  pivot, no forward step, no question material carried) and the walk is bounded
- *  by the material and the graph — `consumed` refuses to revisit a node.  There
- *  is no hop allowance, so this doc deliberately names no `cfg` capacity: the
- *  cover prices every hop at `STEP` and lets the search decide the depth, and a
- *  second count here would be a second decision about the same thing.
- *  `preConsumed` carries node ids already
- *  spoken for by the grounding stage (cover/extract/CAST).  `voiced` carries
- *  the BYTES of the anchors a mechanism declared it voiced (its `used` set),
- *  when it declared one — see the pivot's own containment rule.  `pre` is the
- *  response's shared pre-computation — the post-grounding stages read the
- *  same container the mechanisms did. */
-export function reason(
-  ctx: MindContext,
-  query: Uint8Array,
-  d0: DerivationState,
-  preConsumed: ReadonlySet<number>,
-  pre: Precomputed,
-  voiced: readonly Uint8Array[] = [],
-): Promise<DerivationState> {
-  return closeOver(d0, query, ctx.space.maxGroup, [
-    walkLayer(ctx, query, preConsumed, pre, voiced),
-  ]);
-}
-
 /** The multi-hop walk as a {@link ClosureLayer}: it OFFERS a forward absorb or a
- *  pivot, the law admits.  Its preamble — the two guards that say the question
+ *  pivot — the longest unconsumed learnt context the answer contains, and its
+ *  continuation — and the law admits.  The chain ends where it stops (no pivot, no
+ *  forward step, no question material carried), never at a count: `preConsumed`,
+ *  what the grounding spoke for, and every node passed are not revisited.  `voiced`
+ *  holds the bytes of the anchors a mechanism declared it voiced.  Its preamble — the two guards that say the question
  *  was already answered by the query's own position in the graph, and the
  *  pre-consumption of what the grounding spoke for — runs on the FIRST offer,
  *  against the state the engine hands it; a guard that fires makes that first
@@ -561,19 +535,6 @@ function without(
     from = at + w.length;
   }
   return concatBytes([...kept, answer.subarray(from)]);
-}
-
-/** Answer, beside `state`'s product, what it leaves unexplained of the question
- *  (multi-topic): {@link fusionLayer} run on its own. */
-export function fuseAttention(
-  ctx: MindContext,
-  query: Uint8Array,
-  state: DerivationState,
-  pre: Precomputed,
-): Promise<DerivationState> {
-  return closeOver(state, query, ctx.space.maxGroup, [
-    fusionLayer(ctx, query, pre),
-  ]);
 }
 
 /** Fusion as a {@link ClosureLayer}: ONE transition, offered once — the answers

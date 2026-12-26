@@ -411,7 +411,7 @@ export interface MechanismResult {
    *  through an identity claim about the query — i.e. the query IS some
    *  trained context, so its continuation is the whole read-out and a further
    *  multi-hop pivot would chain PAST the fact that produced the answer.
-   *  That is the same reasoning `reason`'s echo guard already applies to a
+   *  That is the same reasoning the walk's echo guard already applies to a
    *  query that resolves exactly (see reasoning.ts); this carries the claim
    *  for the mechanisms that establish the identity by another route.
    *

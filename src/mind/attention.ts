@@ -93,7 +93,7 @@ import { rItem, rNode, traceDerivation } from "./trace.js";
 // (untraced) climb pays exactly zero allocation for this instrumentation.
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** How the newly-added graded junction ladder (junction.ts / attention.ts's
+/** How the graded junction ladder (junction.ts / attention.ts's
  *  {@link CrossRegionTier}) is reported on a `junctionVotes` entry.  The
  *  instrumentation spec this implements predates that ladder and only knew
  *  two tiers ("exact" | "synonym"); with the richer `CrossRegionTier` now
@@ -2149,7 +2149,7 @@ async function crossRegionVotes(
         }
       }
 
-      // Tier 5 — structural-resonance ANN, the FINAL approximate proposal
+      // The structural-resonance ANN, the FINAL approximate proposal
       // path.  Only reached when every DAG tier found NOTHING, and only when
       // there is no already-corroborated region between the endpoints (a
       // between-region with its own vote is evidence the gap already means

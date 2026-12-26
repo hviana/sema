@@ -32,7 +32,7 @@ import { isWrittenAs, offsetCanon, orderedRuns } from "./align.js";
  *  reading), each read by its `chainReach(W)` oldest contexts
  *  (`oldestContexts`), common or rare: a sample constant in the corpus.  Null
  *  where nothing keeps company.  A stored span's use is kept for the session
- *  (`DerivationCache`), a question's for the question. */
+ *  (`derivedTable`), a question's for the question. */
 const questionUses = new LifeMemo<Map<string, Vec | null>>(() => new Map());
 
 const usesKept = derivedTable<string, Vec | null>(

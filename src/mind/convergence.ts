@@ -71,7 +71,7 @@ const convergenceMemo = new LifeMemo<ConvergenceReading | null>();
  *  read off its co-instances (`relationFrames`), with the slot parted where
  *  the two forms share a run (` and the spouse of `): each side holds a thing
  *  (`slotEntity`), and an instance whose continuation holds an entity both
- *  its things reach — each by a derivation of its own (`pathTo`) — shows the
+ *  its things reach — each by a derivation of its own (`pathToFact`) — shows the
  *  frame's CONVERGENCE.  Two instances spelling the same pair of derivations
  *  agree, the agreement every relation read off instances needs.  The
  *  proposals are the consensus climb's points, read once per question. */

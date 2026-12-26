@@ -1,7 +1,6 @@
-// traverse.ts — Traverse primitives + disambiguation.
+// traverse.ts — the climb from a node to what holds it.
 //
-//   Traverse — node → nodes   (edgeAncestors, contains,
-//                               guidedNext, chooseNext, chooseAmong, hubCap)
+//   node → nodes: what contains it, and the contexts it reaches (edgeAncestors)
 //
 // The PROJECTIONS built on these walks (follow, conceptHop, reverseContext,
 // project) live in match.ts — the elementary match-and-project operation.

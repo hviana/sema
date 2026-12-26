@@ -27,9 +27,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { reason } from "../dist/src/mind/reasoning.js";
+import { closeOver } from "../dist/src/mind/derivation.js";
+import { walkLayer } from "../dist/src/mind/reasoning.js";
 import { resolve } from "../dist/src/mind/primitives.js";
 import { contentOf } from "../dist/src/kernel.js";
+
+/** The walk alone, as one layer of the closure engine. */
+const reason = (m, q, state, consumed, pre) =>
+  closeOver(state, q, m.space.maxGroup, [walkLayer(m, q, consumed, pre)]);
 
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) => new TextDecoder().decode(b);

@@ -72,7 +72,7 @@
 //      continuation is the rule's existence, progress is the frontier advancing,
 //      closure is the goal test, and `fix` is `fixed`.
 //   2. closure by the QUERY'S POSITION in the graph is not a term of the unit:
-//      `reason`'s echo guards stop a derivation although the remainder is not
+//      the walk's echo guards stop a derivation although the remainder is not
 //      empty, and recall's reverse-recall tiers close it with an empty
 //      accounting.  That is a fact about the asker's material in the store,
 //      available only to the layer holding it — recorded as a limit, not patched

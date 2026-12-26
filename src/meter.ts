@@ -404,7 +404,7 @@ export class Meter {
   postGroundingRemainderBytes = 0;
   /** How many spans that remainder consists of (each at least one W window). */
   postGroundingRemainderSpans = 0;
-  /** Times `fuseAttention` produced a FUSED answer — not times it was called.
+  /** Times the fusion produced a FUSED answer — not times it was called.
    *  It is entered whenever the query has a remainder ≥ W and returns early when
    *  there is nothing to bridge (`containsSpan`, a lone root, an empty pass), so
    *  the call and the fact are different things and only the fact is counted.

@@ -127,7 +127,7 @@ export function pairVariants(
 }
 
 /** THE PAIR UP TO LICENSED EQUIVALENCES — {@link pairVariants} with every
- *  replaced side put to the corpus (`substitutes`, traverse.ts): a sibling's
+ *  replaced side put to the corpus (substitution.ts): a sibling's
  *  company proposes it, and a stored minimal pair that leads elsewhere refuses
  *  it, and of a side's licensed siblings only those of the strongest grade
  *  stand (`substitutionGrade`: shown in context before company alone).  A

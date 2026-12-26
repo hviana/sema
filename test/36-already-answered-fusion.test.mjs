@@ -17,7 +17,7 @@
 // it must never be the thing inference depends on for correctness.  This
 // check uses only what already exists for ANY accumulated byte stream,
 // single-shot or multi-turn: `follow()` (the same content-addressed
-// continuation walk `reason()`'s own echo guard already uses,
+// continuation walk's own echo guard already uses,
 // `ctx.store.prevCount(qId) > 0`, just applied per-candidate-root instead
 // of to the whole query) and plain byte containment.  A query that embeds
 // its own prior exchange — via real respondTurn(), or a caller manually
@@ -31,8 +31,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { fuseAttention } from "../dist/src/mind/reasoning.js";
+import { closeOver } from "../dist/src/mind/derivation.js";
+import { fusionLayer } from "../dist/src/mind/reasoning.js";
 import { Held } from "../dist/src/mind/held.js";
+
+/** The fusion alone, as one layer of the closure engine. */
+const fuse = (m, q, state, pre) =>
+  closeOver(state, q, m.space.maxGroup, [fusionLayer(m, q, pre)]);
 
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) =>
@@ -69,7 +74,7 @@ async function fused(m, q, primary, at) {
     cost: 0,
   };
   const out = dec(
-    (await fuseAttention(m, q, state, {
+    (await fuse(m, q, state, {
       held: new Held(m, q),
       proposed: async () => [],
     }, [at])).product,
@@ -78,7 +83,7 @@ async function fused(m, q, primary, at) {
   return out;
 }
 
-test("fuseAttention: a stretch whose continuation is already answered in the query is excluded", async () => {
+test("fusion: a stretch whose continuation is already answered in the query is excluded", async () => {
   const m = mk(1);
   await m.ingest(CORPUS);
   // The ask and its answer both stand in the question, exactly like a
@@ -99,7 +104,7 @@ test("fuseAttention: a stretch whose continuation is already answered in the que
   await m.store.close();
 });
 
-test("fuseAttention: what stands before an ask is no answer to it", async () => {
+test("fusion: what stands before an ask is no answer to it", async () => {
   // The control: the same bytes the other way round.  The question says
   // `reply-greet` and THEN asks, so nothing it goes on to say answers it.
   const m = mk(1);
