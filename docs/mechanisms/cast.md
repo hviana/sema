@@ -42,7 +42,7 @@ most of it unexplained, or something owed, is judged for every mechanism alike
   (`What if …`); a fact that names what was displaced is never carried over, and
   a form that only asks it (`Held.leads`) is no answer without it.
 - **Redirection: past all the first writes, in the place of its answer.** The
-  second is named from its opening (`…were Lyon?`, of
+  second is named (`Held.names`), from its opening (`…were Lyon?`, of
   `Lyon is a city in
   France`), and its own fact is followed; of several, the
   one the question says most of. The first is the structure the question says

@@ -387,12 +387,10 @@ export class Held {
    *  says among it, and of this part of it nothing, nor anything in its place. */
   private leavesOpen(x: Experience, part: Span): boolean {
     const { ctx } = this, W = ctx.space.maxGroup;
-    const { kept, runs, between } = this.laid(x);
+    const { kept, runs } = this.laid(x);
     return clipped(kept, [part]).length === 0 &&
       dominates(spanBytes(kept), x.form.length - (part[1] - part[0])) &&
-      between.every(({ form, asked: [s, e] }) =>
-        e - s < W || clipped([form], [part]).length === 0
-      ) &&
+      this.isOpen(x, [part]) &&
       runs.some(({ asked }) =>
         asked[1] - asked[0] >= W &&
         [false, true].every((told) =>
@@ -531,7 +529,7 @@ export class Held {
         ? same || this.writes(x, this.subject(x))
         : this.writes(x, parts))
       ? against === 0 || this.lost(x, parts) < this.lost(y, rest)
-      : !none && against < WINDOW_MASS && this.isOpen(x, own, 1) &&
+      : !none && against < WINDOW_MASS && this.isOpen(x, own, [], 1) &&
         (this.lost(x, own) < this.lost(y, more) || this.writesInto(x, own));
   }
 
@@ -594,7 +592,11 @@ export class Held {
    *  tells is another way of asking, unless it stands in the place of what tells
    *  the fact from another told of the same (`religion`, between a father and a
    *  mother). */
-  asksOther(id: number, fact: number, proposed: readonly number[]): boolean {
+  private asksOther(
+    id: number,
+    fact: number,
+    proposed: readonly number[],
+  ): boolean {
     const x = this.at(id), said = this.at(fact);
     if (x === null || said === null) return false;
     const key = `${id},${fact}`;
@@ -890,14 +892,18 @@ export class Held {
   }
 
   /** Whether the question writes less than a window in the place of any of these
-   *  parts of a form, or less than `most`. */
+   *  parts of a form, or less than `most`, but for what is of the spans
+   *  `beside`. */
   private isOpen(
     x: Experience,
     parts: readonly Span[],
+    beside: readonly Span[] = [],
     most = this.ctx.space.maxGroup,
   ): boolean {
-    return this.laid(x).between.every(({ form, asked: [s, e] }) =>
-      e - s < most || clipped([form], parts).length === 0
+    return this.laid(x).between.every(({ form, asked: [from, to] }) =>
+      clipped([form], parts).length === 0 ||
+      unexplainedSpans(to, [[0, from], ...beside])
+        .every(([s, e]) => e - s < most)
     );
   }
 
@@ -1250,7 +1256,7 @@ export class Held {
         this.startsAnother(y, { form: named, asked: thing }, own) ||
         !this.writesMost(x, past) && this.places(x, past).length === 0 ||
         this.apart(id, beside).some(([s]) => s < gap.asked[0]) ||
-        !this.goesOn(id, gap.form[1], quoted)
+        !this.isOpen(x, [[gap.form[1], x.form.length]], quoted)
       ? null
       : {
         seat,
@@ -1298,19 +1304,6 @@ export class Held {
     const x = this.at(id), y = this.at(beside);
     return x !== null && y !== null &&
       this.isNewsIn(y, x.followed);
-  }
-
-  /** Whether the question goes on as a form does from `from`, as far as it goes:
-   *  it puts less than a window in the place of any of the rest, but for what is
-   *  of the spans `beside`. */
-  goesOn(id: number, from: number, beside: readonly Span[]): boolean {
-    const x = this.at(id);
-    return x !== null &&
-      this.laid(x).between.every(({ form, asked }) =>
-        form[1] <= from ||
-        unexplainedSpans(asked[1], [[0, asked[0]], ...beside])
-          .every(([s, e]) => e - s < this.ctx.space.maxGroup)
-      );
   }
 
   /** Whether the question writes every byte of the form. */
@@ -1369,13 +1362,20 @@ export class Held {
    *  followed it, it goes on from there, wherever it is written.  What stands
    *  around the forms asks of them what they do not say, where the store holds
    *  it: on one side alone it may be an address.  What it never held asks
-   *  nothing that could be told. */
+   *  nothing that could be told.  And where the question asks something else of
+   *  what each of the `facts` voiced, a form and what it leads to, is told of
+   *  ({@link asksOther}), what it asks is owed whole. */
   owes(
     ids: readonly number[],
+    facts: ReadonlyArray<readonly [number, number]>,
     answer: Uint8Array,
     accounted: readonly Span[],
     proposed: readonly number[],
   ): boolean {
+    if (
+      facts.length > 0 &&
+      facts.every(([id, fact]) => this.asksOther(id, fact, proposed))
+    ) return true;
     const { ctx, asked } = this;
     const xs = ids.flatMap((id) => this.at(id) ?? []);
     const own = unionSpans(xs.flatMap((x) => this.laid(x).spans));

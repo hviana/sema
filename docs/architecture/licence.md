@@ -92,11 +92,11 @@ asks another thing; and so it does, wherever it writes it, in two windows that
 are no frame, where it writes nothing of what the experience tells (`director`
 beside `Burt Reynolds`, of whom only a citizenship is known). Such a form is a
 premise, for a chain may tell the rest (`test/154.3`). What it writes of another
-form it asks is of that one. The judge asks it of whatever tells the fact of a
-form, read or only named (`test/190.48`). `The
-father of Mary is Louis` is no
-answer to `What is the cause of death of Mary?` once the store tells anyone's
-cause of death.
+form it asks is of that one. What is owed (`Held.owes`) reads it of every fact
+voiced, whether its form is read or only named (`test/190.48`).
+`The father of Mary is Louis` is no answer to
+`What is the cause of death of Mary?` once the store tells anyone's cause of
+death.
 
 **Written** is a quantity of the kernel, not a count of bytes: of a part, the
 novelty of the grams standing on it, 1/N each (`standing`, `kernel.ts`). The

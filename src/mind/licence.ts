@@ -172,18 +172,6 @@ export function licence(
   };
 }
 
-/** Whether the `fact` a licensed form leads to is what the question asks of it:
- *  the form is all of what is asked, or the question asks nothing else of what
- *  the fact is told of ({@link Held.asksOther}). */
-export async function answersAs(
-  l: Licence,
-  fact: number | undefined,
-  pre: Precomputed,
-): Promise<boolean> {
-  return l.whole === true || fact === undefined ||
-    !l.held.asksOther(l.id, fact, await pre.proposed());
-}
-
 /** The licence of form `id` on what the other forms a candidate used leave of
  *  the question: what it explained by one is no evidence against another. */
 async function licenceOfRest(
@@ -365,14 +353,9 @@ export async function judge(
           .map(([s, e]) => [s, e]),
       };
     }
-    // The fact of a form it names is no answer where the question asks something
-    // else of that, whoever read it.
-    const facts = named.filter(({ form }) => leads(form));
-    return facts.length > 0 &&
-          facts.every(({ form }) =>
-            pre.held.asksOther(form, fact!, proposed)
-          ) ||
-        pre.held.owes(used, r.bytes, r.accounted, proposed)
+    const facts = named.filter(({ form }) => leads(form))
+      .map(({ form }): [number, number] => [form, fact!]);
+    return pre.held.owes(used, facts, r.bytes, r.accounted, proposed)
       ? { ...r, premise: true }
       : r;
   }
@@ -426,13 +409,12 @@ export async function judge(
     leavesMost(ctx, query, r.bytes, accounted)
   ) return null;
   const ids = [...told.map((l) => l.id), ...cited];
-  const answered = await Promise.all(
-    told.map((l) =>
-      answersAs(l, leads(l.id) ? fact! : guidedFirst(ctx, l.id), pre)
-    ),
-  );
-  const premise = answered.includes(false) && !answered.includes(true) ||
-    held.owes(ids, r.bytes, accounted, proposed);
+  // All of what is asked being a form, nothing else is asked of its fact.
+  const facts = told.some((l) => l.whole) ? [] : told.flatMap(({ id }) => {
+    const said = leads(id) ? fact! : guidedFirst(ctx, id);
+    return said === undefined ? [] : [[id, said] as [number, number]];
+  });
+  const premise = held.owes(ids, facts, r.bytes, accounted, proposed);
   return {
     ...r,
     accounted,
