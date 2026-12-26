@@ -90,9 +90,11 @@ export function walkLayer(
    *  the derivation has already restated, so a later step is NAMED only by
    *  question material none of them said. */
   const spoken: WindowIndex[] = [];
+  const products: Uint8Array[] = [];
   /** What of the question no product has restated yet. */
   let unsaid: { bytes: Uint8Array; index: WindowIndex } | null = null;
   const speak = (product: Uint8Array) => {
+    products.push(product);
     spoken.push(windowIndex(offsetCanon(ctx, product), ctx.space.maxGroup));
     unsaid = null;
   };
@@ -309,9 +311,10 @@ export function walkLayer(
     // of death` once the first hop has restated `director` and `Beat Girl`, and
     // `Who is the father of Frederick II?` names nothing past `Peter III of
     // Aragon`, because `father` was restated by the hop that reached him.  A
-    // named step MOVES to structure the question asked for; an unnamed one pays
-    // from what is owed, by the law's own measure, and from a CLOSED derivation
-    // is not offered at all.
+    // named step MOVES to structure the question asked for, and so does one that
+    // tells a part of the question nothing told yet (`Held.tellsPast`); any other
+    // pays from what is owed, by the law's own measure, and from a CLOSED
+    // derivation is not offered at all.
     consumeAll(curId);
     for (;;) {
       const pivots = pivotsOf(ctx, cur, consumed, voiced);
@@ -319,7 +322,15 @@ export function walkLayer(
         const hop = guidedFirst(ctx, id);
         return hop !== undefined && (namesOf(id)?.includes(hop) ?? false);
       };
-      const asked = pivots.find(asks);
+      const tells = (id: number): boolean => {
+        const hop = guidedFirst(ctx, id);
+        return hop !== undefined && pre.held.tellsPast(
+          read(ctx, hop, phraseCap(query.length, ctx.space.maxGroup)),
+          products,
+          d.accounted,
+        );
+      };
+      const asked = pivots.find(asks) ?? pivots.find(tells);
       const pivot = asked ?? pivots[0];
       if (pivot === undefined) {
         // THE ENUMERATION, DECLARED: only the layer knows that it has nothing

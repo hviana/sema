@@ -542,6 +542,8 @@ test("190.17 a topic written in full is answered beside one the store does not k
     ].flatMap((unknown) =>
       known.filter((_, i) => i === 0 || i === 2 || i === 6)
         .map(([q, a]) => [`${q.slice(0, -1)} и ${unknown}`, a])
+        // Asked alone, nothing is told of it.
+        .concat([[unknown, ""]])
     ),
   );
 });
@@ -773,6 +775,30 @@ test("190.24 a chain is followed whatever the question opens with", async () => 
     ]),
     [[hop("Genstein"), grew("Ötergen", "Tümöl")]],
   );
+  // However many it is told of.
+  const syllables = ["ba", "de", "mi", "nu", "ra", "si", "ta"];
+  const name = (i) => {
+    const said = [i, 3 * i + 1, i / 7 | 0].map((n) => syllables[n % 7]).join(
+      "",
+    );
+    return said[0].toUpperCase() + said.slice(1);
+  };
+  for (const n of [8, 14, 24, 40]) {
+    const all = Array.from(
+      { length: n },
+      (_, i) => [`${name(i)} Kreis`, name(2 * i + 50)],
+    );
+    await asks(
+      await mindOf([
+        ["Wer entwarf die Brücke Genstein?", built(all[3][0], "Genstein")],
+        ...all.map(([p, t]) => [p, grew(p, t)]),
+      ]),
+      [
+        [hop("Genstein"), grew(...all[3])],
+        ["Wer entwarf die Brücke Genstein?", built(all[3][0], "Genstein")],
+      ],
+    );
+  }
 });
 
 test("190.25 a form a rival repeats a piece of is still told from it", async () => {

@@ -1389,6 +1389,30 @@ export class Held {
       known.some(([, e]) => e <= from) && known.some(([s]) => s >= to);
   }
 
+  /** Whether a step that says `said` answers what the question writes past what is
+   *  `accounted` for and what the answers so far, `told`, say: as much as it
+   *  leaves out of one part, two windows of it at least.  A word every form
+   *  writes pays nothing alone; a part said whole is what was asked, however
+   *  common each of its words is. */
+  tellsPast(
+    said: Uint8Array,
+    told: readonly Uint8Array[],
+    accounted: readonly Span[],
+  ): boolean {
+    const { ctx, asked } = this, W = ctx.space.maxGroup;
+    const shared = (by: Uint8Array): Span[] =>
+      alignRuns(ctx, asked, offsetCanon(ctx, by))
+        .map(({ qs, qe }): Span => [qs, qe]);
+    const runs = shared(said);
+    return unexplainedSpans(asked.length, [
+      ...accounted,
+      ...told.flatMap(shared),
+    ]).some((part) => {
+      const says = spanBytes(unionSpans(clipped([part], runs)));
+      return says >= twoQuanta(W) && 2 * says >= part[1] - part[0];
+    });
+  }
+
   /** Whether `said` says most of what an experience tells: what followed it, but
    *  for what its form says already. */
   private isNewsIn(y: Experience, said: Uint8Array): boolean {
