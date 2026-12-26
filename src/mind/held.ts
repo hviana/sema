@@ -270,18 +270,19 @@ export class Held {
       ordered: joined(ordered),
       inserted,
       // What is the form's stands in the place of nothing; and what is written
-      // elsewhere is missing only from between two parts that are not.
+      // elsewhere is missing only from between two parts that are not.  What the
+      // question puts at a place is there for every part missing from it.
       between: between.flatMap((place) => {
-        const [gone] = within(missing, place.form);
         const [put] = within(besides, place.asked);
         const inside = place.form[0] > 0 && place.form[1] < form.length;
-        return gone === undefined
+        const gone = within(missing, place.form);
+        return gone.length === 0
           ? inside && put !== undefined ? [{ ...place, asked: put }] : []
-          : [{
+          : gone.map((part) => ({
             ...place,
-            form: gone,
-            asked: put ?? [place.asked[0], place.asked[0]],
-          }];
+            form: part,
+            asked: put ?? [place.asked[0], place.asked[0]] as Span,
+          }));
       }),
     };
   }

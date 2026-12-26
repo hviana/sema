@@ -280,8 +280,8 @@ export function coverSites(
  *  (points.ts, `heldPoints`): the climb proposed it, the canonical
  *  question's bytes decided it — `Man At Bath` holds the stored `Man at Bath`.
  *  Read once the climb has run (the pipeline reads the cover again then, when
- *  this admits one: `readsPoints`); where recognition already read bytes, its
- *  site stands.  The same bar an argument clears (two quanta), leading
+ *  this admits one: `readsPoints`); a recognised site that covers it stands in its
+ *  place.  The same bar an argument clears (two quanta), leading
  *  somewhere, and not a piece that answers other questions. */
 export function heldSites(
   ctx: MindContext,
@@ -291,14 +291,10 @@ export function heldSites(
   const out: Array<{ start: number; end: number; payload: number }> = [];
   for (const p of heldPoints(ctx, twoQuanta(ctx.space.maxGroup))) {
     if (!ctx.store.hasNext(p.payload)) continue;
-    // A form held with a span left out is a longer reading than the pieces
+    // The whole the question holds is a longer reading than the pieces
     // recognition read inside it: only a site that covers it stands instead.
     if (
-      [...sites, ...out].some((s) =>
-        p.leftOut === true
-          ? s.start <= p.start && s.end >= p.end
-          : s.start < p.end && p.start < s.end
-      )
+      [...sites, ...out].some((s) => s.start <= p.start && s.end >= p.end)
     ) continue;
     if (
       answersOtherQuestions(ctx, p.payload, query.length, p.end - p.start)

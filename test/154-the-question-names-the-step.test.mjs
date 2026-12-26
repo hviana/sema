@@ -371,6 +371,47 @@ test("154.6b what a piece inherits is not named by what tells its facts apart", 
   }
 });
 
+test("154.6c the whole a question holds stands before the pieces read inside it", async () => {
+  // Written in another case, the name is no recognised site, and two pieces of
+  // it are: `Richard` is another man, whose father is told.
+  const mind = await fixture();
+  await mind.ingest(deposits([
+    [" Richard", "father", "Robert, 1st Earl of Gloucester"],
+    [
+      "Richard Annesley, 2nd Earl Annesley",
+      "father",
+      "William Annesley, 1st Viscount Glerawly",
+    ],
+  ]));
+  assert.equal(
+    await mind.respondText(
+      "When did Richard Annesley, 2Nd Earl Annesley's father die?",
+    ),
+    "The father of Richard Annesley, 2nd Earl Annesley is William Annesley, " +
+      "1st Viscount Glerawly.",
+  );
+  await mind.store.close();
+});
+
+test("154.6d what is put at a place is there for every part missing from it", async () => {
+  // Where the question ends in `Maxim's?` the stored fact goes on in the rest of
+  // its title and in its answer: another title is asked.
+  const mind = await fixture();
+  await mind.ingest(deposits([
+    ["The Gentleman from Nowhere", "director", "William Castle"],
+    ["Once a Gentleman", "director", "James Cruze"],
+  ]));
+  for (const other of ["Maxim's", "Paris"]) {
+    assert.equal(
+      await mind.respondText(
+        `What is the director of The Gentleman from ${other}?`,
+      ),
+      "",
+    );
+  }
+  await mind.store.close();
+});
+
 test("154.7 a comparison needs the question to name two things", async () => {
   const mind = await fixture();
   const notes = [];
