@@ -764,8 +764,10 @@ test("the longer the form around a span, the less the two explain of one another
     );
   const span = opening(8, 8);
   const read = span.length * Math.sqrt(mind.store.D);
-  // Read whole up to `read` bytes, and in the stretch it shares past them.
-  const forms = [0.5, 0.9, 1.1, 2, 4].map((k) =>
+  // Read whole up to `read` bytes, and in the stretch it shares past them, where
+  // the cosine estimates it: two lengths are told apart there by more than its
+  // noise, 1/√D.
+  const forms = [0.5, 0.9, 1.1, 16].map((k) =>
     Uint8Array.from([...span, ...noise(Math.round(read * k) - span.length)])
   );
   await mind.ingest(forms.map((form, i) => [form, `fact ${i}`]));
@@ -778,6 +780,6 @@ test("the longer the form around a span, the less the two explain of one another
       score: cosine(v, gistOf(mind, form)),
     })),
   ).map(({ id }) => forms.findIndex((form) => resolve(mind, form) === id));
-  assert.deepEqual(order, [0, 1, 2, 3, 4]);
+  assert.deepEqual(order, [0, 1, 2, 3]);
   await mind.store.close();
 });

@@ -75,11 +75,15 @@ export async function confluenceJoin(
   pre: Precomputed,
 ): Promise<JoinResult | null> {
   const W = ctx.space.maxGroup;
-  if (query.length < twoQuanta(W) || ctx.store.edgeSourceCount() === 0) {
-    return null;
-  }
   const { ranked } = await pre.attention();
-  if (ranked.length < 2) return null;
+  const t = ctx.trace?.enter("confluence", [rItem(query, "query")]);
+  const none = (note: string): null => {
+    t?.done([], note);
+    return null;
+  };
+  if (ranked.length < 2) {
+    return none(`${ranked.length} anchor(s) — nothing to intersect`);
+  }
 
   // WHERE INSTANCES SHOW HOW THE CONSTRAINTS MEET, the meet is theirs.  A
   // question about two things whose instances agree on the derivation each
@@ -93,7 +97,6 @@ export async function confluenceJoin(
     if (meets.length > 0) {
       const m = meets[0];
       const bytes = m.name;
-      const t = ctx.trace?.enter("confluence", [rItem(query, "query")]);
       ctx.trace?.step(
         "convergeDerivations",
         [
@@ -240,7 +243,11 @@ export async function confluenceJoin(
       });
     }
   }
-  if (streams.length < 2) return null;
+  if (streams.length < 2) {
+    return none(
+      `${streams.length} of ${ranked.length} anchors bind(s) a part of its own`,
+    );
+  }
 
   // WHAT A CONSTRAINT SAYS IS WHAT ITS ANCHOR ESTABLISHES.  An anchor binds a
   // part of the question by its own bytes, but the thing it says of the open
@@ -402,9 +409,10 @@ export async function confluenceJoin(
       }
     }
   }
-  if (met === null) return null;
+  if (met === null) {
+    return none(`what ${streams.length} constraints say meets nowhere`);
+  }
 
-  const t = ctx.trace?.enter("confluence", [rItem(query, "query")]);
   ctx.trace?.step(
     "intersectEvidence",
     [
