@@ -651,7 +651,7 @@ export async function think(
   // THE REASONER JUDGES ITS OWN EXTENSIONS BY THE PIPELINE'S REMAINDER, not by
   // the ladder's `accounted` — and by the SAME reading the fuse gate below uses,
   // with the same W floor.  `accounted` is a COST quantity, and a remainder
-  // under one river-fold quantum is bridging punctuation, never a second topic
+  // under one quantum is bridging punctuation, never a second topic
   // — so it licenses no extension and blocks none.
   //
   // The state is built HERE, where these quantities are already computed, so it

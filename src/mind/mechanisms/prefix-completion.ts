@@ -27,7 +27,7 @@
 //
 // NO NOTION OF TEXT.  This mechanism reads bytes and geometry only.  It has no
 // separator, no character class, no "word": the only structural quantity it
-// uses is W, the river's grouping window, which is the same capacity the
+// uses is W, the perceptual window, which is the same capacity the
 // perception tree groups by and the same bar the argument-binding tier holds
 // its constituents to.  A completion shorter than one grouping window carries
 // no structure the geometry can perceive, whatever the modality — that is a

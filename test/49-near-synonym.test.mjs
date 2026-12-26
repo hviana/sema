@@ -19,7 +19,7 @@ import {
   significanceBar,
 } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { spanSynonymStrength } from "../dist/src/mind/match.js";
+import { spanHalo } from "../dist/src/mind/traverse.js";
 import { perceive, resolve } from "../dist/src/mind/primitives.js";
 
 const enc = (s) => new TextEncoder().encode(s);
@@ -47,6 +47,9 @@ const TRAIN = [
   ["What is the largest lake in Africa?", "The largest lake is Lake Victoria."],
   ["What is the biggest island on Earth?", "The biggest island is Greenland."],
 ];
+
+/** How alike the contexts that hold two spans are. */
+const companyOf = (m, a, b) => cosine(spanHalo(m, a), spanHalo(m, b));
 
 test("bare synonym words remain unaddressable without a lexical unit index", async () => {
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
@@ -151,7 +154,7 @@ test("VSA company grounds a differently-spelled synonym without a lexical unit i
     perceive(m, doctor).v,
     perceive(m, physician).v,
   );
-  const distributional = spanSynonymStrength(m, doctor, physician);
+  const distributional = companyOf(m, doctor, physician);
   assert.ok(
     geometric < conceptThreshold(m.store.D),
     "the fixture must not pass through lexical/geometric similarity",
@@ -184,7 +187,7 @@ test("VSA company grounds a differently-spelled synonym without a lexical unit i
 test("a span's distributional use reads only the contexts that hold it", async () => {
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest(TRAIN);
-  const s = spanSynonymStrength(m, enc("biggest"), enc("largest"));
+  const s = companyOf(m, enc("biggest"), enc("largest"));
   assert.ok(s < 0.99, `not the same company (got ${s})`);
   await m.store.close();
 });

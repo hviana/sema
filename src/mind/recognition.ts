@@ -21,7 +21,7 @@ import {
 } from "./traverse.js";
 import { atomIsHub } from "../geometry.js";
 import { flatId, sweepReach } from "./canonical.js";
-import { bytesEqual, indexOf, latin1 } from "../bytes.js";
+import { bytesEqual, indexOf, latin1, SpanHashes } from "../bytes.js";
 import { isChunk, type Sema } from "../sema.js";
 import { spansWithin } from "./derivation.js";
 import type { Leaf, Site } from "./graph-search.js";
@@ -196,8 +196,8 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     // already applies ("spans shorter than W carry no window of their own").
     // No new constant.
     //
-    // A fold boundary is none either: the river groups by fixed arity, so
-    // where it cuts is arithmetic.
+    // A fold boundary is none either: it says the last bytes hashed to a cut,
+    // and nothing about what a word is.
     //
     // A span covering the WHOLE query is exempt: then it is not a fragment of
     // something longer, it is the question ("hi" asked on its own).
@@ -322,29 +322,22 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
   if (canon !== null && canonFind !== undefined) {
     const qc = canon(bytes);
     if (qc.length === n) {
-      const ask = (p: number, e: number, h: number): void => {
+      const hashes = new SpanHashes(qc);
+      const ask = (p: number, e: number): void => {
         if (e - p < 2 || !missed.has(p, e)) return;
         if (ctx.meter) ctx.meter.recogniseCanonSpans++;
-        if (canonFind(h).length === 0) return;
+        if (canonFind(hashes.of(p, e)).length === 0) return;
         const id = resolveSpan(p, e);
         if (id !== null) emit(p, e, id);
         else if (ctx.meter) ctx.meter.canonProbesDenied++;
       };
       for (let p = 0; p < n; p++) {
-        let h = 0x811c9dc5 >>> 0;
         const last = p === 0 ? n : Math.min(n, p + reach);
-        for (let e = p + 1; e <= last; e++) {
-          h = Math.imul(h ^ qc[e - 1], 0x01000193) >>> 0;
-          ask(p, e, h);
-        }
+        for (let e = p + 1; e <= last; e++) ask(p, e);
       }
       for (const s0 of startList) {
         if (s0 === 0 || n - s0 <= reach) continue;
-        let h = 0x811c9dc5 >>> 0;
-        for (let e = s0 + 1; e <= n; e++) {
-          h = Math.imul(h ^ qc[e - 1], 0x01000193) >>> 0;
-          if (e >= n - 1) ask(s0, e, h);
-        }
+        for (let e = Math.max(s0 + 1, n - 1); e <= n; e++) ask(s0, e);
       }
     }
   }

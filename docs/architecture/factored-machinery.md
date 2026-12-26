@@ -14,10 +14,10 @@ Each row is a contract that broke at least once when it existed twice:
 
 - `contentLevels` (`geometry.ts`): the boundary rule: cuts and levels from one
   rolling hash (`fold-contract.md`).
-- `groupByLevel` / `foldSlice` (`geometry.ts`): the tree's shape, written once
-  over two algebras (vector and identity).
-- `twoEndedSeat` (`sema.ts`): the seat algebra: low seats for the first half,
-  high seats for the second.
+- `contentTree` (`geometry.ts`): the tree's shape, written once for vectors and
+  for identity.
+- `hashOf` / `SpanHashes` (`bytes.ts`): the one hash of a span's content: node
+  keys, canonical keys, the fold's split.
 - `isChunk` (`sema.ts`): the smallest grouped unit, a node whose children are
   all leaves.
 - `exactNode` / `branchNaming` (`mind/primitives.ts`): exact lookup: the

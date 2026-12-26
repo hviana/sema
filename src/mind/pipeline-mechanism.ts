@@ -670,7 +670,6 @@ function computeWeave(
             qe,
             cs: bestCs,
             weight: bestLen / (qe - qs),
-            proposed: true,
           };
           claimed.fill(1, qs, qe);
           const pt = byAnchor.get(cand.anchor);

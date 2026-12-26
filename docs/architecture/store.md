@@ -82,10 +82,10 @@ Hot paths read through `LIMIT` variants, point probes and capped byte reads, and
 full scans are for maintenance only (`bounded-reads.md`). Flat lookups are
 hashed, then verified:
 
-- `flatBranchMayExist` is a negative filter, so its `false` is exact.
+- the backend's `_dbFlatMayExist` is a negative filter, so its `false` is exact.
 - `findFlatBranch` memoizes hits only, and a miss builds no key.
 - `flatSpans(bytes)` reads the content hash of any span off one buffer's prefix
-  sums (a polynomial in an odd base, `store.ts`), so a sweep costs O(1) per
+  sums (a polynomial in an odd base, `bytes.ts`), so a sweep costs O(1) per
   probe instead of O(span): recognition's would hash O(n · reach²) bytes
   (`test/153.4`), a deposit's suffixes O(n²).
 

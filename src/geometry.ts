@@ -8,10 +8,10 @@
 //      level, until one root remains.
 
 import { normalize } from "./vec.js";
-import { Sema, sema, Space, twoEndedSeat } from "./sema.js";
+import { SpanHashes } from "./bytes.js";
+import { Sema, sema, Space } from "./sema.js";
 import { bindRow, sameNode, SCALES } from "./position.js";
 import { Alphabet } from "./alphabet.js";
-import { LifeMemo } from "./memo.js";
 
 // ---- geometric constants ----
 //
@@ -185,11 +185,10 @@ export function chainReach(W: number): number {
   return W * W;
 }
 
-/** THE KEYRING'S SEAT COUNT — the most children one node binds: the longest
- *  segment and the widest group.  A capacity fixed since the first fold, not a
- *  function of W; `Mind` raises it to W when W is larger, since the river
- *  groups W children. */
-export const KEYRING_SEATS = 8;
+/** The most children one node holds, the longest segment and the widest group:
+ *  the longest gram a vector reads ({@link SCALES}), so one flat node says a
+ *  segment whole. */
+export const FOLD_ARITY = SCALES[SCALES.length - 1];
 
 /** THE TWO-QUANTUM FLOOR: below `2W` bytes a span holds no perceivable unit
  *  beyond the one being matched — the least a composition, a meet or a carried
@@ -227,16 +226,6 @@ export function atomIsHub(contextCount: number, W: number): boolean {
 
 // ---- types ----
 
-export interface Folded {
-  tree: Sema;
-  /** Byte length of the subtree — carried incrementally so the stable-prefix
-   *  boundary scan never re-walks subtrees (the old per-level walk was
-   *  O(n log n) over the whole input). */
-  len: number;
-  /** Its key in a row that must be split ({@link FoldAlgebra}), once read. */
-  key?: number;
-}
-
 export interface Grid {
   width: number;
   height: number;
@@ -247,53 +236,18 @@ export interface Grid {
 
 // ---- folding ----
 //
-// The river fold is a hierarchical prefix network: each level contracts
-// groups of `maxGroup` adjacent items into one, recursing until one root
-// remains.  The tree is the unit of reuse; what a node's vector says depends on
-// its bytes alone (position.ts), never on how they are grouped.
+// The tree is the unit of reuse; what a node's vector says depends on its bytes
+// alone (position.ts), never on how they are grouped.
 //
-// FLAT per-level fold — one loop per level (foldSlice), and subtree byte
-// lengths carried incrementally on Folded, never read off the subtrees again.
+// THE SHAPE IS WRITTEN ONCE ({@link contentTree}).  Which items group under
+// which parent is decided by the cut levels and, inside an over-long row, by the
+// hash of the items' bytes: never by what an item IS.  So it runs unchanged over
+// the vector fold (perception) and over the identity fold
+// ({@link contentIdentity}), which can therefore never disagree about the tree.
 //
-// THE SHAPE IS WRITTEN ONCE, OVER A FOLD ALGEBRA.  Which items group under
-// which parent is decided by the cut levels, the keyring and, inside an
-// over-long row, the items' content key — never by what an item IS.  So the
-// grouping (foldSlice, groupByLevel) takes the two things it needs from an
-// item, `join` and `key`, and runs unchanged over the vector fold (perception)
-// and over the identity fold ({@link contentIdentity}), which can therefore
-// never disagree about the tree.
-//
-// Interior gists are NOT normalized; only the final root is (`rootOf`).  A node
-// keeps the magnitude of what its bytes say that is new (position.ts), which
-// its parent composes and no length stands in for.
-
-/** Fold `items[start .. start+count)` in groups of `mg` into `out`.
- *
- *  With `force`, the trailing incomplete group (2..mg-1 items) is folded as
- *  well — only a lone singleton passes through.  The river always folds with
- *  force: every level contracts by ~mg, so the tree's DEPTH is a function of
- *  ceil(log_mg(n)) alone: with leftovers passed through, near-identical inputs
- *  of 39 and 41 bytes would stand in trees of 3 levels and 4, and share fewer
- *  nodes than bytes. */
-function foldSlice<T>(
-  alg: FoldAlgebra<T>,
-  mg: number,
-  items: T[],
-  start: number,
-  count: number,
-  out: T[],
-  force: boolean,
-): void {
-  const complete = count - (count % mg);
-  for (let i = 0; i < complete; i += mg) {
-    out.push(alg.join(items.slice(start + i, start + i + mg)));
-  }
-  const leftover = count - complete;
-  if (leftover === 0) return;
-  if (force && leftover >= 2) {
-    out.push(alg.join(items.slice(start + complete, start + count)));
-  } else for (let i = complete; i < count; i++) out.push(items[start + i]);
-}
+// Interior gists are NOT normalized; only the final root is.  A node keeps the
+// magnitude of what its bytes say that is new (position.ts), which its parent
+// composes and no length stands in for.
 
 // ---- public API ----
 
@@ -314,7 +268,7 @@ function contentLevels(
   bytes: Uint8Array,
 ): { cuts: number[]; levels: number[] } {
   const W = space.maxGroup;
-  const maxLen = space.seats.length;
+  const maxLen = FOLD_ARITY;
   // A BOUNDARY IS A PROPERTY OF THE BYTES THAT CLOSE IT.  The register holds the
   // last `k` raw bytes and nothing else, the avalanche spreads them over the
   // word, and a hit is a cut only where none of the GAP places before it hit:
@@ -339,7 +293,7 @@ function contentLevels(
   const GAP = 2;
   const GAPMASK = (1 << GAP) - 1;
 
-  // The keyring binds `maxLen` bytes, so a longer segment is split by stride from
+  // One node holds `maxLen` children, so a longer segment is split by stride from
   // its own start: the same bytes split alike wherever they stand, as far as
   // the next cut the content makes.
   const emit = (at: number, lvl: number): void => {
@@ -391,18 +345,15 @@ function contentLevels(
 /** CONTENT-DEFINED FOLD BOUNDARIES — where a byte stream segments, chosen by
  *  the bytes rather than by arithmetic.
  *
- *  `riverFold` groups FIXED arity from byte 0, so where a byte is grouped is a
+ *  Grouping by a FIXED arity from byte 0 makes where a byte is grouped a
  *  function of its ABSOLUTE OFFSET: the same content is a different SUBTREE at a
- *  different position.  W's size has nothing to do with it — any fixed modulus
- *  does this, and identity must not depend on W at all.
+ *  different position, whatever the modulus.
  *
  *  Here the cut lands where the hash of the last four bytes vanishes mod W, so a
  *  change
  *  upstream moves only the cut it falls inside — every downstream boundary, and
- *  therefore every downstream segment, is unchanged.  Because
- *  {@link stablePrefixFold} folds each segment independently from its own slot
- *  0, byte-identical content then produces byte-identical subtrees, and
- *  hash-consing makes it the SAME NODE ID wherever it appears.  That — not the
+ *  therefore every downstream segment, is unchanged.  Byte-identical content
+ *  then produces byte-identical subtrees, and hash-consing makes it the SAME NODE ID wherever it appears.  That — not the
  *  root cosine, which should and does still move when content is added — is
  *  what recognition, cover and resolve need.
  *
@@ -425,13 +376,10 @@ function contentLevels(
  * taken only where the previous GAP positions offered none — so content cuts
  * are at least GAP + 1 = 3 bytes apart, and the expected segment is 5-7 bytes:
  * the flat PHRASE-scale unit the W-ary groups are built from, not a group of W.
- * The maximum is the KEYRING's seat count: a segment is ONE
- * flat node, and the shape's key binds a node's children to that many seats
- * ({@link shapeCoord}). Capping there is what keeps the fold light:
- * a segment of 3..seats leaves is a single node, where splitting it into
- * W-groups plus a remainder would cost two or three and the remainders barely
- * share (measured: partial-arity nodes 504 → 3,590, and total distinct nodes
- * 8,142 → 9,712, when segments folded as [W][rest]). */
+ * The maximum is {@link FOLD_ARITY}: a segment is ONE flat node, where splitting
+ * it into W-groups plus a remainder would cost two or three and the remainders
+ * barely share (measured: partial-arity nodes 504 → 3,590, and total distinct
+ * nodes 8,142 → 9,712, when segments folded as [W][rest]). */
 export function contentBoundaries(space: Space, bytes: Uint8Array): number[] {
   // ONE implementation of the rule, for the write side and the read side; the
   // levels are computed from the hash the cut
@@ -439,363 +387,161 @@ export function contentBoundaries(space: Space, bytes: Uint8Array): number[] {
   return contentLevels(space, bytes).cuts;
 }
 
-/** Bytes → Sema tree.
+/** THE ONE SHAPE a byte stream folds to, over whatever its nodes are: `segment`
+ *  makes the node of one level-0 segment, `join` the parent of two or more.
  *
- *  `boundaries` is the CALLER-computed stable-prefix boundary set
- * (fold-contract.md): strictly-increasing proper byte offsets, each the length
- * of a prefix that is already a stored whole-stream form. When given, the fold
- * splits into the segments between consecutive boundaries — each folded
- * independently, exactly as it folded when it was learned — and the segment
- * roots join LEFT-NESTED (((s₀·s₁)·s₂)…), so every learnt cumulative-context
- * root reappears as an identical subtree (and, by hash-consing, the very same
- * node) inside the grown stream. This is what lets a conversation's next turn
- * extend perception instead of refolding it: identical prefixes produce
- * identical subtrees regardless of what follows them. */
+ *  A segment is ONE FLAT NODE, every byte its child: the smallest thing the cuts
+ *  claim is a unit.  Above the segments the cutting RECURSES rather than
+ *  reverting to a grid: items separated by a cut of level < L belong to the same
+ *  parent, and a cut of level ≥ L ends it, level after level until one root
+ *  remains.  Grouping segments by count from index 0 would reintroduce the very
+ *  bug content cuts exist to remove, one level up: a form spanning segments
+ *  12..17 straddles the [12-15] and [16-17] groups and is no node at all, so
+ *  recognition could only reach it by an alignment accident (test/44).
+ *
+ *  A row wider than {@link FOLD_ARITY} is split at its STRONGEST interior cut,
+ *  and where the levels say nothing (inside an over-long row they are almost all
+ *  0) at the item whose bytes hash highest: the split is the content's, never a
+ *  count from the row's start.  Among items that tie, the latest: a run of one
+ *  byte folds in full groups and not into a spine. */
+function contentTree<T>(
+  space: Space,
+  bytes: Uint8Array,
+  segment: (from: number, to: number) => T,
+  join: (kids: T[], from: number, to: number) => T,
+): T {
+  const { cuts, levels } = contentLevels(space, bytes);
+  const edges = [0, ...cuts, bytes.length];
+  let row: Array<{ of: T; from: number; to: number }> = [];
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const [from, to] = [edges[i], edges[i + 1]];
+    row.push({ of: segment(from, to), from, to });
+  }
+  let between = levels; // the level of the cut after each item but the last
+  let hashes: SpanHashes | undefined;
+  const key = (i: number): number =>
+    (hashes ??= new SpanHashes(bytes)).of(row[i].from, row[i].to);
+  for (let level = 1; row.length > 1; level++) {
+    const parents: typeof row = [], after: number[] = [];
+    const group = (from: number, to: number): void => {
+      const items = row.slice(from, to);
+      const start = items[0].from, end = items[items.length - 1].to;
+      parents.push(
+        items.length === 1 ? items[0] : {
+          of: join(items.map((it) => it.of), start, end),
+          from: start,
+          to: end,
+        },
+      );
+      if (to < row.length) after.push(between[to - 1]);
+    };
+    let at = 0;
+    for (let i = 0; i < row.length; i++) {
+      if (i < between.length && between[i] < level) continue;
+      while (i + 1 - at > FOLD_ARITY) {
+        let best = at;
+        for (let j = at + 1; j < at + FOLD_ARITY; j++) {
+          if (
+            between[j] > between[best] ||
+            (between[j] === between[best] && key(j) >= key(best))
+          ) best = j;
+        }
+        group(at, best + 1);
+        at = best + 1;
+      }
+      group(at, i + 1);
+      at = i + 1;
+    }
+    row = parents;
+    between = after;
+  }
+  return row[0].of;
+}
+
+/** Bytes → Sema tree.  Where a stream segments, and how the segments group, is
+ *  decided by its bytes ({@link contentTree}), so the same bytes give the same
+ *  subtree wherever they sit. */
 export function bytesToTree(
   space: Space,
   alphabet: Alphabet,
   bytes: Uint8Array,
-  boundaries: readonly number[] = [],
 ): Sema {
-  if (bytes.length === 0) {
-    return sema(alphabet.vecs[0], new Uint8Array(0), null);
-  }
-  // WHERE A STREAM SEGMENTS IS DECIDED BY ITS BYTES ({@link contentBoundaries}),
-  // and the segments then fold BALANCED, W-ary, like any other row of items.
-  //
-  // The two must not be confused.  Content cuts are what make identity
-  // offset-free: a segment folds from its own slot 0, so the same bytes give the
-  // same subtree wherever they sit.  The shape ABOVE the segments is a separate
-  // question ({@link contentFoldSpan}); joining them left-nested would cost a
-  // node per segment on a single spine, and every walker above its depth.
-  //
-  // Caller-supplied boundaries stay left-nested (see stablePrefixFold): there are
-  // a handful of them, one per conversation turn, and the cumulative-context-root
-  // contract depends on that shape.  Each SPAN between them content-folds.
-  const outer = new Set(boundaries);
-  if (outer.size === 0) {
-    return rootOf(contentFoldSpan(space, alphabet, bytes, 0, bytes.length));
-  }
-  return stablePrefixFold(
-    space,
-    alphabet,
-    bytes,
-    [...outer].sort((a, b) => a - b),
-  );
+  return contentFoldIncremental(space, alphabet, bytes).tree;
 }
 
-/** One span, folded over its own content cuts — AT EVERY LEVEL.
- *
- *  A segment becomes ONE FLAT NODE: every leaf its child, arity = the segment's
- *  length.  `contentBoundaries` caps a segment at
- *  the keyring's seat count so this is always possible, and the flat form is
- *  both lighter (one node per segment instead of a [W][remainder] pair) and the
- *  natural unit — a segment IS the smallest thing the cuts claim is a unit.
- *
- *  Above the segments the cutting RECURSES rather than reverting to the grid.
- *  Grouping segment roots W-at-a-time from index 0 would reintroduce the very
- *  bug content cuts exist to remove, one level up: a form spanning segments
- *  12..17 straddles the [12-15] and [16-17] groups and is no node at all, so
- *  recognition can only reach it by an alignment accident (test/44).
- *  {@link contentLevels} assigns each cut a level from how divisible its hash
- *  is, so level-L cuts are a subset of level-(L−1) cuts and every node at every
- *  scale is delimited by content.  Identity is then offset-free at all scales,
- *  which is the whole requirement — it must not depend on W. */
-function contentFoldSpan(
-  space: Space,
-  alphabet: Alphabet,
-  bytes: Uint8Array,
-  from: number,
-  to: number,
-): Folded {
-  const span = bytes.subarray(from, to);
-  const { cuts, levels } = contentLevels(space, span);
-  const edges = [0, ...cuts, span.length];
-  const segs: Folded[] = [];
-  for (let i = 0; i + 1 < edges.length; i++) {
-    segs.push(flatFold(alphabet, span, edges[i], edges[i + 1]));
-  }
-  if (segs.length > 1) {
-    return groupByLevel(vectorFold(space), space, segs, levels, 1);
-  }
-  return segs[0];
-}
+/** A fold's reusable state: each segment's root under the offsets it covers.
+ *  See {@link contentFoldIncremental}. */
+export type ContentFold = Array<{ from: number; to: number; tree: Sema }>;
 
-/** A plain content fold's reusable state: the level-0 cut edges over the whole
- *  stream and each segment's independently-folded root.  See
- *  {@link contentFoldIncremental}. */
-export interface ContentFold {
-  edges: number[];
-  segs: Folded[];
-}
-
-/** {@link contentFoldSpan} over a WHOLE stream, reusing the segments a previous
- *  fold of a byte-identical prefix already produced.
+/** {@link bytesToTree}, reusing the segments a previous fold of a byte-identical
+ *  prefix already produced.
  *
- *  WHY THIS IS SOUND, AND WHY IT NEEDS NO BOUNDARIES.  A level-0 segment is a
- *  pure function of its own bytes ({@link flatFold} reads nothing else), so
- *  reusing one whose [start,end) is unchanged is bit-identical to refolding it
- *  — the cache can never change the tree, only skip work.  And the cuts
- *  themselves are stable under APPEND: {@link contentLevels} decides each cut
- *  from a rolling hash over a local window, so bytes added at the right edge
- *  cannot move a cut to their left (measured over a growing 12-turn context:
- *  100% of prior cuts survive every append, zero tail churn).  Together those
- *  two facts are the whole optimisation — a grown stream refolds only the
- *  segments at its right edge.
+ *  WHY THIS IS SOUND.  A level-0 segment is a pure function of its own bytes
+ *  ({@link flatFold} reads nothing else), so reusing one whose [start,end) is
+ *  unchanged is bit-identical to refolding it: the cache can never change the
+ *  tree, only skip work.  And the cuts themselves are stable under APPEND:
+ *  {@link contentLevels} decides each cut from a rolling hash over a local
+ *  window, so bytes added at the right edge cannot move a cut to their left.  A
+ *  grown stream refolds only the segments at its right edge.
  *
- *  This is the reuse the conversation path wants, and it costs NOTHING in
- *  structure: the tree is exactly the tree {@link bytesToTree} builds for the
- *  same bytes with no boundary set at all.  Turn boundaries buy prefix-ROOT
- *  identity, which is a different property from incremental reuse; conflating
- *  the two is what put an imposed boundary set on the inference path and left
- *  it folding differently from the deposits it was querying.
- *
- *  `groupByLevel` above the segments is re-run whole.  It operates on segment
- *  ROOTS (a few dozen items for a several-hundred-byte context), not on bytes,
- *  and only its right edge actually changes shape — measured at ~40 rebuilt
- *  nodes per turn, flat as the context grows sevenfold.
+ *  The shape above the segments is re-run whole.  It operates on segment ROOTS
+ *  (a few dozen items for a several-hundred-byte context), not on bytes.
  *
  *  PRECONDITION — `prev` MUST have been folded over a BYTE-IDENTICAL PREFIX of
  *  `bytes`.  Reuse is keyed on a segment's [start,end) OFFSETS, which is what
  *  makes it O(1) per segment; offsets alone cannot witness that the underlying
- *  bytes agree.  Hand it a fold of DIFFERENT bytes whose cuts happen to land
- *  in the same places and it will splice those foreign segments in — measured,
- *  a deliberately mismatched `prev` produced a wrong tree on 336 of 400 random
- *  streams.  Verifying the bytes here would cost O(prefix) and defeat the
- *  whole point, so the obligation sits with the caller, and every caller
- *  discharges it structurally rather than by care: `perceiveDeposit` looks the
- *  entry up under `latin1(bytes.subarray(0, L))` — the prefix's own bytes
- *  ARE the cache key — and a conversation's fold state advances only by
- *  append.  A new caller that cannot make the same structural argument must
- *  pass no `prev` at all; the cold path is always correct.
- *  ({@link stablePrefixFoldIncremental} carries the identical precondition for
- *  the identical reason.) */
+ *  bytes agree, and a mismatched `prev` splices foreign segments in.  Verifying
+ *  the bytes here would cost O(prefix), so the obligation sits with the caller,
+ *  and every caller discharges it structurally: `perceiveDeposit` looks the
+ *  entry up under the prefix's own bytes, and a conversation's fold state
+ *  advances only by append.  A caller that cannot make the same argument must
+ *  pass no `prev` at all. */
 export function contentFoldIncremental(
   space: Space,
   alphabet: Alphabet,
   bytes: Uint8Array,
-  prev?: ContentFold,
+  prev: ContentFold = [],
 ): { tree: Sema; fold: ContentFold } {
   if (bytes.length === 0) {
-    return {
-      tree: sema(alphabet.vecs[0], new Uint8Array(0), null),
-      fold: { edges: [0], segs: [] },
-    };
+    return { tree: sema(alphabet.vecs[0], new Uint8Array(0)), fold: [] };
   }
-  const { cuts, levels } = contentLevels(space, bytes);
-  const edges = [0, ...cuts, bytes.length];
-  const segs: Folded[] = [];
-  for (let i = 0; i + 1 < edges.length; i++) {
-    const hit = prev !== undefined && prev.edges[i] === edges[i] &&
-        prev.edges[i + 1] === edges[i + 1]
-      ? prev.segs[i]
-      : undefined;
-    segs.push(hit ?? flatFold(alphabet, bytes, edges[i], edges[i + 1]));
-  }
-  const folded = segs.length > 1
-    ? groupByLevel(vectorFold(space), space, segs, levels, 1)
-    : segs[0];
-  // THE ROOT IS NORMALIZED IN PLACE, A CACHED SEGMENT NEVER IS.  With one
-  // segment — or with a grouping that passes a lone item through — `folded`
-  // IS a cached seg, and a later turn will reuse it as an interior node whose
-  // magnitude is its bytes' own.  Copy before normalizing, exactly
-  // as the stable-prefix twin does.  A single LEAF is copied too: its vector
-  // is the shared alphabet entry and must never be written.
-  const aliased = segs.some((s) => s.tree === folded.tree);
-  let tree = folded.tree;
-  if (aliased) {
-    tree = tree.kids === null
-      ? sema(tree.v, tree.leaf, null)
-      : sema(sameNode(Float32Array.from(tree.v), tree.v), null, tree.kids);
-  }
+  const fold: ContentFold = [];
+  const root = contentTree<Sema>(
+    space,
+    bytes,
+    (from, to) => {
+      const was = prev[fold.length];
+      const tree = was?.from === from && was.to === to
+        ? was.tree
+        : flatFold(alphabet, bytes, from, to);
+      fold.push({ from, to, tree });
+      return tree;
+    },
+    (kids) => sema(bindRow(kids.map((k) => k.v)), null, kids),
+  );
+  // THE ROOT IS A UNIT VECTOR, A CACHED SEGMENT NEVER IS: a later turn reuses it
+  // as an interior node whose magnitude is its bytes' own.  A single byte's
+  // vector is the alphabet's, already a unit.
+  const tree = root.kids === null
+    ? sema(root.v, root.leaf)
+    : sema(sameNode(Float32Array.from(root.v), root.v), null, root.kids);
   if (tree.kids !== null) normalize(tree.v);
-  return { tree, fold: { edges, segs } };
+  return { tree, fold };
 }
 
-/** A content key for a folded item: a cheap hash of its gist's leading
- *  coordinates.  Used to choose a split point inside an over-long row, where
- *  the cut levels are uniformly 0 and carry no signal.  Identical subtrees
- *  fold to identical vectors, so the same items in the same order always
- *  choose the same split — the property the whole fold rests on. */
-const ITEM_KEY_COORDS = 8;
-function itemKey(v: ArrayLike<number>): number {
-  let h = 0x811c9dc5;
-  for (let d = 0; d < ITEM_KEY_COORDS; d++) {
-    h = Math.imul(h ^ ((v[d] * 8192) | 0), 0x01000193) >>> 0;
-  }
-  return h >>> 0;
-}
-
-/** Group a row of items by the level of the cut BETWEEN them: items separated
- *  by a cut of level < L belong to the same parent, and a cut of level ≥ L ends
- *  it.  Recurses upward until one root remains, so the shape at every level is
- *  the content's, not an index's.  `levels[i]` is the level of the cut that
- *  precedes item i+1 (there are items.length − 1 of them).
- *
- *  A level that fails to split (every cut below L) or that would exceed the
- *  keyring falls through to the plain river fold for that row — the fold stays
- *  total on any input, and the fallback is rare enough not to reintroduce a
- *  systematic alignment. */
-function groupByLevel<T>(
-  alg: FoldAlgebra<T>,
-  space: Space,
-  items: T[],
-  levels: number[],
-  level: number,
-): T {
-  if (items.length === 1) return items[0];
-  const maxSeats = space.seats.length;
-  const groups: T[] = [];
-  const groupLevels: number[] = [];
-  // Emit [from, to) as one group, splitting it at its STRONGEST interior cut
-  // whenever it would exceed the keyring.
-  //
-  // The old rule force-cut at the arity limit counted from the group's start
-  // — the last index-derived boundary in the grouping.  Measured, the
-  // grouping loses one node in six even when EVERY child survives a prepend
-  // (P(node | all kids survive) = 0.82-0.84), and those losses spike at
-  // arity 8: exactly this boundary.  Choosing the highest-level cut inside
-  // the feasible window instead makes the split a function of content, and
-  // the window bound keeps arity <= maxSeats so each child has a seat of its own.
-  const emit = (from: number, to: number): void => {
-    let at = from;
-    while (to - at > maxSeats) {
-      // Strongest cut in the window that still leaves a legal group.  Ties
-      // take the LATEST, so equal levels give the widest legal group rather
-      // than a degenerate spine of singletons.
-      let best = at + maxSeats - 1;
-      let bestKey = -1;
-      let bestLevel = -1;
-      for (let j = at; j < at + maxSeats && j < to - 1; j++) {
-        // Prefer a real level boundary; among equals — and inside an
-        // over-long stretch the levels are almost all 0, so they usually ARE
-        // equal — fall back to the ITEMS' own content.  A group's gist is
-        // diverse where its cut level is not, so hashing it gives a
-        // content-determined split point where the level array has none.
-        const key = alg.key(items[j]);
-        if (
-          levels[j] > bestLevel ||
-          (levels[j] === bestLevel && key > bestKey)
-        ) {
-          bestLevel = levels[j];
-          bestKey = key;
-          best = j;
-        }
-      }
-      const part = items.slice(at, best + 1);
-      groups.push(part.length === 1 ? part[0] : alg.join(part));
-      groupLevels.push(levels[best]);
-      at = best + 1;
-    }
-    const slice = items.slice(at, to);
-    groups.push(slice.length === 1 ? slice[0] : alg.join(slice));
-  };
-  let start = 0;
-  for (let i = 0; i <= levels.length; i++) {
-    const atEnd = i === levels.length;
-    if (!atEnd && levels[i] < level) continue;
-    emit(start, i + 1);
-    if (!atEnd) groupLevels.push(levels[i]);
-    start = i + 1;
-  }
-  if (groups.length === items.length) {
-    // This level split nothing — climb rather than spin.
-    return level < 24
-      ? groupByLevel(alg, space, items, levels, level + 1)
-      : riverFold(alg, space, items);
-  }
-  return groupByLevel(alg, space, groups, groupLevels, level + 1);
-}
-
-/** Join a row of already-folded items as one unnormalized node — the same
- *  {@link bindRow} as {@link flatFold}, one level up. */
-function joinFlat(items: Folded[]): Folded {
-  const kids = items.map((it) => it.tree);
-  let len = 0;
-  for (const it of items) len += it.len;
-  return { tree: sema(bindRow(kids.map((k) => k.v)), null, kids), len };
-}
-
-/** What the fold's SHAPE asks of the items it groups — see the note at the
- *  top of the folding section.  `join` makes the parent of two or more items;
- *  `key` is {@link itemKey} of the item's {@link shapeCoord}s, the one place
- *  the shape reads an item's content. */
-interface FoldAlgebra<T> {
-  join(items: T[]): T;
-  key(item: T): number;
-}
-
-/** The vector fold — perception's algebra. */
-const vectorFolds = new LifeMemo<FoldAlgebra<Folded>>();
-function vectorFold(space: Space): FoldAlgebra<Folded> {
-  return vectorFolds.of(space, () => ({
-    join: (items) => joinFlat(items),
-    key: (item) =>
-      item.key ??= itemKey(
-        shapeCoords((p) => shapeCoord(space, item.tree, p)),
-      ),
-  }));
-}
-
-/** An item of the identity fold: the node it names (null = names nothing),
- *  the byte span it covers, and its {@link shapeCoord}s read on demand. */
-interface IdentityItem {
-  id: number | null;
-  from: number;
-  to: number;
-  coord: (p: number) => number;
-  key?: number;
-}
-
-/** THE SHAPE'S OWN KEY, coordinate `p`: the atoms under an item bound to their
- *  seats, group by group, read one coordinate at a time.  Only the grouping of
- *  an over-long row asks it ({@link groupByLevel}), and both fold algebras ask
- *  it here, so the tree is the same whatever vector the nodes carry. */
-function shapeCoord(space: Space, node: Sema, p: number): number {
-  const kids = node.kids;
-  return kids === null
-    ? node.v[p]
-    : boundCoord(space, kids.length, (k, at) =>
-      shapeCoord(space, kids[k], at), p);
-}
-const shapeCoords = (coord: (p: number) => number): number[] =>
-  Array.from({ length: ITEM_KEY_COORDS }, (_, d) => coord(d));
-
-/** Coordinate `p` of a row bound to its seats: float32 additions in row order,
- *  from a zero start. */
-function boundCoord(
-  space: Space,
-  n: number,
-  kid: (k: number, at: number) => number,
-  p: number,
-): number {
-  let acc = 0;
-  for (let k = 0; k < n; k++) {
-    const seat = space.seats[twoEndedSeat(space.seats.length, n, k)].fwd;
-    acc = Math.fround(acc + kid(k, seat[p]));
-  }
-  return acc;
-}
-
-/** The node a byte stream's content fold NAMES — `foldTree` over
- *  {@link contentFoldSpan}'s tree, without building a single vector.
+/** The node a byte stream's fold NAMES, without building a single vector.
  *
  *  A fold names a node only when every child is named, so identity needs the
- *  tree's SHAPE and the store's answer for each node — and the shape is a
- *  function of the bytes (cuts and levels) plus, inside an over-long row, each
- *  item's {@link itemKey}, read lazily through {@link boundCoord} as the vector
- *  fold reads it, so the grouping (the SAME {@link groupByLevel}) cannot
- *  differ.  `segment(from, to)` names a level-0 segment (one flat node over
- *  single-byte atoms, or the atom itself); `branch(kids, from, to)` names the
- *  group covering [from, to) — `kids` holds null for an unnamed child, because
- *  the store names a branch by its BYTES when its children do not name it
- *  (the write side's step 1b, store.ts `intern`), so an unnamed child does not
- *  settle its ancestors.  Every item's grouping key is read from its content,
- *  named or not, for the same reason.  An empty stream is the caller's: its
- *  fold is the alphabet's zero-byte leaf, not a segment. */
+ *  tree's shape ({@link contentTree}, the vector fold's own) and the store's
+ *  answer for each node.  `segment(from, to)` names a level-0 segment (one flat
+ *  node over single-byte atoms, or the atom itself); `branch(kids, from, to)`
+ *  names the group covering [from, to).  `kids` holds null for an unnamed child,
+ *  because the store names a branch by its BYTES when its children do not name
+ *  it (the write side's step 1b, store.ts `intern`), so an unnamed child does
+ *  not settle its ancestors.  An empty stream is the caller's: its fold is the
+ *  alphabet's zero-byte leaf, not a segment. */
 export function contentIdentity(
   space: Space,
-  alphabet: Alphabet,
   bytes: Uint8Array,
   segment: (from: number, to: number) => number | null,
   branch: (
@@ -804,211 +550,25 @@ export function contentIdentity(
     to: number,
   ) => number | null,
 ): number | null {
-  const { cuts, levels } = contentLevels(space, bytes);
-  const edges = [0, ...cuts, bytes.length];
-  const segs: IdentityItem[] = [];
-  for (let i = 0; i + 1 < edges.length; i++) {
-    const from = edges[i], n = edges[i + 1] - from;
-    segs.push({
-      id: segment(from, edges[i + 1]),
-      from,
-      to: edges[i + 1],
-      coord: n === 1 ? (p) => alphabet.vecs[bytes[from]][p] : (p) =>
-        boundCoord(
-          space,
-          n,
-          (k, at) => alphabet.vecs[bytes[from + k]][at],
-          p,
-        ),
-    });
-  }
-  if (segs.length === 1) return segs[0].id;
-  const alg: FoldAlgebra<IdentityItem> = {
-    join: (items) => {
-      const from = items[0].from, to = items[items.length - 1].to;
-      return {
-        id: branch(items.map((it) => it.id), from, to),
-        from,
-        to,
-        coord: (p) =>
-          boundCoord(space, items.length, (k, at) => items[k].coord(at), p),
-      };
-    },
-    key: (item) =>
-      item.key ??= itemKey(
-        shapeCoords(item.coord),
-      ),
-  };
-  return groupByLevel(alg, space, segs, levels, 1).id;
+  return contentTree<number | null>(space, bytes, segment, branch);
 }
 
 /** One segment as a single unnormalized node: leaf per byte, composed by
  *  {@link bindRow}, a byte's place read from both ends of the content
- *  (position.ts).  Never normalizes: every interior gist stays raw, with the
- *  magnitude of what its bytes say that is new, and only the root is a unit
- *  vector. */
+ *  (position.ts). */
 function flatFold(
   alphabet: Alphabet,
   bytes: Uint8Array,
   from: number,
   to: number,
-): Folded {
-  const n = to - from;
-  if (n === 1) {
-    const b = bytes[from];
-    return {
-      tree: sema(alphabet.vecs[b], bytes.slice(from, to), null),
-      len: 1,
-    };
-  }
-  const kids = new Array<Sema>(n);
-  for (let k = 0; k < n; k++) {
-    const b = bytes.slice(from + k, from + k + 1);
-    kids[k] = sema(alphabet.vecs[b[0]], b, null);
-  }
-  const gist = bindRow(kids.map((k) => k.v));
-  return { tree: sema(gist, null, kids), len: n };
-}
-
-/** A fold's ROOT: ONE normalize per perception, at the root, exactly as
- *  riverFold did — the interior stays raw (the linear-fold contract).
- *
- *  Normalizes EXCEPT when the whole stream folded to a single
- *  leaf: a leaf's vector IS the alphabet's own, shared by every occurrence of
- *  that byte, and `normalize` writes in place.  Every fold entry point returns
- *  through here, because the guard is exactly the kind that gets written at one
- *  site and missed at the next two — which is what had happened: only
- *  {@link bytesToTree} carried it, while `stablePrefixFold` and its incremental
- *  twin normalized unconditionally, reachable by a one-byte stream whose only
- *  boundary is its own length. */
-function rootOf(f: Folded): Sema {
-  if (f.tree.kids !== null) normalize(f.tree.v);
-  return f.tree;
-}
-
-/** The stable-prefix segmented fold (fold-contract.md).  Each segment between
- *  consecutive boundaries folds PLAINLY and independently; segment roots
- *  join left-nested, and only the final root is normalized (the linear-fold
- *  contract: one normalize per perception).  A segment's own inner splits
- *  need no recursion here: a nested learnt prefix is itself an earlier
- *  boundary, so the left-nested join reproduces every intermediate learnt
- *  root ((s₀·s₁) IS the root the store learnt for the first two segments'
- *  bytes, and so on). */
-function stablePrefixFold(
-  space: Space,
-  alphabet: Alphabet,
-  bytes: Uint8Array,
-  boundaries: readonly number[],
 ): Sema {
-  const cuts: number[] = [];
-  let prev = 0;
-  for (const b of boundaries) {
-    if (b > prev && b < bytes.length) {
-      cuts.push(b);
-      prev = b;
-    }
+  const kids: Sema[] = [];
+  for (let i = from; i < to; i++) {
+    kids.push(sema(alphabet.vecs[bytes[i]], bytes.slice(i, i + 1)));
   }
-  if (cuts.length === 0) {
-    return rootOf(contentFoldSpan(space, alphabet, bytes, 0, bytes.length));
-  }
-  const edges = [0, ...cuts, bytes.length];
-  const segs: Folded[] = [];
-  for (let i = 0; i + 1 < edges.length; i++) {
-    segs.push(contentFoldSpan(space, alphabet, bytes, edges[i], edges[i + 1]));
-  }
-  let cur = segs[0];
-  for (let i = 1; i < segs.length; i++) cur = fold2(cur, segs[i]);
-  return rootOf(cur);
-}
-
-/** A stable-prefix fold's reusable state: the segment edge offsets and each
- *  segment's independently-folded root ({@link contentFoldSpan} output).  A
- *  grown stream whose boundary set EXTENDS a previous fold's reuses every
- *  matching segment's Folded unchanged (segments fold independently by
- *  construction, so reuse is bit-identical to refolding) and folds only the
- *  new right-edge segment — O(turn) per extension.  Purely a cache: the
- *  produced tree never depends on cache state. */
-export interface StableFold {
-  edges: number[];
-  segs: Folded[];
-}
-
-/** {@link stablePrefixFold} with incremental segment reuse — same cuts, same
- *  segment folds, same left-nested join, same single root normalize; `prev`
- *  only elides recomputing segments whose [start,end) offsets it already
- *  folded over a byte-identical prefix (the caller keys the cache by
- *  content).  Requires a non-empty effective boundary set. */
-export function stablePrefixFoldIncremental(
-  space: Space,
-  alphabet: Alphabet,
-  bytes: Uint8Array,
-  boundaries: readonly number[],
-  prev?: StableFold,
-): { tree: Sema; fold: StableFold } {
-  // SORTED, like {@link bytesToTree} does before calling the non-incremental
-  // twin.  The filter below is sequential (`b > prevB`), so an out-of-order
-  // entry is silently DROPPED rather than rejected — and these two functions
-  // are documented as producing the same cuts, so a caller that hands the
-  // same set to each and gets different trees has hit a trap, not a contract.
-  // Sorting here makes the twins genuinely interchangeable; the set is one
-  // entry per conversation turn, so the cost is nil.
-  const sorted = [...boundaries].sort((a, b) => a - b);
-  const cuts: number[] = [];
-  let prevB = 0;
-  for (const b of sorted) {
-    if (b > prevB && b < bytes.length) {
-      cuts.push(b);
-      prevB = b;
-    }
-  }
-  const edges = [0, ...cuts, bytes.length];
-  const segs: Folded[] = [];
-  for (let i = 0; i + 1 < edges.length; i++) {
-    const hit = prev !== undefined && prev.edges[i] === edges[i] &&
-        prev.edges[i + 1] === edges[i + 1]
-      ? prev.segs[i]
-      : undefined;
-    segs.push(
-      hit ?? contentFoldSpan(space, alphabet, bytes, edges[i], edges[i + 1]),
-    );
-  }
-  if (segs.length === 1) {
-    // Degenerate boundary set — one span, which IS the whole stream, and it was
-    // just folded (or reused from `prev`) right above.  It cannot go through
-    // `rootOf`: the ROOT is normalized, a cached SEGMENT never is (a later turn
-    // reuses it as one), and `normalize` writes in place.  A
-    // first-seen deposit has no boundaries and always lands here: copying the
-    // gist costs one vector, folding again would cost the whole stream.  A
-    // single LEAF needs neither: its vector is the shared alphabet entry and
-    // must not be written at all.
-    const only = segs[0].tree;
-    const tree = only.kids === null
-      ? only
-      : sema(sameNode(Float32Array.from(only.v), only.v), null, only.kids);
-    if (tree.kids !== null) normalize(tree.v);
-    return { tree, fold: { edges, segs } };
-  }
-  let cur = segs[0];
-  for (let i = 1; i < segs.length; i++) cur = fold2(cur, segs[i]);
-  return { tree: rootOf(cur), fold: { edges, segs } };
-}
-
-/** Join two folded items as one 2-kid branch — the top-level join of the
- *  stable-prefix fold, as every other group fold.  Unnormalized (interior). */
-function fold2(a: Folded, b: Folded): Folded {
-  return joinFlat([a, b]);
-}
-
-/** The river's fixed-arity shape over any fold algebra: groups of maxGroup,
- *  the trailing partial group forced, level after level to one root. */
-function riverFold<T>(alg: FoldAlgebra<T>, space: Space, row: T[]): T {
-  let level = row;
-  while (level.length > 1) {
-    const next: T[] = [];
-    foldSlice(alg, space.maxGroup, level, 0, level.length, next, true);
-    level = next;
-  }
-  return level[0];
+  return kids.length === 1
+    ? kids[0]
+    : sema(bindRow(kids.map((k) => k.v)), null, kids);
 }
 
 // ---- n-D Hilbert curve ----

@@ -144,9 +144,8 @@ recognition idempotence, honest silence). A simplification that fails an
 existing test is wrong until the test is proven wrong; read
 `docs/failures/tempting-but-wrong.md` before trying one. `src/alu/` and
 `src/derive/` test themselves in their own `test/` with zero Sema dependency;
-`rabitq-ivf` is pinned by `test/35-ivf`. `test/137` also reads `docs/`: an
-export only the docs describe counts as documented, so deleting its mention can
-fail the dead-export guard.
+`rabitq-ivf` is pinned by `test/35-ivf`. `test/137` refuses an export nothing in
+`src/` consumes, whoever describes or tests it.
 
 ## 6. Instrumentation — the meter and the rationale ARE the dev surface
 

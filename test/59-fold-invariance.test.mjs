@@ -1,8 +1,8 @@
 // 59-fold-invariance.test.mjs — the fold's segmentation must be decided by
 // CONTENT, not by a byte's absolute position.
 //
-// `riverFold` groups fixed arity from byte 0 and permutes item k by seats[k],
-// k = index mod W.  Under that rule a byte's contribution — and therefore the
+// Grouping by a fixed arity from byte 0 places item k by k mod W.  Under that
+// rule a byte's contribution — and therefore the
 // subtree its content sits in — is a function of where it happens to fall, so
 // the same content is a different node at a different offset.  Measured
 // consequences before this changed: recognition's site set moved with the
@@ -30,7 +30,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bytesToTree, contentBoundaries } from "../dist/src/geometry.js";
+import {
+  bytesToTree,
+  contentBoundaries,
+  FOLD_ARITY,
+} from "../dist/src/geometry.js";
 import { Alphabet } from "../dist/src/alphabet.js";
 import { makeKeyring, rng } from "../dist/src/vec.js";
 
@@ -38,7 +42,7 @@ const D = 256;
 const W = 4;
 const mkSpace = () => ({
   D,
-  seats: makeKeyring(D, Math.max(8, W), rng(1)),
+  seats: makeKeyring(D, FOLD_ARITY, rng(1)),
   rand: rng(2),
   maxGroup: W,
 });
@@ -164,16 +168,15 @@ test("segmentation reads bytes, not text — random binary behaves like prose", 
 
 test("segment lengths stay within the write side's declared unit scale", () => {
   // Content cuts fall at least GAP + 1 = 3 bytes apart, but a forced split or
-  // the stream's end can leave less; the maximum is the keyring's seat count, because
-  // a segment folds as ONE flat node and `fold` has exactly that many seats.
-  // A segment outside that range cannot be bound into seats at all.
-  const maxLen = space.seats.length;
+  // the stream's end can leave less; the maximum is
+  // the longest gram a vector reads, so ONE flat node says a segment whole.
+  const maxLen = FOLD_ARITY;
   for (const bytes of SAMPLES.map(enc)) {
     const segs = segmentsOf(bytes);
     for (const s of segs) {
       assert.ok(
         s.length <= maxLen,
-        `segment of ${s.length} bytes exceeds the ${maxLen} available seats`,
+        `segment of ${s.length} bytes exceeds the ${maxLen} a node holds`,
       );
       assert.ok(s.length >= 1, "empty segment");
     }
@@ -192,8 +195,12 @@ test("the fold stays shallow — no left-nested spine", () => {
   // the depth.  Grouping recurses by cut LEVEL instead, so depth stays
   // logarithmic in the stream length.
   const base = "The Eiffel Tower is a wrought iron lattice tower in Paris. ";
-  for (const reps of [1, 8, 40]) {
-    const bytes = enc(base.repeat(reps));
+  // …and so does a run no cut or content tells apart.
+  for (
+    const bytes of [1, 8, 40].map((reps) => enc(base.repeat(reps))).concat(
+      new Uint8Array(4000),
+    )
+  ) {
     const tree = bytesToTree(space, alphabet, bytes);
     let depth = 0, nodes = 0;
     const stack = [[tree, 1]];
@@ -208,7 +215,7 @@ test("the fold stays shallow — no left-nested spine", () => {
     const ideal = Math.ceil(Math.log(bytes.length) / Math.log(W));
     assert.ok(
       depth <= ideal * 4,
-      `depth ${depth} over ${bytes.length} bytes (river ideal ~${ideal}) — a spine, not a tree`,
+      `depth ${depth} over ${bytes.length} bytes (ideal ~${ideal}) — a spine, not a tree`,
     );
     assert.ok(
       nodes < bytes.length * 2,

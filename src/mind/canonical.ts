@@ -24,11 +24,11 @@
 
 import type { MindContext } from "./types.js";
 import { LifeMemo } from "../memo.js";
-import { chainReach } from "../geometry.js";
+import { chainReach, FOLD_ARITY } from "../geometry.js";
 import { flatBytesKids } from "../store.js";
 
 /** The two sliding-window lengths the WRITE side interns over a stream's leaf
- *  ids: W−1 and W (the river's grouping quantum and its off-by-one neighbour,
+ *  ids: W−1 and W (the perceptual quantum and its off-by-one neighbour,
  *  so a form straddling a group boundary is reachable from either cut).
  *
  *  Widening this to cover the reader's full segment scale (W−1..2W) was
@@ -43,7 +43,7 @@ export function canonicalWindows(W: number): [number, number] {
  *  A stored form longer than this is read only at the stream's edges. */
 export function sweepReach(ctx: MindContext): number {
   const W = ctx.space.maxGroup;
-  return chainReach(W) * W * W + 2 * ctx.space.seats.length;
+  return chainReach(W) * W * W + 2 * FOLD_ARITY;
 }
 
 /** THE FLAT NODE over a byte span — the node the write side interns for a

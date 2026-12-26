@@ -35,24 +35,6 @@ export interface Space {
 export const bindSeat = (space: Space, v: Vec, seat: number): Vec =>
   permute(v, space.seats[seat].fwd);
 
-/** The positional coordinate of child `index` inside a node of `size` items.
- *
- * Positions are anchored at BOTH ends of the full keyring: the left half uses
- * the lowest seats and the right half uses the highest seats.  Growing a node
- * at one edge therefore preserves the coordinates anchored at the other edge,
- * while every position remains injective as long as
- * `0 <= index < size <= seatCount`.  Read by the key that groups an over-long
- * row (geometry.ts, `shapeCoord`); a content vector places its bytes itself
- * (position.ts). */
-export function twoEndedSeat(
-  seatCount: number,
-  size: number,
-  index: number,
-): number {
-  const front = (size + 1) >> 1;
-  return index < front ? index : seatCount - size + index;
-}
-
 // ── Company signatures ──────────────────────────────────────────────────
 //
 // A halo is a superposition of EPISODE SIGNATURES: it answers "who does this

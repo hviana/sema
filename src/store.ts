@@ -31,7 +31,7 @@
 import { copy, normalize, Vec } from "./vec.js";
 import type { StoreConfig } from "./config.js";
 import type { Meter } from "./meter.js";
-import { concatBytes, latin1 } from "./bytes.js";
+import { concatBytes, hashOf, latin1, SpanHashes } from "./bytes.js";
 
 /** A node id: a dense, non-negative integer assigned in creation order. */
 export type NodeId = number;
@@ -342,13 +342,6 @@ export interface Store {
    *  bytes — the allocation-free probe span scanners use.  Optional: a store
    *  without it is simply probed through `findBranch`. */
   findFlatBranch?(bytes: Uint8Array): NodeId | null;
-  /** Whether a flat branch with these bytes MAY exist.  `false` is EXACT — no
-   *  such node exists, and a {@link findFlatBranch} would return null; `true`
-   *  means only that a lookup is needed.  The existence half of the probe,
-   *  without its verification: a caller that will resolve the bytes anyway
-   *  (and so verify them) asks this to refuse a miss without paying for the
-   *  lookup a hit would repeat.  Optional, like the probe it answers for. */
-  flatBranchMayExist?(bytes: Uint8Array): boolean;
   /** A {@link findFlatBranch} over spans of ONE buffer: `probe(start, end)`
    *  answers exactly `findFlatBranch(bytes.subarray(start, end))`, with the
    *  span's content hash read off the buffer's own sums: O(1) per probe, in
@@ -719,53 +712,6 @@ export function unpackKids(blob: Uint8Array): NodeId[] {
   // reinterpreting as int32.
   const i32 = new Int32Array(blob.slice().buffer);
   return Array.from(i32);
-}
-
-// The integer content hash `idx_node_h` keys on, 32 bits; collisions are
-// resolved by verifying the stored blob, never trusted.  A polynomial in an odd
-// base, whose powers have inverses modulo 2^32: from the prefix sums of one
-// buffer the hash of ANY of its spans is one subtraction and one product
-// ({@link SpanHashes}), so a sweep costs its probes, not their bytes.
-const HASH_BASE = 0x9e3779b1;
-const HASH_UNBASE = 0x0e8b2f51; // HASH_BASE · HASH_UNBASE ≡ 1 (mod 2^32)
-
-/** Spread a span's sum over the 32 bits, its length with it. */
-function hashMix(sum: number, length: number): number {
-  let h = sum ^ length;
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
-function hashOf(bytes: Uint8Array): number {
-  let sum = 0, power = 1;
-  for (let i = 0; i < bytes.length; i++) {
-    sum = (sum + Math.imul(bytes[i] + 1, power)) | 0;
-    power = Math.imul(power, HASH_BASE);
-  }
-  return hashMix(sum, bytes.length);
-}
-
-/** {@link hashOf} of every span of one buffer, each in O(1). */
-class SpanHashes {
-  private readonly sums: Int32Array;
-  private readonly unpowers: Int32Array;
-  constructor(bytes: Uint8Array) {
-    const n = bytes.length;
-    this.sums = new Int32Array(n + 1);
-    this.unpowers = new Int32Array(n + 1);
-    let power = 1;
-    this.unpowers[0] = 1;
-    for (let i = 0; i < n; i++) {
-      this.sums[i + 1] = this.sums[i] + Math.imul(bytes[i] + 1, power);
-      this.unpowers[i + 1] = Math.imul(this.unpowers[i], HASH_UNBASE);
-      power = Math.imul(power, HASH_BASE);
-    }
-  }
-  of(start: number, end: number): number {
-    const sum = (this.sums[end] - this.sums[start]) | 0;
-    return hashMix(Math.imul(sum, this.unpowers[start]), end - start);
-  }
 }
 
 /** Re-index a halo only when its mass is small or a power of two — O(log mass)
@@ -1514,12 +1460,6 @@ export abstract class AbstractStore implements Store {
   private _findFlatHashed(h: number, bytes: Uint8Array): NodeId | null {
     if (this.meter) this.meter.branchLookups++;
     return this._dbFindBranchByLeaf(h, bytes);
-  }
-
-  /** {@link Store.flatBranchMayExist} — the backend's negative filter when it
-   *  keeps one ({@link _dbFlatMayExist}), else the lookup itself. */
-  flatBranchMayExist(bytes: Uint8Array): boolean {
-    return this._dbFlatMayExist(hashOf(bytes), bytes);
   }
 
   /** Default: no filter, so anything MAY exist and the lookup decides.  A

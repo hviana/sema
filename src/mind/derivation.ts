@@ -209,7 +209,7 @@ export function placeOf(
 }
 
 /** THE REMAINDER: what no step has accounted for, with every span below one
- *  river-fold quantum dropped.  `W` is the mind's own line between bridging
+ *  quantum dropped.  `W` is the mind's own line between bridging
  *  punctuation and a substantive phrase — the same floor `liftedScaffolding`
  *  and the honesty-density bar use — so a remainder under it licenses nothing
  *  and blocks nothing.  This is the law's measure. */
@@ -283,7 +283,7 @@ export function carries(
  *  produced the bytes to decide, the right conclusion is that a witness is
  *  missing, not that it should dispatch.
  *
- *  `floor` is one river-fold quantum: below it, byte overlap is chance, not
+ *  `floor` is one quantum: below it, byte overlap is chance, not
  *  evidence — the same line recognition's site floor draws.  `0` disables the floor, which is the
  *  reading the callers that ask before any structure exists use.
  *

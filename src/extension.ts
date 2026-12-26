@@ -21,7 +21,7 @@
  *  GEOMETRY (the perception tree's own structure):
  *   • segment — coherent runs by the alphabet-space merge the perception tree
  *     uses, so an extension's notion of "separator" is the learnt geometry's.
- *   • reach — the river's grouping capacity (maxGroup), bounding how far apart
+ *   • reach — the perceptual window (maxGroup), bounding how far apart
  *     two spans may sit and still be read as one construction. */
 export interface ExtensionHost {
   meaningOf(

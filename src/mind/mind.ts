@@ -17,8 +17,8 @@ import type { CorpusPair, CorpusResult } from "./corpus.js";
 import { Alphabet } from "../alphabet.js";
 import {
   contentFoldIncremental,
+  FOLD_ARITY,
   Grid,
-  KEYRING_SEATS,
   reachThreshold,
 } from "../geometry.js";
 import { keyEnds } from "./canonical.js";
@@ -26,8 +26,8 @@ import type { ContentFold } from "../geometry.js";
 import { BoundedMap, type Store } from "../store.js";
 import { SQliteStore } from "../store-sqlite.js";
 import { type MindConfig, resolveConfig } from "../config.js";
-import { type Canon, canonHash, textCanon, textEdgeTrim } from "../canon.js";
-import { bytesEqual, concat2, latin1 } from "../bytes.js";
+import { type Canon, textCanon, textEdgeTrim } from "../canon.js";
+import { bytesEqual, concat2, hashOf, latin1 } from "../bytes.js";
 import { GraphSearch, type Leaf, type Site, STEP } from "./graph-search.js";
 import type { ExtensionHost } from "../extension.js";
 import { defaultMechanisms } from "../mechanisms.js";
@@ -143,7 +143,6 @@ import {
   gistOf,
   inputBytes,
   perceive as perceiveImpl,
-  perceiveKey,
   resolve as resolveImpl,
   storedGist,
 } from "./primitives.js";
@@ -367,11 +366,10 @@ export class Mind implements MindContext {
   // bounded: a pyramid costs ~KB per content byte (one D-float gist per
   // interior node), and only the few live conversation chains need to stay
   // warm, so 8 entries is the honest budget.
-  _depositTrees: BoundedMap<string, import("./types.js").DepositCacheEntry> =
-    new BoundedMap<
-      string,
-      import("./types.js").DepositCacheEntry
-    >(8);
+  _depositTrees: BoundedMap<string, ContentFold> = new BoundedMap<
+    string,
+    ContentFold
+  >(8);
   _depositLens: Set<number> = new Set<number>();
   _internIds: WeakMap<import("../sema.js").Sema, number> = new WeakMap<
     import("../sema.js").Sema,
@@ -507,7 +505,7 @@ export class Mind implements MindContext {
     const seedRand = rng((this.cfg.seed ^ 0x9e3779) >>> 0);
     const seats = makeKeyring(
       this.store.D,
-      Math.max(KEYRING_SEATS, this.cfg.geometry.maxGroup),
+      FOLD_ARITY,
       seedRand,
     );
     this.space = {
@@ -1049,26 +1047,12 @@ export class Mind implements MindContext {
     if (!grow) return data.tree;
     const grown = prevLen > 0 ? concat2(data.bytes, turnBytes) : turnBytes;
     if (prevLen > 0) data.boundaries.push(prevLen);
-    // THE PLAIN FOLD, INCREMENTALLY.  No boundary set is imposed here: the
-    // tree is exactly the tree `perceive(grown)` builds for these bytes, which
-    // is exactly the tree the DEPOSIT path folded when it learnt them.  That
-    // agreement is the whole point — it is what lets a cumulative context
-    // resolve to its trained node, and when it was absent the alignment family
-    // went quadratic (measured: 5.2M cells on a 476-byte context, against 0
-    // when the two sides agree).
-    //
-    // The optimisation is unaffected by dropping the boundaries, because it
-    // never came from them: content cuts are stable under append, so the
-    // incremental fold reuses every segment left of the new turn as the SAME
-    // object (see contentFoldIncremental).  That object identity is what
-    // `resolvedSubtrees` — a WeakMap keyed by node identity — needs in order
-    // to hit at all.  Measured against the stable-prefix fold it replaces:
-    // ~40 rebuilt nodes per turn either way, flat as the context grows
-    // sevenfold, and ~92% of nodes reused by identity in both.
-    //
-    // `data.boundaries` is still tracked, and is still exact — it is API
-    // metadata (ConversationState, answeredSpans, currentTurnStart), not a
-    // fold instruction.
+    // The tree `perceive(grown)` builds, and the one the DEPOSIT path folded when
+    // it learnt these bytes: what lets a cumulative context resolve to its
+    // trained node.  Content cuts are stable under append, so the fold reuses
+    // every segment left of the new turn as the SAME object, and that object
+    // identity is what `resolvedSubtrees` needs in order to hit at all.
+    // `data.boundaries` is API metadata, never a fold instruction.
     const folded = contentFoldIncremental(
       this.space,
       this.alphabet,
@@ -1079,12 +1063,8 @@ export class Mind implements MindContext {
     data.content = folded.fold;
     data.tree = tree;
     data.bytes = grown;
-    // Seeded under the PLAIN content key, and that is now the only key there
-    // is: with no boundary set imposed, this tree IS what `perceive(grown)`
-    // computes, so the memo entry is an ordinary cache hit rather than the
-    // deliberate alias it had to be while the two folds differed.  The entry
-    // saves the pipeline re-folding the context it was just handed.
-    data.perceiveMemo.set(perceiveKey(grown), tree);
+    // An ordinary hit for the pipeline, which is about to perceive these bytes.
+    data.perceiveMemo.set(latin1(grown), tree);
     return tree;
   }
 
@@ -1323,7 +1303,7 @@ export class Mind implements MindContext {
       // fallback's own exact probe of the canonical bytes), so indexing it
       // would only add rows.
       if (bytesEqual(key, bytes)) return;
-      store.canonAdd!(canonHash(key), id);
+      store.canonAdd!(hashOf(key), id);
       added++;
     }, from);
     await store.setMeta("canon.upto", String(maxId + 1));

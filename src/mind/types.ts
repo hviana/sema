@@ -18,17 +18,6 @@ import type { Rationale } from "./rationale.js";
 import type { WindowIndex } from "./evidence.js";
 import type { ContentFold, Grid } from "../geometry.js";
 
-/** One {@link MindContext._depositTrees} entry — see that field's doc.
- *
- *  A PURE WORK CACHE.  It carries the already-folded content segments of a
- *  deposited stream so a longer stream sharing its byte prefix can skip
- *  refolding them.  It holds no turn boundaries and no continuation proof
- *  because the deposit fold imposes nothing: reuse is bit-identical to a cold
- *  fold, so a hit can only save time, never change a tree. */
-export interface DepositCacheEntry {
-  /** The plain content fold's reusable segment state. */
-  content: ContentFold;
-}
 import { concatBytes, indexOf } from "../bytes.js";
 import { restates, type Span, unionSpans } from "./derivation.js";
 import { dominates } from "../geometry.js";
@@ -152,7 +141,7 @@ export interface Attention {
    *  vote (test/55 test 17). */
   peak: number;
   /** DISPERSION: the number of distinct clusters this point's contributing
-   *  regions form, merging any two whose gap is under one river-fold
+   *  regions form, merging any two whose gap is under one
    *  quantum W: not how MUCH evidence, but in how many separate PLACES of the
    *  query it stands.  A coincidental
    *  match — one local phrase resonating with an unrelated stored form —
@@ -327,12 +316,7 @@ export interface MindContext extends GraphSearchHost {
    *
    *  THAT REUSE IS A PRECONDITION, NOT A GIVEN: the keys are node IDENTITIES,
    *  so it hits only while the conversation's fold hands back the SAME Sema
-   *  objects for the unchanged prefix.  `_growContext` rebuilt the whole tree
-   *  with `bytesToTree` on every turn, so every key was fresh and this cache
-   *  could not hit even once — the O(suffix) claim above described an
-   *  intention rather than the code.  It now grows the context through
-   *  contentFoldIncremental, which reuses each already-folded segment as the
-   *  same object (~92% of nodes reused by identity across turns). */
+   *  objects for the unchanged prefix, as contentFoldIncremental does. */
   _resolvedSubtrees: WeakMap<Sema, { id: number; len: number }> | null;
   /** Completed assistant-turn byte spans in the current cumulative query.
    *  Empty for ordinary respond(); response-scoped structural context for
@@ -380,15 +364,14 @@ export interface MindContext extends GraphSearchHost {
    *  (byte-sized); a miss only reads again, never a correctness risk. */
   _contentCache: BoundedMap<number, Content>;
   /** DEPOSIT-path perception cache: content key (latin1) of a deposited
-   *  input → its reusable content-fold state ({@link DepositCacheEntry}).  A
+   *  input → its reusable content-fold state.  A
    *  deposit whose bytes extend a cached entry reuses that entry's
    *  already-folded segments (contentFoldIncremental) — O(turn) per deposit
    *  instead of O(context) — and gets exactly the tree a cold fold would
-   *  give, the same one query-time perception computes.  It holds no turn
-   *  boundaries: the fold imposes none (fold-contract.md).  Written only by
+   *  give, the same one query-time perception computes.  Written only by
    *  conversational deposits, so the 8-entry budget keeps the live chains;
    *  an evicted chain costs a re-fold, never a different tree. */
-  _depositTrees: BoundedMap<string, DepositCacheEntry>;
+  _depositTrees: BoundedMap<string, ContentFold>;
   /** The byte lengths present in {@link _depositTrees} — the candidate
    *  prefix lengths probed (longest first).  Drifts on eviction (a stale
    *  length only costs a miss); cleared with the map when it outgrows the
@@ -425,7 +408,7 @@ export function spliceAll(segs: Seg[]): Uint8Array | null {
  *  substitution.  A recognised site that is itself an entire PRIOR TURN of
  *  a multi-turn query is exactly this shape: it carries a genuine learnt
  *  continuation, but that continuation is something the asker already said
- *  moments later in the SAME query, not a new answer.  Below one river
+ *  moments later in the SAME query, not a new answer.  Below one
  *  window, byte overlap is chance, not evidence — the same floor
  *  every other structural-overlap claim is held to. */
 export function segRestatesQuery(
@@ -524,7 +507,7 @@ export function liftAnswerParts(
  *  ("famous for") is a different claim entirely.
  *
  *  W is the line between them, and it is the same line the rest of the mind
- *  already draws: below one river window byte overlap is chance, not evidence
+ *  already draws: below one window byte overlap is chance, not evidence
  *  (see recognition's site floor).
  *  Counting every scaffolding byte instead — which is what this did first —
  *  made punctuation preservation lose a tie it should win, and test/00's

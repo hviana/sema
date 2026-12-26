@@ -99,3 +99,51 @@ export function sharedEnds(
   while (s < max - p && a[ae - 1 - s] === b[be - 1 - s]) s++;
   return [p, s];
 }
+
+// The integer content hash `idx_node_h` keys on, 32 bits; collisions are
+// resolved by verifying the stored blob, never trusted.  A polynomial in an odd
+// base, whose powers have inverses modulo 2^32: from the prefix sums of one
+// buffer the hash of ANY of its spans is one subtraction and one product
+// ({@link SpanHashes}), so a sweep costs its probes, not their bytes.
+const HASH_BASE = 0x9e3779b1;
+const HASH_UNBASE = 0x0e8b2f51; // HASH_BASE · HASH_UNBASE ≡ 1 (mod 2^32)
+
+/** Spread a span's sum over the 32 bits, its length with it. */
+function hashMix(sum: number, length: number): number {
+  let h = sum ^ length;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** The hash of a span's content. */
+export function hashOf(bytes: Uint8Array): number {
+  let sum = 0, power = 1;
+  for (let i = 0; i < bytes.length; i++) {
+    sum = (sum + Math.imul(bytes[i] + 1, power)) | 0;
+    power = Math.imul(power, HASH_BASE);
+  }
+  return hashMix(sum, bytes.length);
+}
+
+/** {@link hashOf} of every span of one buffer, each in O(1). */
+export class SpanHashes {
+  private readonly sums: Int32Array;
+  private readonly unpowers: Int32Array;
+  constructor(bytes: Uint8Array) {
+    const n = bytes.length;
+    this.sums = new Int32Array(n + 1);
+    this.unpowers = new Int32Array(n + 1);
+    let power = 1;
+    this.unpowers[0] = 1;
+    for (let i = 0; i < n; i++) {
+      this.sums[i + 1] = this.sums[i] + Math.imul(bytes[i] + 1, power);
+      this.unpowers[i + 1] = Math.imul(this.unpowers[i], HASH_UNBASE);
+      power = Math.imul(power, HASH_BASE);
+    }
+  }
+  of(start: number, end: number): number {
+    const sum = (this.sums[end] - this.sums[start]) | 0;
+    return hashMix(Math.imul(sum, this.unpowers[start]), end - start);
+  }
+}

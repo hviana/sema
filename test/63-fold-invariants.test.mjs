@@ -28,6 +28,7 @@ import {
   bytesToTree,
   contentBoundaries,
   estimatorNoise,
+  FOLD_ARITY,
   reachThreshold,
   significanceBar,
 } from "../dist/src/geometry.js";
@@ -39,7 +40,7 @@ import { cosine, makeKeyring, normalize, rng } from "../dist/src/vec.js";
 
 const D = 1024;
 const W = 4;
-const SEATS = 8;
+const SEATS = FOLD_ARITY;
 const mkSpace = () => ({
   D,
   seats: makeKeyring(D, SEATS, rng(1)),
@@ -146,45 +147,29 @@ test("determinism: identical bytes fold to an identical tree, on every byte type
   }
 });
 
-test("a node's gist does not depend on its ROLE — the stable-prefix contract", () => {
-  // fold(prefix) standing alone must equal the node covering that prefix
-  // inside a longer stream: "(s₀·s₁) IS the root the store learnt for the
-  // first two segments' bytes".  A rule applied at only some join sites
-  // breaks this, and with it express() and recognition of a stored form
-  // appearing inside a longer query.
-  const cases = [
-    [E("The owl is "), E("named Sage.")],
-    [E("Michelangelo "), E("sculpted David.")],
-    [E("abcdefgh"), E("ijklmnop")],
-  ];
+test("a node's gist does not depend on its ROLE: it is the fold of its bytes", () => {
+  // A stored form appearing inside a longer stream is the same direction as the
+  // form alone, whatever node of whatever tree covers it.
   const R = rng(5);
-  for (let i = 0; i < 8; i++) {
-    cases.push([gen("uniform", R, 20), gen("uniform", R, 30)]);
-  }
-  for (let i = 0; i < 4; i++) {
-    cases.push([gen("records", R, 24), gen("records", R, 24)]);
-  }
-
-  for (const [pre, rest] of cases) {
-    const whole = bytesToTree(
-      space,
-      alphabet,
-      cat(pre, rest),
-      [pre.length],
-    );
-    let found = null;
+  const streams = [
+    E("The owl is named Sage."),
+    E("Michelangelo sculpted David."),
+    gen("uniform", R, 50),
+    gen("records", R, 48),
+  ];
+  const bytesOf = (n) => n.kids === null ? n.leaf : cat(...n.kids.map(bytesOf));
+  for (const stream of streams) {
     const walk = (n) => {
-      if (span(n) === pre.length && !found) found = n;
+      const alone = gist(bytesOf(n));
+      assert.ok(
+        cosine(n.v, alone) > 0.999,
+        `an inner node must be the fold of its bytes: cos ${
+          cosine(n.v, alone).toFixed(5)
+        }`,
+      );
       (n.kids ?? []).forEach(walk);
     };
-    walk(whole);
-    assert.ok(found, "no node covers the declared prefix");
-    assert.ok(
-      cosine(found.v, gist(pre)) > 0.999,
-      `prefix node must BE fold(prefix): cos ${
-        cosine(found.v, gist(pre)).toFixed(5)
-      }`,
-    );
+    walk(bytesToTree(space, alphabet, stream));
   }
 });
 
@@ -195,7 +180,7 @@ test("magnitude: an interior gist stays raw, at what its bytes say that is new, 
   const R = rng(6);
   let worst = 0, apart = 0;
   const streams = ["uniform", "records", "ramp"].map((k) => gen(k, R, 400));
-  for (const stream of [...streams, new Uint8Array(400).fill(65)]) {
+  for (const stream of [...streams, new Uint8Array(4000).fill(65)]) {
     const root = tree(stream);
     assert.ok(
       Math.abs(mag(root.v) - 1) < 1e-5,
@@ -462,11 +447,11 @@ test("content cuts re-synchronise after an insertion, on every byte type", () =>
   }
 });
 
-test("segments keep their scale, and never exceed the keyring", () => {
+test("segments keep their scale, and never exceed one node", () => {
   // Segment SCALE is load-bearing: the mechanisms downstream are fitted to
   // this distribution, and a rule that halves it costs more than the
-  // structural purity it buys.  The keyring bound is what makes a segment
-  // foldable at all — flatFold seats one child per seat.
+  // structural purity it buys.  The bound is the longest gram a vector
+  // reads, so one flat node says a segment whole.
   for (const kind of CORPORA) {
     const lens = [];
     for (const b of corpus(kind, 9, 120).base) {
@@ -482,7 +467,7 @@ test("segments keep their scale, and never exceed the keyring", () => {
       Math.max(...lens) <= SEATS,
       `${kind}: a ${
         Math.max(...lens)
-      }-byte segment exceeds the ${SEATS}-seat keyring`,
+      }-byte segment exceeds the ${SEATS} bytes a node holds`,
     );
     assert.ok(
       mean >= 3.5 && mean <= 7.5,

@@ -125,12 +125,19 @@ test("5. a skill every learnt form shows is read off any of them", async () => {
       ["The painter of Guernica is Picasso.", "Picasso"],
       ["The painter of Sunflowers is Vincent.", "Vincent"],
     ]);
+    const weighed = [];
     const r = await m.respond(
       "The painter of The Scream is Edvard Munch.",
-      () => {},
+      (s) => {
+        if (s.mechanism.at(-1) === "decideGrounding") weighed.push(...s.inputs);
+      },
     );
     assert.equal(new TextDecoder().decode(r.bytes), "Edvard Munch");
-    assert.equal(r.provenance, "extract");
+    assert.ok(
+      weighed.some((c) =>
+        c.role.startsWith("extract") && c.text === "Edvard Munch"
+      ),
+    );
     await m.store.close();
   }
 });

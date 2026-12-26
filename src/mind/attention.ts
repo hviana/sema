@@ -732,7 +732,7 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
     // "broad, non-discriminative wrapper" this rule exists to exclude, however
     // much of a short query it happens to cover.  Testing it by span alone was
     // safe only while chunks were exactly W bytes: content-defined segments run
-    // up to the keyring's seat count, so on a 15-byte query the 8-byte segment
+    // up to `FOLD_ARITY` bytes, so on a 15-byte query the 8-byte segment
     // "is frigi" counted as dominant and was discarded, leaving CAST one point
     // of attention where it needs two (test/29 D1/D2).  Composites are still
     // filtered exactly as before.
@@ -833,8 +833,8 @@ export async function voteRegions(
     // with the sub-span that actually carries its evidence — see below.
     let { v, start, end } = regions[ri];
     const { chunk } = regions[ri];
-    // BELOW ONE RIVER WINDOW, BYTE IDENTITY IS NOT EVIDENCE.  The same
-    // principle recognition's own `emit` enforces on sites ("below one river
+    // BELOW ONE WINDOW, BYTE IDENTITY IS NOT EVIDENCE.  The same
+    // principle recognition's own `emit` enforces on sites ("below one
     // window, byte overlap is chance"),
     // applied to what the climb calls EXACT.  A content cut may fall W-1 bytes from the last, and a
     // 3-byte string is interned by triviality rather than by evidence.
@@ -851,7 +851,7 @@ export async function voteRegions(
     const subWindow = end - start < W &&
       !(start === 0 && end === query.length);
     // EXACTNESS IS A PROPERTY OF THE CONTENT, NOT OF THIS QUERY'S GROUPING: a
-    // region is known when its bytes are one stored node, and when every river
+    // region is known when its bytes are one stored node, and when every
     // window of it is stored, though the deposit grouped them otherwise.  Held
     // in part it is mixed evidence: it pays the contrast's bar in proportion to
     // what of it is NOT content-addressed.  Read only where the whole-region
@@ -865,7 +865,7 @@ export async function voteRegions(
       }
       return tot === 0 ? 0 : hit / tot;
     };
-    // A sub-window region pays in full: below one river window its byte
+    // A sub-window region pays in full: below one window its byte
     // identity is chance, so it has no coverage to claim.
     const cov = subWindow ? 0 : (regions[ri].known ? 1 : windowCoverage());
     const known = cov >= 1 && !subWindow;
@@ -951,7 +951,7 @@ export async function voteRegions(
 
     // A DILUTED SEGMENT VOTES WITH THE SPAN THAT CARRIES ITS EVIDENCE.
     //
-    // A content segment runs up to the keyring's seat count and folds FLAT, so
+    // A content segment runs up to `FOLD_ARITY` bytes and folds FLAT, so
     // its gist superposes every one of its bytes: an entity inside a longer
     // segment is averaged together with whatever scaffolding shares the
     // segment, and the resonance reads the average.  Measured on

@@ -68,9 +68,11 @@ export function contentOf(bytes: Uint8Array): Content {
       }
       let l = at.get(key);
       if (l === undefined) at.set(key, l = []);
-      let N = 1;
-      for (let t = l.length - 2; t >= 0 && i - l[t] < REACH; t -= 2) N++;
-      l.push(i, 1 / N);
+      l.push(i, 0);
+    }
+    for (const l of at.values()) {
+      const next = novelty();
+      for (let i = 0; i < l.length; i += 2) l[i + 1] = next(l[i]);
     }
     return at;
   });

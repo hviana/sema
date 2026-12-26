@@ -74,7 +74,7 @@ export async function extractBySkill(
 
   // Try ranked anchors IN ORDER until one yields a USABLE extraction — not
   // merely a span-shaped exemplar, but one whose extracted span clears the
-  // same one-river-fold quantum (W) cover.ts's restatedSpan gate already
+  // same one quantum (W) cover.ts's restatedSpan gate already
   // treats as the floor below which byte overlap is chance, not evidence.
   // isSpanShaped (spanShapedOf) is a deliberately permissive sparse-
   // subsequence check — see the section note below — so it accepts exemplars

@@ -1768,8 +1768,8 @@ export class GraphSearch {
     // trained form ("hi" recovered from "W[hi]ch").  At hub scale, where
     // atoms themselves no longer discriminate, that coincidence is noise.
     //
-    // Where the fold cuts is no evidence for it: the river groups by fixed
-    // arity.  Genuine cross-leaf forms are not lost — recognition.ts probes
+    // Where the fold cuts is no evidence for it: it says the last
+    // bytes hashed to a cut.  Genuine cross-leaf forms are not lost — recognition.ts probes
     // EVERY byte offset for the write side's interned windows and emits them as
     // sites, which arrive here as `l.rec`/`r.rec` and stay exempt.
     //

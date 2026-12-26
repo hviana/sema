@@ -116,9 +116,3 @@ export function permute(v: Vec, table: Uint32Array): Vec {
   for (let i = 0; i < v.length; i++) out[i] = v[table[i]];
   return out;
 }
-
-/** Permute into existing buffer — zero allocation. */
-export function permuteInto(out: Vec, v: Vec, table: Uint32Array): Vec {
-  for (let i = 0; i < v.length; i++) out[i] = v[table[i]];
-  return out;
-}

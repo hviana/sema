@@ -1706,17 +1706,6 @@ export function substitutionGrade(
   return 1;
 }
 
-/** Whether `asked` may stand where the corpus holds `stored` at all
- *  ({@link substitutionGrade} above 0). */
-export function substitutes(
-  ctx: MindContext,
-  stored: Uint8Array,
-  asked: Uint8Array,
-  company: number,
-): boolean {
-  return substitutionGrade(ctx, stored, asked, company) > 0;
-}
-
 /** WHETHER A POSITION OF A STORED FORM DISCRIMINATES: another stored form among
  *  `proposals` holds the same bytes around `[s, e)` of `form` — its whole
  *  opening and close, under the response's equivalence — with something else

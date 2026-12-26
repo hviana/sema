@@ -47,7 +47,6 @@ import {
   guidedFirst,
   hubBound,
   hubCap,
-  spanHalo,
   substitutionGrade,
 } from "./traverse.js";
 import { recognise } from "./recognition.js";
@@ -295,13 +294,6 @@ export function orderedRuns(
  *  kind, so the substitution/redirection schemas work unchanged on conceptual
  *  alignment. */
 export interface GradedRun {
-  /** True for a run the CLIMB proposed rather than the byte matcher found — see
-   *  {@link computeWeave}'s phase 2.  Provenance only: a proposed run reaches
-   *  CAST already gated (dominant literal agreement, not frame, and over bytes
-   *  no literal run claimed), so every consumer reads it exactly like any other
-   *  run.  Filtering seat-shaped reads by this flag was tried and is NOT
-   *  needed — the gates, not the flag, are what make it safe. */
-  proposed?: boolean;
   qs: number;
   qe: number;
   cs: number;
@@ -977,24 +969,6 @@ export async function haloSiblings(
   return out;
 }
 
-/** A TEST SURFACE: exported for the tests that pin the synonym strength ladder
- *  (they are its only consumers); nothing in `src/` calls it.
- *
- *  Distributional synonym evidence between arbitrary byte spans. Whole words
- *  need not be independently interned: their stored W-window occurrences are
- *  lifted to episode halos, bundled, and compared. The caller chooses the
- *  derived gate appropriate to its claim (concept identity or analogy). */
-export function spanSynonymStrength(
-  ctx: MindContext,
-  a: Uint8Array,
-  b: Uint8Array,
-): number {
-  const ah = spanHalo(ctx, a);
-  const bh = spanHalo(ctx, b);
-  if (ah === null || bh === null) return 0;
-  return cosine(ah, bh);
-}
-
 /** The DISTRIBUTIONAL matcher between two nodes: mutual-nearest-neighbour
  *  strength, not a pick.  Returns the direct halo cosine, or failing that the
  *  highest mutual-halo-sibling min-score (second-order analogy), or failing
@@ -1056,7 +1030,7 @@ export async function analogyStrength(
 
 /** The STRUCTURAL analogy tier: two nodes are analogs when their byte
  *  streams share a LEARNT frame — a content-addressed flat form of at least
- *  one full river window (W bytes, the perception quantum) that occurs in
+ *  one full window (W bytes, the perception quantum) that occurs in
  *  BOTH.  This is what "playing the same role" means structurally: "Ice is
  *  cold" and "Steel is hard" share the learnt " is " frame even though they
  *  keep disjoint distributional company.  Halos measure company by IDENTITY
