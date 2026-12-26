@@ -139,7 +139,7 @@ export function licence(
     within.asks(id, proposed);
   if (
     !asked && !whole ||
-    answersOtherQuestions(ctx, id, query.length, form.length)
+    answersOtherQuestions(ctx, id, form.length)
   ) {
     ctx.trace?.step(
       rival === id ? "coInstanceAnchor" : "anchorNotAsked",
@@ -231,7 +231,7 @@ function isNamed(
   { form, by }: NonNullable<MechanismResult["names"]>[number],
 ): boolean {
   return (told ? pre.held.names(form, by) : pre.held.quotes(form, by)) &&
-    !answersOtherQuestions(ctx, form, query.length, read(ctx, form).length);
+    !answersOtherQuestions(ctx, form, read(ctx, form).length);
 }
 
 /** The forms a candidate read: as it declares, or else, where it voices a fact

@@ -340,6 +340,8 @@ export interface MindContext extends GraphSearchHost {
     | {
       /** The question's own bytes, as asked. */
       raw: Uint8Array;
+      /** The length of the question this one is a stretch of, or its own. */
+      of: number;
       bytes: Uint8Array;
       index: WindowIndex;
       points?: readonly number[];

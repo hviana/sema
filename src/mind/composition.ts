@@ -242,7 +242,7 @@ export function coverSites(
   const whole = sites.find((s) => s.start === 0 && s.end === query.length);
   if (
     whole !== undefined &&
-    !answersOtherQuestions(ctx, whole.payload, query.length, query.length)
+    !answersOtherQuestions(ctx, whole.payload, query.length)
   ) return [whole];
 
   // A FRAGMENT ANSWERS OTHER QUESTIONS (choice.ts) — and the cover used to
@@ -251,7 +251,7 @@ export function coverSites(
   // refused as, and `Robert` inside `When did Robert Constantin die?` is
   // another entity, whose father the cover voiced.
   const refused = sites.filter((s) =>
-    answersOtherQuestions(ctx, s.payload, query.length, s.end - s.start)
+    answersOtherQuestions(ctx, s.payload, s.end - s.start)
   );
   const leading = sites.filter((s) =>
     !refused.some((r) => r.start <= s.start && s.end <= r.end)
@@ -297,7 +297,7 @@ export function heldSites(
       [...sites, ...out].some((s) => s.start <= p.start && s.end >= p.end)
     ) continue;
     if (
-      answersOtherQuestions(ctx, p.payload, query.length, p.end - p.start)
+      answersOtherQuestions(ctx, p.payload, p.end - p.start)
     ) continue;
     out.push(p);
   }

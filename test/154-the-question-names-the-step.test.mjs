@@ -65,6 +65,9 @@ import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { windowIndex, witness } from "../dist/src/mind/evidence.js";
+import { resolve } from "../dist/src/mind/primitives.js";
+import { answersOtherQuestions } from "../dist/src/mind/choice.js";
+import { defaultMechanisms } from "../dist/src/mechanisms.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 
@@ -410,6 +413,75 @@ test("154.6d what is put at a place is there for every part missing from it", as
     );
   }
   await mind.store.close();
+});
+
+test("154.6e a piece is measured by the whole question, not by the stretch it is asked in", async () => {
+  const mind = new Mind({ seed: 7 });
+  for (const text of ["other", "Any other", "each other", "other men"]) {
+    await mind.ingest(text);
+  }
+  await mind.ingest(deposits([
+    ["Philip of Ibelin", "mother", "Maria Komnene"],
+    ["Maria Antonia of Austria", "mother", "Infanta Blanca of Spain"],
+  ]));
+  const raw = new TextEncoder().encode(" mother?");
+  const id = resolve(mind, raw.subarray(2, 7));
+  assert.ok(mind.store.nextFirst(id, 2).length > 1, "`other` inherits facts");
+  const asked = (of) => {
+    mind._edgeAsked = {
+      raw,
+      of,
+      bytes: raw,
+      index: windowIndex(raw, mind.space.maxGroup),
+    };
+    return answersOtherQuestions(mind, id, 5);
+  };
+  // All there is of a question of its own; a piece of a longer one's stretch.
+  assert.equal(asked(raw.length), false);
+  assert.equal(asked(57), true);
+  await mind.store.close();
+});
+
+test("154.6f a piece of what a premise explains does not answer in its place", async () => {
+  // The title is held whole, and its fact is where the question starts from; a
+  // mechanism that reads one word of the title explains less of the same place.
+  const enc = (t) => new TextEncoder().encode(t);
+  const part = () => ({
+    name: "part",
+    provenance: "part",
+    floor: async () => 1,
+    run: async (_ctx, query) => {
+      const at = new TextDecoder().decode(query).indexOf("Story");
+      return at < 0 ? [] : [{
+        bytes: enc("a tale"),
+        accounted: [[at, at + 5]],
+        moves: 1,
+        piece: true,
+        reads: [],
+      }];
+    },
+  });
+  const mind = new Mind({ seed: 7, mechanisms: [...defaultMechanisms, part] });
+  await mind.ingest([
+    ["Where did Ana Prado study?", "Ana Prado did study in Lisbon."],
+    ...deposits([
+      ["Taipei Story", "director", "Edward Yang"],
+      ["Beat Girl", "director", "Edmond T. Gréville"],
+      ["Jinpa", "director", "Pema Tseden"],
+    ]),
+  ]);
+  assert.doesNotMatch(
+    await mind.respondText("Where did the director of Taipei Story study?"),
+    /a tale/,
+  );
+  await mind.store.close();
+  // Where no whole holds the word, the piece is the answer.
+  const bare = new Mind({ seed: 7, mechanisms: [...defaultMechanisms, part] });
+  await bare.ingest(
+    deposits([["Beat Girl", "director", "Edmond T. Gréville"]]),
+  );
+  assert.equal(await bare.respondText("Is it a Story?"), "a tale");
+  await bare.store.close();
 });
 
 test("154.7 a comparison needs the question to name two things", async () => {

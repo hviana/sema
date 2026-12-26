@@ -19,6 +19,7 @@ import { recognise } from "./recognition.js";
 import { fusionLayer, walkLayer } from "./reasoning.js";
 import {
   answers,
+  clipped,
   closed,
   closeOver,
   type DerivationState,
@@ -133,6 +134,7 @@ export async function think(
     const asked = offsetCanon(ctx, query);
     ctx._edgeAsked = {
       raw: query,
+      of: within?.length ?? query.length,
       bytes: asked,
       index: windowIndex(asked, ctx.space.maxGroup),
     };
@@ -267,6 +269,12 @@ export async function think(
     }
     weigh();
   };
+  const outread = (answer: Candidate | null, whole: Candidate | null) =>
+    answer !== null && whole !== null &&
+    grade(whole.weight) < grade(answer.weight) &&
+    unexplainedSpans(query.length, whole.accounted).every((left) =>
+      clipped(answer.accounted, [left]).length === 0
+    );
   const worthRunning = (floor: number) =>
     best === null || grade(floor) < grade(best.weight);
 
@@ -588,7 +596,12 @@ export async function think(
 
   // (TS cannot see the closure assignments into `best` and narrows it to its
   // initial null, so the read-back needs the assertion.)
-  const decided = (best ?? premise) as Candidate | null;
+  // An answer that explains only a piece of what a premise does, and leaves more
+  // unexplained, reads that piece out of the whole the question holds: `29+1` of
+  // `the director of film 29+1` is the film, and no sum is asked.
+  const decided = (outread(best, premise) ? premise : best ?? premise) as
+    | Candidate
+    | null;
   if (stood.length > 1) {
     // The runner-up is computed BEFORE the decideGrounding step so its grade
     // margin can ride along in the step's structured data payload; the

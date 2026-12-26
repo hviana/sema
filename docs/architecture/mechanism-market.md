@@ -61,8 +61,10 @@ piece used as a learnt form is: `ice 2+2` → `cold 4`.
 `judge`): it is refused where that answers another question, and where the
 question asks past it, it is a premise.
 
-**A premise answers nothing.** It competes only with silence, and is voiced only
-if the walk took it on or a fusion answered what it left:
+**A premise answers nothing.** It competes with silence, and with an answer that
+explains only a piece of what it does (`29+1` in `… of film 29+1`, read as a sum
+where the whole is a film's name: `test/154.6f`), and is voiced only if the walk
+took it on or a fusion answered what it left:
 `Where was the writer of Hamlet born?` starts from who wrote it, and voices
 where he was born or nothing.
 

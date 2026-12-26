@@ -297,17 +297,16 @@ export function chainNext(ctx: MindContext, id: number): number | undefined {
  *  director of …?` is no `The Gentleman from Nowhere`.  A
  *  form learnt whole (`Tell me about X`'s `X`, a defined term) keeps its one
  *  continuation.  A form that is
- *  (nearly) the whole question is not a piece of it: the question says
+ *  (nearly) the whole question — not a stretch of it — is not a piece of it: the question says
  *  nothing beyond it, so its continuations answer THIS question.  Read by
  *  the cover's sites and CAST's substitution subject and redirection. */
 export function answersOtherQuestions(
   ctx: MindContext,
   id: number,
-  queryLen: number,
   siteLen: number,
 ): boolean {
   const asked = ctx._edgeAsked;
-  if (asked === null || queryLen - siteLen < ctx.space.maxGroup) return false;
+  if (asked === null || asked.of - siteLen < ctx.space.maxGroup) return false;
   const nx = ctx.store.nextFirst(id, 2);
   if (nx.length === 0) return false;
   if (!heldWithin(ctx, id) && !subjectOfSeveral(ctx, id)) return false;
@@ -326,7 +325,7 @@ export function answersOtherQuestions(
   return named === null || several === true ||
     byFacts === true &&
       named.every((fact) =>
-        inherits(ctx, id, fact, phraseCap(queryLen, ctx.space.maxGroup))
+        inherits(ctx, id, fact, phraseCap(asked.of, ctx.space.maxGroup))
       );
 }
 
@@ -370,7 +369,7 @@ export function answersUnasked(
     ) >= W;
   return sites.some((st) =>
     st.payload >= 0 && !named(st.start, st.end) &&
-    answersOtherQuestions(ctx, st.payload, query.length, st.end - st.start) &&
+    answersOtherQuestions(ctx, st.payload, st.end - st.start) &&
     ctx.store.nextFirst(st.payload, hubBound(ctx)).includes(id)
   );
 }

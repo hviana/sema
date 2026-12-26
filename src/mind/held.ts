@@ -106,6 +106,11 @@ export class Held {
    *  a form another contests there is contested in each of them. */
   proposed: readonly number[] = [];
 
+  /** The length of the whole question, of which this may be a stretch. */
+  get length(): number {
+    return this.within?.length ?? this.raw.length;
+  }
+
   constructor(
     private readonly ctx: MindContext,
     question: Uint8Array,
