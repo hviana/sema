@@ -65,7 +65,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { coInstanceFiller } from "../dist/src/mind/traverse.js";
+import { coInstanceFiller } from "../dist/src/mind/entities.js";
 import { resolve } from "../dist/src/mind/primitives.js";
 import { windowIndex } from "../dist/src/mind/evidence.js";
 
@@ -697,7 +697,7 @@ test("157.19 a search no entity can end is not run, and a frame is read where an
   // close (`entitiesBetween`).  On the 900 MB store: the slowest question
   // 12.4 s → 3.9 s, two draws 308 s → 250 s, every answer the same.
   const { entitiesIn, entitiesBetween } = await import(
-    "../dist/src/mind/traverse.js"
+    "../dist/src/mind/entities.js"
   );
   const mind = new Mind({ seed: 7, profile: true });
   const people = [

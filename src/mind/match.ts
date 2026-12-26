@@ -29,28 +29,21 @@
 // tuned); the STRUCTURAL gate that is a byte predicate rather than a
 // threshold — isSpanShaped — lives here beside the matchers it gates.
 
-import { cosine, Vec } from "../vec.js";
-import { type Content, contentOf } from "../kernel.js";
-import { LifeMemo } from "../memo.js";
+import { type Content } from "../kernel.js";
 import type { Hit } from "../store.js";
-import { conceptThreshold, phraseCap } from "../geometry.js";
-import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
-import { type Span, unionSpans } from "./derivation.js";
-import { survives } from "./evidence.js";
+import { LifeMemo } from "../memo.js";
 import type { MindContext } from "./types.js";
-import { windowAt } from "./canonical.js";
-import { foldTree, perceive, read, resolve } from "./primitives.js";
-import {
-  chainNext,
-  chooseAmong,
-  chooseNext,
-  guidedFirst,
-  hubBound,
-  hubCap,
-  substitutionGrade,
-} from "./traverse.js";
-import { recognise } from "./recognition.js";
 import type { Site } from "./graph-search.js";
+import { cosine, Vec } from "../vec.js";
+import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
+import { chainNext, chooseAmong, chooseNext, guidedFirst } from "./choice.js";
+import { conceptThreshold, phraseCap } from "../geometry.js";
+import { foldTree, perceive, read, resolve } from "./primitives.js";
+import { hubBound, hubCap } from "./scale.js";
+import { recognise } from "./recognition.js";
+import { sharedStretches } from "./align.js";
+import { substitutionGrade } from "./substitution.js";
+import { windowAt } from "./canonical.js";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // MATCHERS — locating learned structure in/against bytes, by graded strictness
@@ -157,135 +150,6 @@ export function alignRuns(
   return runs.sort((a, b) => a.qs - b.qs);
 }
 
-/** Where a stream writes each of its grams of one length: kept as long as the
- *  stream is, which one question reads against many forms. */
-const SEEDS = new LifeMemo<Map<number, Map<string, number[]>>>(() => new Map());
-function seedsOf(query: Uint8Array, quantum: number): Map<string, number[]> {
-  const kept = SEEDS.of(query);
-  let seeds = kept.get(quantum);
-  if (seeds !== undefined) return seeds;
-  kept.set(quantum, seeds = new Map());
-  for (let i = 0; i + quantum <= query.length; i++) {
-    const gram = latin1(query.subarray(i, i + quantum));
-    const bucket = seeds.get(gram);
-    if (bucket === undefined) seeds.set(gram, [i]);
-    else bucket.push(i);
-  }
-  return seeds;
-}
-
-/** Every maximal stretch the two streams share, longest first, by
- *  seed-and-extend over windows of `space.maxGroup`. */
-export function sharedStretches(
-  ctx: MindContext,
-  query: Uint8Array,
-  ct: Uint8Array,
-): Array<{ qs: number; qe: number; cs: number; len: number }> {
-  if (ctx.meter) {
-    ctx.meter.alignments++;
-    // The alignment family's honest unit: the seed index is O(|query|) but
-    // the run extension is O(|query|·|ct|) in the worst case, and a weave
-    // that starts scanning conversation-length contexts shows up HERE long
-    // before it shows up in a call count.
-    ctx.meter.alignCells += query.length * ct.length;
-  }
-  // Seeded at W, not at the W − 1 the write side also interns: that floor lets a
-  // LOOKUP reach a form cut elsewhere, while two streams compared byte by byte
-  // agree on three bytes by chance.
-  const quantum = Math.min(ctx.space.maxGroup, ct.length);
-  if (quantum < 1 || query.length < quantum) return [];
-  const seeds = seedsOf(query, quantum);
-  const found: Array<{ qs: number; qe: number; cs: number; len: number }> = [];
-  for (let j = 0; j + quantum <= ct.length; j++) {
-    const bucket = seeds.get(latin1(ct.subarray(j, j + quantum)));
-    if (bucket === undefined) continue;
-    for (const i of bucket) {
-      if (i > 0 && j > 0 && query[i - 1] === ct[j - 1]) continue;
-      let len = quantum;
-      while (
-        i + len < query.length && j + len < ct.length &&
-        query[i + len] === ct[j + len]
-      ) len++;
-      found.push({ qs: i, qe: i + len, cs: j, len });
-    }
-  }
-  return found.sort((a, b) => b.len - a.len);
-}
-
-/** The longest stretch two streams share, or null when they share none. */
-export function longestRun(
-  ctx: MindContext,
-  query: Uint8Array,
-  ct: Uint8Array,
-): { qs: number; qe: number; cs: number } | null {
-  return sharedStretches(ctx, query, ct)[0] ?? null;
-}
-
-/** The runs two streams share in ONE order: the longest stretch they share, and
- *  the same of what stands before it on both sides and of what stands after.  A
- *  stretch that reaches into one already kept is cut there, not dropped: two
- *  parts often share the byte they meet at. */
-export function orderedRuns(
-  ctx: MindContext,
-  query: Uint8Array,
-  ct: Uint8Array,
-): Array<{ qs: number; qe: number; cs: number }> {
-  type Stretch = { qs: number; cs: number; len: number };
-  const runs: Array<{ qs: number; qe: number; cs: number }> = [];
-  const least = Math.min(ctx.space.maxGroup, ct.length);
-  /** The runs of one part of both, `all` the longest first and, of those as
-   *  long, the first of the query first.  What stands before a run is read
-   *  inside and what stands after it next, so a stretch that ends before the
-   *  part is done with. */
-  const within = (
-    all: readonly Stretch[],
-    [q0, q1]: [number, number],
-    [c0, c1]: [number, number],
-  ): void => {
-    let done = 0;
-    while (Math.min(q1 - q0, c1 - c0) >= least) {
-      let best: Stretch | null = null;
-      for (let i = done; i < all.length; i++) {
-        const { qs, cs, len } = all[i];
-        // Cut to the part a stretch only shortens.
-        if (
-          best !== null &&
-          (len < best.len || (len === best.len && qs >= best.qs))
-        ) break;
-        if (qs + len - q0 < least || cs + len - c0 < least) {
-          if (i === done) done++;
-          continue;
-        }
-        const from = Math.max(0, q0 - qs, c0 - cs);
-        const cut: number = Math.min(len, q1 - qs, c1 - cs) - from;
-        if (
-          cut >= least &&
-          (best === null || cut > best.len ||
-            (cut === best.len && qs + from < best.qs))
-        ) best = { qs: qs + from, cs: cs + from, len: cut };
-      }
-      if (best === null) return;
-      const { qs, cs, len } = best;
-      if (Math.min(qs - q0, cs - c0) >= least) {
-        within(
-          all.slice(done).filter((r) => r.qs < qs && r.cs < cs),
-          [q0, qs],
-          [c0, cs],
-        );
-      }
-      runs.push({ qs, qe: qs + len, cs });
-      [q0, c0] = [qs + len, cs + len];
-    }
-  };
-  within(
-    sharedStretches(ctx, query, ct)
-      .sort((a, b) => b.len - a.len || a.qs - b.qs),
-    [0, query.length],
-    [0, ct.length],
-  );
-  return runs;
-}
-
 /** A run from {@link alignGraded} — the ALIGNED matcher extended with the
  *  same graded-evidence ladder as {@link locate}.  Literal runs carry
  *  `weight = 1` (exact match is full evidence); halo-matched site runs carry
@@ -298,28 +162,6 @@ export interface GradedRun {
   qe: number;
   cs: number;
   weight: number;
-}
-
-/** WHETHER ONE FORM IS THE OTHER WRITTEN DIFFERENTLY: laid on one another in one
- *  order, each writes all of the other but the damage a form tolerates
- *  ({@link survives}), the reading by which a question writes a stored form. */
-export function isWrittenAs(
-  ctx: MindContext,
-  a: Uint8Array,
-  b: Uint8Array,
-): boolean {
-  const [open, close] = sharedEnds(a, b);
-  const [inA, inB] = [a, b].map((x) => x.subarray(open, x.length - close));
-  const runs = orderedRuns(ctx, inA, inB);
-  const said = (x: Uint8Array, at: (r: typeof runs[0]) => number): Span[] =>
-    unionSpans([
-      [0, open],
-      ...runs.map((r): Span => [open + at(r), open + at(r) + r.qe - r.qs]),
-      [x.length - close, x.length],
-    ].filter(([s, e]) => e > s) as Span[]);
-  const W = ctx.space.maxGroup;
-  return survives(W, contentOf(a), [[0, a.length]], said(a, (r) => r.qs), 0) &&
-    survives(W, contentOf(b), [[0, b.length]], said(b, (r) => r.cs), 0);
 }
 
 /** The GRADED alignment matcher: extends literal W-gram alignment
@@ -474,9 +316,7 @@ export interface AlignGap {
  *  runs of at least W bytes across mismatch gaps.  Each gap's LENGTH is the
  *  pair's own extent (a gap cannot be longer than the bytes it spans) and the
  *  sweep's WORK is proportional to the bytes a run spans (the context's windows
- *  are indexed once, then the query's are walked) — the arity bound
- *  (`chainReach`) used to cap BOTH, and truncated every learned frame whose
- *  slot was longer.  Each sweep owns its own budget, so an exhausted right
+ *  are indexed once, then the query's are walked).  Each sweep owns its own budget, so an exhausted right
  *  sweep never starves the left one.  Returns the matched query spans and the
  *  mismatch pairs between consecutive runs.
  *
@@ -931,6 +771,7 @@ export function bestHaloMate<T>(
  *  no halo.  The one sibling enumeration behind the concept hop, the
  *  reasoning stage's synonym expansion, and the analogy matcher below. */
 const haloSiblingMemo = new LifeMemo<Map<number, Hit[]>>(() => new Map());
+
 export async function haloSiblings(
   ctx: MindContext,
   id: number,
@@ -1132,9 +973,7 @@ export async function follow(
   }
 
   // Direct successors to the fixpoint.  Only the FIXPOINT's bytes are
-  // returned, so the walk tracks node ids and reads bytes exactly once at
-  // the end — a K-hop chain used to pay K full reconstructions and discard
-  // K−1 of them.
+  // returned, so the walk tracks node ids and reads bytes exactly once at the end.
   while (!seen.has(next)) {
     seen.add(next);
     const fwd = chainNext(ctx, next);

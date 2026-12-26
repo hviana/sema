@@ -634,9 +634,8 @@ export interface ClosureLayer {
  *
  *  THE LAW'S FIRST CLAUSE IS APPLIED HERE, ONCE.  A FIXED state admits no
  *  transition (`admissible` refuses it before anything else), so no layer is
- *  entered at all — the decision a caller used to spell as "skip the walk for a
- *  complete grounding, and skip the fusion too" is the law's, not the caller's,
- *  and it is taken before any layer pays for an offer it could never have
+ *  entered at all — a complete grounding is neither walked nor fused, by the
+ * law and not by the caller — and that is decided before any layer pays for an offer it could never have
  *  taken.
  *
  *  `enter` wraps each entered layer's walk — the caller's instrumentation (a

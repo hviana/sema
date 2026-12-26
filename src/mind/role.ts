@@ -36,15 +36,15 @@ import { bindSeat, companySignature } from "../sema.js";
 import { chainReach, phraseCap, significanceBar } from "../geometry.js";
 import { bytesEqual, indexOf } from "../bytes.js";
 import { windowIds } from "./canonical.js";
-import { holdersFrom } from "./junction.js";
+import { holdersFrom } from "./holders.js";
 import { read } from "./primitives.js";
+import { offsetCanon } from "./align.js";
 import {
-  offsetCanon,
   oldestContexts,
   rarestWindow,
   rarestWindows,
   windowRarity,
-} from "./traverse.js";
+} from "./windows.js";
 import { rItem } from "./trace.js";
 import type { MindContext } from "./types.js";
 
@@ -157,7 +157,8 @@ function roleReach(ctx: MindContext, len: number): number {
  *  by their bytes (`holdersFrom`).  THREE ANSWERS: `held`; `apart`, every
  *  holder the climb reaches read and none writing another spelling;
  *  `saturated`, a spelling too common to enumerate, a page left unread, or a
- *  holder longer than a role reads — on which the caller abstains. */
+ *  holder longer than a role reads — which shows no exemption, so the role's
+ *  own reading stands. */
 function spelledOtherwise(
   ctx: MindContext,
   span: Uint8Array,
@@ -254,7 +255,7 @@ function rolesAgree(
  *  class has another use to be: one the corpus writes in no spelling but the
  *  member's is the member, in a frame the corpus has not yet written around it.
  *  The same bytes are never asked. */
-export function isWrittenAs(
+export function writesForm(
   ctx: MindContext,
   bytes: Uint8Array,
   [start, end]: readonly [number, number],

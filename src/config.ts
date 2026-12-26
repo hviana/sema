@@ -26,7 +26,7 @@ export interface StoreConfig {
    *  ceil(efSearch / 4).  Inserts have no quality knob — the partitioned
    *  index routes and appends, so ingestion cost is flat by construction. */
   efSearch: number;
-  /** Compact the in-memory vector indices after this many vectors are written.
+  /** Compact the vector indices after this many vectors are written.
    *  Compaction rebuilds an index from its live codes to reclaim the slots left
    *  by tombstoned (updated/deleted) halo entries; pacing it on write VOLUME
    *  (not on a flush count that goes quiet during repeat-heavy training) keeps

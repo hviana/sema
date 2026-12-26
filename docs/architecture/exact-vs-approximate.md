@@ -52,7 +52,7 @@ strongest grade (`licensedVariants`). A use names a step only at grade 2
 (`evidence.md`); a swapped span answers only where the corpus shows the swap
 (`licensedReading`). A canonical site swaps spelling, refused where its role and
 the member's meet below `significanceBar` on a side both read and the corpus
-writes the class in another spelling (`role.ts`, `isWrittenAs`). Bars:
+writes the class in another spelling (`role.ts`, `writesForm`). Bars:
 `thresholds.md`.
 
 ## Graded ladders — exact first, never reordered
@@ -71,7 +71,7 @@ preferred and never overridden. A new matcher is a tier of the shared family
 - `crossRegionVotes` (`mind/attention.ts`): exact joint containers → one synonym
   → two synonyms → `structuralResonance` (an imagined whole: hardest gate, no
   byte containment).
-- `chooseNext` (`mind/traverse.ts`): a continuation the question names
+- `chooseNext` (`mind/choice.ts`): a continuation the question names
   (`evidence.md`) → distributional support (`prevCount`, then halo mass) →
   first-inserted.
 

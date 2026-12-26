@@ -51,7 +51,7 @@ export interface GraphSearchHost {
     starts: ReadonlySet<number>;
   };
   chooseNext?(node: number): number | undefined;
-  /** The next link of a chain, where decided (traverse.ts, `chainNext`). */
+  /** The next link of a chain, where decided (choice.ts, `chainNext`). */
   chainNext?(node: number): number | undefined;
   /** The lengths `p` for which `prefix ‖ tail[0..p]` IS A STORED NODE, ascending
    *  — the join's candidate set, in the tail's own coordinates.  Optional: a host
@@ -499,7 +499,7 @@ export function liftAnswerParts(
 /** The SCAFFOLDING of a lifted answer: the spans of the question it carries
  *  through that nothing recognised (see {@link liftAnswerParts}).
  *
- *  ONLY RUNS OF AT LEAST ONE RIVER WINDOW COUNT.  Not all carried-through
+ *  ONLY RUNS OF AT LEAST ONE WINDOW COUNT.  Not all carried-through
  *  bytes are a failure to explain: a period, a question mark, the space
  *  between two fused topics are GLUE — they belong to the answer's surface,
  *  and dropping them to look better-derived would be a worse answer, not a

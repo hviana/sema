@@ -162,7 +162,7 @@ test("a walk's cached parents never change what a later walk reaches", async () 
   // reached depended on what had been asked before it.  A cache may cost speed,
   // never reach (caches.md).
   const { Mind, SQliteStore } = await import("../dist/src/index.js");
-  const { holdersFrom } = await import("../dist/src/mind/junction.js");
+  const { holdersFrom } = await import("../dist/src/mind/holders.js");
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   const pairs = [];
   for (
@@ -237,7 +237,7 @@ test("the hub-window memo is a cache of the store as it is", async () => {
   // Keyed by the bytes object alone, the hub reading of a buffer read before a
   // deposit was returned after it: what was rare stayed rare.
   const { Mind, SQliteStore } = await import("../dist/src/index.js");
-  const { hubWindows } = await import("../dist/src/mind/traverse.js");
+  const { hubWindows } = await import("../dist/src/mind/windows.js");
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([["the zorb", "one"]]);
   const bytes = new TextEncoder().encode("the zorb");

@@ -1,9 +1,7 @@
 // mechanisms/prefix-completion.ts — Grounding a query that IS the opening of a
 // trained form (Grounding V).
 //
-// A MECHANISM, NOT A TIER. This used to run inside recall's refusal path, in a
-// fixed if-chain that first-match-wins — the shape CAST was refactored away
-// from, where placement rather than the cost ladder decided. Its claim is
+// A MECHANISM, NOT A TIER. Its claim is
 // maximal (every query byte literally matched, from offset zero, against a
 // trained form) at one STEP, so as a market candidate it competes honestly and
 // the decider weighs it like everything else. It is registered LAST: recall's
@@ -11,7 +9,7 @@
 // CONTAINMENT one, and on an exact grade tie the identity claim is the stronger
 // evidence — the same ordering exact-vs-approximate.md's ladders use.
 //
-// Its SUPPLY moved too, and further: `formsOpenedBy` (traverse.ts) answers a
+// Its SUPPLY is no part of it: `formsOpenedBy` (windows.ts) answers a
 // question about the STORE — "which trained forms does this byte run open?" —
 // so it is retrieval machinery any mechanism may ask, not this one's private
 // helper.
@@ -43,7 +41,7 @@
 // So this is a RETRIEVABILITY gap, not a semantic one, and the ANN is the wrong
 // instrument for it: a proper prefix's gist cannot rank its own continuation.
 // The repair is CONTENT-ADDRESSED (exact-vs-approximate.md) — `formsOpenedBy`
-// (traverse.ts) reads the leaf-id WINDOW index the write side already maintains
+// (windows.ts) reads the leaf-id WINDOW index the write side already maintains
 // and answers "which trained forms does this byte run open?" in a bounded √N
 // walk. That is this mechanism's first supply. The response's memoised top-k
 // `resonance()` is the second, for prefixes long enough that the gist still
@@ -77,7 +75,7 @@ import { phraseCap } from "../../geometry.js";
 import type { MindContext } from "../types.js";
 import { bytesEqual } from "../../bytes.js";
 import { rItem } from "../trace.js";
-import { formsOpenedBy } from "../traverse.js";
+import { formsOpenedBy } from "../windows.js";
 import { STEP } from "../graph-search.js";
 import type { PipelineMechanism } from "../pipeline-mechanism.js";
 

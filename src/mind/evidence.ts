@@ -22,7 +22,7 @@
 // is never witnessed.
 //
 // Layering: bytes, the kernel and the span algebra only — importable from
-// traverse.ts and everything above it.
+// every module that reads the store.
 
 import { latin1 } from "../bytes.js";
 import { DAMAGE, damageLeaves } from "../geometry.js";

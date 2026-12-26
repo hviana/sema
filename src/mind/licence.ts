@@ -19,18 +19,18 @@ import { explainsMost, saysIn } from "./evidence.js";
 import { Held } from "./held.js";
 import type { MechanismResult, Precomputed } from "./pipeline-mechanism.js";
 import { read, resolve } from "./primitives.js";
-import { isWrittenAs } from "./role.js";
+import { writesForm } from "./role.js";
 import { rItem, rNode } from "./trace.js";
 import {
   answersOtherQuestions,
   answersUnasked,
   askedEvidence,
   guidedFirst,
-  hubBound,
-  licensedReading,
-  offsetCanon,
-  scaffoldSpans,
-} from "./traverse.js";
+} from "./choice.js";
+import { hubBound } from "./scale.js";
+import { licensedReading } from "./substitution.js";
+import { offsetCanon } from "./align.js";
+import { scaffoldSpans } from "./windows.js";
 import type { MindContext } from "./types.js";
 
 /** What the question says of a form it may be answered by. */
@@ -120,7 +120,7 @@ export function licence(
   const rival = held.against(id, proposed);
   const { within } = pre;
   const isForm = as !== null || !held.full(id) || spans.length !== 1 ||
-    isWrittenAs(ctx, query, spans[0], id);
+    writesForm(ctx, query, spans[0], id);
   // A stretch says no more of a form than the question it is cut from: what that
   // one writes in place of a part of it is no less there, unless the stretch is
   // a piece of what this one alone tells.

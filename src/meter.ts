@@ -78,7 +78,7 @@ export class Meter {
   nodeRecords = 0;
   /** `store.bytes` / `store.bytesPrefix` — one reconstruction request. */
   byteReads = 0;
-  /* * Bytes actually handed back by those reads — the real I/O volume, and the
+  /** Bytes actually handed back by those reads — the real I/O volume, and the
    *  number that exposes an unbounded read (bounded-reads.md) that a call count
    * alone hides. */
   bytesRead = 0;
@@ -124,7 +124,7 @@ export class Meter {
   wholeProbes = 0;
   /** `Held.at` — stored forms read against the question on their bytes. */
   formsHeld = 0;
-  /** Steps the question named by the USE of a span (traverse.ts `byUse`). */
+  /** Steps the question named by the USE of a span (asked.ts `byUse`). */
   useNamings = 0;
 
   // ── Extensions ──────────────────────────────────────────────────────────
@@ -140,6 +140,8 @@ export class Meter {
    *  a query on a large store, and the one counter that grows with N when a
    *  budget is missing. */
   annVectorReads = 0;
+  /** Rows of the content index those descents read from storage. */
+  annStorageReads = 0;
   /** `resonateHalo` calls. */
   haloQueries = 0;
 
@@ -153,8 +155,7 @@ export class Meter {
   /** `perceive` calls served from the per-response / conversation memo. */
   perceiveHits = 0;
   /** Bytes walked by the IDENTITY fold (`exactNode` — the fold's shape read
-   *  for its node id, no vectors).  Perception's content-addressed half: what
-   *  used to show up in `perceivedBytes` when every resolve folded vectors. */
+   *  for its node id, no vectors): perception's content-addressed half. */
   identityBytes = 0;
   /** Branches the read side named by their BYTES — the flat node the write
    *  side reused when the children named none (primitives.ts `branchNaming`). */
@@ -292,12 +293,12 @@ export class Meter {
   pivotSteps = 0;
   /** `chooseNext` picks the question NAMED — a continuation one of whose own
    *  establishing contexts the question (plus the node) wholly witnesses
-   *  (traverse.ts, the exact tier). */
+   *  (asked.ts, `witnessedEntry`). */
   askedContinuations = 0;
   /** Predecessor rows that exact tier read, against its shared √N budget. */
   askedPredecessorReads = 0;
   /** Points the question holds with one span left out, admitted as held
-   *  (traverse.ts, `heldPoints`). */
+   *  (points.ts, `heldPoints`). */
   heldLeftOut = 0;
   /** Establishing contexts whose opening that tier read: each once per
    *  question, however many nodes were asked about (`contextHeads`). */
@@ -308,49 +309,49 @@ export class Meter {
   askedReadsSaturated = 0;
   /** Picks named by a CO-INSTANCE of the question — another instance of its
    *  frame whose continuation carries the relation over to this node by an
-   *  exact substitution (traverse.ts, `byCoInstance`). */
+   *  exact substitution (instances.ts, `byCoInstance`). */
   coInstanceNamings = 0;
   /** Proposed co-instances that tier read and witnessed. */
   coInstanceReads = 0;
   /** Picks named by a co-instance's DERIVATION — two hops from its filler to
    *  its continuation, meeting at an entity, carried over in order
-   *  (traverse.ts, `byCoInstance`). */
+   *  (instances.ts, `byCoInstance`). */
   chainNamings = 0;
   /** Entities a derivation's path search expanded — one read of their facts
-   *  each, out of the exact tier's allowance (traverse.ts, `pathSteps`). */
+   *  each, out of the exact tier's allowance (paths.ts, `pathSteps`). */
   pathExpansions = 0;
   /** Derivation searches not run: the fact they would end at shows, from its
-   *  own predecessors, that no entity can arrive (traverse.ts `arrivesAt`). */
+   *  own predecessors, that no entity can arrive (paths.ts `arrivesAt`). */
   pathsUnarrivable = 0;
   /** Searches run without that reading: pairing the fact's predecessors
    *  would have cost more than the allowance. */
   pathArrivalsUnread = 0;
   /** Path searches that spent an allowance — entities and ways, or the
    *  establishing contexts read (`searchReads`) — without reaching the
-   *  instance's answer, and so read no derivation (traverse.ts, `pathSteps`). */
+   *  instance's answer, and so read no derivation (paths.ts, `pathSteps`). */
   pathReadsSaturated = 0;
   /** Ways a derivation's path search carried into the entities it stood on —
    *  each further way into one entity charged to the search's allowance
-   *  (traverse.ts, `searchWays`). */
+   *  (paths.ts, `searchWays`). */
   pathWays = 0;
   /** A derivation's exact lookups whose continuations came back at the
    *  allowance: the oldest were read, any beyond them unseen
    *  (bounded-reads.md) — a step's naming or its replay — and facts whose
-   *  establishing contexts did, which name no step (traverse.ts). */
+   *  establishing contexts did, which name no step (instances.ts). */
   derivationReadsSaturated = 0;
   /** Continuations a derivation's step did not name because they hold no
-   *  entity that is what every instance's was there (traverse.ts,
+   *  entity that is what every instance's was there (instances.ts,
    *  `byCoInstance`, `factFrames`). */
   conditionWithheld = 0;
   /** Instances read into a one-thing reading's cohort: each one's answer cut
    *  and its filler's facts read once, for the arrival by the answer, the
-   *  contest and the restated spelling (traverse.ts, `relationFrames`). */
+   *  contest and the restated spelling (instances.ts, `relationFrames`). */
   answerArrivals = 0;
   /** Forms read as instances of a question about two things, their things
-   *  parted around a shared run (traverse.ts, `convergenceOf`). */
+   *  parted around a shared run (convergence.ts, `convergenceOf`). */
   convergenceReads = 0;
   /** Co-instances read off the reach of the question's rarest frame window,
-   *  beside the climb's own points (traverse.ts, `relationFrames`,
+   *  beside the climb's own points (instances.ts, `relationFrames`,
    *  `readConvergence`). */
   coInstanceSiblings = 0;
   /** Role profiles read: one span's windows bound to where they stand
@@ -360,17 +361,17 @@ export class Meter {
    *  stored member never stands (role.ts, `rolesAgree`). */
   roleRefusals = 0;
   /** Chains ended at a node with several continuations the question names none
-   *  of (traverse.ts, `chainNext`). */
+   *  of (choice.ts, `chainNext`). */
   chainsUndecided = 0;
   /** Canonical sites kept though their role disagreed: the corpus writes the
    *  span's class in no spelling but the member's (role.ts,
    *  `spelledOtherwise`). */
   roleKept = 0;
   /** Frames whose window was a hub, read as a sample of the oldest contexts
-   *  holding their narrowest window (traverse.ts, `siblingInstances`). */
+   *  holding their narrowest window (windows.ts, `siblingInstances`). */
   siblingsSampled = 0;
   /** Nodes read to tell whether another context holds a span of the question
-   *  (traverse.ts, `heldElsewhere`). */
+   *  (windows.ts, `heldElsewhere`). */
   holderVisits = 0;
   /** Cover sites dropped as FRAGMENTS whose several continuations the question
    *  names none of (mechanisms/cover.ts). */
@@ -496,7 +497,7 @@ export class Meter {
     }
   }
 
-  /* * Time one SYNCHRONOUS phase.  The sync/async seam is a real contract
+  /** Time one SYNCHRONOUS phase.  The sync/async seam is a real contract
    * (meter.md) — perception, recognition and the graph search are synchronous —
    * so a synchronous layer must not be wrapped in `time`'s promise just to be
    * measured: that would make the profiled path await where the unprofiled one

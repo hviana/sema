@@ -9,14 +9,12 @@ import { Held } from "./held.js";
 import type { MindContext } from "./types.js";
 import { read, resolve } from "./primitives.js";
 import { phraseCap, twoQuanta } from "../geometry.js";
-import {
-  guidedFirst,
-  hubBound,
-  namedContinuations,
-  offsetCanon,
-} from "./traverse.js";
+import { guidedFirst, namedContinuations } from "./choice.js";
+import { hubBound } from "./scale.js";
+import { offsetCanon } from "./align.js";
 import { unspoken, type WindowIndex, windowIndex } from "./evidence.js";
-import { containsSpan, follow, orderedRuns } from "./match.js";
+import { containsSpan, follow } from "./match.js";
+import { orderedRuns } from "./align.js";
 import { joinWithBridge, pivotInto } from "./resonance.js";
 import {
   clipped,
@@ -190,10 +188,9 @@ export function walkLayer(
   // material and the graph bound the walk, not a count.
   const qv = pre.content;
   // NO PRODUCER OWNS THE NEXT STEP.  A grounding that declared what it voiced
-  // (cast/join) used to MOVE through any further term inside its answer,
-  // unasked — `Who is the director of The Jerk?` grounded by CAST walked on to
-  // `The country of citizenship of Carl Reiner is American.`  What it voiced
-  // still bounds what may be pivoted through (`voiced`, pivotInto); whether a
+  // (cast/join) moves through a further term inside its answer only where the
+  // question asks: `Who is the director of The Jerk?` does not walk on to `The
+  // country of citizenship of Carl Reiner is American.`  What it voiced bounds what may be pivoted through (`voiced`, pivotInto); whether a
   // step is taken is the naming rule below, the same for every mechanism.
   let hop = 0;
   let t: ReturnType<Rationale["enter"]> | undefined;
@@ -348,7 +345,7 @@ export function walkLayer(
     }
     // THE STEP THE QUESTION ASKS FOR.  The hop `follow` took is NAMED when one
     // of its establishing contexts is witnessed by what of the question no
-    // product has restated yet, plus the pivot itself (traverse.ts,
+    // product has restated yet, plus the pivot itself (choice.ts,
     // `namedContinuations`): `Where was the place of death of the director of
     // film Beat Girl?` names `Edmond T. Gréville place of death` once the first
     // hop has restated `director` and `Beat Girl` — and `Who is the father of
@@ -487,8 +484,7 @@ export function walkLayer(
       ctx.meter.reasonSteps += steps;
       // The accounting the law's witnesses added, summed by the law's own function
       // over the tail of the state's list — and computed ONLY when a meter is
-      // attached: this used to slice and MAP a fresh array on every response, for a
-      // counter that usually does not exist.  One allocation, under the meter.
+      // attached.
       ctx.meter.reasonAccountedBytes += spanBytes(
         closed_.accounted.slice(d0.accounted.length),
       );
@@ -590,9 +586,7 @@ export function fusionLayer(
     // (extraction), it already spans all the query's pieces — fusion
     // would only add noise from unrelated stored contexts.  The gate is
     // STRICT containment (resolved node in the query's tree, or a contiguous
-    // byte run): the old sparse-subsequence test was trivially satisfied by
-    // short answers over long queries, silently starving multi-topic queries
-    // of fusion.
+    // byte run): a sparse subsequence is found in any long enough query.
     if (containsSpan(ctx, query, primary)) return null;
 
     // WHAT THE ANSWER LEAVES UNEXPLAINED IS A QUESTION OF ITS OWN.  Each stretch

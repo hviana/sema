@@ -390,11 +390,8 @@ export function registerNumeric(r: OperationRegistry): void {
   // A derivative, an integral, a limit, an optimisation — these act on a
   // FUNCTION, given as a symbol (the expression's bytes) plus point/bounds.  The
   // function is sampled by ctx.evalExpr, which evaluates the expression by a
-  // RECURSIVE application of the same ALU (see expr.ts).  Their surface `forms`
-  // are CONCEPT forms — words a query might literally carry ("derivative",
-  // "integral", "limit") — but the GENERIC, modality-agnostic recognition is by
-  // resonance over these same concepts (pipeline.ts's recogniseOp), so an operation
-  // the bytes do not spell at all is still recognised by meaning.  These ops
+  // RECURSIVE application of the same ALU (see expr.ts).  They are named by the
+  // words a query carries ("derivative", "integral", "limit").  These ops
   // decline (return their first operand unchanged is wrong; instead they throw,
   // which the Alu facade maps to "rule does not fire") when no evaluator is
   // wired or the expression is unparseable — synthesis stays evidence-based.

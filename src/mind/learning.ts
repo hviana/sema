@@ -15,7 +15,7 @@ import {
 import { canonicalWindows } from "./canonical.js";
 import { flatBytesKids } from "../store.js";
 import { rItem, rNode } from "./trace.js";
-import { hubBound } from "./traverse.js";
+import { hubBound } from "./scale.js";
 import {
   dominates,
   estimatorNoise,

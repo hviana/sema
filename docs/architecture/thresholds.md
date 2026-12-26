@@ -59,8 +59,8 @@ The vector bars meet RaBitQ estimates, not exact cosines: benign for inequality
 gates over broad regions, and why no bar ever decides identity
 (`exact-vs-approximate.md`).
 
-The formulas live in `src/geometry.ts`, `src/mind/traverse.ts` (corpus scale)
-and `src/mind/canonical.ts` (windows). A new bar is added there, never to
+The formulas live in `src/geometry.ts`, `src/mind/scale.ts` (corpus scale) and
+`src/mind/canonical.ts` (windows). A new bar is added there, never to
 `config.ts`.
 
 ## Two derivations that bite

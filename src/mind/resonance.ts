@@ -2,7 +2,6 @@
 //
 //   Address → Resonate → filter by Traverse/Read predicates → transform.
 //   Used by bridge, recallByResonance, meaningOf; pivotInto (exact only).
-//   (The graded locate() matcher formerly here lives in match.ts.)
 import { rItem } from "./trace.js";
 
 import { mutual } from "../kernel.js";
@@ -11,16 +10,16 @@ import { phraseCap } from "../geometry.js";
 import { bytesEqual, concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
 import { windowIds } from "./canonical.js";
 import { unexplainedSpans } from "./derivation.js";
-import { isWrittenAs } from "./match.js";
+import { isWrittenAs } from "./align.js";
 import type { MindContext } from "./types.js";
 import { gistOf, read, resolve } from "./primitives.js";
-import { contentAt, hubBound } from "./traverse.js";
+import { contentAt } from "./traverse.js";
+import { hubBound } from "./scale.js";
+import { cachedRead, walkCache } from "./holders.js";
 import {
-  cachedRead,
   type Junction,
   junctionContainers,
   junctionSynonyms,
-  walkCache,
 } from "./junction.js";
 import { thingsIn } from "./recognition.js";
 

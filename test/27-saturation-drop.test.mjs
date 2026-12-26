@@ -561,7 +561,7 @@ test("heldElsewhere answers held, apart or saturated — exhaustion is not a hol
   // (one found); a net the budget cuts off is `saturated`, which the caller
   // treats as an abstention.  It used to be the same `true` as a holder.
   const { Mind, SQliteStore } = await import("../dist/src/index.js");
-  const tr = await import("../dist/src/mind/traverse.js");
+  const tr = await import("../dist/src/mind/windows.js");
   const enc = (s) => new TextEncoder().encode(s);
   const SYL = [
     "ba",

@@ -40,16 +40,10 @@
 
 import type { MindContext } from "../types.js";
 import { read } from "../primitives.js";
-import {
-  convergenceMeets,
-  convergenceOf,
-  corpusN,
-  entitiesIn,
-  heldEntity,
-  hubBound,
-  reachOf,
-  thingIn,
-} from "../traverse.js";
+import { convergenceMeets, convergenceOf } from "../convergence.js";
+import { corpusN, hubBound } from "../scale.js";
+import { entitiesIn, heldEntity, thingIn } from "../entities.js";
+import { reachOf } from "../traverse.js";
 import { dominates, twoQuanta } from "../../geometry.js";
 import { STEP } from "../graph-search.js";
 import { insideAnsweredTurn, unionSpans, windowSpans } from "../derivation.js";
@@ -89,7 +83,7 @@ export async function confluenceJoin(
 
   // WHERE INSTANCES SHOW HOW THE CONSTRAINTS MEET, the meet is theirs.  A
   // question about two things whose instances agree on the derivation each
-  // thing takes to their answer (traverse.ts, `convergenceOf`: `· mother`
+  // thing takes to their answer (convergence.ts, `convergenceOf`: `· mother`
   // from one, `· spouse` from the other) is met where those derivations,
   // replayed from the question's own things, reach one entity — exact
   // lookups, the facts on both sides its evidence.

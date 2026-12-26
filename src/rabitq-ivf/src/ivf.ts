@@ -187,9 +187,11 @@ class TopK {
   drain(): IvfHit[] {
     const out: IvfHit[] = new Array(this.size);
     for (let i = 0; i < this.size; i++) {
-      out[i] = { id: this.ids[i], distance: this.ds[i] < 0 ? 0 : this.ds[i] };
+      out[i] = { id: this.ids[i], distance: this.ds[i] };
     }
     out.sort((a, b) => a.distance - b.distance || a.id - b.id);
+    // an estimate may fall under 0: a distance may not, once the order is told
+    for (const hit of out) hit.distance = Math.max(0, hit.distance);
     return out;
   }
 }

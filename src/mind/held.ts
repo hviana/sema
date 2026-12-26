@@ -33,21 +33,15 @@ import {
 } from "./derivation.js";
 import { windowIds } from "./canonical.js";
 import { saysIn, survives } from "./evidence.js";
-import { alignRuns, orderedRuns, sharedStretches } from "./match.js";
+import { alignRuns } from "./match.js";
+import { orderedRuns, sharedStretches } from "./align.js";
 import { read } from "./primitives.js";
-import {
-  askedEvidence,
-  corpusN,
-  edgeAncestors,
-  frameSpans,
-  framing,
-  guidedFirst,
-  heldElsewhere,
-  hubBound,
-  namedContinuations,
-  offsetCanon,
-  otherInstance,
-} from "./traverse.js";
+import { askedEvidence, guidedFirst, namedContinuations } from "./choice.js";
+import { corpusN, hubBound } from "./scale.js";
+import { edgeAncestors } from "./traverse.js";
+import { frameSpans, framing, heldElsewhere } from "./windows.js";
+import { offsetCanon } from "./align.js";
+import { otherInstance } from "./entities.js";
 import type { MindContext } from "./types.js";
 
 interface Experience {

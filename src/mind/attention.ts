@@ -32,22 +32,21 @@ import {
   dominates,
   phraseCap,
 } from "../geometry.js";
-import { longestRun } from "./match.js";
+import { longestRun } from "./align.js";
 import { foldTree, gistOf, perceive, read, resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
 import { flatId, windowAt } from "./canonical.js";
 import {
   contentAt,
-  corpusN,
   edgeAncestors,
   heldWithin,
-  hubBound,
   idfOf,
-  rarestWindow,
   sharedReachMemo,
 } from "./traverse.js";
+import { corpusN, hubBound } from "./scale.js";
+import { rarestWindow } from "./windows.js";
+import { cachedRead, walkCache } from "./holders.js";
 import {
-  cachedRead,
   type Junction,
   junctionContainersFrom,
   junctionSeeds,
@@ -56,7 +55,6 @@ import {
   licensedVariants,
   loadJunctionSynonymSides,
   type SynonymJunction,
-  walkCache,
 } from "./junction.js";
 import type { Vec } from "../vec.js";
 import {
@@ -458,13 +456,10 @@ export async function climbAttention(
  *  attention) and the entire ranked list.  Cached via ctx.climbMemo, ALWAYS —
  *  see {@link recognise} for why this memo (and recognise()'s own) is never
  *  gated on tracing.  The short of it: computeAttention's collectRegions
- *  votes over what walking the query's perceived tree EMITS, and foldTree's
- *  subtree-resolution fast path used to skip that walk on a warm cache, so a
- *  second climb over identical bytes saw less evidence than the first — which
- *  a conversation's shared prefix subtrees guaranteed by the second turn.
- *  foldTree now takes that fast path only when nothing is watching the walk
- *  (see primitives.ts), so the climb is idempotent on its own and this memo
- *  is an accelerator again.  It stays unconditional anyway: attaching a trace
+ *  votes over what walking the query's perceived tree EMITS, and foldTree
+ * skips that walk on a warm cache only when nothing is watching it (see
+ * primitives.ts), so the climb is idempotent on its own and this memo is an
+ * accelerator.  It is unconditional all the same: attaching a trace
  *  must not change which regions attention weighs.
  *
  *  A cache hit still emits a trace step — abbreviated, since the full
@@ -1225,7 +1220,7 @@ export function poolVotes(
   says: Says,
   regionVotes: readonly RegionVote[],
 ): { anchors: Map<number, PooledAnchor>; steps: DerivationStep[] } {
-  // The one hub bound (traverse.ts).  Read once, not per rule application.
+  // The one hub bound (scale.ts).  Read once, not per rule application.
   const bound = hubBound(ctx);
   const pool = new Map<string, PooledConclusion<AItem>>();
   const system: DeductionSystem<AItem> = {
@@ -1579,7 +1574,7 @@ function anchorOf(
 // `circle`; nothing votes for `red circle`, the only fact holding both.)
 //
 // This is the attention counterpart of the bridge, and it ascends by the SAME
-// content-addressed junction walk (junction.ts): "which learnt whole contains
+// content-addressed ascent (holders.ts): "which learnt whole contains
 // region A then region B?" is a bounded DAG ascent from the two forms'
 // canonical identities — NOT a resonance guess on a synthesised gist.  Folding
 // two region vectors cannot even reconstruct the stored joint form: Sema builds
@@ -1811,7 +1806,7 @@ export async function structuralResonance(
   }
   | null
 > {
-  const floor = gramShare(ra.end - ra.start + rb.end - rb.start);
+  const floor = gramShare(rb.end - ra.start);
   const variants = buildStructuralVariants(ctx, ra, rb, sides, query);
   if (trace) trace.variantBudget = ctx.cfg.haloQueryK;
 
@@ -2085,20 +2080,44 @@ async function crossRegionVotes(
   const exactBudget = corpusScale ? { n: k * ctx.space.maxGroup } : undefined;
   const synonymBudget = corpusScale ? { n: k * ctx.space.maxGroup } : undefined;
 
+  // Two regions with something between them, one at least a voter.  In a
+  // cumulative conversation a pair wholly before the current turn explains
+  // nothing it asks: it was already there to be read.
+  const pairs: Array<readonly [number, number]> = [];
+  for (let a = 0; a < cand.length; a++) {
+    for (let b = a + 1; b < cand.length; b++) {
+      const rb = regions[cand[b]];
+      if (!strong.has(cand[a]) && !strong.has(cand[b])) continue;
+      if (regions[cand[a]].end >= rb.start) continue;
+      if (ctx.currentTurnStart > 0 && rb.end <= ctx.currentTurnStart) continue;
+      pairs.push([a, b]);
+    }
+  }
+  // Past the budget, the pairs whose sides voted most are asked, in the order
+  // they are read in.
+  const strength = new Map<string, number>();
+  for (const { start, end, w, roots } of rvs.votes) {
+    strength.set(`${start},${end}`, w * roots.length);
+  }
+  const voted = (i: number): number => {
+    const { start, end } = regions[cand[i]];
+    return strength.get(`${start},${end}`) ?? 0;
+  };
+  const askable = new Set(
+    (pairs.length <= k ? pairs : pairs
+      .map((p) => ({ p, w: voted(p[0]) + voted(p[1]) }))
+      .sort((x, y) => y.w - x.w)
+      .slice(0, k)
+      .map(({ p }) => p)).map(([a, b]) => a * cand.length + b),
+  );
+
   for (let a = 0; a < cand.length && probes < k; a++) {
     if (consumed.has(cand[a])) continue;
     const ra = regions[cand[a]];
     for (let b = a + 1; b < cand.length && probes < k; b++) {
       if (consumed.has(cand[b])) continue;
+      if (!askable.has(a * cand.length + b)) continue;
       const rb = regions[cand[b]];
-      if (!strong.has(cand[a]) && !strong.has(cand[b])) continue;
-      if (ra.end >= rb.start) continue; // overlap or adjacent — nothing between
-      // In a cumulative conversation, an old↔old interaction cannot explain
-      // the user turn currently being answered; it was already available
-      // before that turn existed. Keep old↔current pairs (the current turn may
-      // refer to a prior answer), but do not repeatedly spend the junction
-      // budget recomposing two regions wholly before the current boundary.
-      if (ctx.currentTurnStart > 0 && rb.end <= ctx.currentTurnStart) continue;
       // Candidates strictly BETWEEN ra and rb (cand is sorted by start, so
       // that is exactly cand[a+1 .. b-1]) that already cast their OWN vote —
       // genuine, individually-corroborated evidence about what fills the gap
@@ -2269,7 +2288,7 @@ async function crossRegionVotes(
               variants: [],
               mergedProposals: 0,
               examined: [],
-              noiseFloor: gramShare(ra.end - ra.start + rb.end - rb.start),
+              noiseFloor: gramShare(rb.end - ra.start),
               outcome: "ineligible",
               ineligibleReasons: reasons,
             };
@@ -2612,9 +2631,10 @@ async function crossRegionVotes(
 
   if (td) td.supersededOrdinaryVotes = superseded.size;
   if (td?.crossRegionSummary) {
-    td.crossRegionSummary.stopReason = probes >= k
-      ? "probe-limit"
-      : "pairs-exhausted";
+    td.crossRegionSummary.stopReason =
+      pairs.length > askable.size || probes >= k
+        ? "probe-limit"
+        : "pairs-exhausted";
   }
   return { votes: out, superseded };
 }

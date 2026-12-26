@@ -19,6 +19,7 @@ import {
 import { bytesEqual, concatBytes, hashOf, latin1 } from "../bytes.js";
 import { ALL } from "./types.js";
 import { flatId } from "./canonical.js";
+import { hubBound } from "./scale.js";
 import type { Input, MindContext } from "./types.js";
 import type { ContentFold } from "../geometry.js";
 
@@ -181,7 +182,7 @@ export function foldTree(
   // present we still walk, and the cache degrades to the thing it soundly is:
   // an elision of the store probes (findLeaf/findBranch) at each node, not an
   // elision of the traversal.  Ids still come from the cache, so a warm walk
-  // is cheaper than a cold one; it is no longer *different* from one.
+  // is cheaper than a cold one, never *different* from one.
   const cached = ctx._resolvedSubtrees?.get(n);
   if (cached !== undefined && visit === undefined) {
     return { end: start + cached.len, node: cached.id };
@@ -356,7 +357,10 @@ export function canonResolve(
     if (bestLeads) return set(best);
   }
   if (ctx.meter) ctx.meter.canonLookups++;
-  const candidates = store.canonFind(hashOf(key));
+  const candidates = store.canonFind(
+    hashOf(key),
+    hubBound(ctx),
+  );
   for (const id of candidates) {
     const bytesOf = read(ctx, id);
     const stored = canon(bytesOf);

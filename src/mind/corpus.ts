@@ -43,14 +43,11 @@ import {
   windowIndex,
 } from "./evidence.js";
 import { recognise } from "./recognition.js";
-import {
-  corpusN,
-  edgeAncestors,
-  guidedFirst,
-  hubBound,
-  offsetCanon,
-  rarestWindows,
-} from "./traverse.js";
+import { corpusN, hubBound } from "./scale.js";
+import { edgeAncestors } from "./traverse.js";
+import { guidedFirst } from "./choice.js";
+import { offsetCanon } from "./align.js";
+import { rarestWindows } from "./windows.js";
 import type { MindContext } from "./types.js";
 
 /** One stored experience pair, as bytes. */

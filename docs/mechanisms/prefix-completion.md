@@ -11,7 +11,7 @@ question writes, so the longer what it goes on to say, the further it stands,
 behind every short form that shares a piece of the opening. So the candidates
 come from two supplies:
 
-- **`formsOpenedBy`** (`traverse.ts`) reads the write side's window index, which
+- **`formsOpenedBy`** (`windows.ts`) reads the write side's window index, which
   is position-invariant, and climbs containment and then parents to the deposits
   a prefix opens. It is bounded by `hubBound`.
 - **The response's top-`k` resonance.**

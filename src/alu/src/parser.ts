@@ -6,11 +6,9 @@
 // The host (SEMA's Mind, or nothing) supplies exactly the two things bytes
 // alone cannot answer:
 //
-//   • MEANING (resonance)  — which operation an opaque span names, and what the
-//     resonant opposite of a symbol is.  Both are async (they hit the host's
-//     gist/halo index) and both are pre-resolved here, before any synchronous
-//     computation — the same hoisting discipline the host's search applies to
-//     concept hops and connectors.
+//   • MEMORY — which operation a span names when it spells none exactly, and
+//     what the opposite of a symbol is.  Both are async and both are resolved
+//     here, before any synchronous computation.
 //   • GEOMETRY (segmentation) — where coherent runs begin and end.  The parser
 //     never decides for itself whether the bytes between two tokens are "just a
 //     separator": it asks the host's geometric segmenter (the same one the
@@ -22,8 +20,7 @@
 // Everything else — what a numeral is, which symbols are operators, how infix
 // binds, which ops act on expressions — is read off the operation registry via
 // the facade.  The parser therefore has NO vocabulary of its own: extend the
-// registry and the parser understands the new notation; teach the host's
-// resonance space and it understands new spellings of the old one.
+// registry and the parser understands the new notation.
 //
 // The parser LEXES the query once into a single ascending TOKEN stream —
 // numeric OPERANDS and symbolic OPERATORS from the facade's scanner, and the
@@ -37,7 +34,7 @@
 //      registry-derived expression grammar, so chaining and precedence are a
 //      recursive application of the same kernel.
 //   2. OPERATIONS NAMED BY MEANING — a term (word, glyph, image/audio fragment)
-//      that names an operation literally or by resonance, applied to a
+//      that names an operation, spelled or damaged, applied to a
 //      following operand ("opposite large" → "small"), or, for the numerical
 //      layer, to a following EXPRESSION ("derivative of x^2 at 3").
 
@@ -70,15 +67,13 @@ export interface ComputedSpan extends Span {
  *  host already has — nothing here mentions operations, vocabularies, or any
  *  ALU notion, so the host holds no ALU-specific logic either.
  *
- *  MEANING (resonance):
- *   • meaningOf — which of the given labelled forms does a span MEAN?  The ALU
- *     supplies the anchors (its own concept vocabulary); the host only answers
- *     nearness in its meaning space, above its own threshold, or null.  This
- *     is what recognises an operation the bytes do not literally spell — an
- *     "∫" drawn, a "plus" spoken — in any modality.
+ *  MEMORY:
+ *   • meaningOf — which of the given labelled forms does a span write?  The
+ *     ALU supplies the anchors (its operations' forms); the host answers the
+ *     one the span is, but for damage, or null.
  *   • continuation — the grounded form the host's corpus continues a form to
  *     (the same grounding its recall uses), or null.  The ALU is the one that
- *     READS this as the resonant opposite: it asks for the continuation of an
+ *     READS this as the opposite: it asks for the continuation of an
  *     operand under an inverse, and a corpus that learnt "opposite of large →
  *     small" grounds exactly that.  The host stays neutral — it only ever
  *     answers "where does this form lead?".
@@ -223,7 +218,7 @@ export class QueryParser {
    *   • the FUNCTION ARGUMENT of a higher-order op — `reduce(xs, ‹+›)`,
    *     `map(xs, ‹negate›)`: the operator value is resolved by
    *     {@link "./operation.js".OpContext.resolveOp}, which falls through to
-   *     resonance when the bytes are not a literal surface form.
+   *     the host when the bytes are not a literal surface form.
    *
    *  Both are async, so every SYMBOL span reachable in the operands (recursing
    *  through nd nesting, see {@link "./value.js".symbolSpans}) is resolved ONCE

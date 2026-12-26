@@ -142,16 +142,16 @@ test("training: recall work does NOT grow with the store (storage reads, not tim
   // purpose, and its reads are its size.  One cluster of floor leaves the law
   // alone to be measured: ⌈√C⌉ of C.
   const store = new SQliteStore({ path: ":memory:", efSearch: 4 });
-  const mind = new Mind({ seed: 7, store });
+  const mind = new Mind({ seed: 7, store, profile: true });
 
   // Reads the SAME fixed query touches in the content index at the current store
   // size. The page cache does not matter — reads are counted below it — so we
   // run with the default cache for a fast build and still measure the honest,
   // cache-independent cost.
   const readsNow = async () => {
-    await mind.respond(probe); // warm the scan automaton
-    await mind.respond(probe); // the measured resonate
-    return store.lastResonateReads();
+    await mind.respond(probe); // asked again, it would be read from the cache
+    const { annStorageReads, annQueries } = mind.lastCost.counters;
+    return Math.round(annStorageReads / annQueries); // per descent
   };
 
   // Grow ONE store from a small N to a ~6x larger N (disjoint novel content each

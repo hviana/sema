@@ -369,16 +369,16 @@ fragments with several.
 
 ## Its consumers
 
-- `chooseNext` (`traverse.ts`): **The exact tier.** A continuation is named when
+- `chooseNext` (`choice.ts`): **The exact tier.** A continuation is named when
   one of its establishing contexts other than the node, never a subject of
   several questions, is witnessed by the question plus the node, and the
   question supplies a window the node lacks; then by the instance reading; then
   by the facts themselves, rivals of one another: those of which the question
   writes a part the rest do not say (`saidApart`, `test/154.26`). The use of a
   span comes after, and support last.
-- `chainNext` (`traverse.ts`): past the first hop a chain takes a fork only
-  where it has one continuation or the question names one.
-- `askedEvidence` (`traverse.ts`): the question spans that named a pick, which a
+- `chainNext` (`choice.ts`): past the first hop a chain takes a fork only where
+  it has one continuation or the question names one.
+- `askedEvidence` (`choice.ts`): the question spans that named a pick, which a
   projecting mechanism then accounts for.
 - `preConsumed` (`pipeline.ts`): when a grounding declares no `used`: the forms
   inside its answer that the question already holds. The entity the answer added
@@ -386,7 +386,7 @@ fragments with several.
 - the walk (`reasoning.ts`): a named pivot moves; an unnamed one is offered only
   while the derivation still owes something, and the closure law decides it by
   carrying.
-- `answersOtherQuestions` (`traverse.ts`): a fragment (inside others; several
+- `answersOtherQuestions` (`choice.ts`): a fragment (inside others; several
   continuations or one only inherited), a subject of several questions (each
   continuation also established by a context holding more,
   `Ronald Neame date of birth`), leaving out a question window, leads somewhere

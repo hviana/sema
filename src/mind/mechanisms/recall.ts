@@ -6,7 +6,7 @@
 
 import type { MindContext } from "../types.js";
 import { read, resolve } from "../primitives.js";
-import { hubBound } from "../traverse.js";
+import { hubBound } from "../scale.js";
 import { project, reverseContext } from "../match.js";
 import { STEP } from "../graph-search.js";
 import { restates } from "../derivation.js";

@@ -30,12 +30,10 @@ import {
 } from "./derivation.js";
 import { rItem } from "./trace.js";
 import { unexplainedLabel } from "./rationale.js";
-import {
-  hubBound,
-  offsetCanon,
-  readsOffInstances,
-  scaffoldExtents,
-} from "./traverse.js";
+import { hubBound } from "./scale.js";
+import { offsetCanon } from "./align.js";
+import { readsOffInstances } from "./instances.js";
+import { scaffoldExtents } from "./windows.js";
 import { windowIndex, witness } from "./evidence.js";
 import { indexOf } from "../bytes.js";
 import { compose, type GroundedPiece } from "./composition.js";
@@ -155,9 +153,8 @@ export async function think(
   // ── Pre-computation ──────────────────────────────────────────────────
   const meter = ctx.meter;
   // recognition is a shared analysis (meter.md contract 5): it does the query's
-  // own store work (perceive → foldTree → resolve), which used to land in
-  // `think` and in nothing narrower — the meter's one accounting surface must
-  // charge it to itself, exactly as attention/weave/resonance are charged.
+  // own store work (perceive → foldTree → resolve), and the meter's one
+  // accounting surface charges it to itself, exactly as attention/weave/resonance are charged.
   // SYNCHRONOUS phase: recognition is on the sync side of meter.md's seam, so
   // it is timed with `timeSync` — wrapping it in a promise would make a
   // profiled response await where an unprofiled one does not.
@@ -336,7 +333,7 @@ export async function think(
   // A RESULT RUN AHEAD IS THE DECLARED ORDER'S ONLY IF IT SAW WHAT THE DECLARED
   // ORDER WOULD HAVE SHOWN IT.  A mechanism run ahead of the consensus climb
   // reads the question without the climb's points, so the evidence that names
-  // its pick through another instance (traverse.ts, `byCoInstance`) is not yet
+  // its pick through another instance (instances.ts, `byCoInstance`) is not yet
   // there, and its result is priced as if the question had not named it.  At
   // its declared turn, after an earlier mechanism ran the climb, it is run
   // again (`mechanismReruns`) — when other instances of the question carry a
@@ -670,7 +667,7 @@ export async function think(
     windowOf([a, b], answer, query, ctx.space.maxGroup) !== null
   );
   // THE DERIVATION IS BORN OWING ITS DISCRIMINATIVE MATERIAL.  The bytes a
-  // corpus-global scaffolding window reaches (traverse.ts, `scaffoldExtents`)
+  // corpus-global scaffolding window reaches (windows.ts, `scaffoldExtents`)
   // are nobody's debt — otherwise a later step could claim to pay them by
   // restating ` is `, which every fact holds, and the law (which measures
   // carrying by any window of what is owed) would admit it.  PRICING is untouched:

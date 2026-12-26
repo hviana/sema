@@ -10,7 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { offsetCanon } from "../dist/src/mind/traverse.js";
+import { offsetCanon } from "../dist/src/mind/align.js";
 import { textCanon } from "../dist/src/canon.js";
 import { contentOf, likeness, standing } from "../dist/src/kernel.js";
 import { Held } from "../dist/src/mind/held.js";

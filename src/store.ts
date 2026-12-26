@@ -546,9 +546,9 @@ export interface Store {
 
   /** Record that node `id`'s canonical key hashes to `h`.  Idempotent. */
   canonAdd?(h: number, id: NodeId): void;
-  /** All candidate node ids whose canonical key hashes to `h` (collisions
-   *  included — the caller verifies). */
-  canonFind?(h: number): NodeId[];
+  /** The first `limit` candidate node ids whose canonical key hashes to `h`,
+   *  lowest first (collisions included — the caller verifies). */
+  canonFind?(h: number, limit: number): NodeId[];
   /** Number of (h, id) rows in the canon index — 0 means never built. */
   canonCount?(): number;
   /** Visit every content-bearing node (flat branch: `leaf` present, no
@@ -1212,19 +1212,12 @@ export abstract class AbstractStore implements Store {
    *
    *  TERMINATION.  The walk memoizes into a LOCAL map, and `_bytesCache` is
    *  consulted only as a warm hint whose hit is immediately promoted into that
-   *  map.  It used to use `_bytesCache` itself as the memo, which is not a
-   *  memo at all: it EVICTS, and its `"smallest"` policy prefers precisely the
+   *  map.  `_bytesCache` itself is no memo to walk by: it EVICTS, and its `"smallest"` policy prefers precisely the
    *  freshly-resolved small children that the pending parents on the stack are
    *  waiting for.  A parent then finds them uncached again, re-pushes them,
    *  they are re-resolved, re-inserted, re-evicted — the loop makes no
-   *  progress and never exits.  Latent until the cache saturates, then
-   *  unconditional: observed in the wild at 19.9M nodes with the 20 MB cache
-   *  pinned at 19,999,962/20,000,000 bytes, spinning 8h45m on a node whose
-   *  whole content was 124 bytes (5 kids, 2 of them perpetually re-evicted).
-   *  Because the loop is synchronous, no timer could fire — the trainer's stall
-   *  watchdog never got a turn either.  A local map resolves each node at most
-   *  once per call, so the walk terminates by construction and `_bytesCache`
-   *  goes back to being a pure speed hint. */
+   *  progress and never exits.  A local map resolves each
+   *  node at most once per call, so the walk terminates by construction. */
   bytes(id: NodeId): Uint8Array {
     if (this.meter) {
       this.meter.byteReads++;
@@ -1894,7 +1887,10 @@ export abstract class AbstractStore implements Store {
 
     // Vectors the index actually scored for THIS descent — the counter that
     // exposes a query whose ANN cost is growing with the corpus.
-    if (this.meter) this.meter.annVectorReads += this._vecContentLastScored();
+    if (this.meter) {
+      this.meter.annVectorReads += this._vecContentLastScored();
+      this.meter.annStorageReads += this._vecContentLastReads();
+    }
 
     const rc = this._resonateCache ??= new Map();
     if (rc.size >= RESONATE_CACHE_MAX) rc.clear();
@@ -1905,10 +1901,6 @@ export abstract class AbstractStore implements Store {
   indexedVectorCount(): number {
     this.flushContent();
     return this._vecContentSize();
-  }
-
-  lastResonateReads(): number {
-    return this._vecContentLastReads();
   }
 
   // ── Content index compaction ────────────────────────────────────────────
@@ -1923,10 +1915,8 @@ export abstract class AbstractStore implements Store {
    *  decisions are MONOTONE — parents, edges and halos only ever grow, so an
    *  entry once kept can never become removable — and removed entries are
    *  gone, so a pass only ever needs to examine entries indexed AFTER the
-   *  previous pass.  Internal ids are monotone and survive the index's
-   *  splice compaction; the watermark is reset whenever a PHYSICAL index
-   *  compaction runs (id reuse after a dropped top row would otherwise hide
-   *  new entries behind it). */
+   *  previous pass.  Internal ids are monotone, never reused, and survive
+   *  compaction. */
   protected static readonly COMPACT_WATERMARK_KEY = "contentCompact.watermark";
 
   /** {@link Store.compactContentIndex} */
@@ -2007,11 +1997,6 @@ export abstract class AbstractStore implements Store {
       try {
         if (this._vecContentPhysicalSize() > this._vecContentSize() * 1.5) {
           this._vecContentCompact();
-          // Physical compaction may free the top internal id for reuse —
-          // drop the watermark so the next pass rescans from the start.
-          this._dbBeginTx();
-          this._dbDeleteMeta(AbstractStore.COMPACT_WATERMARK_KEY);
-          this._dbCommitTx();
         }
       } catch (e) {
         // Best-effort, but never SILENT: a persistently failing compaction
@@ -2136,12 +2121,8 @@ export abstract class AbstractStore implements Store {
 
     // A repairable node MUST carry edges or a halo, so the candidate set IS
     // the edge/halo id set — corpus-of-experiences-sized (hundreds of
-    // thousands), not node-count-sized (tens of millions).  The old walk
-    // visited EVERY branch id ever minted with a parent probe each; driving
-    // from the target set visits only real candidates, in the same ascending
-    // id order (the set is sorted), so the result and its ordering are
-    // identical.  Byte leaves (negative ids) were never visited by the old
-    // walk and are skipped here too.
+    // thousands), not node-count-sized (tens of millions), visited in ascending
+    // id order (the set is sorted).  Byte leaves (negative ids) are skipped.
     const targets = this._dbEdgeOrHaloIds();
     let scanned = 0;
     for (const id of targets) {
@@ -2247,9 +2228,8 @@ export abstract class AbstractStore implements Store {
 
   edgeSourceCount(): number {
     // Materialised once per session (edges written before this moment are
-    // covered by the full count), then kept exact incrementally by link().
-    // The old form re-ran a full COUNT(*) table scan on EVERY call just to
-    // detect staleness — O(edges) on the recall hot path, at every IDF read.
+    // covered by the full count), then kept exact incrementally by link(): it is
+    // read at every IDF, on the recall hot path.
     if (this._edgeSrcCount < 0) {
       this._edgeSrcCount = this._dbEdgeDistinctSrcCount();
     }
@@ -2385,9 +2365,9 @@ export abstract class AbstractStore implements Store {
 
   /** Append the buffered containment pairs, inside the deferred transaction.
    *  Pure appends: the adapter dedups when a page merge reaches the base, and
-   *  readers dedup the rest, so a flush never reads a child's stored list back — the old packed-blob
-   *  read-merge-rewrite was O(fan-in) per touched child per flush, quadratic
-   *  over a long training run on a hot window. */
+   *  readers dedup the rest, so a flush
+   * never reads a child's stored list back, which would be quadratic over a
+   * long training run on a hot window. */
   protected flushContain(): void {
     if (this._containBuf.size === 0) return;
     this._dbBeginTx();
@@ -2412,11 +2392,6 @@ export abstract class AbstractStore implements Store {
       try {
         if (this._vecContentPhysicalSize() > this._vecContentSize() * 2) {
           this._vecContentCompact();
-          // Physical compaction may free the top internal id for reuse —
-          // invalidate the incremental maintenance watermark.
-          this._dbBeginTx();
-          this._dbDeleteMeta(AbstractStore.COMPACT_WATERMARK_KEY);
-          this._dbCommitTx();
         }
         if (this._vecHaloPhysicalSize() > this._vecHaloSize() * 2) {
           this._vecHaloCompact();

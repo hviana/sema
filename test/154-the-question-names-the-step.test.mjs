@@ -758,7 +758,7 @@ test("154.16 a convergent pair licenses the span that stands where the stored on
   // stands before W: one pair was every unshared span's evidence, and a use
   // could name a step by the question's frame.
   const { licensedSubstitution } = await import(
-    "../dist/src/mind/traverse.js"
+    "../dist/src/mind/substitution.js"
   );
   const people = [
     "Odalric Venn",
@@ -864,7 +864,7 @@ test("154.19 a minimal pair read past its bound refutes nothing", async () => {
   // holds none: the pair is unread, never refuted.  With nothing else the two
   // lead to, it is shown.
   const { licensedSubstitution } = await import(
-    "../dist/src/mind/traverse.js"
+    "../dist/src/mind/substitution.js"
   );
   const enc = (s) => new TextEncoder().encode(s);
   const licence = async (n) => {
@@ -1077,7 +1077,7 @@ test("154.24 a span's use is the company of what holds the span, not of its wind
   // married to?` named his date of death.  Read by the contexts holding the
   // span, the two are apart and `married ` keeps its own company.
   const { cosine, significanceBar } = await import("../dist/src/index.js");
-  const { spanHalo } = await import("../dist/src/mind/traverse.js");
+  const { spanHalo } = await import("../dist/src/mind/substitution.js");
   const towns = ["Ashgrove", "Brindle", "Coldmere", "Dunmarsh", "Elmstead"];
   const items = [];
   for (let i = 0; i < 30; i++) {

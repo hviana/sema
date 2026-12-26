@@ -44,7 +44,7 @@ test("1. a sub-quantum coincidental substring is not a recognised site", async (
     ["What is the capital of Italy?", " The capital of Italy is Rome."],
   ]);
   const { recognise } = await import("../dist/src/mind/recognition.js");
-  const { corpusN } = await import("../dist/src/mind/traverse.js");
+  const { corpusN } = await import("../dist/src/mind/scale.js");
   const { atomIsHub } = await import("../dist/src/geometry.js");
   const N = corpusN(mind);
   const W = mind.space.maxGroup;

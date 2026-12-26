@@ -21,14 +21,11 @@ import type {
 import { canonResolve, read, resolve } from "./primitives.js";
 import { twoQuanta } from "../geometry.js";
 import { indexOf } from "../bytes.js";
-import {
-  answersOtherQuestions,
-  guidedFirst,
-  heldPoints,
-  hubBound,
-  offsetCanon,
-  scaffoldSpans,
-} from "./traverse.js";
+import { answersOtherQuestions, guidedFirst } from "./choice.js";
+import { heldPoints } from "./points.js";
+import { hubBound } from "./scale.js";
+import { offsetCanon } from "./align.js";
+import { scaffoldSpans } from "./windows.js";
 import { conceptHop } from "./match.js";
 import { bridge } from "./resonance.js";
 import { liftAnswer, liftedScaffolding, segRestatesQuery } from "./types.js";
@@ -249,7 +246,7 @@ export function coverSites(
     !answersOtherQuestions(ctx, whole.payload, query.length, query.length)
   ) return [whole];
 
-  // A FRAGMENT ANSWERS OTHER QUESTIONS (traverse.ts) — and the cover used to
+  // A FRAGMENT ANSWERS OTHER QUESTIONS (choice.ts) — and the cover used to
   // account the fragment's bytes as explained by the stranger's answer.  So
   // does a piece of such a site: the question's subject is the whole it was
   // refused as, and `Robert` inside `When did Robert Constantin die?` is
@@ -281,7 +278,7 @@ export function coverSites(
 }
 
 /** A FORM THE QUESTION HOLDS UNDER ITS EQUIVALENCE IS A SITE TOO
- *  (traverse.ts, `heldPoints`): the climb proposed it, the canonical
+ *  (points.ts, `heldPoints`): the climb proposed it, the canonical
  *  question's bytes decided it — `Man At Bath` holds the stored `Man at Bath`.
  *  Read once the climb has run (the pipeline reads the cover again then, when
  *  this admits one: `readsPoints`); where recognition already read bytes, its

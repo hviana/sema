@@ -298,8 +298,6 @@ export class SQliteStore extends AbstractStore implements Store {
    *  before the probe that could see it — a false negative would mint a
    *  duplicate node and silently break hash-consing. */
   private _bloom: NodeBloom | null = null;
-  /** Dedup probes answered by the filter alone this session (observability). */
-  bloomSkips = 0;
   /** The same negative filter over the CANON index's key hashes.  Recognition's
    *  canonical admission and the join's canonical entity scan ask `canonFind`
    *  once per probed span, and almost every answer is "no such key" — on an
@@ -801,10 +799,7 @@ export class SQliteStore extends AbstractStore implements Store {
     h: number,
     bytes: Uint8Array,
   ): NodeId | null {
-    if (this._bloom && !this._bloom.mightContain(h)) {
-      this.bloomSkips++;
-      return null;
-    }
+    if (this._bloom && !this._bloom.mightContain(h)) return null;
     if (!this._selLeaf) {
       this._selLeaf = this.sqlite!.prepare(
         "SELECT id FROM node WHERE h = ? AND leaf = ? AND kids IS NULL LIMIT 1",
@@ -818,10 +813,7 @@ export class SQliteStore extends AbstractStore implements Store {
     h: number,
     bytes: Uint8Array,
   ): NodeId | null {
-    if (this._bloom && !this._bloom.mightContain(h)) {
-      this.bloomSkips++;
-      return null;
-    }
+    if (this._bloom && !this._bloom.mightContain(h)) return null;
     if (!this._selFlat) {
       this._selFlat = this.sqlite!.prepare(
         "SELECT id FROM node WHERE h = ? AND leaf = ? AND kids IS NOT NULL LIMIT 1",
@@ -835,19 +827,14 @@ export class SQliteStore extends AbstractStore implements Store {
    *  added before any probe can see it), so `false` is exact. */
   protected override _dbFlatMayExist(h: number, bytes: Uint8Array): boolean {
     if (this._bloom === null) return super._dbFlatMayExist(h, bytes);
-    if (this._bloom.mightContain(h)) return true;
-    this.bloomSkips++;
-    return false;
+    return this._bloom.mightContain(h);
   }
 
   protected _dbFindBranchByKids(
     h: number,
     packed: Uint8Array,
   ): NodeId | null {
-    if (this._bloom && !this._bloom.mightContain(h)) {
-      this.bloomSkips++;
-      return null;
-    }
+    if (this._bloom && !this._bloom.mightContain(h)) return null;
     if (!this._selKids) {
       this._selKids = this.sqlite!.prepare(
         "SELECT id FROM node WHERE h = ? AND kids = ? LIMIT 1",
@@ -885,7 +872,7 @@ export class SQliteStore extends AbstractStore implements Store {
   protected _dbGetParentsFirst(id: NodeId, limit: number): NodeId[] {
     if (!this._selParentsFirst) {
       this._selParentsFirst = this.derived!.prepare(
-        "SELECT parent FROM kid WHERE child = ? LIMIT ?",
+        "SELECT parent FROM kid WHERE child = ? ORDER BY parent LIMIT ?",
       );
     }
     return (this._selParentsFirst.all(id, limit) as Array<{ parent: number }>)
@@ -1315,14 +1302,16 @@ export class SQliteStore extends AbstractStore implements Store {
     this._canonBloomDirty = false;
   }
 
-  canonFind(h: number): number[] {
+  canonFind(h: number, limit: number): number[] {
     if (!this._canonFilter().mightContain(h)) return [];
     if (!this._selCanon) {
       this._selCanon = this.derived!.prepare(
-        "SELECT id FROM canon WHERE h = ?",
+        "SELECT id FROM canon WHERE h = ? ORDER BY id LIMIT ?",
       );
     }
-    return (this._selCanon.all(h) as Array<{ id: number }>).map((r) => r.id);
+    return (this._selCanon.all(h, limit) as Array<{ id: number }>).map((r) =>
+      r.id
+    );
   }
 
   // -- Constituent sketch (Store optional capability) --

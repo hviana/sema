@@ -8,7 +8,8 @@
 // that contains it.
 
 import type { MindContext } from "../types.js";
-import { locate, type Located, orderedRuns } from "../match.js";
+import { locate, type Located } from "../match.js";
+import { orderedRuns } from "../align.js";
 import { concatBytes, indexOf } from "../../bytes.js";
 import { decodeText } from "../rationale.js";
 import type {
@@ -103,10 +104,8 @@ export async function extractBySkill(
   const searched = anchors.slice(0, pre.k);
   let shapeMisses = 0;
   let subQuantum = 0;
-  // A SECOND refusal counter, because the note below used to call an UNANCHORED
-  // read "sub-quantum" — which is false, and it is the kind of instrumentation
-  // defect AGENTS §6 says to close where it lives: a reader could not tell from
-  // the trace which of the two gates refused.  Neither counter reaches a
+  // An UNANCHORED read is another refusal than a sub-quantum one, and the
+  // trace tells which of the two gates refused.  Neither counter reaches a
   // decision (meter.ts contract 1); they exist so the refusal is legible.
   let unanchored = 0;
   for (const cand of searched) {
@@ -137,10 +136,9 @@ export async function extractBySkill(
     // query is coincidental gap-matching; requiring at least one LOCATED frame
     // is the structural evidence that permissiveness leaves out.
     //
-    // Scoped to extraction ON PURPOSE.  The same test at the pipeline's
-    // post-grounding density check was tried and REVERTED: `accounted` is passed
-    // empty BY CONVENTION on recall's own tiers (recall.ts's ground(…, [], …)),
-    // so a density veto there refused six legitimate reverse-recall groundings.
+    // Scoped to extraction ON PURPOSE.  `accounted` is passed empty
+    // BY CONVENTION on recall's own tiers (recall.ts's ground(…, [], …)), so the
+    // same test over every grounding would refuse legitimate reverse recalls.
     // Here the field is this mechanism's own output and carries its documented
     // meaning, so the test is sound exactly where the convention does not reach.
     if (built.accounted.length === 0) {

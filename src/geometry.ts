@@ -54,9 +54,7 @@ export function damageLeaves(symbols: number): number {
 
 /** The estimator's own noise floor: 1/√D — ONE standard deviation of the
  *  cosine between two independent random vectors in D dimensions (the same σ
- *  {@link significanceBar} takes three of).  It is the smallest difference in
- *  cosine that is distinguishable from the rotation-uniformised RaBitQ
- *  estimation error (see the MEASUREMENT CAVEAT above).  Derived, never tuned. */
+ *  {@link significanceBar} takes three of).  Derived, never tuned. */
 export function estimatorNoise(D: number): number {
   return 1 / Math.sqrt(D);
 }
@@ -198,7 +196,7 @@ export function twoQuanta(W: number): number {
 }
 
 /** The hub bound `⌈√n⌉` for a count of learnt contexts, floored at 2 — the
- *  one cap on every per-query read (bounded-reads.md).  `traverse.ts` reads
+ *  one cap on every per-query read (bounded-reads.md).  `scale.ts` reads
  *  it over the corpus (`hubBound`); a module holding a bare store reads it
  *  over `edgeSourceCount()` (`GraphSearch`). */
 export function boundFor(contextCount: number): number {

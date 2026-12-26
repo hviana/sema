@@ -56,14 +56,14 @@ Six invariants. Violate one and the system degrades silently — tests pin them.
 | 2 | Derived thresholds                  | Every cutoff is a formula over D/W/N in `geometry.ts`; `config.ts` holds capacities and budgets only — no tunable thresholds                           | `docs/architecture/thresholds.md` → `src/geometry.ts`                                       |
 | 3 | Exact decides, approximate proposes | Vector scores (`resonate`) rank only; identity via content-addressed lookup (`resolve`/`findLeaf`/`canonResolve`); graded ladders are exact tier first | `docs/architecture/exact-vs-approximate.md` → `src/mind/primitives.ts`, `src/mind/match.ts` |
 | 4 | One cost currency                   | Single ladder `MICRO`/`STEP`/`CONCEPT`/`PASS`; `weight = moves + PASS·unaccounted`; compare at `STEP` grade                                            | `docs/architecture/cost-model.md` → `src/mind/graph-search.ts`, `src/derive/`               |
-| 5 | Bounded reads                       | No per-query read grows with N; cap is `hubBound = √N` enforced at the store via `LIMIT` reads, existence probes, and `bytesPrefix` caps               | `docs/architecture/bounded-reads.md` → `src/store.ts`, `src/mind/traverse.ts`               |
+| 5 | Bounded reads                       | No per-query read grows with N; cap is `hubBound = √N` enforced at the store via `LIMIT` reads, existence probes, and `bytesPrefix` caps               | `docs/architecture/bounded-reads.md` → `src/store.ts`, `src/mind/scale.ts`                  |
 | 6 | Universal inference isonomy         | Every inference logic, now or later, treats all mechanisms alike, reading only what a candidate declares                                               | `docs/architecture/mechanism-market.md` → `src/mechanisms.ts`, `src/mind/pipeline.ts`       |
 
 Cross-cutting contracts (single-definition, imported everywhere):
 `contentLevels` in `src/geometry.ts` is the one boundary rule;
 `src/mind/derivation.ts` the closure law, its engine (`closeOver`) and the span
 algebra; `src/mind/canonical.ts` the canonical segmentation;
-`src/mind/junction.ts` the shared content-addressed ascent; `Precomputed`
+`src/mind/holders.ts` the shared content-addressed ascent; `Precomputed`
 (`src/mind/pipeline-mechanism.ts`) the per-response memo; `src/memo.ts` the
 lifetime memos; `src/meter.ts` the write-only work accounting. Ownership:
 `docs/INDEX.md`, `factored-machinery.md`. Tie-breaks are corpus-determined, not
@@ -71,33 +71,40 @@ interchangeable (`determinism.md`).
 
 ## 3. Where things live
 
-| Concept                              | File(s)                                                                                                    |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| Public surface / assembly            | `src/index.ts`, `src/mind/mind.ts`                                                                         |
-| Config (capacities, budgets, seed)   | `src/config.ts`                                                                                            |
-| Derived thresholds, fold, Hilbert    | `src/geometry.ts`                                                                                          |
-| Content fold's vector, exact kernel  | `src/position.ts`, `src/kernel.ts`                                                                         |
-| Content canonicalizer (injected)     | `src/canon.ts`                                                                                             |
-| Vector primitives, alphabet, seats   | `src/vec.ts`, `src/alphabet.ts`, `src/sema.ts`                                                             |
-| Perceive / resolve / read primitives | `src/mind/primitives.ts`                                                                                   |
-| Store domain logic / SQLite adapter  | `src/store.ts`, `src/store-sqlite.ts`                                                                      |
-| Mechanism contract + `Precomputed`   | `src/mind/pipeline-mechanism.ts`                                                                           |
-| Grounding decider (`think`)          | `src/mind/pipeline.ts`; pieces composed in `src/mind/composition.ts`                                       |
-| Grounding mechanisms (one file each) | `src/mind/mechanisms/*.ts`; the ALU's own in `src/alu/src/mechanism.ts`; registered in `src/mechanisms.ts` |
-| Weighted deduction + cost ladder     | `src/mind/graph-search.ts` (engine in `src/derive/`)                                                       |
-| Match/project family                 | `src/mind/match.ts`                                                                                        |
-| Graph traversal, corpus scale        | `src/mind/traverse.ts`                                                                                     |
-| Witnessed evidence (`witness`)       | `src/mind/evidence.ts`                                                                                     |
-| Closure law and engine (`closeOver`) | `src/mind/derivation.ts`                                                                                   |
-| Post-grounding walk, fusion, voicing | `src/mind/reasoning.ts`, `src/mind/articulation.ts`                                                        |
-| Canonical windows                    | `src/mind/canonical.ts`                                                                                    |
-| Consensus climb + attention          | `src/mind/attention.ts`                                                                                    |
-| What answers the question            | `src/mind/licence.ts` (the judgement), `src/mind/held.ts` (what the question holds of a form)              |
-| Recognition / junction / resonance   | `src/mind/recognition.ts`, `src/mind/role.ts`, `src/mind/junction.ts`, `src/mind/resonance.ts`             |
-| Learning / ingestion                 | `src/mind/learning.ts`                                                                                     |
-| Rationale / trace / meter            | `src/mind/rationale.ts`, `src/mind/trace.ts`, `src/meter.ts`                                               |
-| Extension host types                 | `src/extension.ts`                                                                                         |
-| Sublibraries (own READMEs)           | `src/derive/`, `src/alu/`, `src/rabitq-ivf/`                                                               |
+| Concept                              | File(s)                                                                                                               |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Public surface / assembly            | `src/index.ts`, `src/mind/mind.ts`                                                                                    |
+| Config (capacities, budgets, seed)   | `src/config.ts`                                                                                                       |
+| Derived thresholds, fold, Hilbert    | `src/geometry.ts`                                                                                                     |
+| Content fold's vector, exact kernel  | `src/position.ts`, `src/kernel.ts`                                                                                    |
+| Content canonicalizer (injected)     | `src/canon.ts`                                                                                                        |
+| Vector primitives, alphabet, seats   | `src/vec.ts`, `src/alphabet.ts`, `src/sema.ts`                                                                        |
+| Perceive / resolve / read primitives | `src/mind/primitives.ts`                                                                                              |
+| Store domain logic / SQLite adapter  | `src/store.ts`, `src/store-sqlite.ts`                                                                                 |
+| Mechanism contract + `Precomputed`   | `src/mind/pipeline-mechanism.ts`                                                                                      |
+| Grounding decider (`think`)          | `src/mind/pipeline.ts`; pieces composed in `src/mind/composition.ts`                                                  |
+| Grounding mechanisms (one file each) | `src/mind/mechanisms/*.ts`; the ALU's own in `src/alu/src/mechanism.ts`; registered in `src/mechanisms.ts`            |
+| Weighted deduction + cost ladder     | `src/mind/graph-search.ts` (engine in `src/derive/`)                                                                  |
+| Match/project family                 | `src/mind/match.ts`                                                                                                   |
+| Graph climb and session memos        | `src/mind/traverse.ts`                                                                                                |
+| Corpus scale and its caps            | `src/mind/scale.ts`                                                                                                   |
+| Window rarity, scaffolding, frames   | `src/mind/windows.ts`                                                                                                 |
+| Which continuation to follow         | `src/mind/choice.ts`, `src/mind/asked.ts` (what the question's words name)                                            |
+| Who may stand for whom               | `src/mind/substitution.ts`                                                                                            |
+| A question as an instance of others  | `src/mind/instances.ts`, `src/mind/points.ts`, `src/mind/convergence.ts`                                              |
+| Paths of facts between entities      | `src/mind/paths.ts`, `src/mind/steps.ts`, `src/mind/entities.ts`                                                      |
+| Runs two byte strings share          | `src/mind/align.ts`                                                                                                   |
+| Witnessed evidence (`witness`)       | `src/mind/evidence.ts`                                                                                                |
+| Closure law and engine (`closeOver`) | `src/mind/derivation.ts`                                                                                              |
+| Post-grounding walk, fusion, voicing | `src/mind/reasoning.ts`, `src/mind/articulation.ts`                                                                   |
+| Canonical windows                    | `src/mind/canonical.ts`                                                                                               |
+| Consensus climb + attention          | `src/mind/attention.ts`                                                                                               |
+| What answers the question            | `src/mind/licence.ts` (the judgement), `src/mind/held.ts` (what the question holds of a form)                         |
+| Recognition / junction / resonance   | `src/mind/recognition.ts`, `src/mind/role.ts`, `src/mind/holders.ts`, `src/mind/junction.ts`, `src/mind/resonance.ts` |
+| Learning / ingestion                 | `src/mind/learning.ts`                                                                                                |
+| Rationale / trace / meter            | `src/mind/rationale.ts`, `src/mind/trace.ts`, `src/meter.ts`                                                          |
+| Extension host types                 | `src/extension.ts`                                                                                                    |
+| Sublibraries (own READMEs)           | `src/derive/`, `src/alu/`, `src/rabitq-ivf/`                                                                          |
 
 Mind functions are free functions over `MindContext` (`src/mind/types.ts`), not
 methods; `mind.ts` is a thin assembly.

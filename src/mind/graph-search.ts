@@ -28,6 +28,7 @@ import { bytesEqual, concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
 import type { GraphSearchHost } from "./types.js";
 
 import { ALL } from "./types.js";
+import { corpusN } from "./scale.js";
 
 /** A recognised form: a span of the query that names a node already in the
  *  store. `payload` is that node id. */
@@ -502,7 +503,7 @@ export class GraphSearch {
   ) {}
 
   /** What a form the question holds leads to: of several continuations, the one
-   *  the evidence prefers (traverse.ts, `chooseNext`). */
+   *  the evidence prefers (choice.ts, `chooseNext`). */
   private nextOf(node: number): number | undefined {
     const nx = this.store.nextFirst(node, 2);
     return (nx.length > 1 ? this.host.chooseNext?.(node) : undefined) ?? nx[0];
@@ -745,7 +746,7 @@ export class GraphSearch {
     pieces?: ReadonlyArray<Piece>,
   ): DeductionSystem<GItem> {
     const W = this.maxGroup; // fusible span ceiling (shortest composite bound)
-    const atomsAreHubs = atomIsHub(this.store.edgeSourceCount(), W);
+    const atomsAreHubs = atomIsHub(corpusN({ store: this.store }), W);
     const nodeBytes = (n: number) => this.store.bytesPrefix(n, ALL);
     // Content-addressed probes over the store's hash-cons maps — the same keys
     // training filled.  No byte-by-byte trie walk.
@@ -1041,7 +1042,7 @@ export class GraphSearch {
 
     if (it.via) {
       // A CHAIN hop (this form was itself reached by following an edge) goes on
-      // only where that is decided (traverse.ts, `chainNext`); at a fork the
+      // only where that is decided (choice.ts, `chainNext`); at a fork the
       // question names nothing of, the node is what the chain reached, and it
       // stops here at no cost.
       const next = this.host.chainNext?.(it.node);

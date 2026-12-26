@@ -35,7 +35,7 @@ last-inserted, because that would make an answer depend on recency instead of
 evidence. The order of teaching is part of what was taught, and a correction
 prevails only by evidence.
 
-- **`chooseNext` / `guidedFirst`** (`traverse.ts`) try three things in turn: a
+- **`chooseNext` / `guidedFirst`** (`choice.ts`) try three things in turn: a
   continuation the question names (`evidence.md`); then distributional support,
   `prevCount` and then halo mass; then first-inserted.
 - **`chooseAmong`** takes what the candidate and the question explain of one

@@ -29,10 +29,10 @@ Each row is a contract that broke at least once when it existed twice:
   admission: `hasNext || hasHalo`; what a deposit learnt whole (`store.md`), a
   thing when it leads on.
 - `boundFor` / `corpusN` / `hubBound` / `hubCap` (`geometry.ts`,
-  `mind/traverse.ts`): the scale and its cap (`bounded-reads.md`).
+  `mind/scale.ts`): the scale and its cap (`bounded-reads.md`).
 - `sharedReachMemo` (`mind/traverse.ts`): one `AncestorReach` memo for every
   `reachOf`/`edgeAncestors` voter.
-- `answersOtherQuestions` (`mind/traverse.ts`): the fragment predicate: inside
+- `answersOtherQuestions` (`mind/choice.ts`): the fragment predicate: inside
   other forms, several or only inherited continuations, the question partly
   outside (`evidence.md`).
 - `Held.isAnother` (`mind/held.ts`): another instance of the question, no analog
@@ -43,13 +43,14 @@ Each row is a contract that broke at least once when it existed twice:
   canonical, learnt whole and leading on (the walk's pivot, derive-through).
 - `instanceCap` (`geometry.ts`): the instance scale `2·len`: the cap on reading
   a form as another instance of the question.
-- `spanHalo` (`mind/traverse.ts`): a span's company: halos of the oldest
+- `spanHalo` (`mind/substitution.ts`): a span's company: halos of the oldest
   contexts its windows reach that hold it (a use, synonym tier).
-- `licensedSubstitution` / `substitutionGrade` (`mind/traverse.ts`): the licence
-  of a transfer, every substitution's one grade (`exact-vs-approximate.md`).
+- `licensedSubstitution` / `substitutionGrade` (`mind/substitution.ts`): the
+  licence of a transfer, every substitution's one grade
+  (`exact-vs-approximate.md`).
 - `pairVariants` (`mind/junction.ts`): a pair up to synonyms: each side or both
   a halo sibling; `licensedVariants` keeps each side's best grade.
-- `junctionContainersFrom` + `WalkCache` (`mind/junction.ts`): the
+- `junctionContainersFrom` + `WalkCache` (`mind/holders.ts`): the
   content-addressed ascent of the junction and attention.
 - `joinWithBridge` (`mind/resonance.ts`): joining two results outside the
   search: `bridge(left, right)`, or a bare join traced as `bridgeMiss`.

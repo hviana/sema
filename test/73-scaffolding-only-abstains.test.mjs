@@ -37,7 +37,7 @@ test("a window's places are counted on both surfaces: a shared opening is scaffo
   // overlaps it, and it is the child of 54 forms.  The places a
   // window is held are both surfaces, as `windowRarity` counts them, so it is
   // frame.
-  const { hubWindows } = await import("../dist/src/mind/traverse.js");
+  const { hubWindows } = await import("../dist/src/mind/windows.js");
   const towns = ["Ashgrove", "Brindle", "Coldmere", "Dunmarsh", "Elmstead"];
   const items = [];
   for (let i = 0; i < 60; i++) {

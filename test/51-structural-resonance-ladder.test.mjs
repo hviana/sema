@@ -23,7 +23,7 @@ import {
   loadJunctionSynonymSides,
 } from "../dist/src/mind/junction.js";
 import { cosine } from "../dist/src/vec.js";
-import { corpusN } from "../dist/src/mind/traverse.js";
+import { corpusN } from "../dist/src/mind/scale.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) =>

@@ -47,8 +47,8 @@ export interface StorageStats {
  *
  * Inserting is route-and-append: cost is essentially FLAT in collection size
  * (one RAM scan of the pivot table + one chunk append — no per-insert graph
- * walk).  Query cost is bounded by nprobe × cluster size — constant in N
- * once the collection is past its first splits.
+ * walk).  Query cost is bounded by nprobe × cluster size, whatever the
+ * collection's: how nprobe follows it is the caller's to say.
  */
 export class VectorDatabase {
   private readonly index: IvfIndex;

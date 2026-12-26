@@ -2,7 +2,7 @@
 //
 // The store's canonical reading of a byte stream — "the id of each single-byte
 // leaf, chained into flat branches" — is a WRITE/READ CONTRACT split across
-// four consumers that previously each re-implemented the chaining loop:
+// four consumers:
 //
 //   WRITE side (training):
 //     • learning.indexSubSpans — interns sliding windows of the two

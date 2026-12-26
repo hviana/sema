@@ -4,21 +4,20 @@
 //               that leads somewhere (has a continuation edge or a halo).
 //   segment   — leaf-parent segmentation using the geometry's own groupings.
 import { rItem } from "./trace.js";
-import { isWrittenAs } from "./role.js";
+import { writesForm } from "./role.js";
 
 import type { MindContext, Recognition, Segment } from "./types.js";
 import { canonResolve, foldTree, perceive, resolve } from "./primitives.js";
 import {
   bearsEdge,
-  corpusN,
   edgeAncestors,
   heldWithin,
-  hubBound,
   leadsSomewhere,
-  offsetCanon,
-  rarestWindow,
   sharedReachMemo,
 } from "./traverse.js";
+import { corpusN, hubBound } from "./scale.js";
+import { offsetCanon } from "./align.js";
+import { rarestWindow } from "./windows.js";
 import { atomIsHub } from "../geometry.js";
 import { flatId, sweepReach } from "./canonical.js";
 import { bytesEqual, indexOf, latin1, SpanHashes } from "../bytes.js";
@@ -191,7 +190,7 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     start === 0 && end === bytes.length;
   const emit = (start: number, end: number, id: number) => {
     if (id < 0 && atomsAreHubs && !whole(start, end)) return;
-    // A SITE MUST SPAN ONE RIVER WINDOW.  Below W, byte overlap is chance,
+    // A SITE MUST SPAN ONE WINDOW.  Below W, byte overlap is chance,
     // not evidence — the principle evidence.ts states and the store's attestation
     // already applies ("spans shorter than W carry no window of their own").
     // No new constant.
@@ -208,7 +207,7 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     if (seen.has(key)) return;
     seen.add(key);
     if (!leadsSomewhere(ctx, id)) return;
-    if (!isWrittenAs(ctx, bytes, [start, end], id)) return;
+    if (!writesForm(ctx, bytes, [start, end], id)) return;
     sites.push({ start, end, payload: id });
   };
 
@@ -326,7 +325,7 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
       const ask = (p: number, e: number): void => {
         if (e - p < 2 || !missed.has(p, e)) return;
         if (ctx.meter) ctx.meter.recogniseCanonSpans++;
-        if (canonFind(hashes.of(p, e)).length === 0) return;
+        if (canonFind(hashes.of(p, e), 1).length === 0) return;
         const id = resolveSpan(p, e);
         if (id !== null) emit(p, e, id);
         else if (ctx.meter) ctx.meter.canonProbesDenied++;

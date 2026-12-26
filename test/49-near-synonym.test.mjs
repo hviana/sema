@@ -19,7 +19,7 @@ import {
   significanceBar,
 } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { spanHalo } from "../dist/src/mind/traverse.js";
+import { spanHalo } from "../dist/src/mind/substitution.js";
 import { perceive, resolve } from "../dist/src/mind/primitives.js";
 
 const enc = (s) => new TextEncoder().encode(s);

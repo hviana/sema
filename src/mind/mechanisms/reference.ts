@@ -44,12 +44,10 @@ import type { MindContext } from "../types.js";
 import type { FrameInstance } from "../match.js";
 import { distinct, follow, substituteAll } from "../match.js";
 import { resolve } from "../primitives.js";
-import {
-  heldWithin,
-  hubBound,
-  offsetCanon,
-  scaffoldSpans,
-} from "../traverse.js";
+import { heldWithin } from "../traverse.js";
+import { hubBound } from "../scale.js";
+import { offsetCanon } from "../align.js";
+import { scaffoldSpans } from "../windows.js";
 import { AGREEMENT, dominates, twoQuanta } from "../../geometry.js";
 import { bytesEqual, concatBytes, indexOf } from "../../bytes.js";
 import { restates, unexplainedSpans } from "../derivation.js";
@@ -129,9 +127,8 @@ async function bindFrame(
     // that happens to align somewhere: `The capital of Peru is the city of …`
     // aligned with `how do you say thank you in the language of Nepal and …`
     // carried the slot `Nepal and in the language of Oman` into `The …town
-    // parliament sits by the river`.  (The redesign around agreement on the
-    // outcome dropped this gate; agreement says the instances agree, not that
-    // they are instances of THIS question.)
+    // parliament sits by the river`. Agreement says the instances agree, not
+    // that they are instances of THIS question.
     // The frame is one thing, whatever stands in it: its runs are read closed.
     const shared = concatBytes(
       inst.matched.map(([a, b]) => asked.subarray(a, b)),

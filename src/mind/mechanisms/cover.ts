@@ -6,7 +6,8 @@
 // produced.
 
 import { twoQuanta } from "../../geometry.js";
-import { heldPoints, subjectOfSeveral } from "../traverse.js";
+import { heldPoints } from "../points.js";
+import { subjectOfSeveral } from "../choice.js";
 import { compose, coverSites, heldSites } from "../composition.js";
 import type { PipelineMechanism } from "../pipeline-mechanism.js";
 
@@ -21,7 +22,7 @@ export const coverMechanism: PipelineMechanism = {
   // its equivalence (`heldSites`), on the sites the run itself stands on.
   readsPoints(ctx, query, pre) {
     // A subject of several questions, refused before the points, may be named
-    // by its use once they are shown (traverse.ts, `subjectOfSeveral`).
+    // by its use once they are shown (choice.ts, `subjectOfSeveral`).
     if (pre.rec.sites.some((s) => subjectOfSeveral(ctx, s.payload))) {
       return true;
     }

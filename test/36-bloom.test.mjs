@@ -65,10 +65,7 @@ test("live session: re-probing minted content dedups (no false negatives)", asyn
   for (let i = 0; i < 300; i++) {
     assert.equal(await s.putLeaf(enc.encode("bloom-live-" + i), g), ids[i]);
   }
-  // Novel probes are answered by the filter without SQLite (the point).
-  const skipsBefore = s.bloomSkips;
-  s.findLeaf(enc.encode("definitely-not-present-xyzzy"));
-  assert.ok(s.bloomSkips >= skipsBefore, "bloomSkips must be observable");
+  assert.equal(s.findLeaf(enc.encode("definitely-not-present-xyzzy")), null);
   await s.close();
 });
 
@@ -141,7 +138,11 @@ test("canon filter: persisted with its rows, rebuilt when its stamp is stale", a
   const H = (i) => (i * 2654435761) >>> 0;
   const findsAll = (s, from, to) => {
     for (let i = from; i < to; i++) {
-      assert.deepEqual(s.canonFind(H(i)), [i], `canon row ${i} not proposed`);
+      assert.deepEqual(
+        s.canonFind(H(i), 8),
+        [i],
+        `canon row ${i} not proposed`,
+      );
     }
   };
 

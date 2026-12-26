@@ -17,7 +17,7 @@ elected to voice or to lay on the question (at most `k`) are read whole: their
 bytes are the answer. Deciding _when to stop_ inside the cap is the walk's own
 saturation (`saturation.md`).
 
-## Scale — defined once (`mind/traverse.ts`)
+## Scale — defined once (`mind/scale.ts`)
 
 ```
 corpusN(ctx)     = max(2, store.edgeSourceCount())   // distinct learnt contexts
@@ -43,7 +43,9 @@ Import these, and never re-derive them inline: no `edgeSourceCount()` or
 **The one read that grows** is the vector index's choice of clusters: a query
 ranks every cluster's pivot code, one estimate per about two thousand indexed
 forms, in memory and never on disk (`annVectorReads`). It is a constant share of
-the corpus, kept because a pivot not ranked is a neighbour lost.
+the corpus, kept because a pivot not ranked is a neighbour lost. What it then
+reads from disk is `⌈√C⌉` of the `C` clusters (`efFor`), the same law as the
+hub's.
 
 The full reads (`next`, `prev`, `parents`, `containers`) exist for inspection
 and maintenance only (`compactContentIndex`, `repairContentIndex`).

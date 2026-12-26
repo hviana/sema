@@ -1,47 +1,29 @@
-// resonance.ts — ALU's window onto meaning, and how the host pre-resolves it.
+// resonance.ts — what the ALU asks its host, and how the synchronous kernel
+// reads it.
 //
-// ALU computes on bytes of any modality, but WHICH operation a byte span invokes
-// — and what the opposite of a symbol is — are questions of MEANING, and only
-// resonance can read meaning from an opaque span.  Two behaviours need it, and
-// BOTH are generic (any operation, any modality), not special cases:
+// The kernel computes on bytes of any modality, and two things about them only
+// a host's memory can say:
 //
-//   • operation recognition — the operation a query asks for is, in general, NOT
-//     literally spelled.  "2+2" carries a "+", but "the integral of …", "the
-//     limit as …", "the derivative of …", or the analogous request expressed as
-//     an image / audio gesture carry NO operator symbol at all.  The operation
-//     must be recognised from what the host reads the span as: one of the
-//     operation's CONCEPT forms.  This is the primary, generic recognition path; the literal
-//     symbol scan (alu.ts `scan`) is merely the easy special case layered under
-//     it.  The host reads bytes, so it is modality-agnostic.
+//   • which operation a span names when it is no registered form exactly — the
+//     host says which of the operations' forms it writes, but for damage;
+//   • what the opposite of a SYMBOL is — the inverse of a number is its
+//     negation, the inverse of a learnt form is what the memory continues it to
+//     under an inverse.
 //
-//   • the polymorphic inverse — the opposite of a SYMBOL (the bytes of a learnt
-//     form, any modality) is its RESONANT opposite, found in the resonance
-//     space, not by arithmetic.  The inverse of a number is its negation; the
-//     inverse of a form is its antonym/complement.
+// Both are asynchronous for the host and the kernel is not, so each is split in
+// two: AluResonance (async) is what the host implements; ResonanceSync (sync,
+// operation.ts) is the snapshot the operations read, resolved ahead
+// ({@link prefetchResonance}) or as an application asks
+// ({@link withOppositesOnDemand}).
 //
-// Both are ASYNC in SEMA (they hit the gist / halo index), but the
-// lightest-derivation search is SYNCHRONOUS.  So — exactly as src/mind/pipeline.ts hoists
-// concept hops and connectors into Maps before the search and reads them
-// synchronously inside the rules — ALU splits each capability in two:
-//
-//   AluResonance (async)  — what the HOST implements over its resonance index.
-//                           Called only during pre-resolution.
-//   ResonanceSync (sync)  — the pre-resolved snapshot the op callbacks / rules
-//                           read (ResonanceSync is declared in operation.ts).
-//
-// {@link prefetchOpposites} and {@link prefetchRecognisedOps} turn the async side
-// into synchronous lookups for a known set of spans; the host calls them during
-// its pre-resolution pass.  This file is the ENTIRE coupling surface to SEMA —
-// ALU imports nothing from the mind or store; the host supplies a AluResonance
-// built over its own reading (which spans write one of the operation
-// vocabulary ALU exposes via `conceptForms`, and halo resonance for the
-// opposite).
+// This file is the ALU's ENTIRE coupling surface to Sema: it imports nothing
+// from the mind or the store.
 
 import type { ResonanceSync } from "./operation.js";
 
 /** A labelled concept form: the canonical operation name and one of its
- *  surface forms, as bytes.  The host resonates opaque spans against these to
- *  answer "which operation does this span MEAN?" (see parser.ts AluHost). */
+ *  surface forms, as bytes: what the host reads a span against to say which
+ *  operation it names (see parser.ts AluHost). */
 export interface ConceptAnchor {
   name: string;
   form: Uint8Array;

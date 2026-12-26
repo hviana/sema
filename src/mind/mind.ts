@@ -146,9 +146,8 @@ import {
   resolve as resolveImpl,
   storedGist,
 } from "./primitives.js";
+import { chainNext, chooseNext } from "./choice.js";
 import {
-  chainNext,
-  chooseNext,
   edgeAncestors as edgeAncestorsFn,
   invalidateStructuralCaches,
   leadsSomewhere,
@@ -1022,9 +1021,7 @@ export class Mind implements MindContext {
    *  query is an ordinary CONTENT difference — the same kind as any other
    *  wording difference — and it is measured the same way.  It is NOT an
    *  incompatibility between the trainer and this API, and it does NOT
-   *  require choosing a project-wide separator convention.  A review that
-   *  concludes otherwise (this one did, before being corrected) has mistaken
-   *  its own harness feeding untrained bytes for an architectural defect. */
+   *  require choosing a project-wide separator convention.  */
   addTurn(conv: Conversation, turn: Input): ConversationState {
     const data = this._conversations.get(conv.id);
     if (!data) throw new Error(`Conversation ${conv.id} not found`);

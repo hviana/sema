@@ -61,8 +61,8 @@ const close = (a: number, b: number, eps = 1e-6) =>
   assert.ok(Math.abs(a - b) <= eps, `${a} !~ ${b} (eps ${eps})`);
 
 /** Build an ALU Value from a JS literal — a TEST fixture, NOT a parser: the
- *  kernel no longer reads list structure from bytes (that is the host's
- *  meaning-level job — see src/mind/mind.ts recogniseValue), so the kernel's own tests
+ *  kernel reads no list structure from bytes (that is the facade's
+ *  job — see alu.ts, `recogniseValue`), so the kernel's own tests
  *  construct Values directly.  An array → nd, an integer → int, a fractional
  *  number → real, a string → an opaque symbol (its bytes verbatim). */
 const V = (x: number | string | unknown[]): Value =>
@@ -803,8 +803,7 @@ test("decimalCodec encodes an nd to its canonical bracket spelling (nested, mixe
 });
 
 test("parseValue reads only SCALARS — a bracket literal decodes to an opaque symbol", () => {
-  // The kernel no longer parses list STRUCTURE from bytes (that is the host's
-  // meaning-level job — src/mind/mind.ts recogniseValue).  So decode is scalar-only: a
+  // The kernel parses no list STRUCTURE from bytes (that is the facade's job — alu.ts, `recogniseValue`).  So decode is scalar-only: a
   // bracket literal is not a list to the kernel, it is an opaque symbol, exactly
   // like any other form that merely contains a bracket.
   assert.equal(parseValue(enc("[1,2,3]")).domain, "symbol");
@@ -1062,8 +1061,8 @@ test("a higher-order op declines (throws) when its operation argument is unrecog
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 16 — The Alu facade over nd: applyValues (Values in, canonical bytes out).
-//      The kernel computes on Values the HOST built — it does NOT parse list
-//      structure from bytes (src/mind/mind.ts recogniseValue does), so a list reaches the
+//      The kernel computes on Values already built — it does NOT parse list
+//      structure from bytes (alu.ts, `recogniseValue` does), so a list reaches the
 //      facade as an already-assembled Value, never as a bracket byte string.
 // ─────────────────────────────────────────────────────────────────────────────
 

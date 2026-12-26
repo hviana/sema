@@ -11,19 +11,16 @@
 // gate = the frame gate below + analogyStrength, projection = insert / project /
 // juxtapose.
 
+import { coveredOf } from "../weave.js";
 import type { MindContext } from "../types.js";
 import type { Content } from "../../kernel.js";
 import { read } from "../primitives.js";
 import { windowIds } from "../canonical.js";
-import {
-  argmaxBy,
-  guidedFirst,
-  heldElsewhere,
-  hubBound,
-  hubWindows,
-  offsetCanon,
-  thingIn,
-} from "../traverse.js";
+import { argmaxBy, guidedFirst } from "../choice.js";
+import { heldElsewhere, hubWindows } from "../windows.js";
+import { hubBound } from "../scale.js";
+import { offsetCanon } from "../align.js";
+import { thingIn } from "../entities.js";
 import {
   analogyStrength,
   follow,
@@ -52,7 +49,6 @@ import {
 import { saysIn } from "../evidence.js";
 import { rItem, rNode } from "../trace.js";
 import {
-  coveredOf,
   type MechanismResult,
   type PipelineMechanism,
   type Precomputed,
@@ -285,9 +281,8 @@ export async function counterfactualTransfer(
 
   // The weave's DOMINANT is its principal STRUCTURE — the aligned point
   // explaining the most of what the query says — not the climb's top-ranked TOPIC.
-  // The two used to coincide (approximate votes from a query's novel spans
-  // boosted whichever exemplar shared its frame), but the contrastive
-  // margin ranks the query's own exact site first, and CAST's schemas all
+  // The contrastive margin ranks the query's own exact site first, and CAST's
+  // schemas all
   // orient around the frame-bearing structure: the substitution/redirection
   // seat is displaced IN the dominant, and comparison seats the analogs by
   // the contexts that establish their roles.  Coverage is weave-local and
@@ -491,7 +486,7 @@ export async function counterfactualTransfer(
   // PAST the seat at q5, and substitution found no subject at all — a schema
   // silently reading a global elimination order as if it were local evidence.
   // Clipping at the seat derives the same span from the two points actually
-  // involved, so the reading no longer moves when the weave's order does.
+  // involved, so the reading does not move when the weave's order does.
   const fillerRun = (s: Point, at: number): GradedRun | null => {
     const r0 = s.runs[0];
     if (r0.qs >= at) return null;

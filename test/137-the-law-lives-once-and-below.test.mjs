@@ -405,7 +405,7 @@ test("137.8 a memo kept for a lifetime is a LifeMemo, and there is one", async (
   assert.deepEqual(bare, {
     "src/memo.ts": 1, // the structure itself
     "src/mind/canonical.ts": 1, // per byte array, inside a LifeMemo
-    "src/mind/traverse.ts": 1, // per byte array, inside a LifeMemo
+    "src/mind/windows.ts": 1, // per byte array, inside a LifeMemo
     "src/mind/graph-search.ts": 1, // a search's own licences
     "src/mind/mind.ts": 2, // tree node → id: a Mind's, a conversation's
   }, "a lifetime-keyed memo spelled by hand — declare a LifeMemo instead");

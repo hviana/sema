@@ -49,9 +49,9 @@ type Value =
 ```
 
 **A symbol carries the polymorphic inverse.** The inverse of a number is its
-negation. The inverse of a symbol is its resonant opposite, found in the
-resonance space rather than by arithmetic. One `inverse` operation dispatches on
-the operand's domain.
+negation. The inverse of a symbol is its resonant opposite, found in the host's
+memory rather than by arithmetic. One `inverse` operation dispatches on the
+operand's domain.
 
 **An `nd` is the only container.** A matrix is an `nd` of `nd`s, and a ragged or
 heterogeneous table needs no new type. Its literal is `[e0,e1,…]`, which

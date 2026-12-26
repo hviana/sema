@@ -31,7 +31,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { chooseNext } from "../dist/src/mind/traverse.js";
+import { chooseNext } from "../dist/src/mind/choice.js";
 import { resolve } from "../dist/src/mind/primitives.js";
 import { contentOf } from "../dist/src/kernel.js";
 

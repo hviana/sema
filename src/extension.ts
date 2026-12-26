@@ -9,7 +9,7 @@
  *  names any particular extension, and every member is machinery the mind
  *  already has:
  *
- *  MEANING (resonance and grounding — the same mechanisms recall uses):
+ *  MEMORY:
  *   • meaningOf — which of some labelled forms does a span mean?  The one it
  *     spells, or writes but for damage; the extension supplies its own
  *     vocabulary and gives the answer its own reading.
