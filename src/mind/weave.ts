@@ -24,7 +24,7 @@ export interface WeaveInfo {
     end: number;
   }>;
   /** How many distinct aligned structures cover each query byte. */
-  depth: Float64Array;
+  depth: Uint16Array;
 }
 
 export function computeWeave(
@@ -36,7 +36,6 @@ export function computeWeave(
   const quantum = ctx.space.maxGroup;
   const { ranked } = climb;
   const rankedCapped = ranked.length > pre.k ? ranked.slice(0, pre.k) : ranked;
-  const depth = new Float64Array(query.length);
   const points: WeaveInfo["points"] = [];
   const byAnchor = new Map<number, WeaveInfo["points"][number]>();
 
@@ -64,11 +63,9 @@ export function computeWeave(
   // or the name.  Which structures belong to the weave is the climb's call; its
   // local measures decide only what is FRAME inside it (cast.ts).
   //
-  // TWO PASSES.  `depth` — how much of the weave agrees on each query byte, and
-  // therefore what counts as FRAME — must be the whole weave's, not "whatever
-  // has been processed so far": read in one pass it made a candidate's own
-  // frame reading depend on its rank, and the proposed-run gate below needs the
-  // real thing.
+  // TWO PASSES.  What counts as FRAME is read off the whole weave, never off
+  // whatever has been processed so far: a candidate's own frame reading would
+  // depend on its rank.
   const cands: Array<{
     cand: (typeof rankedCapped)[number];
     ctxBytes: Uint8Array;
@@ -151,31 +148,6 @@ export function computeWeave(
       },
     );
     if (raw.length === 0) continue;
-    // DEPTH COUNTS STRUCTURES, NOT WEIGHT.  The frame test is
-    // `dominates(depth[i], aligned)` — "more than half the weave shares this
-    // byte" — and `aligned` is a COUNT of points.  Accumulating graded
-    // alignment WEIGHT here compared weight-mass against a cardinality: two
-    // different dimensions, meaningful only while truncation happened to keep
-    // points.length small and weights near 1.
-    //
-    // Measured (test/29 C2, only truncation toggled): 9 candidates collapse to
-    // 2 points and 29/42 bytes read FRAME; without truncation 9 points survive
-    // and only 6/42 do. The elimination was SETTING the frame threshold, so
-    // every attempt to change run ownership inverted the frame reading and
-    // lost the same 10 tests (442 -> 432, twice, for opposite designs).
-    //
-    // Counting distinct covering candidates restores the documented meaning
-    // exactly and makes the comparison like-for-like, which decouples the
-    // frame gate from however many points survive.
-    const covered = new Uint8Array(query.length);
-    for (const r of raw) {
-      for (let i = r.qs; i < r.qe; i++) {
-        if (!covered[i]) {
-          covered[i] = 1;
-          depth[i] += 1;
-        }
-      }
-    }
     cands.push({ cand, ctxBytes, raw });
   }
   for (const { cand, ctxBytes, raw } of cands) {
@@ -201,13 +173,14 @@ export function computeWeave(
 
   // A byte is FRAME when more than half the weave shares it, and a SPAN is
   // frame when more than half its bytes are — the same two-level
-  // half-dominance reading cast.ts's own frame gate uses, over the same
-  // `depth`.  Read against the accepted POINTS (as cast.ts does), so it is
-  // only meaningful once phase 1 has run.
+  // half-dominance reading cast.ts's own frame gate uses, over the same count
+  // of the same POINTS ({@link depthOf}).
+  const literal = depthOf(points, query.length);
+  const literalPoints = points.length;
   const framed = (from: number, to: number): boolean => {
     let n = 0;
     for (let i = from; i < to; i++) {
-      if (cohortFrame(depth[i], points.length)) n++;
+      if (cohortFrame(literal[i], literalPoints)) n++;
     }
     return dominates(n, to - from);
   };
@@ -348,7 +321,14 @@ export function computeWeave(
   }
   points.length = 0;
   points.push(...kept);
-  return { points, depth };
+  return { points, depth: depthOf(points, query.length) };
+}
+
+/** How many of the weave's own points cover each byte of the question. */
+function depthOf(points: WeaveInfo["points"], length: number): Uint16Array {
+  const depth = new Uint16Array(length);
+  for (const p of points) for (const i of coveredOf(p)) depth[i]++;
+  return depth;
 }
 
 /** The query bytes a weave point's runs cover. */

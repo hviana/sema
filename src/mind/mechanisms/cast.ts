@@ -880,16 +880,12 @@ export async function counterfactualTransfer(
   // it (that alignment IS the query evidence the hop rests on — the same
   // reading cmpAccounted already prices): "William Shakespeare", reached off
   // "Macbeth was written by William Shakespeare.", holds the src's 12-byte
-  // aligned run " Shakespeare" — test/29 C2/C3.  NOT the weave's
-  // usable()/frame filter: weave depth counts every ranked exemplar, so a
-  // query's own named entity recurring across exemplars ("Shakespeare" in
-  // Hamlet+Macbeth+…) is wrongly classified as frame — measured live, it
-  // silently disqualified C3's genuine analog.
+  // aligned run " Shakespeare" — test/29 C2/C3.
   const saidNaming = (c: AnalogCandidate): number => {
     const bytes = read(ctx, c.anchor);
     return says(
       (c.point ?? c.src).runs.filter((r) =>
-        r.qe - r.qs >= twoQuanta(quantum) &&
+        r.qe - r.qs >= twoQuanta(quantum) && usable(r.qs, r.qe) &&
         indexOf(bytes, query.subarray(r.qs, r.qe), 0) >= 0
       ).map(({ qs, qe }) => [qs, qe] as const),
     );

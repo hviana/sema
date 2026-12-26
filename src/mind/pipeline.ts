@@ -197,17 +197,18 @@ export async function think(
     weight: weigh(r.accounted, r.moves),
   });
 
-  const candidates: Candidate[] = [];
-  /** All that was weighed, premises among them: what the decision records. */
-  const stood: Candidate[] = [];
+  let candidates: Candidate[] = [];
+  /** All that was weighed, premises among them, and which mechanism's each is:
+   *  what the decision records. */
+  let stood: Array<{ c: Candidate; by: number }> = [];
   let best: Candidate | null = null;
   /** The lightest premise ({@link Judged.premise}): it bounds and
    *  outweighs nothing, and is read where no answer stands. */
   let premise: Candidate | null = null;
-  const consider = (c: Candidate) => {
+  const consider = (c: Candidate, by = -1) => {
     if (c.bytes.length === 0) return;
     if (ctx.meter) ctx.meter.candidates++;
-    stood.push(c);
+    stood.push({ c, by });
     if (c.premise === true) {
       if (premise === null || c.weight < premise.weight) premise = c;
       return;
@@ -244,6 +245,27 @@ export async function think(
       g === gb &&
       spanBytes(c.scaffolding ?? []) < spanBytes(best.scaffolding ?? [])
     ) best = c;
+  };
+  // One result per mechanism: a later reading of its own replaces the first.
+  const reconsider = (by: number, results: Judged[]) => {
+    const others = stood;
+    stood = [];
+    candidates = [];
+    best = null;
+    premise = null;
+    let read = false;
+    const weigh = () => {
+      if (read) return;
+      read = true;
+      for (const r of results) {
+        consider(candidate(r, mechanisms[by].provenance), by);
+      }
+    };
+    for (const o of others) {
+      if (o.by >= by) weigh();
+      if (o.by !== by) consider(o.c, o.by);
+    }
+    weigh();
   };
   const worthRunning = (floor: number) =>
     best === null || grade(floor) < grade(best.weight);
@@ -305,6 +327,22 @@ export async function think(
     number,
     { results: Judged[]; points: boolean }
   >();
+  /** The mechanisms whose results stand in the market. */
+  const weighed = new Set<number>();
+  /** The lowest grade a mechanism run ahead reaches: what stands is `best`'s. */
+  const reached = (): number => {
+    let low = Infinity;
+    for (const [i, { results }] of runs) {
+      if (weighed.has(i)) continue;
+      for (const r of results) {
+        // `consider` sets a premise aside: it bounds nothing.
+        if (r.premise !== true) {
+          low = Math.min(low, grade(weigh(r.accounted, r.moves)));
+        }
+      }
+    }
+    return low;
+  };
   let bound = Infinity;
   const worthAhead = (floor: number) =>
     grade(floor) <
@@ -381,6 +419,7 @@ export async function think(
         : await mech.run(ctx, query, pre),
     );
     runs.set(i, { results, points });
+    bound = reached();
     return results;
   };
   const runAhead = async (mi: number) => {
@@ -415,64 +454,71 @@ export async function think(
           mechanisms[mi].name
         } could win`,
       );
-      for (const r of await runOf(j)) {
-        // `consider` drops an empty answer and sets a premise aside: neither
-        // bounds anything.
-        if (r.bytes.length === 0 || r.premise === true) continue;
-        bound = Math.min(bound, grade(weigh(r.accounted, r.moves)));
-      }
+      await runOf(j);
     }
   };
-  for (let mi = 0; mi < mechanisms.length; mi++) {
-    const mech = mechanisms[mi];
-    await runAhead(mi);
-    const floor = await floorOf(mi, worthDeclared);
-    if (floor === null) {
-      ctx.trace?.step(
-        "skipMechanism",
-        [],
-        [],
-        `${mech.name} skipped — structural precondition failed`,
-      );
-      continue;
-    }
-    if (grade(floor) > bound) {
-      if (meter) meter.mechanismsBounded++;
-      ctx.trace?.step(
-        "skipMechanism",
-        [],
-        [],
-        `${mech.name} skipped — floor ${floor} cannot beat grade ${bound}, already reached by a mechanism run ahead`,
-      );
-      continue;
-    }
-    if (!worthRunning(floor)) {
-      ctx.trace?.step(
-        "skipMechanism",
-        [],
-        [],
-        `${mech.name} skipped — floor ${floor} cannot beat incumbent (grade ${
-          grade(best!.weight)
-        })`,
-      );
-      continue;
-    }
-    const results = await runOf(mi, () => staleBefore(mi));
-    for (const r of results) consider(candidate(r, mech.provenance));
-  }
-  // …AND A RESULT READ BEFORE THE CLIMB IS READ AGAIN AFTER IT, whoever ran
-  // first.  A mechanism at the head of the declared order (the cover) runs
-  // before any climb, so the evidence that names its pick through another
-  // instance was not there either; once a later mechanism has run the climb and
-  // instances carry a relation, it is read again, as a run-ahead result is.
-  if (pointsShown()) {
+  for (;;) {
     for (let mi = 0; mi < mechanisms.length; mi++) {
-      const held = runs.get(mi);
-      if (held === undefined || held.points || !staleBefore(mi)) continue;
+      if (weighed.has(mi)) continue;
       const mech = mechanisms[mi];
-      for (const r of await runOf(mi, () => true)) {
-        consider(candidate(r, mech.provenance));
+      await runAhead(mi);
+      const floor = await floorOf(mi, worthDeclared);
+      if (floor === null) {
+        ctx.trace?.step(
+          "skipMechanism",
+          [],
+          [],
+          `${mech.name} skipped — structural precondition failed`,
+        );
+        continue;
       }
+      if (grade(floor) > bound) {
+        if (meter) meter.mechanismsBounded++;
+        ctx.trace?.step(
+          "skipMechanism",
+          [],
+          [],
+          `${mech.name} skipped — floor ${floor} cannot beat grade ${bound}, already reached by a mechanism run ahead`,
+        );
+        continue;
+      }
+      if (!worthRunning(floor)) {
+        ctx.trace?.step(
+          "skipMechanism",
+          [],
+          [],
+          `${mech.name} skipped — floor ${floor} cannot beat incumbent (grade ${
+            grade(best!.weight)
+          })`,
+        );
+        continue;
+      }
+      const results = await runOf(mi, () => staleBefore(mi));
+      weighed.add(mi);
+      bound = reached();
+      reconsider(mi, results);
+    }
+    // …AND A RESULT READ BEFORE THE CLIMB IS READ AGAIN AFTER IT, whoever ran
+    // first.  A mechanism at the head of the declared order (the cover) runs
+    // before any climb, so the evidence that names its pick through another
+    // instance was not there either; once a later mechanism has run the climb and
+    // instances carry a relation, it is read again, as a run-ahead result is.
+    // What it reads then is its result: the first reading is withdrawn, and a
+    // mechanism only that reading outweighed is asked again.
+    if (!pointsShown()) break;
+    const stoodAt = best === null
+      ? Infinity
+      : grade((best as Candidate).weight);
+    for (const mi of weighed) {
+      if (runs.get(mi)!.points || !staleBefore(mi)) continue;
+      reconsider(mi, await runOf(mi, () => true));
+    }
+    const standsAt = best === null
+      ? Infinity
+      : grade((best as Candidate).weight);
+    if (standsAt <= stoodAt) break;
+    for (let mi = 0; mi < mechanisms.length; mi++) {
+      if (!weighed.has(mi)) floors.delete(mi);
     }
   }
   // PIECES OF INFERENCE COMBINE.  A candidate declared a piece (its answer
@@ -568,7 +614,7 @@ export async function think(
       // quantity one pure function already yields, computed on every response
       // whether or not anyone looked.  Here it is computed only when a rationale
       // is attached, because `trace?.step` short-circuits its arguments.
-      stood.map((c) => {
+      stood.map(({ c }) => {
         const label = unexplainedLabel(query, c.accounted);
         return rItem(
           c.bytes,
@@ -582,7 +628,7 @@ export async function think(
       undefined,
       {
         version: 1,
-        candidates: stood.map((c) => ({
+        candidates: stood.map(({ c }) => ({
           provenance: c.provenance,
           weight: c.weight,
           grade: grade(c.weight),
