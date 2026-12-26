@@ -32,13 +32,15 @@ most of it unexplained, or something owed, is judged for every mechanism alike
   is the first's opening, and what is put there the second's thing, each but for
   what the two forms share: of `water is frigid so water is freezing` and
   `steel is hard so steel is strong`, `steel is frigid` puts `steel` where
-  `water` stood, throughout the form. The question names the first by what
-  stands past the seat: naming it before, it asks the first's own question of
-  another thing (`What is the capital of …?`). Two told the same way
-  (`Held.alike`) are two instances of one relation, and neither's fact is the
-  other's. The answer is what the form goes on to past the question's own words,
-  or what follows the form where the question only supposes it (`What if …`); a
-  fact that names what was displaced is never carried over.
+  `water` stood, throughout the form. A first the question asks of itself has
+  nothing displaced, nor has one written on from its opening. The question names
+  the first by what stands past the seat: naming it before, it asks the first's
+  own question of another thing (`What is the capital of …?`). Two told the same
+  way (`Held.alike`) are two instances of one relation, and neither's fact is
+  the other's. The answer is what the form goes on to past the question's own
+  words, or what follows the form where the question only supposes it
+  (`What if …`); a fact that names what was displaced is never carried over, and
+  a form that only asks it (`Held.leads`) is no answer without it.
 - **Redirection: past all the first writes, in the place of its answer.** The
   second is named from its opening (`…were Lyon?`, of
   `Lyon is a city in
@@ -48,11 +50,12 @@ most of it unexplained, or something owed, is judged for every mechanism alike
   asks for its own answer (`test/86`); told the same way as the second, both are
   asked of.
 - **Comparison: anywhere.** Each is voiced by what establishes it (`seatOf`):
-  the context that names it, else what it says itself, else what it leads to,
-  the first that does not hand the question back. The question's naming is the
-  warrant. Of several analogs, `analogyStrength` ranks them: company at
-  `conceptThreshold`, else the frame the two seats share; then what the question
-  says of each. They are voiced in the order the question names them.
+  the context that names it, else what it says itself. A form whose fact is news
+  is a question: the question asks it of itself, and each topic is answered in
+  its turn (`closure.md`). The question's naming is the warrant. Of several
+  analogs, `analogyStrength` ranks them: company at `conceptThreshold`, else the
+  frame the two seats share; then what the question says of each. They are
+  voiced in the order the question names them.
 
 ## Cost
 

@@ -53,11 +53,9 @@ test("1. an extraction whose frame IS located still answers (gate must not over-
   for (const seed of [1, 7, 42]) {
     const m = new Mind({ seed, store: new SQliteStore({ path: ":memory:" }) });
     await m.ingest(TRAIN);
-    const a = await m.respondText("Which colour is the deepest ocean?");
-    assert.ok(
-      a.length > 0,
-      `seed ${seed}: a located-frame extraction must survive the unanchored gate`,
-    );
+    assert.equal(await m.respondText("What is nvme?"), "nvme", `seed ${seed}`);
+    // No frame of the store's is asked, only two words of one.
+    assert.equal(await m.respondText("Which colour is the deepest ocean?"), "");
     await m.store.close();
   }
 });

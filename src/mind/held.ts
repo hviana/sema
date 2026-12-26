@@ -12,7 +12,7 @@
 //   WHAT IS OWED.  What the question writes beyond the experiences read, and
 //   somebody else says, is asked still: they are where it starts (`owes`).
 
-import { bytesEqual, concat2, indexOf, sharedEnds } from "../bytes.js";
+import { bytesEqual, concat2, indexOf, latin1, sharedEnds } from "../bytes.js";
 import { AGREEMENT, dominates, phraseCap, twoQuanta } from "../geometry.js";
 import {
   type Content,
@@ -31,7 +31,7 @@ import {
   unionSpans,
 } from "./derivation.js";
 import { windowIds } from "./canonical.js";
-import { saysIn, survives } from "./evidence.js";
+import { saysIn, survives, windowIndex } from "./evidence.js";
 import { alignRuns } from "./match.js";
 import { orderedRuns, sharedStretches } from "./align.js";
 import { read } from "./primitives.js";
@@ -101,6 +101,10 @@ export class Held {
     readonly number[],
     Map<number, number | null>
   >();
+
+  /** What the store proposed for the question, by when its stretches are asked:
+   *  a form another contests there is contested in each of them. */
+  proposed: readonly number[] = [];
 
   constructor(
     private readonly ctx: MindContext,
@@ -927,17 +931,17 @@ export class Held {
   }
 
   /** Whether the question writes another thing in the place of a piece of the
-   *  form: here, or, of a stretch that goes on from an answer, where it was cut
-   *  from, and most of that piece is not what was answered. */
+   *  form: here, or, of a stretch, where it was cut from, and most of that piece is
+   *  not what was answered. */
   private isReplaced(x: Experience, rivals: readonly Experience[]): boolean {
     return this.replaced(x, rivals).length > 0 || this.isExchanged(x) ||
-      this.answered !== null && (this.within?.replacedOf(x.id, rivals) ?? [])
-          .some(({ form }) =>
-            !dominates(
-              spanBytes(clipped(this.laid(x).kept, [form])),
-              form[1] - form[0],
-            )
-          );
+      (this.within?.replacedOf(x.id, rivals) ?? [])
+        .some(({ form }) =>
+          !dominates(
+            spanBytes(clipped(this.laid(x).kept, [form])),
+            form[1] - form[0],
+          )
+        );
   }
 
   /** Whether two parts of the form, neither of them frame, stand each in the
@@ -984,9 +988,10 @@ export class Held {
     rivals: readonly Experience[],
   ): Laid["between"] {
     const x = this.at(id);
-    return x === null
-      ? []
-      : this.replaced(x, this.rivals(x, rivals.map((y) => y.id)));
+    return x === null ? [] : this.replaced(
+      x,
+      this.rivals(x, [...rivals.map((y) => y.id), ...this.proposed]),
+    );
   }
 
   private replaced(
@@ -1077,19 +1082,27 @@ export class Held {
   apart(id: number, beside: number): Span[] {
     const x = this.at(id), y = this.at(beside), W = this.ctx.space.maxGroup;
     if (x === null || y === null) return [];
-    // Where a window of what the two share opens.
-    const opens = (by: Uint8Array): Span[] =>
-      alignRuns(this.ctx, this.asked, by).flatMap(({ qs, qe }): Span[] =>
-        qe - qs < W ? [] : [[qs, qe - W + 1]]
-      );
+    const [form, followed] = [y.form, y.followed].map((b) => windowIndex(b, W));
+    const theirs: Span[] = [];
+    for (let o = 0; o + W <= this.asked.length; o++) {
+      const window = latin1(this.asked.subarray(o, o + W));
+      if (form.has(window) || followed.has(window)) theirs.push([o, o + 1]);
+    }
+    // Less than half a window beside what the other writes is chance.
+    const rest = unexplainedSpans(
+      this.asked.length,
+      theirs.map(([s, e]): Span => [s, e - 1 + W]),
+    );
+    // Where a window it writes opens, and none of the other's does.
     return clipped(
-      opens(x.form),
-      unexplainedSpans(this.asked.length, [
-        ...opens(y.form),
-        ...opens(y.followed),
-      ]),
+      alignRuns(this.ctx, this.asked, x.form).flatMap(({ qs, qe }): Span[] =>
+        qe - qs < W ? [] : [[qs, qe - W + 1]]
+      ),
+      unexplainedSpans(this.asked.length, theirs),
     ).map(([s, e]): Span => [s, e - 1 + W])
-      .filter((span) => this.quotes(id, [span]));
+      .filter((span) =>
+        2 * spanBytes(clipped([span], rest)) >= W && this.quotes(id, [span])
+      );
   }
 
   /** What the question puts in the place of what a form opens with, where it is

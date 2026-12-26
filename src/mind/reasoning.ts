@@ -635,6 +635,7 @@ export function fusionLayer(
     ];
     // What a premise leaves is asked of what the premise says.
     const all = pre.within ?? pre.held;
+    all.proposed = await pre.proposed();
     const whole = ([a, b]: Span): Held =>
       state.premise === true
         ? new Held(ctx, query.subarray(a, b), primary, all)
@@ -648,10 +649,11 @@ export function fusionLayer(
       const thought = await ctx.groundStretch(query, [a, b], whole([a, b]));
       if (thought === null || thought.bytes.length === 0) continue;
       let g = thought.bytes;
-      // What it stands on is priced already: it is no further topic.
+      // What it stands on is priced already, but for less than half a window,
+      // which is chance: it is no further topic.
       const own = thought.accounted.map(([s, e]): Span => [a + s, a + e]);
       const left = unexplainedSpans(query.length, explained);
-      if (clipped(own, left).length === 0) continue;
+      if (2 * spanBytes(clipped(own, left)) < W) continue;
       explained.push(...own);
       // What it leaves is the next stretch, unless the stretch itself says it.
       if (!containsSpan(ctx, query.subarray(a, b), g)) {
