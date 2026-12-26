@@ -7,7 +7,7 @@
 //       lengths are interleaved over the planes, so each sees every wavelength;
 //   Cₘ  the m−1 bytes before the unit, as affine maps of the coordinates of
 //       its planes: a map is of a byte AND of how far back it stands, so the
-//       ORDER of the context is kept;
+//       ORDER of the context is kept, and two contexts are one only by chance;
 //   R   plane h turned by i/λₕ, λ log-uniform over W … W⁵; two planes in four
 //       coordinates, one counted from the left end and one from the right;
 //   Nₘ  the occurrences of the m-gram ending at i among the last REACH bytes,
