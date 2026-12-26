@@ -123,15 +123,17 @@ export function licence(
   const isForm = as !== null || !held.full(id) || spans.length !== 1 ||
     isWrittenAs(ctx, query, spans[0], id);
   // A stretch says no more of a form than the question it is cut from: what that
-  // one writes in place of a part of it is no less there.
+  // one writes in place of a part of it is no less there, unless the stretch is
+  // a piece of what this one alone tells.
   const asked = rival === null && isForm &&
     !(within !== undefined && within.answered === null &&
-      within.replaces(id, proposed));
-  // A stretch may leave to the question it is cut from what that one says for
-  // both: `… of France and Germany?`; what a premise answered is missing from
+      within.replaces(id, proposed) && !held.isOnlyOf(id, proposed));
+  // One that writes some of a form, and not for another it asks, may leave to the
+  // question it is cut from what that one says for both: `… of France and
+  // Germany?`; what a premise answered is missing from
   // it, whatever it writes there.
-  const whole = !asked && isForm && spans.length > 0 &&
-    within !== undefined &&
+  const whole = !asked && isForm && within !== undefined &&
+    held.touches(id, proposed) &&
     (within.answered !== null || !held.replaces(id, proposed)) &&
     within.asks(id, proposed);
   if (

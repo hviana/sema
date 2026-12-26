@@ -420,12 +420,13 @@ export class Held {
       this.isEmptied(x, parts);
   }
 
-  /** Whether the question writes on into these parts of a form, in a window at
-   *  least, and puts nothing in the place of what it leaves out. */
+  /** Whether the question writes on into these parts of a form, more than half a
+   *  window of a run of one at least, and puts nothing in the place of what it leaves out. */
   private writesInto(x: Experience, parts: readonly Span[]): boolean {
-    return this.laid(x).kept.some((run) =>
-      run[1] - run[0] >= this.ctx.space.maxGroup &&
-      clipped([run], parts).length > 0
+    const W = this.ctx.space.maxGroup;
+    return this.laid(x).runs.some(({ form }) =>
+      form[1] - form[0] >= W &&
+      clipped([form], parts).some(([s, e]) => dominates(e - s, W))
     ) && this.isEmptied(x, parts);
   }
 
@@ -673,11 +674,7 @@ export class Held {
         e - s > W && !framing(ctx, this.raw.subarray(s, e))
       )
     ) return false;
-    const others = proposed.flatMap((id) =>
-      id !== x.id && id !== said.id && this.asks(id, proposed)
-        ? this.laid(this.at(id)!).spans
-        : []
-    );
+    const others = this.ofOthers([x, said], proposed);
     return unexplainedSpans(all, [...mine, ...others])
       .flatMap((part) => this.stretches(part))
       .some((part) =>
@@ -685,6 +682,31 @@ export class Held {
         !framing(ctx, this.raw.subarray(...part)) &&
         heldElsewhere(ctx, this.raw, part, x.id, said.id, [], true) === "held"
       );
+  }
+
+  /** What the question writes of the proposed forms it asks, but `these` and
+   *  their pieces: it is of those. */
+  private ofOthers(
+    these: readonly Experience[],
+    proposed: readonly number[],
+  ): Span[] {
+    return proposed.flatMap((id) => {
+      const y = this.at(id);
+      return y !== null &&
+          these.every((x) => indexOf(x.form, y.form, 0) < 0) &&
+          this.asks(id, proposed)
+        ? this.laid(y).spans
+        : [];
+    });
+  }
+
+  /** Whether the question writes any of a form that is of no other it asks. */
+  touches(id: number, proposed: readonly number[]): boolean {
+    const x = this.at(id);
+    return x !== null && clipped(
+          this.spans(id, proposed),
+          unexplainedSpans(this.asked.length, this.ofOthers([x], proposed)),
+        ).length > 0;
   }
 
   /** The stretches of a part of the question every window of which the store
@@ -761,7 +783,7 @@ export class Held {
         ?.id ??
         this.asksAnotherFact(x) ??
         (this.isIts(x) ? null : x.id);
-    return against === null || this.isOnlyOf(x, proposed) ? null : against;
+    return against === null || this.isOnlyOf(x.id, proposed) ? null : against;
   }
 
   /** The form within `x` that leads to its fact and to others, where the
@@ -897,8 +919,9 @@ export class Held {
   /** Whether the question is a piece of `x`, and of no other experience proposed
    *  that says as much of it: nothing is asked of what it names but who speaks
    *  of it. */
-  private isOnlyOf(x: Experience, proposed: readonly number[]): boolean {
-    if (!this.isPieceOf(x)) return false;
+  isOnlyOf(id: number, proposed: readonly number[]): boolean {
+    const x = this.at(id);
+    if (x === null || !this.isPieceOf(x)) return false;
     const mine = this.whose(x.id), W = this.ctx.space.maxGroup;
     const said = ([s, e]: Span): number => e - s;
     return proposed.flatMap((id) => this.whose(id)).every((id) => {

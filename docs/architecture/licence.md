@@ -141,8 +141,9 @@ leave to the rest of the question what the two share: `and France?`, after the
 capital of Italy was asked, completes a form the whole question asks
 (`test/36`), and it says no more than the whole does: what that one writes in
 place of a part of a form is no less there, unless the premise the stretch goes
-on from says it (`test/159.11`). It recalls a piece of what is told, never of
-how others asked: a closing phrase cut from it is no topic (`test/37`,
+on from says it (`test/159.11`), or the stretch is a piece of what that form
+alone tells (`the Papa tower`, `test/51`). It recalls a piece of what is told,
+never of how others asked: a closing phrase cut from it is no topic (`test/37`,
 `test/160.5`).
 
 **Said another way.** Where the corpus shows the question's part and the form's
