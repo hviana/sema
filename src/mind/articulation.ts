@@ -7,6 +7,7 @@ import { Vec } from "../vec.js";
 import { indexOf } from "../bytes.js";
 import type { MindContext } from "./types.js";
 import { spliceAll } from "./types.js";
+import { resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
 import { answers, contains, offsetCanon } from "./traverse.js";
 import { bestHaloMate } from "./match.js";
@@ -69,6 +70,12 @@ export async function articulate(
     return keep("no asker concept to revoice — answer unchanged");
   }
 
+  // What the asker wrote that leads to the answer was answered by it, in the
+  // corpus's own words: it is what was asked, and stands for nothing in it.
+  const whole = resolve(ctx, answer);
+  const mates = voices.filter((v) =>
+    whole === null || !answers(ctx, v.node, whole)
+  );
   const ans = recognise(ctx, answer);
   const substitutions = new Map<number, Uint8Array>();
   for (const s of ans.sites) {
@@ -101,7 +108,7 @@ export async function articulate(
     const voice = bestHaloMate(
       ctx,
       h,
-      voices.filter((v) => !answers(ctx, v.node, s.payload)),
+      mates.filter((v) => !answers(ctx, v.node, s.payload)),
       (v) => v.halo,
       (v) => [answer.subarray(s.start, s.end), v.bytes],
     )?.item;

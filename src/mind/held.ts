@@ -946,7 +946,7 @@ export class Held {
    *  form: here, or, of a stretch that goes on from an answer, where it was cut
    *  from, and most of that piece is not what was answered. */
   private isReplaced(x: Experience, rivals: readonly Experience[]): boolean {
-    return this.replaced(x, rivals).length > 0 ||
+    return this.replaced(x, rivals).length > 0 || this.isExchanged(x) ||
       this.answered !== null && (this.within?.replacedOf(x.id, rivals) ?? [])
           .some(({ form }) =>
             !dominates(
@@ -956,16 +956,35 @@ export class Held {
           );
   }
 
+  /** Whether two parts of the form, neither of them frame, stand each in the
+   *  other's place around what lies between them: `did A defeat B`, of `did B
+   *  defeat A`.  A part that only moved leaves its place to none. */
+  private isExchanged(x: Experience): boolean {
+    const { runs } = this.laid(x), W = this.ctx.space.maxGroup;
+    const beside = ([, end]: Span, [start]: Span): boolean =>
+      start >= end && start - end < W;
+    const says = ({ asked }: Laid["runs"][0]): boolean =>
+      !framing(this.ctx, this.raw.subarray(...asked));
+    return runs.some((mid, i) => {
+      const [a, b] = [runs[i - 1], runs[i + 1]];
+      return a !== undefined && b !== undefined &&
+        beside(a.form, mid.form) && beside(mid.form, b.form) &&
+        beside(b.asked, mid.asked) && beside(mid.asked, a.asked) &&
+        says(a) && says(b);
+    });
+  }
+
   /** Whether in the place of a piece of `y` the question writes what `x` is
    *  about, and `x` says it. */
   private isGivenTo(x: Experience, y: Experience): boolean {
+    return this.given(x, y).some((gap) => this.isSaidBy(x, gap));
+  }
+
+  /** The places of a piece of `y` where the question writes what `x` is about. */
+  private given(x: Experience, y: Experience): Laid["between"] {
     const about = this.written(x, this.subject(x));
-    return this.replaced(y, [x]).some((gap) =>
-      this.isSaidBy(x, gap) &&
-      dominates(
-        spanBytes(clipped(about, [gap.asked])),
-        gap.asked[1] - gap.asked[0],
-      )
+    return this.replaced(y, [x]).filter(({ asked }) =>
+      dominates(spanBytes(clipped(about, [asked])), asked[1] - asked[0])
     );
   }
 
@@ -1135,9 +1154,19 @@ export class Held {
         ]),
         shared(followed, voiced),
       ).some(([s, e]) => e - s >= W);
-    const others = proposed.flatMap((id) =>
+    const all = proposed.flatMap((id) =>
       ids.includes(id) ? [] : this.at(id) ?? []
-    ).filter((y) => !leads(y));
+    );
+    const others = all.filter((y) => !leads(y));
+    // What the question writes of another way to the same fact, or around a thing
+    // where an experience that tells the same of another writes it around that
+    // one, is how the fact is asked.
+    const alike = all.filter((y) =>
+      xs.some((x) =>
+        y.fact !== undefined && y.fact === x.fact ||
+        this.given(x, y).length > 0 && this.isToldAlike(y, x)
+      )
+    );
     const left = unexplainedSpans(asked.length, [
       ...own,
       ...accounted,
@@ -1147,6 +1176,7 @@ export class Held {
         y.followed.length > 0 && this.asks(y.id, proposed)
       )
         .flatMap((y) => this.laid(y).spans),
+      ...alike.flatMap((y) => this.laid(y).spans),
     ]);
     const [from, to] = longest(own);
     // Less than a window says nothing: the mark a question closes with.
@@ -1176,6 +1206,23 @@ export class Held {
     ) => e - s >= twoQuanta(W) && !framing(ctx, this.raw.subarray(s, e)));
     return on || next ||
       known.some(([, e]) => e <= from) && known.some(([s]) => s >= to);
+  }
+
+  /** Whether two experiences tell the same, each of its own: most of what
+   *  followed `y`, but for what its form says already, followed `x`. */
+  private isToldAlike(y: Experience, x: Experience): boolean {
+    const shared = (a: Uint8Array, b: Uint8Array): Span[] =>
+      alignRuns(this.ctx, a, b).map(({ qs, qe }): Span => [qs, qe]);
+    const parts = unexplainedSpans(
+      y.followed.length,
+      shared(y.followed, y.form),
+    );
+    const [held, left] = contrast(
+      contentOf(y.followed),
+      clipped(shared(y.followed, x.followed), parts),
+      parts,
+    );
+    return held > 0 && held >= left;
   }
 
   /** Whether the store holds a part of the question: most of it, in stretches it

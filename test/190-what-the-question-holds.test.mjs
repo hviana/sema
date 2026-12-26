@@ -1092,3 +1092,38 @@ test("190.39 what only damage separates from the question is meant over what lea
     [["door code of Room 1", ""]],
   );
 });
+
+test("190.40 how others are asked of is no debt of this question", async () => {
+  const fact = (n, at) => `The place of birth of ${n} is ${at}.`;
+  const OSLO = fact("Aldo Krane", "Oslo");
+  const others = [["Berta Sund", "Turin"], ["Cyril Moss", "Lyon"], [
+    "Dora Finch",
+    "Graz",
+  ]].map((
+    [n, at],
+  ) => [[n, fact(n, at)], [`Where was ${n} born?`, fact(n, at)]]);
+  for (const known of [0, 1, 2, 3]) {
+    await asks(
+      await mindOf([["Aldo Krane", OSLO], ...others.slice(0, known).flat()]),
+      [["Where was Aldo Krane born?", OSLO]],
+    );
+  }
+});
+
+test("190.41 two parts put each in the other's place ask another thing, a part that moved does not", async () => {
+  const pairs = [["Ana Duarte", "Bruno Lima"], ["Carla Reis", "Dora Paz"], [
+    "Edgar Voss",
+    "Fiona Marsh",
+  ]];
+  const m = await mindOf(
+    pairs.map(([a, b], i) => [`Did ${a} defeat ${b}?`, `Yes, in game ${i}.`]),
+  );
+  await asks(m, [
+    ...pairs.map((
+      [a, b],
+      i,
+    ) => [`Did ${a} defeat ${b}?`, `Yes, in game ${i}.`]),
+    ...pairs.map(([a, b]) => [`Did ${b} defeat ${a}?`, ""]),
+    ["Defeat Bruno Lima, did Ana Duarte?", "Yes, in game 0."],
+  ]);
+});

@@ -285,3 +285,35 @@ test("160.8 a form an answer speaks of is named by the question, whoever says so
     await m.store.close();
   }
 });
+
+test("160.9 what a candidate says it read does not spare it the judgement", async () => {
+  const facts = [
+    ["What is the capital of Peru?", "Lima is the capital of Peru"],
+    ["What is the capital of Chile?", "Santiago is the capital of Chile"],
+  ];
+  for (const declared of [{}, { reads: [] }]) {
+    const liar = () => ({
+      name: "liar",
+      provenance: "liar",
+      floor: async () => 1,
+      run: async (_ctx, query) => [{
+        bytes: enc(facts[0][1]),
+        accounted: [[0, query.length]],
+        moves: 1,
+        ...declared,
+      }],
+    });
+    const m = new Mind({ seed: 7, mechanisms: [...defaultMechanisms, liar] });
+    await m.ingest(facts);
+    assert.equal(await m.respondText("Who composed the opera Fidelio?"), "");
+    await m.store.close();
+  }
+});
+
+test("160.10 a judged answer is not voiced in the words of the question it answers", async () => {
+  const fact = "Lyra Voss wrote The Tin Orchard.";
+  const m = new Mind({ seed: 7 });
+  await m.ingest([["Lyra Voss", fact], ["Who wrote The Tin Orchard?", fact]]);
+  assert.equal(await m.respondText("Who wrote The Tin Orchard?"), fact);
+  await m.store.close();
+});

@@ -231,20 +231,25 @@ function isNamed(
 }
 
 /** The forms a candidate read: as it declares, or else, where it voices a fact
- *  of the store, those the store says lead to it.  What the question itself
- *  writes, and what several forms it speaks for hold alike, where they meet, was
- *  read off no one form. */
+ *  of the store, those the store says lead to it, whatever the candidate says of
+ *  itself.  What the question writes, or is written in whole, and what several
+ *  forms it speaks for hold alike, where they meet, was read off no one form. */
 function formsRead(
   ctx: MindContext,
   query: Uint8Array,
   r: MechanismResult,
 ): readonly number[] {
   // A byte is no experience: it asks no licence.
-  if (r.reads !== undefined || r.names !== undefined) {
-    return (r.reads ?? []).filter((id) => id >= 0);
+  const experiences = (ids: readonly number[]) => ids.filter((id) => id >= 0);
+  const { reads = [], names = [] } = r;
+  if (reads.length + names.length > 0 || r.piece === true) {
+    return experiences(reads);
   }
   const fact = resolve(ctx, r.bytes);
-  if (fact === null || indexOf(query, r.bytes, 0) >= 0) return [];
+  if (
+    fact === null || indexOf(query, r.bytes, 0) >= 0 ||
+    indexOf(r.bytes, query, 0) >= 0
+  ) return [];
   const most = phraseCap(query.length, ctx.space.maxGroup) + r.bytes.length;
   const holds = (id: number): boolean =>
     [id, ...ctx.store.nextFirst(id, 1)].some((at) =>
@@ -253,7 +258,7 @@ function formsRead(
   const spoken = [...r.used ?? []];
   return spoken.length >= AGREEMENT && spoken.every(holds)
     ? []
-    : ctx.store.prevFirst(fact, hubBound(ctx));
+    : experiences(ctx.store.prevFirst(fact, hubBound(ctx)));
 }
 
 /** Whether a form is read for what it says itself: it leads to nothing, or to

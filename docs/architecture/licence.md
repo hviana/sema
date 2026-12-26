@@ -3,19 +3,19 @@
 > **Law:** whatever voices what a learnt form leads to says that this fact
 > answers this question; that is judged once, by one law, whoever says it.
 
-A candidate declares the forms it was read off (`MechanismResult.reads`), empty
-where it was read off none; where it declares nothing and voices a stored fact,
-they are the forms the store itself says lead to it. The market judges it by
-them before weighing it (`judge`, `src/mind/licence.ts`): refused, an answer, or
-a **premise**. Each thing it voices is owed to a form the question asks: of
-forms that lead to the whole answer one asked is enough, and of forms that each
-voice a part (a comparison, a composition) every one is asked, or is a fact
-**cited** for what it says itself (`Ice is cold`, never another instance of the
-question) beside another, where the question **quotes** it: a window at least of
-what it is about, no frame, that no other experience says (`Held.quotes`). A
-form the answer speaks of for a reason of its own, the one put in the place of
-another (`…were Lyon?`), need not be asked: it is declared with the spans that
-quote it (`names`). Where the answer is its fact, the question **names** it
+A candidate declares the forms it was read off (`MechanismResult.reads`); where
+it declares none and voices a stored fact, they are the forms the store itself
+says lead to it (`test/160.9`). The market judges it by them before weighing it
+(`judge`, `src/mind/licence.ts`): refused, an answer, or a **premise**. Each
+thing it voices is owed to a form the question asks: of forms that lead to the
+whole answer one asked is enough, and of forms that each voice a part (a
+comparison, a composition) every one is asked, or is a fact **cited** for what
+it says itself (`Ice is cold`, never another instance of the question) beside
+another, where the question **quotes** it: a window at least of what it is
+about, no frame, that no other experience says (`Held.quotes`). A form the
+answer speaks of for a reason of its own, the one put in the place of another
+(`…were Lyon?`), need not be asked: it is declared with the spans that quote it
+(`names`). Where the answer is its fact, the question **names** it
 (`Held.names`): of a form that says nothing twice, it writes as much as it
 leaves out too, and nothing else has to be explained (`test/29`, `test/160.8`).
 What reads none, constructed or cut from the question, stands on its own
@@ -70,7 +70,9 @@ question asks an experience (`Held.asks`) when
   the place is known by what stands at both sides, and one of the two is a
   window and neither less than half of one, for less is damage, and what is put
   there is no frame; nor, in any place and of any size, what a rival says there
-  (`test/190.36`). Other words elsewhere are another way of asking.
+  (`test/190.36`); nor two of its parts each in the other's place around what
+  stands between them, though a part that only moved is no other thing
+  (`test/190.41`). Other words elsewhere are another way of asking.
 
 **Which fact** a form of several leads to is the one the question tells apart
 (`chooseNext`, `evidence.md`). **What the fact tells** is read beside its
@@ -125,12 +127,15 @@ more that asks on (`Held.owes`): what another experience tells a step past what
 followed it, wherever it is written, what the store tells next of the answer
 itself, in two windows that are no frame, or what stands around the forms and
 the store holds; on one side alone it may be an address (`Please tell me: …`).
-What the store never heard asks nothing that could be told: over questions of
-who governs a town alone, `How many people live in Tokbri?` is answered as one
-of them worded anew, and a chain whose last hop is worded nowhere stops at the
-last fact it reaches. A form with another thing in the place of a piece of it is
-`replaced` (`Held.replaces`): what stands there stays owed, however common, so
-the walk takes the step it asks.
+How the question words what it asks is no debt: what it writes of another way to
+the same fact, or around the thing where an experience that tells the same of
+another writes it (`test/190.40`). What the store never heard asks nothing that
+could be told: over questions of who governs a town alone,
+`How many people live in Tokbri?` is answered as one of them worded anew, and a
+chain whose last hop is worded nowhere stops at the last fact it reaches. A form
+with another thing in the place of a piece of it is `replaced`
+(`Held.replaces`): what stands there stays owed, however common, so the walk
+takes the step it asks.
 
 A name never stored that keeps nearly all of a stored one's grams is read as
 that one damaged, and a short name in few symbols, or in a script of two bytes
