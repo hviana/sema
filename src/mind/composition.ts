@@ -29,7 +29,6 @@ import {
   offsetCanon,
   scaffoldSpans,
 } from "./traverse.js";
-import { answersAs } from "./licence.js";
 import { conceptHop } from "./match.js";
 import { bridge } from "./resonance.js";
 import { liftAnswer, liftedScaffolding, segRestatesQuery } from "./types.js";
@@ -343,12 +342,9 @@ export async function compose(
     // A form that leads nowhere asks no licence.
     const licensed: typeof sites = [];
     for (const s of sites) {
-      const l = s.payload < 0 || !ctx.store.hasNext(s.payload)
-        ? undefined
-        : await pre.licence(s.payload);
       if (
-        l === undefined ||
-        l !== null && await answersAs(l, guidedFirst(ctx, l.id), pre)
+        s.payload < 0 || !ctx.store.hasNext(s.payload) ||
+        await pre.licence(s.payload) !== null
       ) licensed.push(s);
     }
     sites = licensed;

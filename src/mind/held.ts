@@ -750,15 +750,19 @@ export class Held {
    *  the father, so does this one. */
   private asksAnotherFact(x: Experience): number | undefined {
     const { ctx } = this, { store } = ctx, { id, form, fact } = x;
-    const writes = (z: Experience, evidence: readonly Span[] = []): number =>
-      spanBytes(unionSpans([...this.laid(z).spans, ...evidence]));
     if (fact === undefined) return undefined;
+    // What the question writes of a form, and what of it names its fact.
+    const writes = (z: Experience): number =>
+      spanBytes(unionSpans([
+        ...this.laid(z).spans,
+        ...askedEvidence(ctx, z.id, z.fact!),
+      ]));
     return store.prevFirst(fact, hubBound(ctx)).find((from) => {
       const y = from === id ? null : this.at(from);
       return y?.fact !== undefined && y.fact !== fact &&
         indexOf(form, y.form, 0) >= 0 &&
         askedEvidence(ctx, from, fact).length === 0 &&
-        writes(y, askedEvidence(ctx, from, y.fact)) > writes(x);
+        writes(y) > writes(x);
     });
   }
 
