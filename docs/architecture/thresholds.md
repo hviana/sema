@@ -31,8 +31,6 @@ unit is `1/√D`.
 
 **`W`: the perception quantum.** Below one window, a byte overlap is chance.
 
-- `identityBudget(D, W, len) = ⌊min(W, len/√D)⌋`: the foreign bytes, in one run,
-  a form may differ by and still be another writing of the same
 - `DAMAGE = 1/(2W)`: the share of a form's symbols that may change, each on its
   own, half a window in every one; `reachThreshold`, the mean of
   `(1 − 1/(2W))^m`, what it leaves of the form, and `damageLeaves`, of one gram
@@ -83,7 +81,7 @@ back to a noisy concept hop.
 
 ## Pins
 
-- `test/64` — `identityBudget` and `reachThreshold`, and what each scales with.
+- `test/64` — `reachThreshold`, and what it leaves of each gram.
 - `test/40` — `consensusFloor` must not gate `chooseNext`'s support counts.
 - `test/78` — `atomReach`/`atomIsHub`: the scale regime recognition reads; a
   one-byte question is still read whole past it.

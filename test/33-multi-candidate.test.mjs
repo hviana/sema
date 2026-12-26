@@ -146,9 +146,9 @@ test("1b — different CAST schemas are weighed by their OWN explanatory power, 
   await m.store.close();
 });
 
-// Two mechanisms ground `the red door opens at noon` alike: the question says
-// `opens at noon`, which leads on.  Reference binds the frame and the cover
-// walks the site, over the same span, one move apart.
+// Two mechanisms ground `the green door opens at noon` alike: no door of the
+// store is green, and the question says `opens at noon`, which leads on.  Recall
+// and the cover read the same site.
 const DOORS = [
   ["the red door", "opens at noon"],
   ["the blue door", "opens at dusk"],
@@ -175,7 +175,7 @@ test("3 — a near-tie between the winner and runner-up emits narrowDecision", a
   // same, separated by a single move.  A question one mechanism explains
   // OUTRIGHT, or that nothing stored answers (`water is hard so water is ???`),
   // is none.
-  const { steps } = await trace(m, "the red door opens at noon");
+  const { steps } = await trace(m, "the green door opens at noon");
   const narrow = stepsNamed(steps, "narrowDecision");
   assert.equal(narrow.length, 1, "expected exactly one narrowDecision step");
   assert.ok(/margin \d+ grade-unit/.test(narrow[0].note), narrow[0].note);

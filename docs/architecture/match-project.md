@@ -46,8 +46,8 @@ Every threshold behind a gate is derived in `geometry.ts`.
 
 - **`frameSlots` reports.** It contracts every gap to its varying core
   (`contractGap`), tags it as a `substitution`, `insertion` or `deletion`, keeps
-  its uncontracted position (`gq`), and attaches `covered`, the bytes the frame
-  accounts for. It applies no gate.
+  its uncontracted position (`gq`), and gives the runs `matched`, the frame
+  itself. It applies no gate.
 - **`reference` judges, byte for byte** (`reference.md`).
 - **`Precomputed.frames` is the inventory.** It enumerates every pairing and
   elects nothing. Its supply is the one inventory of proposed instances
@@ -61,9 +61,9 @@ shaped like `reference`, and it hid three of four real pairings from every other
 consumer, including a definite description standing where a noun stands. So each
 consumer owns its own refusal:
 
-- `reference`'s frame reading requires dominance, substitutions only, a shared
-  window, agreement on the outcome, and voiced referents of at least `W` that
-  are a minority of the question; its precedents, a majority.
+- `reference`'s frame reading requires substitutions only that say no more than
+  the frame, a shared window, agreement on the outcome, and voiced referents of
+  at least `W`; its precedents, a majority.
 - `recall` reads no frame: it asks what the question holds (`recall.md`).
 
 ## Pins

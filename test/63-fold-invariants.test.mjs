@@ -28,7 +28,6 @@ import {
   bytesToTree,
   contentBoundaries,
   estimatorNoise,
-  identityBudget,
   reachThreshold,
   significanceBar,
 } from "../dist/src/geometry.js";
@@ -339,7 +338,6 @@ test("the derived bars stay derived — no tuned constants creep in", () => {
   assert.equal(reachThreshold(), mean((m) => (1 - 1 / (2 * W)) ** m));
   assert.equal(estimatorNoise(D), 1 / Math.sqrt(D));
   assert.equal(significanceBar(D), 3 / Math.sqrt(D));
-  assert.equal(identityBudget(D, W, 64), 64 / Math.sqrt(D));
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

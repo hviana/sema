@@ -148,7 +148,11 @@ test("the frame inventory REPORTS without judging", async () => {
   // chainReach(W).  The contract this test pins — REPORT without judging — is
   // untouched: the substitution is still reported (and still refused by
   // `voiceable` below).
-  assert.equal(inst.covered, 24, "coverage must be reported, not judged");
+  assert.equal(
+    inst.matched.reduce((n, [s, e]) => n + e - s, 0),
+    24,
+    "coverage must be reported, not judged",
+  );
 
   // 2. An INSERTION — a real variation, and not a slot anything can carry.
   const ins = frameSlots(
@@ -179,7 +183,7 @@ test("the inventory is shared, lazy, and elects no frame", async () => {
     assert.ok(inventory.length >= 2, "no instances reported");
     for (const inst of inventory) {
       assert.ok(!("chosen" in inst), "the inventory must not elect");
-      assert.equal(typeof inst.covered, "number");
+      assert.ok(Array.isArray(inst.matched));
     }
     assert.equal(
       new Set(inventory.map((i) => i.id)).size,

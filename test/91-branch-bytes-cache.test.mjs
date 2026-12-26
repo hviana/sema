@@ -71,9 +71,6 @@ test("a branch's bytes are reconstructed once, not re-walked", async () => {
   // Long deposits, so the nodes have real interior structure to re-walk.
   await mind.ingest([
     ["alpha", "the quick brown fox jumps over the lazy dog again and again"],
-    // Shares the root's chunks but differs in length by more than a window,
-    // so near dedup rejects it on LENGTH alone (`contentLen`, which never warms
-    // `_bytesCache`) and the reconstruction below still starts cold.
     [
       "beta",
       "the quick brown fox jumps over the lazy cat again and again and again",
@@ -544,7 +541,7 @@ test("a reopened store answers as the session that wrote it", async () => {
 });
 
 test("a content-length hit records its use without rewriting the memo", async () => {
-  // The near dedup asks lengths by the thousand per deposit.  Under exact-LRU
+  // The mint and the climb ask lengths by the thousand.  Under exact-LRU
   // recency every hit was a Map delete + re-insert, measured at 32.8 ms of a
   // 141.5 ms deposit on a 40,000-row store (23%).  A length is a pure function
   // of the store, so the memo is transparent: a hit sets a use bit, and the

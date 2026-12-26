@@ -96,17 +96,6 @@ export class Meter {
   // ── Store: structure (parents / containment) ────────────────────────────
   /** `parents` + `parentsFirst` — materialising parent reads. */
   parentReads = 0;
-  /** Reads the near dedup issued to PROPOSE a target by shared structure
-   *  (store.ts `nearDedupTarget`): one range read per end kid. */
-  nearDedupParentReads = 0;
-  /** The wholes those reads returned, already in the length band. */
-  nearDedupParentRows = 0;
-  /** End kids passed as hubs (more parents than the hub bound). */
-  nearDedupHubs = 0;
-  /** Whole forms the climb proposed (length window + learnt whole). */
-  nearDedupProposals = 0;
-  /** Branches the near dedup merged onto an existing whole form. */
-  nearDedupMerges = 0;
   /** `hasParents` — indexed existence probe. */
   parentProbes = 0;
   /** `chainRun` — one bounded transparent-chain climb. */

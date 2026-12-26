@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import {
   damageLeaves,
   estimatorNoise,
-  identityBudget,
   reachThreshold,
   significanceBar,
 } from "../dist/src/geometry.js";
@@ -76,12 +75,6 @@ test("identity, reach, and significance remain derived laws", () => {
     mean(SCALES.map(damageLeaves)),
   );
   assert.equal(significanceBar(D), 3 / Math.sqrt(D));
-  // Identity tolerates one run of at most a window and 1/sqrt(D) of the span:
-  // none below sqrt(D) bytes, and never more than the window however long.
-  assert.deepEqual(
-    [8, 31, 32, 64, 127, 128, 4096].map((len) => identityBudget(D, W, len)),
-    [0, 0, 1, 2, 3, 4, 4],
-  );
 });
 
 test("the reach bar is what one symbol damaged in every two quanta leaves", () => {

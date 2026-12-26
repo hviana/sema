@@ -17,34 +17,18 @@ An id is an arbitrary mark; content decides which mark a thing gets. A subtree
 shared by a thousand deposits is one node with a thousand parents: storage grows
 with distinct content, and every span the fold produced is addressable.
 
-## Interning — dedup, then same bytes, then near, then mint
+## Interning — dedup, then same bytes, then mint
 
-`intern` runs four steps:
+`intern` runs three steps:
 
 1. **Exact dedup.** `findLeaf` or `findBranch` looks for equal content: a cache
    first, then a durable probe, so dedup survives a cold cache or a resumed run.
 2. **Same bytes, same node.** A branch whose children name nothing reuses the
    flat node over the same bytes: the same bytes have the same gist however they
    were folded (`fold-contract.md`).
-3. **Near dedup** (`nearDedup`, OFF by default), branches only, onto a form a
-   deposit learnt whole (`learntWhole`), decided alike at any batch size, flush
-   schedule or session (`nearDedupTarget`). **Proposed by structure:** a
-   near-duplicate reuses every chunk away from its one difference, so its target
-   is a learnt whole holding the branch's first or last existing kid, within the
-   budget of its length: an end past the hub bound is a template's chunk and
-   passed by one probe; any other reads that band once (`whole_kid`). **Decided
-   by bytes:** identical except one run within `identityBudget`
-   (`differsByOneWindow`; `thresholds.md`), so `X date of birth` is not
-   `X date of death`. This is the only place two different contents share an id,
-   and why it is opt-in: no count of bytes tells a repeat from another fact, so
-   facts one digit, one letter or one `not` apart merge, and a question about
-   one is answered with its twin's. Off, every distinct byte sequence is its own
-   node, near repeats included.
-4. **Mint** a new id.
-
-Refuted: near targets from the unflushed write buffer (the flush schedule
-decides identity); the content index per mint (10× the training time) or per
-proposal (a flush each: 2Wiki fell to ~1 KB/s).
+3. **Mint** a new id: two different contents never share one. No count of bytes
+   tells a repeat from another fact, so facts one digit, one letter or one `not`
+   apart are two nodes, or a question about one is answered with its twin's.
 
 ## Relations on the nodes
 
@@ -81,8 +65,7 @@ episodes, and the edges' order breaks ties, so neither is derived. Each layer
 has its own file: `<stem>.sqlite` (the base alone) and `<stem>.derived.sqlite`,
 beside the two `.vec` indexes. `Mind.rebuildDerived` drops the derived layer and
 derives it again: exact structures come back identical (containment as every
-whole's windows: a superset of what ingestion's shortcuts recorded, save a
-deposit near dedup merged, whose bytes the base no longer holds), the vector
+whole's windows: a superset of what ingestion's shortcuts recorded), the vector
 indexes come back with the same vectors per id, not the same clusters, and the
 store answers byte for byte (`test/08`). The two files and the vector indexes
 never commit as one: the base commits first and the derived layer is stamped
@@ -157,10 +140,9 @@ Maintenance is incremental:
 - `test/02` — the exact round trip.
 - `test/08` — storage: the node layout, halo persistence and its exact sum, the
   `haloMass`/`hasHalo` contract, survival across a reopen, what a deposit learnt
-  whole, that facts one window apart stay two by default, near dedup when turned
-  on (onto a whole form, within the budget, alike at every batch size), and the
-  layers: the derived one rebuilt from the base answers byte for byte, and
-  catches up when behind or lost.
+  whole, that facts one window apart stay two, and the layers: the derived one
+  rebuilt from the base answers byte for byte, and catches up when behind or
+  lost.
 - `test/36-bloom` — the filters' exactness and persistence; their positions read
   the whole hash.
 - `test/153.4` — the span prober answers exactly what `findFlatBranch` answers.

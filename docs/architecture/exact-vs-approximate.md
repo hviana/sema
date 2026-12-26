@@ -16,9 +16,8 @@ more of the region than any other does (`electByMargin`, `attention.ts`), and
 recall answers by a stored form only where the question asks it (`Held.asks`,
 `licence.md`).
 
-Two different contents share an id only in the store's near dedup at deposit,
-off by default, and there structure proposes and bytes decide: one differing run
-within `identityBudget` (`store.md`). Thresholds gate breadth, not truth.
+Two different contents never share an id (`store.md`). Thresholds gate breadth,
+not truth.
 
 **A vector is for asking the index.** Between two spans whose bytes are at hand
 the kernel decides: it is what the cosine estimates, without the estimate's

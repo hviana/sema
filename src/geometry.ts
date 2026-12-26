@@ -24,22 +24,7 @@ import { LifeMemo } from "./memo.js";
 // index never reranks with exact vectors), and the small, rotation-uniformised
 // error of the estimate is not in them.  Benign for inequality gates over broad
 // regions, and why NO bar decides identity: the bytes do, by content-addressed
-// resolve() or within {@link identityBudget}.
-
-/** THE IDENTITY BUDGET: how many foreign bytes, in one run, a span of `len`
- *  bytes may hold and still be the same span written differently — at most one
- *  window W, the perception quantum, and at most the 1/√D of the span the
- *  representation's own crosstalk covers.  Under √D bytes it is none: one mark
- *  there tells two forms apart.  Counted on bytes (`oneSpanApart`), never read
- *  off a cosine: a changed run breaks as many grams as stand on it, fewer at a
- *  span's end than inside it.  Derived from W, D and the span; never tuned. */
-export function identityBudget(
-  D: number,
-  maxGroup: number,
-  len: number,
-): number {
-  return Math.floor(Math.min(maxGroup, len / Math.sqrt(D)));
-}
+// resolve().
 
 /** THE DAMAGE A FORM TOLERATES: half a window's share of its symbols, each
  *  changed on its own. */
@@ -71,11 +56,7 @@ export function damageLeaves(symbols: number): number {
  *  cosine between two independent random vectors in D dimensions (the same σ
  *  {@link significanceBar} takes three of).  It is the smallest difference in
  *  cosine that is distinguishable from the rotation-uniformised RaBitQ
- *  estimation error (see the MEASUREMENT CAVEAT above).  It is also the share
- *  of a span that tells no two forms apart ({@link identityBudget}), so the
- *  consensus climb asks of a region's contrastive margin, read on the bytes,
- *  that it clear this floor.
- *  Derived, never tuned. */
+ *  estimation error (see the MEASUREMENT CAVEAT above).  Derived, never tuned. */
 export function estimatorNoise(D: number): number {
   return 1 / Math.sqrt(D);
 }
@@ -199,7 +180,7 @@ export function instanceCap(len: number): number {
 /** The READ side's chain reach: how many leaf ids a canonical chain may grow
  *  to from one position — W², the deepest two-level composite the write side's
  *  windows can spell.  Also the floor of the read allowance
- *  (`readAllowance` = max(√N, W²)), which the store's near dedup reads too. */
+ *  (`readAllowance` = max(√N, W²)). */
 export function chainReach(W: number): number {
   return W * W;
 }

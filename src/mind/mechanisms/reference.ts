@@ -44,11 +44,21 @@ import type { MindContext } from "../types.js";
 import type { FrameInstance } from "../match.js";
 import { distinct, follow, substituteAll } from "../match.js";
 import { resolve } from "../primitives.js";
-import { heldWithin, hubBound, scaffoldSpans } from "../traverse.js";
+import {
+  heldWithin,
+  hubBound,
+  offsetCanon,
+  scaffoldSpans,
+} from "../traverse.js";
 import { AGREEMENT, dominates, twoQuanta } from "../../geometry.js";
-import { bytesEqual, indexOf } from "../../bytes.js";
-import { restates, spanBytes } from "../derivation.js";
-import { windowIndex, witness } from "../evidence.js";
+import { bytesEqual, concatBytes, indexOf } from "../../bytes.js";
+import { restates, unexplainedSpans } from "../derivation.js";
+import {
+  explainsMost,
+  indexedSpans,
+  saysIn,
+  windowIndex,
+} from "../evidence.js";
 import { STEP } from "../graph-search.js";
 import type {
   MechanismResult,
@@ -101,14 +111,14 @@ async function bindFrame(
   t: Scope | undefined,
 ): Promise<MechanismResult | string> {
   const fail = (why: string): string => why;
-  const W = ctx.space.maxGroup;
+  const W = ctx.space.maxGroup, asked = offsetCanon(ctx, query);
 
   // THE INSTANCES: forms that lead somewhere (an answer that aligns with the
   // question is no instance of what it asks), read as one structure whose
   // slots are all substitutions (an insertion or deletion has no occupant to
   // carry), sharing at least one window with the question (a frame with no
-  // window in common is chance), and covering most of it (a frame the
-  // question does not dominate is another sentence).  The largest frame is the
+  // window in common is chance), and saying at least what varies in it does (a
+  // frame that says less is another sentence).  The largest frame is the
   // question's.
   const classes: FrameInstance[][] = [];
   for (const inst of await pre.frames()) {
@@ -122,7 +132,12 @@ async function bindFrame(
     // parliament sits by the river`.  (The redesign around agreement on the
     // outcome dropped this gate; agreement says the instances agree, not that
     // they are instances of THIS question.)
-    if (!dominates(inst.covered, query.length)) continue;
+    // The frame is one thing, whatever stands in it: its runs are read closed.
+    const shared = concatBytes(
+      inst.matched.map(([a, b]) => asked.subarray(a, b)),
+    );
+    const varies = inst.slots.map(({ qs, qe }) => [qs, qe] as const);
+    if (saysIn(shared)([[0, shared.length]]) < saysIn(asked)(varies)) continue;
     const cls = classes.find((c) => sameFrame(c[0], inst));
     if (cls === undefined) classes.push([inst]);
     else cls.push(inst);
@@ -165,9 +180,7 @@ async function bindFrame(
       })
     ) return fail("the frame's answer is a fact filed under its filler");
     // What the answer carries of the asker: each voiced referent reaches one
-    // window (below it, byte agreement is chance), and together they are a
-    // minority of the question — the rest is what makes it an instance of this
-    // frame at all.
+    // window (below it, byte agreement is chance).
     const carried: Array<[number, number]> = [];
     for (const [i, s] of inst.slots.entries()) {
       if (indexOf(cont, fillers[i], 0) < 0) continue;
@@ -175,10 +188,6 @@ async function bindFrame(
         return fail("a voiced referent is shorter than one window");
       }
       carried.push([s.qs, s.qe]);
-    }
-    const voicedBytes = carried.reduce((n, [a, b]) => n + b - a, 0);
-    if (dominates(voicedBytes, query.length)) {
-      return fail("the referents voiced are most of the question");
     }
     const bytes = substituteAll(
       cont,
@@ -238,10 +247,10 @@ async function bindFrame(
 /** THE PRECEDENT READING (see the file header).
  *
  *  THE PRECEDENTS are the proposed forms that lead somewhere, share a window
- *  with the question and cover most of its DISCRIMINATING bytes.  Scaffolding
+ *  with the question and explain most of it past its frame.  Scaffolding
  *  is nobody's evidence (commonality.md): `LEITE DE COCO FRASCO 500ML` shares
  *  `FRASCO … 500ML` with `CRISTAL FRASCO C/500ML` and none of what tells them
- *  apart, so coverage is read past the bytes `scaffoldSpans` claims.  An
+ *  apart, so what is explained is read past what `scaffoldSpans` claims.  An
  *  insertion or deletion is a difference like any other: nothing is carried.
  *
  *  WHEN NONE IS NEAR, THE QUESTION MAY HOLD ITS PRECEDENTS.  `2415: FILTRO DE
@@ -278,33 +287,21 @@ async function bindPrecedent(
 ): Promise<MechanismResult | null> {
   const W = ctx.space.maxGroup;
   const scaffold = scaffoldSpans(ctx, query);
-  const inScaffold = (a: number, b: number): number => {
-    let n = 0;
-    for (const [s0, e0] of scaffold) {
-      n += Math.max(0, Math.min(b, e0) - Math.max(a, s0));
-    }
-    return n;
-  };
-  const discriminating = query.length - inScaffold(0, query.length);
-  if (discriminating < W) return null; // the question is all frame
+  // A question that is all frame says nothing to be near of.
+  if (
+    unexplainedSpans(query.length, scaffold).every(([s, e]) => e - s < W)
+  ) return null;
   const nearest: FrameInstance[] = [];
   const held: FrameInstance[] = [];
-  const asked = [windowIndex(query, W)];
-  let best = 0;
+  const asked = offsetCanon(ctx, query);
+  const index = windowIndex(asked, W);
   for (const inst of await pre.frames()) {
     if (inst.slots.length === 0 || !ctx.store.hasNext(inst.id)) continue;
     if (!inst.matched.some(([a, b]) => b - a >= W)) continue;
-    const shared = inst.matched.reduce(
-      (n, [a, b]) => n + (b - a) - inScaffold(a, b),
-      0,
-    );
-    best = Math.max(best, shared);
-    if (dominates(shared, discriminating)) nearest.push(inst);
+    if (explainsMost(asked, inst.matched, scaffold)) nearest.push(inst);
     else if (!heldWithin(ctx, inst.id)) {
-      const unheld = spanBytes(witness(inst.bytes, asked, W).residue);
-      if (dominates(inst.bytes.length - unheld, inst.bytes.length)) {
-        held.push(inst);
-      }
+      const form = offsetCanon(ctx, inst.bytes);
+      if (explainsMost(form, indexedSpans(form, index, W))) held.push(inst);
     }
   }
   const precedents = nearest.length > 0 ? nearest : held;
@@ -313,10 +310,8 @@ async function bindPrecedent(
       "precedentLicence",
       [],
       [],
-      "refused — no form covers most of the question's discriminating " +
-        "bytes, and none it holds is mostly held",
-      undefined,
-      { version: 1, discriminating, bestShared: best },
+      "refused — no form explains most of the question past its frame, and " +
+        "the question writes most of none",
     );
     return null;
   }

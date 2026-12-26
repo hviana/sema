@@ -17,7 +17,7 @@
 //      implementation of exactly this, and it is NOT ported.
 //   2. CLIMB the structural `kid` table from each resolved site to the
 //      edge-bearing contexts above it (`edgeAncestors`, traverse.ts), weighting
-//      each context by how much query content reached it.
+//      each context by what of the query reached it (`evidenceOf`).
 //   3. READ the continuation off the edge table (`nextFirst`).
 //
 // COST is set by how much of the QUERY resolves, never by the size of the
@@ -34,8 +34,23 @@
 // turns it into words).
 
 import { spanBytes, unionSpans } from "./derivation.js";
+import { windowIds } from "./canonical.js";
+import {
+  evidenceOf,
+  indexedSpans,
+  type Reading,
+  saysIn,
+  windowIndex,
+} from "./evidence.js";
 import { recognise } from "./recognition.js";
-import { corpusN, edgeAncestors } from "./traverse.js";
+import {
+  corpusN,
+  edgeAncestors,
+  guidedFirst,
+  hubBound,
+  offsetCanon,
+  rarestWindows,
+} from "./traverse.js";
 import type { MindContext } from "./types.js";
 
 /** One stored experience pair, as bytes. */
@@ -74,11 +89,11 @@ function pairOf(
   id: number,
   matchedBytes: number,
 ): CorpusPair | null {
-  const outs = ctx.store.nextFirst(id, 1);
-  if (outs.length === 0) return null;
+  const next = guidedFirst(ctx, id);
+  if (next === undefined) return null;
   const cap = ctx.cfg.corpusPreviewBytes;
   const context = ctx.store.bytesPrefix(id, cap + 1);
-  const continuation = ctx.store.bytesPrefix(outs[0], cap + 1);
+  const continuation = ctx.store.bytesPrefix(next, cap + 1);
   const contextTruncated = context.length > cap;
   const continuationTruncated = continuation.length > cap;
   return {
@@ -87,7 +102,7 @@ function pairOf(
       ? continuation.subarray(0, cap)
       : continuation,
     contextId: id,
-    continuationId: outs[0],
+    continuationId: next,
     matchedBytes,
     contextTruncated,
     continuationTruncated,
@@ -117,43 +132,79 @@ export function searchCorpus(
     .map(({ payload: id, start, end }) => ({
       id,
       span: [start, end] as const,
-      len: end - start,
     }))
-    .filter((r) => r.len >= floor);
-  // Biggest first, lowest id breaking ties: a clause is evidence, a character is
-  // noise, and equal evidence must not be decided by iteration order.
-  const byLength = resolved
-    .sort((a, b) => b.len - a.len || a.id - b.id)
-    .slice(0, ctx.cfg.corpusClimbs);
+    .filter(({ span: [start, end] }) => end - start >= floor);
+  // What says most first, lowest id breaking ties: a clause is evidence, a
+  // character is noise, and equal evidence must not be decided by iteration
+  // order.
+  const says = saysIn(offsetCanon(ctx, queryBytes));
+  const sites = resolved
+    .sort((a, b) => says([b.span]) - says([a.span]) || a.id - b.id)
+    .slice(0, ctx.cfg.corpusClimbs)
+    .map(({ id, span }) => ({ id, parts: [span] }));
+  // …and the windows that single the query out: a form it writes in part is none
+  // of its sites.
+  const at = new Map<number, Array<readonly [number, number]>>();
+  for (const [o, id] of windowIds(ctx, queryBytes)) {
+    at.set(id, [...at.get(id) ?? [], [o, o + floor]]);
+  }
+  const climbed = [
+    ...sites,
+    ...rarestWindows(ctx, queryBytes, hubBound(ctx))
+      .slice(0, ctx.cfg.corpusClimbs).map((id) => ({ id, parts: at.get(id)! })),
+  ];
 
-  // Weight each context by how much of the query reached it, each byte once.  The climb runs
-  // at the corpus's own scale (its hub bound is √N, as every climb's is); the
-  // declared budget is how many of the contexts it reaches are taken.
-  const reachedBy = new Map<number, Array<readonly [number, number]>>();
+  // Weight each context by what of the query reached it, as a vote for a point of
+  // attention weighs: the rarer the contexts a site reaches, the more, and what
+  // the query says once.  The climb runs at the corpus's own scale (its hub bound
+  // is √N, as every climb's is); the declared budget is how many of the contexts
+  // it reaches are taken.
+  const reachedBy = new Map<number, Reading[]>();
   const N = corpusN(ctx);
-  for (const { id, span } of byLength) {
-    for (
-      const root of edgeAncestors(ctx, id, N).roots.slice(
-        0,
-        ctx.cfg.corpusContextsPerClimb,
-      )
-    ) {
-      reachedBy.set(root, [...reachedBy.get(root) ?? [], span]);
+  for (const { id, parts } of climbed) {
+    const { roots, saturated } = edgeAncestors(ctx, id, N);
+    const weight = saturated ? 0 : Math.log(N / Math.max(1, roots.length));
+    for (const root of roots.slice(0, ctx.cfg.corpusContextsPerClimb)) {
+      reachedBy.set(root, [...reachedBy.get(root) ?? [], {
+        parts,
+        weight,
+      }]);
     }
   }
 
+  // Contexts one evidence reaches stand by what each itself writes of the query.
+  const written = new Map<number, number>();
+  const writes = (id: number): number => {
+    let said = written.get(id);
+    if (said === undefined) {
+      const context = store.bytesPrefix(id, ctx.cfg.corpusPreviewBytes);
+      said = says(
+        indexedSpans(queryBytes, windowIndex(context, floor), floor),
+      );
+      written.set(id, said);
+    }
+    return said;
+  };
   const pairs: CorpusPair[] = [];
-  const ranked = [...reachedBy].map(([id, spans]) =>
-    [id, spanBytes(unionSpans(spans))] as const
-  ).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-  for (const [id, w] of ranked) {
+  const ranked = [...reachedBy].map(([id, readings]) => ({
+    id,
+    vote: evidenceOf(says, readings),
+    matched: spanBytes(
+      unionSpans(
+        readings.flatMap(({ parts }) => parts.map(([s, e]) => [s, e])),
+      ),
+    ),
+  })).sort((a, b) =>
+    b.vote - a.vote || writes(b.id) - writes(a.id) || a.id - b.id
+  );
+  for (const { id, matched } of ranked) {
     if (pairs.length >= want) break;
-    const pair = pairOf(ctx, id, w);
+    const pair = pairOf(ctx, id, matched);
     if (pair) pairs.push(pair);
   }
   return {
     pairs,
-    resolved: byLength.length,
+    resolved: climbed.length,
     reached: reachedBy.size,
     totalContexts: store.edgeSourceCount(),
     browsed: false,

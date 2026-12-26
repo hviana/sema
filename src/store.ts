@@ -30,9 +30,8 @@
 
 import { copy, normalize, Vec } from "./vec.js";
 import type { StoreConfig } from "./config.js";
-import { boundFor, chainReach, identityBudget } from "./geometry.js";
 import type { Meter } from "./meter.js";
-import { concatBytes, latin1, oneSpanApart } from "./bytes.js";
+import { concatBytes, latin1 } from "./bytes.js";
 
 /** A node id: a dense, non-negative integer assigned in creation order. */
 export type NodeId = number;
@@ -878,19 +877,6 @@ export abstract class AbstractStore implements Store {
 
   // -- Kid (structural parent) edges --
   protected abstract _dbInsertKid(child: NodeId, parent: NodeId): void;
-  /** One kid row of a learnt whole of `len` bytes. */
-  protected abstract _dbInsertWholeKid(
-    child: NodeId,
-    len: number,
-    whole: NodeId,
-  ): void;
-  /** Every learnt whole holding `child` whose length lies in `[lo, hi]`: a
-   *  range read of that band, never of the child's other parents. */
-  protected abstract _dbGetWholesSized(
-    child: NodeId,
-    lo: number,
-    hi: number,
-  ): NodeId[];
   protected abstract _dbGetParents(id: NodeId): NodeId[];
   /** LIMITed variant of the parent read — same statement, `LIMIT ?`.  Must
    *  NOT be implemented by materialising and slicing. */
@@ -1068,7 +1054,6 @@ export abstract class AbstractStore implements Store {
    *  the caller's configured seed in force. */
   protected _trainSeed: number | null = null;
   protected readonly efSearch: number;
-  protected readonly nearDedup: boolean;
   protected readonly overfetch: number;
   protected readonly batchSize: number;
   protected readonly compactEveryNWrites: number;
@@ -1164,7 +1149,6 @@ export abstract class AbstractStore implements Store {
   constructor(config: StoreConfig, D: number, maxGroup: number) {
     this._D = D;
     this._maxGroup = maxGroup;
-    this.nearDedup = config.nearDedup;
     this.efSearch = config.efSearch;
     this.overfetch = config.overfetch;
     this.batchSize = config.batchSize;
@@ -1722,7 +1706,7 @@ export abstract class AbstractStore implements Store {
     this.indexGist(id);
   }
 
-  // ── Core interning: dedup → near-dedup → mint ──────────────────────────
+  // ── Core interning: dedup → mint ───────────────────────────────────────
 
   private async intern(
     leaf: Uint8Array | null,
@@ -1757,20 +1741,10 @@ export abstract class AbstractStore implements Store {
       }
     }
 
-    // 2. Near dedup — BRANCHES ONLY (a leaf is one byte: exact dedup already
-    //    collapses identical leaves, and near-merging distinct ones only
-    //    corrupts bytes), onto a form a deposit learnt WHOLE, decided the same
-    //    way whatever the batch size, flush schedule or session
-    //    (`nearDedupTarget`).
-    // A branch's length: the near dedup's band, and the length memo's entry.
     let blen = 0;
     if (kids) { for (const k of kids) blen += this.contentLen(k); }
-    if (leaf === null && this.nearDedup) {
-      const near = this.nearDedupTarget(kids!, blen);
-      if (near !== null) return near;
-    }
 
-    // 3. Mint a fresh node. A FLAT branch (every kid an implicit single-byte
+    // 2. Mint a fresh node. A FLAT branch (every kid an implicit single-byte
     //    leaf) stores its BYTES in the leaf column with a zero-length kids blob
     //    as the marker — the kid list is derived on read.
     const id = this.mintId();
@@ -1824,62 +1798,6 @@ export abstract class AbstractStore implements Store {
     return id;
   }
 
-  /** THE NEAR-DEDUP TARGET of a fresh branch — one decision, the same whatever
-   *  the batch size, flush schedule or session.
-   *
-   *  PROPOSED BY STRUCTURE.  A near-duplicate differing in one window reuses
-   *  every chunk away from the difference (the fold cuts by content), so the
-   *  form it duplicates is a PARENT of this branch's first or last existing
-   *  kid — one of them is unchanged — and its length is within W of the
-   *  branch's.  An end shared by more parents than the hub bound is a
-   *  template's chunk — what holds it is a sibling, not a duplicate
-   *  (`filler-12` is not `filler-13`, test/71) — and is passed by ONE point
-   *  probe; any other end reads the wholes holding it in that length band
-   *  once (`whole_kid`), a range costing the band.  A branch of fresh kids —
-   *  nearly every one — reads nothing.  (Climbing ancestors W levels deep
-   *  grew with the corpus and decided no merge past the first level in 20k
-   *  rows; an end's `chainReach(W)` oldest parents lost one there, the 43rd
-   *  of 72; a probe of the content index per minted branch made training ten
-   *  times slower; scanning only the unflushed write buffer made the flush
-   *  schedule decide identity.)
-   *
-   *  DECIDED BY BYTES.  A proposal must be a form a deposit learnt WHOLE,
-   *  identical but for one span within the {@link identityBudget} of its
-   *  length: a fixed window merges short forms that mean different things
-   *  (`X date of birth` / `X date of death`).  No
-   *  vector is read: the bytes say all of it, whatever the index holds. */
-  private nearDedupTarget(
-    kids: NodeId[],
-    blen: number,
-  ): NodeId | null {
-    const W = identityBudget(this.D, this._maxGroup, blen);
-    if (W < 1) return null;
-    const existing = kids.filter((k) => k >= 0 && this.get(k) !== null);
-    if (existing.length === 0) return null;
-    const fan = Math.max(
-      boundFor(this.edgeSourceCount()),
-      chainReach(this._maxGroup),
-    );
-    const found = new Set<NodeId>();
-    for (const end of new Set([existing[0], existing[existing.length - 1]])) {
-      if (this._dbParentsExceed(end, fan)) {
-        if (this.meter) this.meter.nearDedupHubs++;
-        continue;
-      }
-      if (this.meter) this.meter.nearDedupParentReads++;
-      const ps = this._dbGetWholesSized(end, blen - W, blen + W);
-      if (this.meter) this.meter.nearDedupParentRows += ps.length;
-      for (const p of ps) found.add(p);
-    }
-    if (this.meter) this.meter.nearDedupProposals += found.size;
-    const near = [...found].sort((a, b) => a - b).filter((id) =>
-      this.differsByOneWindow(kids, id, W)
-    );
-    if (near.length === 0) return null;
-    if (this.meter) this.meter.nearDedupMerges++;
-    return near[0];
-  }
-
   /** A node's unit gist: its pending capture, else re-derived from its stored
    *  content by the Mind's gist source — the same vector either way (a pure
    *  function of the content), so which one answers is a saving, never a
@@ -1890,45 +1808,6 @@ export abstract class AbstractStore implements Store {
     if (v !== undefined) return v;
     const g = this._gistSource?.(id) ?? null;
     return g === null ? null : normalize(copy(g));
-  }
-
-  /** Whether the byte content under `kids` and the byte content of `targetId`
-   *  are identical except for ONE local span of at most `W` bytes on each side
-   *  — the near dedup's byte-grain definition of a near-duplicate.  A
-   *  common-prefix / common-suffix trim: whatever remains after both trims is
-   *  the single differing span (substitution, insertion or deletion), and both
-   *  remainders must fit the budget.  Scattered differences leave a wide
-   *  middle and are rejected.
-   *
-   *  Every read here is CAPPED (bounded-reads.md). It used to open with
-   * `bytesPrefix(k, Number.MAX_SAFE_INTEGER)` — the ALL sentinel, i.e. the full
-   * materialising `bytes()` read — on the deposit hot path, and only then
-   * compare lengths. So a candidate the length test was about to reject had
-   * already been reconstructed byte for byte. The LENGTHS decide first instead,
-   * from the `contentLen` memo the interning order has already built bottom-up,
-   * and the target's length is itself read under a cap: a target longer than
-   * `la + W` is rejected without touching one of its bytes. Same semantics —
-   * the old capped `b` read would have produced `a.length + W + 1` here and
-   * failed the very same test — strictly fewer byte reads. The `+ 1` on each
-   * byte cap keeps `_prefix`'s "complete reconstruction" test true, so the
-   * results still cache. */
-  private differsByOneWindow(
-    kids: NodeId[],
-    targetId: NodeId,
-    W: number,
-  ): boolean {
-    const lens = kids.map((k) => this.contentLen(k));
-    let la = 0;
-    for (const n of lens) la += n;
-    const cap = la + W + 1;
-    // `contentLen` under a cap returns a clamped LOWER BOUND once the partial
-    // sum reaches it, so `>= cap` is exactly "longer than la + W".
-    const lb = this.contentLen(targetId, cap);
-    if (lb >= cap || Math.abs(la - lb) > W) return false;
-    const a = concatBytes(kids.map((k, i) => this.bytesPrefix(k, lens[i] + 1)));
-    const b = this.bytesPrefix(targetId, lb + 1);
-    if (Math.abs(a.length - b.length) > W) return false;
-    return oneSpanApart(a, b, W) !== null;
   }
 
   async putLeaf(bytes: Uint8Array, gist: Vec): Promise<NodeId> {
@@ -2000,10 +1879,6 @@ export abstract class AbstractStore implements Store {
    *  storage/recall trade-off for archived stores, not a free optimisation.
    *  The store's hash-cons bounds the index by the number of DISTINCT byte
    *  patterns in the corpus — not by the number of deposits.
-   *
-   *  A fresh branch never merges onto an interior node of another experience:
-   *  near dedup folds only onto a form a deposit learnt WHOLE
-   *  (`nearDedupTarget`); interior nodes are reach-only.
    *
    *  Iterative explicit-queue walk: the call stack never sees tree depth. */
   protected indexSubtree(root: NodeId): void {
@@ -2260,7 +2135,6 @@ export abstract class AbstractStore implements Store {
         this._dbInsertKid(c, id);
       }
     });
-    this._dbEachWhole((id) => this.recordWholeKids(id));
     this._dbCommitTx();
     this._dbRebuildFilter();
   }
@@ -2458,21 +2332,6 @@ export abstract class AbstractStore implements Store {
     await this._ensureReady();
     this._dbBeginTx();
     this._dbMarkWhole(id);
-    this.recordWholeKids(id);
-  }
-
-  /** A learnt whole's kid rows, keyed by its length (`whole_kid`): what the
-   *  near dedup proposes from, kept only where it is on.  Byte atoms never, as
-   *  in `kid`. */
-  protected recordWholeKids(id: NodeId): void {
-    if (!this.nearDedup) return;
-    const kids = this.get(id)?.kids;
-    if (!kids) return;
-    const len = this.contentLen(id);
-    for (const c of kids) {
-      if (c < 0 && c >= -256) continue;
-      this._dbInsertWholeKid(c, len, id);
-    }
   }
 
   halo(id: NodeId): Vec | null {

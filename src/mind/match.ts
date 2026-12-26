@@ -30,11 +30,13 @@
 // threshold — isSpanShaped — lives here beside the matchers it gates.
 
 import { cosine, Vec } from "../vec.js";
-import type { Content } from "../kernel.js";
+import { type Content, contentOf } from "../kernel.js";
 import { LifeMemo } from "../memo.js";
 import type { Hit } from "../store.js";
 import { conceptThreshold, phraseCap } from "../geometry.js";
 import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
+import { type Span, unionSpans } from "./derivation.js";
+import { survives } from "./evidence.js";
 import type { MindContext } from "./types.js";
 import { windowAt } from "./canonical.js";
 import { foldTree, perceive, read, resolve } from "./primitives.js";
@@ -304,6 +306,28 @@ export interface GradedRun {
   qe: number;
   cs: number;
   weight: number;
+}
+
+/** WHETHER ONE FORM IS THE OTHER WRITTEN DIFFERENTLY: laid on one another in one
+ *  order, each writes all of the other but the damage a form tolerates
+ *  ({@link survives}), the reading by which a question writes a stored form. */
+export function isWrittenAs(
+  ctx: MindContext,
+  a: Uint8Array,
+  b: Uint8Array,
+): boolean {
+  const [open, close] = sharedEnds(a, b);
+  const [inA, inB] = [a, b].map((x) => x.subarray(open, x.length - close));
+  const runs = orderedRuns(ctx, inA, inB);
+  const said = (x: Uint8Array, at: (r: typeof runs[0]) => number): Span[] =>
+    unionSpans([
+      [0, open],
+      ...runs.map((r): Span => [open + at(r), open + at(r) + r.qe - r.qs]),
+      [x.length - close, x.length],
+    ].filter(([s, e]) => e > s) as Span[]);
+  const W = ctx.space.maxGroup;
+  return survives(W, contentOf(a), [[0, a.length]], said(a, (r) => r.qs), 0) &&
+    survives(W, contentOf(b), [[0, b.length]], said(b, (r) => r.cs), 0);
 }
 
 /** The GRADED alignment matcher: extends literal W-gram alignment
@@ -699,8 +723,8 @@ export interface FrameSlot {
  *  positions.
  *
  *  EVERYTHING THE ALIGNER SAW, NOTHING JUDGED.  `slots` holds every place the
- *  pairing varies, in query order, whatever its kind or size, and `covered`
- *  says how much of the query the two hold in common.  No gate is applied
+ *  pairing varies, in query order, whatever its kind or size, and `matched`
+ *  says what of the query the two hold in common.  No gate is applied
  *  here — see {@link frameSlots}. */
 export interface FrameInstance {
   /** The trained context this reading is against. */
@@ -711,8 +735,6 @@ export interface FrameInstance {
   slots: FrameSlot[];
   /** Query spans the pairing literally matched — the frame itself. */
   matched: Array<[number, number]>;
-  /** Query bytes the frame accounts for: the size of what is shared. */
-  covered: number;
 }
 
 /** THE SLOT MATCHER: read one query ↔ context pairing as one structure with
@@ -730,7 +752,7 @@ export interface FrameInstance {
  *  were hidden from every consumer —
  *
  *    `What is the capital of the country where the Eiffel Tower is?`
- *        against `What is the capital of France?`  (covered 23/61)  HIDDEN
+ *        against `What is the capital of France?`                   HIDDEN
  *    `What is the capital of France, really?`      (an insertion)   HIDDEN
  *    `What is the capital of Fran?`                (sub-window)     HIDDEN
  *
@@ -792,8 +814,7 @@ export function frameSlots(
       gc: [gap.cs, gap.ce],
     });
   }
-  const covered = spans.reduce((n, [s, e]) => n + e - s, 0);
-  return { id, bytes: cand, slots, matched: spans, covered };
+  return { id, bytes: cand, slots, matched: spans };
 }
 
 /** Every proposed form read as an instance of the query (`frameSlots`) — the
@@ -1043,7 +1064,7 @@ export async function analogyStrength(
  *  validated by the frame itself, not by content leaking through halo
  *  vectors.  Strength is the shared learnt coverage of the SHORTER side —
  *  a fraction, comparable to the cosine tiers above.  Derived: the window
- *  is maxGroup, the quantum of `differsByOneWindow`. */
+ *  is maxGroup. */
 export function sharedFrameStrength(
   ctx: MindContext,
   a: number,

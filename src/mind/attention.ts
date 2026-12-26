@@ -63,12 +63,12 @@ import {
   contentOf,
   contrast,
   gramShare,
-  saidOnce,
   type Says,
   saysOf,
   shares,
 } from "../kernel.js";
 import { concatBytes, indexOf, latin1, sharedEnds } from "../bytes.js";
+import { evidenceOf, type Reading } from "./evidence.js";
 import {
   restates,
   type Span,
@@ -1205,29 +1205,10 @@ interface PooledAnchor {
 
 const partsOf = (rv: RegionVote): ReadonlyArray<readonly [number, number]> =>
   rv.parts ?? [[rv.start, rv.end]];
-
-/** WHAT THE VOTES FOR AN ANCHOR ADD UP TO.  What the question says is evidence
- *  once: each gram counts by the vote that weighs it most, a vote spreading over
- *  what its places say.  So a further vote never takes any away, and neither the
- *  order of the votes nor the cut they came from tells: what `spoken`, the
- *  places other points already stand on, says is nobody's here. */
-function evidenceOf(
-  says: Says,
-  votes: readonly AnchorVote[],
-  spoken: ReadonlyArray<readonly [number, number]> = [],
-): number {
-  const over = (
-    next: (part: readonly [number, number]) => number,
-    parts: ReadonlyArray<readonly [number, number]>,
-  ) => parts.reduce((sum, part) => sum + next(part), 0);
-  const next = saidOnce(says);
-  over(next, spoken);
-  return votes.map(({ rv, weight }) => {
-    const said = over(saidOnce(says), partsOf(rv));
-    return { rv, each: said > 0 ? weight / said : 0 };
-  }).sort((a, b) => b.each - a.each)
-    .reduce((sum, { rv, each }) => sum + each * over(next, partsOf(rv)), 0);
-}
+const readingOf = ({ rv, weight }: AnchorVote): Reading => ({
+  parts: partsOf(rv),
+  weight,
+});
 
 /** The consensus vote as EVIDENCE POOLING, not shortest path: each surviving
  *  region is an axiom; it contributes to every root it climbed to (or, for a
@@ -1301,7 +1282,7 @@ export function poolVotes(
       return [{ kind: "form", span: [rv.start, rv.end] }];
     });
     votes.sort((a, b) => b.rv.w - a.rv.w || b.weight - a.weight);
-    const vote = evidenceOf(says, votes);
+    const vote = evidenceOf(says, votes.map(readingOf));
     anchors.set(item.id, { votes, vote });
     steps.push({
       order: steps.length,
@@ -1380,7 +1361,7 @@ export function commitVotes(
       // to the floor no chance agreement clears: what else was asked has no say.
       own = vote < floor ? vote : evidenceOf(
         says,
-        votes,
+        votes.map(readingOf),
         roots.flatMap(({ anchor }) => placesOf(anchor)),
       );
       // One of the first point's own vote is proposed with it: which of the two

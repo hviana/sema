@@ -43,9 +43,9 @@ shortcuts that pass review and fail the evidence.
 - **Refuted:** it was the dominant training cost, and the 1-bit code ranked a
   byte-distinct branch as nearest, so two different subtrees collapsed onto one
   id.
-- **Instead:** exact dedup, then same-bytes reuse, then a near merge onto a
-  whole form, proposed by structure and decided by bytes (`store.md`;
-  `test/08`).
+- **Instead:** exact dedup, then same-bytes reuse. No merge of near twins
+  either, however proposed: bytes count what differs, not whether it is another
+  fact (`store.md`; `test/08`).
 
 ### 3. Reading one population's cut with another population's measure
 

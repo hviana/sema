@@ -13,10 +13,9 @@ import {
   restates,
   type Span,
   unexplainedSpans,
-  unionSpans,
 } from "./derivation.js";
 import { CONCEPT, STEP } from "./graph-search.js";
-import { contentOf, contrast } from "../kernel.js";
+import { explainsMost, saysIn } from "./evidence.js";
 import { Held } from "./held.js";
 import type { MechanismResult, Precomputed } from "./pipeline-mechanism.js";
 import { read, resolve } from "./primitives.js";
@@ -197,10 +196,11 @@ async function licenceOfRest(
     other !== id && pre.held.asks(other, proposed)
   );
   if (others.length === 0) return null;
+  const says = saysIn(query);
   const [rest] = unexplainedSpans(
     query.length,
     others.flatMap((other) => pre.held.spans(other, proposed)),
-  ).sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
+  ).sort((a, b) => says([b]) - says([a]));
   if (rest === undefined) return null;
   const held = new Held(ctx, query.subarray(...rest));
   if (!held.asks(id, proposed)) return null;
@@ -271,21 +271,6 @@ function isCited(ctx: MindContext, id: number, most: number): boolean {
     indexOf(read(ctx, id, most), read(ctx, next, most), 0) >= 0;
 }
 
-/** WHETHER THESE SPANS EXPLAIN MOST OF THE QUESTION, by the novelty they hold and
- *  what the rest adds to it ({@link contrast}): silence explains nothing, and
- *  what explains less than it leaves is no better.  What is nothing but frame
- *  neither explains nor is owed. */
-function explainsMost(
-  ctx: MindContext,
-  query: Uint8Array,
-  accounted: ReadonlyArray<readonly [number, number]>,
-): boolean {
-  const content = contentOf(offsetCanon(ctx, query));
-  const frame = scaffoldSpans(ctx, query);
-  const [held, left] = contrast(content, unionSpans([...accounted, ...frame]));
-  return held - contrast(content, unionSpans(frame))[0] >= left;
-}
-
 /** THE ONE JUDGEMENT OF A CANDIDATE, whoever proposed it: null when what it read
  *  answers another question, else the candidate, and whether it is where the
  *  question starts from rather than what it asks.  What it read off no stored
@@ -343,7 +328,11 @@ export async function judge(
       !named.some(({ form }) => leads(form)) &&
       (used.length === 0 ||
         !used.every((id) => pre.held.asks(id, proposed))) &&
-      !explainsMost(ctx, query, r.accounted)
+      !explainsMost(
+        offsetCanon(ctx, query),
+        r.accounted,
+        scaffoldSpans(ctx, query),
+      )
     ) {
       ctx.trace?.step(
         "unexplained",

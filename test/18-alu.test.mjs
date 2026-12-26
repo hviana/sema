@@ -87,6 +87,15 @@ test("spaced arithmetic is the same as packed — the separator is bridged, not 
 
 // ── 4. Unary operations recognised by their NAME ─────────────────────────
 
+test("an operation written with a slip is that operation; a word the memory holds is itself", async () => {
+  const m = mk();
+  await m.ingest("a plum and a mule stood by the sum of the parts");
+  assert.equal(await m.respondText("multipy 3 4"), "12");
+  assert.equal(await m.respondText("subtrct 9 4"), "5");
+  assert.doesNotMatch(await m.respondText("plum 3 4"), /^7$/);
+  await m.store.close();
+});
+
 test("a named unary op applies to its operand", async () => {
   const m = mk();
   assert.equal(await m.respondText("sqrt 144"), "12");

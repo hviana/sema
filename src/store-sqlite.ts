@@ -137,15 +137,6 @@ CREATE TABLE IF NOT EXISTS kid (
   parent INTEGER NOT NULL,
   PRIMARY KEY (child, parent)
 ) WITHOUT ROWID;
--- The kid rows of the forms a deposit learnt WHOLE, keyed by the whole's
--- length: the near dedup's proposals (store.ts nearDedupTarget) — the wholes
--- holding a kid, within a length band — are one range read.  ~3% of kid's rows.
-CREATE TABLE IF NOT EXISTS whole_kid (
-  child INTEGER NOT NULL,
-  len   INTEGER NOT NULL,
-  whole INTEGER NOT NULL,
-  PRIMARY KEY (child, len, whole)
-) WITHOUT ROWID;
 -- CONTAINMENT: the chunks a sub-span flat branch OVERLAPS (inside one, or across
 -- a boundary), for children that are not among any parent's kids list.  The
 -- climb through them reads a window's neighbourhood.  Kept SEPARATE from kid so parents() — the structural climb — is
@@ -354,7 +345,6 @@ export class SQliteStore extends AbstractStore implements Store {
       compactEveryNWrites: opts.compactEveryNWrites ?? d.compactEveryNWrites,
       overfetch: opts.overfetch ?? d.overfetch,
       batchSize: opts.batchSize ?? d.batchSize,
-      nearDedup: opts.nearDedup ?? d.nearDedup,
       bytesCacheMax: opts.bytesCacheMax ?? d.bytesCacheMax,
       recCacheBytes: opts.recCacheBytes ?? d.recCacheBytes,
       pendingGistBytes: opts.pendingGistBytes ?? d.pendingGistBytes,
@@ -590,11 +580,6 @@ export class SQliteStore extends AbstractStore implements Store {
         if (c < 0 && c >= -256) continue;
         this._dbInsertKid(c, id);
       }
-    }
-    const wholes = this.sqlite!.prepare("SELECT id FROM whole WHERE id >= ?");
-    wholes.setReturnArrays(true);
-    for (const [id] of wholes.iterate(covered) as IterableIterator<[number]>) {
-      this.recordWholeKids(id);
     }
     this._dbCommitTx();
   }
@@ -881,33 +866,6 @@ export class SQliteStore extends AbstractStore implements Store {
       );
     }
     this._insertKid.run(child, parent);
-  }
-
-  private _insWholeKid: any = null;
-  protected _dbInsertWholeKid(child: NodeId, len: number, whole: NodeId): void {
-    if (!this._insWholeKid) {
-      this._insWholeKid = this.derived!.prepare(
-        "INSERT OR IGNORE INTO whole_kid (child, len, whole) VALUES (?, ?, ?)",
-      );
-    }
-    this._insWholeKid.run(child, len, whole);
-  }
-
-  private _selWholesSized: any = null;
-  protected _dbGetWholesSized(
-    child: NodeId,
-    lo: number,
-    hi: number,
-  ): NodeId[] {
-    if (!this._selWholesSized) {
-      this._selWholesSized = this.derived!.prepare(
-        "SELECT whole FROM whole_kid WHERE child = ? AND len BETWEEN ? AND ?",
-      );
-      this._selWholesSized.setReturnArrays(true);
-    }
-    return (this._selWholesSized.all(child, lo, hi) as Array<[NodeId]>).map(
-      (r) => r[0],
-    );
   }
 
   protected _dbGetParents(id: NodeId): NodeId[] {
@@ -1526,7 +1484,7 @@ export class SQliteStore extends AbstractStore implements Store {
     // The vector files are replaced below: the WAL thread lets go of them.
     this.askWalThread(WAL_PAUSE);
     this.derived!.exec(
-      "DELETE FROM kid; DELETE FROM whole_kid; DELETE FROM contain; " +
+      "DELETE FROM kid; DELETE FROM contain; " +
         "DELETE FROM bloom; " +
         "DELETE FROM canon; DELETE FROM canon_bloom; DELETE FROM sketch;",
     );

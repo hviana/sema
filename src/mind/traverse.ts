@@ -6,7 +6,7 @@
 // The PROJECTIONS built on these walks (follow, conceptHop, reverseContext,
 // project) live in match.ts — the elementary match-and-project operation.
 
-import { orderedRuns } from "./match.js";
+import { isWrittenAs, orderedRuns } from "./match.js";
 import { type Content, contentOf, mutual, standing } from "../kernel.js";
 import { addInto, cosine, dot, normalize, Vec, zeros } from "../vec.js";
 import { LifeMemo, MemoMap } from "../memo.js";
@@ -39,11 +39,12 @@ import {
   concatBytes,
   indexOf,
   latin1,
-  oneSpanApart,
   sharedEnds,
 } from "../bytes.js";
 import {
+  explainsMost,
   indexedSpans,
+  saysIn,
   type WindowIndex,
   windowIndex,
   witness,
@@ -1258,12 +1259,13 @@ function askedContinuationsImpl(
   ).length;
   const seen = witnessedEntry(ctx, id, nx, asked);
   // ONE MEASURE FOR BOTH READINGS.  A continuation is named by the question
-  // material that evidences it: witnessing, by the question bytes an
-  // establishing context holds; another instance, by the question's frame it
-  // shares.  `In which country was the paternal grandmother of Z born?`
-  // witnesses `Z mother` with the `mother` inside `grandmother` (10 bytes),
-  // while three instances of the whole frame (40 bytes) spell `· father` there:
-  // the reading that explains more of the question names the step.
+  // material that evidences it, by what that says ({@link saysIn}): witnessing,
+  // by what an establishing context holds of it; another instance, by the
+  // question's frame it shares.  `In which country was the paternal grandmother
+  // of Z born?` witnesses `Z mother` with the `mother` inside `grandmother`,
+  // while three instances of the whole frame spell `· father` there: the reading
+  // that explains more of the question names the step.
+  const says = saysIn(asked.bytes);
   if (seen === null) return none();
   if (seen.entry.named !== null) {
     // A frame a material holds the whole question holds too, so the whole
@@ -1273,9 +1275,9 @@ function askedContinuationsImpl(
     const whole = ctx._edgeAsked;
     const most = whole === null ? 0 : Math.max(
       0,
-      ...relationFrames(ctx, whole, allowance).map((fr) => spanBytes(fr.spans)),
+      ...relationFrames(ctx, whole, allowance).map((fr) => says(fr.spans)),
     );
-    if (most <= seen.bytes) return seen.entry;
+    if (most <= seen.score) return seen.entry;
   }
   const other = byCoInstance(ctx, id, nx, asked, formCap, allowance);
   if (seen.entry.named === null && other.named === null) {
@@ -1292,9 +1294,9 @@ function askedContinuationsImpl(
       other.named.some((n) => !seen.entry.named!.includes(n)))
   ) {
     const framed = Math.max(
-      ...other.named.map((n) => spanBytes(other.spans.get(n) ?? [])),
+      ...other.named.map((n) => says(other.spans.get(n) ?? [])),
     );
-    if (framed > seen.bytes) return other;
+    if (framed > seen.score) return other;
   }
   return seen.entry;
 }
@@ -1875,10 +1877,8 @@ function isKnown(
  *  same exchange is its near neighbour), and the structure can, exactly: the
  *  longest stored form the question OPENS with (`keyEnds`), each of its
  *  continuations, and between them the question's own bytes (up to W — read
- *  from the question, never assumed).  The question's last turn and the
- *  learnt one are one local span apart (`oneSpanApart`) and share a window at
- *  least — below one, byte identity is not evidence — and the join is itself
- *  a stored form.  The question as written is stored nowhere (the exact tier
+ *  from the question, never assumed).  The question's last turn is the learnt
+ *  one but for damage (`isWrittenAs`), and the join is itself a stored form.  The question as written is stored nowhere (the exact tier
  *  ran first), so the corpus never told the two apart.  One hash per opening,
  *  one probe per join. */
 export function spelledWholes(ctx: MindContext, query: Uint8Array): number[] {
@@ -1905,8 +1905,7 @@ export function spelledWholes(ctx: MindContext, query: Uint8Array): number[] {
     for (let sep = 0; sep <= W && sep < rest; sep++) {
       if (Math.abs(open + sep + la - n) > W) continue;
       const learnt = read(ctx, a, la);
-      const shared = oneSpanApart(query.subarray(open + sep), learnt, W);
-      if (shared === null || shared < W) continue;
+      if (!isWrittenAs(ctx, query.subarray(open + sep), learnt)) continue;
       const join = new Uint8Array(open + sep + la);
       join.set(query.subarray(0, open + sep), 0);
       join.set(learnt, open + sep);
@@ -2111,9 +2110,10 @@ function witnessedEntry(
   id: number,
   nx: readonly number[],
   asked: { bytes: Uint8Array; index: WindowIndex },
-): { entry: AskedEntry; bytes: number } | null {
+): { entry: AskedEntry; score: number } | null {
   const none: AskedEntry = { named: null, spans: new Map() };
   const W = ctx.space.maxGroup;
+  const says = saysIn(asked.bytes);
   // A SATURATED READ IS NOT A CANDIDATE SET.  When the continuations came back
   // at the √N cap the read may have cut the named one off, so "none of these is
   // named" and "this is the named one" are both unfounded — and this is exactly
@@ -2205,7 +2205,7 @@ function witnessedEntry(
       const form = read(ctx, c, formCap + 1);
       if (form.length < W || form.length > formCap) continue;
       const w = witness(offsetCanon(ctx, form), indexes, W);
-      if (!w.complete || w.bytes < W) continue;
+      if (!w.complete || w.spans.length === 0) continue;
       // …AND A SUBJECT OF SEVERAL QUESTIONS NAMES NONE OF THEM.  `Webster
       // Campbell` establishes his birth date and his death date, each also
       // established by a context that says which (`… date of birth`); the
@@ -2213,8 +2213,9 @@ function witnessedEntry(
       // Through the fragment `bell`, which inherited only the birth date,
       // witnessing the subject named it for `When did Webster Campbell die?`.
       if (eachMoreSpecific(ctx, c, ctx.store.nextFirst(c, 2))) continue;
-      if (w.bytes > score) {
-        score = w.bytes;
+      const said = says(w.spans);
+      if (said > score) {
+        score = said;
         by = c;
         spans = w.spans;
       }
@@ -2223,16 +2224,16 @@ function witnessedEntry(
   }
   scored.sort((a, b) => a.at - b.at);
   let best: number[] = [];
-  let bestBytes = 0;
+  let most = 0;
   let witnessed: number | null = null;
   for (const { n, score, by } of scored) {
-    if (score > bestBytes) {
+    if (score > most) {
       best = [n];
-      bestBytes = score;
+      most = score;
       witnessed = by;
-    } else if (score === bestBytes) best.push(n);
+    } else if (score === most) best.push(n);
   }
-  if (best.length === 0) return { entry: none, bytes: 0 };
+  if (best.length === 0) return { entry: none, score: 0 };
   if (ctx.meter) ctx.meter.askedContinuations++;
   if (ctx.trace && witnessed !== null) {
     ctx.trace.step(
@@ -2241,12 +2242,12 @@ function witnessedEntry(
       best.map((n) => rItemShort(ctx, n, "named")),
       `${nx.length} continuations — the question witnesses ` +
         `${best.length === 1 ? "one's" : `${best.length}'`} own establishing ` +
-        `context (${bestBytes} question byte(s) beyond the node)`,
+        `context (it says ${most.toFixed(1)} beyond the node)`,
     );
   }
   const evidence = new Map<number, Array<[number, number]>>();
   for (const c of scored) if (best.includes(c.n)) evidence.set(c.n, c.spans);
-  return { entry: { named: best, spans: evidence }, bytes: bestBytes };
+  return { entry: { named: best, spans: evidence }, score: most };
 }
 
 /** Per question material: the first window of each establishing context
@@ -2691,7 +2692,8 @@ function byCoInstance(
   const strength = new Map<number, number>();
   const spans = new Map<number, Array<[number, number]>>();
   const via = new Map<number, { q: number; t: number; chain: boolean }>();
-  const named: Array<{ n: number; bytes: number; by: number[] }> = [];
+  const named: Array<{ n: number; said: number; by: number[] }> = [];
+  const says = saysIn(asked.bytes);
   const credit = (
     fr: RelationFrame,
     t: number,
@@ -2699,7 +2701,7 @@ function byCoInstance(
     cond?: Map<string, Step>,
     direct = false,
   ): void => {
-    const bytes = spanBytes(fr.spans);
+    const said = says(fr.spans);
     for (const n of direct ? [t] : capped(ctx, t, allowance)) {
       if (!nx.includes(n)) continue;
       // A step the derivation says more of names only a fact holding an
@@ -2716,9 +2718,9 @@ function byCoInstance(
           continue;
         }
       }
-      named.push({ n, bytes, by: fr.by });
-      if (bytes > (strength.get(n) ?? -1)) {
-        strength.set(n, bytes);
+      named.push({ n, said, by: fr.by });
+      if (said > (strength.get(n) ?? -1)) {
+        strength.set(n, said);
         spans.set(n, fr.spans);
         via.set(n, { q: fr.by[0], t, chain });
       }
@@ -2754,12 +2756,12 @@ function byCoInstance(
     }
     reach(all[i], fr, true, fr.cond?.[i]);
   }
-  // ONE MEASURE.  The frames naming a continuation rank by the question
-  // material they share — the measure witnessing is ranked by — so `· father`,
-  // which a partial frame of 8 bytes spells, does not tie with the 36-byte
-  // derivation that spells `· mother` at the same node; the strongest names.
-  const top = Math.max(-1, ...named.map((x) => x.bytes));
-  const tier = named.filter((x) => x.bytes === top);
+  // ONE MEASURE.  The frames naming a continuation rank by what they share of the
+  // question says — the measure witnessing is ranked by — so `· father`, which a
+  // partial frame spells, does not tie with the whole derivation that spells
+  // `· mother` at the same node; the strongest names.
+  const top = Math.max(-1, ...named.map((x) => x.said));
+  const tier = named.filter((x) => x.said === top);
   const best = nx.filter((n) => tier.some((x) => x.n === n));
   const most = new Set(tier.flatMap((x) => x.by)).size;
   if (best.length === 0) return none;
@@ -3024,8 +3026,8 @@ function framedAlike(
 /** WHERE `q` HOLDS `form` WITH ONE SPAN LEFT OUT: the form's opening and its
  *  close, each at least one window, written one after the other — `Frances
  *  Carpenter` for the stored `Frances Aretta Carpenter`, a learnt exchange
- *  asked without one of its words.  What is held must be most of the form
- *  (`dominates`): less, and the question spells two of its pieces, not it.
+ *  asked without one of its words.  What is held must be most of what the form
+ *  says (`explainsMost`): less, and the question spells two of its pieces, not it.
  *  What the question goes on to write for a window more is not left out.  The
  *  longest opening is read first, then the longest close after it. */
 function leftOut(
@@ -3060,7 +3062,7 @@ function leftOut(
             form.subarray(L - close),
           )
         ) continue;
-        if (!dominates(open + close, L)) break;
+        if (!explainsMost(form, [[0, open], [L - close, L]])) break;
         if (written >= open + close + W) break;
         return { start: at, end: at + open + close, open, close };
       }
@@ -3943,7 +3945,7 @@ function factFrames(
   to: { id: number; bytes: Uint8Array },
 ): Map<string, Step> {
   // Keyed by the id AND the spelling the steps are cut around: one id can
-  // arrive spelled two ways (a near-deduplicated or canonical form).
+  // arrive spelled two ways (a canonical form).
   const memo = derivationCache(ctx);
   const key = `${to.id}:` + latin1(to.bytes);
   const hit = memo?.facts.get(key);

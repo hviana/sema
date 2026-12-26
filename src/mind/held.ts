@@ -13,14 +13,7 @@
 //   somebody else says, is asked still: they are where it starts (`owes`).
 
 import { bytesEqual, concat2, indexOf, sharedEnds } from "../bytes.js";
-import {
-  AGREEMENT,
-  DAMAGE,
-  damageLeaves,
-  dominates,
-  phraseCap,
-  twoQuanta,
-} from "../geometry.js";
+import { AGREEMENT, dominates, phraseCap, twoQuanta } from "../geometry.js";
 import {
   type Content,
   contentOf,
@@ -39,6 +32,7 @@ import {
   unionSpans,
 } from "./derivation.js";
 import { windowIds } from "./canonical.js";
+import { saysIn, survives } from "./evidence.js";
 import { alignRuns, orderedRuns, sharedStretches } from "./match.js";
 import { read } from "./primitives.js";
 import {
@@ -335,9 +329,9 @@ export class Held {
     return x.all;
   }
 
-  /** WHAT THE EXPERIENCE IS ABOUT, as the experience itself says it: the longest
-   *  run its form and what followed share that is no frame, or what led to it
-   *  where nothing did; the rest of a form that writes all of what followed; all
+  /** WHAT THE EXPERIENCE IS ABOUT, as the experience itself says it: of the runs
+   *  its form and what followed share, the one that says most and is no frame, or
+   *  of what led to it where nothing did; the rest of a form that writes all of what followed; all
    *  its form says ({@link all}) when it says none. */
   private subject(x: Experience): Span[] {
     return x.about ??= this.aboutOf(x);
@@ -356,13 +350,14 @@ export class Held {
       const said = clipped(rest, this.all(x));
       return said.length > 0 ? said : rest;
     }
-    const [s, e] = longest(
-      alignRuns(this.ctx, form, other).map(({ qs, qe }): Span => [qs, qe])
-        .filter(([s, e]) =>
-          e - s > W &&
-          !framing(this.ctx, raw.subarray(s, e))
-        ),
-    );
+    const says = saysIn(form);
+    const [s, e] = alignRuns(this.ctx, form, other)
+      .map(({ qs, qe }): Span => [qs, qe])
+      .filter(([s, e]) => e - s > W && !framing(this.ctx, raw.subarray(s, e)))
+      .reduce((most, part) => says([part]) > says([most]) ? part : most, [
+        0,
+        0,
+      ]);
     x.twice = e > s && e - s < form.length;
     return e > s ? [[s, e]] : this.all(x);
   }
@@ -385,6 +380,7 @@ export class Held {
    *  only what it adds. */
   private writes(x: Experience, parts: readonly Span[]): boolean {
     const { runs, between, inserted } = this.laid(x);
+    const W = this.ctx.space.maxGroup;
     const places = unionSpans([
       ...runs.flatMap(({ form, asked: [q] }) =>
         clipped([form], parts).map(([s, e]): Span => [
@@ -398,8 +394,8 @@ export class Held {
       ...inserted.filter(({ at }) => parts.some(([s, e]) => s <= at && at <= e))
         .map(({ asked }) => asked),
     ]);
-    return this.survives(x.content, parts, runs.map(({ form }) => form)) &&
-      this.survives(this.content, places, runs.map(({ asked }) => asked));
+    return survives(W, x.content, parts, runs.map(({ form }) => form)) &&
+      survives(W, this.content, places, runs.map(({ asked }) => asked));
   }
 
   /** What these parts of a form lose where the question does not write them in
@@ -434,28 +430,6 @@ export class Held {
     return this.laid(x).between.every(({ form, asked: [from, to] }) =>
       from === to || clipped([form], parts).length === 0
     );
-  }
-
-  /** Whether of what stands on `parts` the runs `said` hold what tolerated
-   *  damage leaves; or no more symbols are missing than the damage itself
-   *  ({@link DAMAGE}), which leaves that only on the mean of the places it may
-   *  fall on, and which of a window or more is one symbol at least. */
-  private survives(
-    content: Content,
-    parts: readonly Span[],
-    said: readonly Span[],
-  ): boolean {
-    const W = this.ctx.space.maxGroup, all = spanBytes(parts);
-    const { held, owed } = standing(
-      content,
-      parts,
-      said,
-      damageLeaves,
-    );
-    return held > 0 &&
-      (held >= owed ||
-        (all >= W && all - spanBytes(clipped(parts, said)) <=
-            Math.max(1, all * DAMAGE)));
   }
 
   /** Whether the question says `x` and not `y`, by what each says and the other
@@ -739,7 +713,7 @@ export class Held {
     const x = this.at(id);
     if (x === null || !this.asks(id, proposed)) return false;
     const { kept, runs, spans, between, inserted } = this.laid(x);
-    const all = this.asked.length;
+    const all = this.asked.length, W = this.ctx.space.maxGroup;
     const placed = [...between, ...inserted].map(({ asked }) => asked);
     const past = between.some(({ asked: [q0, q1], form: [c0, c1] }) =>
       q0 === q1 && (c0 === 0 || c1 === x.form.length)
@@ -748,14 +722,15 @@ export class Held {
       unexplainedSpans(all, [...spans, ...placed]).length === 0 &&
       [[all, spans], [x.form.length, kept]].every(([n, said]) =>
         unexplainedSpans(n as number, said as Span[])
-          .every(([s, e]) => e - s < this.ctx.space.maxGroup)
+          .every(([s, e]) => e - s < W)
       ) &&
-      this.survives(
+      survives(
+        W,
         x.content,
         [[0, x.form.length]],
         runs.map(({ form }) => form),
       ) &&
-      this.survives(this.content, [[0, all]], runs.map(({ asked }) => asked));
+      survives(W, this.content, [[0, all]], runs.map(({ asked }) => asked));
   }
 
   /** The reading the question does not tell the experience from — the experience

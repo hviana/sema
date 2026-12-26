@@ -18,8 +18,7 @@
 //   2. The DAG           — hash-consed leaves/branches, dense ids, reverse
 //                          parents, byte reconstruction.
 //   3. Identity rules    — exact dedup (everywhere); different bytes are
-//                          different nodes; near dedup only when turned on
-//                          (branches ONLY), leaves never near-merge.
+//                          different nodes.
 //   4. Gist index        — a node is findable by its own meaning (resonate).
 //   5. Continuation edges— link / next / prev / edgeSourceCount, order & dedup.
 //   6. Halos             — pour accumulates, mass gates visibility, the halo
@@ -211,7 +210,7 @@ test("reverse parents index points each child at the branch that contains it", a
 });
 
 // =========================================================================
-// 3 — IDENTITY RULES: exact dedup everywhere; near dedup for BRANCHES only
+// 3 — IDENTITY RULES: the same bytes one node, different bytes two
 // =========================================================================
 
 test("exact content is interned once (hash-consing)", async () => {
@@ -232,12 +231,9 @@ test("exact content is interned once (hash-consing)", async () => {
   await s.close();
 });
 
-test("facts one window apart are two facts: by default different bytes never share a node", async () => {
+test("facts one window apart are two facts: different bytes never share a node", async () => {
   // On one node the second fact is lost, and its exact question gets the first
-  // one's answer.  Neither the byte test nor the bar can tell a repeat from
-  // another fact, so
-  // merging is the caller's choice (`nearDedup: true`), never the default.
-  const { Meter } = await import("../dist/src/index.js");
+  // one's answer.  No count of bytes tells a repeat from another fact.
   const facts = [
     [
       "Wire transfer of 1000 dollars to account 4417 was it approved by the manager?",
@@ -267,277 +263,13 @@ test("facts one window apart are two facts: by default different bytes never sha
   for (const order of [facts, [...facts].reverse()]) {
     const store = memStore();
     const mind = new Mind({ seed: 7, store });
-    store.meter = new Meter();
     await mind.ingest(order);
-    assert.equal(store.meter.nearDedupMerges, 0, "nothing merged");
-    store.meter = null;
     const ids = order.map(([q]) => mind.resolve(enc(q)));
     assert.ok(ids.every((id) => id !== null), "every question is a node");
     assert.equal(new Set(ids).size, order.length, "each its own");
     for (const [q, a] of order) assert.equal(await mind.respondText(q), a);
     await store.close();
   }
-});
-
-test("near dedup folds a branch onto a form learnt WHOLE that it near-duplicates; leaves NEVER merge", async () => {
-  const s = memStore({ nearDedup: true });
-  const next = vecs(5);
-  const L = async (c) => s.putLeaf(enc(c), next());
-  const long = (c) => c.repeat(40);
-  const [p, q, r, t, u, v, x, xxx] = await Promise.all(
-    [long("p"), "q", "r", "t", "u", long("v"), "x", "xxx"].map(L),
-  );
-  // A WHOLE form of three chunks — `pq` `rt` `uv` — that a deposit learnt: 84
-  // bytes, of which 1/√D is two.
-  const k1 = await s.putBranch([p, q], next());
-  const k2 = await s.putBranch([r, t], next());
-  const k3 = await s.putBranch([u, v], next());
-  const g = normalize(next());
-  const whole = await s.putBranch([k1, k2, k3], g);
-  await s.markWhole(whole);
-  s.indexTarget(whole);
-
-  // A fresh branch reusing its first and last chunks, one byte apart in the
-  // middle (`rx` for `rt`): the same form, whatever its vector says.
-  const k2x = await s.putBranch([r, x], next());
-  const near = await s.putBranch([k1, k2x, k3], next());
-  assert.equal(near, whole, "one byte apart in 84: the same node");
-
-  // Three bytes for one — inside a window, past the budget: it can mean
-  // something else (`date of birth` / `date of death`), and is kept.
-  const k2y = await s.putBranch([xxx, t], next());
-  const far = await s.putBranch([k1, k2y, k3], g);
-  assert.notEqual(far, whole, "past the budget, though its gist be the same");
-
-  // One byte apart in a form shorter than √D bytes: no budget, two forms.
-  const short = await s.putBranch([k2, u], next());
-  await s.markWhole(short);
-  assert.notEqual(await s.putBranch([k2, x], next()), short);
-
-  // A near form of something NO deposit learnt whole is not a target.
-  const m1 = await s.putBranch([q, p], next());
-  const m2 = await s.putBranch([t, r], next());
-  const interior = await s.putBranch([m1, m2, k3], next());
-  const m2x = await s.putBranch([t, x], next());
-  const ontoInterior = await s.putBranch([m1, m2x, k3], next());
-  assert.notEqual(
-    ontoInterior,
-    interior,
-    "no merge onto a form not learnt whole",
-  );
-
-  // Leaves never near-merge: distinct bytes stay distinct even with an
-  // identical gist — near-merging a leaf would corrupt its bytes.
-  const L1 = await s.putLeaf(enc("mm"), g);
-  const L2 = await s.putLeaf(enc("nn"), g); // different bytes, SAME gist
-  assert.notEqual(L2, L1, "distinct leaf bytes never merge, whatever the gist");
-  await s.close();
-});
-
-test("near dedup is the same whatever the batch size or session, and `nearDedup: false` keeps every byte", async () => {
-  // The identity of the knowledge cannot depend on an operational setting:
-  // it used to merge these two only when both sat in one write batch.
-  const { mkdtempSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const { Meter, Mind } = await import("../dist/src/index.js");
-  const a =
-    "Wire transfer of 1000 dollars to account 4417 approved by the manager.";
-  const b =
-    "Wire transfer of 9000 dollars to account 4417 approved by the manager.";
-  const run = async (opts, reopen = false) => {
-    const dir = mkdtempSync(join(tmpdir(), "nd-"));
-    let store = new SQliteStore({
-      path: join(dir, "s"),
-      nearDedup: true,
-      ...opts,
-    });
-    let mind = new Mind({ seed: 7, store });
-    await mind.ingest(a);
-    if (reopen) {
-      await store.close();
-      store = new SQliteStore({
-        path: join(dir, "s"),
-        nearDedup: true,
-        ...opts,
-      });
-      mind = new Mind({ seed: 7, store });
-    }
-    store.meter = new Meter();
-    await mind.ingest(b);
-    const merges = store.meter.nearDedupMerges;
-    store.meter = null;
-    await store.close();
-    rmSync(dir, { recursive: true, force: true });
-    return merges;
-  };
-  const merged = await run({});
-  assert.equal(merged, 1, "turned on: the twin merged");
-  assert.equal(await run({ batchSize: 1 }), merged, "batch size 1");
-  assert.equal(await run({ batchSize: 100000 }), merged, "one huge batch");
-  assert.equal(await run({}, true), merged, "across a reopen");
-  assert.equal(await run({ nearDedup: false }), 0, "disabled: both kept");
-});
-
-test("near dedup decides on the bytes alone: nothing reaches the vector index before the batch does", async () => {
-  // Asking the content index would mean flushing the write buffer into it
-  // first — one vector-index transaction per proposal.  On templated
-  // facts (2Wiki: 18% of deposits propose) that wrote ~40 KB per ~77-byte
-  // deposit where a batch writes nothing, and training fell to ~1 KB/s.
-  // The decision must stand, and the index must see no row until the batch
-  // commits.
-  const { mkdtempSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const { DatabaseSync } = await import("node:sqlite");
-  const { Mind, Meter } = await import("../dist/src/index.js");
-  const a =
-    "Wire transfer of 1000 dollars to account 4417 approved by the manager.";
-  const b =
-    "Wire transfer of 9000 dollars to account 4417 approved by the manager.";
-  const dir = mkdtempSync(join(tmpdir(), "nd-"));
-  const store = new SQliteStore({
-    path: join(dir, "s"),
-    batchSize: 1e6,
-    nearDedup: true,
-  });
-  const mind = new Mind({ seed: 7, store });
-  const rows = () => {
-    const db = new DatabaseSync(join(dir, "s.content.vec"), { readOnly: true });
-    const n = db.prepare("SELECT count(*) AS n FROM vmap").get().n;
-    db.close();
-    return n;
-  };
-  const first = await mind.ingest(a);
-  const before = rows();
-  const m = new Meter();
-  store.meter = m;
-  const twin = await mind.ingest(b);
-  store.meter = null;
-  assert.equal(m.nearDedupMerges, 1, "the one-byte twin merged");
-  assert.equal(rows(), before, "no vector-index write inside the batch");
-  assert.equal(twin.id, first.id, "the twin was deposited onto the first");
-  store.commit();
-  assert.ok(rows() > before, "the batch writes them when it commits");
-  await store.close();
-  rmSync(dir, { recursive: true, force: true });
-});
-
-test("near dedup reads each end kid's wholes once — nothing above them", async () => {
-  // A near-duplicate is a PARENT of the branch's first or last kid.  The
-  // proposal used to climb ancestors W levels deep, each node up to the hub
-  // bound: here 1 + 15 reads and 240 rows, growing with the corpus.  Two ends,
-  // one range read each, keep it to the wholes in the length band.
-  const { Meter } = await import("../dist/src/index.js");
-  const s = memStore({ nearDedup: true });
-  const next = vecs(21);
-  const X = await s.putLeaf(enc("shared ".repeat(6)), next());
-  const twice = (i) => String.fromCharCode(97 + i).repeat(2); // two bytes apart
-  for (let i = 0; i < 15; i++) {
-    const P = await s.putBranch(
-      [X, await s.putLeaf(enc(twice(i)), next())],
-      next(),
-    );
-    await s.markWhole(P);
-    for (let j = 0; j < 15; j++) {
-      const Q = await s.putBranch(
-        [P, await s.putLeaf(enc(twice(j)), next())],
-        next(),
-      );
-      await s.markWhole(Q);
-    }
-  }
-  const m = new Meter();
-  s.meter = m;
-  await s.putBranch([X, await s.putLeaf(enc("zz"), next())], next());
-  s.meter = null;
-  assert.equal(m.nearDedupParentReads, 2, "two end kids: two reads");
-  assert.equal(m.nearDedupParentRows, 15, "the 15 wholes in the band only");
-  await s.close();
-});
-
-test("near dedup finds its target however many parents an end kid has", async () => {
-  // Reading an end kid's 16 oldest parents lost a merge on a real corpus: the
-  // target was the 43rd of 72, under a hub bound of 131.  The proposal reads
-  // by length, not by age.  A thousand contexts set the bound at 32.
-  const s = memStore({ nearDedup: true });
-  const next = vecs(24);
-  const L = async (c) => s.putLeaf(enc(c), next());
-  for (let i = 0; i < 1000; i++) {
-    await s.link(await L(`c${i}`), await L(`d${i}`));
-  }
-  const [p, q, r, t, u, v, x] = await Promise.all(
-    ["p".repeat(40), "q", "r", "t", "u", "v", "x"].map(L),
-  );
-  const k1 = await s.putBranch([p, q], next());
-  for (let i = 0; i < 30; i++) {
-    await s.putBranch([k1, await L(`older-${i}-xxxxxxxxxx`)], next());
-  }
-  const k2 = await s.putBranch([r, t], next());
-  const k3 = await s.putBranch([u, v], next());
-  const whole = await s.putBranch([k1, k2, k3], next());
-  await s.markWhole(whole);
-  s.indexTarget(whole);
-  // One byte apart in its LAST chunk: only the crowded first kid leads to it.
-  const k3x = await s.putBranch([u, x], next());
-  const near = await s.putBranch([k1, k2, k3x], next());
-  assert.equal(near, whole, "the 31st parent is still proposed, and merged");
-  await s.close();
-});
-
-test("near dedup passes a template's shared chunk: its wholes are siblings, not duplicates", async () => {
-  // `…filler-aa` and `…filler-ab` are one byte apart, within the budget of a
-  // form this long, and two facts.  An end held by more parents than the hub bound is
-  // a template's chunk, passed by one probe.
-  const { Meter } = await import("../dist/src/index.js");
-  const s = memStore({ nearDedup: true });
-  const next = vecs(25);
-  const X = await s.putLeaf(enc("filler-".repeat(6)), next());
-  for (let i = 0; i < 20; i++) {
-    const w = await s.putBranch(
-      [X, await s.putLeaf(enc(String.fromCharCode(97 + i).repeat(2)), next())],
-      next(),
-    );
-    await s.markWhole(w);
-    s.indexTarget(w);
-  }
-  const m = new Meter();
-  s.meter = m;
-  const sibling = await s.putBranch(
-    [X, await s.putLeaf(enc("ab"), next())],
-    next(),
-  );
-  s.meter = null;
-  assert.equal(m.nearDedupHubs, 1, "the shared chunk is a hub");
-  assert.equal(m.nearDedupMerges, 0, "`filler-ab` stays its own form");
-  assert.ok(sibling >= 0);
-  await s.close();
-});
-
-test("near dedup keeps only wholes within its length budget", async () => {
-  // A whole longer than the branch and its budget is no near-duplicate: the range
-  // read returns none of them.
-  const { Meter } = await import("../dist/src/index.js");
-  const s = memStore({ nearDedup: true });
-  const next = vecs(22);
-  const X = await s.putLeaf(enc("chunk".repeat(10)), next());
-  for (let i = 0; i < 10; i++) {
-    const long = await s.putLeaf(
-      enc(`a long tail of forty bytes, number ${i}..`),
-      next(),
-    );
-    await s.markWhole(await s.putBranch([X, long], next()));
-  }
-  const m = new Meter();
-  s.meter = m;
-  await s.putBranch([X, await s.putLeaf(enc("zz"), next())], next());
-  s.meter = null;
-  assert.equal(
-    m.nearDedupParentRows,
-    0,
-    "every whole is too long: none is read",
-  );
-  await s.close();
 });
 
 // =========================================================================
@@ -681,15 +413,10 @@ test("multi-turn accumulated context does not pile halo mass on a recurring shar
   //
   // The conversations are about DIFFERENT subjects, each with its own distinctive
   // vocabulary, on purpose: this isolates the property under test — that a
-  // recurring shared PREFIX does not accumulate halo mass — from the orthogonal
-  // near-dedup behaviour. If the conversations were near-identical (e.g. only
-  // an index swapped: "conversation 1", "conversation 2", …) their gists would
-  // resonate above the merge threshold and fold into ONE shared node, which would
-  // then legitimately keep company with every conversation it now represents —
-  // mass growing with the merged count is correct compression, NOT prefix
-  // re-pouring, but it would confound this test. Distinct subjects keep the
-  // conversations un-merged, so any mass beyond a small constant could ONLY come
-  // from re-pouring the shared prefix — exactly the regression guarded here.
+  // recurring shared PREFIX does not accumulate halo mass.
+  // Distinct subjects keep the conversations apart, so any mass beyond a small
+  // constant could ONLY come from re-pouring the shared prefix — exactly the
+  // regression guarded here.
   const SYS =
     "you are a careful assistant and you never use any external tools";
   const TOPICS = [
@@ -739,10 +466,9 @@ test("multi-turn accumulated context does not pile halo mass on a recurring shar
     } episodes): ` +
       `${maxMass} on "${maxBytes.replace(/\n/g, "|")}"`,
   );
-  // The conversations are distinct (no near dedup concentrates company), so
+  // The conversations are distinct, so
   // the changed-part pour gives every node mass ≈ 1 — each distinct context is a
-  // resonance target poured once. A tight bound of 2 absorbs at most one
-  // incidental near-merge while still being far below the O(CONVOS×3) a re-poured
+  // resonance target poured once. A tight bound of 2 is far below the O(CONVOS×3) a re-poured
   // shared prefix would reach: it catches the "reinforced on every call"
   // regression squarely.
   assert.ok(
@@ -942,8 +668,8 @@ test("in-memory store: exact recall through the gist index", async () => {
 // 11 — COMPRESSION: the store stays O(distinct chunks), not O(deposits)
 // =========================================================================
 //
-// Sema's only compression is INTERN-TIME hash-consing (plus branch near
-// dedup, exercised in §3) — identical content reuses an id, so the node count
+// Sema's only compression is INTERN-TIME hash-consing —
+// identical content reuses an id, so the node count
 // is the number of DISTINCT subtrees ever seen, independent of how many times
 // they are deposited. There is no post-hoc "merge that deletes loser rows": ids
 // are dense and never deleted; relearning is simply idempotent. These tests pin
@@ -1504,7 +1230,7 @@ test("a WAL thread consolidates beside the writer: same store, no log left", asy
     for (
       const [f, tables] of [
         [".sqlite", ["node", "edge", "halo", "whole"]],
-        [".derived.sqlite", ["kid", "whole_kid", "contain", "sketch"]],
+        [".derived.sqlite", ["kid", "contain", "sketch"]],
         [".content.vec", ["vmap"]],
         [".halo.vec", ["vmap"]],
       ]

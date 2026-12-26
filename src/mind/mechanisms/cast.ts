@@ -49,6 +49,7 @@ import {
   unionSpans,
   windowSpans,
 } from "../derivation.js";
+import { saysIn } from "../evidence.js";
 import { rItem, rNode } from "../trace.js";
 import {
   coveredOf,
@@ -283,19 +284,19 @@ export async function counterfactualTransfer(
     !dominates(framedCount(qs, qe), qe - qs);
 
   // The weave's DOMINANT is its principal STRUCTURE — the aligned point
-  // explaining the most query bytes — not the climb's top-ranked TOPIC.
+  // explaining the most of what the query says — not the climb's top-ranked TOPIC.
   // The two used to coincide (approximate votes from a query's novel spans
   // boosted whichever exemplar shared its frame), but the contrastive
   // margin ranks the query's own exact site first, and CAST's schemas all
   // orient around the frame-bearing structure: the substitution/redirection
   // seat is displaced IN the dominant, and comparison seats the analogs by
   // the contexts that establish their roles.  Coverage is weave-local and
-  // derived (sum of aligned run lengths); ties keep the ranked order.
+  // derived ({@link saysIn} its aligned runs); ties keep the ranked order.
+  const says = saysIn(offsetCanon(ctx, query));
   let dominant = points[0];
   let domCover = -1;
   for (const p of points) {
-    let cover = 0;
-    for (const r of p.runs) cover += r.qe - r.qs;
+    const cover = says(p.runs.map(({ qs, qe }) => [qs, qe] as const));
     if (cover > domCover) {
       domCover = cover;
       dominant = p;
@@ -861,7 +862,7 @@ export async function counterfactualTransfer(
   let bestAnalog: AnalogCandidate | null = null;
   let bestSim = 0;
   let bestHalo = false;
-  // How many question bytes a candidate's own bytes HOLD — the query NAMING
+  // What of the question a candidate's own bytes HOLD says — the query NAMING
   // it.  A run counts when it spans at least TWO perception windows (2·W, the
   // same two-quantum floor CAST's own entry gate holds the whole query to): a
   // single shared W-window is exactly the frame tier's own evidence quantum —
@@ -877,16 +878,14 @@ export async function counterfactualTransfer(
   // query's own named entity recurring across exemplars ("Shakespeare" in
   // Hamlet+Macbeth+…) is wrongly classified as frame — measured live, it
   // silently disqualified C3's genuine analog.
-  const namedBytes = (c: AnalogCandidate): number => {
+  const saidNaming = (c: AnalogCandidate): number => {
     const bytes = read(ctx, c.anchor);
-    let named = 0;
-    for (const r of (c.point ?? c.src).runs) {
-      if (r.qe - r.qs < twoQuanta(quantum)) continue;
-      if (indexOf(bytes, query.subarray(r.qs, r.qe), 0) >= 0) {
-        named += r.qe - r.qs;
-      }
-    }
-    return named;
+    return says(
+      (c.point ?? c.src).runs.filter((r) =>
+        r.qe - r.qs >= twoQuanta(quantum) &&
+        indexOf(bytes, query.subarray(r.qs, r.qe), 0) >= 0
+      ).map(({ qs, qe }) => [qs, qe] as const),
+    );
   };
   // The context that ESTABLISHES a filler — the same reverse context, under
   // the same naming test, `seatOfNode` uses to VOICE an analog (a predecessor
@@ -958,7 +957,7 @@ export async function counterfactualTransfer(
       // was named and "The Iliad was written by Homer." establishes it,
       // while the hop's own destination ("Homer was an ancient Greek poet")
       // has no establishing predecessor at all.  The same reading
-      // `namedBytes` and `cmpAccounted` already take of a hop.
+      // `saidNaming` and `cmpAccounted` already take of a hop.
       const da = establishing(dominant.anchor);
       const ca = establishing(c.point !== null ? c.anchor : c.src.anchor);
       if (indexOf(da, ca, 0) < 0 && indexOf(ca, da, 0) < 0) {
@@ -984,9 +983,9 @@ export async function counterfactualTransfer(
   // WHEN NO CANDIDATE PASSES THE SIMILARITY GATES, THE QUERY MAY STILL NAME
   // ITS ANALOG.  Similarity is not the only warrant for a comparison: a
   // candidate whose bytes hold a run of the question two windows long (the
-  // naming test, `namedBytes`) was asked about outright —
+  // naming test, `saidNaming`) was asked about outright —
   // test/29 C2/C3's "William Shakespeare".  The election is the query's own
-  // evidence: the candidate whose bytes hold the most question bytes, and no
+  // evidence: the candidate whose bytes hold what says most of it, and no
   // election when two tie — the question names both alike.  Popularity is no
   // warrant: a fallback once elected the best-supported structural hub (edge
   // support, then poured mass), which carries no information about which
@@ -995,7 +994,7 @@ export async function counterfactualTransfer(
     let bestNamed = 0;
     let tied = false;
     for (const c of analogs) {
-      const named = namedBytes(c);
+      const named = saidNaming(c);
       if (named === 0 || named < bestNamed) continue;
       if (named === bestNamed) {
         tied = true;
@@ -1033,7 +1032,7 @@ export async function counterfactualTransfer(
   // of the query NEITHER the dominant NOR the analog's evidence touches.  A
   // short comparison query ("How is ice like steel?") leaves its "How is ...
   // like ...?" framing in several small gaps; the failure is different in
-  // kind — ONE contiguous gap at least as large as the topic compared FROM
+  // kind — ONE contiguous gap that says at least as much as the topic compared FROM
   // (the dominant's own established context), which is no glue between two
   // named things but a second topic in its own right (measured live: a
   // 47-byte gap against a 30-byte dominant, while ordinary comparisons leave
@@ -1042,7 +1041,10 @@ export async function counterfactualTransfer(
     ? [...runSpans(dominant), ...runSpans(bestAnalog.point ?? bestAnalog.src)]
     : [];
   const cmpGaps = unexplainedSpans(query.length, cmpAccounted);
-  const cmpMaxGap = cmpGaps.reduce((n, [s, e]) => Math.max(n, e - s), 0);
+  const cmpMaxGap = Math.max(0, ...cmpGaps.map((gap) => says([gap])));
+  const topic = saysIn(offsetCanon(ctx, dominant.ctx))([
+    [0, dominant.ctx.length],
+  ]);
   const analogNamedApart = (): boolean =>
     bestAnalog !== null && namesApart(
       (bestAnalog.point ?? bestAnalog.src).anchor,
@@ -1107,7 +1109,7 @@ export async function counterfactualTransfer(
     oneRoot &&
     !questionItself &&
     !cmpDismisses &&
-    cmpMaxGap < dominant.ctx.length &&
+    cmpMaxGap < topic &&
     analogNamedApart() &&
     dominantNamedApart()
   ) {
@@ -1258,10 +1260,10 @@ export async function counterfactualTransfer(
         ? `a frame-tier analog under an untrusted root dismisses stored ` +
           `query content its alignment never accounted for — comparison ` +
           `refuses to ignore what the store knows`
-        : cmpMaxGap >= dominant.ctx.length
-        ? `comparison's own accounted evidence leaves a ${cmpMaxGap}-byte gap in ` +
-          `a ${query.length}-byte query against a ${dominant.ctx.length}-byte ` +
-          `dominant — too large to be mere framing — so it refuses rather ` +
+        : cmpMaxGap >= topic
+        ? `comparison's own accounted evidence leaves a gap that says ` +
+          `${cmpMaxGap.toFixed(1)} against the ${topic.toFixed(1)} of the ` +
+          `dominant — too much to be mere framing — so it refuses rather ` +
           `than paper over it with an analog the query never asked about`
         : !analogNamedApart()
         ? `the question evidences the analog only with windows the dominant ` +

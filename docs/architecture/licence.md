@@ -102,9 +102,11 @@ hold as much of what stands in its place in the question:
 Novelty counts grams, not bytes, so two parts of a span do not make up the span:
 the grams across their joint are in neither. The magnitude ‖g‖², whose repeats
 meet in pairs, weighs a whole span and never a part of one. Where the law asks
-whether **most** of a form is written (`Held.writesMost`), it weighs what is
-written against what the rest adds to it (`contrast`, `kernel.ts`), where a
-repeat of what is written counts for as little as any repeat.
+whether **most** of a form is written, it weighs what is written against what
+the rest adds to it (`explainsMost`, `evidence.ts`), where a repeat of what is
+written counts for as little as any repeat. It is the measure of every reader
+that ranks or bounds what bytes say: the same novelty, read by `saysIn`, not a
+length.
 
 A change takes with it every gram that stands on it, so scattered pieces of a
 name hold little however many they are, a repeat only what it adds, and a gram

@@ -61,10 +61,10 @@ Further competence checks:
   form, which is chance (`test/190.27`), or a stranger's fact is glued to the
   answer. Which of the two may be voiced is the market's to judge
   (`licence.md`). A frame-tier analog leaves no stored window of the question
-  unexplained, the largest gap is smaller than the dominant's context, and the
-  climb committed one root: several roots are several things asked (`test/32`
-  C1). Past the similarity gates, the analog is the candidate holding the most
-  question bytes (`namedBytes`), none on a tie (`test/29` C5). A seat, the
+  unexplained, no gap says as much as the dominant's context does, and the climb
+  committed one root: several roots are several things asked (`test/32` C1).
+  Past the similarity gates, the analog is the candidate holding what says most
+  of the question (`saidNaming`), none on a tie (`test/29` C5). A seat, the
   dominant's or the analog's, that says the question back gives way to its
   continuation: one it writes, or a stored form it holds from end to end, elided
   or damaged (`test/47`, `test/57`).

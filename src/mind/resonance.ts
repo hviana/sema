@@ -7,15 +7,11 @@ import { rItem } from "./trace.js";
 
 import { mutual } from "../kernel.js";
 import { LifeMemo } from "../memo.js";
-import { identityBudget, phraseCap } from "../geometry.js";
-import {
-  bytesEqual,
-  concat2,
-  concatBytes,
-  indexOf,
-  latin1,
-  oneSpanApart,
-} from "../bytes.js";
+import { phraseCap } from "../geometry.js";
+import { bytesEqual, concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
+import { windowIds } from "./canonical.js";
+import { unexplainedSpans } from "./derivation.js";
+import { isWrittenAs } from "./match.js";
 import type { MindContext } from "./types.js";
 import { gistOf, read, resolve } from "./primitives.js";
 import { contentAt, hubBound } from "./traverse.js";
@@ -356,15 +352,22 @@ export async function pivotInto(
 }
 
 /** Which of the given labelled forms a span IS: the one it spells exactly, else
- *  the first it spells to one run within the identity budget.  null when it is none of them — the
- *  caller declines rather than guessing. */
+ *  the one it writes but for damage ({@link isWrittenAs}), where no two are written
+ *  so.  What the memory holds is what it says and no other thing damaged.  null
+ *  when it is none of them — the caller declines rather than guessing. */
 export function meaningOf(
   ctx: MindContext,
   bytes: Uint8Array,
   anchors: ReadonlyArray<{ name: string; form: Uint8Array }>,
 ): string | null {
-  const budget = identityBudget(ctx.store.D, ctx.space.maxGroup, bytes.length);
-  const meant = anchors.find((a) => bytesEqual(bytes, a.form)) ??
-    anchors.find((a) => oneSpanApart(bytes, a.form, budget) !== null);
-  return meant?.name ?? null;
+  const exact = anchors.find((a) => bytesEqual(bytes, a.form));
+  const held = [...windowIds(ctx, bytes).keys()]
+    .map((o): [number, number] => [o, o + ctx.space.maxGroup]);
+  if (
+    exact !== undefined || unexplainedSpans(bytes.length, held).length === 0
+  ) return exact?.name ?? null;
+  const meant = new Set(
+    anchors.filter((a) => isWrittenAs(ctx, bytes, a.form)).map((a) => a.name),
+  );
+  return meant.size === 1 ? [...meant][0] : null;
 }

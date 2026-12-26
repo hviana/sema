@@ -88,21 +88,21 @@ context, fact, then the instances' restated spelling (`restatedSpelling`).
 Nothing is stored; nothing approximate.
 
 **One measure ranks the two readings:** the question material that evidences a
-continuation. Witnessing counts the question bytes an establishing context
-holds; another instance counts the question frame it shares.
-`In which country
-was the paternal grandmother of Z born?` witnesses `Z mother`
-with the `mother` inside `grandmother` (10 bytes), while three instances of the
-whole frame (40 bytes) spell `· father` there, so the frame names the step. The
-whole question's frames, read once per question, bound what any material could
-evidence: when none spans more than the witnessing did, the co-instance reading
-is not made.
+continuation, by what it says (`saysIn`, `licence.md`). Witnessing weighs what
+of the question an establishing context holds; another instance, the question
+frame it shares. `In which country
+was the paternal grandmother of Z born?`
+witnesses `Z mother` with the `mother` inside `grandmother`, while three
+instances of the whole frame spell `· father` there, so the frame names the
+step. The whole question's frames, read once per question, bound what any
+material could evidence: when none spans more than the witnessing did, the
+co-instance reading is not made.
 
 The same measure ranks the frames among themselves, not their number of
 instances. Three instances of `Who is Y's dad?` share only `Who is` and `?` with
-a grandparent question (9 bytes), yet spell `· father` at the father as often as
-the derivation (36 bytes) spells `· mother` there. Only the strongest frames
-name, and frames equally strong name together.
+a grandparent question, yet spell `· father` at the father as often as the
+derivation spells `· mother` there. Only the strongest frames name, and frames
+equally strong name together.
 
 Instances that contradict one another (two of `elder grandmother` reading
 `· father → · mother`, two `· mother → · mother`) name both continuations.
@@ -191,7 +191,7 @@ takes no condition.
 
 A narrower naming wins over witnessing by the same measure as a different one:
 the reading that explains more of the question names the step. Witnessing names
-both children (`child of`, 10 bytes), and the derivation (30 bytes) names the
+both children (`child of`), and the derivation, which says more, names the
 surgeon.
 
 **What a slot says, on both sides.** The slot between a frame holds an entity
@@ -245,9 +245,9 @@ born?` is not about Z's birth.
 **An instance shares more than it differs.** A form whose slot says more beyond
 its entity than the frame it shares with the question is another question, not
 this one's frame around another filler: `Who is Y's paternal grandmother?`
-shares `Who is` and `?` (8 bytes) with `Who is the maternal grandfather of Z?`
-and says 23 more. Reading such slots costs 13–20% more lookups on 2Wiki and
-answers nothing more. They still count as forms that share a frame when the
+shares `Who is` and `?` with `Who is the maternal grandfather of Z?` and says
+far more. Reading such slots costs 13–20% more lookups on 2Wiki and answers
+nothing more. They still count as forms that share a frame when the
 question-entity fallback asks whether its hypothesis shows.
 
 **The proposals are one inventory, and their siblings.** The climb's points and
