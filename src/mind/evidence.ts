@@ -55,6 +55,20 @@ export function unspoken(
   return out;
 }
 
+/** The spans of `bytes` whose windows `index` holds: all of it, or what
+ *  {@link unspoken} left. */
+export function indexedSpans(
+  bytes: Uint8Array,
+  index: WindowIndex,
+  W: number,
+): Array<[number, number]> {
+  const held: Array<[number, number]> = [];
+  for (let o = 0; o + W <= bytes.length; o++) {
+    if (index.has(latin1(bytes.subarray(o, o + W)))) held.push([o, o + W]);
+  }
+  return unionSpans(held);
+}
+
 /** How a form is witnessed by a list of sources. */
 export interface Witnessing {
   /** Every byte of the form lies in a window some source holds. */

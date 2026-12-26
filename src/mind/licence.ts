@@ -213,15 +213,18 @@ async function licenceOfRest(
   };
 }
 
-/** Whether the question names a form where it is said to (`Held.names`), and what it leads to is not
- *  other questions' alone (`answersOtherQuestions`). */
+/** Whether the question names a form where it is said to ({@link Held.names}),
+ *  or, of one whose fact is not the answer `alone`, quotes it
+ *  ({@link Held.quotes}); and what it leads to is not other questions' alone
+ *  (`answersOtherQuestions`). */
 function isNamed(
   ctx: MindContext,
   query: Uint8Array,
   pre: Precomputed,
+  alone: boolean,
   { form, by }: NonNullable<MechanismResult["names"]>[number],
 ): boolean {
-  return pre.held.names(form, by) &&
+  return (alone ? pre.held.names(form, by) : pre.held.quotes(form, by)) &&
     !answersOtherQuestions(ctx, form, query.length, read(ctx, form).length);
 }
 
@@ -285,7 +288,7 @@ function explainsMost(
  *  Each thing voiced is owed to a form the question asks.  Forms that lead to
  *  the whole answer are other ways to it, and one asked is enough; of forms that
  *  each voice a part, every one is asked, or cited for what it says itself
- *  ({@link isCited}) beside another, where the question names what one is about.
+ *  ({@link isCited}) beside another, where the question quotes it.
  *  A form the answer speaks of for a reason of its own is only named
  *  ({@link isNamed}).  An answer several forms lead to alike, whatever each
  *  writes where the question writes otherwise ({@link Held.vary}), is the
@@ -297,7 +300,12 @@ export async function judge(
   r: MechanismResult,
 ): Promise<Judged | null> {
   const forms = formsRead(ctx, query, r), named = r.names ?? [];
-  const stranger = named.find((n) => !isNamed(ctx, query, pre, n));
+  const fact = resolve(ctx, r.bytes);
+  const leads = (id: number): boolean =>
+    fact !== null && ctx.store.nextFirst(id, hubBound(ctx)).includes(fact);
+  const stranger = named.find((n) =>
+    !isNamed(ctx, query, pre, leads(n.form), n)
+  );
   if (stranger !== undefined) {
     ctx.trace?.step(
       "notNamed",
@@ -313,8 +321,10 @@ export async function judge(
       unexplainedSpans(query.length, r.accounted).length === 0
     ) return r;
     const used = [...r.used ?? []], proposed = await pre.proposed();
-    // What stands on no form the question asks is evidence as a whole, or none.
+    // What stands on no form the question asks, nor is the fact of one it names,
+    // is evidence as a whole, or none.
     if (
+      !named.some(({ form }) => leads(form)) &&
       (used.length === 0 ||
         !used.every((id) => pre.held.asks(id, proposed))) &&
       !explainsMost(ctx, query, r.accounted)
@@ -353,9 +363,6 @@ export async function judge(
       ? { ...r, premise: true }
       : r;
   }
-  const fact = resolve(ctx, r.bytes);
-  const leads = (id: number): boolean =>
-    fact !== null && ctx.store.nextFirst(id, hubBound(ctx)).includes(fact);
   // The question itself leads to it, and nothing past it is asked.
   if (forms.every(leads)) {
     for (const id of forms) {
@@ -373,16 +380,16 @@ export async function judge(
   for (const id of forms) {
     const l = await pre.licence(id) ??
       await licenceOfRest(ctx, query, pre, id, r.used);
-    const next = leads(id) ? fact! : guidedFirst(ctx, id);
-    if (l !== null && await answersAs(l, next, pre)) told.push(l);
+    if (l !== null) told.push(l);
     else if (leads(id)) continue;
     else if (
       forms.length >= AGREEMENT && isCited(ctx, id, most) &&
+      pre.held.quotes(id) &&
       !pre.held.isAnother(id, await pre.proposed())
     ) cited.push(id);
     else return null;
   }
-  if (told.length === 0 && !cited.some((id) => pre.held.names(id))) return null;
+  if (told.length + cited.length === 0) return null;
   // The question itself is asked, and nothing past it.
   if (cited.length === 0 && told.every((l) => l.whole)) {
     return { ...r, premise: false, replaced: false };
@@ -401,7 +408,13 @@ export async function judge(
   });
   const accounted = [...r.accounted, ...evidence];
   const ids = [...told.map((l) => l.id), ...cited];
-  const premise = held.owes(ids, r.bytes, accounted, proposed);
+  const answered = await Promise.all(
+    told.map((l) =>
+      answersAs(l, leads(l.id) ? fact! : guidedFirst(ctx, l.id), pre)
+    ),
+  );
+  const premise = answered.includes(false) && !answered.includes(true) ||
+    held.owes(ids, r.bytes, accounted, proposed);
   return {
     ...r,
     accounted,

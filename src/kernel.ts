@@ -313,19 +313,22 @@ export function gramShare(length: number): number {
   return 1 / (SCALES.length * Math.max(1, length));
 }
 
-/** WHAT `said` HOLDS OF A SPAN, AND WHAT THE REST ADDS TO IT: the novelty of the
+/** WHAT `said` HOLDS OF A SPAN, or of some `parts` of it, AND WHAT THE REST OF
+ *  THEM ADDS TO IT: the novelty of the
  *  grams whole in one of its runs, and that of those whole in one run of the
  *  rest, where a repeat of what is said counts for as little as any repeat.
  *  What stands where the two meet is of neither. */
 export function contrast(
   x: Content,
   said: ReadonlyArray<readonly [number, number]>,
+  parts: ReadonlyArray<readonly [number, number]> = [[0, x.n]],
 ): [number, number] {
   const run = new Int32Array(x.n + 1);
+  // The runs of the rest, each its own, below 0; what is of no part is 0.
+  for (const [a, b] of parts) run.fill(-1, a, b);
   said.forEach(([a, b], r) => run.fill(r + 1, a, b));
-  // The runs of the rest, each its own, below 0.
   for (let i = 0; i < x.n; i++) {
-    if (run[i] === 0) run[i] = i > 0 && run[i - 1] < 0 ? run[i - 1] : -1 - i;
+    if (run[i] < 0) run[i] = i > 0 && run[i - 1] < 0 ? run[i - 1] : -1 - i;
   }
   const ends = new Int32Array(x.n + 1);
   for (let i = x.n - 1; i >= 0; i--) {
@@ -339,7 +342,7 @@ export function contrast(
       const kept: number[] = [], rest: number[] = [];
       for (let i = 0; i < places.length; i += 2) {
         const to = places[i], from = to + 1 - m;
-        if (ends[from] < to) continue;
+        if (ends[from] < to || run[from] === 0) continue;
         (run[from] > 0 ? kept : rest).push(to);
       }
       const [first, then] = [novelty(), novelty()];

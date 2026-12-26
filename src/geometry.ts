@@ -41,8 +41,12 @@ export function identityBudget(
   return Math.floor(Math.min(maxGroup, len / Math.sqrt(D)));
 }
 
-/** The reach bar: what is left of a form when half a window's share of its
- *  symbols, 1/(2W), changed, each on its own.  Half a window is less than the
+/** THE DAMAGE A FORM TOLERATES: half a window's share of its symbols, each
+ *  changed on its own. */
+export const DAMAGE = 1 / (2 * SCALES[1]);
+
+/** The reach bar: what is left of a form when that share of its symbols
+ *  ({@link DAMAGE}) changed.  Half a window is less than the
  *  smallest thing perception groups, so a form nearer than that is the same
  *  content damaged, and one further off is another.
  *
@@ -60,7 +64,7 @@ export function reachThreshold(): number {
  *  few, only the long grams differ — and damage takes the long grams first, so
  *  a reading of what is TOLD asks this of each gram ({@link standing}). */
 export function damageLeaves(symbols: number): number {
-  return (1 - 1 / (2 * SCALES[1])) ** symbols;
+  return (1 - DAMAGE) ** symbols;
 }
 
 /** The estimator's own noise floor: 1/√D — ONE standard deviation of the

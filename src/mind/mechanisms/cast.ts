@@ -520,11 +520,15 @@ export async function counterfactualTransfer(
       points.flatMap((s) => {
         if (s === p) return [];
         const f = fillerRun(s, r.qs);
-        // …and the subject is a structure the question NAMES (held.ts):
+        // …and the subject is a structure the question quotes (held.ts):
         // `director`, inheriting every `… director` fact, filled the seat of
         // `Premium (film)` with itself.
-        return f !== null && f.cs < quantum && usable(f.qs, f.qe) &&
-            pre.held.names(s.anchor, runSpans(s))
+        // What stands past the seat is the displaced structure's: a subject
+        // whose run goes on where that one's ends is what the question writes
+        // there, and displaces nothing.
+        return f !== null && s.runs[0].qe <= r.qe && f.cs < quantum &&
+            usable(f.qs, f.qe) &&
+            pre.held.quotes(s.anchor, runSpans(s))
           ? [{ point: s, run: f }]
           : [];
       }),
@@ -540,12 +544,15 @@ export async function counterfactualTransfer(
       }
       // The DISPLACED STRUCTURE is what this schema speaks — the answer is its
       // tail past the seat plus its own continuation — so the question must
-      // name it (held.ts).  Filtered HERE rather than after the argmax so an
+      // quote it (held.ts).  Filtered HERE rather than after the argmax so an
       // eligible structure with less depth still fires the schema, instead of an
       // ineligible deepest candidate suppressing it outright.
-      if (!pre.held.names(p.anchor, runSpans(p))) return null;
+      if (!pre.held.quotes(p.anchor, runSpans(p))) return null;
       const before = beforeOf(p, r);
       if (before === undefined) return null;
+      // …and past the seat it says nothing else than that tail and the subject:
+      // the answer says the tail in the asker's name.
+      if (!pre.held.goesOn(p.anchor, r.cs, runSpans(before.point))) return null;
       // …and the question NAMES the displaced structure, as a comparison must
       // name both of its structures (`namesApart`): material of its own, apart
       // from the subject's, no scaffolding, held by no other context.  `When
@@ -1039,7 +1046,9 @@ export async function counterfactualTransfer(
   const analogNamedApart = (): boolean =>
     bestAnalog !== null && namesApart(
       (bestAnalog.point ?? bestAnalog.src).anchor,
-      bestAnalog.anchor,
+      bestAnalog.point === null
+        ? bestAnalog.anchor
+        : guidedFirst(ctx, bestAnalog.anchor) ?? bestAnalog.anchor,
       runSpans(bestAnalog.point ?? bestAnalog.src),
       runSpans(dominant),
       dominant.anchor,
@@ -1047,7 +1056,7 @@ export async function counterfactualTransfer(
   const dominantNamedApart = (): boolean =>
     bestAnalog !== null && namesApart(
       dominant.anchor,
-      dominant.anchor,
+      guidedFirst(ctx, dominant.anchor) ?? dominant.anchor,
       runSpans(dominant),
       runSpans(bestAnalog.point ?? bestAnalog.src),
       bestAnalog.anchor,

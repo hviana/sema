@@ -42,9 +42,15 @@ import {
   oneSpanApart,
   sharedEnds,
 } from "../bytes.js";
-import { type WindowIndex, windowIndex, witness } from "./evidence.js";
+import {
+  indexedSpans,
+  type WindowIndex,
+  windowIndex,
+  witness,
+} from "./evidence.js";
 import { holdersFrom } from "./junction.js";
 import {
+  clipped,
   maskSpans,
   type Span,
   spanBytes,
@@ -895,7 +901,8 @@ export function chooseNext(
   return best;
 }
 
-/** Of several facts told of one form, those `asked` does not tell another from:
+/** Of several facts told of one form, those `asked` does not tell another from,
+ *  by what of it is asked still (`index`: a walk's own answer has said the rest):
  *  a fact is told from another when `asked` writes, but for damage
  *  ({@link standing}, {@link damageLeaves}), a part of it the other does not say,
  *  and no such part of the other.  What they all say — the subject, a template —
@@ -904,17 +911,21 @@ export function chooseNext(
 function saidApart(
   ctx: MindContext,
   facts: readonly number[],
-  asked: Uint8Array,
-): number[] {
-  const cap = phraseCap(asked.length, ctx.space.maxGroup);
+  asked: { bytes: Uint8Array; index: WindowIndex },
+): Map<number, Span[]> {
+  const W = ctx.space.maxGroup, cap = phraseCap(asked.bytes.length, W);
+  const open = indexedSpans(asked.bytes, asked.index, W);
   const told = facts.map((id) => {
     const form = offsetCanon(ctx, read(ctx, id, cap));
-    const said = orderedRuns(ctx, asked, form);
+    const runs = orderedRuns(ctx, asked.bytes, form).flatMap(({ qs, qe, cs }) =>
+      clipped([[qs, qe]], open).map(([s, e]) => ({ s, e, at: cs + s - qs }))
+    );
     return {
       id,
       form,
       content: contentOf(form),
-      said: said.map(({ qs, qe, cs }): Span => [cs, cs + qe - qs]),
+      asked: runs.map(({ s, e }): Span => [s, e]),
+      said: runs.map(({ s, e, at }): Span => [at, at + e - s]),
     };
   });
   type Fact = typeof told[number];
@@ -928,7 +939,9 @@ function saidApart(
     });
   const tells = (x: Fact, y: Fact): boolean => says(x, y) && !says(y, x);
   const best = told.reduce((x, y) => tells(y, x) ? y : x);
-  return told.filter((y) => !tells(best, y)).map(({ id }) => id);
+  return new Map(
+    told.filter((y) => !tells(best, y)).map((y) => [y.id, y.asked]),
+  );
 }
 
 /** THE NEXT LINK OF A CHAIN — what a continuation leads to in turn, where that
@@ -1205,17 +1218,13 @@ function askedEntry(
   // Named alike, or by nothing but its use, the facts are read themselves.
   const alike = entry.named === null || entry.byUse ? nx : entry.named;
   if (alike.length > 1) {
-    const named = saidApart(ctx, alike, asked.bytes);
-    if (named.length < alike.length) {
+    const named = saidApart(ctx, alike, asked);
+    if (named.size < alike.length) {
       entry = {
-        named,
-        spans: new Map(named.map((n) => [n, [
+        named: [...named.keys()],
+        spans: new Map([...named].map(([n, spans]) => [n, [
           ...entry.spans.get(n) ?? [],
-          ...orderedRuns(
-            ctx,
-            asked.bytes,
-            offsetCanon(ctx, read(ctx, n, asked.bytes.length)),
-          ).map(({ qs, qe }): [number, number] => [qs, qe]),
+          ...spans.map(([s, e]): [number, number] => [s, e]),
         ]])),
       };
     }

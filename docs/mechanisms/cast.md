@@ -41,10 +41,12 @@ Further competence checks:
 - **Substitution.** A subject the question supplies takes the seat of a
   displaced structure. The filler is what the subject contributes before the
   seat, clipped at the seat, so the result does not depend on the weave's
-  elimination order. It must displace something, and the question names the
-  displaced structure and the subject (`names`, `licence.md`), apart from one
-  another (`namesApart`, below), or a stranger's question is displaced
-  (`test/29`).
+  elimination order. It must displace something: a subject whose run goes on
+  past the seat further than the structure's own is what the question writes
+  there (`test/190.20`). The question quotes the displaced structure and the
+  subject (`licence.md`), apart from one another (`namesApart`, below), and past
+  the seat it goes on as the displaced one does (`Held.goesOn`), or a stranger's
+  question is displaced (`test/29`).
 - **Redirection.** The question names a substitute by quoting its opening bytes,
   beyond scaffolding (`…were Lyon?` for `Lyon is a city in France`, never
   `The`), after what it displaces, and names it (`names`). A dominant the

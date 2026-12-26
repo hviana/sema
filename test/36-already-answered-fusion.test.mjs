@@ -71,7 +71,7 @@ async function fused(m, q, primary, at) {
   const out = dec(
     (await fuseAttention(m, q, state, {
       held: new Held(m, q),
-      attention: async () => ({ roots: [] }),
+      proposed: async () => [],
     }, [at])).product,
   );
   m.endResponse();

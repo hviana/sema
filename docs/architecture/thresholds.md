@@ -33,9 +33,9 @@ unit is `1/√D`.
 
 - `identityBudget(D, W, len) = ⌊min(W, len/√D)⌋`: the foreign bytes, in one run,
   a form may differ by and still be another writing of the same
-- `reachThreshold`: the mean of `(1 − 1/(2W))^m`, what is left when half a
-  window's share of the symbols changed, each on its own; `damageLeaves`, of one
-  gram
+- `DAMAGE = 1/(2W)`: the share of a form's symbols that may change, each on its
+  own, half a window in every one; `reachThreshold`, the mean of
+  `(1 − 1/(2W))^m`, what it leaves of the form, and `damageLeaves`, of one gram
 - `WINDOW_MASS = W·|SCALES|`: the grams a window adds to what stands before it,
   the least that tells two readings apart
 - canonical windows of `W−1` and `W` bytes, and `chainReach = W²`

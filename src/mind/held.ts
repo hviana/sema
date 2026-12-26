@@ -15,6 +15,7 @@
 import { bytesEqual, concat2, indexOf, sharedEnds } from "../bytes.js";
 import {
   AGREEMENT,
+  DAMAGE,
   damageLeaves,
   dominates,
   phraseCap,
@@ -113,6 +114,8 @@ export class Held {
     question: Uint8Array,
     /** What was answered already, which the question goes on from. */
     readonly answered: Uint8Array | null = null,
+    /** The question this one is a stretch of. */
+    private readonly within?: Held,
   ) {
     this.raw = answered === null ? question : concat2(question, answered);
     this.asked = offsetCanon(ctx, this.raw);
@@ -354,11 +357,10 @@ export class Held {
 
   /** WHETHER THE QUESTION WRITES THESE PARTS OF A FORM.  Of the novelty that
    *  stands on them ({@link standing}) the runs the two share hold what
-   *  tolerated damage leaves ({@link damageLeaves}), or, damage coming in whole
-   *  symbols, they are a window at least and all but one of it is written; and
-   *  so of what stands in their place in the question.  A change takes with it
-   *  every gram that stands on it, so scattered pieces hold little however many
-   *  they are, and a repeat only what it adds. */
+   *  tolerated damage leaves ({@link survives}); and so of what stands in their
+   *  place in the question.  A change takes with it every gram that stands on
+   *  it, so scattered pieces hold little however many they are, and a repeat
+   *  only what it adds. */
   private writes(x: Experience, parts: readonly Span[]): boolean {
     const { runs, between, inserted } = this.laid(x);
     const places = unionSpans([
@@ -399,7 +401,9 @@ export class Held {
   }
 
   /** Whether of what stands on `parts` the runs `said` hold what tolerated
-   *  damage leaves, or all but one symbol of a window or more. */
+   *  damage leaves; or no more symbols are missing than the damage itself
+   *  ({@link DAMAGE}), which leaves that only on the mean of the places it may
+   *  fall on, and which of a window or more is one symbol at least. */
   private survives(
     content: Content,
     parts: readonly Span[],
@@ -414,37 +418,61 @@ export class Held {
     );
     return held > 0 &&
       (held >= owed ||
-        (all >= W && all - spanBytes(clipped(parts, said)) <= 1));
+        (all >= W && all - spanBytes(clipped(parts, said)) <=
+            Math.max(1, all * DAMAGE)));
   }
 
   /** Whether the question says `x` and not `y`, by what each says and the other
    *  does not: of what is `x`'s own it writes a window more than of the
    *  other's; or it writes all of it but damage, and the other's with more
-   *  damage or not at all.  What `x` is about is its own first, the rest of it
-   *  where they are about the same.  Where what it writes of either's own tells
+   *  damage or not at all.  What each is about is its own first, though the one
+   *  be a piece of the other's (`Belve`, `Sobelve`); the rest of it where they
+   *  are about the same.  Where what it writes of either's own tells
    *  nothing, the two are told apart by what is missing: of `x`, damage, and of
    *  the other more. */
   private tells(x: Experience, y: Experience): boolean {
     const own = this.own(x, y), more = this.own(y, x);
-    // Only where both read the question do they contest it.
+    // Only where both read the question do they contest it: what `y` writes
+    // there, and, where it writes all `x` is about in one run, all of the run.
+    const mine = this.written(x, this.subject(x));
     const holds = (z: Experience, parts: readonly Span[]): number =>
       standing(
         z.content,
         parts,
         this.laid(z).runs.flatMap(({ form, asked }) =>
-          clipped([asked], this.laid(x).spans).map(([s, e]): Span => [
-            form[0] + s - asked[0],
-            form[0] + e - asked[0],
-          ])
+          (mine.length > 0 &&
+              spanBytes(clipped(mine, [asked])) === spanBytes(mine)
+            ? [asked]
+            : clipped([asked], this.laid(x).spans)).map(([s, e]): Span => [
+              form[0] + s - asked[0],
+              form[0] + e - asked[0],
+            ])
         ),
       ).held;
     const against = holds(y, more);
     if (holds(x, own) - against >= WINDOW_MASS) return true;
     const about = clipped(own, this.subject(x));
-    const parts = about.length > 0 ? about : own;
-    return own.length === 0 || this.writes(x, parts)
-      ? against === 0 || this.lost(x, parts) < this.lost(y, more)
-      : against < WINDOW_MASS && this.omits(x, own) && !this.omits(y, more);
+    // Nothing tells what `y` is about: it is all that is its own.
+    const other = this.isTwice(y) ? clipped(more, this.subject(y)) : null;
+    const same = about.length === 0 && (other ?? []).length === 0;
+    const parts = same ? own : about, rest = same ? more : other ?? more;
+    const none = parts.length === 0;
+    return (none
+        ? same || this.writes(x, this.subject(x))
+        : this.writes(x, parts))
+      ? against === 0 || this.lost(x, parts) < this.lost(y, rest)
+      : !none && against < WINDOW_MASS && this.omits(x, own) &&
+        !this.omits(y, more);
+  }
+
+  /** Where the question writes these parts of a form. */
+  private written(x: Experience, parts: readonly Span[]): Span[] {
+    return this.laid(x).runs.flatMap(({ form, asked }) =>
+      clipped([form], parts).map(([s, e]): Span => [
+        asked[0] + s - form[0],
+        asked[0] + e - form[0],
+      ])
+    );
   }
 
   /** Whether the question writes another thing where a part of `x` is missing.
@@ -452,8 +480,8 @@ export class Held {
    *  where a rival says what is written there in a run that goes on into what is
    *  beside it.  Where nobody says it, it is another thing in the place of what
    *  `x` is about, where the one or the other is a window and neither less than
-   *  half of one, for less is damage; any other words are another way of
-   *  asking. */
+   *  half of one, for less is damage; any other words, and those of every
+   *  form (`framing`), are another way of asking. */
   private isOtherThing(
     x: Experience,
     gap: Laid["between"][0],
@@ -470,7 +498,8 @@ export class Held {
         )
       ) ||
         (more >= W && dominates(less, W) &&
-          clipped([form], this.subject(x)).length > 0));
+          clipped([form], this.subject(x)).length > 0 &&
+          !framing(this.ctx, this.raw.subarray(s, e))));
   }
 
   /** WHETHER THE QUESTION ASKS SOMETHING ELSE OF WHAT A FACT IS TOLD OF.  A fact
@@ -539,8 +568,15 @@ export class Held {
       return rivals.some((y) =>
         clipped(this.own(said, y), [place(n)]).length > 0
       ) || this.isKnown(part) &&
-          heldElsewhere(ctx, this.raw, part, x.id, said.id, [], true) !==
-            "apart";
+          heldElsewhere(
+              ctx,
+              this.raw,
+              longest(this.stretches(part)),
+              x.id,
+              said.id,
+              [],
+              true,
+            ) !== "apart";
     };
     const before = runs[i - 1], after = runs[i + 1];
     const joints = [from - form[0], form[1] - to];
@@ -675,13 +711,31 @@ export class Held {
 
   /** Whether the question says an experience: every byte of what it is about, or
    *  all of its form but damage; or evidence of it, and what it is about but
-   *  damage, or, of a form that is all its subject, as much as it leaves out. */
+   *  damage, or, where nothing it says twice tells what that is, as much of it
+   *  as it leaves out, and nothing in the place of the answer the form writes. */
   private says(x: Experience): boolean {
     const whole: Span[] = [[0, x.form.length]], about = this.subject(x);
     const said = spanBytes(clipped(about, this.laid(x).kept));
     return said === spanBytes(about) || this.writes(x, whole) ||
       this.evidence(x) && (this.writes(x, about) ||
-          (spanBytes(about) === x.form.length && this.writesMost(x)));
+          (!this.isTwice(x) && this.writesMost(x, about) &&
+            this.isOpen(x, unexplainedSpans(x.form.length, about))));
+  }
+
+  /** Whether the question writes less than a window in the place of any of these
+   *  parts of a form. */
+  private isOpen(x: Experience, parts: readonly Span[]): boolean {
+    return this.laid(x).between.every(({ form, asked: [s, e] }) =>
+      e - s < this.ctx.space.maxGroup || clipped([form], parts).length === 0
+    );
+  }
+
+  /** Whether the experience itself tells what it is about: its form and what
+   *  followed both say it. */
+  private isTwice(x: Experience): boolean {
+    const about = this.subject(x);
+    return spanBytes(about) < x.form.length &&
+      (x.followed.length === 0 || indexOf(x.form, x.followed, 0) < 0);
   }
 
   /** Whether what the question writes of an experience is its own: all of the
@@ -702,13 +756,15 @@ export class Held {
         "apart";
   }
 
-  /** Whether of all a form says the question writes as much as it leaves out:
-   *  what is written against what is not, two contents each read alone.  What
-   *  stands where they meet neither says, so they make no whole of the form. */
-  private writesMost(x: Experience): boolean {
+  /** Whether of what stands on `parts` of a form, all of it if none is given,
+   *  the question writes as much as it leaves out: what is written against what
+   *  is not, two contents each read alone.  What stands where they meet neither
+   *  says, so they make no whole of the form. */
+  private writesMost(x: Experience, parts?: readonly Span[]): boolean {
     const { kept } = this.laid(x);
-    const [said, unsaid] = contrast(x.content, kept);
-    return said >= unsaid;
+    const said = parts === undefined ? kept : clipped(kept, parts);
+    const [held, left] = contrast(x.content, said, parts);
+    return held >= left;
   }
 
   /** Whether what the question writes of an experience is evidence of it: more
@@ -723,11 +779,16 @@ export class Held {
 
   /** The longest run of the question an experience says, where it is no frame and
    *  leaves two windows of it at most: its form, where the question puts nothing
-   *  in the place of a part of it, or what followed. */
+   *  in the place of a part of it, or what followed.  Of a stretch, only what is
+   *  told, what followed or a form nothing follows: how others close a question
+   *  (`Thank you very much!`) is no topic. */
   private run(x: Experience): Span {
     return x.run ??= longest(
       [
-        ...(this.laid(x).between.some(stands) ? [] : [x.form]),
+        ...((this.within !== undefined && x.followed.length > 0) ||
+            this.laid(x).between.some(stands)
+          ? []
+          : [x.form]),
         x.followed,
       ].map((said) =>
         sharedStretches(this.ctx, this.asked, said)
@@ -829,19 +890,47 @@ export class Held {
     ]);
   }
 
-  /** Whether the question names what a form is about: what it writes of it is the
-   *  form's own.  `by` are the spans said to name it: one of them, a window at
-   *  least and no frame, is what the form writes and no other experience does. */
-  names(id: number, by?: readonly Span[]): boolean {
+  /** Whether the question quotes a form: a run it writes of it, no frame, is a
+   *  window at least of what the form tells it is about, or of any of it where it
+   *  tells none, and no other experience says it.  `by` are the spans said to
+   *  quote it, all the two share when none are. */
+  quotes(id: number, by?: readonly Span[]): boolean {
     const x = this.at(id), { ctx } = this;
     if (x === null) return false;
-    if (by === undefined) return this.evidence(x) && this.isIts(x);
-    return by.some((span) =>
-      span[1] - span[0] >= ctx.space.maxGroup &&
-      indexOf(x.form, this.asked.subarray(...span), 0) >= 0 &&
-      !framing(ctx, this.raw.subarray(...span)) &&
-      heldElsewhere(ctx, this.raw, span, id, x.fact ?? id) === "apart"
-    );
+    const W = ctx.space.maxGroup;
+    const about: readonly Span[] = this.isTwice(x)
+      ? this.subject(x)
+      : [[0, x.form.length]];
+    return (by ?? this.laid(x).runs.map(({ asked }) => asked)).some((span) => {
+      const at = indexOf(x.form, this.asked.subarray(...span), 0);
+      return at >= 0 &&
+        clipped(about, [[at, at + span[1] - span[0]]])
+          .some(([s, e]) => e - s >= W) &&
+        !framing(ctx, this.raw.subarray(...span)) &&
+        heldElsewhere(ctx, this.raw, span, id, x.fact ?? id) === "apart";
+    });
+  }
+
+  /** Whether the question names what a form is about: it quotes the form, and,
+   *  where nothing the form says twice tells what that is, it writes as much of
+   *  it as it leaves out. */
+  names(id: number, by?: readonly Span[]): boolean {
+    const x = this.at(id);
+    return x !== null && this.quotes(id, by) &&
+      (this.isTwice(x) || this.writesMost(x, this.subject(x)));
+  }
+
+  /** Whether the question goes on as a form does from `from`, as far as it goes:
+   *  it puts less than a window in the place of any of the rest, but for what is
+   *  of the spans `beside`. */
+  goesOn(id: number, from: number, beside: readonly Span[]): boolean {
+    const x = this.at(id);
+    return x !== null &&
+      this.laid(x).between.every(({ form, asked }) =>
+        form[1] <= from ||
+        unexplainedSpans(asked[1], [[0, asked[0]], ...beside])
+          .every(([s, e]) => e - s < this.ctx.space.maxGroup)
+      );
   }
 
   /** Whether the question writes every byte of the form. */
@@ -948,9 +1037,10 @@ export class Held {
       known.some(([, e]) => e <= from) && known.some(([s]) => s >= to);
   }
 
-  /** Whether the store holds a part of the question: every window of it. */
+  /** Whether the store holds a part of the question: most of it, in stretches it
+   *  writes. */
   private isKnown([s, e]: Span): boolean {
-    return this.stretches([s, e]).some(([a, b]) => a === s && b === e);
+    return dominates(spanBytes(unionSpans(this.stretches([s, e]))), e - s);
   }
 
   /** What follows what followed an experience. */

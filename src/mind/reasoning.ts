@@ -696,7 +696,14 @@ export function fusionLayer(
         o.start < p.premise![1]
       )
     );
-    if (pieces.length === 1) {
+    // What one says in full, another does not say again.
+    pieces = pieces.filter(({ bytes }) =>
+      bytes.length < W ||
+      !pieces.some((o) =>
+        o.bytes.length > bytes.length && indexOf(o.bytes, bytes, 0) >= 0
+      )
+    );
+    if (pieces.length === 1 && pieces[0].bytes === primary) {
       t?.done(
         [rItem(primary, "answer")],
         "nothing the answer leaves unexplained grounds",
@@ -704,16 +711,20 @@ export function fusionLayer(
       return null;
     }
 
-    // What the question writes of the other forms it is about places none.
+    // What the question writes of the other forms it asks places none.
     const own = resolve(ctx, state.through?.[0] ?? primary);
-    const points = (await pre.attention()).roots.map(({ anchor }) => anchor);
-    const others = points
-      .filter((anchor) =>
-        own === null ||
-        !ctx.store.nextFirst(anchor, hubBound(ctx)).includes(own)
+    const proposed = await pre.proposed();
+    const others = proposed
+      .filter((id) =>
+        ctx.store.hasNext(id) && pre.held.asks(id, proposed) &&
+        (own === null ||
+          !ctx.store.nextFirst(id, hubBound(ctx)).includes(own))
       )
-      .flatMap((anchor) => pre.held.spans(anchor, points));
-    pieces[0].start = placeOf(state.accounted, others)?.[0] ?? query.length;
+      .flatMap((id) => pre.held.spans(id, proposed));
+    for (const piece of pieces) {
+      if (piece.bytes !== primary) continue;
+      piece.start = placeOf(state.accounted, others)?.[0] ?? query.length;
+    }
     pieces.sort((a, b) => a.start - b.start);
     let out = pieces[0].bytes;
     for (let i = 1; i < pieces.length; i++) {
