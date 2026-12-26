@@ -151,8 +151,11 @@ export function byUse(
     { n: number; c: number; cb: Uint8Array; a: number; b: number }
   > = [];
   for (const n of nx) {
-    if (budget <= 0) break;
-    for (const c of ctx.store.prevFirst(n, Math.min(budget, allowance))) {
+    if (budget <= 0) {
+      if (ctx.meter) ctx.meter.askedReadsSaturated++;
+      break;
+    }
+    for (const c of ctx.store.prevFirst(n, budget)) {
       budget--;
       if (c === id) continue;
       const cb = offsetCanon(ctx, read(ctx, c, phraseCap(q.length, W)));

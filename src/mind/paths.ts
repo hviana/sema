@@ -442,7 +442,9 @@ function searchWays(
 /** The entities a derivation's replay from `x` stands on: entry i holds those
  *  reached after steps 1..i+1 (the last step is never replayed — it is the one
  *  the walk takes).  Each step is an exact lookup of the frame around the
- *  entity, and the entities are those its continuations hold whole. */
+ *  entity, and the entities are those its continuations hold whole.  The facts
+ *  it reads are one derivation's (`searchReads`): a replay that would read more
+ *  stands nowhere, metered. */
 export function replayOf(
   ctx: MindContext,
   x: number,
@@ -453,6 +455,8 @@ export function replayOf(
   last?: (fact: number, stand: Uint8Array) => void,
 ): Array<Set<number>> {
   const out: Array<Set<number>> = [];
+  const ends: Array<[fact: number, stand: Uint8Array]> = [];
+  let reads = searchReads(ctx);
   let front = new Map<number, Uint8Array>([[x, read(ctx, x, formCap)]]);
   for (const [i, step] of steps.entries()) {
     const final = i === steps.length - 1;
@@ -469,9 +473,13 @@ export function replayOf(
       const facts = "context" in r
         ? capped(ctx, r.context, allowance)
         : r.facts;
+      if ((reads -= facts.length) < 0) {
+        if (ctx.meter) ctx.meter.pathReadsSaturated++;
+        return [];
+      }
       for (const g of facts) {
         if (final) {
-          last!(g, bytes);
+          ends.push([g, bytes]);
           continue;
         }
         const { fact, held } = entitiesIn(ctx, g);
@@ -490,6 +498,7 @@ export function replayOf(
     if (!final) out.push(new Set(next.keys()));
     front = next;
   }
+  for (const [fact, stand] of ends) last!(fact, stand);
   return out;
 }
 

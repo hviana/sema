@@ -328,7 +328,8 @@ export class Meter {
   pathArrivalsUnread = 0;
   /** Path searches that spent an allowance — entities and ways, or the
    *  establishing contexts read (`searchReads`) — without reaching the
-   *  instance's answer, and so read no derivation (paths.ts, `pathSteps`). */
+   *  instance's answer, and replays that would have read more facts: neither
+   *  reads a derivation (paths.ts, `pathSteps`, `replayOf`). */
   pathReadsSaturated = 0;
   /** Ways a derivation's path search carried into the entities it stood on —
    *  each further way into one entity charged to the search's allowance

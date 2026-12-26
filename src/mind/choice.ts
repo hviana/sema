@@ -215,8 +215,11 @@ export function chooseNext(
  *  a fact is told from another when `asked` writes, but for damage
  *  ({@link standing}, {@link damageLeaves}), a part of it the other does not say,
  *  and no such part of the other.  What they all say — the subject, a template —
- *  is no difference between them, and a scrap of a part is none of it.  Each is
- *  read against the one that stands, so the pass is linear in the facts. */
+ *  is no difference between them, and a scrap of a part is none of it.  Of the
+ *  facts that write the same bytes of the question, the shortest speaks for them
+ *  — it says the least that is not asked — so each is read against as many as the
+ *  question is written of in different ways, and the pass is linear in the
+ *  facts. */
 function saidApart(
   ctx: MindContext,
   facts: readonly number[],
@@ -247,7 +250,15 @@ function saidApart(
       return held > 0 && held >= owed;
     });
   const tells = (x: Fact, y: Fact): boolean => says(x, y) && !says(y, x);
-  const apart = told.filter((y) => !told.some((x) => tells(x, y)));
+  const speak = new Map<string, Fact>();
+  for (const x of told) {
+    if (x.asked.length === 0) continue; // it writes nothing asked: it tells none
+    const key = x.asked.join(";"), y = speak.get(key);
+    if (y === undefined || x.form.length < y.form.length) speak.set(key, x);
+  }
+  const apart = told.filter((y) =>
+    ![...speak.values()].some((x) => x !== y && tells(x, y))
+  );
   return new Map(
     (apart.length > 0 ? apart : told).map((y) => [y.id, y.asked]),
   );
