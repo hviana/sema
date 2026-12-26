@@ -958,7 +958,8 @@ export class Held {
 
   /** Whether two parts of the form, neither of them frame, stand each in the
    *  other's place around what lies between them: `did A defeat B`, of `did B
-   *  defeat A`.  A part that only moved leaves its place to none. */
+   *  defeat A`.  A part that only moved leaves its place to none, and a form that
+   *  says next to nothing besides the two (`A and B`) tells no place of either. */
   private isExchanged(x: Experience): boolean {
     const { runs } = this.laid(x), W = this.ctx.space.maxGroup;
     const beside = ([, end]: Span, [start]: Span): boolean =>
@@ -970,7 +971,8 @@ export class Held {
       return a !== undefined && b !== undefined &&
         beside(a.form, mid.form) && beside(mid.form, b.form) &&
         beside(b.asked, mid.asked) && beside(mid.asked, a.asked) &&
-        says(a) && says(b);
+        says(a) && says(b) &&
+        x.form.length - spanBytes([a.form, b.form]) >= twoQuanta(W);
     });
   }
 

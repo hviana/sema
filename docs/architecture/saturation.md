@@ -96,11 +96,14 @@ reaches less than every form.
 
 ## What the question says is evidence once
 
-The votes for an anchor add up, the heaviest whole and each after it by the part
-of what its bytes say that none before it read (`marginal`; `saysOf`,
-`kernel.ts`: the novelty of the grams whole in them). The order, the cut and the
-floor read that one sum, so overlapping regions, or a region and the joint
-binding it is part of, are not several confirmations.
+The votes for an anchor add up over what the question says: a vote spreads over
+the novelty of the grams whole in its places (`saysOf`, `kernel.ts`), and each
+gram counts once, by the vote that weighs it most (`evidenceOf`). So overlapping
+regions, or a region and the joint binding it is part of, are not several
+confirmations, and a further reading never takes evidence away. The strongest
+anchor is proposed whatever it weighs; a further one is a point of attention by
+what it says that no point before it does, held to `consensusFloor`, so nothing
+else the question holds decides it (`test/87`).
 
 ## The ranking is an estimate
 

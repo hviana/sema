@@ -308,7 +308,7 @@ test("B — single-topic query is not fragmented", async () => {
   ]);
 
   const q = SYS + "the importance of gender equality in the workplace";
-  const forest = await m.climbAttention(enc(q), 16, "inverse");
+  const forest = await m.climbAttention(enc(q), 16);
 
   assert.equal(
     forest.length,
@@ -358,7 +358,7 @@ test("shared opening — the focus lies past it", async () => {
   // Query with SYS + a distinctive word.  The distinctive word ("gender")
   // must have its focus PAST the SYS opening.
   const q = SYS + "gender equality";
-  const forest = await m.climbAttention(enc(q), 16, "inverse");
+  const forest = await m.climbAttention(enc(q), 16);
 
   assert.equal(forest.length, 1, "must return 1 root for single-topic query");
 
@@ -391,7 +391,7 @@ test("no shared opening — the focus may start at byte 0", async () => {
 
   // Query with distinctive content at byte 0 — no saturated interval
   const q = "Neil Armstrong and Buzz Aldrin";
-  const forest = await m.climbAttention(enc(q), 16, "inverse");
+  const forest = await m.climbAttention(enc(q), 16);
 
   assert.equal(forest.length, 1, "must return 1 root");
 
@@ -471,41 +471,8 @@ test("integration — root count from vote distribution, not a constant (24-gen 
   const f1 = await m.climbAttention(
     enc(SYS + "gender equality"),
     16,
-    "inverse",
   );
   assert.equal(f1.length, 1, "single-topic must yield exactly 1 root");
-
-  await m.store.close();
-});
-
-test("integration — combined DF modes work correctly (24-gen combined DF safeguard)", async () => {
-  // The three DF modes (inverse, direct, combined) must all resolve the same
-  // forest structure — the weighting changes but the underlying evidence doesn't.
-  const m = mk();
-  await m.ingest([
-    [SYS + "Describe gender equality at work.", "Equal chances for all."],
-    [SYS + "Summarize the fall of Rome.", "Overreach and migration."],
-  ]);
-
-  const q = SYS + "gender equality at work";
-  const inv = await m.climbAttention(enc(q), 16, "inverse");
-  const dir = await m.climbAttention(enc(q), 16, "direct");
-  const comb = await m.climbAttention(enc(q), 16, "combined");
-
-  // All three modes must return the SAME number of roots.  The weighting
-  // changes the vote VALUES but not the forest STRUCTURE — a single-topic
-  // query is one root regardless of how it's weighted.
-  assert.equal(inv.length, 1, "inverse DF must yield 1 root");
-  assert.equal(
-    dir.length,
-    inv.length,
-    "direct DF must yield same root count as inverse",
-  );
-  assert.equal(
-    comb.length,
-    inv.length,
-    "combined DF must yield same root count as inverse",
-  );
 
   await m.store.close();
 });

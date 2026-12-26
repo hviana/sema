@@ -165,7 +165,6 @@ import { meaningOf } from "./resonance.js";
 import {
   attentionWithin,
   climbAttention as climbAttentionFn,
-  naturalBreak as naturalBreakFn,
 } from "./attention.js";
 export type {
   AnchorRejectionReason,
@@ -545,9 +544,8 @@ export class Mind implements MindContext {
   climbAttention(
     query: Uint8Array,
     k: number,
-    mode: import("./types.js").DFMode = "inverse",
   ): Promise<import("./types.js").Attention[]> {
-    return climbAttentionFn(this, query, k, mode);
+    return climbAttentionFn(this, query, k);
   }
 
   /** Exposed for tests: climb the structural DAG from a node to its
@@ -557,11 +555,6 @@ export class Mind implements MindContext {
     contextCount: number,
   ): import("./types.js").AncestorReach {
     return edgeAncestorsFn(this, id, contextCount);
-  }
-
-  /** Exposed for tests: find the natural break point in a sorted vote list. */
-  naturalBreak(votes: number[]): number {
-    return naturalBreakFn(votes);
   }
 
   // ── respond ───────────────────────────────────────────────────────────

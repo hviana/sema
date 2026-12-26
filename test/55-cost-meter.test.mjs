@@ -504,20 +504,9 @@ test("14. the climb publishes the strongest single contribution behind an anchor
   );
 });
 
-test("15. the live record tells the two refusal gates apart", async () => {
-  // Item 2 of the open list: `below-natural-break` and `below-consensus-floor`
-  // always travelled TOGETHER in the fixtures measured before, so the margin
-  // proved the bar was tight but not that it was the cause.  Measured over 53
-  // anchors on 12 queries, they DO separate: 9 anchors have the bar refusing
-  // what the natural break would accept, and none the other way round — but in
-  // every case both `passes*` flags were false, so the reasons alone could not
-  // show WHICH gate refused.
-  //
-  // This pins the one gate that refused, from the live commit record
-  // (`recordAnchor`: decisions recorded as the gates apply them, never
-  // reconstructed).  It asserts a PROPERTY, not an anchor id: at least one
-  // anchor must be rejected with the floor failing and the break PASSING —
-  // otherwise the fixture never reached the divergence it is here to pin.
+test("15. the live record tells what an anchor says from what it says alone", async () => {
+  // A further point is held to the floor by what it says that no point before it
+  // does, never by more than all its votes add up to.
   const CORPUS = [
     ["What is the capital of France", "The capital of France is Paris"],
     ["Paris", "Paris is famous for the Eiffel Tower"],
@@ -551,34 +540,12 @@ test("15. the live record tells the two refusal gates apart", async () => {
   const td = step ? findAnchors(step.data ?? step) : null;
   assert.ok(td, "the climb must report its anchors");
 
-  const barRefusedOnly = td.anchors.filter((a) =>
-    (a.commit ?? {}).passesConsensusFloor === false &&
-    (a.commit ?? {}).passesNaturalBreak === true
-  );
-  assert.ok(
-    barRefusedOnly.length >= 1,
-    `the fixture must contain a floor-only refusal (got ${
-      JSON.stringify(
-        td.anchors.map((
-          a,
-        ) => [
-          a.anchor,
-          a.commit?.passesNaturalBreak,
-          a.commit?.passesConsensusFloor,
-        ]),
-      )
-    })`,
-  );
-  for (const a of barRefusedOnly) {
-    assert.equal((a.commit ?? {}).status, "rejected");
-    assert.ok(
-      (a.commit ?? {}).rejectionReasons.includes("below-consensus-floor"),
-      "the reason must name the floor",
-    );
-    assert.ok(
-      !(a.commit ?? {}).rejectionReasons.includes("below-natural-break"),
-      "and must NOT name a gate that passed",
-    );
+  const refused = td.anchors.filter((a) => a.commit.status === "rejected");
+  assert.ok(refused.length >= 1, "the fixture must refuse an anchor");
+  for (const { pooledVote, commit } of refused) {
+    assert.ok(commit.rejectionReasons.includes("below-consensus-floor"));
+    assert.ok(commit.ownVote < td.config.consensusFloor);
+    assert.ok(commit.ownVote <= pooledVote * (1 + 1e-12));
   }
 });
 
@@ -634,18 +601,9 @@ test("16. the climb's own search is timed", async () => {
 });
 
 test("17. the bar and the climb's vote are in one dimension", async () => {
-  // `consensusFloor(N) = ln(N) + 1/2` is the POOLED-vote significance floor
-  // (thresholds.md: "each region contributes at most ln(N/c) <= ln(N)"), and
-  // attention.ts builds the vote on the same scale.  The comparison in recall and
-  // in cast holds because the climb WEIGHTS BY IDF: `wf` is `direct ? df :
-  // combined ? idf + df : idf`, and the engine only runs the last one (DFMode's
-  // default "inverse", the mode every non-test caller uses).  There, `wf === idf`,
-  // so the pooled vote IS the per-place reading the bar prices.
-  //
-  // FAIL BEFORE: nothing pinned this.  Changing the default mode, or `wf`'s
-  // formula, would silently move `vote >= consensusFloor` out of the floor's
-  // dimension — and `direct`/`combined` are real reads (test/24 pins that their
-  // votes differ), not dead code.
+  // `consensusFloor(N) = ln(N) + 1/2` is the POOLED-vote floor (thresholds.md:
+  // "each region contributes at most ln(N/c) <= ln(N)"): no one contribution
+  // weighs more than that, and what they add up to is no less than the heaviest.
   const CORPUS = [
     ["What is the capital of France", "The capital of France is Paris"],
     ["Paris", "Paris is famous for the Eiffel Tower"],
@@ -676,23 +634,13 @@ test("17. the bar and the climb's vote are in one dimension", async () => {
   const step = steps.find((s) => findAnchors(s.data ?? s) !== null);
   const td = step ? findAnchors(step.data ?? step) : null;
   assert.ok(td, "the climb must report its anchors");
-  assert.equal(
-    td.config.mode,
-    "inverse",
-    "the engine's mode is the IDF-weighted one",
-  );
-
   // Anti-vacuity: at least one anchor must actually stand on contributions.
   const real = td.anchors.filter((a) => (a.contributingVotes ?? 0) >= 1);
   assert.ok(real.length >= 1, "the fixture must reach an anchor with evidence");
 
   for (const a of real) {
-    assert.equal(
-      a.pooledVote,
-      a.idfVote,
-      `the pooled vote and the per-place reading must coincide under the ` +
-        `engine's mode (anchor ${a.anchor}: pooled=${a.pooledVote} idf=${a.idfVote})`,
-    );
+    assert.ok(a.peak <= Math.log(td.config.corpusN) * (1 + 1e-12));
+    assert.ok(a.pooledVote >= a.peak * (1 - 1e-12));
   }
 });
 
@@ -801,105 +749,6 @@ test("19. the floor is read on the pooled vote, not on one region", async () => 
     `this fixture must contain a root that only the SUM admits (peaks: ${
       JSON.stringify(roots.map((a) => a.peak))
     } vs floor ${floor})`,
-  );
-});
-
-test("20. the non-IDF weighting modes never flip a gate verdict", async () => {
-  // `consensusFloor` is derived for the POOLED IDF-weighted vote.  The other two
-  // weighting modes deviate — and the deviation is TWO-SIDED and bounded by
-  // `ln 2`: `direct` deflates a region (ln(1+c) < ln(N/c) for small c) and
-  // `combined` inflates it.  MEASURED across 8 anchors in 5 queries, running the
-  // same climb in all three modes: gating on the mode-dependent `vote` DID flip a
-  // verdict — anchor 87 of the second query (inverse 2.682 admitted, direct 1.468
-  // refused, floor 2.292).  The fix is to gate on the IDF sum, which is
-  // mode-independent by construction and EQUALS `vote` in the engine's own mode,
-  // so no verdict in `inverse` moves.
-  //
-  // The anchor that makes this test non-vacuous is #148 of the second query: its
-  // `combined` reading sits ABOVE the floor and its `direct` reading BELOW, while
-  // its inverse reading is above — i.e. both deviations are present in the
-  // fixture, and still neither crosses the floor in the wrong place.
-  const CORPUS = [
-    ["What is the capital of France", "The capital of France is Paris"],
-    ["Paris", "Paris is famous for the Eiffel Tower"],
-    ["2+2", "2+2 equals 4"],
-    [
-      "The tallest tower in Paris",
-      "The tallest tower in Paris is the Eiffel Tower",
-    ],
-    ["Gustaf Molander", "Gustaf Molander was a Swedish film director"],
-    ["Stockholm", "Stockholm is the capital of Sweden"],
-  ];
-  const { corpusN } = await import("../dist/src/mind/traverse.js");
-  const { consensusFloor } = await import("../dist/src/geometry.js");
-  const store = new SQliteStore({ path: ":memory:" });
-  const mind = new Mind({ seed: 7, store, profile: true });
-  await mind.ingest(CORPUS);
-  const queries = [
-    "capital of France and the tallest tower in Paris",
-    "2+2 and the Eiffel Tower",
-    "Gustaf Molander and the tallest tower in Paris and 2+2",
-    "Stockholm and the tallest tower in Paris and the capital of France",
-  ];
-  let anchors = 0;
-  let straddling = 0;
-  let compared = 0;
-  for (const q of queries) {
-    const enc = new TextEncoder().encode(q);
-    const floor = consensusFloor(corpusN(mind));
-    const rootsOf = {};
-    const votes = {};
-    const idfOf = {};
-    for (const mode of ["inverse", "direct", "combined"]) {
-      const got = await mind.climbAttention(enc, 24, mode);
-      rootsOf[mode] = got.map((a) => a.anchor).sort((x, y) => x - y);
-      votes[mode] = new Map(got.map((a) => [a.anchor, a.vote]));
-      // `idfVote` is on Attention; the gate reads it.
-      idfOf[mode] = new Map(got.map((a) => [a.anchor, a.idfVote]));
-    }
-    // THE PROPERTY pinned here is the GATE's, per anchor: the IDF reading — the
-    // quantity `consensusFloor` is derived for — is mode-independent, so an
-    // anchor's floor verdict cannot change with the weighting.  The ELECTED SET
-    // is deliberately NOT pinned: the election walks the ranked anchors in `vote`
-    // order, which is mode-dependent by design (that order is a legitimate
-    // ranking, used as an order by `confluence`), and overlap resolution can
-    // therefore elect a different anchor in another mode, which publishes no
-    // reading of this one.
-    const first = [...votes.inverse.keys()];
-    for (const id of first) {
-      const iv = idfOf.inverse.get(id);
-      for (const mode of ["direct", "combined"]) {
-        if (!idfOf[mode].has(id)) continue;
-        compared++;
-        assert.equal(
-          idfOf[mode].get(id),
-          iv,
-          `the IDF reading must not depend on the mode (anchor ${id}, ${mode})`,
-        );
-      }
-    }
-    // Anti-vacuity: the fixture must contain an anchor whose mode-dependent
-    // VOTE straddles the floor on opposite sides, so the deviations are present.
-    for (const id of rootsOf.inverse) {
-      anchors++;
-      const c = votes.combined.get(id) ?? 0;
-      const d = votes.direct.get(id) ?? 0;
-      if ((c >= floor) !== (d >= floor)) straddling++;
-    }
-  }
-  await store.close();
-  assert.ok(
-    anchors >= 4,
-    `the fixture must reach several anchors (${anchors})`,
-  );
-  assert.ok(
-    compared >= anchors,
-    `the modes must elect most anchors alike (${compared} of ${2 * anchors})`,
-  );
-  assert.ok(
-    straddling >= 1,
-    `the fixture must contain an anchor whose two deviations straddle the floor, ` +
-      `else this test pins nothing (straddling=${straddling})`,
   );
 });
 

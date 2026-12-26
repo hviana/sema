@@ -1,20 +1,23 @@
 // 87-codominant-commitment.test.mjs — two anchors of one vote commit together.
 //
-// `commitVotes` (src/mind/attention.ts) exempts the DOMINANT anchor from both
-// vote gates and holds every later one to `naturalBreak` and to an absolute
-// `consensusFloor(N) = ln N + 1/2`. In a corpus this small a runner-up seldom
+// `commitVotes` (src/mind/attention.ts) proposes the DOMINANT anchor whatever it
+// weighs and holds every later one to `consensusFloor(N) = ln N + 1/2`. In a corpus this small a runner-up seldom
 // reaches that floor (1.599 at N = 3), so of two points the question says alike
 // it would settle on the first by nothing but its place in a list.
 //
 // A vote is a sum of exact shares, so two are one vote when they differ by no
 // more than the rounding of a sum of as many terms. The invariant, read from the
 // trace and not from the answer: an anchor of the dominant's vote is never
-// refused by a gate the dominant was exempt from. Any other may be.
+// refused by a gate the dominant was exempt from. Any other may be, by what it
+// says that no point before it does: nothing else the question holds has a say.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
+import { commitVotes, poolVotes } from "../dist/src/mind/attention.js";
+import { resolve } from "../dist/src/mind/primitives.js";
+import { contentOf, saysOf } from "../dist/src/kernel.js";
 
 const D = 1024;
 const SEEDS = [1, 7, 8, 18, 20, 22, 23, 42];
@@ -44,7 +47,7 @@ async function commitRecord(seed, train, query) {
 
 /** What the rounding of the anchor's own sum may move its vote by. */
 const roundingOf = (a, dom) =>
-  Math.max(1, a.contributingVotes ?? 1) * Number.EPSILON * dom.idfVote;
+  Math.max(1, a.contributingVotes ?? 1) * Number.EPSILON * dom.pooledVote;
 
 test("an anchor of the dominant's vote is never refused by the floor", async () => {
   for (const seed of SEEDS) {
@@ -53,7 +56,7 @@ test("an anchor of the dominant's vote is never refused by the floor", async () 
     assert.ok(dom !== undefined, `seed ${seed}: no dominant anchor recorded`);
     const equal = anchors.filter((a) =>
       a !== dom && a.commit?.status !== "overlap" &&
-      dom.idfVote - a.idfVote <= roundingOf(a, dom)
+      dom.pooledVote - a.pooledVote <= roundingOf(a, dom)
     );
     assert.equal(equal.length, 1, `seed ${seed}: the fixture must tie two`);
     assert.equal(
@@ -77,7 +80,7 @@ test("an anchor admitted as tied has the dominant's vote", async () => {
       const tied = anchors.filter((a) => a.commit?.tiedWithDominant);
       assert.equal(tied.length, ties, `seed ${seed}: "${query}"`);
       for (const a of tied) {
-        assert.ok(dom.idfVote - a.idfVote <= roundingOf(a, dom));
+        assert.ok(dom.pooledVote - a.pooledVote <= roundingOf(a, dom));
       }
     }
   }
@@ -181,7 +184,7 @@ test("the band does not admit a clearly separated anchor", async () => {
     roots.length,
     1,
     `expected the clearly dominant anchor alone; got ${
-      roots.map((r) => `#${r.anchor}@${Number(r.idfVote).toFixed(3)}`).join(
+      roots.map((r) => `#${r.anchor}@${Number(r.pooledVote).toFixed(3)}`).join(
         ", ",
       )
     }`,
@@ -190,4 +193,56 @@ test("the band does not admit a clearly separated anchor", async () => {
     !roots[0].commit?.tiedWithDominant,
     "the dominant root must not be marked as tied with itself",
   );
+});
+
+/** The points the votes elect, over a store of as many contexts as places. */
+async function elected(votesOf) {
+  const says = saysOf(contentOf(enc(PLACES.join(" "))));
+  const mind = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:" }),
+  });
+  await mind.ingest(PLACES.map((p) => [p, `about ${p}`]));
+  const votes = votesOf(PLACES.map((p) => resolve(mind, enc(p))));
+  const { ranked, roots } = commitVotes(
+    mind,
+    says,
+    poolVotes(mind, says, votes),
+    [],
+    [],
+    1000,
+  );
+  await mind.store.close();
+  return { voted: ranked.map(({ vote }) => vote), roots: roots.length };
+}
+const enc = (s) => new TextEncoder().encode(s);
+const PLACES = ["redkites", "bigbells", "oldboats", "newlamps"];
+/** A vote of weight `w` for `root`, read on bytes `[from, to)` of place `at`. */
+const vote = (root, at, w, from = 0, to = 8) => ({
+  start: at * 9 + from,
+  end: at * 9 + to,
+  roots: [root],
+  w,
+});
+
+test("a point weaker than another does not decide whether that one is a point", async () => {
+  const three = (ids) => [13, 8.4, 8].map((w, i) => vote(ids[i], i, w));
+  assert.equal((await elected(three)).roots, 3);
+  assert.equal(
+    (await elected((ids) => [...three(ids), vote(ids[3], 3, 0.4)])).roots,
+    3,
+  );
+});
+
+test("a further vote takes no evidence away, and a second for the same place adds none", async () => {
+  const pieces = ([id]) =>
+    [[0, 3], [3, 6], [5, 8]].map(([a, b]) => vote(id, 0, 3, a, b));
+  const [apart] = (await elected(pieces)).voted;
+  assert.ok(Math.abs(apart - 9) < 1e-9, `${apart}`);
+  const [withWhole] =
+    (await elected((ids) => [...pieces(ids), vote(ids[0], 0, 3.1)])).voted;
+  assert.ok(withWhole >= apart);
+  const [twice] =
+    (await elected((ids) => [...pieces(ids), ...pieces(ids)])).voted;
+  assert.ok(Math.abs(twice - apart) < 1e-9, `${twice}`);
 });

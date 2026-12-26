@@ -383,6 +383,39 @@ export function saysOf(x: Content): Says {
       ), 0);
 }
 
+/** What each next stretch says that none before it did: a gram whole in two of
+ *  them is said once, one that only two together hold by neither. */
+export function saidOnce(
+  says: Says,
+): (part: readonly [number, number]) => number {
+  // In order, none inside another: a gram whole in several is whole in what each
+  // two neighbours share.
+  const read: Array<readonly [number, number]> = [];
+  const both = (
+    [a, b]: readonly [number, number],
+    [c, d]: readonly [number, number],
+  ): [number, number] => [Math.max(a, c), Math.min(b, d)];
+  return (part) => {
+    let from = read.findIndex((r) => r[1] > part[0]);
+    if (from < 0) from = read.length;
+    let to = from;
+    const held: Array<[number, number]> = [];
+    const twice: Array<[number, number]> = [];
+    for (; to < read.length && read[to][0] < part[1]; to++) {
+      const here = both(read[to], part);
+      if (held.length > 0) twice.push(both(held[held.length - 1], here));
+      held.push(here);
+    }
+    const said = says([part]) - says(held) + says(twice);
+    while (from < to && read[from][0] < part[0]) from++;
+    while (to > from && read[to - 1][1] > part[1]) to--;
+    const inside = from > 0 && read[from - 1][1] >= part[1] ||
+      to < read.length && read[to][0] <= part[0];
+    if (!inside) read.splice(from, to - from, part);
+    return said;
+  };
+}
+
 /** How new each next occurrence of a gram is: 1/N of those within reach. */
 function novelty(): (at: number) => number {
   const seen: number[] = [];

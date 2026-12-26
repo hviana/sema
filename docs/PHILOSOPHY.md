@@ -173,15 +173,16 @@ attention's job, the consensus climb (`attention.ts`).
    region searches by gist, is weighed on the bytes of what it finds, and pays a
    margin. What it and a form explain best of one another speaks for it; the
    conclusion that form leads to must then hold more of it than any other
-   conclusion does, each through the form that holds most, by the noise floor,
-   scaled by how much of it is not stored.
+   conclusion does, each through the form that holds most, by the gram chance
+   may share (`gramShare`), scaled by how much of it is not stored.
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
    stored contexts it reaches. The climb stops at a named saturation when a node
    reaches more than `√N` contexts, because past that point reading further
    cannot discriminate (`saturation.md`).
 4. **Weigh by rarity.** A region that reaches `c` of `N` contexts weighs
    `ln(N/c)`. This is inverse document frequency, read over structure.
-5. **Agree.** Independent regions add, pooled by the same deduction engine the
+5. **Agree.** Independent regions add, each part of the question counted once,
+   by the region that weighs it most, pooled by the same deduction engine the
    search uses: where the search keeps the lightest of alternative derivations,
    this rule sums them.
 6. **Join.** When two regions point to different contexts, the stored whole that
@@ -200,8 +201,9 @@ context window:
   into memory.
 - **The weights are rarity,** derived and not learned.
 - **The votes are absolute.** A softmax must attend somewhere, because its
-  weights sum to one. Sema's anchors count only above floors derived from `D`
-  and `N`, so attention can come back empty.
+  weights sum to one. Sema's strongest anchor is only proposed, for the licence
+  to judge; any further one counts by what it alone says, above a floor derived
+  from `N`, whatever else was asked.
 - **Nothing is blended.** Mixing would produce bytes nobody deposited. Attention
   selects, and does not mix.
 - **Exact evidence outranks resemblance.** Only exact evidence may explain a

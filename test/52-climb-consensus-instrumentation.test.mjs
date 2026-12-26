@@ -167,7 +167,7 @@ test("2b. a region the store holds votes through its own node, not a window insi
   }
 });
 
-test("3/4. junction absorption widens contributingEvidence past contributingVotes", async () => {
+test("3/4. a junction names the regions it stands on and those it explains away", async () => {
   const m = mk(3);
   await m.ingest(ATTR_CORPUS);
   const { steps } = await trace(m, "red then circle");
@@ -183,21 +183,16 @@ test("3/4. junction absorption widens contributingEvidence past contributingVote
   assert.equal(jv.tier, "exact");
   assert.ok(Array.isArray(jv.sourceRegionIndices));
   assert.ok(Array.isArray(jv.explainedAwayRegionIndices));
-  assert.ok(jv.absorbed >= 1);
 
   const anchors = step.data.anchors ?? [];
   assert.ok(anchors.length > 0, "expected ranked anchor traces");
   for (const a of anchors) {
-    // contributingEvidence is regionSupport (absorbed-weighted); it must
-    // never be LESS than the raw pooled-axiom count.
-    assert.ok(a.contributingEvidence >= a.contributingVotes);
     assert.equal(typeof a.candidateBreadth, "number");
     assert.ok(a.candidateBreadth >= a.contributingVotes);
   }
 
   // A region the junction explained away must be marked superseded on the
-  // per-region trace, and superseded regions never produced an ordinary
-  // vote that also counts toward contributingEvidence twice.
+  // per-region trace.
   const regions = step.data.regions ?? [];
   const supersededRegions = regions.filter((r) => r.superseded);
   for (const r of supersededRegions) {
@@ -242,22 +237,16 @@ test("5. commit decisions on the anchor trace match the roots actually returned"
       );
       for (const reason of a.commit.rejectionReasons) {
         assert.ok(
-          [
-            "below-natural-break",
-            "below-consensus-floor",
-            "leading-scaffolding",
-          ]
-            .includes(reason),
+          ["below-consensus-floor", "leading-scaffolding"].includes(reason),
         );
       }
     }
   }
-  // The dominant (first) root never carries the two vote-threshold gates.
+  // The dominant (first) root is held to no floor.
   const dominant = anchors.find((a) => a.commit.dominant);
   if (dominant) {
     assert.equal(dominant.commit.status, "root");
-    assert.equal(dominant.commit.passesNaturalBreak, undefined);
-    assert.equal(dominant.commit.passesConsensusFloor, undefined);
+    assert.equal(dominant.commit.ownVote, undefined);
   }
 });
 
@@ -330,11 +319,11 @@ test("7. a repeated query within one response emits the abbreviated cache trace"
   const q = enc("red then circle");
   const steps1 = [];
   m.trace = new Rationale((s) => steps1.push(s));
-  await climbAttentionAll(m, q, 12, "inverse");
+  await climbAttentionAll(m, q, 12);
 
   const steps2 = [];
   m.trace = new Rationale((s) => steps2.push(s));
-  await climbAttentionAll(m, q, 12, "inverse");
+  await climbAttentionAll(m, q, 12);
   await m.store.close();
 
   const first = climbStep(steps1);
@@ -349,7 +338,6 @@ test("7. a repeated query within one response emits the abbreviated cache trace"
   assert.deepEqual(second.data.config, {
     annK: second.data.config.annK,
     crossRegionProbeLimit: second.data.config.annK,
-    mode: second.data.config.mode,
   });
   assert.deepEqual(second.data.candidates, {
     perceived: 0,

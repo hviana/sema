@@ -1,9 +1,8 @@
 // 67-climb-anchor-breadth.test.mjs — how much of the question corroborates a
-// climb anchor (Attention.breadth) neither grounds an answer nor is needed for
-// one.
+// climb anchor neither grounds an answer nor is needed for one.
 //
 //   1. On a one-context store every region corroborates the only anchor there
-//      is: breadth is 1 and says nothing.
+//      is, and that says nothing.
 //   2. In a question split evenly between two topics no anchor has half of the
 //      regions, and both topics are answered.
 

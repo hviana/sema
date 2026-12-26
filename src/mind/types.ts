@@ -124,9 +124,6 @@ export interface Recognition {
   starts: Set<number>;
 }
 
-/** How the consensus climb weights a region's Document-Frequency reach. */
-export type DFMode = "inverse" | "direct" | "combined";
-
 /** One POINT OF ATTENTION the consensus climb resolved. */
 export interface Attention {
   /** The learnt context this point resolves to. */
@@ -134,7 +131,7 @@ export interface Attention {
   /** IDF-weighted consensus vote — the strength that orders points. */
   vote: number;
   /** The query span of the point's STRONGEST contributing region — the argmax
-   *  over `wFocus` (see `peak`, which is that same region's weight), NOT a
+   *  over `w` (see `peak`, which is that same region's weight), NOT a
    *  union or hull over every region that voted.  Measured on test/24 3.2: the
    *  winning anchor's span here was 2 bytes while its contributing regions
    *  together covered most of the query.  It is the minimal honest statement
@@ -146,7 +143,7 @@ export interface Attention {
   end: number;
   /** The largest SINGLE region's contribution to this point's pooled vote —
    *  the weight of the very region `start`..`end` delimits (both are the
-   *  argmax over `wFocus`), so the two fields describe one region: its
+   *  argmax over `w`), so the two fields describe one region: its
    *  strength and its place.
    *  `vote` is a sum over every region that agreed, so it grows with how many
    *  places corroborated; `peak` is what the strongest one of them said on its
@@ -154,33 +151,10 @@ export interface Attention {
    *  BEYOND one region (thresholds.md), so what is held to it is the pooled
    *  vote (test/55 test 17). */
   peak: number;
-  /** The IDF-WEIGHTED sum behind this point — the quantity `consensusFloor` is
-   *  derived for, and therefore the one the floor gates must read.  It is
-   *  MODE-INDEPENDENT by construction (its per-region weight is
-   *  `mutual · idf / roots`, never the mode-dependent `wf`), so gating on it
-   *  makes an anchor's admission the same in `inverse`, `direct` and `combined`.
-   *  In `inverse`, the only mode the engine runs, it equals `vote`. */
-  idfVote: number;
-  /** SCALE-INVARIANT confidence: the fraction of the query's OWN regions
-   *  whose evidence this point accounts for (Σ RegionVote.absorbed among
-   *  its contributors, over the query's total region count) — read PER-
-   *  ANCHOR, unlike the raw IDF vote (an absolute, ln(N)-scaled quantity
-   *  that means "strong" on a small store and "weak" on a large one for
-   *  the SAME degree of genuine consensus).  A read-out of the
-   *  rationale (test/35): no decision is taken on it, since a store of one
-   *  context gives its only anchor all of it, and an even split between
-   *  topics gives none of them half. */
-  breadth: number;
   /** DISPERSION: the number of distinct clusters this point's contributing
    *  regions form, merging any two whose gap is under one river-fold
-   *  quantum W.  Neither breadth NOR raw region count discriminates a
-   *  genuine further topic from a coincidental echo (both were tried and
-   *  falsified — breadth starves a genuine, evenly-split multi-topic query,
-   *  since no root in a real N-way split can exceed half the vote; raw
-   *  count doesn't separate them either, since a short, structurally simple
-   *  echo racks up as many corroborating regions as a real topic does).
-   *  Dispersion asks a different question: not how MUCH evidence, but how
-   *  many separate PLACES in the query corroborate it.  A coincidental
+   *  quantum W: not how MUCH evidence, but in how many separate PLACES of the
+   *  query it stands.  A coincidental
    *  match — one local phrase resonating with an unrelated stored form —
    *  is structurally confined to ONE cluster no matter how strong its vote;
    *  a genuine further topic is named in its own distinctive wording
@@ -225,19 +199,6 @@ export interface Region {
   /** A FOLD region's own content-addressed node, when the store holds it: the
    *  exact anchor it votes through first (`voteRegions`). */
   node?: number;
-  /** EVIDENCE, NOT A POINT OF ATTENTION.  True for a region the query's own
-   *  fold never produced — a stored form that a content-defined cut SPLIT,
-   *  recovered by sliding-window lookup in collectRegions.  The store
-   *  guarantees such a form is addressable (canonicalWindows interns both
-   *  lengths), so it may corroborate an anchor's vote; but the query did not
-   *  weave it as an independent structure, so it must not make the query look
-   *  like it holds one more point of attention than it does — it is kept out
-   *  of the root-cut distribution and out of the breadth ratio (see
-   *  poolVotes/commitVotes).  Absent/false for every region from the fold.
-   *  (Flagging these `chunk: true` instead is REFUTED — a chunk is a
-   *  smallest unit the FOLD produced, and claiming first-class unit status
-   *  for an assembled span cost 5 tests.) */
-  corroborating?: boolean;
 }
 
 /** Per-region vote data from the consensus climb's resonance pass. */
@@ -246,15 +207,6 @@ export interface RegionVote {
   end: number;
   roots: readonly number[];
   w: number;
-  wFocus: number;
-  /** How many of the query's ORIGINAL regions this one vote's evidence
-   *  accounts for.  1 for an ordinary per-region vote (itself); for a
-   *  cross-region junction vote, 1 (itself) plus however many individual
-   *  votes it explained away (see crossRegionVotes) — the junction speaks
-   *  for all of them at once, and breadth accounting must not undercount it
-   *  to "one region" just because it collapsed to one pooled axiom.
-   *  Defaults to 1 when absent. */
-  absorbed?: number;
   /** The SEPARATE query places this vote's evidence occupies, when that is
    *  more than the one contiguous run [start, end].  A cross-region junction
    *  vote is pooled as a single synthetic region spanning its endpoints and
@@ -268,11 +220,6 @@ export interface RegionVote {
    *  a MULTI-topic query structurally cannot.  Absent for an ordinary
    *  per-region vote, where the merged span already is the truth. */
   parts?: readonly (readonly [number, number])[];
-  /** Carried through from {@link Region.corroborating}: this vote's evidence
-   *  is a stored form the query's fold SPLIT, not a structure the query wove.
-   *  Votes are what the pool sees (regions are not), so the flag has to
-   *  travel with the vote for the root election to honour it. */
-  corroborating?: boolean;
 }
 
 /** The structural gate that first decided an {@link edgeAncestors} climb was
@@ -321,8 +268,7 @@ export interface AncestorReach {
 /** The items of poolVotes' deduction system. */
 export type AItem =
   | { kind: "region"; ri: number }
-  | { kind: "anchor"; id: number }
-  | { kind: "anchorFocus"; id: number };
+  | { kind: "anchor"; id: number };
 
 // ═══════════════════════════════════════════════════════════════════════════
 // MindContext — bundles all state the mind's functions need

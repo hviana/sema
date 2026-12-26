@@ -20,7 +20,6 @@ import type {
   AncestorReach,
   Attention,
   AttentionRead,
-  DFMode,
   MindContext,
   Region,
   RegionVote,
@@ -31,7 +30,6 @@ import {
   atomIsHub,
   consensusFloor,
   dominates,
-  estimatorNoise,
   phraseCap,
 } from "../geometry.js";
 import { longestRun } from "./match.js";
@@ -65,6 +63,7 @@ import {
   contentOf,
   contrast,
   gramShare,
+  saidOnce,
   type Says,
   saysOf,
   shares,
@@ -116,7 +115,7 @@ export type RegionOutcome =
   | "no-ann-hit"
   | "no-structural-reach"
   | "saturated-abstention"
-  | "nonpositive-df-weight"
+  | "nonpositive-idf"
   | "contrastive-margin-rejection";
 
 /** Of an ordinary (approximate) region's ANN hits that conclude something its
@@ -159,7 +158,6 @@ export interface ConsensusRegionTrace {
   outcome: RegionOutcome;
 
   idf?: number;
-  dfWeight?: number;
 
   contrastiveMargin?: number;
   contrastiveNoiseFloor?: number;
@@ -167,7 +165,6 @@ export interface ConsensusRegionTrace {
 
   mutualWeight?: number;
   voteWeightPerRoot?: number;
-  focusWeightPerRoot?: number;
 
   ordinaryVoteProduced: boolean;
   superseded: boolean;
@@ -187,7 +184,6 @@ export interface ConsensusReachTrace {
 }
 
 export type AnchorRejectionReason =
-  | "below-natural-break"
   | "below-consensus-floor"
   | "leading-scaffolding";
 
@@ -196,7 +192,6 @@ export interface ConsensusAnchorTrace {
   rank: number;
 
   pooledVote: number;
-  idfVote: number;
   /** The LARGEST single-region contribution behind this anchor — the bar
    *  recall's own gate reads (mechanisms/recall.ts).  Published so the one
    *  decision-making quantity the climb computes is not invisible. */
@@ -204,18 +199,16 @@ export interface ConsensusAnchorTrace {
 
   candidateBreadth: number;
   contributingVotes: number;
-  contributingEvidence: number;
-  breadth: number;
   contributingSpans: Array<[number, number]>;
   clusters: number;
 
   commit: {
     status: "root" | "overlap" | "rejected";
     dominant: boolean;
-    passesNaturalBreak?: boolean;
-    passesConsensusFloor?: boolean;
-    /** Committed because its margin from the dominant is inside the fold's own
-     *  resolution — the co-dominant band in {@link commitVotes}.  Recorded
+    /** What it says that no point before it does: what the floor was held to,
+     *  absent for the first and for one that stands where another does. */
+    ownVote?: number;
+    /** Committed because its vote is the first's own ({@link commitVotes}).  Recorded
      *  because commit decisions are kept in the exact shape the gates applied
      *  them: a root admitted this way must never read, in the trace, as one
      *  that cleared the two vote gates. */
@@ -230,7 +223,6 @@ export interface JunctionVoteTrace {
   roots: number[];
   sourceRegionIndices: number[];
   explainedAwayRegionIndices: number[];
-  absorbed: number;
   tier?: ClimbConsensusJunctionTier;
 
   /** Zero-based index into `crossRegion.probes` — the probe this vote was
@@ -346,12 +338,9 @@ export interface ClimbConsensusData {
   config: {
     annK: number;
     crossRegionProbeLimit: number;
-    mode: DFMode;
     corpusN?: number;
     dimension?: number;
     hubBound?: number;
-    estimatorNoise?: number;
-    naturalBreak?: number;
     consensusFloor?: number;
   };
 
@@ -412,12 +401,10 @@ interface TraceDraft {
  *  every emission point reports the SAME numbers the real climb used. */
 interface ClimbConsensusCfg {
   k: number;
-  mode: DFMode;
   perceivedCount: number;
   totalRegions: number;
   N?: number;
   reachMemo?: ReadonlyMap<number, AncestorReach>;
-  naturalBreak?: number;
   consensusFloor?: number;
 }
 
@@ -463,9 +450,8 @@ export async function climbAttention(
   ctx: MindContext,
   query: Uint8Array,
   k: number,
-  mode: DFMode = "inverse",
 ): Promise<Attention[]> {
-  return (await climbAttentionAll(ctx, query, k, mode)).roots;
+  return (await climbAttentionAll(ctx, query, k)).roots;
 }
 
 /** Full read-out of one consensus climb: both the roots (dominant points of
@@ -489,20 +475,19 @@ export async function climbAttentionAll(
   ctx: MindContext,
   query: Uint8Array,
   k: number,
-  mode: DFMode = "inverse",
 ): Promise<AttentionRead> {
   // Content-keyed memo — works for both single-turn respond() and multi-turn
   // respondTurn().
   if (ctx.climbMemo) {
     const contentKey = latin1(query);
-    // Every input the climb reads beyond the bytes: `k`, the mode, and where
+    // Every input the climb reads beyond the bytes: `k`, and where
     // the conversation's current turn starts (crossRegionVotes).
-    const modeKey = `${k}:${mode}:${ctx.currentTurnStart}`;
+    const readKey = `${k}:${ctx.currentTurnStart}`;
     let byRead = ctx.climbMemo.get(contentKey);
     if (byRead === undefined) {
       ctx.climbMemo.set(contentKey, byRead = new Map());
     }
-    const hit = byRead.get(modeKey);
+    const hit = byRead.get(readKey);
     if (hit !== undefined) {
       if (ctx.meter) ctx.meter.climbHits++;
       // Cache-hit exit: the abbreviated payload shape — only what
@@ -513,7 +498,7 @@ export async function climbAttentionAll(
         ? {
           version: 1,
           cache: { hit: true, detailAvailable: false },
-          config: { annK: k, crossRegionProbeLimit: k, mode },
+          config: { annK: k, crossRegionProbeLimit: k },
           candidates: { perceived: 0, recognised: 0, total: 0 },
           result: hit,
         }
@@ -529,11 +514,11 @@ export async function climbAttentionAll(
       );
       return hit;
     }
-    const read = await computeAttention(ctx, query, k, mode);
-    byRead.set(modeKey, read);
+    const read = await computeAttention(ctx, query, k);
+    byRead.set(readKey, read);
     return read;
   }
-  return computeAttention(ctx, query, k, mode);
+  return computeAttention(ctx, query, k);
 }
 
 /** A RUN'S POINTS ARE THE QUESTION'S, within it: `read` (a climb over the
@@ -557,7 +542,6 @@ export async function computeAttention(
   ctx: MindContext,
   query: Uint8Array,
   k: number,
-  mode: DFMode,
 ): Promise<AttentionRead> {
   if (ctx.meter) ctx.meter.climbs++;
   const regions = collectRegions(ctx, query);
@@ -605,7 +589,6 @@ export async function computeAttention(
     : undefined;
   const cfg0: ClimbConsensusCfg = {
     k,
-    mode,
     perceivedCount,
     totalRegions: regions.length,
   };
@@ -626,9 +609,9 @@ export async function computeAttention(
   const rvs = ctx.meter
     ? await ctx.meter.time(
       "climb.voteRegions",
-      () => voteRegions(ctx, query, regions, k, mode, N, reachMemo, td),
+      () => voteRegions(ctx, query, regions, k, N, reachMemo, td),
     )
-    : await voteRegions(ctx, query, regions, k, mode, N, reachMemo, td);
+    : await voteRegions(ctx, query, regions, k, N, reachMemo, td);
 
   // ── Cross-region: DIRECT region-to-region interaction ─────────────────
   // Two regions whose individual climbs land on DIFFERENT contexts leave
@@ -652,8 +635,7 @@ export async function computeAttention(
     : rvs.votes;
   // Mark, on the per-region trace, the source region of every superseded
   // ordinary vote — an explicit pass over the exact
-  // set crossRegionVotes' explaining-away logic removed, never inferred
-  // from `absorbed`.
+  // set crossRegionVotes' explaining-away logic removed.
   if (td && cross.superseded.size > 0) {
     for (const rv of cross.superseded) {
       const region = td.regions.find(
@@ -677,13 +659,14 @@ export async function computeAttention(
   // test/17: the preamble's regions alone carried an unrelated stored answer
   // (time-management advice) to a root beside the photosynthesis fact.
   let pooled = poolVotes(ctx, says, allVotes);
-  const opening = sharedOpening(ctx, query, [...pooled.votes.keys()]);
+  const opening = sharedOpening(ctx, query, [...pooled.anchors.keys()]);
   if (opening > 0) {
     const kept = allVotes.filter((v) => v.end > opening);
     if (kept.length < allVotes.length) pooled = poolVotes(ctx, says, kept);
   }
   return commitVotes(
     ctx,
+    says,
     pooled,
     regions,
     rvs.voters,
@@ -830,8 +813,6 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
         // produced", and this span was assembled here.
         chunk: false,
         known: true,
-        // EVIDENCE, NOT A POINT OF ATTENTION — see Region.corroborating.
-        corroborating: true,
       });
     }
   }
@@ -843,7 +824,6 @@ export async function voteRegions(
   query: Uint8Array,
   regions: readonly Region[],
   k: number,
-  mode: DFMode,
   N: number,
   reachMemo?: Map<number, AncestorReach>,
   td?: TraceDraft,
@@ -1126,17 +1106,12 @@ export async function voteRegions(
       continue;
     }
 
-    // One IDF per region — dfWeight() and the focus weight used to compute
-    // the same logarithm independently.
     const idf = idfOf(reach, N);
-    const df = Math.log(1 + reach.contextsReached);
-    const wf = mode === "direct" ? df : mode === "combined" ? idf + df : idf;
-    if (wf <= 0) {
-      recordRegion("nonpositive-df-weight", {
+    if (idf <= 0) {
+      recordRegion("nonpositive-idf", {
         selected,
         reachNode: voter.id,
         idf,
-        dfWeight: wf,
       });
       continue;
     }
@@ -1185,7 +1160,6 @@ export async function voteRegions(
           selected,
           reachNode: voter.id,
           idf,
-          dfWeight: wf,
           contrastiveMargin: el.margin,
           contrastiveNoiseFloor: appliedFloor,
           ...(contrastiveRival ? { contrastiveRival } : {}),
@@ -1194,25 +1168,20 @@ export async function voteRegions(
       }
     }
 
-    const w = (voter.mutual * wf) / reach.roots.length;
-    const wFocus = (voter.mutual * idf) / reach.roots.length;
+    const w = (voter.mutual * idf) / reach.roots.length;
     regionVotes.push({
       start,
       end,
       roots: reach.roots,
       w,
-      wFocus,
-      // The pool sees VOTES, not regions — carry the region's standing with it.
-      ...(regions[ri].corroborating ? { corroborating: true } : {}),
     });
     if (ctx.trace) {
-      regionVoter[ri] = { id: voter.id, score: voter.score, w: wf };
+      regionVoter[ri] = { id: voter.id, score: voter.score, w: idf };
     }
     recordRegion("voted", {
       selected,
       reachNode: voter.id,
       idf,
-      dfWeight: wf,
       ...(contrastiveMargin !== undefined
         ? {
           contrastiveMargin,
@@ -1223,7 +1192,6 @@ export async function voteRegions(
         : {}),
       mutualWeight: voter.mutual,
       voteWeightPerRoot: w,
-      focusWeightPerRoot: wFocus,
     });
   }
   return {
@@ -1232,107 +1200,79 @@ export async function voteRegions(
   };
 }
 
-/** WHAT THE VOTES FOR AN ANCHOR ADD UP TO, AND THE HEAVIEST OF THEM.  What the
- *  question says is evidence once: the heaviest vote is counted whole, and each
- *  after it by the part of what its bytes say that none before it read. */
-function marginal(
+/** One vote for an anchor: the places it reads, and what it weighs there. */
+interface AnchorVote {
+  rv: RegionVote;
+  weight: number;
+}
+
+/** The votes one anchor drew, the heaviest first, and what they add up to. */
+interface PooledAnchor {
+  votes: AnchorVote[];
+  vote: number;
+}
+
+const partsOf = (rv: RegionVote): ReadonlyArray<readonly [number, number]> =>
+  rv.parts ?? [[rv.start, rv.end]];
+
+/** WHAT THE VOTES FOR AN ANCHOR ADD UP TO.  What the question says is evidence
+ *  once: each gram counts by the vote that weighs it most, a vote spreading over
+ *  what its places say.  So a further vote never takes any away, and neither the
+ *  order of the votes nor the cut they came from tells: what `spoken`, the
+ *  places other points already stand on, says is nobody's here. */
+function evidenceOf(
   says: Says,
-  pooled: PooledConclusion<AItem>,
-  regionVotes: readonly RegionVote[],
-): { counted: number; best: RegionVote | undefined } {
-  const byWeight = pooled.contributions.flatMap((c) => {
-    const { item } = c.premises[0];
-    return item.kind !== "region"
-      ? []
-      : [{ rv: regionVotes[item.ri], cost: c.rule.cost }];
-  }).sort((a, b) => b.rv.wFocus - a.rv.wFocus || b.cost - a.cost);
-  let counted = 0, read: Span[] = [], known = 0;
-  for (const { rv, cost } of byWeight) {
-    const parts = unionSpans(rv.parts ?? [[rv.start, rv.end]]);
-    const all = says(parts);
-    read = unionSpans([...read, ...parts]);
-    const now = says(read);
-    if (all > 0) counted += cost * Math.min(1, (now - known) / all);
-    known = now;
-  }
-  return { counted, best: byWeight[0]?.rv };
+  votes: readonly AnchorVote[],
+  spoken: ReadonlyArray<readonly [number, number]> = [],
+): number {
+  const over = (
+    next: (part: readonly [number, number]) => number,
+    parts: ReadonlyArray<readonly [number, number]>,
+  ) => parts.reduce((sum, part) => sum + next(part), 0);
+  const next = saidOnce(says);
+  over(next, spoken);
+  return votes.map(({ rv, weight }) => {
+    const said = over(saidOnce(says), partsOf(rv));
+    return { rv, each: said > 0 ? weight / said : 0 };
+  }).sort((a, b) => b.each - a.each)
+    .reduce((sum, { rv, each }) => sum + each * over(next, partsOf(rv)), 0);
 }
 
 /** The consensus vote as EVIDENCE POOLING, not shortest path: each surviving
  *  region is an axiom; it contributes to every root it climbed to (or, for a
  *  terminal answer node, to the contexts that lead to it) by a `combine:
  *  "sum"` rule, so regions corroborating the same anchor ADD, each by what
- *  no other read ({@link marginal}), rather than compete to be the cheapest
- *  route (see {@link Rule.combine} in derive/src/deduction.ts).  Run through the very engine {@link
- *  GraphSearch} covers with — `lightestDerivation` — so a pooled-evidence
- *  decision is, like a followed edge or a spliced connector, one weighted
- *  rule of the SAME deduction system, not a separate hand-rolled tally that
- *  merely logs alongside it.  `votesIdf`/`support` are the same two
- *  read-outs {@link commitVotes} always gated on; only how they accumulate
- *  changed. */
+ *  no heavier one read ({@link evidenceOf}), rather than compete to be the
+ *  cheapest route (see {@link Rule.combine} in derive/src/deduction.ts).  Run
+ *  through the very engine {@link GraphSearch} covers with —
+ *  `lightestDerivation` — so a pooled-evidence decision is, like a followed
+ *  edge or a spliced connector, one weighted rule of the SAME deduction
+ *  system. */
 export function poolVotes(
   ctx: MindContext,
   says: Says,
   regionVotes: readonly RegionVote[],
-): {
-  votes: Map<number, number>;
-  votesIdf: Map<number, number>;
-  support: Map<number, { start: number; end: number; w: number }>;
-  /** Per-anchor SCALE-INVARIANT support: Σ RegionVote.absorbed over the
-   *  distinct contributing regions — see Attention.breadth. */
-  regionSupport: Map<number, number>;
-  /** Per-anchor contributing region spans — see Attention.clusters. */
-  regionSpans: Map<number, Array<[number, number]>>;
-  /** Per-anchor count of contributing region VOTES (pooled axioms), which is
-   *  not the length of `regionSpans`: a joint binding is one vote sitting in
-   *  several places. */
-  regionAxioms: Map<number, number>;
-  /** Per-anchor LARGEST single-region contribution — see Attention.peak. */
-  regionPeak: Map<number, number>;
-  /** Anchors with support from at least one NON-corroborating region. */
-  anchored: Set<number>;
-  steps: DerivationStep[];
-} {
-  // The one hub bound (traverse.ts) — N here IS corpusN, threaded down from
-  // computeAttention.  Read once, not per rule application.
+): { anchors: Map<number, PooledAnchor>; steps: DerivationStep[] } {
+  // The one hub bound (traverse.ts).  Read once, not per rule application.
   const bound = hubBound(ctx);
-  const key = (it: AItem) =>
-    it.kind === "region"
-      ? `r${it.ri}`
-      : it.kind === "anchor"
-      ? `a${it.id}`
-      : `x${it.id}`;
   const pool = new Map<string, PooledConclusion<AItem>>();
   const system: DeductionSystem<AItem> = {
-    key,
+    key: (it) => it.kind === "region" ? `r${it.ri}` : `a${it.id}`,
     *axioms() {
       for (let ri = 0; ri < regionVotes.length; ri++) {
         yield { item: { kind: "region", ri }, cost: 0 };
       }
     },
     isGoal: () => false, // exhaust every axiom; there is no single goal to stop at
-    // Every region axiom ties at cost 0, so the agenda's pop order among them
-    // is otherwise unspecified; ordering by `ri` here only steers the HEAP
-    // (never added to a stored cost — see relax's use of h) so pooling fires
-    // in exactly the regionVotes array order the original loop used, byte-for-
-    // byte reproducing its accumulation and tie-break order.
+    // Every region axiom ties at cost 0: ordering by `ri` only steers the heap,
+    // so the pool fires in the order of the votes.
     heuristic: (it) => it.kind === "region" ? it.ri : 0,
     *rules(it) {
       if (it.kind !== "region") return;
       const rv = regionVotes[it.ri];
-      // The same hub bound the rest of the system uses (edgeAncestors' parent
-      // cutoff, chooseNext's candidate cap): a terminal answer followed by
-      // more than √N contexts is a non-discriminative hub — spreading a
-      // region's vote across its FULL corpus-sized fan-in yields O(corpus)
-      // rule applications per region and near-zero per-target weight anyway.
-      // Cap the redistribution at the first √N contexts (insertion order,
-      // the same convention chooseNext caps by).  Hoisted out of the
-      // generator: `rules` is invoked once per popped item, and this used to
-      // re-derive the bound on every one of them.
+      // A terminal answer more than √N contexts lead to names none of them: only
+      // the first √N are credited, and only they are read.
       for (const r of rv.roots) {
-        // CAPPED read: only the first hubBound targets are ever credited, so
-        // only they are read — a common continuation's full reverse fan-in
-        // is corpus-sized and is never materialised.
         const pv = ctx.store.prevFirst(r, bound);
         const isAnswer = pv.length > 0 && !ctx.store.hasNext(r);
         const targets = isAnswer ? pv : [r];
@@ -1343,170 +1283,50 @@ export function poolVotes(
             cost: rv.w / targets.length,
             combine: "sum",
           };
-          yield {
-            premises: [it],
-            conclusion: { kind: "anchorFocus", id: t },
-            cost: rv.wFocus / targets.length,
-            combine: "sum",
-          };
         }
       }
     },
     pool,
   };
-  // THE SEARCH WAS THE ONE LAYER WITH NO TIME.  The climb's phases are timed
-  // (voteRegions, structuralResonance, crossRegion) but the pooled derivation
-  // was not, so any cost or gain inside it stayed invisible.
-  // `timeSync`, not `time`: the search is SYNCHRONOUS, and wrapping it in a
-  // promise only to time it would make the profiled path wait where the
-  // unprofiled one does not (meter.ts's own contract).
+  // `timeSync`, not `time`: the search is synchronous (meter.ts's contract).
   if (ctx.meter) {
     ctx.meter.timeSync("climb.derivation", () => lightestDerivation(system));
   } else lightestDerivation(system);
 
-  const votes = new Map<number, number>();
-  const votesIdf = new Map<number, number>();
-  const support = new Map<
-    number,
-    { start: number; end: number; w: number }
-  >();
-  const regionSupport = new Map<number, number>();
-  const regionSpans = new Map<number, Array<[number, number]>>();
-  // ONE POOLED AXIOM = ONE REGION VOTE.  Counted separately from the spans
-  // below because the two are different quantities: a JOINT binding is a
-  // single vote whose evidence sits in several separate places (RegionVote.
-  // parts), so its span count exceeds its axiom count.  Reading the axiom
-  // count off `regionSpans.length` conflated them and broke the accounting
-  // both ways — contributingEvidence (absorbed-weighted, one term per
-  // REGION) could read below it, and it could exceed the query's whole
-  // candidate-region count.
-  const regionAxioms = new Map<number, number>();
-  // ANCHORS THE QUERY ITSELF POINTED AT.  votesIdf is keyed by anchor node,
-  // but root election has to know something about the REGIONS underneath it:
-  // whether at least one of them is a structure the query wove, rather than a
-  // form its cut split and collectRegions recovered (Region.corroborating).
-  // An anchor standing on corroborating evidence ALONE is a real, well-priced
-  // vote — it just is not a point of attention the query made, so it must not
-  // enter the distribution the root cut is read from, nor the breadth ratio.
-  //
-  // It is no less a candidate for root: where the form the cut split is the only
-  // way to the right record, grounding follows it.
-  const anchored = new Set<number>();
-  // The LARGEST single region's contribution to this anchor's pooled vote.
-  // The pool is a SUM (deliberately — see the pooling note above), so it says
-  // how much evidence there is in total, never whether any ONE place in the
-  // query carries evidence on its own.  Recorded here, beside the count,
-  // because this is the only place the per-region contributions are still
-  // separable.
-  //
-  // THE BAR IS THE POOLED FLOOR, AND IT WAS ONCE CLAIMED OTHERWISE HERE.
-  // This comment used to say that holding an anchor to consensusFloor(N)
-  // "prices ONE region's evidence", so comparing a six-region sum against it
-  // was "a dimensional error".  THAT WAS FALSE.  `thresholds.md` derives
-  // `consensusFloor` as the POOLED-vote significance floor ("each region
-  // contributes at most ln(N/c) <= ln(N); ln(N) + 1/2 demands ..."), and the
-  // climb weights by IDF, so the sum and the floor are in ONE dimension —
-  // which is exactly why `commitVotes` gates `idfVote` against it.  The other
-  // two weighting modes DO leave that dimension (by at most ln 2, two-sided:
-  // `direct` deflates a region and `combined` inflates it), and the gates
-  // therefore read the IDF sum, which is mode-independent; `test/55` tests 19
-  // and 20 pin both halves — the sum as the reading the bar is derived for, and
-  // the absence of any gate
-  // inversion across the three modes.
-  const regionPeak = new Map<number, number>();
+  const anchors = new Map<number, PooledAnchor>();
   const steps: DerivationStep[] = [];
-  let order = 0;
-  for (const pc of pool.values()) {
-    const { counted, best } = marginal(says, pc, regionVotes);
-    if (pc.item.kind === "anchor") {
-      votes.set(pc.item.id, counted);
-      const premises: DerivationItem[] = [];
-      const seenRi = new Set<number>();
-      let breadthSum = 0;
-      const spans: Array<[number, number]> = [];
-      for (const c of pc.contributions) {
-        const p0 = c.premises[0].item;
-        if (p0.kind !== "region" || seenRi.has(p0.ri)) continue;
-        seenRi.add(p0.ri);
-        const rv = regionVotes[p0.ri];
-        // Breadth is a ratio over the query's OWN candidate points of
-        // attention (see below), and a corroborating region is not one of
-        // those — it enters neither side of that ratio, so breadth reads
-        // exactly as it did before such regions existed.  Its evidence still
-        // counts everywhere else: it is a premise, and it is a separate
-        // PLACE for cluster counting — corroborating is what it is for.
-        if (!rv.corroborating) {
-          breadthSum += rv.absorbed ?? 1;
-          anchored.add(pc.item.id);
-        }
-        premises.push({ kind: "form", span: [rv.start, rv.end] });
-        // A vote knows where its own evidence sits: `parts` when it stands on
-        // several separate places (a joint binding), the merged span
-        // otherwise.  See RegionVote.parts.
-        if (rv.parts !== undefined) {
-          for (const [s, e] of rv.parts) spans.push([s, e]);
-        } else spans.push([rv.start, rv.end]);
-      }
-      regionSupport.set(pc.item.id, breadthSum);
-      // A span is a PLACE, and the same place reached through two different
-      // votes (a standalone region and one part of a joint binding) is still
-      // one place — listing it twice reports evidence the query does not
-      // separately hold.  Measured on test/50's fixture: span [18,21)
-      // appeared twice among the top anchor's five.
-      const seenSpan = new Set<string>();
-      regionSpans.set(
-        pc.item.id,
-        spans.filter((sp) => {
-          const key = `${sp[0]}:${sp[1]}`;
-          if (seenSpan.has(key)) return false;
-          seenSpan.add(key);
-          return true;
-        }),
-      );
-      regionAxioms.set(pc.item.id, seenRi.size);
-      let peak = 0;
-      for (const c of pc.contributions) {
-        const p0 = c.premises[0].item;
-        if (p0.kind !== "region") continue;
-        const rv = regionVotes[p0.ri];
-        const own = rv.wFocus ?? rv.w;
-        if (own > peak) peak = own;
-      }
-      regionPeak.set(pc.item.id, peak);
-      steps.push({
-        order: order++,
-        move: "pool-vote",
-        premises,
-        conclusion: { kind: "form", span: [-1, -1], node: pc.item.id },
-        cost: counted,
-        producers: [],
-      });
-    } else if (pc.item.kind === "anchorFocus") {
-      votesIdf.set(pc.item.id, counted);
-      if (best) {
-        support.set(pc.item.id, {
-          start: best.start,
-          end: best.end,
-          w: best.wFocus,
-        });
-      }
-    }
+  for (const { item, contributions } of pool.values()) {
+    if (item.kind !== "anchor") continue;
+    const votes = contributions.flatMap((c): AnchorVote[] => {
+      const from = c.premises[0].item;
+      return from.kind !== "region"
+        ? []
+        : [{ rv: regionVotes[from.ri], weight: c.rule.cost }];
+    });
+    const seen = new Set<RegionVote>();
+    const premises: DerivationItem[] = votes.flatMap(({ rv }) => {
+      if (seen.has(rv)) return [];
+      seen.add(rv);
+      return [{ kind: "form", span: [rv.start, rv.end] }];
+    });
+    votes.sort((a, b) => b.rv.w - a.rv.w || b.weight - a.weight);
+    const vote = evidenceOf(says, votes);
+    anchors.set(item.id, { votes, vote });
+    steps.push({
+      order: steps.length,
+      move: "pool-vote",
+      premises,
+      conclusion: { kind: "form", span: [-1, -1], node: item.id },
+      cost: vote,
+      producers: [],
+    });
   }
-  return {
-    votes,
-    votesIdf,
-    support,
-    regionSupport,
-    regionSpans,
-    regionAxioms,
-    regionPeak,
-    anchored,
-    steps,
-  };
+  return { anchors, steps };
 }
 
 export function commitVotes(
   ctx: MindContext,
+  says: Says,
   pooled: ReturnType<typeof poolVotes>,
   regions: readonly Region[],
   regionVoter: ReadonlyArray<{ id: number; score: number; w: number } | null>,
@@ -1515,211 +1335,95 @@ export function commitVotes(
   cfg?: ClimbConsensusCfg,
   opening = 0,
 ): AttentionRead {
-  const {
-    votes,
-    votesIdf,
-    support,
-    regionSupport,
-    regionSpans,
-    regionAxioms,
-    regionPeak,
-    anchored,
-    steps,
-  } = pooled;
-  if (votes.size === 0) {
+  const { anchors, steps } = pooled;
+  if (anchors.size === 0) {
     traceAttention(ctx, regions, regionVoter, [], steps, td, cfg);
     return { roots: [], ranked: [] };
   }
 
-  // SCALE-INVARIANT confidence — see Attention.breadth's doc.  regions.length
-  // is the query's OWN full candidate count (most never vote at all), the
-  // same denominator the "N of M sub-regions voted" rationale text already
-  // reports; regionSupport is that same accounting read PER ANCHOR.
-  // Corroborating regions are excluded from the denominator for the same
-  // reason they are excluded from the numerator (see poolVotes): they are
-  // not candidate points of attention the query wove, so counting them would
-  // shrink every anchor's breadth.
-  const totalRegions = Math.max(
-    1,
-    regions.filter((r) => !r.corroborating).length,
-  );
-  const ranked = [...votes.entries()]
-    .map(([anchor, vote]) => {
-      const s = support.get(anchor)!;
-      return {
-        anchor,
-        vote,
-        peak: regionPeak.get(anchor) ?? 0,
-        idfVote: votesIdf.get(anchor) ?? 0,
-        start: s.start,
-        end: s.end,
-        breadth: (regionSupport.get(anchor) ?? 0) / totalRegions,
-        // Two regions are one cluster iff the gap between them is strictly
-        // less than one quantum W: no separate unit fits between them.  A gap of W holds a whole
-        // one.
-        clusters: unionSpans(
-          regionSpans.get(anchor) ?? [],
-          ctx.space.maxGroup - 1,
-        ).length,
-      };
-    })
+  // A span is a PLACE: reached through two votes (a region of its own, and one
+  // part of a joint binding) it is one place still.
+  const placesOf = (anchor: number): Array<[number, number]> => {
+    const places = new Map<string, [number, number]>();
+    for (const { rv } of anchors.get(anchor)!.votes) {
+      for (const [s, e] of partsOf(rv)) places.set(`${s}:${e}`, [s, e]);
+    }
+    return [...places.values()];
+  };
+  const ranked = [...anchors.entries()]
+    .map(([anchor, { votes, vote }]): Attention => ({
+      anchor,
+      vote,
+      peak: votes[0].rv.w,
+      start: votes[0].rv.start,
+      end: votes[0].rv.end,
+      // Two regions are one cluster iff the gap between them is strictly
+      // less than one quantum W: no separate unit fits between them.
+      clusters: unionSpans(placesOf(anchor), ctx.space.maxGroup - 1).length,
+    }))
     // With equal evidence the order decides which overlapping point is placed
     // first: the first taught (determinism.md).
     .sort((a, b) => b.vote - a.vote || a.anchor - b.anchor);
   const overlaps = (a: Attention, b: Attention) =>
     a.start < b.end && b.start < a.end;
-  // Read the root cut from the anchors the QUERY pointed at.  A vote standing
-  // only on corroborating evidence (a form the query's cut split, recovered
-  // by lookup — Region.corroborating) is evidence for someone else's anchor,
-  // never a point of attention of its own: the query never wove it as an
-  // independent structure, the fold did that.  Letting such votes into
-  // idfDesc shifts naturalBreak — they are exact, hence high-IDF, hence they
-  // land at the top of the distribution — and one topic more is elected than the
-  // question wove.
-  const idfDesc = [...votesIdf.entries()]
-    .filter(([anchor]) => anchored.has(anchor))
-    .map(([, v]) => v)
-    .sort((a, b) => b - a);
-  const rootCut = naturalBreak(idfDesc);
-  // A FURTHER point of attention (beyond the dominant one, which always
-  // grounds) must clear an absolute significance floor — log(N) + 1/2, three-ish
-  // halvings of confidence above pure chance at this corpus scale — not
-  // merely beat whatever its immediate neighbour in the ratio happens to be.
-  // Without it, naturalBreak's ratio is scale-free but not FLOOR-free: on a
-  // large, topic-diverse corpus the steepest ratio in a long noise tail can
-  // sit far below any real signal, admitting scaffolding echoes as if they
-  // were genuine further topics.
   const floor = consensusFloor(N);
   const placed: Attention[] = [];
   const roots: Attention[] = [];
-  const recordAnchor = (
-    point: Attention,
-    rank: number,
-    status: "root" | "overlap" | "rejected",
-    dominant: boolean,
-    passesNaturalBreak: boolean | undefined,
-    passesConsensusFloor: boolean | undefined,
-    tiedWithDominant: boolean | undefined,
-    rejectionReasons: AnchorRejectionReason[],
-  ) => {
-    if (!td) return;
-    td.anchors.push({
+  for (const [rank, point] of ranked.entries()) {
+    const { votes, vote } = anchors.get(point.anchor)!;
+    // Commit decisions are recorded LIVE, in the exact shape the gates below
+    // apply them.
+    let status: "root" | "overlap" | "rejected";
+    let own: number | undefined;
+    let tiedWithDominant: boolean | undefined;
+    const rejectionReasons: AnchorRejectionReason[] = [];
+    if (placed.some((p) => overlaps(point, p))) {
+      status = "overlap";
+    } else if (roots.length === 0) {
+      // THE STRONGEST IS PROPOSED, whatever it weighs: what an analogy or a
+      // substitution stands on is no form the question contains, and seldom
+      // clears a floor.  What it says of the question is judged by the licence.
+      status = "root";
+    } else {
+      // A FURTHER POINT is one by what it says that no point before it does, held
+      // to the floor no chance agreement clears: what else was asked has no say.
+      own = vote < floor ? vote : evidenceOf(
+        says,
+        votes,
+        roots.flatMap(({ anchor }) => placesOf(anchor)),
+      );
+      // One of the first point's own vote is proposed with it: which of the two
+      // is first says nothing of the question.  Votes are sums of exact shares,
+      // equal up to the rounding of a sum of as many terms.
+      tiedWithDominant = roots[0].vote - vote <=
+        votes.length * Number.EPSILON * roots[0].vote;
+      if (own < floor && !tiedWithDominant) {
+        rejectionReasons.push("below-consensus-floor");
+      }
+      // …and none starts inside the question's shared opening: that names what
+      // every deposit opens with.
+      if (point.start < opening) rejectionReasons.push("leading-scaffolding");
+      status = rejectionReasons.length === 0 ? "root" : "rejected";
+    }
+    td?.anchors.push({
       anchor: point.anchor,
       rank,
-      pooledVote: point.vote,
-      idfVote: votesIdf.get(point.anchor) ?? 0,
-      // The LARGEST single-region contribution behind this anchor.  Published,
-      // not recomputed: the value is the one the climb already carries.
+      pooledVote: vote,
       peak: point.peak,
       candidateBreadth: regions.length,
-      contributingVotes: regionAxioms.get(point.anchor) ?? 0,
-      contributingEvidence: regionSupport.get(point.anchor) ?? 0,
-      breadth: point.breadth,
-      contributingSpans: regionSpans.get(point.anchor) ?? [],
+      contributingVotes: new Set(votes.map(({ rv }) => rv)).size,
+      contributingSpans: placesOf(point.anchor),
       clusters: point.clusters,
       commit: {
         status,
-        dominant,
-        passesNaturalBreak,
-        passesConsensusFloor,
+        dominant: status === "root" && roots.length === 0,
+        ownVote: own,
         tiedWithDominant,
         rejectionReasons,
       },
     });
-  };
-  for (let rank = 0; rank < ranked.length; rank++) {
-    const point = ranked[rank];
-    const absorbed = placed.some((p) => overlaps(point, p));
-    // Commit decisions are recorded LIVE, inside this loop, in the exact
-    // shape the gates below apply them — never reconstructed afterward from
-    // the final `roots`.
-    let status: "root" | "overlap" | "rejected";
-    let dominant = false;
-    let passesNaturalBreak: boolean | undefined;
-    let passesConsensusFloor: boolean | undefined;
-    let tiedWithDominant: boolean | undefined;
-    // Admission by VOTES: evidence pooled per region, gated on the natural break
-    // and on consensusFloor.  `structuralResonance` admits by a margin between
-    // conclusions, and `crossRegionVotes` by structure: three measurements, not
-    // one policy written three times.
-    const rejectionReasons: AnchorRejectionReason[] = [];
-    if (absorbed) {
-      status = "overlap";
-    } else {
-      const vote = votesIdf.get(point.anchor) ?? 0;
-      if (roots.length === 0) {
-        // THE DOMINANCE PRIVILEGE.  The first non-overlapping candidate
-        // bypasses both vote gates and grounds on its own: analogies,
-        // substitutions and composed contexts are candidates the query does NOT
-        // contain, and few of them clear a floor.
-        dominant = true;
-        status = "root";
-      } else {
-        // THE FLOOR AND THE BREAK READ THE IDF WEIGHTING.  `floor` is derived
-        // for pooled IDF-weighted votes, and `rootCut` comes from the IDF
-        // distribution (`idfDesc`), so gating the mode-dependent `vote` against
-        // either let a weighting mode change an admission (measured: anchor 87,
-        // inverse 2.682 admitted vs direct 1.468 refused).  Reading the IDF sum
-        // makes the verdict mode-independent, and changes nothing in the
-        // engine's own mode, where the two readings coincide.
-        passesNaturalBreak = point.idfVote >= rootCut;
-        passesConsensusFloor = point.idfVote >= floor;
-        // CO-DOMINANT — an anchor of the dominant's own vote inherits its
-        // exemption: which of the two is top says nothing of the question.
-        // Votes are sums of exact shares, equal up to the rounding of a sum of
-        // as many terms.
-        const dominantVote = votesIdf.get(roots[0].anchor) ?? 0;
-        tiedWithDominant = dominantVote - vote <=
-          (regionAxioms.get(point.anchor) ?? 1) * Number.EPSILON * dominantVote;
-        // A SHARED OPENING IS NOBODY'S EVIDENCE.  A further point whose focus
-        // starts inside the question's shared opening (above: a system
-        // preamble every deposit carries) is an anchor that preamble
-        // reached, not one the question asked about — measured on test/17,
-        // where it fused an unrelated stored answer (guitar advice) into the
-        // Dream Team summary.  The dominant is exempt, as it is from the vote
-        // gates: it is the question's own reading.
-        const inOpening = point.start < opening;
-        if (
-          ((passesNaturalBreak && passesConsensusFloor) || tiedWithDominant) &&
-          !inOpening
-        ) {
-          status = "root";
-        } else {
-          status = "rejected";
-          if (!passesNaturalBreak) rejectionReasons.push("below-natural-break");
-          if (!passesConsensusFloor) {
-            rejectionReasons.push("below-consensus-floor");
-          }
-          if (inOpening) rejectionReasons.push("leading-scaffolding");
-        }
-      }
-      if (status === "root") {
-        roots.push(point);
-      } else {
-        recordAnchor(
-          point,
-          rank,
-          status,
-          dominant,
-          passesNaturalBreak,
-          passesConsensusFloor,
-          tiedWithDominant,
-          rejectionReasons,
-        );
-        continue;
-      }
-    }
-    recordAnchor(
-      point,
-      rank,
-      status,
-      dominant,
-      passesNaturalBreak,
-      passesConsensusFloor,
-      tiedWithDominant,
-      rejectionReasons,
-    );
-    placed.push(point);
+    if (status === "root") roots.push(point);
+    if (status !== "rejected") placed.push(point);
   }
 
   traceAttention(
@@ -1729,7 +1433,7 @@ export function commitVotes(
     roots,
     steps,
     td,
-    cfg ? { ...cfg, naturalBreak: rootCut, consensusFloor: floor } : undefined,
+    cfg ? { ...cfg, consensusFloor: floor } : undefined,
     ranked,
   );
   return { roots, ranked };
@@ -1889,21 +1593,6 @@ function anchorOf(
   return end - start < ctx.space.maxGroup
     ? flatId(ctx, query.subarray(start, end))
     : rarestWindow(ctx, query, hubBound(ctx), [[start, end]]);
-}
-
-export function naturalBreak(votes: number[]): number {
-  if (votes.length <= 1) return votes[0] ?? 0;
-  let breakAt = 1;
-  let steepest = Infinity;
-  for (let i = 1; i < votes.length; i++) {
-    if (votes[i - 1] <= 0) break;
-    const ratio = votes[i] / votes[i - 1];
-    if (ratio < steepest) {
-      steepest = ratio;
-      breakAt = i;
-    }
-  }
-  return votes[breakAt - 1];
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2848,20 +2537,14 @@ async function crossRegionVotes(
       // vote's bytes are literally part of the learnt whole), and FULL root
       // disjointness is the disagreement test: a vote sharing even one root
       // with the junction corroborates it and keeps its say elsewhere.
-      // Counted BEFORE pushing the junction's own vote below: each ORIGINAL
-      // region this ascent explains away is evidence the junction speaks
-      // for, not evidence lost — `absorbed` (RegionVote's breadth-accounting
-      // field) must credit the junction with all of it, not just the ONE
-      // pooled axiom it collapses to.
       // Only EXACT DAG evidence may explain away ordinary votes (exact-vs-approximate.md).
       // Single-synonym and structural-resonance may ADD
       // supporting evidence but never remove it: their evidence is itself
       // approximate (a sibling substitution, or an ANN guess), so treating
       // their byte-containment the way exact containment is treated would
       // let an approximation override a genuine, independently-voted region.
-      let explainedAway = 0;
       // Exact set of ORIGINAL region indices this junction explained away —
-      // recorded live as `superseded.add` fires (never inferred from `absorbed` afterward).
+      // recorded live as `superseded.add` fires.
       const explainedAwayIndices: number[] = [];
       if (tier === "exact") {
         const containerBytes = cachedRead(ctx, cache, best.id, cap);
@@ -2871,7 +2554,6 @@ async function crossRegionVotes(
           const bytes = query.subarray(rv.start, rv.end);
           if (indexOf(containerBytes, bytes, 0) >= 0 && !superseded.has(rv)) {
             superseded.add(rv);
-            explainedAway++;
             if (td) {
               const idx = regions.findIndex((r) =>
                 r.start === rv.start && r.end === rv.end
@@ -2882,38 +2564,11 @@ async function crossRegionVotes(
         }
       }
 
-      // COMPOSING TWO SPLIT FORMS DOES NOT WEAVE A POINT OF ATTENTION.
-      // Region.corroborating marks a form the query's own cut SPLIT and
-      // collectRegions recovered by lookup; poolVotes and commitVotes keep
-      // such evidence out of the breadth ratio and out of the root cut's
-      // distribution.  This path bypassed both: a junction vote is minted
-      // fresh here and carried nothing, so evidence the query never wove
-      // re-entered the root election as a first-class anchor.
-      //
-      // Measured over the suite: 130 accepted junctions, 44 standing on at
-      // least one corroborating region and 12 standing on NOTHING ELSE (both
-      // endpoints corroborating, all structural-resonance tier).  Those 12
-      // are precisely the leak — the query wove neither endpoint.
-      //
-      // The flag is inherited only when EVERY part is corroborating.  One
-      // genuine fold region among the parts means the query did point here,
-      // and the junction anchors on it; that also preserves the case
-      // Region.corroborating's doc calls out as REFUTED to bar (the correct
-      // log record reachable only through a split form still grounds, because
-      // it grounds as evidence for an anchor, not as a topic of its own).
-      // Safe against the explaining-away accounting because that is EXACT
-      // tier only (exact-vs-approximate.md) and an all-corroborating junction has no exact
-      // ordinary vote to absorb.
-      const jointCorroborating = [cand[a], cand[b], ...bestExtras]
-        .every((ri) => regions[ri].corroborating === true);
       out.push({
         start: spanStart,
         end: spanEnd,
         roots: reach.roots,
         w,
-        wFocus: w,
-        absorbed: 1 + explainedAway,
-        ...(jointCorroborating ? { corroborating: true } : {}),
         // The places this junction actually stands on — its two endpoints and
         // any N-ary extras, NOT the merged span [spanStart, spanEnd], which
         // swallows the gap and reads as one neighbourhood.  See
@@ -2933,7 +2588,6 @@ async function crossRegionVotes(
           roots: [...reach.roots],
           sourceRegionIndices: [cand[a], cand[b], ...bestExtras],
           explainedAwayRegionIndices: explainedAwayIndices,
-          absorbed: 1 + explainedAway,
           tier,
           probe: td.crossRegionProbes.length - 1,
           confidence,
@@ -3031,14 +2685,9 @@ export function traceAttention(
       config: {
         annK: cfg.k,
         crossRegionProbeLimit: cfg.k,
-        mode: cfg.mode,
         ...(cfg.N !== undefined ? { corpusN: cfg.N } : {}),
         dimension: ctx.store.D,
         ...(cfg.N !== undefined ? { hubBound: hubBound(ctx) } : {}),
-        estimatorNoise: estimatorNoise(ctx.store.D),
-        ...(cfg.naturalBreak !== undefined
-          ? { naturalBreak: cfg.naturalBreak }
-          : {}),
         ...(cfg.consensusFloor !== undefined
           ? { consensusFloor: cfg.consensusFloor }
           : {}),

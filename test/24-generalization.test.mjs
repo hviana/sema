@@ -20,8 +20,8 @@
 //          independent roots; the reasoner must sequence them by evidence and
 //          combine all into one coherent answer — not silently drop any. (The
 //          trace must also surface more than one ordered anchor.)  The forest
-//          read-out is generic for any K via naturalBreak + span-disjoint
-//          overlap.  Tests here cover
+//          read-out is generic for any K: each point by what it says that
+//          none before it does, span-disjoint.  Tests here cover
 //          K = 2 (the minimum multi-root case).
 //
 // GAP 3.2 — extractByAlignment must extract MULTIPLE pieces, not one span. A
@@ -195,7 +195,7 @@ const ONE_TOPIC_QUERY = SYS +
 /** The premise the two-topic assertions rest on: BOTH topics must actually
  *  raise comparable evidence.  Two points of attention are only expected when
  *  the vote distribution has no dominant winner — that IS the mechanism under
- *  test (naturalBreak reads the distribution), so the premise is asserted
+ *  test, so the premise is asserted
  *  rather than assumed.  The bar is the fold's own quantum: a topic that
  *  out-votes the other by more than W is genuinely dominant, and one root
  *  would then be the CORRECT answer. */
@@ -377,44 +377,6 @@ test("3.1 — a single-topic query is not fragmented", async () => {
   );
 });
 
-// GAP 3.1 — DOCUMENT FREQUENCY, three ways. The consensus climb weights each
-// part's reach by document frequency; requirement 3.1 says it must leverage the
-// INVERSE form (discrimination — what sets a part apart), the DIRECT form (theme
-// — what a part shares with many contexts), AND a COMBINED read applying both to
-// each part on the same input. All three must produce coherent, distinct
-// orderings over the same query — the capability, not one hard-wired weighting.
-test("3.1 — the consensus climb (climbAttention) leverages inverse, direct, AND combined document frequency", async () => {
-  const m = await twoTopicMind();
-  await assertComparableEvidence(m, TWO_TOPIC_QUERY);
-  const q = new TextEncoder().encode(TWO_TOPIC_QUERY);
-
-  // climbAttention is the multi-hierarchical core; each mode is a real read.
-  const inv = await m.climbAttention(q, 16, "inverse");
-  const dir = await m.climbAttention(q, 16, "direct");
-  const cmb = await m.climbAttention(q, 16, "combined");
-  await m.store.close();
-
-  // Each mode resolves the same two-topic forest (independent of the weighting).
-  for (
-    const [name, forest] of [["inverse", inv], ["direct", dir], [
-      "combined",
-      cmb,
-    ]]
-  ) {
-    assert.ok(
-      forest.length >= 2,
-      `${name} did not order multiple points of attention`,
-    );
-  }
-  // COMBINED is inverse+direct applied to each part: strictly the larger vote
-  // (both operations contribute), the defining property of the combined read.
-  assert.ok(
-    cmb[0].vote > inv[0].vote && cmb[0].vote > dir[0].vote,
-    `combined (${cmb[0].vote.toFixed(2)}) must exceed both inverse ` +
-      `(${inv[0].vote.toFixed(2)}) and direct (${dir[0].vote.toFixed(2)})`,
-  );
-});
-
 // GAP 3.1 — the TOPIC count is the data's own answer, not a tuned threshold: a
 // question of K topics gets exactly K answers, in its order.  What an answer
 // leaves unexplained of the question is asked again (closure.md), so the count
@@ -460,31 +422,6 @@ test("3.1 — the number of topics is read from the question, not a constant", a
     assert.equal(got, asked.map(([, a]) => a).join(""), `K = ${k}`);
   }
   await m.store.close();
-});
-
-// GAP 3.1 — the natural break is SCALE-FREE: multiplying every vote by a constant
-// (which a different corpus size / resonance regime would do) must not change the
-// root count. This is the property a fixed absolute threshold could never have.
-test("3.1 — the root decision is scale-invariant (relative, not absolute)", async () => {
-  // naturalBreak is a pure function of the sorted votes; prove the count it
-  // implies is invariant under uniform scaling on representative distributions.
-  const m = await twoTopicMind();
-  // A single-dominant distribution → 1 above the break; a plateau-of-two → 2.
-  const single = [3.66, 1.69, 1.21, 0.59];
-  const two = [2.99, 2.59, 0.82, 0.71];
-  const countAbove = (votes) => {
-    const cut = m.naturalBreak(votes);
-    return votes.filter((v) => v >= cut).length;
-  };
-  await m.store.close();
-  for (const scale of [1, 10, 0.01]) {
-    assert.equal(
-      countAbove(single.map((v) => v * scale)),
-      1,
-      `single @${scale}`,
-    );
-    assert.equal(countAbove(two.map((v) => v * scale)), 2, `two @${scale}`);
-  }
 });
 
 // ─────────────────────────────────────────────────────────────────────────
