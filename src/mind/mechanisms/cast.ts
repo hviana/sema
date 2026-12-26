@@ -239,12 +239,14 @@ export async function counterfactualTransfer(
   // A name the question only starts to write is another's.
   // The substitute is named from its opening, past where the dominant is written,
   // which only leaves the place its answer had.  One the question writes in full
-  // asks for its own answer, and two told the same way are both asked of.
+  // asks for its own answer, and two written so, but for damage, or told the same
+  // way, are both asked of.
   const redirected = held.full(dominant.anchor) ? undefined : argmaxBy(
     pairs.filter(({ first, second, secondNamed }) => {
       if (
         first !== dominant ||
-        held.breaksOff(second.anchor)
+        held.breaksOff(second.anchor) ||
+        held.writesAll(dominant.anchor) && held.writesAll(second.anchor)
       ) return false;
       const form = offsetCanon(ctx, read(ctx, second.anchor));
       const asked = offsetCanon(ctx, query);

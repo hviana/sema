@@ -267,7 +267,7 @@ test("I1: restates rejects a sparse subsequence that isSpanShaped accepts", asyn
   await m.ingest([["what is ice?", "ice is frozen water"]]);
   const enc = (s) => new TextEncoder().encode(s);
   // "cold" is a gap-tolerant subsequence of this sentence (c…o…l…d in order)
-  // but NOT a contiguous run: the fusion gate (restates) must reject it while extraction's multi-piece reading
+  // but NOT a contiguous run: the strict reading (restates) must reject it while extraction's multi-piece reading
   // (isSpanShaped) still accepts it.
   const query = enc("since october, less daylight");
   const short = enc("cold");

@@ -556,13 +556,6 @@ export function fusionLayer(
     // Its own structural gates stay here — this is the layer that can resolve
     // those witnesses, and the law never re-derives one.
     const primary = state.product;
-    // When the answer is structurally drawn from the query itself
-    // (extraction), it already spans all the query's pieces — fusion
-    // would only add noise from unrelated stored contexts.  The gate is
-    // STRICT containment (resolved node in the query's tree, or a contiguous
-    // byte run): a sparse subsequence is found in any long enough query.
-    if (restates(query, primary)) return null;
-
     // WHAT THE ANSWER LEAVES UNEXPLAINED IS A QUESTION OF ITS OWN.  Each stretch
     // the derivation did not price, of the least a composition stands on, is
     // grounded as the whole was, by whichever mechanism grounds it

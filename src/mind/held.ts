@@ -499,7 +499,10 @@ export class Held {
    *  on into what is beside it.  Where nobody says it, it is another thing in the
    *  place of what `x` is about, where the one or the other is a window and
    *  neither less than half of one, for less is damage; any other words, and
-   *  those of every form (`framing`), are another way of asking. */
+   *  those of every form (`framing`), are another way of asking.  Of a thing the
+   *  question writes a window of up to there, what is missing is damage up to a
+   *  window: what is written past it is where the question goes on (`Germnay and
+   *  who wrote …`). */
   private isOtherThing(
     x: Experience,
     gap: Laid["between"][0],
@@ -511,6 +514,10 @@ export class Held {
     return gap.anchored && e > s &&
       (rivals.some((y) => this.isSaidBy(y, gap)) ||
         (more >= W && dominates(less, W) &&
+          !(gone < W && rivals.length > 0 &&
+            rivals.every((y) =>
+              this.own(x, y).some(([a, b]) => form[0] - a >= W && form[0] < b)
+            )) &&
           !framing(this.ctx, this.raw.subarray(s, e))));
   }
 
@@ -1236,6 +1243,12 @@ export class Held {
         beside >= more && more >= W && dominates(less, W) &&
         !framing(this.ctx, this.raw.subarray(s, e));
     });
+  }
+
+  /** Whether the question writes all of a form, or all but damage. */
+  writesAll(id: number): boolean {
+    const x = this.at(id);
+    return x !== null && this.writes(x, this.all(x));
   }
 
   /** Whether the question writes something, and no frame, between two parts of a
