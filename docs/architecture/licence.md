@@ -54,8 +54,13 @@ question asks an experience (`Held.asks`) when
   (`test/154.21`). What the question holds of the one's own passes what it holds
   of the other's by what a window adds (`WINDOW_MASS`), or it writes the one's
   but for damage, and the other's with more or not at all (`test/190.32`); where
-  neither tells, the one it lacks only by damage is meant over one it leaves a
-  window out of (a title without its quotes, `test/190.39`);
+  neither tells, the one it lacks only by damage, or writes on into and puts
+  nothing in the place of (`Frances Carpenter`, of `Frances Aretta Carpenter`,
+  `test/188.1`), is meant over one it leaves a window out of (a title without
+  its quotes, `test/190.39`). A rival in the place of a piece of which it writes
+  what the form is about contests nothing (`test/190.25`), and a form within
+  this one does where the question names, by more, another fact of it (`mother`,
+  inside `grandmother`, `test/156`);
 - what it writes of it is **its own in the store** (`Held.isIts`): of a form it
   leaves a window or more out of, no other experience holds all it writes
   (`heldElsewhere`), proposed or not. The larger the corpus, the more of a form
@@ -135,8 +140,9 @@ or more a character, loses most of its grams to one mark.
 leave to the rest of the question what the two share: `and France?`, after the
 capital of Italy was asked, completes a form the whole question asks
 (`test/36`), and it says no more than the whole does: what that one writes in
-place of a part of a form is no less there. It recalls a piece of what is told,
-never of how others asked: a closing phrase cut from it is no topic (`test/37`,
+place of a part of a form is no less there, unless the premise the stretch goes
+on from says it (`test/159.11`). It recalls a piece of what is told, never of
+how others asked: a closing phrase cut from it is no topic (`test/37`,
 `test/160.5`).
 
 **Said another way.** Where the corpus shows the question's part and the form's
