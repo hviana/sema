@@ -7,11 +7,28 @@ import { Vec } from "../vec.js";
 import { indexOf } from "../bytes.js";
 import type { MindContext } from "./types.js";
 import { spliceAll } from "./types.js";
+import { resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
-import { answers, contains, offsetCanon, substitutes } from "./traverse.js";
+import { answers, contains } from "./traverse.js";
+import { offsetCanon } from "./align.js";
 import { bestHaloMate } from "./match.js";
 import { noLicence } from "./graph-search.js";
 import { rItem, rNode, traceDerivation } from "./trace.js";
+
+/** A form the asker wrote, with the company it keeps. */
+interface Voice {
+  halo: Vec;
+  bytes: Uint8Array;
+  node: number;
+}
+
+/** Whether what the asker wrote already holds the form `id`. */
+function holds(ctx: MindContext, voice: Voice, id: number): boolean {
+  if (voice.node === id || contains(ctx, voice.node, id)) return true;
+  const form = ctx.store.bytesPrefix(id, voice.bytes.length + 1);
+  return form.length <= voice.bytes.length &&
+    indexOf(offsetCanon(ctx, voice.bytes), offsetCanon(ctx, form), 0) >= 0;
+}
 
 /** Re-voice an answer in the asker's own words.  For each recognised form
  *  in the answer, find a concept-sibling in the query (by halo resonance)
@@ -33,7 +50,7 @@ export async function articulate(
     return answer;
   };
 
-  const voices: Array<{ halo: Vec; bytes: Uint8Array; node: number }> = [];
+  const voices: Voice[] = [];
   for (const s of recognise(ctx, query).sites) {
     // payload < 0 is a SINGLE-BYTE leaf (byte leaves occupy the implicit
     // negative id range −256…−1 — see store.ts).  A one-byte form's halo is
@@ -54,6 +71,12 @@ export async function articulate(
     return keep("no asker concept to revoice — answer unchanged");
   }
 
+  // What the asker wrote that leads to the answer was answered by it, in the
+  // corpus's own words: it is what was asked, and stands for nothing in it.
+  const whole = resolve(ctx, answer);
+  const mates = voices.filter((v) =>
+    whole === null || !answers(ctx, v.node, whole)
+  );
   const ans = recognise(ctx, answer);
   const substitutions = new Map<number, Uint8Array>();
   for (const s of ans.sites) {
@@ -61,34 +84,13 @@ export async function articulate(
     if (s.payload < 0) continue;
     const h = store.halo(s.payload);
     if (!h) continue;
-    const found = bestHaloMate(ctx, h, voices, (v) => v.halo);
-    if (!found) continue;
-    const voice = found.item;
     // THE ASKER'S WORDING ALREADY HOLDING THE FORM is not a re-voicing of it:
     // splicing it in would add the asker's other words to the answer.  That is
     // what `contains` asks of the DAG, and the DAG can miss it — the fold cuts
     // `eva director` as `eva d|irector`, so `eva` is no structural child of it
-    // — so the question is also asked of the bytes, the reading that cannot
-    // miss.  Measured (test/106's chain): the answer's `eva`, a halo mate of the
-    // asker's `eva director` because both lead to the same fact, was revoiced
-    // as "The director of eva director is Gustaf Molander."
-    // …under the response's equivalence, as the asker's wording was read:
-    // `ashoka country of citizenship` holds the stored `Ashoka`, and read by
-    // raw bytes it did not — `The country of citizenship of ashoka country of
-    // citizenship is …`.
-    const formBytes = store.bytesPrefix(s.payload, voice.bytes.length + 1);
-    if (
-      voice.node === s.payload || contains(ctx, voice.node, s.payload) ||
-      (formBytes.length <= voice.bytes.length &&
-        indexOf(
-            offsetCanon(ctx, voice.bytes),
-            offsetCanon(ctx, formBytes),
-            0,
-          ) >= 0) ||
-      answers(ctx, voice.node, s.payload)
-    ) {
-      continue;
-    }
+    // — so the question is also asked of the bytes, under the response's
+    // equivalence, as the asker's wording was read.
+    if (voices.some((v) => holds(ctx, v, s.payload))) continue;
     // A form spanning the WHOLE answer is not a concept inside the answer to
     // revoice — substituting it discards the answer and emits the asker's own
     // words back, which is what a conversational store makes tempting: an
@@ -103,15 +105,15 @@ export async function articulate(
     // A REVOICING IS A SUBSTITUTION, and a halo mate is only a proposal: a
     // father and his son keep the same company, and splicing the asker's
     // `Edward de Vere` over the answer's `John de Vere` made the father his own
-    // son.  The corpus's minimal pairs decide (`substitutes`, traverse.ts).
-    if (
-      !substitutes(
-        ctx,
-        answer.subarray(s.start, s.end),
-        voice.bytes,
-        found.score,
-      )
-    ) continue;
+    // son.  The corpus's minimal pairs decide (`bestHaloMate`).
+    const voice = bestHaloMate(
+      ctx,
+      h,
+      mates.filter((v) => !answers(ctx, v.node, s.payload)),
+      (v) => v.halo,
+      (v) => [answer.subarray(s.start, s.end), v.bytes],
+    )?.item;
+    if (voice === undefined) continue;
     substitutions.set(s.payload, voice.bytes);
   }
   if (substitutions.size === 0) {

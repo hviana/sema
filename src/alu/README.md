@@ -28,7 +28,10 @@ from them.
   namespace, as a separately tested exhibit, never as the silent substrate of a
   real-number computation.
 - **Arithmetic is polymorphic over domains.** Exact operands (`bit`, `int`) run
-  on `bigint`. Once a `real` appears, the expression lifts to IEEE doubles.
+  on `bigint`, infix or named alike. Once a `real` appears, the expression lifts
+  to IEEE doubles.
+- **It abstains.** An evaluation has a budget of steps, and one that exceeds it,
+  or iterates without converging, has no answer.
 - **The higher-order list operations take an operation as an argument.** It is
   resolved by the same machinery as any operator: a surface form, or else its
   resonant meaning (`OpContext.resolveOp`). For example, `reduce(xs, +)` is a
@@ -46,13 +49,13 @@ type Value =
 ```
 
 **A symbol carries the polymorphic inverse.** The inverse of a number is its
-negation. The inverse of a symbol is its resonant opposite, found in the
-resonance space rather than by arithmetic. One `inverse` operation dispatches on
-the operand's domain.
+negation. The inverse of a symbol is its resonant opposite, found in the host's
+memory rather than by arithmetic. One `inverse` operation dispatches on the
+operand's domain.
 
 **An `nd` is the only container.** A matrix is an `nd` of `nd`s, and a ragged or
 heterogeneous table needs no new type. Its literal is `[e0,e1,…]`, which
-round-trips through `parseValue`.
+`recogniseValue` reads back: in a query it is one operand.
 
 **Broadcast is defined once** (`OperationRegistry.context`). A scalar operation
 applied to a list lifts element-wise and recurses into nesting:
@@ -88,7 +91,7 @@ only the paths that depend on meaning stay silent.
   of any chunking. One numeral grammar (`numeralEnd`) serves the scanner, the
   evaluator and `parseValue`; a sign is the numeral's where an operand is
   expected (`-3+5`, `2^-1`).
-- **Operations named by meaning,** where a term's gist lands on a learnt anchor
+- **Operations named by meaning,** where the host reads a term as a form
   registered as an operation's meaning. A term is a whole token: what a numeral
   was cut from (the `nd` of `2nd`) names nothing. Over symbols alone, a result
   no resonance grounded is no computation, nor is a value that is no number.
@@ -96,9 +99,8 @@ only the paths that depend on meaning stay silent.
 **Asynchronous reads are resolved before the synchronous kernel runs.**
 `prefetchResonance` resolves operations by meaning. Opposites are resolved on
 demand (`withOppositesOnDemand`): the kernel runs against the opposites resolved
-so far, and is re-run only when it asked for a missing one. Before this, every
-symbol operand of every operation paid one halo query, 30–200 ms of a plain
-dialogue turn that computed nothing.
+so far, and is re-run only when it asked for a missing one, so a turn that
+computes nothing pays for none.
 
 ## Adding an operation
 

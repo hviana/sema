@@ -2,7 +2,7 @@
 //
 // The store's canonical reading of a byte stream — "the id of each single-byte
 // leaf, chained into flat branches" — is a WRITE/READ CONTRACT split across
-// four consumers that previously each re-implemented the chaining loop:
+// four consumers:
 //
 //   WRITE side (training):
 //     • learning.indexSubSpans — interns sliding windows of the two
@@ -17,10 +17,6 @@
 //
 // A single-byte leaf needs no lookup: its id is implicit, −(b+1), so every
 // byte span HAS a kid run and its flat identity is one probe ({@link flatId}).
-//   (geometry.knownPrefixLength is the same convention below the store layer,
-//    expressed through injected `leafAt`/`lookup` capabilities — it cannot
-//    import this module without inverting the dependency spine, so its header
-//    cross-references this file instead.)
 //
 // If the write side's windows or the read side's reach ever change, they must
 // change HERE — a drift between them silently makes recognition stop finding
@@ -28,10 +24,11 @@
 
 import type { MindContext } from "./types.js";
 import { LifeMemo } from "../memo.js";
+import { chainReach, FOLD_ARITY } from "../geometry.js";
 import { flatBytesKids } from "../store.js";
 
 /** The two sliding-window lengths the WRITE side interns over a stream's leaf
- *  ids: W−1 and W (the river's grouping quantum and its off-by-one neighbour,
+ *  ids: W−1 and W (the perceptual quantum and its off-by-one neighbour,
  *  so a form straddling a group boundary is reachable from either cut).
  *
  *  Widening this to cover the reader's full segment scale (W−1..2W) was
@@ -40,6 +37,13 @@ import { flatBytesKids } from "../store.js";
  *  regions are not caused by the index's scale. */
 export function canonicalWindows(W: number): [number, number] {
   return [W - 1, W];
+}
+
+/** How far recognition's exact sweep reaches from every start: `W⁴ + 2r`.
+ *  A stored form longer than this is read only at the stream's edges. */
+export function sweepReach(ctx: MindContext): number {
+  const W = ctx.space.maxGroup;
+  return chainReach(W) * W * W + 2 * FOLD_ARITY;
 }
 
 /** THE FLAT NODE over a byte span — the node the write side interns for a

@@ -61,6 +61,7 @@ import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { Meter } from "../dist/src/meter.js";
+import { contentOf } from "../dist/src/kernel.js";
 
 const ALL = 0x7fffffff;
 
@@ -70,9 +71,6 @@ test("a branch's bytes are reconstructed once, not re-walked", async () => {
   // Long deposits, so the nodes have real interior structure to re-walk.
   await mind.ingest([
     ["alpha", "the quick brown fox jumps over the lazy dog again and again"],
-    // Shares the root's chunks but differs in length by more than a window,
-    // so near dedup rejects it on LENGTH alone (`contentLen`, which never warms
-    // `_bytesCache`) and the reconstruction below still starts cold.
     [
       "beta",
       "the quick brown fox jumps over the lazy cat again and again and again",
@@ -164,7 +162,7 @@ test("a walk's cached parents never change what a later walk reaches", async () 
   // reached depended on what had been asked before it.  A cache may cost speed,
   // never reach (caches.md).
   const { Mind, SQliteStore } = await import("../dist/src/index.js");
-  const { holdersFrom } = await import("../dist/src/mind/junction.js");
+  const { holdersFrom } = await import("../dist/src/mind/holders.js");
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   const pairs = [];
   for (
@@ -239,7 +237,7 @@ test("the hub-window memo is a cache of the store as it is", async () => {
   // Keyed by the bytes object alone, the hub reading of a buffer read before a
   // deposit was returned after it: what was rare stayed rare.
   const { Mind, SQliteStore } = await import("../dist/src/index.js");
-  const { hubWindows } = await import("../dist/src/mind/traverse.js");
+  const { hubWindows } = await import("../dist/src/mind/windows.js");
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([["the zorb", "one"]]);
   const bytes = new TextEncoder().encode("the zorb");
@@ -446,7 +444,7 @@ test("the bridge memo keys the question's guide it picks by", async () => {
   const pick = async (guide, memo) => {
     m.beginResponse(undefined, null);
     if (memo) m.climbMemo = memo;
-    m._edgeGuide = gistOf(m, enc(guide));
+    m._edgeGuide = contentOf(enc(guide));
     const b = await bridge(m, enc("red"), enc("circle"));
     m.endResponse(0);
     return b === null ? null : new TextDecoder().decode(b);
@@ -543,7 +541,7 @@ test("a reopened store answers as the session that wrote it", async () => {
 });
 
 test("a content-length hit records its use without rewriting the memo", async () => {
-  // The near dedup asks lengths by the thousand per deposit.  Under exact-LRU
+  // The mint and the climb ask lengths by the thousand.  Under exact-LRU
   // recency every hit was a Map delete + re-insert, measured at 32.8 ms of a
   // 141.5 ms deposit on a 40,000-row store (23%).  A length is a pure function
   // of the store, so the memo is transparent: a hit sets a use bit, and the

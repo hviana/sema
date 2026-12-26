@@ -1,3 +1,4 @@
+/// <reference lib="es2024.sharedmemory" />
 // store-sqlite.ts — SQLite + rabitq-ivf persistence adapter.
 //
 // SQliteStore extends AbstractStore and implements only the bare essentials
@@ -11,9 +12,9 @@
 //   • STORAGE  — the content-addressed DAG (nodes, edges, metadata) in SQLite,
 //     plus a VectorDatabase for node gists (resonant lookup), in its OWN
 //     SQLite file (`<path>.content.vec`).
-//   • CACHE    — the distributional "company" of each node (its halo), a
-//     derived/regenerable concept layer, in a SEPARATE VectorDatabase,
-//     in its own SQLite file (`<path>.halo.vec`).
+//   • COMPANY  — the distributional halo of each node: its accumulators in the
+//     base, for only ingestion can write them, and a SEPARATE VectorDatabase
+//     over them, in its own SQLite file (`<path>.halo.vec`).
 //
 // Write discipline:
 //
@@ -23,9 +24,9 @@
 //   • One deferred WRITE TRANSACTION: node rows, edges and halo updates are
 //     committed in batches on the flush cadence (and on close/snapshot) rather
 //     than one implicit transaction per node.
-//   • Each of the three SQLite databases (main DAG, content vectors, halo
-//     vectors) is an independent file. The vector databases persist to their
-//     own files on every write — no separate serialisation step is needed.
+//   • The base, what is derived from it (`<path>.derived.sqlite`) and the two
+//     vector databases are independent files; each vector database persists to
+//     its own on every write, with no separate serialisation step.
 
 import { DatabaseSync } from "node:sqlite";
 import { statSync, unlinkSync } from "node:fs";
@@ -48,9 +49,8 @@ import { VectorDatabase } from "./rabitq-ivf/src/index.js";
 export interface SQliteStoreOptions extends Partial<StoreConfig> {
   path?: string;
   D?: number;
-  /** Fold group size used during training — tells indexSubtree how tight the
-   *  reach-net epsilon should be (1 − 1/(2·maxGroup)). Defaults to the
-   *  Mind's geometry.maxGroup. */
+  /** The fold's window the store was written under. Defaults to the Mind's
+   *  geometry.maxGroup. */
   maxGroup?: number;
   /** Query-side RaBitQ estimator precision for both vector indices. */
   queryBits?: number;
@@ -67,7 +67,7 @@ export interface SQliteStoreOptions extends Partial<StoreConfig> {
 const SCHEMA_BASE = `
 
 -- Content-addressed lookup goes through ONE small integer index: h is the
--- FNV-1a hash of the row's content key (leaf bytes, or the packed kid ids of a
+-- 32-bit hash of the row's content key (leaf bytes, or the packed kid ids of a
 -- mixed branch). Indexing the hash instead of the blob itself means the lookup
 -- index stores ~9 bytes per node rather than a full copy of every leaf and kid
 -- blob (which doubled the table); the point query fetches the h-candidates and
@@ -88,11 +88,14 @@ CREATE TABLE IF NOT EXISTS edge (
   seq INTEGER PRIMARY KEY
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_edge ON edge(src, dst);
+-- Each holds its rows in learnt order (an index entry ends in the rowid, and
+-- seq is the rowid), so the first rows of a fan-out are the first read.
+CREATE INDEX IF NOT EXISTS idx_edge_src ON edge(src);
 CREATE INDEX IF NOT EXISTS idx_edge_dst ON edge(dst);
 CREATE TABLE IF NOT EXISTS halo (
   id   INTEGER PRIMARY KEY,
-  vec  BLOB NOT NULL,
-  mass REAL NOT NULL DEFAULT 0
+  mass REAL NOT NULL DEFAULT 0,
+  vec  BLOB NOT NULL
 );
 -- WHOLES: the roots a deposit learnt whole (a context, a continuation, a bare
 -- experience).  Recorded apart from the halo, which records company.
@@ -137,15 +140,6 @@ CREATE TABLE IF NOT EXISTS kid (
   child  INTEGER NOT NULL,
   parent INTEGER NOT NULL,
   PRIMARY KEY (child, parent)
-) WITHOUT ROWID;
--- The kid rows of the forms a deposit learnt WHOLE, keyed by the whole's
--- length: the near dedup's proposals (store.ts nearDedupTarget) — the wholes
--- holding a kid, within a length band — are one range read.  ~3% of kid's rows.
-CREATE TABLE IF NOT EXISTS whole_kid (
-  child INTEGER NOT NULL,
-  len   INTEGER NOT NULL,
-  whole INTEGER NOT NULL,
-  PRIMARY KEY (child, len, whole)
 ) WITHOUT ROWID;
 -- CONTAINMENT: the chunks a sub-span flat branch OVERLAPS (inside one, or across
 -- a boundary), for children that are not among any parent's kids list.  The
@@ -212,7 +206,8 @@ CREATE TABLE IF NOT EXISTS sketch (
   ids BLOB
 );
 -- The derived layer's own cursors (canon.upto, the compaction watermark) and
--- 'derived.base': the base's next node id when this layer last committed.
+-- 'derived.base': the base's next node id and last commit when this layer
+-- last held all of it.
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   val TEXT NOT NULL
@@ -258,18 +253,22 @@ class NodeBloom {
     }
     return true;
   }
-  /** Whether the filter is due for a bigger rebuild (< 12 bits/key). */
+  /** Whether the filter is due for a bigger rebuild (< 12 bits/key).  At the
+   *  ceiling there is none, and the false positives drift up instead. */
   get saturated(): boolean {
-    return this.n * 12 > this.bits.length * 8;
+    const bits = this.bits.length * 8;
+    return this.n * 12 > bits && bits < 2 ** BLOOM_LOG2_MAX;
   }
 }
 
+const BLOOM_LOG2_MAX = 30;
+
 /** log2 of the bloom bit count sized for `n` keys at 16 bits/key, clamped to
- *  [17, 30] — 16 KiB floor, 128 MiB ceiling (past ~90M nodes the FPR is
- *  allowed to drift up rather than RAM). */
+ *  [17, {@link BLOOM_LOG2_MAX}] — 16 KiB floor, 128 MiB ceiling (past ~90M
+ *  nodes the FPR is allowed to drift up rather than RAM). */
 function bloomLog2For(n: number): number {
   let log2 = 17;
-  while (log2 < 30 && (1 << log2) < n * 16) log2++;
+  while (log2 < BLOOM_LOG2_MAX && (1 << log2) < n * 16) log2++;
   return log2;
 }
 
@@ -307,8 +306,6 @@ export class SQliteStore extends AbstractStore implements Store {
    *  before the probe that could see it — a false negative would mint a
    *  duplicate node and silently break hash-consing. */
   private _bloom: NodeBloom | null = null;
-  /** Dedup probes answered by the filter alone this session (observability). */
-  bloomSkips = 0;
   /** The same negative filter over the CANON index's key hashes.  Recognition's
    *  canonical admission and the join's canonical entity scan ask `canonFind`
    *  once per probed span, and almost every answer is "no such key" — on an
@@ -352,9 +349,7 @@ export class SQliteStore extends AbstractStore implements Store {
     const config: StoreConfig = {
       efSearch: opts.efSearch ?? d.efSearch,
       compactEveryNWrites: opts.compactEveryNWrites ?? d.compactEveryNWrites,
-      overfetch: opts.overfetch ?? d.overfetch,
       batchSize: opts.batchSize ?? d.batchSize,
-      nearDedup: opts.nearDedup ?? d.nearDedup,
       bytesCacheMax: opts.bytesCacheMax ?? d.bytesCacheMax,
       recCacheBytes: opts.recCacheBytes ?? d.recCacheBytes,
       pendingGistBytes: opts.pendingGistBytes ?? d.pendingGistBytes,
@@ -409,7 +404,7 @@ export class SQliteStore extends AbstractStore implements Store {
   private configure(db: DatabaseSync): DatabaseSync {
     // Page size matched to the store's row grain BEFORE any table exists (a
     // no-op on a non-empty database). Every table here holds small rows —
-    // packed kid/contain pairs, byte-packed flat branches, quantized halos —
+    // packed kid/contain pairs, byte-packed flat branches, packed halos —
     // so SQLite's default 4 KiB pages carry mostly slack; 1 KiB pages keep
     // leaf-page fill high at a negligible extra tree depth.
     db.exec("PRAGMA page_size = 1024;");
@@ -476,7 +471,7 @@ export class SQliteStore extends AbstractStore implements Store {
       }
     }
 
-    // Recover maxGroup from meta so indexSubtree uses the training-time value.
+    // The window this store was written under.
     {
       const row = this.sqlite.prepare(
         "SELECT val FROM meta WHERE key = 'geometry.maxGroup'",
@@ -506,14 +501,10 @@ export class SQliteStore extends AbstractStore implements Store {
       }
     }
 
-    // Persist maxGroup to meta when opening a FRESH store (no rows yet) so
-    // indexSubtree always sees the training-time value even when the store is
-    // accessed without a Mind / full snapshot.
-    if (this._nextId === 0) {
-      this.sqlite.prepare(
-        "INSERT OR IGNORE INTO meta (key, val) VALUES ('geometry.maxGroup', ?)",
-      ).run(String(this._maxGroup));
-    }
+    // …and kept from the first opening, with or without a Mind over it.
+    this.sqlite.prepare(
+      "INSERT OR IGNORE INTO meta (key, val) VALUES ('geometry.maxGroup', ?)",
+    ).run(String(this._maxGroup));
 
     this.content = this.openVectorDB("content");
     this.halos = this.openVectorDB("halo");
@@ -561,21 +552,37 @@ export class SQliteStore extends AbstractStore implements Store {
       "SELECT MAX(id) AS m FROM node",
     ).get() as { m: number | null }).m ?? -1) + 1;
 
-    this._bloomLoad();
     this._derivedCatchUp();
+    this._bloomLoad();
   }
 
   /** Where the derived layer stands behind the base (see {@link
    *  Store.derivedLag}); null when current. */
   private _derivedFrom: number | null = null;
 
-  /** On open: a store whose derived layer last saw fewer nodes than
-   *  the base holds re-derives what the store alone can — the reverse index of
+  /** On open: a store whose derived layer lacks the base's last commit
+   *  re-derives what the store alone can — the reverse index of
    *  the nodes it has not seen — and records where the rest (containment,
-   *  read off the deposits' trees) must resume. */
+   *  read off the deposits' trees) must resume.  A layer AHEAD of the base (its
+   *  file outlived commits the base lost, or came with another base) names
+   *  nodes the base does not hold: it is no layer of this base, and is dropped
+   *  to be derived whole. */
   private _derivedCatchUp(): void {
-    const covered = Number(this._dbGetMeta("derived.base") ?? 0);
-    if (covered >= this._nextId) return;
+    this._commits = Number(this._dbGetMeta("base.commits") ?? 0);
+    const held = this._dbGetMeta("derived.base");
+    if (held === this.baseMark()) {
+      this._edgeSrcCount = Number(this._dbGetMeta("derived.sources") ?? -1);
+      return;
+    }
+    const [nodes, commits] = (held ?? "0:0").split(":").map(Number);
+    const ahead = nodes > this._nextId || commits > this._commits;
+    if (ahead) {
+      this._dbBeginTx();
+      this._dbClearDerived();
+      this._dbCommitTx();
+    }
+    if (this._nextId === 0) return;
+    const covered = ahead ? 0 : nodes;
     this._derivedFrom = covered;
     const scan = this.sqlite!.prepare(
       "SELECT id, kids FROM node WHERE id >= ? AND kids IS NOT NULL " +
@@ -593,11 +600,6 @@ export class SQliteStore extends AbstractStore implements Store {
         this._dbInsertKid(c, id);
       }
     }
-    const wholes = this.sqlite!.prepare("SELECT id FROM whole WHERE id >= ?");
-    wholes.setReturnArrays(true);
-    for (const [id] of wholes.iterate(covered) as IterableIterator<[number]>) {
-      this.recordWholeKids(id);
-    }
     this._dbCommitTx();
   }
 
@@ -609,8 +611,8 @@ export class SQliteStore extends AbstractStore implements Store {
   /** {@link Store.markDerivedCurrent} */
   override markDerivedCurrent(): void {
     this._derivedFrom = null;
-    this._dbBeginTx();
-    this._dbCommitTx(); // stamps derived.base with the current node count
+    this._stamped = ""; // the mark may have been dropped with its layer
+    this._dbStampDerived();
   }
 
   // ── negative dedup filter: load / rebuild / persist ────────────────────
@@ -718,13 +720,31 @@ export class SQliteStore extends AbstractStore implements Store {
     if (!this._inTx || !this.sqlite) return;
     // The canon filter commits WITH the rows it covers — see canon_bloom.
     this._canonBloomPersist();
+    this._dbSetMeta("base.commits", String(++this._commits));
     this._inTx = false; // clear first so a throw can't wedge us mid-commit
     this.sqlite.exec("COMMIT");
-    if (this._derivedFrom === null) {
-      this._dbSetMeta("derived.base", String(this._nextId));
-    }
     this.derived!.exec("COMMIT");
     this.boundWal();
+  }
+
+  /** Written once the indexes hold the base's last commit: a crash before it
+   *  leaves them behind the mark, and the repair begins there. */
+  protected override _dbStampDerived(): void {
+    if (!this.sqlite || this._derivedFrom !== null) return;
+    const mark = this.baseMark();
+    if (this._stamped === mark) return;
+    this._dbSetMeta("derived.base", mark);
+    this._dbSetMeta("derived.sources", String(this.edgeSourceCount()));
+    this._stamped = mark;
+  }
+  /** What `derived.base` holds. */
+  private _stamped = "";
+  /** The commits the base has made: a deposit of known nodes adds an edge or
+   *  pours a halo, and no node. */
+  private _commits = 0;
+  /** The base as last committed: its next node id, and which commit it is. */
+  private baseMark(): string {
+    return `${this._nextId}:${this._commits}`;
   }
 
   /** End a log that has grown past {@link WAL_BOUND_BYTES}.  The store keeps
@@ -801,10 +821,7 @@ export class SQliteStore extends AbstractStore implements Store {
     h: number,
     bytes: Uint8Array,
   ): NodeId | null {
-    if (this._bloom && !this._bloom.mightContain(h)) {
-      this.bloomSkips++;
-      return null;
-    }
+    if (this._bloom && !this._bloom.mightContain(h)) return null;
     if (!this._selLeaf) {
       this._selLeaf = this.sqlite!.prepare(
         "SELECT id FROM node WHERE h = ? AND leaf = ? AND kids IS NULL LIMIT 1",
@@ -818,10 +835,7 @@ export class SQliteStore extends AbstractStore implements Store {
     h: number,
     bytes: Uint8Array,
   ): NodeId | null {
-    if (this._bloom && !this._bloom.mightContain(h)) {
-      this.bloomSkips++;
-      return null;
-    }
+    if (this._bloom && !this._bloom.mightContain(h)) return null;
     if (!this._selFlat) {
       this._selFlat = this.sqlite!.prepare(
         "SELECT id FROM node WHERE h = ? AND leaf = ? AND kids IS NOT NULL LIMIT 1",
@@ -835,19 +849,14 @@ export class SQliteStore extends AbstractStore implements Store {
    *  added before any probe can see it), so `false` is exact. */
   protected override _dbFlatMayExist(h: number, bytes: Uint8Array): boolean {
     if (this._bloom === null) return super._dbFlatMayExist(h, bytes);
-    if (this._bloom.mightContain(h)) return true;
-    this.bloomSkips++;
-    return false;
+    return this._bloom.mightContain(h);
   }
 
   protected _dbFindBranchByKids(
     h: number,
     packed: Uint8Array,
   ): NodeId | null {
-    if (this._bloom && !this._bloom.mightContain(h)) {
-      this.bloomSkips++;
-      return null;
-    }
+    if (this._bloom && !this._bloom.mightContain(h)) return null;
     if (!this._selKids) {
       this._selKids = this.sqlite!.prepare(
         "SELECT id FROM node WHERE h = ? AND kids = ? LIMIT 1",
@@ -868,33 +877,6 @@ export class SQliteStore extends AbstractStore implements Store {
     this._insertKid.run(child, parent);
   }
 
-  private _insWholeKid: any = null;
-  protected _dbInsertWholeKid(child: NodeId, len: number, whole: NodeId): void {
-    if (!this._insWholeKid) {
-      this._insWholeKid = this.derived!.prepare(
-        "INSERT OR IGNORE INTO whole_kid (child, len, whole) VALUES (?, ?, ?)",
-      );
-    }
-    this._insWholeKid.run(child, len, whole);
-  }
-
-  private _selWholesSized: any = null;
-  protected _dbGetWholesSized(
-    child: NodeId,
-    lo: number,
-    hi: number,
-  ): NodeId[] {
-    if (!this._selWholesSized) {
-      this._selWholesSized = this.derived!.prepare(
-        "SELECT whole FROM whole_kid WHERE child = ? AND len BETWEEN ? AND ?",
-      );
-      this._selWholesSized.setReturnArrays(true);
-    }
-    return (this._selWholesSized.all(child, lo, hi) as Array<[NodeId]>).map(
-      (r) => r[0],
-    );
-  }
-
   protected _dbGetParents(id: NodeId): NodeId[] {
     if (!this._selParents) {
       this._selParents = this.derived!.prepare(
@@ -912,7 +894,7 @@ export class SQliteStore extends AbstractStore implements Store {
   protected _dbGetParentsFirst(id: NodeId, limit: number): NodeId[] {
     if (!this._selParentsFirst) {
       this._selParentsFirst = this.derived!.prepare(
-        "SELECT parent FROM kid WHERE child = ? LIMIT ?",
+        "SELECT parent FROM kid WHERE child = ? ORDER BY parent LIMIT ?",
       );
     }
     return (this._selParentsFirst.all(id, limit) as Array<{ parent: number }>)
@@ -1135,7 +1117,7 @@ export class SQliteStore extends AbstractStore implements Store {
   protected _dbGetPrevEdges(id: NodeId): NodeId[] {
     if (!this._selPrev) {
       this._selPrev = this.sqlite!.prepare(
-        "SELECT src FROM edge WHERE dst = ? ORDER BY seq DESC",
+        "SELECT src FROM edge WHERE dst = ? ORDER BY seq ASC",
       );
     }
     return (this._selPrev.all(id) as Array<{ src: number }>).map((r) => r.src);
@@ -1156,7 +1138,7 @@ export class SQliteStore extends AbstractStore implements Store {
   protected _dbGetPrevEdgesFirst(id: NodeId, limit: number): NodeId[] {
     if (!this._selPrevFirst) {
       this._selPrevFirst = this.sqlite!.prepare(
-        "SELECT src FROM edge WHERE dst = ? ORDER BY seq DESC LIMIT ?",
+        "SELECT src FROM edge WHERE dst = ? ORDER BY seq ASC LIMIT ?",
       );
     }
     return (this._selPrevFirst.all(id, limit) as Array<{ src: number }>)
@@ -1165,16 +1147,15 @@ export class SQliteStore extends AbstractStore implements Store {
 
   private _selPrevCount: any = null;
 
-  /** {@link Store.prevCount} — one indexed COUNT over idx_edge_dst, never a
-   *  row materialisation (a common continuation's reverse fan-in is
-   *  corpus-sized). */
-  override prevCount(id: NodeId): number {
+  /** One indexed COUNT over idx_edge_dst that stops at `limit` (a common
+   *  continuation's reverse fan-in is corpus-sized). */
+  protected _dbPrevCount(id: NodeId, limit: number): number {
     if (!this._selPrevCount) {
       this._selPrevCount = this.sqlite!.prepare(
-        "SELECT COUNT(*) AS n FROM edge WHERE dst = ?",
+        "SELECT COUNT(*) AS n FROM (SELECT 1 FROM edge WHERE dst = ? LIMIT ?)",
       );
     }
-    return (this._selPrevCount.get(id) as { n: number }).n;
+    return (this._selPrevCount.get(id, limit) as { n: number }).n;
   }
 
   private _selSrcExists: any = null;
@@ -1197,7 +1178,16 @@ export class SQliteStore extends AbstractStore implements Store {
     ).n;
   }
 
-  // -- Halos (durable 2-bit quantized rows) --
+  // -- Halos (durable rows: exact integer sums) --
+
+  private _selHaloMass: any = null;
+  protected _dbHaloMass(id: NodeId): number {
+    this._selHaloMass ??= this.sqlite!.prepare(
+      "SELECT mass FROM halo WHERE id = ?",
+    );
+    const r = this._selHaloMass.get(id) as { mass: number } | undefined;
+    return r?.mass ?? 0;
+  }
 
   protected _dbGetHalo(
     id: NodeId,
@@ -1334,14 +1324,16 @@ export class SQliteStore extends AbstractStore implements Store {
     this._canonBloomDirty = false;
   }
 
-  canonFind(h: number): number[] {
+  canonFind(h: number, limit: number): number[] {
     if (!this._canonFilter().mightContain(h)) return [];
     if (!this._selCanon) {
       this._selCanon = this.derived!.prepare(
-        "SELECT id FROM canon WHERE h = ?",
+        "SELECT id FROM canon WHERE h = ? ORDER BY id LIMIT ?",
       );
     }
-    return (this._selCanon.all(h) as Array<{ id: number }>).map((r) => r.id);
+    return (this._selCanon.all(h, limit) as Array<{ id: number }>).map((r) =>
+      r.id
+    );
   }
 
   // -- Constituent sketch (Store optional capability) --
@@ -1464,6 +1456,14 @@ export class SQliteStore extends AbstractStore implements Store {
     return this.content ? this.content.lastQueryStorageReads : 0;
   }
 
+  protected _vecContentLastScored(): number {
+    return this.content ? this.content.lastQueryDistanceComputations : 0;
+  }
+
+  protected _vecHaloLastScored(): number {
+    return this.halos ? this.halos.lastQueryDistanceComputations : 0;
+  }
+
   protected _vecContentPhysicalSize(): number {
     return this.content ? this.content.physicalSize : 0;
   }
@@ -1488,14 +1488,24 @@ export class SQliteStore extends AbstractStore implements Store {
 
   // -- The derived layer --
 
+  /** {@link Store.clearDerived}, the vector files being replaced: the WAL
+   *  thread lets go of them first. */
+  override async clearDerived(): Promise<void> {
+    await this._ensureReady();
+    await this.pauseWalThread();
+    try {
+      await super.clearDerived();
+    } finally {
+      if (this._wal) Atomics.store(this._wal.flag, 0, WAL_RUN);
+    }
+  }
+
   /** {@link AbstractStore._dbClearDerived} — inside the caller's transaction.
    *  The vector indexes live in their own files, so they are closed, removed
    *  and opened empty. */
   protected _dbClearDerived(): void {
-    // The vector files are replaced below: the WAL thread lets go of them.
-    this.askWalThread(WAL_PAUSE);
     this.derived!.exec(
-      "DELETE FROM kid; DELETE FROM whole_kid; DELETE FROM contain; " +
+      "DELETE FROM kid; DELETE FROM contain; " +
         "DELETE FROM bloom; " +
         "DELETE FROM canon; DELETE FROM canon_bloom; DELETE FROM sketch;",
     );
@@ -1517,7 +1527,6 @@ export class SQliteStore extends AbstractStore implements Store {
       if (name === "content") this.content = this.openVectorDB(name);
       else this.halos = this.openVectorDB(name);
     }
-    if (this._wal) Atomics.store(this._wal.flag, 0, WAL_RUN);
   }
 
   /** The WAL thread ({@link SQliteStoreOptions.walThread}) and the word the
@@ -1526,13 +1535,18 @@ export class SQliteStore extends AbstractStore implements Store {
     | { worker: Worker; flag: Int32Array; ended: Promise<void> }
     | null = null;
 
-  /** Ask the WAL thread to pause, and wait for its answer: it closes its
-   *  connections first, so the caller may replace the files. */
-  private askWalThread(ask: number): void {
+  /** Ask the WAL thread to pause, and await its answer: it closes its
+   *  connections first, so the caller may replace the files.  A thread that has
+   *  ended holds none and never answers, so its end is awaited too; a blocking
+   *  wait would keep it from being heard. */
+  private async pauseWalThread(): Promise<void> {
     const w = this._wal;
     if (w === null) return;
-    Atomics.store(w.flag, 0, ask);
-    Atomics.wait(w.flag, 0, ask, 60_000);
+    w.worker.ref(); // the answer is awaited: the process lives to see it
+    Atomics.store(w.flag, 0, WAL_PAUSE);
+    const answer = Atomics.waitAsync(w.flag, 0, WAL_PAUSE);
+    await Promise.race([answer.value, w.ended]);
+    w.worker.unref();
   }
 
   /** The store's connections close first, so the WAL thread's are the last:

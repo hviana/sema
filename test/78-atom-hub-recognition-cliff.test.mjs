@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { recognise } from "../dist/src/mind/recognition.js";
-import { corpusN } from "../dist/src/mind/traverse.js";
+import { corpusN } from "../dist/src/mind/scale.js";
 import { atomIsHub } from "../dist/src/geometry.js";
 
 const CHAIN = [

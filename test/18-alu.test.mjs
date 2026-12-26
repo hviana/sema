@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { defaultMechanisms, Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
+import { Alu, QueryParser } from "../dist/src/alu/src/index.js";
 
 // =========================================================================
 // THE ALU — arithmetic / logic / numerical computation as learned facts
@@ -86,6 +87,15 @@ test("spaced arithmetic is the same as packed — the separator is bridged, not 
 
 // ── 4. Unary operations recognised by their NAME ─────────────────────────
 
+test("an operation written with a slip is that operation; a word the memory holds is itself", async () => {
+  const m = mk();
+  await m.ingest("a plum and a mule stood by the sum of the parts");
+  assert.equal(await m.respondText("multipy 3 4"), "12");
+  assert.equal(await m.respondText("subtrct 9 4"), "5");
+  assert.doesNotMatch(await m.respondText("plum 3 4"), /^7$/);
+  await m.store.close();
+});
+
 test("a named unary op applies to its operand", async () => {
   const m = mk();
   assert.equal(await m.respondText("sqrt 144"), "12");
@@ -156,6 +166,33 @@ test("a mind registered without the ALU does not compute", async () => {
   assert.ok(!m.mechanisms.some((x) => x.name === "alu"));
   // No arithmetic learnt and no ALU → "2+2" is not grounded as "4".
   assert.notEqual(await m.respondText("2+2"), "4");
+  await m.store.close();
+});
+
+// ── 8b. Every reading ends: an operation consumes the term that named it ──
+
+test("an operation named after its operand ends, whatever the operation", async () => {
+  // A fired span that leaves its own operator in the stream fires again for
+  // ever.  Infix is an operand on both sides; a unary op after its number names
+  // nothing.
+  const parser = new QueryParser(new Alu());
+  for (const { form } of new Alu().registry.formEntries()) {
+    for (
+      const q of [`5 ${form}`, `${form} 5`, `5 ${form} 3`, `2.6.10 ${form}`]
+    ) {
+      const bytes = new TextEncoder().encode(q);
+      for (const s of await parser.parse(bytes)) {
+        assert.ok(s.i >= 0 && s.i < s.j && s.j <= bytes.length, q);
+      }
+    }
+  }
+  const m = mk();
+  assert.equal(await m.respondText("7 minus 2"), "5");
+  assert.equal(await m.respondText("sqrt 144"), "12");
+  assert.notEqual(await m.respondText("in 2.6.10 not"), "in 2.6.0");
+  // Nor does a size run away: each of these is refused before it is computed.
+  assert.equal(await m.respondText("9^9^9^9"), "");
+  await m.respondText("what is pow 9 pow 9 9");
   await m.store.close();
 });
 

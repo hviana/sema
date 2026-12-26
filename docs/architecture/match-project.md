@@ -9,20 +9,23 @@
 
 **Match: where the question sits in a learnt form.**
 
-- `locate` — the graded ladder, exact bytes → halo role → gist
+- `locate` — the graded ladder, exact bytes → halo role
   (`exact-vs-approximate.md`), returning the span found and whether it is the
   needle's (`Located`).
 - `alignRuns` — literal `W`-gram runs, the weave.
 - `alignGraded` — literal runs plus halo-matched sites and climb proposals.
 - `alignAround` / `frameSlots` — one monotone chain from the origin, gaps
-  contracted to their varying core: what `reference` and the bridge judge.
-- `bestHaloMate` — the best halo match within a list.
+  contracted to their varying core: what `reference` judges.
+- `orderedRuns` — runs in one order on both sides, each clipped where two meet:
+  what `held.ts` and `extraction` place a whole form by.
+- `bestHaloMate` — who of a list may stand for a form: the corpus's licence
+  first, then the nearest company.
 - `analogyStrength` / `sharedFrameStrength` — distributional and structural
   analogy.
 
 **Project: which way to move along the store from the match.**
 
-- `follow` — forward to a fixpoint, or to a fork the question names nothing of
+- `follow` — forward one hop, and past it as far as the question names
   (`chainNext`). The first hop may be a `conceptHop`, which borrows a halo
   sibling's edge.
 - `reverseContext` — backward, to a context.
@@ -32,7 +35,7 @@
 "contained", and they are not interchangeable:
 
 - `isSpanShaped` — the open reading: a sparse subsequence.
-- `containsSpan` — the strict reading: a contiguous run, or a resolved node.
+- `restates` (`derivation.ts`) — the strict reading: a contiguous run.
 
 One more gate function: `skillExemplar` maps an anchor to its context and
 answer.
@@ -43,8 +46,8 @@ Every threshold behind a gate is derived in `geometry.ts`.
 
 - **`frameSlots` reports.** It contracts every gap to its varying core
   (`contractGap`), tags it as a `substitution`, `insertion` or `deletion`, keeps
-  its uncontracted position (`gq`), and attaches `covered`, the bytes the frame
-  accounts for. It applies no gate.
+  its uncontracted position (`gq`), and gives the runs `matched`, the frame
+  itself. It applies no gate.
 - **`reference` judges, byte for byte** (`reference.md`).
 - **`Precomputed.frames` is the inventory.** It enumerates every pairing and
   elects nothing. Its supply is the one inventory of proposed instances
@@ -58,15 +61,14 @@ shaped like `reference`, and it hid three of four real pairings from every other
 consumer, including a definite description standing where a noun stands. So each
 consumer owns its own refusal:
 
-- `reference`'s frame reading requires dominance, substitutions only, a shared
-  window, agreement on the outcome, and voiced referents of at least `W` that
-  are a minority of the question; its precedents, a majority.
-- `recall`'s substitution bridge applies its own gates to the same reading
-  (`recall.md`).
+- `reference`'s frame reading requires substitutions only that say no more than
+  the frame, a shared window, agreement on the outcome, and voiced referents of
+  at least `W`; its precedents, a majority.
+- `recall` reads no frame: it asks what the question holds (`recall.md`).
 
 ## Pins
 
 - `test/47` — the frame reading split into matcher, inventory and gate.
-- `test/50` — the shared guards of CAST and `reference`.
+- `test/50` — no comparison dismisses what the store knows.
 - `test/76-reference-binding`, `test/31` I1 — `frameSlots` reports every
   pairing; the two readings of "contained" differ.

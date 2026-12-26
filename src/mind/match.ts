@@ -9,9 +9,9 @@
 //   ─────────────────── ────────────────────────────── ───────────── ────────────────
 //   cover follow-edge   exact (content-addressed)      forward       —
 //   concept hop         halo sibling                   forward       conceptThreshold
-//   recall tier 0–1     identity / whole-query gist    fwd/reverse   identityBar
-//   skill extraction    locate() ladder (exact→halo→   read-out      per-step gates
-//                       gist) on the exemplar's frames
+//   recall tier 0–1     identity / the query's forms    fwd/reverse   bytes
+//   skill extraction    locate() ladder (exact→halo)   read-out      per-step gates
+//                       on the exemplar's frames
 //   CAST substitution   alignGraded() (graded ladder:  insert        frame shapes
 //                       literal W-grams → halo sites)
 //   CAST comparison     analogyStrength() (halo,       juxtapose     conceptThreshold
@@ -29,34 +29,22 @@
 // tuned); the STRUCTURAL gate that is a byte predicate rather than a
 // threshold — isSpanShaped — lives here beside the matchers it gates.
 
-import { cosine, Vec } from "../vec.js";
-import { LifeMemo } from "../memo.js";
+import { type Content, contentOf, contrast } from "../kernel.js";
+import { unionSpans } from "./derivation.js";
 import type { Hit } from "../store.js";
-import {
-  conceptThreshold,
-  dominates,
-  identityBar,
-  phraseCap,
-} from "../geometry.js";
-import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
+import { LifeMemo } from "../memo.js";
 import type { MindContext } from "./types.js";
+import { CONCEPT, type Site, STEP } from "./graph-search.js";
+import { cosine, Vec } from "../vec.js";
+import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
+import { chainNext, chooseAmong, chooseNext, guidedFirst } from "./choice.js";
+import { conceptThreshold, phraseCap } from "../geometry.js";
+import { read, resolve } from "./primitives.js";
+import { hubBound, hubCap } from "./scale.js";
+import { recognise } from "./recognition.js";
+import { sharedStretches } from "./align.js";
+import { substitutionGrade } from "./substitution.js";
 import { windowAt } from "./canonical.js";
-import { foldTree, gistOf, perceive, read, resolve } from "./primitives.js";
-import {
-  argmaxCosine,
-  chainNext,
-  chooseAmong,
-  chooseNext,
-  guidedFirst,
-  hubBound,
-  hubCap,
-  identicalParts,
-  spanHalo,
-  substitutes,
-  substitutionGrade,
-} from "./traverse.js";
-import { recognise, segment } from "./recognition.js";
-import type { Site } from "./graph-search.js";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // MATCHERS — locating learned structure in/against bytes, by graded strictness
@@ -65,8 +53,7 @@ import type { Site } from "./graph-search.js";
 /** Where {@link locate} found a needle: the span the HAYSTACK holds there,
  *  with its own start and end, and whether its bytes ARE the needle's.  A
  *  relaxed tier finds a span that plays the needle's part — a query form
- *  whose distributional role matches it, or a segment whose gist does — not
- *  the needle's bytes, so its length is the span's, never the needle's, and
+ *  whose distributional role matches it — not the needle's bytes, so its length is the span's, never the needle's, and
  *  `exact: false` says an equivalence, not identity, made it correspond. */
 export interface Located {
   start: number;
@@ -82,10 +69,6 @@ export interface Located {
  *  1. exact    — literal byte match (the fast path).
  *  2. halo     — the needle's distributional role matches a recognised query
  *                form (`sites`, in the haystack's own positions).
- *  3. gist     — the needle's perceived gist proposes a haystack segment
- *                (gate: identityBar — scale-aware), and the segment's bytes
- *                decide: the parts where it and the needle differ must be
- *                identical (`identicalParts`).
  *
  *  Returns the span found, in the haystack's positions, or null. */
 export function locate(
@@ -112,18 +95,9 @@ export function locate(
           frameHalo,
           sites.filter((s) => s.start >= fromPos),
           (s) => ctx.store.halo(s.payload),
+          (s) => [needle, haystack.subarray(s.start, s.end)],
         );
-        // The site PLAYS the frame's part by its company; the corpus's minimal
-        // pairs decide whether it may stand for the frame (`substitutes`).
-        if (
-          bestSite !== null &&
-          substitutes(
-            ctx,
-            needle,
-            haystack.subarray(bestSite.item.start, bestSite.item.end),
-            bestSite.score,
-          )
-        ) {
+        if (bestSite !== null) {
           return {
             start: bestSite.item.start,
             end: bestSite.item.end,
@@ -134,41 +108,6 @@ export function locate(
     }
   }
 
-  // 3. Gist resonance: the frame's perceived gist against haystack segments.
-  const frameGist = gistOf(ctx, needle);
-  const segments = segment(ctx, haystack.subarray(fromPos));
-  // The gist tier claims the WHOLE needle corresponds to a segment — an
-  // identity claim over `needle.length` bytes, so its bar is the scale-aware
-  // {@link identityBar} (one river window of tolerated foreign bytes), not
-  // the fixed estimator floor.  For quantum-sized frames the two coincide;
-  // for long needles the fixed bar accepted segments that differed by whole
-  // windows.
-  const bestSeg = argmaxCosine(
-    frameGist,
-    segments,
-    (s) => s.v,
-    identityBar(ctx.store.D, ctx.space.maxGroup, needle.length),
-    true,
-  );
-  // The gist PROPOSES the segment; its bytes decide.  The segment is the
-  // frame written differently only where the two part (`sharedEnds`) and the
-  // parts are identical by the one identity reading (`identicalParts`: one
-  // window at most, like size, raw geometry at the concept bar) — the vector
-  // alone never fixes a border.
-  if (bestSeg !== null) {
-    const start = fromPos + bestSeg.item.start;
-    const end = fromPos + bestSeg.item.end;
-    const seg = haystack.subarray(start, end);
-    const [p, q] = sharedEnds(seg, needle);
-    if (
-      identicalParts(
-        ctx,
-        seg.subarray(p, seg.length - q),
-        needle.subarray(p, needle.length - q),
-      )
-    ) return { start, end, exact: false };
-  }
-
   return null;
 }
 
@@ -176,65 +115,38 @@ export function locate(
  *  `ct` (a learned context's bytes), by seed-and-extend over
  *  `space.maxGroup`-sized n-gram seeds.  Where locate() finds ONE position of
  *  a short frame, this finds EVERY run two whole structures share — the
- *  matcher CAST detects a woven query with.  Returns non-overlapping runs
- *  sorted by query position. */
+ *  matcher CAST detects a woven query with.  Longest first, a stretch that
+ *  reaches into one already kept is cut there.  Returns non-overlapping runs
+ *  sorted by query position; those of the `part` of the query alone,
+ *  where given. */
 export function alignRuns(
   ctx: MindContext,
   query: Uint8Array,
   ct: Uint8Array,
+  part?: readonly [number, number],
 ): Array<{ qs: number; qe: number; cs: number }> {
-  if (ctx.meter) {
-    ctx.meter.alignments++;
-    // The alignment family's honest unit: the seed index is O(|query|) but
-    // the run extension is O(|query|·|ct|) in the worst case, and a weave
-    // that starts scanning conversation-length contexts shows up HERE long
-    // before it shows up in a call count.
-    ctx.meter.alignCells += query.length * ct.length;
-  }
-  // MEASURED AND REFUTED — seeding at the write side's unit floor W−1 instead
-  // of W.  `canonicalWindows` interns both lengths precisely so a form
-  // straddling a group boundary is reachable from either cut, and the runs
-  // found here are exactly such remnants: test/29 C1's query shares only `ce `
-  // with `Ice is cold` — three bytes, never seeded at W, so that structure
-  // enters the weave carrying nothing but the scaffolding run every exemplar
-  // shares.  But this is a byte MATCHER between two streams, not an index, and
-  // at W−1 the corpus is dense with spurious 3-byte agreements: the extra runs
-  // reshuffle which point claims which span, and test/29 A2 loses its analog.
-  // C1 does not pass either way.  The store's unit floor does not transfer to
-  // the aligner's seed length.
-  const quantum = Math.min(ctx.space.maxGroup, ct.length);
-  if (quantum < 1 || query.length < quantum) return [];
-  const gram = (b: Uint8Array, at: number): string =>
-    latin1(b.subarray(at, at + quantum));
-  const seeds = new Map<string, number[]>();
-  for (let i = 0; i + quantum <= query.length; i++) {
-    const k2 = gram(query, i);
-    const bucket = seeds.get(k2);
-    if (bucket === undefined) seeds.set(k2, [i]);
-    else bucket.push(i);
-  }
-  const found: Array<{ qs: number; qe: number; cs: number; len: number }> = [];
-  for (let j = 0; j + quantum <= ct.length; j++) {
-    const bucket = seeds.get(gram(ct, j));
-    if (bucket === undefined) continue;
-    for (const i of bucket) {
-      if (i > 0 && j > 0 && query[i - 1] === ct[j - 1]) continue;
-      let len = quantum;
-      while (
-        i + len < query.length && j + len < ct.length &&
-        query[i + len] === ct[j + len]
-      ) len++;
-      found.push({ qs: i, qe: i + len, cs: j, len });
-    }
-  }
-  found.sort((a, b) => b.len - a.len);
   const runs: Array<{ qs: number; qe: number; cs: number }> = [];
-  for (const r of found) {
-    const clash = runs.some((o) =>
-      (r.qs < o.qe && o.qs < r.qe) ||
-      (r.cs < o.cs + (o.qe - o.qs) && o.cs < r.cs + r.len)
-    );
-    if (!clash) runs.push({ qs: r.qs, qe: r.qe, cs: r.cs });
+  const least = Math.min(ctx.space.maxGroup, ct.length);
+  let stretches = sharedStretches(ctx, query, ct);
+  if (part !== undefined) {
+    stretches = stretches.map(({ qs, qe, cs }) => {
+      const a = Math.max(qs, part[0]), b = Math.min(qe, part[1]);
+      return { qs: a, qe: b, cs: cs + a - qs, len: b - a };
+    }).filter(({ len }) => len >= least).sort((a, b) => b.len - a.len);
+  }
+  for (const { qs, cs, len } of stretches) {
+    let from = 0, to = len;
+    for (const o of runs) {
+      for (const at of [o.qs - qs, o.cs - cs]) {
+        const end = at + o.qe - o.qs;
+        if (end <= from || at >= to) continue;
+        if (at <= from) from = end;
+        else to = at;
+      }
+    }
+    if (to - from >= least) {
+      runs.push({ qs: qs + from, qe: qs + to, cs: cs + from });
+    }
   }
   return runs.sort((a, b) => a.qs - b.qs);
 }
@@ -247,13 +159,6 @@ export function alignRuns(
  *  kind, so the substitution/redirection schemas work unchanged on conceptual
  *  alignment. */
 export interface GradedRun {
-  /** True for a run the CLIMB proposed rather than the byte matcher found — see
-   *  {@link computeWeave}'s phase 2.  Provenance only: a proposed run reaches
-   *  CAST already gated (dominant literal agreement, not frame, and over bytes
-   *  no literal run claimed), so every consumer reads it exactly like any other
-   *  run.  Filtering seat-shaped reads by this flag was tried and is NOT
-   *  needed — the gates, not the flag, are what make it safe. */
-  proposed?: boolean;
   qs: number;
   qe: number;
   cs: number;
@@ -263,8 +168,8 @@ export interface GradedRun {
 /** The GRADED alignment matcher: extends literal W-gram alignment
  *  ({@link alignRuns}) with halo-matched recognised sites in query regions
  *  that have no literal coverage.  Same ladder as {@link locate}: literal
- *  first, then distributional role (halo-matched sites, gate:
- *  conceptThreshold, enforced by {@link bestHaloMate}).  Returns weighted
+ *  first, then distributional role (the halo-matched sites
+ *  {@link bestHaloMate} licenses).  Returns weighted
  *  runs sorted by query position.
  *
  *  `querySites` are the pre-computed recognition sites for the query
@@ -336,8 +241,16 @@ export function alignGraded(
     const qHalo = ctx.store.halo(qs.payload);
     if (!qHalo) continue;
 
-    // bestHaloMate already gates at conceptThreshold — no second check needed.
-    const match = bestHaloMate(ctx, qHalo, ctxCands, ctxHaloOf);
+    const match = bestHaloMate(
+      ctx,
+      qHalo,
+      ctxCands,
+      ctxHaloOf,
+      (cs) => [
+        contextBytes.subarray(cs.start, cs.end),
+        query.subarray(qs.start, qs.end),
+      ],
+    );
     if (match === null) continue;
 
     out.push({
@@ -367,8 +280,8 @@ export function alignGraded(
 //
 //     "these bytes occupy a place the corpus keeps open"   (bind).
 //
-// Both arrive as unaligned residue. That single missing distinction is why the
-// substitution bridge refuses on `attestedQ`, why the cover charges PASS over a
+// Both arrive as unaligned residue. That single missing distinction is why
+// recall refuses a swap the corpus never showed, why the cover charges PASS over a
 // slot, and why CAST reads a filler as noise rather than as the variable it is.
 // The family below supplies it, and it lives HERE — not in any mechanism —
 // because it is the ordinary (matcher, projection, gate) triple of
@@ -390,16 +303,8 @@ export function alignGraded(
 /** One place two byte streams DISAGREE, between runs where they agree: the
  *  query span `[qs,qe)` standing where the candidate's `[cs,ce)` stands.
  *
- *  Two mechanisms read the same gap and ask OPPOSITE questions of it, which is
- *  why the shape lives here rather than in either of them:
- *
- *    • the substitution bridge asks whether the two sides MEAN THE SAME, and
- *      so EXPANDS the gap (absorbing flanking matched bytes) until the query
- *      side is corpus-attested and the pair clears the concept bar;
- *    • the frame reading asks WHERE THE SLOT IS, and so CONTRACTS it
- *      ({@link contractGap}) until the two sides share nothing at all.
- *
- *  Neither reading is derivable from the other, and both need the same gap. */
+ *  The frame reading asks WHERE THE SLOT IS, and so CONTRACTS the gap
+ *  ({@link contractGap}) until the two sides share nothing at all. */
 export interface AlignGap {
   qs: number;
   qe: number;
@@ -412,9 +317,7 @@ export interface AlignGap {
  *  runs of at least W bytes across mismatch gaps.  Each gap's LENGTH is the
  *  pair's own extent (a gap cannot be longer than the bytes it spans) and the
  *  sweep's WORK is proportional to the bytes a run spans (the context's windows
- *  are indexed once, then the query's are walked) — the arity bound
- *  (`chainReach`) used to cap BOTH, and truncated every learned frame whose
- *  slot was longer.  Each sweep owns its own budget, so an exhausted right
+ *  are indexed once, then the query's are walked).  Each sweep owns its own budget, so an exhausted right
  *  sweep never starves the left one.  Returns the matched query spans and the
  *  mismatch pairs between consecutive runs.
  *
@@ -425,9 +328,7 @@ export interface AlignGap {
  *
  *  Gaps come back in SWEEP order (right sweep, then left), not query order,
  *  and only the INTERIOR ones are reported — a consumer that needs the query's
- *  unmatched head or tail derives it from `matched`.  Both are the bridge's
- *  contract, which prices its edges separately (see its matchStart/matchEnd
- *  window test); {@link frameSlots} takes the other reading. */
+ *  unmatched head or tail derives it from `matched`. */
 export function alignAround(
   ctx: MindContext,
   q: Uint8Array,
@@ -655,8 +556,8 @@ export interface FrameSlot {
  *  positions.
  *
  *  EVERYTHING THE ALIGNER SAW, NOTHING JUDGED.  `slots` holds every place the
- *  pairing varies, in query order, whatever its kind or size, and `covered`
- *  says how much of the query the two hold in common.  No gate is applied
+ *  pairing varies, in query order, whatever its kind or size, and `matched`
+ *  says what of the query the two hold in common.  No gate is applied
  *  here — see {@link frameSlots}. */
 export interface FrameInstance {
   /** The trained context this reading is against. */
@@ -667,8 +568,6 @@ export interface FrameInstance {
   slots: FrameSlot[];
   /** Query spans the pairing literally matched — the frame itself. */
   matched: Array<[number, number]>;
-  /** Query bytes the frame accounts for: the size of what is shared. */
-  covered: number;
 }
 
 /** THE SLOT MATCHER: read one query ↔ context pairing as one structure with
@@ -686,7 +585,7 @@ export interface FrameInstance {
  *  were hidden from every consumer —
  *
  *    `What is the capital of the country where the Eiffel Tower is?`
- *        against `What is the capital of France?`  (covered 23/61)  HIDDEN
+ *        against `What is the capital of France?`                   HIDDEN
  *    `What is the capital of France, really?`      (an insertion)   HIDDEN
  *    `What is the capital of Fran?`                (sub-window)     HIDDEN
  *
@@ -748,13 +647,12 @@ export function frameSlots(
       gc: [gap.cs, gap.ce],
     });
   }
-  const covered = spans.reduce((n, [s, e]) => n + e - s, 0);
-  return { id, bytes: cand, slots, matched: spans, covered };
+  return { id, bytes: cand, slots, matched: spans };
 }
 
 /** Every proposed form read as an instance of the query (`frameSlots`) — the
  *  inventory `Precomputed.frames` keeps for a response and every reader of a
- *  pairing (reference, the substitution bridge) judges.
+ *  pairing (reference) judges.
  *
  *  PHRASE SCALE, the one bound applied: a form an order of magnitude longer
  *  than the query is not a candidate for BEING it with a span replaced, and
@@ -778,87 +676,6 @@ export function instancesOf(
     if (inst !== null) out.push(inst);
   }
   return out;
-}
-
-/** THE DISPLACED-FILLER GATE: does `projection` speak the ANCHOR's occupant of
- *  a position the query fills differently?
- *
- *  A mechanism grounding through an anchor voices that anchor's continuation.
- *  When the query is the same structure as the anchor with one position filled
- *  differently — a different filename, a different word — the anchor's
- *  continuation is ABOUT THE ANCHOR'S occupant, and voicing it answers a
- *  question the asker did not ask.  It is worse than silence, because it is
- *  fluent and specific and wrong:
- *
- *      trained  `How do I compile hello.c?` -> `Run gcc hello.c`
- *      asked    `How do I compile main.c?`
- *      voiced   `Run gcc hello.c`            <- the corpus's file, not the asker's
- *
- *  The same shape on the trained 15.7M-node store: `How do you say 'flurbish'
- *  in French?` answers "the way to say hello is \"Bonjour\"".
- *
- *  THIS IS NOT THE RESTATED-FRAGMENT GUARD.  That one asks whether the
- *  projection is a piece of the QUERY; this asks whether it is a piece of the
- *  ANCHOR that the query displaced.  Neither implies the other, and the
- *  observed failures pass the restatement guard cleanly.
- *
- *  Four conditions, all byte-exact and all necessary:
- *
- *  1. the query and the anchor must be ONE STRUCTURE — what they share has to
- *     dominate the query, or the query is not a variant of the anchor at all
- *     and the anchor's occupant of anything is beside the point;
- *  2. both sides of the position must reach one river window — below it byte
- *     overlap is chance, not evidence (the floor identityBar and the bridge's
- *     attestedQ both draw);
- *  3. the projection must voice the anchor's filler and NOT the query's
- *     referent.  Voicing both is a projection that carried the asker's own
- *     occupant through, which is exactly what a licensed reference does and
- *     must stay allowed;
- *  4. and the projection must share NO perceivable content with the query
- *     outside that position — no run of one river window.
- *
- *  GATE 4 IS WHAT SEPARATES A DIFFERENT THING FROM A DIFFERENT WORD, and
- *  without it this refuses correct answers.  A displaced slot alone cannot
- *  tell them apart: `symbol` <- `formula` and `main` <- `hello` are the same
- *  shape to the matcher — one substitution slot, frame dominating.  Measured
- *  on the trained store, gates 1-3 alone silenced
- *
- *      Q `What is the chemical symbol for water?`
- *      A `The chemical formula for water is H2O.`
- *
- *  which is right, and merely phrased in the corpus's own words.  The answer
- *  shares `the chemical ` and ` for water` with the question, so it is plainly
- *  about what was asked.  `Run gcc hello.c` against `How do I compile main.c?`
- *  shares nothing but `.c` — two bytes, below the window where overlap stops
- *  being chance — so it is not about what was asked at all.  No new constant:
- *  W is the same floor identityBar, attestedQ and the site test already draw. */
-export function voicesDisplacedFiller(
-  ctx: MindContext,
-  query: Uint8Array,
-  anchor: Uint8Array,
-  projection: Uint8Array,
-): boolean {
-  const W = ctx.space.maxGroup;
-  const inst = frameSlots(ctx, query, anchor, 0);
-  if (inst === null) return false;
-  if (!dominates(inst.covered, query.length)) return false;
-  for (const slot of inst.slots) {
-    if (slot.kind !== "substitution") continue;
-    if (slot.qe - slot.qs < W || slot.filler.length < W) continue;
-    if (indexOf(projection, slot.filler, 0) < 0) continue;
-    const referent = query.subarray(slot.qs, slot.qe);
-    if (indexOf(projection, referent, 0) >= 0) continue;
-    // Gate 4: does the projection still speak about the query's FRAME?  A run
-    // of one window anywhere outside the displaced position is enough — the
-    // answer is then about the thing that was asked, in the corpus's own
-    // wording.  Sharing nothing means it is about something else.
-    const shared = alignRuns(ctx, query, projection).some((r) =>
-      r.qe - r.qs >= W && (r.qe <= slot.qs || r.qs >= slot.qe)
-    );
-    if (shared) continue;
-    return true;
-  }
-  return false;
 }
 
 /** Whether every member is byte-distinct from the others. */
@@ -915,18 +732,35 @@ export function substituteAll(
   return hit ? Uint8Array.from(out) : hay;
 }
 
-/** The IN-LIST halo matcher: the best halo-mate for `halo` among EXPLICIT
- *  candidates, above the concept threshold — the list counterpart of
- *  {@link haloSiblings}, which asks the halo INDEX for candidates instead.
- *  Behind locate()'s halo step and articulation's voice matching; a third
- *  "best halo among these" decision must come here, not inline. */
+/** The IN-LIST halo matcher: which of `items` may stand for a form that keeps
+ *  `halo`.  Company above the concept threshold proposes, and the corpus's
+ *  minimal pairs decide between the two spans `swap` names, the stored one and
+ *  the asked ({@link substitutionGrade}): one the corpus SHOWS standing there
+ *  comes before any that stands on company alone, and of one grade the nearest.
+ *  The list counterpart of {@link haloSiblings}, which asks the halo INDEX for
+ *  candidates instead; "who may stand for this" among explicit candidates is
+ *  decided here, not inline. */
 export function bestHaloMate<T>(
   ctx: MindContext,
   halo: Vec,
   items: Iterable<T>,
   haloOf: (item: T) => Vec | null | undefined,
+  swap: (item: T) => readonly [stored: Uint8Array, asked: Uint8Array],
 ): { item: T; score: number } | null {
-  return argmaxCosine(halo, items, haloOf, conceptThreshold(ctx.store.D));
+  const mates: Array<{ item: T; score: number }> = [];
+  for (const item of items) {
+    const h = haloOf(item);
+    const score = h ? cosine(halo, h) : 0;
+    if (score >= conceptThreshold(ctx.store.D)) mates.push({ item, score });
+  }
+  mates.sort((a, b) => b.score - a.score);
+  let onCompany: { item: T; score: number } | null = null;
+  for (const m of mates) {
+    const grade = substitutionGrade(ctx, ...swap(m.item), m.score);
+    if (grade === 2) return m;
+    if (grade === 1) onCompany ??= m;
+  }
+  return onCompany;
 }
 
 /** The HALO-SIBLING matcher: the nodes that keep the same distributional
@@ -938,6 +772,7 @@ export function bestHaloMate<T>(
  *  no halo.  The one sibling enumeration behind the concept hop, the
  *  reasoning stage's synonym expansion, and the analogy matcher below. */
 const haloSiblingMemo = new LifeMemo<Map<number, Hit[]>>(() => new Map());
+
 export async function haloSiblings(
   ctx: MindContext,
   id: number,
@@ -945,7 +780,7 @@ export async function haloSiblings(
   bar: number = conceptThreshold(ctx.store.D),
 ): Promise<Hit[]> {
   // Per-response memo for the DEFAULT-ARGUMENT reading (the one the concept
-  // hop, the bridge's synonym tier, and reasoning's synonym expansion all
+  // hop, the junction's synonym tier, and reasoning's synonym expansion all
   // use): the same node's siblings are asked for repeatedly within one
   // response (bridge pairs share sides), each a full halo-ANN query, and the
   // store is read-only while a response is in flight.  Keyed by the response
@@ -974,24 +809,6 @@ export async function haloSiblings(
   }
   if (memo !== undefined) memo.set(id, out);
   return out;
-}
-
-/** A TEST SURFACE: exported for the tests that pin the synonym strength ladder
- *  (they are its only consumers); nothing in `src/` calls it.
- *
- *  Distributional synonym evidence between arbitrary byte spans. Whole words
- *  need not be independently interned: their stored W-window occurrences are
- *  lifted to episode halos, bundled, and compared. The caller chooses the
- *  derived gate appropriate to its claim (concept identity or analogy). */
-export function spanSynonymStrength(
-  ctx: MindContext,
-  a: Uint8Array,
-  b: Uint8Array,
-): number {
-  const ah = spanHalo(ctx, a);
-  const bh = spanHalo(ctx, b);
-  if (ah === null || bh === null) return 0;
-  return cosine(ah, bh);
 }
 
 /** The DISTRIBUTIONAL matcher between two nodes: mutual-nearest-neighbour
@@ -1055,7 +872,7 @@ export async function analogyStrength(
 
 /** The STRUCTURAL analogy tier: two nodes are analogs when their byte
  *  streams share a LEARNT frame — a content-addressed flat form of at least
- *  one full river window (W bytes, the perception quantum) that occurs in
+ *  one full window (W bytes, the perception quantum) that occurs in
  *  BOTH.  This is what "playing the same role" means structurally: "Ice is
  *  cold" and "Steel is hard" share the learnt " is " frame even though they
  *  keep disjoint distributional company.  Halos measure company by IDENTITY
@@ -1063,8 +880,7 @@ export async function analogyStrength(
  *  validated by the frame itself, not by content leaking through halo
  *  vectors.  Strength is the shared learnt coverage of the SHORTER side —
  *  a fraction, comparable to the cosine tiers above.  Derived: the window
- *  is maxGroup, the same quantum differsByOneWindow and canonicalChunkId
- *  measure by; no tuned constants. */
+ *  is maxGroup. */
 export function sharedFrameStrength(
   ctx: MindContext,
   a: number,
@@ -1090,20 +906,19 @@ export function sharedFrameStrengthOf(
 ): number {
   const W = ctx.space.maxGroup;
   if (A.length < W || B.length < W) return 0;
-  // Mark every byte of the shorter side covered by a learnt W-window that
-  // also occurs in the longer side.
+  // What the learnt W-windows of the shorter side that also occur in the longer
+  // say of it.
   const [s, l] = A.length <= B.length ? [A, B] : [B, A];
-  const covered = new Uint8Array(s.length);
+  const covered: Array<[number, number]> = [];
   for (let off = 0; off + W <= s.length; off++) {
-    const win = s.subarray(off, off + W);
     // Learnt: the window resolves as a content-addressed flat form.
     if (windowAt(ctx, s, off) === null) continue;
-    if (indexOf(l, win, 0) < 0) continue;
-    covered.fill(1, off, off + W);
+    if (indexOf(l, s.subarray(off, off + W), 0) >= 0) {
+      covered.push([off, off + W]);
+    }
   }
-  let n = 0;
-  for (let i = 0; i < s.length; i++) n += covered[i];
-  return n >= W ? n / s.length : 0;
+  const [held, rest] = contrast(contentOf(s), unionSpans(covered));
+  return held > 0 ? held / (held + rest) : 0;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1133,51 +948,55 @@ export async function conceptHop(
   return best?.hop ?? null;
 }
 
-/** FORWARD projection: follow continuation edges from a node to its fixpoint.
- *  The first hop may cross a concept (halo) link — a synonym.  The rest
- *  follow direct edges.  Convergence is intrinsic: the seen set guards
- *  against cycles.  `guide` disambiguates the first hop's continuations by
- *  the corpus's support; every later hop is a chain's (`chainNext`), and so
- *  is the first when `id` is itself something reached (`chain`), not held by
- *  the question. */
+/** What a node was projected to, and the moves that took. */
+export interface Projection {
+  readonly bytes: Uint8Array;
+  readonly moves: number;
+}
+
+/** FORWARD projection: follow continuation edges from a node as far as the
+ *  question asks.  The first hop may cross a concept (halo) link — a synonym —
+ *  and `guide` disambiguates its continuations by the corpus's support; every
+ *  later hop is one the question names (`chainNext`).  Convergence is
+ *  intrinsic: the seen set guards against cycles. */
 export async function follow(
   ctx: MindContext,
   id: number,
-  guide?: Vec | null,
-  chain = false,
-): Promise<Uint8Array | null> {
+  guide?: Content | null,
+): Promise<Projection | null> {
   const seen = new Set<number>([id]);
+  let moves = STEP;
 
   // First hop: a direct edge, else a concept sibling's edge (the synonym).
-  let next = chain ? chainNext(ctx, id) : chooseNext(ctx, id, guide);
+  let next = chooseNext(ctx, id, guide);
   if (next === undefined) {
-    if (chain && ctx.store.hasNext(id)) return null;
     const hop = await conceptHop(ctx, id);
     if (hop === null) return null;
     next = hop;
+    moves = CONCEPT;
   }
 
-  // Direct successors to the fixpoint.  Only the FIXPOINT's bytes are
-  // returned, so the walk tracks node ids and reads bytes exactly once at
-  // the end — a K-hop chain used to pay K full reconstructions and discard
-  // K−1 of them.
+  // Direct successors to the chain's end.  Only the END's bytes are
+  // returned, so the walk tracks node ids and reads bytes exactly once at the end.
   while (!seen.has(next)) {
     seen.add(next);
     const fwd = chainNext(ctx, next);
     if (fwd === undefined || seen.has(fwd)) break;
     next = fwd;
+    moves += STEP;
   }
-  return read(ctx, next);
+  const bytes = read(ctx, next);
+  return bytes.length > 0 ? { bytes, moves } : null;
 }
 
 /** REVERSE projection: the context a learnt continuation follows, voiced as
  *  bytes.  A common continuation ("Yes.") follows MANY contexts; with a
- *  `guide` the context whose gist resonates with the query wins (seat
+ *  `guide` the context that most explains it, and it of the context, wins (seat
  *  symmetry) — without one, the most-corroborated context wins (poured halo
  *  MASS, the direct measure of how many episodes established it), falling
  *  back to first-learnt on equal mass.  Among many predecessors RECIPROCAL
  *  ones (mutual edges) are preferred when any exist (RC5).  Callers that
- *  HAVE a query gist must pass it, or they silently change disambiguation
+ *  HAVE the question must pass it, or they silently change disambiguation
  *  regime.
  *
  *  `rev`, when the caller has already materialised prevOf (one read per
@@ -1189,7 +1008,7 @@ export async function follow(
 export function reverseContext(
   ctx: MindContext,
   id: number,
-  guide?: Vec | null,
+  guide?: Content | null,
   rev?: readonly number[],
 ): Uint8Array | null {
   // CAPPED default read: only the first √N predecessors are ever candidates
@@ -1203,8 +1022,7 @@ export function reverseContext(
   // can carry (bidirectional training deposits both directions of a genuine
   // pair).  A bare predecessor is one episode's adjacency; guide-resonance
   // over bare predecessors favours whichever stored document merely
-  // CONTAINS the query's bytes (the linear fold's cosine is byte overlap —
-  // the observed "merci → unrelated French document" failure).  One capped
+  // CONTAINS the query's bytes.  One capped
   // forward read decides; when no reciprocal exists, behaviour is unchanged
   // — bare predecessors ARE the honest answer for a shared deposited
   // continuation (two questions → one answer; audited by 31-audit C1), and
@@ -1245,17 +1063,18 @@ function pickByMass(ctx: MindContext, ids: readonly number[]): number {
 }
 
 /** THE projection: ground a matched node to answer bytes — FORWARD to its
- *  continuation fixpoint (which may cross a concept hop), else REVERSE to
+ *  continuation (which may cross a concept hop), else REVERSE to
  *  the context it follows.  This is the direction ladder every mechanism's
  *  final grounding step reduces to. */
 export async function project(
   ctx: MindContext,
   id: number,
-  guide?: Vec | null,
-): Promise<Uint8Array | null> {
+  guide?: Content | null,
+): Promise<Projection | null> {
   const fc = await follow(ctx, id, guide);
-  if (fc) return fc;
-  return reverseContext(ctx, id, guide);
+  if (fc !== null) return fc;
+  const bytes = reverseContext(ctx, id, guide);
+  return bytes && { bytes, moves: STEP };
 }
 
 // ── The span-shape family ───────────────────────────────────────────────────
@@ -1273,28 +1092,27 @@ export async function project(
 // container, so they live here.
 //
 //   • isSpanShaped  — the OPEN reading (sparse in-order embedding).
-//   • containsSpan  — the STRICT reading (contiguous run or resolved node).
 //   • skillExemplar — classify one anchor into (context, answer) using them.
 //
-// The two readings are NOT interchangeable; match-project.md pins the
-// distinction and each function's own doc states what breaks if it is
-// substituted.
+// The open reading is no evidence that one span was drawn from another: that is
+// the restatement law's (`restates`, derivation.ts), a contiguous run
+// (match-project.md).
 
 /** Check whether an anchor is a span-shaped skill exemplar: it represents a
  *  fact whose context and answer together form a span-in-context pattern.
  *  If the anchor has a nextOf continuation, that is the answer and the anchor
  *  itself is the context.  Otherwise the anchor's prevOf parents provide
- *  candidate contexts, and the longest one whose span is span-shaped wins. */
+ *  candidate contexts, and of the span-shaped ones the question's nearest wins. */
 export async function skillExemplar(
   ctx: MindContext,
   anchor: number,
-  guide?: Vec | null,
+  guide?: Content | null,
 ): Promise<{ contextBytes: Uint8Array; answerBytes: Uint8Array } | null> {
   if (ctx.store.hasNext(anchor)) {
     const contextBytes = read(ctx, anchor);
-    const answerBytes = await follow(ctx, anchor, guide);
+    const answerBytes = (await follow(ctx, anchor, guide))?.bytes;
     if (
-      answerBytes !== null && isSpanShaped(ctx, contextBytes, answerBytes)
+      answerBytes !== undefined && isSpanShaped(ctx, contextBytes, answerBytes)
     ) {
       return { contextBytes, answerBytes };
     }
@@ -1312,19 +1130,12 @@ export async function skillExemplar(
     }
   }
   if (spanShaped.length === 0) return null;
-  // Among span-shaped contexts, the longest wins (the smallest spanning frame
-  // heuristic's dual: more frame to locate in the query); the query gist,
-  // when given, breaks LENGTH TIES via chooseAmong — the same reverse-regime
-  // disambiguator every context pick uses, whose gist cache spares the
-  // re-fold this block once paid per tied candidate.  Same strict first-seen
-  // tie-break as the hand loop it replaces.
-  const maxLen = Math.max(...spanShaped.map((s) => s.bytes.length));
-  const longest = spanShaped.filter((s) => s.bytes.length === maxLen);
-  let contextBytes = longest[0].bytes;
-  if (guide && longest.length > 1) {
-    const pick = chooseAmong(ctx, longest.map((s) => s.id), guide).id;
-    contextBytes = longest.find((s) => s.id === pick)!.bytes;
-  }
+  // Of several, the one the question and it say most of one another
+  // ({@link chooseAmong}), as every context pick; without one, the first taught.
+  const pick = guide
+    ? chooseAmong(ctx, spanShaped.map((s) => s.id), guide).id
+    : spanShaped[0].id;
+  const contextBytes = spanShaped.find((s) => s.id === pick)!.bytes;
   return { contextBytes, answerBytes };
 }
 
@@ -1333,15 +1144,9 @@ export async function skillExemplar(
  *  note above).  This is what lets extraction validate a MULTI-PIECE
  *  exemplar whose answer is stitched from several context runs — but it is
  *  deliberately permissive, so it must never be used as evidence that one
- *  span was "drawn from" another (see {@link containsSpan} for that).
- *
- *  There is deliberately NO containsSpan pre-check here: strict containment
- *  IMPLIES the subsequence embedding (a contiguous run, or a resolved node —
- *  whose content-addressed identity means its bytes occur contiguously — is
- *  an in-order embedding with zero gaps), so the scan below decides alone,
- *  with the same truth value.  The old pre-check re-perceived the context
- *  (a full river fold) per CANDIDATE in skillExemplar's √N-capped loop —
- *  pure cost, no discrimination. */
+ *  span was "drawn from" another (`restates` is: a contiguous run, which is an
+ *  in-order embedding with no gap).  Short answers over long questions embed
+ *  trivially: "cold" does in most sentences holding c…o…l…d in order. */
 export function isSpanShaped(
   _ctx: MindContext,
   context: Uint8Array,
@@ -1352,28 +1157,4 @@ export function isSpanShaped(
     if (context[ci] === answer[ai]) ai++;
   }
   return ai === answer.length;
-}
-
-/** STRICT containment: the answer's resolved node appears in the context's
- *  folded tree, or the answer occurs as one CONTIGUOUS byte run of the
- *  context.  This is real evidence the answer was drawn from the context.
- *  Fusion gates on this — the sparse-subsequence reading of
- *  {@link isSpanShaped} is trivially satisfied by short answers over long
- *  queries ("cold" is a gap-tolerant subsequence of most sentences holding
- *  c…o…l…d in order), and gating fusion on it silently starved multi-topic
- *  queries of their further points of attention. */
-export function containsSpan(
-  ctx: MindContext,
-  context: Uint8Array,
-  answer: Uint8Array,
-): boolean {
-  const ansId = resolve(ctx, answer);
-  if (ansId !== null) {
-    let found = false;
-    foldTree(ctx, perceive(ctx, context), 0, (_n, _s, _e, node) => {
-      if (node === ansId) found = true;
-    });
-    if (found) return true;
-  }
-  return indexOf(context, answer, 0) >= 0;
 }

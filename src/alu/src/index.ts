@@ -49,14 +49,12 @@ export {
   type AluResonance,
   type ConceptAnchor,
   NO_ALU_RESONANCE,
-  prefetchOpposites,
-  prefetchRecognisedOps,
   prefetchResonance,
   withOppositesOnDemand,
 } from "./resonance.js";
 
 export {
-  type ApplyScalar,
+  type ApplyOp,
   ExprGrammar,
   freeVariables,
   type IsUnaryFn,

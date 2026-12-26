@@ -87,12 +87,12 @@ are two independent ways for things to be near.
 
 **The gist: nearness of form.** Each byte value has a vector from an alphabet
 built by refinement (16 coarse directions, then 64, then 256), so neighbouring
-values resemble each other. A node's gist binds each child to its position, by a
-fixed permutation per seat, counted from both ends so that growth at one edge
-keeps the other edge's coordinates, and then adds them up. The fold is linear,
-so the cosine of two gists reads how many bytes they share in place. The gist
-exists at birth: it is computed from the bytes alone. It puts `colour` near
-`colours`.
+values resemble each other. A node's gist binds what it says to where it says
+it, by a rotation that turns with the position, counted from either end, at the
+pace of each scale, and then adds it up. The fold is linear, so the cosine of
+two gists estimates how much of what each says, repeats discounted, the two say
+in place. The gist exists at birth: it is computed from the bytes alone. It puts
+`colour` near `colours`.
 
 **The halo: nearness of use.** Each time a fact is deposited, two pours happen:
 
@@ -138,18 +138,20 @@ between spans stands on the record too, licensed by a stored minimal pair or
 convergence (`exact-vs-approximate.md`).
 
 **How the three readings are ordered.** Where Sema looks for a span, it tries
-exact bytes first, then the halo's role, then the gist (`match.ts`). A form
-counts as knowledge only if it _leads somewhere_: it has a continuation, or it
-has a halo. Something that never led anywhere is not used.
+exact bytes first, then the halo's role (`match.ts`); where it looks for a
+stored form, the gist proposes and the bytes decide. A form counts as knowledge
+only if it _leads somewhere_: it has a continuation, or it has a halo. Something
+that never led anywhere is not used.
 
 **What the vectors add to reasoning.** They add three things:
 
 - **Paraphrase:** a question one byte off its stored twin is found by its gist.
 - **Substitution:** a form with no continuation of its own may borrow a halo
   sibling's, at the price of a concept hop.
-- **Imagination, bounded:** binding stored parts gives the gist of a whole never
-  seen, which can be searched for. That search is the most approximate tier of
-  all, and is gated hardest, because nothing about it is contained in bytes.
+- **Imagination, bounded:** spelling stored parts together gives the gist of a
+  whole never seen, which can be searched for. That search is the most
+  approximate tier of all, and is gated hardest, because nothing about it is
+  contained in bytes.
 
 ## 3. A question arrives
 
@@ -168,15 +170,19 @@ attention's job, the consensus climb (`attention.ts`).
 1. **Regions.** Every node of the question's tree is a region, and so, as
    corroborating evidence, is every stored window its cut split.
 2. **Lookup.** A region that is a stored form looks itself up exactly. Any other
-   region searches by gist, and pays a margin: it must beat the best rival
-   conclusion by the noise floor, scaled by how much of it is not stored.
+   region searches by gist, is weighed on the bytes of what it finds, and pays a
+   margin. What it and a form explain best of one another speaks for it; the
+   conclusion that form leads to must then hold more of it than any other
+   conclusion does, each through the form that holds most, by the gram chance
+   may share (`gramShare`), scaled by how much of it is not stored.
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
    stored contexts it reaches. The climb stops at a named saturation when a node
    reaches more than `√N` contexts, because past that point reading further
    cannot discriminate (`saturation.md`).
 4. **Weigh by rarity.** A region that reaches `c` of `N` contexts weighs
    `ln(N/c)`. This is inverse document frequency, read over structure.
-5. **Agree.** Independent regions add, pooled by the same deduction engine the
+5. **Agree.** Independent regions add, each part of the question counted once,
+   by the region that weighs it most, pooled by the same deduction engine the
    search uses: where the search keeps the lightest of alternative derivations,
    this rule sums them.
 6. **Join.** When two regions point to different contexts, the stored whole that
@@ -195,8 +201,9 @@ context window:
   into memory.
 - **The weights are rarity,** derived and not learned.
 - **The votes are absolute.** A softmax must attend somewhere, because its
-  weights sum to one. Sema's anchors count only above floors derived from `D`
-  and `N`, so attention can come back empty.
+  weights sum to one. Sema's strongest anchor is only proposed, for the licence
+  to judge; any further one counts by what it alone says, above a floor derived
+  from `N`, whatever else was asked.
 - **Nothing is blended.** Mixing would produce bytes nobody deposited. Attention
   selects, and does not mix.
 - **Exact evidence outranks resemblance.** Only exact evidence may explain a
@@ -221,9 +228,9 @@ differently:
 
 - `cover` composes the question from its sites and follows their edges, by graph
   search.
-- CAST aligns the attention points to the question and cuts that cohort into
-  frame and filler. It then carries structure between them: substitution,
-  redirection, comparison.
+- CAST takes two structures the question names, each apart from the other, and
+  carries one's structure to the other's thing by where the two stand:
+  substitution, redirection, comparison.
 - `confluence` intersects what independent anchors establish, or where two
   things' derivations meet.
 - `extraction` reads out a located frame.
@@ -301,8 +308,8 @@ was given.
 Each follows from a gap visible on the path, and none is a plan.
 
 - **One cut.** Frame against filler is computed in several places: the three
-  commonality measures, `frameSlots`, `coInstanceFiller` and CAST's `depth[]`.
-  Is it one operation read over different populations, or several, as
+  commonality measures, `frameSlots`, `coInstanceFiller` and the weave's
+  `depthOf`. Is it one operation read over different populations, or several, as
   `commonality.md` holds?
 - **Form, use and identity together.** Two forms with near halos that can stand
   for each other in every stored frame — Leibniz's substitution _salva veritate_

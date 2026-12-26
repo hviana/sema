@@ -21,8 +21,8 @@ If a test becomes flaky, the contract was broken, not the test. Uses inside
 
 - the **alphabet** (`alphabet.ts`) is drawn from `rng(seed ^ seedMask)`;
 - the **keyring of seats** (`makeKeyring`) is drawn from the seed in `Mind`;
-- the **vector indexes** (`rabitq-ivf`) are seeded from config, and insertion
-  order is their stored order;
+- the **vector indexes** (`rabitq-ivf`) are seeded by a constant of the store,
+  and insertion order is their stored order;
 - **company signatures** are seeded by node id (`companySignature`), not by the
   seed or by observation order. That is why halo comparisons survive a change of
   seed while gist comparisons do not (`halo-sketch.md`).
@@ -35,13 +35,13 @@ last-inserted, because that would make an answer depend on recency instead of
 evidence. The order of teaching is part of what was taught, and a correction
 prevails only by evidence.
 
-- **`chooseNext` / `guidedFirst`** (`traverse.ts`) try three things in turn: a
+- **`chooseNext` / `guidedFirst`** (`choice.ts`) try three things in turn: a
   continuation the question names (`evidence.md`); then distributional support,
   `prevCount` and then halo mass; then first-inserted.
-- **`chooseAmong`** takes `argmaxCosine` over `candidateGist`, capped at
-  `hubCap`, and resolves ties by stable scan.
+- **`chooseAmong`** takes what the candidate and the question explain of one
+  another (`mutual`), over at most `hubCap`, and resolves ties by stable scan.
 - **Ties in the junction bridge** go to the shortest interior, then the lowest
-  node id.
+  node id; **in a vector index**, to the lowest id.
 
 When you add a choice among equals, name its tie-break explicitly and make it
 corpus-determined.

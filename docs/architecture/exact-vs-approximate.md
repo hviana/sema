@@ -5,30 +5,42 @@
 > `findBranch`, `canonResolve`.
 
 **Why.** Every score is a RaBitQ estimate: 1-bit stored codes against an 8-bit
-query, never re-ranked (`geometry.ts`). A decision taken on a score inherits the
-estimator's error, and an identity minted from one corrupts every count built on
-it; a content address cannot be near-but-wrong. So vectors (gists and halos) say
-where to look, and bytes say what is there. Even recall's last echo re-folds the
-top hit's bytes.
+query, never re-ranked by the index (`geometry.ts`). A decision taken on a score
+inherits the estimator's error, and an identity minted from one corrupts every
+count built on it; a content address cannot be near-but-wrong. So vectors (gists
+and halos) say where to look, and bytes say what is there. The one read of the
+whole question (`Precomputed.resonance`) puts its proposals in the order of the
+exact kernel on their bytes (`src/kernel.ts`), the climb elects the proposal
+that explains most of a region, and it of the region, where its conclusion holds
+more of the region than any other does (`electByMargin`, `attention.ts`), and
+recall answers by a stored form only where the question asks it (`Held.asks`,
+`licence.md`).
 
-Two different contents share an id only in the store's near dedup at deposit,
-and there structure proposes and bytes decide: one differing span of at most `W`
-bytes, the gist clearing `identityBar` besides (`store.md`). Thresholds gate
-breadth, not truth.
+Two different contents never share an id (`store.md`). Thresholds gate breadth,
+not truth.
+
+**A vector is for asking the index.** Between two spans whose bytes are at hand
+the kernel decides: it is what the cosine estimates, without the estimate's
+noise, and costs less than folding a gist. Only `express` reads cosines to
+decide, since the caller hands it a vector and nothing else; a vector does not
+tell a damaged byte from a replaced window, so it voices a form only where less
+than a window of it is missing.
 
 ## Identity, equivalence, and the licence of a transfer
 
 Three relations, never standing in for one another:
 
-- **Identity**: the same content, by content address. A part of a form is
-  identical (`identicalAt`) within one window each side, of like size, its raw
-  parts at `conceptThreshold`, or where no stored form tells the position apart
-  (`discriminates`): `sea-level` is `sea level`; `melting point` is not a stored
-  `boiling point`. An exchange asked with one span of its last turn changed is
-  that exchange (`spelledWholes`; `test/13` F).
+- **Identity**: the same content, by content address. A form the question writes
+  but for damage is the question (`Held.is`, `licence.md`): `sea-level` is
+  `sea level`; `melting point` is not a stored `boiling point`. An exchange
+  asked with one span of its last turn changed is proposed by its opening
+  (`spelledWholes`; `test/13` F). One the memory words otherwise is the form its
+  instances are to theirs: with the question's own parts in the other wording of
+  an instance's fact, a stored form is reached by content address, `AGREEMENT`
+  instances show it and none is led elsewhere (`rewordedWholes`; `test/192`).
 - **Company**: halo similarity on the windows touching the mismatch
-  (`partingHalo`). It proposes; alone it is a hypothesis (grade 1), never
-  testimony.
+  (`partingHalo`), or on the parts themselves from one window up. It proposes;
+  alone it is a hypothesis (grade 1), never testimony.
 - **Contextual equivalence** (`licensedSubstitution`): **shown** by a minimal
   pair (a frame holding one span whose twin with the other, found by content
   address, leads to the same continuation; **refuted** if elsewhere, both read
@@ -40,22 +52,21 @@ Three relations, never standing in for one another:
 company at `conceptThreshold` (counted), 2 shown; grade 1 transfers where
 nothing refutes, yielding to 2. Every substitution reads it, each side at its
 strongest grade (`licensedVariants`). A use names a step only at grade 2
-(`evidence.md`); a swapped span answers only under the licence
-(`unlicensedSwap`). A canonical site swaps spelling, refused where its role and
-the member's (`role.ts`) meet below `significanceBar` on a side both read and
-the corpus writes the class in another spelling (`spelledOtherwise`). Bars:
+(`evidence.md`); a swapped span answers only where the corpus shows the swap
+(`licensedReading`). A canonical site swaps spelling, refused where its role and
+the member's meet below `significanceBar` on a side both read and the corpus
+writes the class in another spelling (`role.ts`, `writesForm`). Bars:
 `thresholds.md`.
 
 ## Graded ladders — exact first, never reordered
 
-Six ladders run exact, then halo, then gist; an earlier tier is preferred and
-never overridden. A new matcher is a tier of the shared family
+Six ladders run exact first and the approximate last; an earlier tier is
+preferred and never overridden. A new matcher is a tier of the shared family
 (`match-project.md`), gated in `geometry.ts`, never by a private `score >= k`.
 
 - `resolve` (`mind/primitives.ts`): exact fold → canonical class
   (`canonResolve`, hash-then-verify).
-- `locate` (`mind/match.ts`): exact bytes → halo role (`substitutes`) → gist
-  (identical differing parts, `identicalParts`).
+- `locate` (`mind/match.ts`): exact bytes → halo role (`substitutionGrade`).
 - `alignGraded` (`mind/match.ts`): literal `W`-gram runs → halo-matched sites →
   climb proposals.
 - junction `bridge` (`mind/resonance.ts`): containers by DAG ascent →
@@ -63,7 +74,7 @@ never overridden. A new matcher is a tier of the shared family
 - `crossRegionVotes` (`mind/attention.ts`): exact joint containers → one synonym
   → two synonyms → `structuralResonance` (an imagined whole: hardest gate, no
   byte containment).
-- `chooseNext` (`mind/traverse.ts`): a continuation the question names
+- `chooseNext` (`mind/choice.ts`): a continuation the question names
   (`evidence.md`) → distributional support (`prevCount`, then halo mass) →
   first-inserted.
 
@@ -77,7 +88,7 @@ Two rules in `attention.ts` encode the law, and they must not be flattened:
 ## Pins
 
 - `test/16`, `test/51`, `test/56` — the edge junction, the cross-region ladder,
-  and a bridge that admits only what bytes explain end to end.
+  and a junction that admits only what bytes explain end to end.
 - `test/42` — recognition is idempotent: identity is byte-determined.
 - `test/47`, `test/49`, `test/51`, `test/53`, `test/154` — the licence: refuted
   pairs refuse, shown pairs transfer, company stands alone only at

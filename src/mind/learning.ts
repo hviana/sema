@@ -4,7 +4,7 @@
 //   node.  A fact is an EDGE between node ids; recall traverses edges.
 
 import { addInto, normalize, Vec, zeros } from "../vec.js";
-import { bindSeat, companySignature, isChunk, Sema } from "../sema.js";
+import { bindSeat, companySignature, Sema } from "../sema.js";
 import type { Input, MindContext } from "./types.js";
 import {
   foldTree,
@@ -12,17 +12,17 @@ import {
   perceiveDeposit,
   resolve,
 } from "./primitives.js";
-import { canonicalWindows, flatId } from "./canonical.js";
+import { canonicalWindows } from "./canonical.js";
 import { flatBytesKids } from "../store.js";
 import { rItem, rNode } from "./trace.js";
-import { hubBound } from "./traverse.js";
+import { hubBound } from "./scale.js";
 import {
   dominates,
   estimatorNoise,
   profileCapacity,
   twoQuanta,
 } from "../geometry.js";
-import { fold as foldVecs } from "../sema.js";
+import { bindRow } from "../position.js";
 
 /** Intern a perceived tree into node ids, bottom-up, sharing equal subtrees.
  *  Returns the root node id and a map from tree nodes to their ids.
@@ -59,10 +59,10 @@ export async function internTreeIds(
   return id;
 }
 
-/** A deposit's byte stream as the containment index reads it: the leaf id of
- *  every byte that lies in a chunk, its leaf vector (null when the stream is
- *  read back from the store), and the chunk that holds it.  A leaf outside
- *  every chunk is not part of it. */
+/** A deposit's byte stream as the containment index reads it: every byte's leaf
+ *  id, its leaf vector (null when the stream is read back from the store), and
+ *  the node that holds it — its chunk, or the branch above a segment of one
+ *  byte, which folds to a bare leaf. */
 interface ChunkStream {
   leafIds: number[];
   vecs: Vec[] | null;
@@ -78,22 +78,19 @@ function perceivedStream(
 ): ChunkStream | null {
   const st: ChunkStream = { leafIds: [], vecs: [], chunkOf: [] };
   const collect = (n: Sema): boolean => {
-    if (isChunk(n)) {
-      // A chunk inside a memo-skipped shared subtree is absent from `ids`;
-      // the intern memo still knows it (same object).  A miss on both (the
-      // WeakMap entry was collected) only forfeits the seenBefore skip.
-      const chunkId = ids.get(n) ?? ctx._internIds.get(n);
-      for (const k of n.kids) {
-        const lid = k.leaf ? ctx.store.findLeaf(k.leaf) : null;
-        if (lid === null) return false;
-        st.leafIds.push(lid);
-        st.vecs!.push(k.v);
-        st.chunkOf.push(chunkId);
+    for (const k of n.kids ?? []) {
+      if (k.kids) {
+        if (!collect(k)) return false;
+        continue;
       }
-      return true;
-    }
-    if (n.kids) {
-      for (const k of n.kids) if (!collect(k)) return false;
+      const lid = k.leaf ? ctx.store.findLeaf(k.leaf) : null;
+      if (lid === null) return false;
+      st.leafIds.push(lid);
+      st.vecs!.push(k.v);
+      // A node inside a memo-skipped shared subtree is absent from `ids`; the
+      // intern memo still knows it (same object).  A miss on both (the WeakMap
+      // entry was collected) only forfeits the seenBefore skip.
+      st.chunkOf.push(ids.get(n) ?? ctx._internIds.get(n));
     }
     return true;
   };
@@ -120,7 +117,7 @@ async function indexWindows(
       const flatId = ctx.store.findBranch(winIds) ??
         (st.vecs === null ? null : await ctx.store.putBranch(
           winIds,
-          foldVecs(ctx.space, st.vecs.slice(off, off + len)),
+          normalize(bindRow(st.vecs.slice(off, off + len))),
         ));
       if (flatId === null) continue;
       for (let i = off; i < off + len; i++) {
@@ -217,30 +214,19 @@ export async function ingestOne(
   const { tree, rootId, ids } = await deposit(ctx, input, true);
   ctx.store.indexTarget(rootId);
   await ctx.store.markWhole(rootId);
-  const parts: number[] = tree.kids
-    ? tree.kids.map((k) => ids.get(k)!)
-    : [rootId];
-  const stride = ctx.space.maxGroup;
-  if (parts.length > stride) {
-    for (let i = 0; i + stride < parts.length; i += stride) {
-      await ctx.store.link(parts[i], parts[i + stride]);
-    }
-    if ((parts.length - 1) % stride !== 0) {
-      const lastStart = Math.floor((parts.length - 1) / stride) * stride;
-      if (lastStart < parts.length - 1) {
-        await ctx.store.link(parts[lastStart], parts[parts.length - 1]);
-      }
-    }
-  } else {
-    for (const id of parts) ctx.store.indexTarget(id);
+  // The parts are chained in the order they were lived.  A byte is no
+  // experience: a text of one segment has no parts.
+  const parts = (tree.kids ?? []).map((k) => ids.get(k)!)
+    .filter((id) => id >= 0);
+  for (let i = 1; i < parts.length; i++) {
+    await ctx.store.link(parts[i - 1], parts[i]);
   }
   return Object.assign(tree, { id: rootId });
 }
 
-/** For each right-edge suffix of the context bytes, resolve it against the
- *  store.  A suffix whose resolved node is already a known form inherits the
- *  continuation edge.  Gate: ≥ 2 structural parents (reused across deposits),
- *  or (halo > 0 ∧ already an edge source).  Pure answers do not qualify. */
+/** A form the context ENDS with leads where the context leads, where it is a form
+ *  in its own right: several wholes hold it (two parents), or a deposit learnt
+ *  it whole and it already leads somewhere. */
 async function propagateSuffixes(
   ctx: MindContext,
   src: number,
@@ -250,17 +236,12 @@ async function propagateSuffixes(
   const bytes = ctx.store.bytes(src);
   const n = bytes.length;
   if (n < twoQuanta(W)) return;
-  // Existence prefilter — the write side of the canonical contract: every
-  // deposit interns its WHOLE byte stream as a flat branch of per-byte leaf
-  // ids (deposit(), canonical.ts).  A suffix is a stored form exactly when
-  // that flat twin exists, so one content-hash probe per offset decides;
-  // only a hit pays for resolve()'s deposit-shaped perception.  This keeps
-  // the scan free of river folds — O(1) probes over cheap byte hashes
-  // instead of O(suffix) vector folds per offset.  The probe is addressed by
-  // the bytes, so the store's negative filter refuses most offsets before any
-  // id list is built.
+  // Every deposit interns its WHOLE byte stream as a flat branch (canonical.ts),
+  // so a suffix is a stored form exactly when that flat twin exists: one O(1)
+  // probe per offset decides, and only a hit pays for `resolve`.
+  const probe = ctx.store.flatSpans?.(bytes);
   for (let i = 1; i <= n - W; i++) {
-    if (flatId(ctx, bytes.subarray(i)) === null) continue;
+    if (probe && probe(i, n) === null) continue;
     const id = resolve(ctx, bytes.subarray(i));
     if (id === null || id === src) continue;
     const known = ctx.store.parentsExceed(id, 1) ||
@@ -416,8 +397,8 @@ function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
  *  (measured on the fixture above: 0.0165 against a 0.0375 control — still
  *  nothing).  Whether two synonyms become distributional siblings cannot be
  *  allowed to depend on which was trained first.  So the walk descends through
- *  EVERY constituent within its budget and superposes each one that is not a
- *  hub, at whatever depth it sits.  A partner's own unique chunks contribute
+ *  EVERY constituent and superposes each one that is not a hub, at whatever
+ *  depth it sits.  A partner's own unique chunks contribute
  *  terms unique to that partner, which dilute but never mislead; the shared
  *  units contribute the signal.
  *
@@ -434,10 +415,7 @@ function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
  *  Byte atoms are skipped in BOTH representations (a negative id and a stored
  *  kid-less node): an atom's fan-in is the alphabet's, so it can only ever
  *  read as a hub, and a short partner folding FLAT would otherwise put a
- *  handful of alphabet signatures into every profile — which is what silenced
- *  CAST's analogy gate in the first version of this function (measured:
- *  analogy strength 0.3636 -> 0.2004, "no halo-tier company evidence",
- *  test/29 C1).
+ *  handful of alphabet signatures into every profile.
  *
  *  A FUNCTION OF THE NODE AND THE CORPUS STATE — stated precisely, because the
  * weaker claim is the true one. The constituents are read from the STORE, never
@@ -466,8 +444,7 @@ function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
  * conceptThreshold until the overlap is most of the content, which is the
  * semantics "same company" should have.
  *
- *  Bounded: at most {@link PROFILE_VISITS} constituents are classified, each
- *  by ONE LIMITed structural-parent read, so a pour costs O(1) reads in the
+ *  Bounded: the sketch's √D constituents are classified, each by ONE LIMITed structural-parent read, so a pour costs O(1) reads in the
  *  partner's size and performs no scan. */
 function companyProfile(ctx: MindContext, id: number): Vec {
   const acc = zeros(ctx.space.D);
@@ -551,8 +528,7 @@ export async function ingestPair(
   // NO CONTINUATION STAMP.  A longer ctxInput reusing this one's folded
   // segments needs no proof that it is "really" the next turn: the deposit
   // fold imposes no boundaries, so reuse is bit-identical to refolding and a
-  // coincidental byte prefix gets the tree it would have got anyway.  The
-  // stamp existed only to gate a boundary guess that no longer happens.
+  // coincidental byte prefix gets the tree it would have got anyway.
 
   await ctx.store.link(ctxId, contId);
   await ctx.store.markWhole(ctxId);

@@ -61,3 +61,16 @@ test("recognise(): a chunk that swallows a leading separator still finds the tra
   );
   await m.store.close();
 });
+
+test("among the forms one spelling names, the one that leads somewhere is read", async () => {
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  // The canonical spelling is stored and leads nowhere, and is older.
+  await m.ingest("man at bath house");
+  await m.ingest([["Man at Bath House", "directed by Christophe Honoré"]]);
+  await m.buildCanonIndex(textCanon);
+  assert.equal(
+    await m.respondText("MAN AT BATH HOUSE"),
+    "directed by Christophe Honoré",
+  );
+  await m.store.close();
+});

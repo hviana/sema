@@ -7,10 +7,17 @@
 **Why.** Keeping everything means some nodes sit inside everything. A read that
 follows them in full makes a bigger memory a slower thinker. The cap is a trade:
 a better-supported candidate beyond the oldest `√N` is invisible. There is one
-convention for this trade, and no second one. Deciding _when to stop_ inside the
-cap is the walk's own saturation (`saturation.md`).
+convention for this trade, and no second one. The same holds of length: to the
+licence a form longer than `W²` questions is not read against one, neither as
+what it holds nor as a rival (`Held`), and of one past `√D` times a span of the
+climb, only the stretch of its first `D` times that shares most with it (`said`,
+`test/51`); a context, a fact or a description's form that is evidence and no
+voice is read to `D·W²` bytes (`contextCap`). The few forms a mechanism has
+elected to voice or to lay on the question (at most `k`) are read whole: their
+bytes are the answer. Deciding _when to stop_ inside the cap is the walk's own
+saturation (`saturation.md`).
 
-## Scale — defined once (`mind/traverse.ts`)
+## Scale — defined once (`mind/scale.ts`)
 
 ```
 corpusN(ctx)     = max(2, store.edgeSourceCount())   // distinct learnt contexts
@@ -26,12 +33,19 @@ Import these, and never re-derive them inline: no `edgeSourceCount()` or
 
 ## Enforcement — the store, not the caller
 
-| Kind                | Methods                                                              | Contract                                                                                                                                             |
-| ------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LIMITed reads       | `nextFirst`, `prevFirst`, `parentsFirst`, `containersSlice`          | A real `LIMIT ?`, with the same `ORDER BY` as the full read, never a materialise-then-slice. Reading `bound + 1` decides "hub or not" exactly.       |
-| existence probes    | `hasNext`, `hasParents`, `parentsExceed`, `hasContainers`, `hasHalo` | One indexed `EXISTS`/`COUNT` (`prevCount` too), no vector decode or blob unpack. Never `next(id).length > 0`.                                        |
-| prefix-capped reads | `bytesPrefix(id, cap)`, `contentLen(id, cap)`                        | They stop at the cap: `contentLen` is exact below it, `≥ cap` otherwise, so an oversized candidate is rejected on its length alone.                  |
-| transparent runs    | `chainRun(id)`                                                       | Point probes climb a run of single-parent, edge-less nodes. It is cached under a budget (`caches.md`) and dropped on writes that break transparency. |
+| Kind                | Methods                                                                  | Contract                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LIMITed reads       | `nextFirst`, `prevFirst`, `prevCount`, `parentsFirst`, `containersSlice` | A real `LIMIT ?`, with the same `ORDER BY` as the full read, never a materialise-then-slice. Reading `bound + 1` decides "hub or not" exactly.       |
+| existence probes    | `hasNext`, `hasParents`, `parentsExceed`, `hasContainers`, `hasHalo`     | One indexed `EXISTS`/`COUNT`, no vector decode or blob unpack. Never `next(id).length > 0`.                                                          |
+| prefix-capped reads | `bytesPrefix(id, cap)`, `contentLen(id, cap)`                            | They stop at the cap: `contentLen` is exact below it, `≥ cap` otherwise, so an oversized candidate is rejected on its length alone.                  |
+| transparent runs    | `chainRun(id)`                                                           | Point probes climb a run of single-parent, edge-less nodes. It is cached under a budget (`caches.md`) and dropped on writes that break transparency. |
+
+**The one read that grows** is the vector index's choice of clusters: a query
+ranks every cluster's pivot code, one estimate per about two thousand indexed
+forms, in memory and never on disk (`annVectorReads`). It is a constant share of
+the corpus, kept because a pivot not ranked is a neighbour lost. What it then
+reads from disk is `⌈√C⌉` of the `C` clusters (`efFor`), the same law as the
+hub's.
 
 The full reads (`next`, `prev`, `parents`, `containers`) exist for inspection
 and maintenance only (`compactContentIndex`, `repairContentIndex`).

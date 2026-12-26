@@ -29,12 +29,11 @@
 // the question witnesses most of — vote for their own continuations, said
 // verbatim and only when they hold nothing the precedent varies in — nothing is
 // carried, so the frame's positions do not matter.  A majority of AGREEMENT or
-// more is a derivation; a lone near precedent is the nearest stored form and is
-// said as that, under recall's provenance; no majority is silence
-// (`bindPrecedent`).
+// more is a derivation; anything less is silence (`bindPrecedent`), and the
+// nearest form alone is recall's to say, under the law it holds (held.ts).
 //
-// WHAT KIND OF ACT THIS IS.  bridge.ts refuses this shape and is right to:
-// `attestedQ` demands the query-side span be corpus-attested, because a
+// WHAT KIND OF ACT THIS IS.  Recall refuses this shape and is right to:
+// `licensedReading` demands that the corpus show the swap, because a
 // SUBSTITUTION asserts equivalence ("these two spans mean the same").  A
 // REFERENCE asserts POSITION — "this is the thing you named, where the corpus
 // keeps one" — and the bytes come from the asker, so voicing them cannot
@@ -42,19 +41,23 @@
 // which the licence withholds.
 
 import type { MindContext } from "../types.js";
-import type { FrameInstance } from "../match.js";
+import type { FrameInstance, Projection } from "../match.js";
 import { distinct, follow, substituteAll } from "../match.js";
 import { resolve } from "../primitives.js";
-import {
-  answersUnasked,
-  heldWithin,
-  hubBound,
-  scaffoldSpans,
-} from "../traverse.js";
+import { heldWithin } from "../traverse.js";
+import { hubBound } from "../scale.js";
+import { offsetCanon } from "../align.js";
+import { scaffoldSpans } from "../windows.js";
 import { AGREEMENT, dominates, twoQuanta } from "../../geometry.js";
-import { bytesEqual, indexOf } from "../../bytes.js";
-import { restates, spanBytes } from "../derivation.js";
-import { windowIndex, witness } from "../evidence.js";
+import { bytesEqual, concatBytes, indexOf } from "../../bytes.js";
+import { argmaxBy } from "../choice.js";
+import { restates, unexplainedSpans } from "../derivation.js";
+import {
+  explainsMost,
+  indexedSpans,
+  saysIn,
+  windowIndex,
+} from "../evidence.js";
 import { STEP } from "../graph-search.js";
 import type {
   MechanismResult,
@@ -107,15 +110,16 @@ async function bindFrame(
   t: Scope | undefined,
 ): Promise<MechanismResult | string> {
   const fail = (why: string): string => why;
-  const W = ctx.space.maxGroup;
+  const W = ctx.space.maxGroup, asked = offsetCanon(ctx, query);
 
   // THE INSTANCES: forms that lead somewhere (an answer that aligns with the
   // question is no instance of what it asks), read as one structure whose
   // slots are all substitutions (an insertion or deletion has no occupant to
   // carry), sharing at least one window with the question (a frame with no
-  // window in common is chance), and covering most of it (a frame the
-  // question does not dominate is another sentence).  The largest frame is the
-  // question's.
+  // window in common is chance), and saying at least what varies in it does (a
+  // frame that says less is another sentence).  Of those that agree, the frame
+  // that says most of the question is its own.
+  const says = saysIn(asked);
   const classes: FrameInstance[][] = [];
   for (const inst of await pre.frames()) {
     if (inst.slots.length === 0 || !ctx.store.hasNext(inst.id)) continue;
@@ -125,26 +129,31 @@ async function bindFrame(
     // that happens to align somewhere: `The capital of Peru is the city of …`
     // aligned with `how do you say thank you in the language of Nepal and …`
     // carried the slot `Nepal and in the language of Oman` into `The …town
-    // parliament sits by the river`.  (The redesign around agreement on the
-    // outcome dropped this gate; agreement says the instances agree, not that
-    // they are instances of THIS question.)
-    if (!dominates(inst.covered, query.length)) continue;
+    // parliament sits by the river`. Agreement says the instances agree, not
+    // that they are instances of THIS question.
+    // The frame is one thing, whatever stands in it: its runs are read closed.
+    const shared = concatBytes(
+      inst.matched.map(([a, b]) => asked.subarray(a, b)),
+    );
+    const varies = inst.slots.map(({ qs, qe }) => [qs, qe] as const);
+    if (saysIn(shared)([[0, shared.length]]) < says(varies)) continue;
     const cls = classes.find((c) => sameFrame(c[0], inst));
     if (cls === undefined) classes.push([inst]);
     else cls.push(inst);
   }
-  let frame: FrameInstance[] = [];
-  // Ties keep the FIRST class, in resonance order (determinism.md).
-  for (const c of classes) if (c.length > frame.length) frame = c;
-  if (frame.length < AGREEMENT) {
-    return fail(
-      `${frame.length} instance(s) of one frame — agreement needs ${AGREEMENT}`,
-    );
+  // On a tie the first class, in resonance order (determinism.md).
+  const frame = argmaxBy(
+    classes.filter((c) => c.length >= AGREEMENT),
+    ([inst]) => says(inst.matched),
+  )?.item;
+  if (frame === undefined) {
+    return fail(`no frame of ${AGREEMENT} instances — agreement needs them`);
   }
 
   let bound: Uint8Array | null = null;
   let identity = false;
   let voiced: Array<[number, number]> = [];
+  let followed = 0;
   for (const inst of frame) {
     const fillers = inst.slots.map((s) => s.filler);
     const referents = inst.slots.map((s) => query.subarray(s.qs, s.qe));
@@ -159,10 +168,11 @@ async function bindFrame(
     if (!distinct(fillers) || !distinct(referents)) {
       return fail("two slots name the same bytes — the binding is ambiguous");
     }
-    const cont = await follow(ctx, inst.id, pre.guide);
-    if (cont === null || cont.length === 0) {
+    const to = await follow(ctx, inst.id, pre.content);
+    if (to === null) {
       return fail("an instance of the frame leads nowhere");
     }
+    const cont = to.bytes;
     const c = resolve(ctx, cont);
     if (
       c !== null && inst.slots.some((s) => {
@@ -171,9 +181,7 @@ async function bindFrame(
       })
     ) return fail("the frame's answer is a fact filed under its filler");
     // What the answer carries of the asker: each voiced referent reaches one
-    // window (below it, byte agreement is chance), and together they are a
-    // minority of the question — the rest is what makes it an instance of this
-    // frame at all.
+    // window (below it, byte agreement is chance).
     const carried: Array<[number, number]> = [];
     for (const [i, s] of inst.slots.entries()) {
       if (indexOf(cont, fillers[i], 0) < 0) continue;
@@ -181,10 +189,6 @@ async function bindFrame(
         return fail("a voiced referent is shorter than one window");
       }
       carried.push([s.qs, s.qe]);
-    }
-    const voicedBytes = carried.reduce((n, [a, b]) => n + b - a, 0);
-    if (dominates(voicedBytes, query.length)) {
-      return fail("the referents voiced are most of the question");
     }
     const bytes = substituteAll(
       cont,
@@ -201,13 +205,18 @@ async function bindFrame(
       );
       return fail("the frame's instances propose different answers");
     }
-    if (bound === null) voiced = carried;
+    if (bound === null) {
+      voiced = carried;
+      followed = to.moves;
+    }
     bound = bytes;
     if (referents.some((r) => bytesEqual(r, bytes))) identity = true;
   }
   // Answering with the question is not answering — unless the instances agree
   // that the answer IS the asker's referent (an identity carriage).
-  if (!identity && restates(query, bound!, 0, { proper: true })) {
+  if (
+    !identity && restates(query, bound!, 0, { equate: ctx.canon, proper: true })
+  ) {
     return fail("the binding restates part of the question");
   }
   ctx.trace?.step(
@@ -224,12 +233,15 @@ async function bindFrame(
   );
   return {
     bytes: bound!,
+    // A constant answer is what every instance leads to; one that carries a
+    // referent is no stored form's.
+    reads: voiced.length === 0 ? frame.map((i) => i.id) : [],
     // WHAT THE ANSWER EXPLAINS: the frame it matched and the referents it
-    // carries — one STEP per carried referent plus the follow across the
-    // frame's continuation.  A slot the answer does not carry is not explained.
+    // carries — one STEP per carried referent plus the edges followed from
+    // the frame.  A slot the answer does not carry is not explained.
     accounted: [...frame[0].matched.filter(([s, e]) => e > s), ...voiced]
       .sort((a, b) => a[0] - b[0]),
-    moves: STEP * voiced.length + STEP,
+    moves: STEP * voiced.length + followed,
     // A CONSTRUCTED answer is complete: the walk must not take bytes the corpus
     // never said for a trained fact (the binding `Run gcc main.c` once pivoted
     // on to `then execute ./a.out`).  The asker's own referent read back is not
@@ -241,10 +253,10 @@ async function bindFrame(
 /** THE PRECEDENT READING (see the file header).
  *
  *  THE PRECEDENTS are the proposed forms that lead somewhere, share a window
- *  with the question and cover most of its DISCRIMINATING bytes.  Scaffolding
+ *  with the question and explain most of it past its frame.  Scaffolding
  *  is nobody's evidence (commonality.md): `LEITE DE COCO FRASCO 500ML` shares
  *  `FRASCO … 500ML` with `CRISTAL FRASCO C/500ML` and none of what tells them
- *  apart, so coverage is read past the bytes `scaffoldSpans` claims.  An
+ *  apart, so what is explained is read past what `scaffoldSpans` claims.  An
  *  insertion or deletion is a difference like any other: nothing is carried.
  *
  *  WHEN NONE IS NEAR, THE QUESTION MAY HOLD ITS PRECEDENTS.  `2415: FILTRO DE
@@ -267,9 +279,8 @@ async function bindFrame(
  *  the one a majority leads to (`dominates`).  Without one, what varies
  *  evidently decides the answer: silence.  AGREEMENT or more votes is the
  *  corpus showing that what varies does not decide it, and is a derivation; a
- *  lone precedent shows nothing of the kind (`What is the capital of France?`
- *  says nothing about Peru), and is said as the nearest stored form: recall's
- *  provenance, near, not derived.
+ *  lone precedent shows nothing of the kind: `What is the capital of France?`
+ *  says nothing about Peru.
  *
  *  THE PRICE is the floor's shape, one binding and one edge followed; what no
  *  winning precedent matched stays unexplained and pays PASS per byte.  It
@@ -282,33 +293,21 @@ async function bindPrecedent(
 ): Promise<MechanismResult | null> {
   const W = ctx.space.maxGroup;
   const scaffold = scaffoldSpans(ctx, query);
-  const inScaffold = (a: number, b: number): number => {
-    let n = 0;
-    for (const [s0, e0] of scaffold) {
-      n += Math.max(0, Math.min(b, e0) - Math.max(a, s0));
-    }
-    return n;
-  };
-  const discriminating = query.length - inScaffold(0, query.length);
-  if (discriminating < W) return null; // the question is all frame
+  // A question that is all frame says nothing to be near of.
+  if (
+    unexplainedSpans(query.length, scaffold).every(([s, e]) => e - s < W)
+  ) return null;
   const nearest: FrameInstance[] = [];
   const held: FrameInstance[] = [];
-  const asked = [windowIndex(query, W)];
-  let best = 0;
+  const asked = offsetCanon(ctx, query);
+  const index = windowIndex(asked, W);
   for (const inst of await pre.frames()) {
     if (inst.slots.length === 0 || !ctx.store.hasNext(inst.id)) continue;
     if (!inst.matched.some(([a, b]) => b - a >= W)) continue;
-    const shared = inst.matched.reduce(
-      (n, [a, b]) => n + (b - a) - inScaffold(a, b),
-      0,
-    );
-    best = Math.max(best, shared);
-    if (dominates(shared, discriminating)) nearest.push(inst);
+    if (explainsMost(asked, inst.matched, scaffold)) nearest.push(inst);
     else if (!heldWithin(ctx, inst.id)) {
-      const unheld = spanBytes(witness(inst.bytes, asked, W).residue);
-      if (dominates(inst.bytes.length - unheld, inst.bytes.length)) {
-        held.push(inst);
-      }
+      const form = offsetCanon(ctx, inst.bytes);
+      if (explainsMost(form, indexedSpans(form, index, W))) held.push(inst);
     }
   }
   const precedents = nearest.length > 0 ? nearest : held;
@@ -317,18 +316,17 @@ async function bindPrecedent(
       "precedentLicence",
       [],
       [],
-      "refused — no form covers most of the question's discriminating " +
-        "bytes, and none it holds is mostly held",
-      undefined,
-      { version: 1, discriminating, bestShared: best },
+      "refused — no form explains most of the question past its frame, and " +
+        "the question writes most of none",
     );
     return null;
   }
 
-  const votes: Array<{ bytes: Uint8Array; by: FrameInstance[] }> = [];
+  const votes: Array<Projection & { by: FrameInstance[] }> = [];
   for (const inst of precedents) {
-    const cont = await follow(ctx, inst.id, pre.guide);
-    if (cont === null || cont.length === 0) return null;
+    const to = await follow(ctx, inst.id, pre.content);
+    if (to === null) return null;
+    const cont = to.bytes;
     const c = resolve(ctx, cont);
     for (const sl of inst.slots) {
       if (sl.filler.length < W) continue;
@@ -340,7 +338,7 @@ async function bindPrecedent(
       ) return null;
     }
     const v = votes.find((x) => bytesEqual(x.bytes, cont));
-    if (v === undefined) votes.push({ bytes: cont, by: [inst] });
+    if (v === undefined) votes.push({ ...to, by: [inst] });
     else v.by.push(inst);
   }
   // Ties keep the first, in inventory order (determinism.md) — and a tie is no
@@ -356,31 +354,12 @@ async function bindPrecedent(
     );
     return null;
   }
-  if (winner.by.length < AGREEMENT && nearest.length === 0) {
+  if (winner.by.length < AGREEMENT) {
     ctx.trace?.step(
       "precedentLicence",
       [rItem(winner.bytes, "proposed by 1")],
       [],
-      "refused — a lone precedent the question holds but does not resemble",
-    );
-    return null;
-  }
-  if (restates(query, winner.bytes, 0, { proper: true })) return null;
-  if (
-    answersUnasked(
-      ctx,
-      query,
-      pre.rec.sites,
-      winner.bytes,
-      winner.by.map((p) => p.bytes),
-    )
-  ) {
-    ctx.trace?.step(
-      "unaskedPrecedent",
-      [rItem(winner.bytes, "carried")],
-      [],
-      "refused — the precedents carry another question's answer about the " +
-        "question's subject, and this question names none of them",
+      "refused — a lone precedent shows nothing of what varies: the nearest form is recall's to say",
     );
     return null;
   }
@@ -403,9 +382,10 @@ async function bindPrecedent(
   );
   return {
     bytes: winner.bytes,
+    reads: winner.by.map((p) => p.id),
     accounted: winner.by.flatMap((p) => p.matched.filter(([a, b]) => b > a)),
-    ...(winner.by.length >= AGREEMENT ? {} : { provenance: "recall" }),
-    moves: STEP + STEP,
+    // The precedent taken for the question, and the edges followed from it.
+    moves: STEP + winner.moves,
     // A stored continuation, but the question is not its context: nothing is
     // walked on from it as though it were.
     complete: true,
@@ -431,17 +411,12 @@ export const referenceMechanism: PipelineMechanism = {
     // edges answer it, and binding would re-derive what recall reads directly.
     // O(|query|) probes, already computed for this response.
     if (pre.queryResolved !== null) return null;
-    // NO SCAFFOLDING GATE HERE, DELIBERATELY.  `allWindowsAreScaffolding` gates
-    // recall's scaffolding-dominated tier and looks like the obvious third
-    // gate, but it is calibrated for mechanisms grounding THROUGH the query's
-    // stored windows, where "every window is a hub" means the query says
-    // nothing the corpus can be held to.  A reference query's discriminative
-    // content is the SLOT — exactly the part the corpus cannot attest — so the
-    // predicate reports "all scaffolding" for the purest references there are.
-    // Measured on test/76-reference-binding's byte-modality fixture: the
-    // frame's windows sit in all three instances and the referents' in none,
-    // so the gate fired and the mechanism abstained on an answer it had already
-    // derived correctly.
+    // NO SCAFFOLDING GATE HERE, DELIBERATELY.  "Every stored window is a hub"
+    // refuses a mechanism that grounds THROUGH those windows.  A reference
+    // query's discriminative content is the SLOT — exactly the part the corpus
+    // cannot attest — so the purest references there are read as all
+    // scaffolding (test/76's byte-modality fixture: the frame's windows sit in
+    // all three instances and the referents' in none).
     //
     // What holds this honest is not window rarity but the licence: AGREEMENT
     // instances of one frame, each leading somewhere, all proposing the same

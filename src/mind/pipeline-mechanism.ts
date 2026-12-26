@@ -10,28 +10,32 @@
 //   2. DECLARED COMPETENCE — floor() returns null when impossible, a number when
 //      possible.  Binary, auditable, no learned scores.
 //   3. VISIBLE BUDGET — every mechanism carries its own caps internally (√N, k).
-//   4. TRAVELING EVIDENCE — run() returns MechanismResult with accounted, moves,
-//      and unexplained.  The pipeline computes the weight.
+//   4. TRAVELING EVIDENCE — run() returns MechanismResult with accounted and
+//      moves.  The pipeline computes the weight.
 
+import { computeWeave, type WeaveInfo } from "./weave.js";
 import type { AncestorReach, MindContext, Recognition } from "./types.js";
 import type { AttentionRead } from "./types.js";
 import type { ExtensionHost } from "../extension.js";
 import type { Hit } from "../store.js";
-import type { Vec } from "../vec.js";
-import { indexOf } from "../bytes.js";
-import { dominates } from "../geometry.js";
+import { phraseCap, significanceBar, twoQuanta } from "../geometry.js";
+import { type Content, likeness, placed, WINDOW_MASS } from "../kernel.js";
 import { windowIds } from "./canonical.js";
-import { spanBytes, unexplainedSpans } from "./derivation.js";
-import { read, resolve } from "./primitives.js";
+import { Held } from "./held.js";
+import { type Licence, licence, licenceOfQuestion } from "./licence.js";
+import { type Span } from "./derivation.js";
+import { gistOf, read, resolve } from "./primitives.js";
 import {
   alignGraded,
   type FrameInstance,
-  type GradedRun,
   instancesOf,
   skillExemplar,
 } from "./match.js";
 import { climbAttentionAll } from "./attention.js";
-import { sharedReachMemo } from "./traverse.js";
+import { contentAt, sharedReachMemo } from "./traverse.js";
+import { inTurn, rewordedWholes } from "./instances.js";
+import { heldPoints } from "./points.js";
+import { spelledWholes } from "./substitution.js";
 
 // ── Precomputed ──────────────────────────────────────────────────────────────
 //
@@ -62,8 +66,12 @@ export class Precomputed {
     readonly query: Uint8Array,
     /** Recognition result (structural + canonical). */
     readonly rec: Recognition,
-    /** The query's gist — the response-wide disambiguation guide. */
-    readonly guide: Vec,
+    /** The query as the kernel reads it (kernel.ts): what tells the response's
+     *  candidates apart. */
+    readonly content: Content,
+    /** The whole question this one is a stretch of, when it is
+     *  (`MindContext.groundStretch`). */
+    readonly within?: Held,
   ) {
     this.k = ctx.cfg.recallQueryK * 2;
   }
@@ -103,7 +111,7 @@ export class Precomputed {
   /** Shared memo for {@link reachOf} (structural-IDF reads): a window's
    *  ancestor reach is a pure function of the read-only store, so one memo
    *  serves every mechanism that prices commonality — AND the consensus
-   *  climb, which is the largest consumer and used to build its own.  The
+   *  climb, the largest consumer.  The
    *  ONE definition of its lifetime lives in traverse.ts
    *  ({@link sharedReachMemo}): session-scoped between writes and always cold
    *  under a trace. */
@@ -130,10 +138,33 @@ export class Precomputed {
     return meter ? meter.time(phase, fn) : fn();
   }
 
+  private _held?: Held;
+  /** What the question holds of the experiences proposed to it (held.ts). */
+  get held(): Held {
+    return this._held ??= new Held(
+      this.ctx,
+      this.query,
+      null,
+      this.within,
+    );
+  }
+
+  /** THE VECTOR PROPOSES, THE BYTES DECIDE: the proposals in the order of the
+   *  exact inner product their gists estimate.  A form past the phrase scale is
+   *  not read (bounded-reads.md) and keeps its estimate of the same quantity. */
+  private decided(hits: Hit[]): Hit[] {
+    const cap = phraseCap(this.query.length, this.ctx.space.maxGroup);
+    return hits.map((h) => {
+      const c = contentAt(this.ctx, h.id, cap);
+      return c === null ? h : { ...h, score: likeness(this.content, c) };
+    }).sort((a, b) => b.score - a.score || a.id - b.id);
+  }
+
   private _resonance?: Promise<ReadonlyArray<Hit>>;
   /** The response's ONE top-k content-index read: the k learnt forms nearest
-   *  the whole-query gist, ranked.  Recall's every gist tier is built on it,
-   *  and {@link frames} assembles the frame inventory from it.
+   *  the whole-query gist, ranked by the exact kernel ({@link decided}).
+   *  Recall's every gist tier is built on it, and {@link frames} assembles the
+   *  frame inventory from it.
    *
    *  An ANN query is the single most expensive read in the engine, and two
    *  mechanisms asking the same question of the same gist is the one
@@ -142,21 +173,95 @@ export class Precomputed {
   resonance(): Promise<ReadonlyArray<Hit>> {
     return this._resonance ??= this.shared(
       "resonance",
-      () => this.ctx.store.resonate(this.guide, this.k),
+      async () =>
+        this.decided(
+          await this.ctx.store.resonate(gistOf(this.ctx, this.query), this.k),
+        ),
     );
   }
 
-  // REMOVED — the WIDE exhaustive-√N resonance list (`wideResonance`). It ran
-  // `resonate(guide, √N, exhaustive=true)` whenever the top hit cleared
-  // conceptThreshold, so consumers could look "past the top-k". Every consumer
-  // only ever needed ≤ 2·recallQueryK proposals (the substitution bridge's own
-  // candidate cap) or a content-addressed answer (prefix completion's
-  // formsOpenedBy), and every proposal is byte-verified downstream
-  // (exact-vs-approximate.md), so the exhaustive scan bought recall at O(index)
-  // cost for an O(k) need — measured: 244K annVectorReads per refusing query,
-  // ~1.5 s, every answer byte-identical to a top-k read. The two consumers now
-  // read `resonance()` (the one top-k read) and the write side's window index
-  // respectively — see recall.ts and prefix-completion.ts.
+  /** Whether a hit shares with the question more than chance: a window of what
+   *  they say, or all of the shorter; of a form too long to read, what its gist
+   *  estimates past the noise. */
+  private isNear({ id, score }: Hit): boolean {
+    const { ctx, content } = this;
+    const c = contentAt(
+      ctx,
+      id,
+      phraseCap(this.query.length, ctx.space.maxGroup),
+    );
+    return c === null
+      ? score >= significanceBar(ctx.store.D)
+      : placed(content, c) >=
+        Math.min(WINDOW_MASS, content.own, c.own);
+  }
+
+  private _proposed?: Promise<readonly number[]>;
+  /** The forms the response proposes as what the question asks: the nearest
+   *  gists, and the climb's points of attention.  Votes and gists say where to
+   *  look, never that the question says it ({@link licence}). */
+  proposed(): Promise<readonly number[]> {
+    return this._proposed ??= this.resonance().then(async (hits) => {
+      const roots = hits.some((h) => this.isNear(h))
+        ? (await this.attention()).roots
+        : [];
+      return [...hits.map((h) => h.id), ...roots.map((r) => r.anchor)];
+    });
+  }
+
+  private _spelled?: readonly number[];
+  /** The exchanges the question almost is, by its own opening (substitution.ts,
+   *  `spelledWholes`). */
+  spelled(): readonly number[] {
+    return this._spelled ??= spelledWholes(this.ctx, this.query)
+      .filter((id) => id !== this.queryResolved);
+  }
+
+  private _reworded?: Promise<readonly number[]>;
+  /** The question in the other words the memory has for it (instances.ts,
+   *  `rewordedWholes`), read off its nearest forms. */
+  reworded(): Promise<readonly number[]> {
+    return this._reworded ??= this.resonance().then((hits) =>
+      rewordedWholes(this.ctx, this.query, hits.map((h) => h.id))
+    );
+  }
+
+  private _asked = new Map<number, Promise<Licence | null>>();
+  /** The licence of a form that is the question itself, which asks nothing of
+   *  the climb (licence.ts, `licenceOfQuestion`). */
+  licenceOfQuestion(id: number): Promise<Licence | null> {
+    let told = this._asked.get(id);
+    if (told === undefined) {
+      told = licenceOfQuestion(this.ctx, this.query, this, id);
+      this._asked.set(id, told);
+    }
+    return told;
+  }
+
+  private _licences = new Map<number, Promise<Licence | null>>();
+  /** Whether what the form `id` leads to may answer the question (licence.ts),
+   *  read once per form. */
+  licence(id: number): Promise<Licence | null> {
+    let told = this._licences.get(id);
+    if (told === undefined) {
+      told = this.licensed(id);
+      this._licences.set(id, told);
+    }
+    return told;
+  }
+
+  private async licensed(id: number): Promise<Licence | null> {
+    const { ctx, query } = this;
+    const itself = await this.licenceOfQuestion(id);
+    if (itself !== null) return itself;
+    const proposed = await this.proposed();
+    const at = [
+      ...this.rec.sites,
+      ...heldPoints(ctx, twoQuanta(ctx.space.maxGroup)),
+    ].find((s) => s.payload === id);
+    const site: Span | undefined = at && [at.start, at.end];
+    return licence(ctx, query, this, id, proposed, site);
+  }
 
   private _frames?: Promise<ReadonlyArray<FrameInstance>>;
   /** THE FRAME INVENTORY — every ranked candidate that reads as an instance of
@@ -183,7 +288,7 @@ export class Precomputed {
     return this._frames ??= this.shared("frames", async () => {
       // THE ONE INVENTORY of forms proposed as instances of the question —
       // the same two sources the exact tier reads co-instances from
-      // (traverse.ts, `instanceProposals`): the resonance list, ranked by
+      // (instances.ts, `instanceProposals`): the resonance list, ranked by
       // gist, and the consensus climb's points, reached by structure from the
       // question's own windows.  The gist ranking alone misses a form whose
       // gist a crowd of nearer forms outranks; the climb reaches it from the
@@ -193,16 +298,7 @@ export class Precomputed {
       const climb = (await this.attention()).ranked
         .slice(0, this.k)
         .map((a) => a.anchor);
-      const ids: number[] = [];
-      const taken = new Set<number>();
-      for (let i = 0; i < Math.max(gist.length, climb.length); i++) {
-        for (const id of [gist[i], climb[i]]) {
-          if (id === undefined || taken.has(id)) continue;
-          taken.add(id);
-          ids.push(id);
-        }
-      }
-      return instancesOf(this.ctx, this.query, ids);
+      return instancesOf(this.ctx, this.query, inTurn([gist, climb]));
     });
   }
 
@@ -218,10 +314,11 @@ export class Precomputed {
     ).then(async (read) => {
       // The climb's scored anchors, with the response's resonance inventory —
       // the forms every reader of an instance reads (`frames`) — are what the
-      // exact tier reads co-instances of the question from (traverse.ts,
+      // exact tier reads co-instances of the question from (instances.ts,
       // `relationFrames`): approximate reads propose, witnessing decides.
       // A pick made before the points existed read less evidence than one
-      // made after, so the response's pick memo starts over (traverse.ts,
+      // made after, so the response's pick memo starts over, and the
+      // reading of each experience by the fact it picked (choice.ts,
       // guidedNext: a pick is a function of the store, the guide AND the
       // points — traced and untraced responses must agree).
       const asked = this.ctx._edgeAsked;
@@ -231,6 +328,9 @@ export class Precomputed {
           asked.forms = forms;
           asked.points = read.ranked.map((a) => a.anchor);
           this.ctx._edgeChoice.clear();
+          this._held = undefined;
+          this._asked.clear();
+          this._licences.clear();
         }
       }
       return read;
@@ -264,378 +364,12 @@ export class Precomputed {
     if (p === undefined) {
       p = this.shared(
         "spanShaped",
-        () => skillExemplar(this.ctx, anchor, this.guide),
+        () => skillExemplar(this.ctx, anchor, this.content),
       );
       this._spanShaped.set(anchor, p);
     }
     return p;
   }
-}
-
-// ── WeaveInfo ────────────────────────────────────────────────────────────────
-
-/** The weave-local structural alignment, computed once and consumed by CAST
- *  (and any future mechanism doing analogical transfer). */
-export interface WeaveInfo {
-  /** Per-anchor alignment: context bytes, vote weight, and graded runs. */
-  points: Array<{
-    anchor: number;
-    vote: number;
-    ctx: Uint8Array;
-    runs: GradedRun[];
-    /** The query span the CLIMB elected this anchor from — its evidence,
-     *  independent of any literal run alignment (see Attention.start/end). */
-    start: number;
-    end: number;
-  }>;
-  /** Weighted depth at each query byte — sum of alignment weights.
-   *  `depth[i]` is the total evidence that byte i is shared among the
-   *  aligned structures. */
-  depth: Float64Array;
-}
-
-function computeWeave(
-  ctx: MindContext,
-  query: Uint8Array,
-  pre: Precomputed,
-  climb: AttentionRead,
-): WeaveInfo {
-  const quantum = ctx.space.maxGroup;
-  const { ranked } = climb;
-  const rankedCapped = ranked.length > pre.k ? ranked.slice(0, pre.k) : ranked;
-  const depth = new Float64Array(query.length);
-  const points: WeaveInfo["points"] = [];
-  const byAnchor = new Map<number, WeaveInfo["points"][number]>();
-
-  // WEAVE-SCALE anchors only: CAST transfers structure between things the
-  // QUERY weaves together — query-scale structures.  A context an order of
-  // magnitude beyond the query is not woven BY the query (the query can at
-  // most quote a fragment of it, and fragment-level evidence is exactly what
-  // recognition and the cover already handle); CAST's own comparison gate
-  // demands `ctx.length ≤ query.length` before it fires, and its
-  // substitution seats sit within a quantum of a context's start.  W is the
-  // perceptual quantum — the same scale multiplier the bridge's phrase-scale
-  // contract uses.  The prefix-capped read makes an oversized anchor cost a
-  // bounded read instead of reconstructing (and then canonically
-  // recognising) a corpus-sized deposit: profiled on a 17.7M-node store,
-  // uncapped weaves spent 5–8s per query recognising conversation-length
-  // anchors that could never form a weave point.
-  const askerBytes = query.length - spanBytes(ctx.answeredSpans);
-  const capBytes = askerBytes * quantum;
-  // RUNS ARE NOT TRIMMED AGAINST EACH OTHER.  A point keeps every byte it
-  // aligned; exclusivity is a property of STRUCTURES (see "one place, one
-  // structure" below), not of individual query bytes.
-  //
-  // This weave used to build points in the climb's vote order and cut each new
-  // point's runs against every point already accepted.  It is worth recording
-  // what that cost, because the cut was invisible: it did not just resolve
-  // ties, it silently DECIDED downstream schemas.  A point's `runs[0]` — the
-  // run three CAST branches read as "the filler", "the seat", "the name" — was
-  // whichever run happened to survive the cut, so those schemas were reading an
-  // elimination order as though it were evidence, and the query's own bytes
-  // were truncated on the way ("Shakespeare" surviving as "Shakes").  Each
-  // consumer now derives its own reading from the runs (cast.ts: `fillerRun`
-  // clips at the seat, redirection scans for the naming run, entry counts own
-  // bytes and the climb's dispersion), and with those in place removing the cut
-  // costs nothing — measured, the same 442 tests pass either way.
-  //
-  // What the vote order was RIGHT about is kept: which structures belong in the
-  // weave is the climb's call, not a local run measure. Arbitrating byte
-  // ownership by local evidence instead (longest covering run, then weight,
-  // then rank) was implemented and MEASURED, and it evicted the committed
-  // root's own evidence — CAST then refused on its own consistency check ("2
-  // aligned structure(s), but none is one of the climb's 1 committed root(s)"),
-  // test/29 going 9/2 to 7/4. Weave-local measures decide what is FRAME inside
-  // the weave (see the frame gates in cast.ts); membership stays the climb's.
-  //
-  // TWO PASSES.  `depth` — how much of the weave agrees on each query byte, and
-  // therefore what counts as FRAME — must be the whole weave's, not "whatever
-  // has been processed so far": read in one pass it made a candidate's own
-  // frame reading depend on its rank, and the proposed-run gate below needs the
-  // real thing.
-  const cands: Array<{
-    cand: (typeof rankedCapped)[number];
-    ctxBytes: Uint8Array;
-    raw: GradedRun[];
-  }> = [];
-  const querySegments = unexplainedSpans(query.length, ctx.answeredSpans);
-  const weaveLength = spanBytes(querySegments);
-  const weaveQuery = new Uint8Array(weaveLength);
-  const weaveMap: Array<{
-    compactStart: number;
-    originalStart: number;
-    length: number;
-  }> = [];
-  let compactStart = 0;
-  for (const [start, end] of querySegments) {
-    weaveQuery.set(query.subarray(start, end), compactStart);
-    weaveMap.push({
-      compactStart,
-      originalStart: start,
-      length: end - start,
-    });
-    compactStart += end - start;
-  }
-  const segmentOf = (start: number, end: number) => {
-    let lo = 0;
-    let hi = weaveMap.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-      if (weaveMap[mid].originalStart <= start) lo = mid + 1;
-      else hi = mid;
-    }
-    const part = lo > 0 ? weaveMap[lo - 1] : undefined;
-    return part && end <= part.originalStart + part.length ? part : undefined;
-  };
-  const weaveSites = pre.rec.sites.flatMap((s) => {
-    const part = segmentOf(s.start, s.end);
-    return part
-      ? [{
-        ...s,
-        start: part.compactStart + s.start - part.originalStart,
-        end: part.compactStart + s.end - part.originalStart,
-      }]
-      : [];
-  });
-  for (const cand of rankedCapped) {
-    const ctxBytes = read(ctx, cand.anchor, capBytes + 1);
-    if (ctxBytes.length === 0 || ctxBytes.length > capBytes) continue;
-    // CAST compares structures stated by the asker. Completed assistant turns
-    // remain available to recognition and the climb as conversation context,
-    // but aligning every candidate across their full prose makes weave work
-    // grow with answer length and lets the engine analogise against its own
-    // previous output. The compact asker stream is aligned once (so candidate
-    // windows are not rebuilt per turn), then every run is split back across
-    // the original turn segments so no evidence crosses an omitted boundary.
-    const raw = alignGraded(ctx, weaveQuery, ctxBytes, weaveSites).flatMap(
-      (r) => {
-        let lo = 0;
-        let hi = weaveMap.length;
-        while (lo < hi) {
-          const mid = (lo + hi) >>> 1;
-          if (weaveMap[mid].compactStart <= r.qs) lo = mid + 1;
-          else hi = mid;
-        }
-        const out: GradedRun[] = [];
-        for (let pi = Math.max(0, lo - 1); pi < weaveMap.length; pi++) {
-          const part = weaveMap[pi];
-          if (part.compactStart >= r.qe) break;
-          const partEnd = part.compactStart + part.length;
-          const start = Math.max(r.qs, part.compactStart);
-          const end = Math.min(r.qe, partEnd);
-          if (start >= end) continue;
-          out.push({
-            ...r,
-            qs: part.originalStart + start - part.compactStart,
-            qe: part.originalStart + end - part.compactStart,
-            cs: r.cs + start - r.qs,
-          });
-        }
-        return out;
-      },
-    );
-    if (raw.length === 0) continue;
-    // DEPTH COUNTS STRUCTURES, NOT WEIGHT.  The frame test is
-    // `dominates(depth[i], aligned)` — "more than half the weave shares this
-    // byte" — and `aligned` is a COUNT of points.  Accumulating graded
-    // alignment WEIGHT here compared weight-mass against a cardinality: two
-    // different dimensions, meaningful only while truncation happened to keep
-    // points.length small and weights near 1.
-    //
-    // Measured (test/29 C2, only truncation toggled): 9 candidates collapse to
-    // 2 points and 29/42 bytes read FRAME; without truncation 9 points survive
-    // and only 6/42 do. The elimination was SETTING the frame threshold, so
-    // every attempt to change run ownership inverted the frame reading and
-    // lost the same 10 tests (442 -> 432, twice, for opposite designs).
-    //
-    // Counting distinct covering candidates restores the documented meaning
-    // exactly and makes the comparison like-for-like, which decouples the
-    // frame gate from however many points survive.
-    const covered = new Uint8Array(query.length);
-    for (const r of raw) {
-      for (let i = r.qs; i < r.qe; i++) {
-        if (!covered[i]) {
-          covered[i] = 1;
-          depth[i] += 1;
-        }
-      }
-    }
-    cands.push({ cand, ctxBytes, raw });
-  }
-  for (const { cand, ctxBytes, raw } of cands) {
-    const free: GradedRun[] = [];
-    for (const r of raw) {
-      if (r.qe - r.qs >= Math.min(quantum, ctxBytes.length)) {
-        free.push({ ...r });
-      }
-    }
-    if (free.length > 0) {
-      const pt = {
-        anchor: cand.anchor,
-        vote: cand.vote,
-        ctx: ctxBytes,
-        runs: free,
-        start: cand.start,
-        end: cand.end,
-      };
-      byAnchor.set(cand.anchor, pt);
-      points.push(pt);
-    }
-  }
-
-  // A byte is FRAME when more than half the weave shares it, and a SPAN is
-  // frame when more than half its bytes are — the same two-level
-  // half-dominance reading cast.ts's own frame gate uses, over the same
-  // `depth`.  Read against the accepted POINTS (as cast.ts does), so it is
-  // only meaningful once phase 1 has run.
-  const framed = (from: number, to: number): boolean => {
-    let n = 0;
-    for (let i = from; i < to; i++) if (dominates(depth[i], points.length)) n++;
-    return dominates(n, to - from);
-  };
-  // PHASE 2 — THE CLIMB'S OWN CONCLUSION IS AN ALIGNMENT THE LITERAL MATCHER
-  // CANNOT SEE.  `alignRuns` seeds on W-grams, so two forms differing by a
-  // single byte share no run at all: on `How is ice like steel?` against a
-  // store holding `Ice is cold`, the query's `ice` and the stored `Ice` agree
-  // on only `ce ` — three bytes, never seeded — so that structure entered the
-  // weave carrying nothing but the ` is ` scaffolding every exemplar shares,
-  // lost it to the first point that claimed it, and vanished.  The climb had
-  // ALREADY identified it: its resonance elected `Ice is cold` from the query
-  // span `ce l` and `Steel is hard` from `stee`, two disjoint spans each naming
-  // its own structure, weighed through the region's contrastive margin and its
-  // IDF — gates the aligner has no equivalent of.
-  //
-  // So the climb PROPOSES the pairing (which structure, which query span) and
-  // bytes DECIDE its terms (exact-vs-approximate.md). Three gates, each one
-  // measured:
-  //
-  //   • it may only take query bytes NO literal run claimed.  Run inline with
-  //     phase 1 this did the opposite of "exact decides" — a higher-ranked
-  //     candidate's proposal trimmed a lower-ranked candidate's byte-for-byte
-  //     match out of existence (`he W`, proposed for `a nickname meaning the
-  //     divine one`, cut the literal `The ` out of `The Starry Night was
-  //     painted by Vincent van Gogh.` and CAST's redirection lost its
-  //     dominant — test/29 C4).  Hence a second pass, after every literal run
-  //     is placed.
-  //   • the literal agreement must DOMINATE the span.  A climb vote is not by
-  //     itself an alignment: on `The Persistence of Memory was painted by
-  //     Salvador Dali.` the climb elects `The Starry Night…` from the span
-  //     ` Dali.`, which shares barely a byte with it — the resonance was
-  //     carried by the frame those exemplars share.  Admitting it let CAST
-  //     weave points out of pure scaffolding and out-account the correct
-  //     extraction (test/00, test/24).  Where the proposal is real the
-  //     agreement is overwhelming: both C1 spans agree on three of four bytes.
-  //   • and the span must not be FRAME.  Literal dominance alone is too weak
-  //     at this scale — a 4-byte span agrees three-of-four with half the
-  //     corpus by accident (`he W` against `a nickname meaning the divine
-  //     one`).  Frame is the weave-local measure of exactly that.
-  const claimed = new Uint8Array(query.length);
-  for (const p of points) {
-    for (const r of p.runs) claimed.fill(1, r.qs, r.qe);
-  }
-  for (const { cand, ctxBytes } of cands) {
-    if (cand.end > cand.start) {
-      let qs = cand.start;
-      let qe = cand.end;
-      while (qs < qe && claimed[qs]) qs++;
-      while (qe > qs && claimed[qe - 1]) qe--;
-      let clear = true;
-      for (let i = qs; i < qe; i++) if (claimed[i]) clear = false;
-      if (clear && qe - qs >= Math.min(quantum, ctxBytes.length)) {
-        // The gate only asks whether the agreement DOMINATES the span, so
-        // search DOWNWARD from the whole span and stop at the first hit: the
-        // first length found is both the longest agreement and, by
-        // construction, already past the dominance bar.  At most O(W²) bounded
-        // substring probes — a span is one segment (≤ 2W) — where a full
-        // longest-common-substring scan would be O(|span|² · |ctx|) against a
-        // context that may be W× the query.
-        const span = query.subarray(qs, qe);
-        const bar = Math.floor(span.length / 2) + 1; // dominates(bar, length)
-        let bestLen = 0;
-        let bestCs = 0;
-        for (let len = span.length; len >= bar && bestLen === 0; len--) {
-          for (let off = 0; off + len <= span.length; off++) {
-            const at = indexOf(ctxBytes, span.subarray(off, off + len), 0);
-            if (at < 0) continue;
-            bestLen = len;
-            // Where the span's FIRST byte lands, so `cs` means the same thing
-            // it does for a literal run: the context offset the run starts at.
-            bestCs = Math.max(0, at - off);
-            break;
-          }
-        }
-        if (bestLen > 0 && !framed(qs, qe)) {
-          const run = {
-            qs,
-            qe,
-            cs: bestCs,
-            weight: bestLen / (qe - qs),
-            proposed: true,
-          };
-          claimed.fill(1, qs, qe);
-          const pt = byAnchor.get(cand.anchor);
-          if (!pt) {
-            const made = {
-              anchor: cand.anchor,
-              vote: cand.vote,
-              ctx: ctxBytes,
-              runs: [run],
-              start: cand.start,
-              end: cand.end,
-            };
-            byAnchor.set(cand.anchor, made);
-            points.push(made);
-          } else {
-            pt.runs.push(run);
-            pt.runs.sort((x, y) => x.qs - y.qs);
-          }
-        }
-      }
-    }
-  }
-  // ONE PLACE, ONE STRUCTURE.  A stored sentence and the entity it names are
-  // not two independent structures when the query's evidence for them is the
-  // same bytes — they are one place read at two grains, and admitting both
-  // lets a nest of containing sentences outvote the entity the query actually
-  // named.  Measured on test/29 C2 ("How is Shakespeare like Leonardo da
-  // Vinci?"): the five sentences that merely CONTAIN the two names align the
-  // same q6-18 / q23-41 the names do, and comparison ended up seated on a
-  // 49-byte sentence instead of the 17-byte entity.
-  //
-  // A point earns its own place in the weave the same way a second point earns
-  // CAST's entry: at least one perception quantum of query bytes no
-  // better-voted point already explains.  Points arrive in the climb's vote
-  // order, which is the arbiter this file already trusts for what belongs in
-  // the weave; unlike run trimming, nothing is CUT here — a point keeps every
-  // byte it aligned or it is not a separate structure at all.
-  const kept: WeaveInfo["points"] = [];
-  const keptCover: Array<Set<number>> = [];
-  for (const p of points) {
-    const cov = coveredOf(p);
-    let redundant = false;
-    for (const other of keptCover) {
-      let own = 0;
-      for (const i of cov) if (!other.has(i)) own++;
-      if (own < quantum) {
-        redundant = true;
-        break;
-      }
-    }
-    if (!redundant) {
-      kept.push(p);
-      keptCover.push(cov);
-    }
-  }
-  points.length = 0;
-  points.push(...kept);
-  return { points, depth };
-}
-
-/** The query bytes a weave point's runs cover. */
-export function coveredOf(p: WeaveInfo["points"][number]): Set<number> {
-  const set = new Set<number>();
-  for (const r of p.runs) for (let i = r.qs; i < r.qe; i++) set.add(i);
-  return set;
 }
 
 // ── SkillInfo ────────────────────────────────────────────────────────────────
@@ -652,11 +386,7 @@ export interface SkillInfo {
 
 /** Raw result from a mechanism's `run()`.  The pipeline computes the weight
  *  from `moves` + `PASS * unaccounted(accounted)` — the mechanism does not
- *  know about the cost ladder.
- *
- *  When `weight` is present, the pipeline uses it directly instead of
- *  computing `weigh(accounted, moves)`.  This is for mechanisms whose cost
- *  is derived externally (e.g. cover: the A*LD derivation's g-value). */
+ *  know about the cost ladder. */
 export interface MechanismResult {
   bytes: Uint8Array;
   accounted: Array<[number, number]>;
@@ -669,27 +399,28 @@ export interface MechanismResult {
    *  declaration — "this answer voices nothing" (recall) — and withholds
    *  nothing; omit the field and the pipeline re-recognises the answer. */
   used?: ReadonlySet<number>;
-  /** Bytes of `bytes` that came from spans nothing recognised — the asker's
-   *  own words carried through verbatim rather than derived (see
+  /** Spans of the question nothing recognised that `bytes` carries through
+   *  verbatim: the asker's own words, not derived (see
    *  {@link liftedScaffolding}).  Reported, not priced: the ladder prices what
    *  a candidate leaves UNACCOUNTED, and this orders candidates that tie on
-   *  exactly that.  Omit when a mechanism composes its answer entirely from
-   *  recognised material, which is the usual case. */
-  scaffolding?: number;
+   *  exactly that; and what a stretch leaves to be asked again is not voiced
+   *  with it (`fusionLayer`).  Omit when a mechanism composes its answer
+   *  entirely from recognised material, which is the usual case. */
+  scaffolding?: ReadonlyArray<readonly [number, number]>;
   /** Override the mechanism's default provenance for this result.
    *  When absent, the pipeline uses `mech.provenance`. */
   provenance?: string;
 
   /** This grounding is a COMPLETE trained answer — post-grounding must not
    *  extend it.  Declared by the mechanism about its own result, exactly like
-   *  `accounted`/`used`/`unexplained`; the decider honours the property and
+   *  `accounted`/`used`; the decider honours the property and
    *  never asks which mechanism set it, so the market stays uniform.
    *
    *  Set it only when the answer is a stored form's OWN continuation reached
    *  through an identity claim about the query — i.e. the query IS some
    *  trained context, so its continuation is the whole read-out and a further
    *  multi-hop pivot would chain PAST the fact that produced the answer.
-   *  That is the same reasoning `reason`'s echo guard already applies to a
+   *  That is the same reasoning the walk's echo guard already applies to a
    *  query that resolves exactly (see reasoning.ts); this carries the claim
    *  for the mechanisms that establish the identity by another route.
    *
@@ -705,6 +436,20 @@ export interface MechanismResult {
    *  its frame, its other instances) answers the question, not a stretch of
    *  it, and stays whole.  Declared, never asked who declared it. */
   piece?: boolean;
+  /** WHAT THIS ANSWER WAS READ OFF — the learnt forms whose continuations it
+   *  voices as the question's answer.  The market judges them alike for every
+   *  candidate (licence.ts): refused where one answers another question, a
+   *  premise where the question asks past them.  Where a candidate
+   *  that is no `piece` declares neither this nor `names`, or declares them
+   *  empty, the market finds the forms that lead to `bytes`. */
+  reads?: readonly number[];
+  /** THE LEARNT FORMS THE QUESTION ONLY NAMES, each with the spans of the
+   *  question that name it: the answer speaks of them for a reason of its own
+   *  (one put in the place of another, one whose place is filled anew), and the
+   *  question need not ask them.  The market asks of each, whoever declares it,
+   *  that those spans name it (`Held.names`), and judges the answer by what it
+   *  explains. */
+  names?: ReadonlyArray<{ form: number; by: ReadonlyArray<[number, number]> }>;
 }
 
 // ── PipelineMechanism ────────────────────────────────────────────────────────
@@ -752,7 +497,7 @@ export interface PipelineMechanism {
 
   /** Whether a run made BEFORE the consensus climb's points were shown would
    *  read differently now, beyond the relations other instances of the
-   *  question carry (traverse.ts, `readsOffInstances`), which every
+   *  question carry (instances.ts, `readsOffInstances`), which every
    *  mechanism's picks read.  The pipeline runs such a mechanism again after
    *  the climb when either holds.  Absent: only those relations. */
   readsPoints?(

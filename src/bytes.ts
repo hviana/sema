@@ -100,16 +100,50 @@ export function sharedEnds(
   return [p, s];
 }
 
-/** ONE LOCAL SPAN APART — two byte runs that are the same but for one span of
- *  at most `W` bytes on either side: how many bytes they share around it, or
- *  null when what differs is longer.  The one byte reading of "the same form
- *  written differently" (the near dedup's at write time, recall's at read
- *  time); each caller adds its own floor on what is shared. */
-export function oneSpanApart(
-  a: Uint8Array,
-  b: Uint8Array,
-  W: number,
-): number | null {
-  const [i, j] = sharedEnds(a, b);
-  return a.length - i - j <= W && b.length - i - j <= W ? i + j : null;
+// The integer content hash `idx_node_h` keys on, 32 bits; collisions are
+// resolved by verifying the stored blob, never trusted.  A polynomial in an odd
+// base, whose powers have inverses modulo 2^32: from the prefix sums of one
+// buffer the hash of ANY of its spans is one subtraction and one product
+// ({@link SpanHashes}), so a sweep costs its probes, not their bytes.
+const HASH_BASE = 0x9e3779b1;
+const HASH_UNBASE = 0x0e8b2f51; // HASH_BASE · HASH_UNBASE ≡ 1 (mod 2^32)
+
+/** Spread a span's sum over the 32 bits, its length with it. */
+function hashMix(sum: number, length: number): number {
+  let h = sum ^ length;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** The hash of a span's content. */
+export function hashOf(bytes: Uint8Array): number {
+  let sum = 0, power = 1;
+  for (let i = 0; i < bytes.length; i++) {
+    sum = (sum + Math.imul(bytes[i] + 1, power)) | 0;
+    power = Math.imul(power, HASH_BASE);
+  }
+  return hashMix(sum, bytes.length);
+}
+
+/** {@link hashOf} of every span of one buffer, each in O(1). */
+export class SpanHashes {
+  private readonly sums: Int32Array;
+  private readonly unpowers: Int32Array;
+  constructor(bytes: Uint8Array) {
+    const n = bytes.length;
+    this.sums = new Int32Array(n + 1);
+    this.unpowers = new Int32Array(n + 1);
+    let power = 1;
+    this.unpowers[0] = 1;
+    for (let i = 0; i < n; i++) {
+      this.sums[i + 1] = this.sums[i] + Math.imul(bytes[i] + 1, power);
+      this.unpowers[i + 1] = Math.imul(this.unpowers[i], HASH_UNBASE);
+      power = Math.imul(power, HASH_BASE);
+    }
+  }
+  of(start: number, end: number): number {
+    const sum = (this.sums[end] - this.sums[start]) | 0;
+    return hashMix(Math.imul(sum, this.unpowers[start]), end - start);
+  }
 }

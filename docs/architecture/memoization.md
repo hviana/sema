@@ -15,7 +15,7 @@ shared evidence lives.
 **Eager**, populated before any `floor` or `run`:
 
 - `rec`, the recognition;
-- `guide`, the query gist;
+- `content`, the question as the kernel reads it;
 - `k = 2·recallQueryK`.
 
 **Lazy**, cached by promise, so the first caller starts the work and every later
@@ -40,14 +40,14 @@ it first (`meter.md`).
 `respond` takes fresh maps. `respondTurn` reuses the conversation's maps,
 content-keyed, until a write or another canon.
 
-| Memo                                                   | Key                   | Lifetime                                         |
-| ------------------------------------------------------ | --------------------- | ------------------------------------------------ |
-| `perceiveMemo`                                         | bytes + boundary set  | response or conversation                         |
-| `recogniseMemo`, `climbMemo`                           | bytes                 | response or conversation                         |
-| `canonMemo`                                            | bytes                 | response, when a `canon` is set                  |
-| `_resolvedSubtrees`                                    | tree node (`WeakMap`) | conversation                                     |
-| `_edgeChoice` (the pick memo), `_edgeAsked`            | node / question       | response; cleared at the end                     |
-| `sharedReachMemo`, probes, derivations (`traverse.ts`) | node / form           | write, canon (derivations), budget (`caches.md`) |
+| Memo                                              | Key                   | Lifetime                                         |
+| ------------------------------------------------- | --------------------- | ------------------------------------------------ |
+| `perceiveMemo`                                    | bytes + boundary set  | response or conversation                         |
+| `recogniseMemo`, `climbMemo`                      | bytes                 | response or conversation                         |
+| `canonMemo`                                       | bytes                 | response, when a `canon` is set                  |
+| `_resolvedSubtrees`                               | tree node (`WeakMap`) | conversation                                     |
+| `_edgeChoice` (the pick memo), `_edgeAsked`       | node / question       | response; cleared at the end                     |
+| `sharedReachMemo`, `derivedTable` (`traverse.ts`) | node / form           | write, canon (derivations), budget (`caches.md`) |
 
 Elsewhere a per-response memo is a `LifeMemo` (`src/memo.ts`) kept for the
 response's lifecycle object (`climbMemo`), so it dies with the response: the

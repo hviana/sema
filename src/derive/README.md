@@ -36,10 +36,10 @@ a left-to-right stitch decided afterwards.
 
 ## Two combinators
 
-| `Rule.combine`    | Algebra                         | At the conclusion                                                                                                                    |
-| ----------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `"min"` (default) | (min, +), the tropical semiring | the cheapest route wins and every other is discarded. This is the search proper.                                                     |
-| `"sum"`           | (+, +), a sum: no semiring      | every firing adds its cost to the same conclusion, in `system.pool`. Independent lines of evidence corroborate instead of competing. |
+| `Rule.combine`    | Algebra                         | At the conclusion                                                                                                                         |
+| ----------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `"min"` (default) | (min, +), the tropical semiring | the cheapest route wins and every other is discarded. This is the search proper.                                                          |
+| `"sum"`           | (+, +), a sum: no semiring      | every rule adds its cost, once, to the same conclusion, in `system.pool`. Independent lines of evidence corroborate instead of competing. |
 
 A pooled conclusion never enters the agenda and is never a premise. It is a
 terminal aggregate the caller reads from `pool` once the search has exhausted
@@ -110,23 +110,12 @@ the lightest derivation of the target is the shortest path.
 - **`key` is faithful:** two items with the same key must be interchangeable in
   every rule. Whatever the key drops is asserted to be irrelevant.
 
-## Companions
-
-- **`Trie<P>`** is a lazy forward prefix matcher. `matchesAt(seq, pos)` reports
-  every stored pattern that starts at `pos`, in time proportional to the longest
-  match, and `scan(seq)` reports all of them. A cursor API (`root`, `step`,
-  `terminal`) walks incrementally.
-- **`coverSequence(length, candidates)`** returns the lightest set of
-  non-overlapping spans covering a sequence. It is the optimal replacement for
-  "keep the longest matches greedily", at the same linear cost.
-- **`MinHeap<T>`** is the agenda's heap.
+`MinHeap<T>` is the agenda's heap.
 
 ## Layout
 
 ```
 src/deduction.ts       lightestDerivation, the engine
-src/trie.ts            Trie
-src/rewrite.ts         coverSequence
 src/priority-queue.ts  MinHeap
 src/index.ts           public surface
 test/derive.test.ts    self-contained tests

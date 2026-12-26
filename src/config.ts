@@ -22,25 +22,16 @@ export interface AlphabetConfig {
 }
 
 export interface StoreConfig {
-  /** Near dedup at intern: a fresh branch whose bytes differ from a form a
-   *  deposit learnt whole by ONE span of at most W bytes, and whose gist clears
-   *  the length-aware identity bar against it, reuses that form's id — a
-   *  byte-losing compression, decided the same way whatever the batch size,
-   *  flush schedule or session.  On by default; `false` keeps every distinct
-   *  byte sequence its own node. */
-  nearDedup: boolean;
   /** Query breadth of the IVF vector indices: clusters probed per query =
    *  ceil(efSearch / 4).  Inserts have no quality knob — the partitioned
    *  index routes and appends, so ingestion cost is flat by construction. */
   efSearch: number;
-  /** Compact the in-memory vector indices after this many vectors are written.
+  /** Compact the vector indices after this many vectors are written.
    *  Compaction rebuilds an index from its live codes to reclaim the slots left
    *  by tombstoned (updated/deleted) halo entries; pacing it on write VOLUME
    *  (not on a flush count that goes quiet during repeat-heavy training) keeps
    *  the index dense and query cost bounded. */
   compactEveryNWrites: number;
-  /** Over-fetch factor for vector-index queries (ANN recall cushion). */
-  overfetch: number;
   /** Combined buffered-write ceiling before a flush of both vector indices
    *  (content + halo). Higher ⇒ fewer, larger flushes into the in-memory
    *  indices and fewer write-transaction commits. */
@@ -109,8 +100,6 @@ export interface MindConfig {
    *  `recallQueryK` meant `new Mind({recallQueryK: 100000})` un-bounded the very
    *  payload the bound exists for (found by an adversarial review). */
   rationaleSampleK: number;
-  normalizeEpsilon: number;
-  cosineEpsilon: number;
 
   geometry: GeometryConfig;
   alphabet: AlphabetConfig;
@@ -130,8 +119,6 @@ export const DEFAULT_CONFIG: MindConfig = {
   corpusSampleProbes: 6000,
   corpusPreviewBytes: 220,
   corpusSampleFloorBytes: 12,
-  normalizeEpsilon: 1e-12,
-  cosineEpsilon: 1e-12,
   geometry: {
     maxGroup: 4,
   },
@@ -142,9 +129,7 @@ export const DEFAULT_CONFIG: MindConfig = {
   store: {
     efSearch: 64,
     compactEveryNWrites: 50_000,
-    overfetch: 4,
     batchSize: 256,
-    nearDedup: true,
     bytesCacheMax: 20_000_000,
     recCacheBytes: 10_000_000,
     pendingGistBytes: 16_000_000,
@@ -157,7 +142,12 @@ export const DEFAULT_CONFIG: MindConfig = {
 
 // ── Config resolver: partial input + defaults = full config ──
 
-export function resolveConfig(opts: Partial<MindConfig> = {}): MindConfig {
+export function resolveConfig(
+  opts: Partial<Omit<MindConfig, "geometry" | "alphabet">> & {
+    geometry?: Partial<GeometryConfig>;
+    alphabet?: Partial<AlphabetConfig>;
+  } = {},
+): MindConfig {
   return {
     seed: opts.seed ?? DEFAULT_CONFIG.seed,
     recallQueryK: opts.recallQueryK ?? DEFAULT_CONFIG.recallQueryK,
@@ -173,8 +163,6 @@ export function resolveConfig(opts: Partial<MindConfig> = {}): MindConfig {
       DEFAULT_CONFIG.corpusPreviewBytes,
     corpusSampleFloorBytes: opts.corpusSampleFloorBytes ??
       DEFAULT_CONFIG.corpusSampleFloorBytes,
-    normalizeEpsilon: opts.normalizeEpsilon ?? DEFAULT_CONFIG.normalizeEpsilon,
-    cosineEpsilon: opts.cosineEpsilon ?? DEFAULT_CONFIG.cosineEpsilon,
     geometry: {
       maxGroup: opts.geometry?.maxGroup ?? DEFAULT_CONFIG.geometry.maxGroup,
     },
@@ -186,9 +174,7 @@ export function resolveConfig(opts: Partial<MindConfig> = {}): MindConfig {
       efSearch: opts.store?.efSearch ?? DEFAULT_CONFIG.store.efSearch,
       compactEveryNWrites: opts.store?.compactEveryNWrites ??
         DEFAULT_CONFIG.store.compactEveryNWrites,
-      overfetch: opts.store?.overfetch ?? DEFAULT_CONFIG.store.overfetch,
       batchSize: opts.store?.batchSize ?? DEFAULT_CONFIG.store.batchSize,
-      nearDedup: opts.store?.nearDedup ?? DEFAULT_CONFIG.store.nearDedup,
       bytesCacheMax: opts.store?.bytesCacheMax ??
         DEFAULT_CONFIG.store.bytesCacheMax,
       recCacheBytes: opts.store?.recCacheBytes ??

@@ -16,7 +16,9 @@ With nothing fitted, a wrong answer indicts a law, never a parameter.
 **`D`: chance.** Random unit vectors have cosine about `N(0, 1/D)`, so one noise
 unit is `1/√D`.
 
-- `estimatorNoise = 1/√D`
+- `estimatorNoise = 1/√D` It bars what vectors estimate; quantities the kernel
+  reads off the bytes carry no such noise, and two contents of `n` bytes are
+  told apart by more than one gram, `gramShare = 1/(|SCALES|·n)` (`kernel.ts`).
 - `significanceBar = 3/√D`, three noise units above chance: the null of
   independent vectors. Halos share the corpus's common company, so on them it
   only ranks and company as evidence is held to `conceptThreshold`; a role
@@ -24,14 +26,16 @@ unit is `1/√D`.
   evidence, and it refuses a canonical site.
 - `conceptThreshold = 0.5 + 0.5/√D`, for halo concept sharing: the structural
   midpoint plus half a noise unit
-- `mergeThreshold = 1 − 1/√D`
 - `profileCapacity = ⌊√D⌋`, the terms a superposition holds before each falls
   below noise
 
 **`W`: the perception quantum.** Below one window, a byte overlap is chance.
 
-- `identityBar(D, W, len) = max(mergeThreshold, 1 − W/len)`
-- `reachThreshold = 1 − 1/(2W)`
+- `DAMAGE = 1/(2W)`: the share of a form's symbols that may change, each on its
+  own, half a window in every one; `reachThreshold`, the mean of
+  `(1 − 1/(2W))^m`, what it leaves of the form, and `damageLeaves`, of one gram
+- `WINDOW_MASS = W·|SCALES|`: the grams a window adds to what stands before it,
+  the least that tells two readings apart
 - canonical windows of `W−1` and `W` bytes, and `chainReach = W²`
 
 **`N`: commonness,** with `corpusN = max(2, edge sources)`.
@@ -51,21 +55,21 @@ Three length scales live in `geometry.ts`: `phraseCap(len, W) = len·W` (a
 question's frame around another filler) and `twoQuanta(W) = 2W` (the least a
 composition, a meet or a carried slot stands on).
 
-The vector bars meet RaBitQ estimates, not exact cosines (near dedup's alone
-reads exact gists): benign for inequality gates over broad regions, and why no
-bar ever decides identity (`exact-vs-approximate.md`).
+The vector bars meet RaBitQ estimates, not exact cosines: benign for inequality
+gates over broad regions, and why no bar ever decides identity
+(`exact-vs-approximate.md`).
 
-The formulas live in `src/geometry.ts`, `src/mind/traverse.ts` (corpus scale)
-and `src/mind/canonical.ts` (windows). A new bar is added there, never to
+The formulas live in `src/geometry.ts`, `src/mind/scale.ts` (corpus scale) and
+`src/mind/canonical.ts` (windows). A new bar is added there, never to
 `config.ts`.
 
 ## Two derivations that bite
 
-**`identityBar` must scale with length.** A fixed cosine of `1 − 1/√D` over a
-`4·√D`-byte span tolerates four whole windows of foreign bytes while still
-claiming near-identity. An identity claim may tolerate at most one window (`W`),
-so the bar is `1 − W/len`, floored at `mergeThreshold`. Reusing `mergeThreshold`
-for a whole-span claim silently widens the tolerance as the span grows.
+**Identity is a budget of bytes, not a cosine.** A cosine weighs a changed run
+by how new its grams are and how long the rest is: the same bar passes four
+windows of foreign bytes in a long span and refuses one repeated byte in a short
+one. An identity claim tolerates one run of at most a window, and at most `1/√D`
+of the span: below `√D` bytes, none.
 
 **A bar is priced for one quantity only.** `consensusFloor` is calibrated for
 pooled climb votes, where each region contributes at most `ln(N/c) ≤ ln N`, so
@@ -77,8 +81,7 @@ back to a noisy concept hop.
 
 ## Pins
 
-- `test/64` — `mergeThreshold`, `identityBar` and `reachThreshold`, and the
-  scale-aware floor.
+- `test/64` — `reachThreshold`, and what it leaves of each gram.
 - `test/40` — `consensusFloor` must not gate `chooseNext`'s support counts.
 - `test/78` — `atomReach`/`atomIsHub`: the scale regime recognition reads; a
   one-byte question is still read whole past it.

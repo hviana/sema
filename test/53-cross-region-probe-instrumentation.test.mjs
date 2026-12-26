@@ -93,7 +93,7 @@ const NO_BRIDGE_CORPUS = [
 // 1. ordinary-region contrastive rival.
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("1. an approximate region with a genuine rival reports contrastiveRival, and the margin matches score - rival.score", async () => {
+test("1. an approximate region with a genuine rival reports contrastiveRival, and the margin is what one holds of the region less what the other does", async () => {
   const m = mk(1);
   await m.ingest(ATTR_CORPUS);
   const { steps } = await trace(m, "blue then circle then square");
@@ -108,11 +108,12 @@ test("1. an approximate region with a genuine rival reports contrastiveRival, an
     assert.equal(typeof r.contrastiveRival.node, "number");
     assert.equal(typeof r.contrastiveRival.rank, "number");
     assert.equal(typeof r.contrastiveRival.score, "number");
+    assert.ok(r.contrastiveRival.held <= 1 && r.selected.held <= 1);
     assert.ok(
       Math.abs(
-        r.contrastiveMargin - (r.selected.score - r.contrastiveRival.score),
+        r.contrastiveMargin - (r.selected.held - r.contrastiveRival.held),
       ) < 1e-9,
-      "contrastiveMargin must equal selected.score - contrastiveRival.score",
+      "contrastiveMargin must equal selected.held - contrastiveRival.held",
     );
   }
 });
@@ -132,10 +133,10 @@ test("1b. a known region never carries a contrastiveRival (the contrast only app
     }
   }
   // And when a voted approximate region has NO rival at all, contrastiveMargin
-  // stays exactly selected.score, with no contrastiveRival field.
+  // stays exactly selected.held, with no contrastiveRival field.
   for (const r of regions) {
     if (r.outcome === "voted" && !r.known && r.contrastiveRival === undefined) {
-      assert.equal(r.contrastiveMargin, r.selected.score);
+      assert.equal(r.contrastiveMargin, r.selected.held);
     }
   }
 });
@@ -237,7 +238,7 @@ test("4b. a synonym junction the corpus refutes casts no vote", async () => {
 //    examined sequence, margin, noise floor, outcome.
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("6. structural-resonance: eligible probes report variants, merged proposals and an examined sequence with effectiveScore = annScore * semanticConfidence", async () => {
+test("6. structural-resonance: eligible probes report variants, merged proposals and an examined sequence with effectiveScore = held * semanticConfidence", async () => {
   const m = mk(1);
   await m.ingest(NO_BRIDGE_CORPUS);
   const { steps } = await trace(m, "red then square");
@@ -265,7 +266,7 @@ test("6. structural-resonance: eligible probes report variants, merged proposals
     assert.ok(Array.isArray(res.examined));
     for (const c of res.examined) {
       assert.ok(
-        Math.abs(c.effectiveScore - c.annScore * c.semanticConfidence) < 1e-9,
+        Math.abs(c.effectiveScore - c.held * c.semanticConfidence) < 1e-9,
       );
       assert.ok(
         [
@@ -308,7 +309,7 @@ test("7. resonance outcomes: ineligible reasons are named and a margin-rejected 
   await mIneligible.ingest(NO_BRIDGE_CORPUS);
   const { steps: ineligibleSteps } = await trace(
     mIneligible,
-    "red and a very long interior gap before square",
+    "red and then later on a square",
   );
   await mIneligible.store.close();
 
@@ -337,17 +338,13 @@ test("7. resonance outcomes: ineligible reasons are named and a margin-rejected 
   }
 
   // A margin rejection needs resonance to actually PRODUCE a proposal and
-  // then find it indistinguishable from its runner-up.  On the tight
-  // `red then square` the single surviving proposal clears the noise floor and
-  // is accepted; spreading the two attributes apart puts many more pairs in
-  // play, and the pair that reaches resonance proposes an ANN neighbour its
-  // rival matches — which is exactly the case this field exists to report.
+  // then find it indistinguishable from another conclusion.  On the tight
+  // `red then square` the conclusion elected holds clearly more of the whole
+  // than any other and is accepted; with `and` between them another holds as
+  // much — which is exactly the case this field exists to report.
   const mMargin = mk(1);
   await mMargin.ingest(NO_BRIDGE_CORPUS);
-  const { steps: marginSteps } = await trace(
-    mMargin,
-    "red and a very long interior gap before square",
-  );
+  const { steps: marginSteps } = await trace(mMargin, "red and then square");
   await mMargin.store.close();
   const marginStep = climbStep(marginSteps);
   const marginRejected = (marginStep.data.crossRegion?.probes ?? []).filter(

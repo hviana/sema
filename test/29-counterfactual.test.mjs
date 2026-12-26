@@ -23,6 +23,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
+import { Held } from "../dist/src/mind/held.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 
 const mk = (seed = 7) =>
@@ -76,7 +77,7 @@ test("A1 — find structural analog and substitute property", async () => {
 //
 // A ROLE IS A PROPERTY OF THE CONTEXT THAT ESTABLISHES A NAME, NEVER OF THE
 // NAME'S OWN BYTES — so the tier is read on each analog's establishing
-// context, the same reverse context seatOfNode uses to VOICE it.  Measured on
+// context, the same one `seatOf` uses to VOICE it.  Measured on
 // this corpus: "Michelangelo" against "Homer" reads 0.000, while "The David
 // was sculpted by Michelangelo." against "The Iliad was written by Homer."
 // reads 0.452.
@@ -304,25 +305,20 @@ test("B3 — counterfactual framing is distinguished from factual recall", async
 // Today: returns "ice like steel?" (an echo) or "" or "cold"/"hard"
 //   individually.  No comparison.
 test("C1 — analogical comparison identifies shared structure", async () => {
-  const m = mk();
-  await m.ingest([
-    ["Ice is cold", "cold"],
-    ["Steel is hard", "hard"],
-    ["Fire is hot", "hot"],
-  ]);
-
-  const got = await ask(m, "How is ice like steel?");
-  // When CAST lands: must say something about WHY they are alike — both ARE
-  // something (share the "X is Y" structure).  Must not be empty, must not
-  // just echo the query, must not be just a single property.
-  assert.ok(
-    got.length > 0 &&
-      got !== "ice like steel" &&
-      got !== "ice like steel?" &&
-      !/^(cold|hard|hot)$/i.test(got),
-    `CAST not yet implemented — expected a comparison, got "${got}"`,
-  );
-  await m.store.close();
+  for (const seed of [1, 2, 7]) {
+    const m = mk(seed);
+    await m.ingest([
+      ["Ice is cold", "cold"],
+      ["Steel is hard", "hard"],
+      ["Fire is hot", "hot"],
+    ]);
+    const got = await ask(m, "How is ice like steel?");
+    // What each of the two is, and nothing of the third.
+    assert.match(got, /cold/, `seed ${seed}: "${got}"`);
+    assert.match(got, /hard/, `seed ${seed}: "${got}"`);
+    assert.doesNotMatch(got, /hot/, `seed ${seed}: "${got}"`);
+    await m.store.close();
+  }
 });
 
 // C2 — Cross-domain comparison.  "How is Shakespeare like Leonardo da Vinci?"
@@ -858,7 +854,7 @@ test("D2 — redirection does not replace an answer the question restates", asyn
 // A SUBSTITUTION VOICES A STRUCTURE THE QUESTION NAMES.  The displaced
 // structure is the one the answer speaks, so the question must name it with
 // material of its own, as a comparison must name both of its structures
-// (`namesApart`): `When did Orlan's mother die?` displaced `Where did Orlan
+// (`Held.apart`): `When did Orlan's mother die?` displaced `Where did Orlan
 // Vesk study at?` on ` did ` and `Orlan`, which other contexts hold too, and
 // voiced `When did Orlan Vesk study at?` with that question's answer (2Wiki:
 // `When did Prince John Konstantinovich Of Russia's mother die?` →
@@ -920,4 +916,47 @@ test("a substitution subject named only by a common opening fills no seat", asyn
   await m.ingest(items);
   const got = await ask(m, "When did Corin Maldove study at?");
   assert.ok(!got.includes("Orlan Vesk"), `got "${got}"`);
+});
+
+test("a piece of another's name is no substitute", async () => {
+  const fact = (n, d) => `The date of birth of ${n} is ${d}.`;
+  const weiss = fact("Herman Weiss", "February 19, 1856");
+  const others = [["Anna Bell", "May 2, 1901"], ["Otto Kern", "June 3, 1870"]]
+    .map(([n, d]) => [`${n} date of birth`, fact(n, d)]);
+  // Alone, or among others told of the same: `illkie` stands where `eiss` does.
+  for (const beside of [[], others]) {
+    const m = mk();
+    await m.ingest([
+      ["What is the capital of Jordan?", "Amman"],
+      ["Herman Weiss", weiss],
+      ["Herman Weiss date of birth", weiss],
+      ...beside,
+    ]);
+    for (
+      const q of [
+        "What is the father of Philip Herman Willkie?",
+        "What is the capital of Herman Willkie?",
+      ]
+    ) assert.equal(await ask(m, q), "", q);
+    assert.ok((await ask(m, "Herman Weiss date of birth")).includes("1856"));
+    await m.store.close();
+  }
+});
+
+test("a form is opened with another's thing only where the question names what stands past it", async () => {
+  const m = mk();
+  const river = "Which of the glaciers melts slowly under the pale summer sun?";
+  await m.ingest([
+    [river, "The one that feeds the lake."],
+    ["Mirel", "The director of Mirel is Kearen Pang."],
+  ]);
+  const enc = (s) => new TextEncoder().encode(s);
+  const opens = (q) =>
+    new Held(m, enc(q)).opening(m.resolve(enc(river)), m.resolve(enc("Mirel")));
+  assert.equal(opens("Does Mirel melts"), null);
+  assert.equal(
+    new TextDecoder().decode(opens("Does Mirel melts slowly under").put),
+    "Mirel",
+  );
+  await m.store.close();
 });

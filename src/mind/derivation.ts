@@ -27,8 +27,8 @@
 // why `traverse.ts`'s own admission predicate is LENT to the chart rather than
 // called through it.
 //
-// THE UNIT: product, accounted, remainder, cost, and the two declarations a
-// producer makes about its own result (`fixed`, `used`).  No identity field
+// THE UNIT: product, accounted, remainder, cost, and what its grounding declares
+// of it (`fixed`, `premise`, `used`).  No identity field
 // (the product is content-addressed, so its identity is `resolve(product)` — a
 // pure function, and a cache is not a field); no structure field (that is what
 // identity is computed over); no frontier field (a continuation is computed by
@@ -72,7 +72,7 @@
 //      continuation is the rule's existence, progress is the frontier advancing,
 //      closure is the goal test, and `fix` is `fixed`.
 //   2. closure by the QUERY'S POSITION in the graph is not a term of the unit:
-//      `reason`'s echo guards stop a derivation although the remainder is not
+//      the walk's echo guards stop a derivation although the remainder is not
 //      empty, and recall's reverse-recall tiers close it with an empty
 //      accounting.  That is a fact about the asker's material in the store,
 //      available only to the layer holding it — recorded as a limit, not patched
@@ -145,11 +145,6 @@ export function maskSpans(
   return out;
 }
 
-/** The bytes between two spans: 0 when they overlap or touch. */
-export function spanGap(a: Span, b: Span): number {
-  return a[1] <= b[0] ? b[0] - a[1] : b[1] <= a[0] ? a[0] - b[1] : 0;
-}
-
 /** The items lying wholly in `[a, b)`, in that run's own coordinates. */
 export function spansWithin<T extends { start: number; end: number }>(
   items: readonly T[],
@@ -158,6 +153,17 @@ export function spansWithin<T extends { start: number; end: number }>(
 ): T[] {
   return items.filter((x) => x.start >= a && x.end <= b)
     .map((x) => ({ ...x, start: x.start - a, end: x.end - a }));
+}
+
+/** The parts of `spans` that lie in one of `others`. */
+export function clipped(
+  spans: ReadonlyArray<Span>,
+  others: ReadonlyArray<Span>,
+): Span[] {
+  return spans.flatMap(([a, b]) =>
+    others.map(([s, e]): Span => [Math.max(a, s), Math.min(b, e)])
+      .filter(([s, e]) => e > s)
+  );
 }
 
 /** The `[start, end)` gaps of `[0, queryLen)` NOT covered by `accounted` — the
@@ -184,8 +190,26 @@ export function unexplainedSpans(
   return gaps;
 }
 
+/** WHERE ONE OF SEVERAL ANSWERS STANDS in the question: the longest run it
+ *  accounts for of what the others do not, else its longest.  A frame several
+ *  are asked in places none of them.  null when it accounts for nothing. */
+export function placeOf(
+  accounted: ReadonlyArray<Span>,
+  others: ReadonlyArray<Span>,
+): Span | null {
+  const longest = (spans: ReadonlyArray<Span>): Span | null =>
+    spans.reduce<Span | null>(
+      (long, sp) =>
+        long === null || sp[1] - sp[0] > long[1] - long[0] ? sp : long,
+      null,
+    );
+  return longest(
+    accounted.flatMap(([s, e]) => unexplainedSpans(e, [[0, s], ...others])),
+  ) ?? longest(accounted);
+}
+
 /** THE REMAINDER: what no step has accounted for, with every span below one
- *  river-fold quantum dropped.  `W` is the mind's own line between bridging
+ *  quantum dropped.  `W` is the mind's own line between bridging
  *  punctuation and a substantive phrase — the same floor `liftedScaffolding`
  *  and the honesty-density bar use — so a remainder under it licenses nothing
  *  and blocks nothing.  This is the law's measure. */
@@ -214,12 +238,10 @@ export function windowOf(
   product: Uint8Array,
   query: Uint8Array,
   W: number,
-  said: Uint8Array | null = null,
 ): Span | null {
   const [a, b] = span;
   for (let i = a; i + W <= b; i++) {
     const w = query.subarray(i, i + W);
-    if (said !== null && indexOf(said, w, 0) >= 0) continue;
     if (indexOf(product, w, 0) >= 0) return [i, i + W];
   }
   return null;
@@ -239,10 +261,9 @@ export function carries(
   product: Uint8Array,
   query: Uint8Array,
   W: number,
-  said: Uint8Array | null = null,
 ): Array<Witness> | null {
   for (const span of remainder) {
-    const window = windowOf(span, product, query, W, said);
+    const window = windowOf(span, product, query, W);
     if (window !== null) return [{ span, window }];
   }
   return null;
@@ -259,9 +280,8 @@ export function carries(
  *  produced the bytes to decide, the right conclusion is that a witness is
  *  missing, not that it should dispatch.
  *
- *  `floor` is one river-fold quantum: below it, byte overlap is chance, not
- *  evidence — the same line `identityBar`, the bridge's `attestedQ` and
- *  recognition's site floor all draw.  `0` disables the floor, which is the
+ *  `floor` is one quantum: below it, byte overlap is chance, not
+ *  evidence — the same line recognition's site floor draws.  `0` disables the floor, which is the
  *  reading the callers that ask before any structure exists use.
  *
  *  THE THREE READINGS the callers need, and why each is a witness rather than a
@@ -273,9 +293,10 @@ export function carries(
  *     because the caller has already handled a proper fragment elsewhere (a
  *     recall tier's own subspan tests).
  *   • `equate` — the response's own notion of "the same text" (whatever
- *     `src/canon.ts` equates: case, width, whitespace).  A caller that has one
- *     passes it; a caller that does not gets the byte-exact reading.  It is the
- *     same fallback `resolve` already makes when an exact lookup misses.
+ *     `src/canon.ts` equates: case, width, whitespace), read where the bytes do
+ *     not say it: the same fallback `resolve` makes when an exact lookup misses.
+ *     Every caller of a response passes it, but for an answer taught as the
+ *     other spelling of what is asked.
  *
  *  The LITERAL EXEMPTION is deliberately NOT here: whether a span is the site's
  *  own bytes at its own position is the CALLER's knowledge, and a caller states
@@ -298,16 +319,14 @@ export function restates(
     from?: number;
   } = {},
 ): boolean {
-  const equate = witnesses.equate ?? null;
-  const from = witnesses.from ?? 0;
-  const q = equate === null ? query : equate(query);
-  const b = equate === null ? bytes : equate(bytes);
-  if (b.length > q.length || b.length < floor) return false;
-  if (witnesses.whole === true) {
-    return b.length === q.length && indexOf(q, b, from) >= 0;
-  }
-  if (witnesses.proper === true && b.length === q.length) return false;
-  return indexOf(q, b, from) >= 0;
+  const { equate = null, from = 0, whole = false, proper = false } = witnesses;
+  const reads = (q: Uint8Array, b: Uint8Array): boolean =>
+    b.length <= q.length && b.length >= floor &&
+    !(whole && b.length < q.length) && !(proper && b.length === q.length) &&
+    indexOf(q, b, 0) >= 0;
+  const asked = query.subarray(from);
+  return reads(asked, bytes) ||
+    (equate !== null && reads(equate(asked), equate(bytes)));
 }
 
 /** Whether the query span `[from, to)` lies inside a COMPLETED ASSISTANT TURN —
@@ -357,10 +376,17 @@ export interface DerivationState {
   /** FIXED — the producer SUPPLIED a fixed point: the query IS the context, so
    *  no transition may consume this state.  Declared, never inferred. */
   readonly fixed?: boolean;
+  /** PREMISE — the product is where the question starts from, not what it asks:
+   *  a derivation that ends here has not answered.  Declared by the grounding;
+   *  any step taken leaves it. */
+  readonly premise?: boolean;
   /** USED — what the product speaks for.  An EMPTY set is itself a declaration
    *  ("this answer voices nothing"); omitted means the layer must re-recognise
    *  the product to decide for itself. */
   readonly used?: ReadonlySet<number>;
+  /** THROUGH — the products this derivation stood on before this one, in order.
+   */
+  readonly through?: ReadonlyArray<Uint8Array>;
 }
 
 /** A candidate continuation, as reported by the layer that knows the structure.
@@ -401,6 +427,11 @@ export interface Continuation {
 /** CLOSED — nothing of the asker's material is left unaccounted. */
 export function closed(d: DerivationState): boolean {
   return d.remainder.length === 0;
+}
+
+/** ANSWERS — the derivation may end where it stands: a premise may not. */
+export function answers(d: DerivationState): boolean {
+  return d.premise !== true;
 }
 
 /** THE LAW, evaluated once.
@@ -458,7 +489,33 @@ export function admissible(
   // `The father of …` facts back to the asker's own entity (the drift
   // test/110's brake exists for).  A declared move is its own ground and is
   // read as before.
-  return carries(d.remainder, t.product, query, W, d.product);
+  //
+  // AND WHAT THE DERIVATION EXPLAINED IS ASKED NO MORE, whether or not its
+  // product writes it: `What is the capital of France?`, answered `Paris`, owes
+  // nothing that `Paris is famous for its croissants` could pay with its ` is `.
+  const unexplained = clipped(
+    d.remainder,
+    unexplainedSpans(query.length, d.accounted),
+  );
+  return carries(
+    clipped(unexplained, unexplainedSpans(query.length, said(d, query, W))),
+    t.product,
+    query,
+    W,
+  );
+}
+
+/** What of the question the product says, in whole quanta.  A quantum astride it
+ *  and what is not said is no new one: `t is`, of `What is the`, where ` is ` is
+ *  said, is not what `… of Nora Quist is 3 May 1901.` tells. */
+function said(d: DerivationState, query: Uint8Array, W: number): Span[] {
+  const spans: Span[] = [];
+  for (let i = 0; i + W <= query.length; i++) {
+    if (indexOf(d.product, query.subarray(i, i + W), 0) >= 0) {
+      spans.push([i, i + W]);
+    }
+  }
+  return spans;
 }
 
 /** ADVANCE — the transition itself: the state that results from consuming `t`
@@ -471,7 +528,7 @@ export function admissible(
  *  close a derivation whose product never changed.  A MOVE (structure this
  *  derivation has not consumed) cannot be produced by repetition, so it is the
  *  one evidence on which the question's leftover may be consumed.  The result is
- *  no longer a supplied fixed point. */
+ *  neither a supplied fixed point nor a premise. */
 function drain(
   remainder: ReadonlyArray<Span>,
   explains: ReadonlyArray<Span>,
@@ -503,6 +560,7 @@ export function advance(
     remainder: carried.length === 0 ? d.remainder : drain(d.remainder, carried),
     cost: d.cost + t.cost,
     used: d.used,
+    through: [...(d.through ?? []), d.product],
   };
 }
 
@@ -599,9 +657,8 @@ export interface ClosureLayer {
  *
  *  THE LAW'S FIRST CLAUSE IS APPLIED HERE, ONCE.  A FIXED state admits no
  *  transition (`admissible` refuses it before anything else), so no layer is
- *  entered at all — the decision a caller used to spell as "skip the walk for a
- *  complete grounding, and skip the fusion too" is the law's, not the caller's,
- *  and it is taken before any layer pays for an offer it could never have
+ *  entered at all — a complete grounding is neither walked nor fused, by the
+ * law and not by the caller — and that is decided before any layer pays for an offer it could never have
  *  taken.
  *
  *  `enter` wraps each entered layer's walk — the caller's instrumentation (a

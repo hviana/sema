@@ -27,7 +27,7 @@
 //
 // A REFUTED ALTERNATIVE, recorded so it is not retried: gating the pivot on
 // "the QUERY still contains an unconsumed learnt context" (symmetric to
-// `pivotInto` on the answer) looks natural and BREAKS composition — a two-hop
+// `pivotsOf` on the answer) looks natural and BREAKS composition — a two-hop
 // query does not literally contain a learnt context, so the gate fires on every
 // real chain.
 

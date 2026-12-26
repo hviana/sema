@@ -8,7 +8,8 @@
 // that contains it.
 
 import type { MindContext } from "../types.js";
-import { locate } from "../match.js";
+import { locate, type Located } from "../match.js";
+import { orderedRuns } from "../align.js";
 import { concatBytes, indexOf } from "../../bytes.js";
 import { decodeText } from "../rationale.js";
 import type {
@@ -45,6 +46,8 @@ export async function extractBySkill(
   {
     bytes: Uint8Array;
     accounted: Array<[number, number]>;
+    /** Frames and pieces located: the acts performed. */
+    located: number;
     /** Frames located by an equivalence, not by their bytes. */
     equivalences: number;
   } | null
@@ -62,15 +65,17 @@ export async function extractBySkill(
   // while the exemplars' votes fall below the floor).  Iterating the
   // ranked list instead of just the roots lets extraction reach the
   // first painting-exemplar anchor regardless of its floor status.
-  //
+  // After them the forms the response proposes: where every form shares the
+  // frame the climb elects none, and any of them shows the skill.
   const { ranked } = await pre.attention();
-  if (ranked.length === 0) {
-    return fail("no consensus anchor — no skill to apply");
-  }
+  const anchors = [
+    ...new Set([...ranked.map((r) => r.anchor), ...await pre.proposed()]),
+  ];
+  if (anchors.length === 0) return fail("no form proposed — no skill to apply");
 
   // Try ranked anchors IN ORDER until one yields a USABLE extraction — not
   // merely a span-shaped exemplar, but one whose extracted span clears the
-  // same one-river-fold quantum (W) cover.ts's restatedSpan gate already
+  // same one quantum (W) cover.ts's restatedSpan gate already
   // treats as the floor below which byte overlap is chance, not evidence.
   // isSpanShaped (spanShapedOf) is a deliberately permissive sparse-
   // subsequence check — see the section note below — so it accepts exemplars
@@ -92,24 +97,19 @@ export async function extractBySkill(
   // anchor chance into a near-certainty over enough attempts: on a pure-
   // gibberish query, 170 anchors deep found an unrelated Zulu exemplar whose
   // short frame happened to byte-match, producing "xyzzy pl" — a coincidence
-  // no different in kind from the "RaBitQ estimate overshot the reach bar
-  // and grounded pure gibberish" failure recall.ts's own significance
-  // correction exists to prevent (see recallByResonance's reach-threshold
-  // comment).  Bounding the search to the ranked list's own top-k restores
+  // like any other.  Bounding the search to the ranked list's own top-k restores
   // the "genuinely relevant but not root-significant" exemplars this loop
   // was built for, without the unbounded tail's chance collisions.
   const W = ctx.space.maxGroup;
-  const searched = ranked.slice(0, pre.k);
+  const searched = anchors.slice(0, pre.k);
   let shapeMisses = 0;
   let subQuantum = 0;
-  // A SECOND refusal counter, because the note below used to call an UNANCHORED
-  // read "sub-quantum" — which is false, and it is the kind of instrumentation
-  // defect AGENTS §6 says to close where it lives: a reader could not tell from
-  // the trace which of the two gates refused.  Neither counter reaches a
+  // An UNANCHORED read is another refusal than a sub-quantum one, and the
+  // trace tells which of the two gates refused.  Neither counter reaches a
   // decision (meter.ts contract 1); they exist so the refusal is legible.
   let unanchored = 0;
   for (const cand of searched) {
-    const exemplar = await pre.spanShapedOf(cand.anchor);
+    const exemplar = await pre.spanShapedOf(cand);
     if (!exemplar) {
       shapeMisses++;
       continue;
@@ -136,10 +136,9 @@ export async function extractBySkill(
     // query is coincidental gap-matching; requiring at least one LOCATED frame
     // is the structural evidence that permissiveness leaves out.
     //
-    // Scoped to extraction ON PURPOSE.  The same test at the pipeline's
-    // post-grounding density check was tried and REVERTED: `accounted` is passed
-    // empty BY CONVENTION on recall's own tiers (recall.ts's ground(…, [], …)),
-    // so a density veto there refused six legitimate reverse-recall groundings.
+    // Scoped to extraction ON PURPOSE.  `accounted` is passed empty
+    // BY CONVENTION on recall's own tiers (recall.ts's ground(…, [], …)), so the
+    // same test over every grounding would refuse legitimate reverse recalls.
     // Here the field is this mechanism's own output and carries its documented
     // meaning, so the test is sound exactly where the convention does not reach.
     if (built.accounted.length === 0) {
@@ -154,7 +153,7 @@ export async function extractBySkill(
             query.subarray(0, 0),
             `skipped ${shapeMisses + subQuantum + unanchored}`,
           ),
-          rNode(ctx, cand.anchor, "chosen"),
+          rNode(ctx, cand, "chosen"),
         ],
         [],
         `skipped ${shapeMisses} non-exemplar, ${subQuantum} sub-quantum and ` +
@@ -177,6 +176,7 @@ export async function extractBySkill(
     return {
       bytes: built.bytes,
       accounted: built.accounted,
+      located: built.located,
       equivalences: built.equivalences,
     };
   }
@@ -185,13 +185,13 @@ export async function extractBySkill(
       "trySkillAnchors",
       [],
       [],
-      `none of the top ${searched.length} ranked anchor(s) (of ${ranked.length} total) ` +
+      `none of the top ${searched.length} proposed form(s) (of ${anchors.length} total) ` +
         `is a span-shaped skill exemplar`,
     );
-    return fail("no consensus root is a span-shaped skill exemplar");
+    return fail("no proposed form is a span-shaped skill exemplar");
   }
   return fail(
-    "no ranked anchor yielded an extraction at or above the quantum floor",
+    "no proposed form yielded an extraction at or above the quantum floor",
   );
 }
 
@@ -208,7 +208,12 @@ function buildFromExemplar(
 ):
   | {
     bytes: Uint8Array;
+    /** What the exemplar explains of the question: every run the two share in
+     *  one order, the borders the read-out is cut at, and what lies between
+     *  two of them. */
     accounted: Array<[number, number]>;
+    /** How many borders and pieces were located: the acts performed. */
+    located: number;
     pieces: number;
     equivalences: number;
   }
@@ -216,9 +221,12 @@ function buildFromExemplar(
   const { contextBytes, answerBytes } = exemplar;
 
   const ansCtxRuns = answerRunsInContext(ctx, contextBytes, answerBytes);
-  if (ansCtxRuns === null || ansCtxRuns.length === 0) {
-    return null;
-  }
+  // Under a window bytes agree by chance: a piece that short is read off no
+  // place of the exemplar.
+  if (
+    ansCtxRuns === null ||
+    ansCtxRuns.some((r) => r.ansLen < ctx.space.maxGroup)
+  ) return null;
 
   if (ansCtxRuns.length > 1) {
     ctx.trace?.step(
@@ -234,6 +242,35 @@ function buildFromExemplar(
     );
   }
 
+  // THE EXEMPLAR IS LAID ON THE QUESTION WHOLE, and its answer's borders fall
+  // where the alignment puts them: a frame is a place in a structure, not the
+  // first copy of a few bytes.  A border no run holds is looked for by its role
+  // ({@link locate}), unless the question writes its bytes out of
+  // the exemplar's order.
+  const W = ctx.space.maxGroup;
+  const runs = orderedRuns(ctx, query, contextBytes);
+  const border = (
+    from: number,
+    to: number,
+    at: number,
+    after: number,
+  ): Located | null => {
+    const r = runs.find((r) =>
+      at === to
+        ? r.cs < at && at <= r.cs + (r.qe - r.qs)
+        : r.cs <= at && at < r.cs + (r.qe - r.qs)
+    );
+    const q = r === undefined ? -1 : r.qs + (at - r.cs);
+    if (r !== undefined && q >= after) {
+      return at === to
+        ? { start: r.qs, end: q, exact: true }
+        : { start: q, end: r.qe, exact: true };
+    }
+    const frame = contextBytes.subarray(from, to);
+    if (frame.length >= W && indexOf(query, frame, after) >= 0) return null;
+    return locate(ctx, query, frame, after, pre.rec.sites);
+  };
+
   const pieces: Uint8Array[] = [];
   const accounted: Array<[number, number]> = [];
   // Frames located by an EQUIVALENCE (`Located.exact` false): each is a span
@@ -244,14 +281,11 @@ function buildFromExemplar(
     const isLast = ri === ansCtxRuns.length - 1;
 
     const framePreLen = Math.min(run.start, ctx.space.maxGroup);
-    const framePre = run.start > 0
-      ? contextBytes.subarray(run.start - framePreLen, run.start)
-      : null;
 
     const frames: Array<[number, number]> = [];
     let start = 0;
-    if (framePre) {
-      const pre_ = locate(ctx, query, framePre, 0, pre.rec.sites);
+    if (run.start > 0) {
+      const pre_ = border(run.start - framePreLen, run.start, run.start, 0);
       if (pre_ === null) continue;
       start = pre_.end;
       frames.push([pre_.start, pre_.end]); // the located frame IS matched evidence
@@ -265,11 +299,7 @@ function buildFromExemplar(
           contextBytes.length - run.end,
           ctx.space.maxGroup,
         );
-        const framePost = contextBytes.subarray(
-          run.end,
-          run.end + framePostLen,
-        );
-        const post = locate(ctx, query, framePost, start, pre.rec.sites);
+        const post = border(run.end, run.end + framePostLen, run.end, start);
         if (post === null) continue;
         end = post.start;
         frames.push([post.start, post.end]); // matched post-frame
@@ -280,11 +310,12 @@ function buildFromExemplar(
     } else {
       const nextRun = ansCtxRuns[ri + 1];
       const nextPreLen = Math.min(nextRun.start, ctx.space.maxGroup);
-      const nextPre = contextBytes.subarray(
+      const next = border(
         nextRun.start - nextPreLen,
         nextRun.start,
+        nextRun.start,
+        start,
       );
-      const next = locate(ctx, query, nextPre, start, pre.rec.sites);
       if (next === null) {
         end = start + run.ansLen;
       } else {
@@ -309,7 +340,16 @@ function buildFromExemplar(
   }
 
   const out = pieces.length === 1 ? pieces[0] : concatBytes(pieces);
-  return { bytes: out, accounted, pieces: pieces.length, equivalences };
+  return {
+    bytes: out,
+    accounted: accounted.length === 0 ? [] : [
+      ...accounted,
+      ...runs.map(({ qs, qe }): [number, number] => [qs, qe]),
+    ],
+    located: accounted.length,
+    pieces: pieces.length,
+    equivalences,
+  };
 }
 
 // ── The two span-shape readings: OPEN acceptance vs. STRONG decomposition ──
@@ -399,7 +439,7 @@ export const extractionMechanism: PipelineMechanism = {
     // already cannot beat the incumbent, return it UNINVESTED (never
     // first-touch the climb just to be pruned).
     if (!worthRunning(CONCEPT + STEP)) return CONCEPT + STEP;
-    if ((await pre.attention()).ranked.length === 0) return null;
+    if ((await pre.proposed()).length === 0) return null;
     return CONCEPT + STEP;
   },
   async run(ctx, query, pre) {
@@ -408,9 +448,11 @@ export const extractionMechanism: PipelineMechanism = {
     return [{
       bytes: ex.bytes,
       accounted: ex.accounted,
+      // Cut from the question, along a frame.
+      reads: [],
       // A frame located by an equivalence is a concept step, as a concept hop
       // is: explained, at the ladder's concept price, never as identity.
-      moves: CONCEPT + STEP * ex.accounted.length +
+      moves: CONCEPT + STEP * ex.located +
         CONCEPT * ex.equivalences,
     }];
   },

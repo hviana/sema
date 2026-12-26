@@ -53,11 +53,9 @@ test("1. an extraction whose frame IS located still answers (gate must not over-
   for (const seed of [1, 7, 42]) {
     const m = new Mind({ seed, store: new SQliteStore({ path: ":memory:" }) });
     await m.ingest(TRAIN);
-    const a = await m.respondText("Which colour is the deepest ocean?");
-    assert.ok(
-      a.length > 0,
-      `seed ${seed}: a located-frame extraction must survive the unanchored gate`,
-    );
+    assert.equal(await m.respondText("What is nvme?"), "nvme", `seed ${seed}`);
+    // No frame of the store's is asked, only two words of one.
+    assert.equal(await m.respondText("Which colour is the deepest ocean?"), "");
     await m.store.close();
   }
 });
@@ -112,5 +110,47 @@ test("4. locate returns the span it found and whether its bytes are the needle's
   const at = dec(hay).indexOf("Dom ") + 1; // one 2-byte letter before it
   const lit = locate(m, hay, enc("Dom "), 0, sites);
   assert.deepEqual(lit, { start: at, end: at + 4, exact: true });
+  await m.store.close();
+});
+
+test("5. a skill every learnt form shows is read off any of them", async () => {
+  // Every form shares the frame, so none is what the question is about: the
+  // skill is theirs all the same, and the question writes its frame in full.
+  for (const seed of [1, 7, 42]) {
+    const m = new Mind({ seed, store: new SQliteStore({ path: ":memory:" }) });
+    await m.ingest([
+      ["The painter of Night Watch is Rembrandt.", "Rembrandt"],
+      ["The painter of Guernica is Picasso.", "Picasso"],
+      ["The painter of Sunflowers is Vincent.", "Vincent"],
+    ]);
+    const weighed = [];
+    const r = await m.respond(
+      "The painter of The Scream is Edvard Munch.",
+      (s) => {
+        if (s.mechanism.at(-1) === "decideGrounding") weighed.push(...s.inputs);
+      },
+    );
+    assert.equal(new TextDecoder().decode(r.bytes), "Edvard Munch");
+    assert.ok(
+      weighed.some((c) =>
+        c.role.startsWith("extract") && c.text === "Edvard Munch"
+      ),
+    );
+    await m.store.close();
+  }
+});
+
+test("6. an extraction accounts for all of the frame it aligned", async () => {
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  await m.ingest([
+    ["The painter of Guernica is Pablo Picasso.", "Pablo Picasso"],
+    ["The painter of Mona Lisa is Leonardo da Vinci.", "Leonardo da Vinci"],
+    ["The painter of Sunflowers is Vincent van Gogh.", "Vincent van Gogh"],
+  ]);
+  // The frame stands on both sides of what no exemplar holds.
+  assert.equal(
+    await m.respondText("The painter of The Scream is Edvard Munch."),
+    "Edvard Munch",
+  );
   await m.store.close();
 });

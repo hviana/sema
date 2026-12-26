@@ -1,0 +1,8 @@
+// I(n)=E||g(x)-g(x')||^2 (raw vectors, one unit = energy 1) and 1-cos for ONE edit. node in.mjs <kind> <edit>
+import*as F4 from"../kern4/fold4.mjs";import{Fold7}from"../kern4/fold7.mjs";import{Fold10,pw}from"./fold10.mjs";import{sample,rngs}from"../kern4/corpora.mjs";
+const D=1024,seed=5,V=F4.alphabet(D,seed),R=rngs(77),{TreeFold,dot,norm}=F4,kind=process.argv[2];
+const M={HEAD:new TreeFold(D,V,seed,()=>null),F7:new Fold7(D,V,seed),none:new Fold10(D,V,seed),"F10":new Fold10(D,V,seed,{wf:pw(184,.5)})};
+const u=norm(V[7])**2;const ed={"sub start":(b,n)=>{const x=Uint8Array.from(b);x[8]^=85;return x},"sub mid":(b,n)=>{const x=Uint8Array.from(b);x[n>>1]^=85;return x},"ins start":(b,n)=>{const x=new Uint8Array(n+1);x.set(b.subarray(0,8));x[8]=b[8]^85;x.set(b.subarray(8),9);return x},"del start":(b,n)=>{const x=new Uint8Array(n-1);x.set(b.subarray(0,8));x.set(b.subarray(9),8);return x},"ins mid":(b,n)=>{const m=n>>1,x=new Uint8Array(n+1);x.set(b.subarray(0,m));x[m]=b[m]^85;x.set(b.subarray(m),m+1);return x}};
+for(const n of[128,1024,8192,+(process.argv[3]??32768)]){const T=n>9000?1:n>2000?2:6,S={};for(let t=0;t<T;t++){const b=sample("dev",kind,n,R);for(const k in M){const g=M[k].fold(b),N=norm(g);const r=S[k]??={n2:0};r.n2+=N*N/u/n/T;for(const e in ed){const f=M[k].fold(ed[e](b,n));let d=0;for(let i=0;i<D;i++)d+=(f[i]-g[i])**2;const q=r[e]??=[0,0];q[0]+=d/u/T;q[1]+=(1-dot(f,g)/N/norm(f))/T}}}
+ for(const k in S)console.log(kind.padEnd(6),String(n).padStart(6),k.padEnd(5),"norm²/n",S[k].n2.toFixed(2).padStart(7),"|",Object.keys(ed).map(e=>`${e}: ${S[k][e][0].toFixed(0)} (${S[k][e][1].toFixed(3)})`).join("  "))}
+process.exit(0)

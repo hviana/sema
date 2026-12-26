@@ -1,0 +1,1 @@
+import*as C from"./corp9.mjs";for(const k of C.KINDS){const raw=new TextDecoder().decode(C.text("fin3",k));const S=new Set(raw.split(/(?<=[.!?:。])\s+|\n+/).map(x=>x.replace(/\s+/g," ").trim()).filter(x=>{const n=new TextEncoder().encode(x).length;return n>=40&&n<=160}));console.log(k,raw.length,S.size)}

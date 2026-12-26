@@ -48,9 +48,9 @@ Sema is one system, stated four ways:
 | 14 | `closure.md`              | a step is admitted only when it closes, moves to unconsumed structure, or carries what is owed                     |
 | 15 | `evidence.md`             | the question names the step; another instance of its frame says what the relation is, never what it asks about     |
 
-Supporting docs: `halo-sketch.md` (distributional memory), `caches.md` (every
-acceleration is a budget), `factored-machinery.md` (one definition, many
-consumers).
+Supporting docs: `licence.md` (whether a stored fact answers the question),
+`halo-sketch.md` (distributional memory), `caches.md` (every acceleration is a
+budget), `factored-machinery.md` (one definition, many consumers).
 
 ## Mechanisms (`docs/mechanisms/`)
 

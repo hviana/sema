@@ -167,7 +167,7 @@ test("2b. a region the store holds votes through its own node, not a window insi
   }
 });
 
-test("3/4. junction absorption widens contributingEvidence past contributingVotes", async () => {
+test("3/4. a junction names the regions it stands on and those it explains away", async () => {
   const m = mk(3);
   await m.ingest(ATTR_CORPUS);
   const { steps } = await trace(m, "red then circle");
@@ -183,21 +183,16 @@ test("3/4. junction absorption widens contributingEvidence past contributingVote
   assert.equal(jv.tier, "exact");
   assert.ok(Array.isArray(jv.sourceRegionIndices));
   assert.ok(Array.isArray(jv.explainedAwayRegionIndices));
-  assert.ok(jv.absorbed >= 1);
 
   const anchors = step.data.anchors ?? [];
   assert.ok(anchors.length > 0, "expected ranked anchor traces");
   for (const a of anchors) {
-    // contributingEvidence is regionSupport (absorbed-weighted); it must
-    // never be LESS than the raw pooled-axiom count.
-    assert.ok(a.contributingEvidence >= a.contributingVotes);
     assert.equal(typeof a.candidateBreadth, "number");
     assert.ok(a.candidateBreadth >= a.contributingVotes);
   }
 
   // A region the junction explained away must be marked superseded on the
-  // per-region trace, and superseded regions never produced an ordinary
-  // vote that also counts toward contributingEvidence twice.
+  // per-region trace.
   const regions = step.data.regions ?? [];
   const supersededRegions = regions.filter((r) => r.superseded);
   for (const r of supersededRegions) {
@@ -242,22 +237,16 @@ test("5. commit decisions on the anchor trace match the roots actually returned"
       );
       for (const reason of a.commit.rejectionReasons) {
         assert.ok(
-          [
-            "below-natural-break",
-            "below-consensus-floor",
-            "leading-scaffolding",
-          ]
-            .includes(reason),
+          ["below-consensus-floor", "leading-scaffolding"].includes(reason),
         );
       }
     }
   }
-  // The dominant (first) root never carries the two vote-threshold gates.
+  // The dominant (first) root is held to no floor.
   const dominant = anchors.find((a) => a.commit.dominant);
   if (dominant) {
     assert.equal(dominant.commit.status, "root");
-    assert.equal(dominant.commit.passesNaturalBreak, undefined);
-    assert.equal(dominant.commit.passesConsensusFloor, undefined);
+    assert.equal(dominant.commit.ownVote, undefined);
   }
 });
 
@@ -330,11 +319,11 @@ test("7. a repeated query within one response emits the abbreviated cache trace"
   const q = enc("red then circle");
   const steps1 = [];
   m.trace = new Rationale((s) => steps1.push(s));
-  await climbAttentionAll(m, q, 12, "inverse");
+  await climbAttentionAll(m, q, 12);
 
   const steps2 = [];
   m.trace = new Rationale((s) => steps2.push(s));
-  await climbAttentionAll(m, q, 12, "inverse");
+  await climbAttentionAll(m, q, 12);
   await m.store.close();
 
   const first = climbStep(steps1);
@@ -349,7 +338,6 @@ test("7. a repeated query within one response emits the abbreviated cache trace"
   assert.deepEqual(second.data.config, {
     annK: second.data.config.annK,
     crossRegionProbeLimit: second.data.config.annK,
-    mode: second.data.config.mode,
   });
   assert.deepEqual(second.data.candidates, {
     perceived: 0,
@@ -366,19 +354,48 @@ test("7. a repeated query within one response emits the abbreviated cache trace"
 });
 
 test("a region's vote does not die with an orphan top hit", async () => {
-  // The resonance order is an estimate.  `ice`'s nearest hit climbs to no
-  // context; the next hit that climbs votes instead (`anchorFallback`), and
-  // the region still elects `ice`.  Withdrawn once as changing no answer —
-  // the region then abstained.
+  // `cold ice` was read, and nothing followed it: the nearest hit of its region
+  // climbs to no context.  The next hit that climbs votes instead
+  // (`anchorFallback`), and the region still elects `ice`.
   const { Mind } = await import("../dist/src/index.js");
   const { SQliteStore } = await import("../dist/src/store-sqlite.js");
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([["ice", "frozen water"]]);
+  await m.ingest("cold ice");
   const steps = [];
-  const r = await m.respond("what is ice", (s) => steps.push(s));
+  const r = await m.respond("is cold ice good", (s) => steps.push(s));
   assert.equal(new TextDecoder().decode(r.bytes), "frozen water");
   const fb = steps.find((s) => s.mechanism.at(-1) === "anchorFallback");
   assert.ok(fb, "the orphan top hit hands the vote on");
   assert.equal(fb.inputs[0].role, "orphan-anchor");
   await m.store.close();
+});
+
+test("a span of the question reads as one address where one form holds all its windows", async () => {
+  const { Mind } = await import("../dist/src/index.js");
+  const { SQliteStore } = await import("../dist/src/store-sqlite.js");
+  const { collectRegions } = await import("../dist/src/mind/attention.js");
+  const store = new SQliteStore({ path: ":memory:" });
+  const mind = new Mind({ seed: 1, store });
+  await mind.ingest([
+    ["The World Gone Mad director", "Christy Cabanne made it."],
+    ["a wondered thing", "it was seen"],
+    ["say how paid", "by the hour"],
+    ["he offered, how", "as a gift"],
+  ]);
+  const read = (question, span) => {
+    const bytes = new TextEncoder().encode(question);
+    return collectRegions(mind, bytes).find((r) =>
+      new TextDecoder().decode(bytes.subarray(r.start, r.end)) === span
+    );
+  };
+  // The slip is in one word; the rest of the name stands in a stretch the store
+  // does not hold, and still names the one form that has it.
+  const name = read("the director of The Wolrd Gone Mad", "d Gone Mad");
+  assert.notEqual(name?.id, undefined, "the name addresses its form");
+  // `ondered` is of one form and `ered, how` of another: neither speaks for both.
+  const mixed = read("I pondered, how does it go", "ondered, how ");
+  assert.notEqual(mixed, undefined, "the span is gathered");
+  assert.equal(mixed.id, undefined, "windows of several forms address none");
+  await store.close();
 });

@@ -73,8 +73,7 @@ export interface Counters {
   langTally: Record<string, number>;
   /** Rows a BUDGETED corpus has already taken, by corpus id, counting only
    *  units it finished. A budget is a property of the STORE, not of a run, so
-   *  it has to survive a resume — see the budget notes in stage.ts. Absent from
-   *  an older store, which reads as 0 and reproduces the previous behaviour. */
+   *  it has to survive a resume — see the budget notes in stage.ts. */
   rowsTaken: Record<string, number>;
 }
 

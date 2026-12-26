@@ -10,13 +10,11 @@
 //       this walks every sub-span of real deposits and of noise to show it.
 //
 // 148.3 THE IDENTITY FOLD HAS THE VECTOR FOLD'S SHAPE.  `exactNode` names a
-//       stream through `contentIdentity` (geometry.ts), which groups the same
-//       way the vector fold does but reads an item's gist only where the shape
-//       does — the eight coordinates `itemKey` hashes inside an over-long row —
-//       and computes those lazily.  Pinned with an interning namer, so every
+//       stream through `contentIdentity` (geometry.ts), the one shape
+//       the vector fold groups by, and builds no gist.  Pinned with an interning namer, so every
 //       node is named and the two folds must agree on EVERY node of the tree,
 //       over streams long and repetitive enough to force over-long rows (low
-//       entropy keeps the cut levels flat, so the split falls to `itemKey`).
+//       entropy keeps the cut levels flat, so the split falls to the items' bytes).
 //
 // 148.2 THE ASCII CANON IS THE UNICODE CANON.  `textCanon` takes a byte loop
 //       for ASCII input instead of decode → NFKC → lowercase → regex → encode.
@@ -172,7 +170,6 @@ test("148.3 the identity fold groups exactly as the vector fold", () => {
       const viaVectors = name(bytesToTree(mind.space, mind.alphabet, bytes));
       const viaIdentity = contentIdentity(
         mind.space,
-        mind.alphabet,
         bytes,
         (from, to) =>
           to - from === 1

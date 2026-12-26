@@ -23,12 +23,19 @@
 // working without the caller having to spell out the variable.
 
 import type { InfixSyntax, OperationRegistry } from "./operation.js";
-import { isDigitByte, isSpaceByte, numeralEnd } from "./text.js";
+import {
+  isDigitByte,
+  isSpaceByte,
+  matchBracket,
+  numeralEnd,
+  OPEN,
+} from "./text.js";
+import { isFiniteValue, parseValue, real, type Value } from "./value.js";
 
-/** Apply a scalar kernel op by canonical name to numeric arguments, returning a
- *  number.  The expression evaluator routes every step through this, so the
- *  arithmetic inside an integrand is the kernel's own. */
-export type ApplyScalar = (name: string, args: number[]) => number;
+/** Apply a kernel op by canonical name.  The expression evaluator routes every
+ *  step through this, so the arithmetic inside an expression is the kernel's
+ *  own: exact where its operands are, real where one is. */
+export type ApplyOp = (name: string, args: Value[]) => Value;
 
 /** Whether a name is a registered unary function the evaluator may call. */
 export type IsUnaryFn = (name: string) => boolean;
@@ -36,7 +43,7 @@ export type IsUnaryFn = (name: string) => boolean;
 export interface Token {
   kind: "num" | "name" | "op" | "lparen" | "rparen";
   text: string;
-  value?: number;
+  value?: Value;
 }
 
 const isDigit = (c: string) => isDigitByte(c.charCodeAt(0));
@@ -48,7 +55,8 @@ const isLetter = (c: string) =>
   (c >= "A" && c <= "Z") || (c >= "a" && c <= "z") || c.charCodeAt(0) > 127;
 const isSpace = (c: string) => isSpaceByte(c.charCodeAt(0));
 
-/** Tokenize an expression string: numerals (the irreducible floor), operator
+/** Tokenize an expression string: numerals (the irreducible floor) and, where
+ *  `read` knows them, lists of them, operator
  *  tokens (matched longest-first against `operators` — the registry's own
  *  symbolic surface forms), identifiers, and parentheses.  When no operator
  *  vocabulary is given, each symbolic character stands alone (enough for name
@@ -57,6 +65,7 @@ const isSpace = (c: string) => isSpaceByte(c.charCodeAt(0));
 export function tokenize(
   s: string,
   operators?: readonly string[],
+  read: (bytes: Uint8Array) => Value = parseValue,
 ): Token[] | null {
   const toks: Token[] = [];
   let i = 0;
@@ -66,12 +75,15 @@ export function tokenize(
       i++;
       continue;
     }
-    const j = numeralEnd((k) => s.charCodeAt(k), s.length, i);
+    const at = (k: number) => s.charCodeAt(k);
+    const j = at(i) === OPEN
+      ? matchBracket(at, s.length, i) + 1
+      : numeralEnd(at, s.length, i);
     if (j > i) {
       const text = s.slice(i, j);
-      const num = Number(text);
-      if (!Number.isFinite(num)) return null;
-      toks.push({ kind: "num", text, value: num });
+      const value = read(new TextEncoder().encode(text));
+      if (value.domain === "symbol") return null;
+      toks.push({ kind: "num", text, value });
       i = j;
       continue;
     }
@@ -160,7 +172,8 @@ export class ExprGrammar {
 
   constructor(
     private readonly registry: OperationRegistry,
-    private readonly applyScalar: ApplyScalar,
+    private readonly apply: ApplyOp,
+    private readonly read: (bytes: Uint8Array) => Value,
   ) {
     const tokens = new Set<string>();
     let maxPrec = 0;
@@ -203,7 +216,7 @@ export class ExprGrammar {
 
   /** Tokenize with this grammar's operator vocabulary. */
   tokenize(s: string): Token[] | null {
-    return tokenize(s, this.operatorTokens);
+    return tokenize(s, this.operatorTokens, this.read);
   }
 
   /** The free-variable candidates of `s` under this grammar. */
@@ -215,14 +228,14 @@ export class ExprGrammar {
     );
   }
 
-  /** Evaluate expression `s` with `variable` bound to `at`.  Returns a number,
+  /** Evaluate expression `s` with `variable` bound to `at`.  Returns a value,
    *  or null if `s` is not a well-formed expression.  Every binary/function/
    *  constant step is applied through the kernel, so the arithmetic is the
    *  kernel's own.  When `variable` is empty, the single free variable is
    *  auto-detected; if there is more than one and none was named, evaluation
    *  declines (null) — a genuinely multivariate expression needs an explicit
    *  binding. */
-  eval(s: string, variable: string, at: number): number | null {
+  eval(s: string, variable: string, at: number): Value | null {
     const toks = this.tokenize(s);
     if (!toks || toks.length === 0) return null;
 
@@ -244,7 +257,7 @@ export class ExprGrammar {
     const grammar = this;
 
     // Precedence climbing over the registry-declared infix tiers.
-    function parseExpr(minPrec: number): number {
+    function parseExpr(minPrec: number): Value {
       let lhs = parseOperand();
       for (;;) {
         const t = peek();
@@ -256,25 +269,25 @@ export class ExprGrammar {
           ? infix.syntax.precedence
           : infix.syntax.precedence + 1;
         const rhs = parseExpr(nextMin);
-        lhs = grammar.applyScalar(infix.name, [lhs, rhs]);
+        lhs = grammar.apply(infix.name, [lhs, rhs]);
       }
       return lhs;
     }
 
     // An operand: a prefix operator (the arity-1 claimant of its symbol,
     // binding up through the tightest infix tier), or an atom.
-    function parseOperand(): number {
+    function parseOperand(): Value {
       const t = peek();
       if (t && t.kind === "op") {
         const prefix = grammar.prefixTable.get(t.text);
         if (prefix === undefined) return fail();
         next();
-        return grammar.applyScalar(prefix, [parseExpr(grammar.maxPrecedence)]);
+        return grammar.apply(prefix, [parseExpr(grammar.maxPrecedence)]);
       }
       return parseAtom();
     }
 
-    function parseAtom(): number {
+    function parseAtom(): Value {
       const t = peek();
       if (!t) fail();
       if (t.kind === "num") {
@@ -298,13 +311,13 @@ export class ExprGrammar {
           const arg = parseExpr(0);
           if (!peek() || peek().kind !== "rparen") fail();
           next(); // )
-          return grammar.applyScalar(fn, [arg]);
+          return grammar.apply(fn, [arg]);
         }
         // Otherwise an identifier: the free variable, or a nullary constant
         // resolved through the registry like any other operation.
-        if (t.text === v) return at;
+        if (t.text === v) return real(at);
         const konst = grammar.resolveName(t.text, 0);
-        if (konst !== null) return grammar.applyScalar(konst, []);
+        if (konst !== null) return grammar.apply(konst, []);
         return fail();
       }
       return fail();
@@ -313,10 +326,9 @@ export class ExprGrammar {
     try {
       const result = parseExpr(0);
       if (pos !== toks.length) return null; // trailing tokens → malformed
-      return Number.isFinite(result) ? result : null;
-    } catch (err) {
-      if (err === FAIL) return null;
-      return null; // a kernel apply threw (e.g. ÷0 produced ∞) → decline
+      return isFiniteValue(result) ? result : null;
+    } catch {
+      return null; // malformed, or a kernel step declined
     }
   }
 }

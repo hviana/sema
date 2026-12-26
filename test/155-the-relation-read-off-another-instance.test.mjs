@@ -152,7 +152,10 @@ async function ask(mind, question) {
   const steps = [];
   const answer = await mind.respondText(question, (st) => {
     const name = st.mechanism.at(-1);
-    if (name === "askedByCoInstance" || name === "pivotStep") {
+    if (
+      name === "askedByCoInstance" || name === "askedInOtherWords" ||
+      name === "pivotStep"
+    ) {
       steps.push({
         name,
         inputs: st.inputs.map((o) => o.text ?? ""),
@@ -232,9 +235,11 @@ test("155.4 the same reading names the first hop when the entity is asked direct
   );
   assert.ok(
     steps.some((s) =>
-      s.name === "askedByCoInstance" && s.outputs.includes(BIRTH)
+      s.name === "askedByCoInstance" && s.outputs.includes(BIRTH) ||
+      s.name === "askedInOtherWords" &&
+        s.outputs.includes("Edmond T. Gréville place of birth")
     ),
-    "a co-instance names the fact",
+    "the co-instances name the relation",
   );
   assert.equal(answer, BIRTH);
   // The co-instances come from the consensus climb, so the pick depends on
@@ -259,7 +264,7 @@ test("155.5 another instance's own answer is never voiced", async () => {
     "Where was the performer of song God (John Lennon Song) born?",
     (st) => {
       const name = st.mechanism.at(-1);
-      if (name === "coInstanceAnchor" || name === "coInstanceRoot") {
+      if (name === "coInstanceAnchor") {
         notes.push(name);
       }
     },
@@ -329,10 +334,9 @@ test("155.7 a description in the slot is not another instance", async () => {
 });
 
 test("155.8 fusion does not fuse a co-instance as a further topic", async () => {
-  // Two one-hop questions that happen to share an answer value: the climb
-  // commits `Where was Peter Jackson born?` as a second point of attention
-  // on the frame windows, and fusing it voiced his birthplace beside the
-  // answer.
+  // Two one-hop questions that happen to share an answer value: the question's
+  // frame is `Where was Peter Jackson born?`'s, and fusing that form voiced his
+  // birthplace beside the answer.
   const mind = await fixture([]);
   await mind.ingest(
     deposits([["Jane Campion", "place of birth", "Wellington"]]),
@@ -347,15 +351,14 @@ test("155.8 fusion does not fuse a co-instance as a further topic", async () => 
       "The place of birth of Jane Campion is Wellington.",
     ],
   ]);
-  const notes = [];
   const answer = await mind.respondText(
     "Where was the director of film Beat Girl born?",
-    (st) => {
-      if (st.mechanism.at(-1) === "coInstanceRoot") notes.push(st);
-    },
   );
   assert.equal(answer, BIRTH);
-  assert.ok(notes.length > 0, "the co-instance point is refused");
+  // The control: the instance answers its own question, and beside another it
+  // is a topic, so it is the filler that refuses it above.
+  const own = await mind.respondText("Where was Peter Jackson born?");
+  assert.equal(own, "The place of birth of Peter Jackson is Wellington.");
   await mind.store.close();
 });
 
@@ -629,7 +632,9 @@ test("155.14 the relation is available where an instance and a context reach one
     await mind.ingest([...items, ...target]);
     named.byInstance = false;
     const a = await mind.respondText(`Where was ${x} born?`, (s) => {
-      if (s.mechanism.at(-1) === "askedByCoInstance") named.byInstance = true;
+      const by = s.mechanism.at(-1);
+      named.byInstance ||= by === "askedByCoInstance" ||
+        by === "askedInOtherWords";
     });
     await mind.store.close();
     return a;

@@ -5,6 +5,7 @@
 // resonate; far-apart values are quasi-orthogonal.
 
 import { addInto, copy, normalize, randomUnit, rng, Vec } from "./vec.js";
+import { registerAtoms } from "./position.js";
 import { type AlphabetConfig, DEFAULT_CONFIG } from "./config.js";
 
 export class Alphabet {
@@ -30,5 +31,7 @@ export class Alphabet {
     const mid: Vec[] = [];
     for (let i = 0; i < 64; i++) mid.push(refine(coarse[i >> 2]));
     for (let b = 0; b < 256; b++) this.vecs.push(refine(mid[b >> 2]));
+    // the fold's own draw, after the atoms' (position.ts)
+    registerAtoms(this.vecs, D, Math.floor(rand() * 2 ** 32));
   }
 }

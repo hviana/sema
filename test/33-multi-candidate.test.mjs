@@ -37,12 +37,12 @@ const stepsNamed = (steps, name) =>
 test("1 — CAST's schemas each contribute their own candidate to the decider", async () => {
   const m = mk(7);
   await m.ingest([
+    ["If ice were hot, it would melt", "melt"],
     ["Ice is cold", "cold"],
-    ["Fire is hot", "hot"],
     ["Steel is hard", "hard"],
-    ["Water is wet", "wet"],
+    ["Fire is hot", "hot"],
   ]);
-  const { r, steps } = await trace(m, "What if steel were cold?");
+  const { r, steps } = await trace(m, "What if steel were hot?");
   assert.equal(r.provenance, "cast");
 
   const schemas = stepsNamed(steps, "castSchema");
@@ -146,14 +146,19 @@ test("1b — different CAST schemas are weighed by their OWN explanatory power, 
   await m.store.close();
 });
 
+// Two mechanisms ground `the green door opens at noon` alike: no door of the
+// store is green, and the question says `opens at noon`, which leads on.  Recall
+// and the cover read the same site.
+const DOORS = [
+  ["the red door", "opens at noon"],
+  ["the blue door", "opens at dusk"],
+  ["opens at noon", "the guard sleeps"],
+];
+
 test("2 — decideGrounding surfaces each candidate's unexplained label", async () => {
   const m = mk(7);
-  await m.ingest([
-    ["ice is cold so ice is brittle", "brittle"],
-    ["steel is hard so steel is strong", "strong"],
-    ["water is frigid so water is freezing", "freezing"],
-  ]);
-  const { steps } = await trace(m, "steel is frigid so steel is ???");
+  await m.ingest(DOORS);
+  const { steps } = await trace(m, "the red door opens at noon");
   const decide = steps.find((s) => s.mechanism.at(-1) === "decideGrounding");
   assert.ok(decide, "no decideGrounding step");
   assert.ok(
@@ -165,34 +170,12 @@ test("2 — decideGrounding surfaces each candidate's unexplained label", async 
 
 test("3 — a near-tie between the winner and runner-up emits narrowDecision", async () => {
   const m = mk(7);
-  await m.ingest([
-    ["ice is cold so ice is brittle", "brittle"],
-    ["steel is hard so steel is strong", "strong"],
-    ["water is frigid so water is freezing", "freezing"],
-  ]);
+  await m.ingest(DOORS);
   // The near-tie has to be REAL: two candidates whose accounted spans are the
-  // same, separated by a single move.  `water is hard so water is ???` is that
-  // — extraction and recall both explain the same span (grades 25011 and
-  // 25010, margin 1).
-  //
-  // THIS FIXTURE HAS NOW BEEN REPLACED TWICE, BOTH TIMES FOR THE SAME REASON:
-  // a mechanism that genuinely explains the query started firing, and a
-  // decisive win is the opposite of what this test pins.
-  //
-  //   * `steel is frigid so steel is ???` was a near-tie only while CAST could
-  //     not fire on it — CAST's subject gate used to reject any point whose
-  //     alignment continued PAST the seat, which that fixture's recurrence
-  //     guarantees.  With CAST firing it wins by 22008.
-  //   * `steel is hard so steel is` was a near-tie only while prefix
-  //     completion was a buried recall TIER.  As a market mechanism it grounds
-  //     that query for what it is — the literal opening of exactly one trained
-  //     form — at grade 1 against 21010, and answers `steel is hard so steel
-  //     is strong`.  That is a better answer, not a regression.
-  //
-  // The lesson for whoever re-fixtures this next: pick a query no mechanism can
-  // explain OUTRIGHT.  A trailing `???` is what keeps this one honest — it is
-  // not the prefix of anything trained.
-  const { steps } = await trace(m, "water is hard so water is ???");
+  // same, separated by a single move.  A question one mechanism explains
+  // OUTRIGHT, or that nothing stored answers (`water is hard so water is ???`),
+  // is none.
+  const { steps } = await trace(m, "the green door opens at noon");
   const narrow = stepsNamed(steps, "narrowDecision");
   assert.equal(narrow.length, 1, "expected exactly one narrowDecision step");
   assert.ok(/margin \d+ grade-unit/.test(narrow[0].note), narrow[0].note);
@@ -214,40 +197,19 @@ test("3b — a clean, well-separated decision does NOT emit narrowDecision", asy
 });
 
 test("4 — a thin winning candidate is flagged thinGrounding", async () => {
-  const m = mk(42);
-  const SYS = "You are a helpful and harmless assistant.\n\n" +
-    "You are not allowed to use any tools.\n";
+  const m = mk(7);
   await m.ingest([
-    [
-      SYS + "Describe the importance of gender equality in the workplace.",
-      "Gender equality means equal chances to be hired and promoted.",
-    ],
-    [
-      SYS + "Provide a summary of the 1992 Dream Team basketball squad.",
-      "The Dream Team won gold in Barcelona in 1992.",
-    ],
-    [
-      SYS + "Explain how photosynthesis converts sunlight into energy.",
-      "Photosynthesis binds carbon dioxide and water into sugar.",
-    ],
-    [
-      SYS + "Summarize the causes of the fall of the Western Roman Empire.",
-      "The Western Roman Empire fell from overreach and migration.",
-    ],
+    ["ice", "cold"],
+    ["fire", "hot"],
+    ["what is ice?", "ice is frozen water"],
   ]);
-  // FOUR topics, not two.  The flag fires on the winning candidate's
-  // COVERAGE DENSITY, so the fixture has to leave most of the query
-  // unaccounted for the assertion to mean anything: the two-topic query this
-  // used to ask is now explained densely enough to clear 1/W outright, and
-  // asserting `thin.length === 1` against it would have been asserting that
-  // the grounding stays BAD.  Naming four topics while one candidate can
-  // ground only one keeps the density genuinely low (0.015 across seeds
-  // 42/1/7/99, against a 0.250 bar).  4b below pins the other direction.
+  // The flag fires on the winning candidate's COVERAGE DENSITY, so the question
+  // has to leave most of itself unaccounted, and say nothing the store knows
+  // but the one word that grounds it.
   const { r, steps } = await trace(
     m,
-    SYS +
-      "Tell me about gender equality at work, and also the 1992 Dream Team, " +
-      "and photosynthesis, and the Western Roman Empire.",
+    "tell me at length, in as many words as you please and with every " +
+      "detail, about ice",
   );
   assert.ok(r.v !== null, "the query must still ground an answer");
   const thin = stepsNamed(steps, "thinGrounding");
@@ -258,7 +220,7 @@ test("4 — a thin winning candidate is flagged thinGrounding", async () => {
     density < bar,
     `fixture premise broken: the winning grounding covers density ${density} ` +
       `against a ${bar} bar, so it is not thin and this test no longer ` +
-      `exercises the flag — name more topics rather than relaxing it.`,
+      `exercises the flag — ask at greater length rather than relaxing it.`,
   );
   await m.store.close();
 });

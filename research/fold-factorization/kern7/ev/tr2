@@ -1,0 +1,7 @@
+true F32 | whole: F32 0.98 F33 0.92 F59 0.91 | roots: F32@74-80 v13.1 | answer "ans 32"
+true F1 | whole: F1 0.98 F28 0.92 F47 0.92 | roots: F1@28-36 v23.8 | answer "ans 1"
+true F19 | whole: F19 1.00 F1 0.92 F25 0.92 | roots: F19@20-28 v19.4 | answer "ans 19"
+true F42 | whole: F42 0.97 F6 0.89 F0 0.89 | roots: F49@5-68 v7.7 | answer "ans 42"
+true F39 | whole: F39 0.98 F46 0.91 F4 0.90 | roots: F51@43-51 v9.6 F14@38-42 v8.9 F39@77-85 v8.3 F53@56-64 v5.4 | answer "ans 39"
+  never seen: answered anyway 12 /12, best scores 0.95 0.95 0.87 0.90 0.90 0.93 0.95 0.91 0.93 0.91 0.94 0.94 | identityBar(90) 0.969
+inv15 inv whole-query top-1 right 12 /12 | first root right 8 | answer right 10

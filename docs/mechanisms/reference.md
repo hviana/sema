@@ -15,31 +15,30 @@ top-`k` resonance and the climb's points, alternately; `evidence.md`) through
 ## The frame reading — instances agree on the outcome
 
 An instance leads somewhere, reads as one structure of substitution slots,
-shares a window with the question, and dominates it. One frame is one set of
-positions (same slots, each overlapping its counterpart); the largest is the
-question's and needs `AGREEMENT = 2` instances. Each proposes its continuation
-with its fillers replaced by the question's bytes (`substituteAll`): a
-**template** answer holds a filler (`Run gcc hello.c` carries `main.c`), a
-**constant** one holds none. All must propose the same bytes. Refusals: a fact
-filed under a filler (`Zorblax` is not born in Wellington); a voiced referent
-under one window, or voiced referents that are most of the question; fillers or
-referents not distinct, or a referent inside an answered span; an answer that
-restates the question, unless it IS the asker's referent.
+shares a window with the question, and says at least as much as what varies in
+it (`saysIn`, the frame read as one thing). One frame is one set of positions
+(same slots, each overlapping its counterpart); the largest is the question's
+and needs `AGREEMENT = 2` instances. Each proposes its continuation with its
+fillers replaced by the question's bytes (`substituteAll`): a **template**
+answer holds a filler (`Run gcc hello.c` carries `main.c`), a **constant** one
+holds none, and is read off the instances (`reads`, `licence.md`). All must
+propose the same bytes. Refusals: a fact filed under a filler (`Zorblax` is not
+born in Wellington); a voiced referent under one window; fillers or referents
+not distinct, or a referent inside an answered span; an answer that restates the
+question, unless it IS the asker's referent.
 
 ## The precedent reading — when no frame licenses
 
-The inventory forms that lead somewhere, share a window and cover most of the
-question's discriminating bytes (scaffolding is nobody's evidence,
-`commonality.md`) are **precedents**; with none, the tops the question witnesses
-in most of their bytes (`evidence.md`). Each votes for its own continuation,
-said verbatim. A continuation holding a precedent's filler (at window scale) is
-a carriage or a fact about it: the reading abstains (`Run gcc hello.c`,
-`… hello is "Bonjour"`). The answer is the majority's; no majority is silence,
-and so is a subject's answer to another question when the precedents share no
-window beyond it (`answersUnasked`). `AGREEMENT` votes or more derive it
-(`reference`); one precedent cannot show that what varies does not decide the
-answer (France says nothing about Peru): said as the nearest stored form
-(`recall`) if near.
+The inventory forms that lead somewhere, share a window and explain most of the
+question past its frame (`explainsMost`; scaffolding is nobody's evidence,
+`commonality.md`) are **precedents**; with none, the tops the question writes
+most of (`evidence.md`). Each votes for its own continuation, said verbatim. A
+continuation holding a precedent's filler (at window scale) is a carriage or a
+fact about it: the reading abstains (`Run gcc hello.c`, `… hello is "Bonjour"`).
+The answer is the majority's, read off its precedents (`reads`, `licence.md`);
+no majority is silence. `AGREEMENT` votes or more derive it (`reference`); one
+precedent cannot show that what varies does not decide the answer (France says
+nothing about Peru), and says nothing.
 
 ## Cost
 
@@ -52,9 +51,9 @@ before `frames()`.
 
 ## Provenance
 
-`reference` (or `recall` for one precedent), with the trace steps
-`bindReferent`, `referenceLicence`, `bindPrecedent` (every precedent, for and
-against, and the vote), `precedentLicence` and `unaskedPrecedent`.
+`reference`, with the trace steps `bindReferent`, `referenceLicence`,
+`bindPrecedent` (every precedent, for and against, and the vote) and
+`precedentLicence`.
 
 ## Pins
 

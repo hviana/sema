@@ -1,11 +1,17 @@
 # Fold factorization — research record
 
-Status: **laboratory result, not part of the engine.** `src/` is unchanged. The
-algebraic property and the mechanism below were checked in isolation; the
-mechanism has **not** been integrated into Sema, and neither the test suite nor
-inference had been run with it at this stage. The follow-up, with the engine
-integration, the full suite and the proofs of what this family cannot do, is in
-[LIMITS.md](LIMITS.md): the mechanism is **not adopted**.
+Status: **concluded.** The fold the engine runs is the one of
+[SCALE.md](SCALE.md): content at three scales, each unit counted by how new it
+is (`src/position.ts`, `src/kernel.ts`). The others are the record of how it was
+reached, in order:
+
+- this file: the algebraic property and the semidirect mechanism, checked in
+  isolation, not adopted;
+- [LIMITS.md](LIMITS.md): what its family cannot do, with the proofs;
+- [BAND.md](BAND.md): the gradualness moved to the position operator;
+- [OCCURRENCE.md](OCCURRENCE.md), [NOVELTY.md](NOVELTY.md): repeats, and what
+  each is worth; neither adopted;
+- [SCALE.md](SCALE.md): the law of scale, and the engine built on it.
 
 Two problems, kept separate: the similarity **floor** between unrelated texts,
 and the **structural invariance** of the fold (close contents get different

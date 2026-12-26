@@ -17,10 +17,9 @@
 // — while the corpus attests, three times over, exactly what to do with a name
 // in that slot.
 //
-// WHY IT IS NOT A SUBSTITUTION.  bridge.ts refuses this shape and is right to:
-// `attestedQ` demands the query-side span be corpus-attested, because a
-// substitution asserts EQUIVALENCE, and nothing can corroborate an equivalence
-// claim about bytes the corpus has never seen.  A reference asserts no
+// WHY IT IS NOT A SUBSTITUTION.  A substitution asserts EQUIVALENCE, and
+// nothing can corroborate an equivalence claim about bytes the corpus has never
+// seen.  A reference asserts no
 // equivalence.  It asserts POSITION, and the bytes come from the asker, so
 // voicing them cannot fabricate corpus knowledge.  The only thing that can be
 // fabricated is the RELATION claimed about them — the licence's whole subject.
@@ -55,17 +54,16 @@
 //   * at corpus scale it does not fire at all — at 325,615 contexts every
 //     window of `Zamunda` and `flurbish` is already attested somewhere.
 // The gap between the query and an instance of its frame IS the varying slot,
-// contracted to its core: the mirror of the bridge, which EXPANDS a gap until
-// the query side attests.
+// contracted to its core.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { Precomputed } from "../dist/src/mind/pipeline-mechanism.js";
 import { recognise } from "../dist/src/mind/recognition.js";
-import { gistOf } from "../dist/src/mind/primitives.js";
 import { bindReference } from "../dist/src/mind/mechanisms/reference.js";
 import { frameSlots } from "../dist/src/mind/match.js";
+import { contentOf } from "../dist/src/kernel.js";
 
 const dec = new TextDecoder();
 const clean = (b) => dec.decode((b ?? new Uint8Array()).filter((x) => x !== 0));
@@ -150,7 +148,11 @@ test("the frame inventory REPORTS without judging", async () => {
   // chainReach(W).  The contract this test pins — REPORT without judging — is
   // untouched: the substitution is still reported (and still refused by
   // `voiceable` below).
-  assert.equal(inst.covered, 24, "coverage must be reported, not judged");
+  assert.equal(
+    inst.matched.reduce((n, [s, e]) => n + e - s, 0),
+    24,
+    "coverage must be reported, not judged",
+  );
 
   // 2. An INSERTION — a real variation, and not a slot anything can carry.
   const ins = frameSlots(
@@ -175,13 +177,13 @@ test("the inventory is shared, lazy, and elects no frame", async () => {
   const q = new TextEncoder().encode("How do I compile main.c?");
   m.beginResponse(undefined, null);
   try {
-    m._edgeGuide = gistOf(m, q);
+    m._edgeGuide = contentOf(q);
     const pre = new Precomputed(m, q, recognise(m, q), m._edgeGuide);
     const inventory = await pre.frames();
     assert.ok(inventory.length >= 2, "no instances reported");
     for (const inst of inventory) {
       assert.ok(!("chosen" in inst), "the inventory must not elect");
-      assert.equal(typeof inst.covered, "number");
+      assert.ok(Array.isArray(inst.matched));
     }
     assert.equal(
       new Set(inventory.map((i) => i.id)).size,
@@ -403,7 +405,7 @@ test("a referent may not be lifted out of the engine's OWN reply", async () => {
   const bind = async (answeredSpans) => {
     m.beginResponse(undefined, null);
     try {
-      m._edgeGuide = gistOf(m, q);
+      m._edgeGuide = contentOf(q);
       m.answeredSpans = answeredSpans;
       const pre = new Precomputed(m, q, recognise(m, q), m._edgeGuide);
       return await bindReference(m, q, pre);
@@ -687,12 +689,19 @@ test("PRECEDENT: precedents that disagree without a majority say nothing", async
   await m.store.close();
 });
 
-test("PRECEDENT: a lone precedent is nearness, never a derivation", async () => {
+test("PRECEDENT: a lone precedent answers no question but its own", async () => {
+  // `TINTA … AZUL …` against the one deposit `TINTA … BRANCA …` is `the capital
+  // of Peru` against the one deposit `the capital of France`: one precedent
+  // shows nothing of whether what varies decides the answer.  A second deposit
+  // that varies elsewhere and says the same is what shows it.
   const m = await mindWith([COLOUR, CAPITAL]);
+  for (const q of [PAINT_Q, "What is the capital of Peru?"]) {
+    assert.equal(clean((await m.respond(q)).bytes).trim(), "", q);
+  }
+  await m.ingest([VOLUME]);
   const { r, step } = await precedentStep(m, PAINT_Q);
   assert.equal(clean(r.bytes).trim(), "32091010");
-  assert.equal(r.provenance, "recall", "one precedent is said as near");
-  assert.equal(step?.data?.votes, 1);
+  assert.equal(step?.data?.votes, 2);
   await m.store.close();
 });
 
@@ -796,8 +805,12 @@ test("PRECEDENT: a subject's answer is asked when the precedents share more than
   let refused = 0, bound = 0, wrong = 0;
   for (const [q, code] of questions) {
     const steps = [];
-    const r = await m.respond(q, (st) => steps.push(st.mechanism.at(-1)));
-    if (steps.includes("unaskedPrecedent")) refused++;
+    // The question's own grounding: a stretch its answer leaves unexplained is
+    // asked again (fuseAttention), and may well add nothing.
+    const r = await m.respond(q, ({ mechanism }) => {
+      if (!mechanism.includes("fuseAttention")) steps.push(mechanism.at(-1));
+    });
+    if (steps.includes("unaskedAnswer")) refused++;
     if (steps.includes("bindPrecedent")) {
       bound++;
       if (clean(r?.bytes) !== code) wrong++;

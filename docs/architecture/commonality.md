@@ -20,7 +20,13 @@ the container-as-hub saturation in `saturation.md`).
 - Cut: `dominates(reach, N)`. A majority is scaffolding, and a minority
   discriminates. The climb reads the graded form of the same cut, weighing a
   region by `ln(N/c)`.
-- Read by the consensus climb, `confluence`'s gate and the substitution bridge.
+- Past the climb's bound the count is not known, and the node says nothing in
+  particular (`saturation.md`): a slot whose every window is stored and such
+  holds no filler (`framing`). A span is looked up by the window that reaches
+  fewest contexts, the first of equals (`rarestWindow`).
+- Read by the consensus climb, `confluence`'s gate and the licence (`Held`):
+  what too many experiences write of a form (`frameSpans`) does not make the
+  question say it.
 
 **The cohort: the structures aligned to this question.**
 
@@ -28,7 +34,8 @@ the container-as-hub saturation in `saturation.md`).
   covering byte `i`, never weight.
 - Cut (`cohortFrame`): `depth[i] > AGREEMENT ∧ dominates(depth[i], aligned)`; a
   pair (`AGREEMENT = 2`) is ambiguous when insertions are possible.
-- Read by CAST and the two-thing reading's slot (`confluence.md`).
+- Read by the weave, over what the climb proposes beside its runs, and by the
+  two-thing reading's slot (`confluence.md`).
 
 **Places: where a window occurs.**
 
@@ -38,8 +45,7 @@ the container-as-hub saturation in `saturation.md`).
   54 parents). Reuse, not holders (read by bytes, `heldElsewhere`).
 - Cut: `0` anchors nothing, `≥ 2` marks reuse, and past the hub bound,
   scaffolding.
-- Read by `hubWindows`, `scaffoldExtents`, `allWindowsAreScaffolding` and every
-  rarest-window choice (the bridge's anchors, a frame's siblings).
+- Read by `hubWindows` and `scaffoldExtents`.
 
 **Scaffolding is nobody's evidence and nobody's debt.** A window in more than
 `√N` places explains nothing, because every fact holds it. So a step cannot pay
@@ -59,6 +65,6 @@ discriminates nothing and abstracts nothing.
 - `test/17` — the weave-local frame, `AGREEMENT` and `dominates`, against corpus
   reach (the reorder probe).
 - `test/34` — containment and reach-driven disambiguation.
-- `test/73` — a question made only of scaffolding is abstained from by the
-  bridge; places are counted on both surfaces.
+- `test/73` — a question made only of scaffolding is abstained from; places are
+  counted on both surfaces.
 - `test/22` — the hub floor on small stores.

@@ -104,3 +104,44 @@ test("adopting the artifact seed reproduces the artifact's answer", async () => 
 
   rmSync(dir, { recursive: true, force: true });
 });
+
+test("the artifact's window governs, whatever the mind is told", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "sema-window-"));
+  const path = join(dir, "s");
+  try {
+    const m = new Mind({
+      seed: 7,
+      store: new SQliteStore({ path, maxGroup: 8 }),
+    });
+    assert.equal(m.space.maxGroup, 8);
+    await m.ingest([["What is the capital of France?", "Paris"]]);
+    await m.store.close();
+    const back = new Mind({
+      geometry: { maxGroup: 4 },
+      store: new SQliteStore({ path }),
+    });
+    assert.equal(back.space.maxGroup, 8);
+    assert.equal(
+      await back.respondText("What is the capital of France?"),
+      "Paris",
+    );
+    await back.store.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a loaded mind is given the parts no snapshot holds", async () => {
+  const mind = new Mind({ seed: 7 });
+  await mind.ingest([["ask", "answer"]]);
+  const snapshot = await mind.save();
+  const silent = await Mind.load(snapshot, mind.store, {
+    mechanisms: [],
+    profile: true,
+  });
+  assert.equal(await silent.respondText("ask"), "");
+  assert.ok(silent.lastCost !== null, "profiled");
+  const same = await Mind.load(snapshot, mind.store);
+  assert.equal(await same.respondText("ask"), await mind.respondText("ask"));
+  await mind.store.close();
+});

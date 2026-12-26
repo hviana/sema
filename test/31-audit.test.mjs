@@ -1,7 +1,7 @@
 // 31-audit.test.mjs — flip points pinned by the inference-path audit.
 //
 // Each section freezes a decision boundary the audit found unguarded:
-//   A. Response provenance (honesty read-out, incl. the recall-echo marker)
+//   A. Response provenance (honesty read-out)
 //   B. express() confidence floor (no fabrication from unrelated vectors)
 //   C. Perfect-self-match reverse recall with MULTIPLE predecessors
 //   D. The reason() echo gate (a query that is itself a learnt continuation)
@@ -57,7 +57,6 @@ test("A3: every answer's provenance is from the closed set", async () => {
     "cover",
     "extract",
     "recall",
-    "recall-echo",
   ]);
   for (const q of ["ice", "what is ice?", "ice fire", "icy things"]) {
     const r = await m.respond(q);
@@ -94,6 +93,52 @@ test("B1: express of a related embedding returns bytes; of an unrelated vector, 
   await m.store.close();
 });
 
+test("B2: a vector near two forms alike expresses neither, and each form's own expresses it", async () => {
+  // The nearest form is far above the reach bar here, and so is its twin: what
+  // the vector says is their common stretch, and naming either invents the rest.
+  const m = newMind();
+  const twins = [
+    "the archive of the north tower opens on monday",
+    "the archive of the north tower opens on friday",
+  ];
+  await m.ingest(twins.map((t, i) => [t, `answer ${i}`]));
+  const { gistOf } = await import("../dist/src/mind/primitives.js");
+  const express = async (text) =>
+    new TextDecoder().decode(
+      await m.express(gistOf(m, new TextEncoder().encode(text))),
+    );
+  assert.equal(await express("the archive of the north tower opens on "), "");
+  for (const t of twins) assert.equal(await express(t), t);
+  await m.store.close();
+});
+
+test("B3: a vector that says another thing where the form says its own expresses nothing", async () => {
+  // One of each is stored, so no twin tells the two apart.
+  const { gistOf } = await import("../dist/src/mind/primitives.js");
+  for (
+    const [stored, others] of [
+      ["The capital of France is Paris.", [
+        "The capital of France is Lyon.",
+        "The capital of Norway is Paris.",
+      ]],
+      ["Мост через реку построил Рогов.", [
+        "Мост через реку построил Белов.",
+        "Храм через реку построил Рогов.",
+      ]],
+    ]
+  ) {
+    const m = newMind();
+    await m.ingest([[stored, "an answer"]]);
+    const express = async (text) =>
+      new TextDecoder().decode(
+        await m.express(gistOf(m, new TextEncoder().encode(text))),
+      );
+    assert.equal(await express(stored), stored);
+    for (const t of others) assert.equal(await express(t), "", t);
+    await m.store.close();
+  }
+});
+
 // ═══════════════════════════════════════════════════════════════════════
 // Section C — perfect self-match with multiple predecessors
 // ═══════════════════════════════════════════════════════════════════════
@@ -119,16 +164,15 @@ test("C1: a shared answer asked verbatim reverse-recalls ONE of its contexts, no
 
 test("D1: a query that is itself a learnt continuation still answers deterministically", async () => {
   // "beta bridge" is the continuation of "alpha follows"; asking it back must
-  // not echo the conversation — it grounds to its own chain fixpoint, the
-  // same answer the chain head reaches.
+  // not echo the conversation — it grounds to its own continuation.
   const m = newMind();
   await m.ingest([
     ["alpha follows", "beta bridge"],
     ["beta bridge", "gamma end"],
     ["gamma end", "delta done"],
   ]);
-  assert.equal(await m.respondText("beta bridge"), "delta done");
-  assert.equal(await m.respondText("alpha follows"), "delta done");
+  assert.equal(await m.respondText("beta bridge"), "gamma end");
+  assert.equal(await m.respondText("alpha follows"), "beta bridge");
   await m.store.close();
 });
 
@@ -213,26 +257,24 @@ test("H2: the ALU meaning-memo does not change answers across repeat responds", 
 // Section I — pass-4 flip points
 // ═══════════════════════════════════════════════════════════════════════
 
-test("I1: containsSpan rejects a sparse subsequence that isSpanShaped accepts", async () => {
+test("I1: restates rejects a sparse subsequence that isSpanShaped accepts", async () => {
   // The span-shape family lives in the shared match/project family
   // (match.ts), not inside a mechanism: pipeline-mechanism.ts and
   // reasoning.ts both consume it, so a mechanism may not own it.
-  const { containsSpan, isSpanShaped } = await import(
-    "../dist/src/mind/match.js"
-  );
+  const { isSpanShaped } = await import("../dist/src/mind/match.js");
+  const { restates } = await import("../dist/src/mind/derivation.js");
   const m = newMind();
   await m.ingest([["what is ice?", "ice is frozen water"]]);
   const enc = (s) => new TextEncoder().encode(s);
   // "cold" is a gap-tolerant subsequence of this sentence (c…o…l…d in order)
-  // but NOT a contiguous run nor a recognised subtree: the fusion gate
-  // (containsSpan) must reject it while extraction's multi-piece reading
+  // but NOT a contiguous run: the strict reading (restates) must reject it while extraction's multi-piece reading
   // (isSpanShaped) still accepts it.
   const query = enc("since october, less daylight");
   const short = enc("cold");
   assert.equal(isSpanShaped(m, query, short), true);
-  assert.equal(containsSpan(m, query, short), false);
+  assert.equal(restates(query, short), false);
   // A contiguous run passes both.
-  assert.equal(containsSpan(m, enc("very cold night"), short), true);
+  assert.equal(restates(enc("very cold night"), short), true);
   await m.store.close();
 });
 
@@ -266,5 +308,21 @@ test("F1: inspectRationale sees the provenance-bearing pipeline end to end", asy
       steps.some((s) => JSON.stringify(s).includes("respond")),
     "the respond mechanism must appear in the rationale",
   );
+  await m.store.close();
+});
+
+test("an extension's vocabulary: the form spelled exactly is the one meant", async () => {
+  // Two labelled forms one digit apart: the first is within identity's budget
+  // of the second, and is not what the span spells.
+  const { meaningOf } = await import("../dist/src/mind/resonance.js");
+  const m = new Mind({ seed: 7 });
+  const enc = (t) => new TextEncoder().encode(t);
+  const turn = (n) => enc(`rotate the picture by ${n} degrees now`);
+  const anchors = [
+    { name: "ten", form: turn(10) },
+    { name: "ninety", form: turn(90) },
+  ];
+  assert.equal(meaningOf(m, turn(90), anchors), "ninety");
+  assert.equal(meaningOf(m, turn(10), anchors), "ten");
   await m.store.close();
 });

@@ -31,10 +31,9 @@
  *
  *  PHASES NEST, AND ARE NOT DISJOINT.  `think` contains every mechanism
  *  phase; a mechanism's `floor` contains whatever shared analysis it
- *  first-touched (`attention`, `weave`); `recall.run` contains
- *  `substitutionBridge`.  Read a
- *  phase as "wall-clock spent inside this, inclusive" — never sum them and
- *  expect the total.  `CostReport.elapsedMs` is the only whole.
+ *  first-touched (`attention`, `weave`).  Read a phase as "wall-clock
+ *  spent inside this, inclusive" — never sum them and expect the total.
+ *  `CostReport.elapsedMs` is the only whole.
  *
  *  Shared analyses are charged to THEMSELVES, not to the mechanism that
  *  first-touched them: the first toucher pays the wall clock, but every
@@ -79,7 +78,7 @@ export class Meter {
   nodeRecords = 0;
   /** `store.bytes` / `store.bytesPrefix` — one reconstruction request. */
   byteReads = 0;
-  /* * Bytes actually handed back by those reads — the real I/O volume, and the
+  /** Bytes actually handed back by those reads — the real I/O volume, and the
    *  number that exposes an unbounded read (bounded-reads.md) that a call count
    * alone hides. */
   bytesRead = 0;
@@ -97,20 +96,6 @@ export class Meter {
   // ── Store: structure (parents / containment) ────────────────────────────
   /** `parents` + `parentsFirst` — materialising parent reads. */
   parentReads = 0;
-  /** Reads the near dedup issued to PROPOSE a target by shared structure
-   *  (store.ts `nearDedupTarget`): one range read per end kid. */
-  nearDedupParentReads = 0;
-  /** The wholes those reads returned, already in the length band. */
-  nearDedupParentRows = 0;
-  /** End kids passed as hubs (more parents than the hub bound). */
-  nearDedupHubs = 0;
-  /** Whole forms the climb proposed (length window + learnt whole). */
-  nearDedupProposals = 0;
-  /** Proposals that passed the byte test — each scored by its exact gist
-   *  cosine against the identity bar. */
-  nearDedupNear = 0;
-  /** Branches the near dedup merged onto an existing whole form. */
-  nearDedupMerges = 0;
   /** `hasParents` — indexed existence probe. */
   parentProbes = 0;
   /** `chainRun` — one bounded transparent-chain climb. */
@@ -137,18 +122,26 @@ export class Meter {
   haloProbes = 0;
   /** `learntWhole` — the point probe of the whole record. */
   wholeProbes = 0;
-  /** Steps the question named by the USE of a span (traverse.ts `byUse`). */
+  /** `Held.at` — stored forms read against the question on their bytes. */
+  formsHeld = 0;
+  /** Steps the question named by the USE of a span (asked.ts `byUse`). */
   useNamings = 0;
+
+  // ── Extensions ──────────────────────────────────────────────────────────
+  /** Steps the mechanisms' own computations took (`ExtensionHost.spent`). */
+  computeSteps = 0;
 
   // ── Store: approximate search (the ANN indexes) ─────────────────────────
   /** `resonate` calls that descended the content index. */
   annQueries = 0;
   /** `resonate` calls served from the per-flush read cache. */
   annCacheHits = 0;
-  /** Stored vectors the content index actually scored — the dominant cost of
+  /** Vectors an index scored, its cluster pivots included — the dominant cost of
    *  a query on a large store, and the one counter that grows with N when a
    *  budget is missing. */
   annVectorReads = 0;
+  /** Rows of the content index those descents read from storage. */
+  annStorageReads = 0;
   /** `resonateHalo` calls. */
   haloQueries = 0;
 
@@ -162,8 +155,7 @@ export class Meter {
   /** `perceive` calls served from the per-response / conversation memo. */
   perceiveHits = 0;
   /** Bytes walked by the IDENTITY fold (`exactNode` — the fold's shape read
-   *  for its node id, no vectors).  Perception's content-addressed half: what
-   *  used to show up in `perceivedBytes` when every resolve folded vectors. */
+   *  for its node id, no vectors): perception's content-addressed half. */
   identityBytes = 0;
   /** Branches the read side named by their BYTES — the flat node the write
    *  side reused when the children named none (primitives.ts `branchNaming`). */
@@ -301,12 +293,12 @@ export class Meter {
   pivotSteps = 0;
   /** `chooseNext` picks the question NAMED — a continuation one of whose own
    *  establishing contexts the question (plus the node) wholly witnesses
-   *  (traverse.ts, the exact tier). */
+   *  (asked.ts, `witnessedEntry`). */
   askedContinuations = 0;
   /** Predecessor rows that exact tier read, against its shared √N budget. */
   askedPredecessorReads = 0;
   /** Points the question holds with one span left out, admitted as held
-   *  (traverse.ts, `heldPoints`). */
+   *  (points.ts, `heldPoints`). */
   heldLeftOut = 0;
   /** Establishing contexts whose opening that tier read: each once per
    *  question, however many nodes were asked about (`contextHeads`). */
@@ -317,49 +309,50 @@ export class Meter {
   askedReadsSaturated = 0;
   /** Picks named by a CO-INSTANCE of the question — another instance of its
    *  frame whose continuation carries the relation over to this node by an
-   *  exact substitution (traverse.ts, `byCoInstance`). */
+   *  exact substitution (instances.ts, `byCoInstance`). */
   coInstanceNamings = 0;
   /** Proposed co-instances that tier read and witnessed. */
   coInstanceReads = 0;
   /** Picks named by a co-instance's DERIVATION — two hops from its filler to
    *  its continuation, meeting at an entity, carried over in order
-   *  (traverse.ts, `byCoInstance`). */
+   *  (instances.ts, `byCoInstance`). */
   chainNamings = 0;
   /** Entities a derivation's path search expanded — one read of their facts
-   *  each, out of the exact tier's allowance (traverse.ts, `pathSteps`). */
+   *  each, out of the exact tier's allowance (paths.ts, `pathSteps`). */
   pathExpansions = 0;
   /** Derivation searches not run: the fact they would end at shows, from its
-   *  own predecessors, that no entity can arrive (traverse.ts `arrivesAt`). */
+   *  own predecessors, that no entity can arrive (paths.ts `arrivesAt`). */
   pathsUnarrivable = 0;
   /** Searches run without that reading: pairing the fact's predecessors
    *  would have cost more than the allowance. */
   pathArrivalsUnread = 0;
   /** Path searches that spent an allowance — entities and ways, or the
    *  establishing contexts read (`searchReads`) — without reaching the
-   *  instance's answer, and so read no derivation (traverse.ts, `pathSteps`). */
+   *  instance's answer, and replays that would have read more facts: neither
+   *  reads a derivation (paths.ts, `pathSteps`, `replayOf`). */
   pathReadsSaturated = 0;
   /** Ways a derivation's path search carried into the entities it stood on —
    *  each further way into one entity charged to the search's allowance
-   *  (traverse.ts, `searchWays`). */
+   *  (paths.ts, `searchWays`). */
   pathWays = 0;
   /** A derivation's exact lookups whose continuations came back at the
    *  allowance: the oldest were read, any beyond them unseen
    *  (bounded-reads.md) — a step's naming or its replay — and facts whose
-   *  establishing contexts did, which name no step (traverse.ts). */
+   *  establishing contexts did, which name no step (instances.ts). */
   derivationReadsSaturated = 0;
   /** Continuations a derivation's step did not name because they hold no
-   *  entity that is what every instance's was there (traverse.ts,
+   *  entity that is what every instance's was there (instances.ts,
    *  `byCoInstance`, `factFrames`). */
   conditionWithheld = 0;
   /** Instances read into a one-thing reading's cohort: each one's answer cut
    *  and its filler's facts read once, for the arrival by the answer, the
-   *  contest and the restated spelling (traverse.ts, `relationFrames`). */
+   *  contest and the restated spelling (instances.ts, `relationFrames`). */
   answerArrivals = 0;
   /** Forms read as instances of a question about two things, their things
-   *  parted around a shared run (traverse.ts, `convergenceOf`). */
+   *  parted around a shared run (convergence.ts, `convergenceOf`). */
   convergenceReads = 0;
   /** Co-instances read off the reach of the question's rarest frame window,
-   *  beside the climb's own points (traverse.ts, `relationFrames`,
+   *  beside the climb's own points (instances.ts, `relationFrames`,
    *  `readConvergence`). */
   coInstanceSiblings = 0;
   /** Role profiles read: one span's windows bound to where they stand
@@ -368,18 +361,18 @@ export class Meter {
   /** Canonical sites recognition refused because the span stands where the
    *  stored member never stands (role.ts, `rolesAgree`). */
   roleRefusals = 0;
-  /** Chains ended at a node with several continuations the question names none
-   *  of (traverse.ts, `chainNext`). */
-  chainsUndecided = 0;
+  /** Chains ended at a node that leads on, where the question names no step
+   *  (choice.ts, `chainNext`). */
+  chainsEnded = 0;
   /** Canonical sites kept though their role disagreed: the corpus writes the
    *  span's class in no spelling but the member's (role.ts,
    *  `spelledOtherwise`). */
   roleKept = 0;
   /** Frames whose window was a hub, read as a sample of the oldest contexts
-   *  holding their narrowest window (traverse.ts, `siblingInstances`). */
+   *  holding their narrowest window (windows.ts, `siblingInstances`). */
   siblingsSampled = 0;
   /** Nodes read to tell whether another context holds a span of the question
-   *  (traverse.ts, `heldElsewhere`). */
+   *  (windows.ts, `heldElsewhere`). */
   holderVisits = 0;
   /** Cover sites dropped as FRAGMENTS whose several continuations the question
    *  names none of (mechanisms/cover.ts). */
@@ -411,9 +404,9 @@ export class Meter {
   postGroundingRemainderBytes = 0;
   /** How many spans that remainder consists of (each at least one W window). */
   postGroundingRemainderSpans = 0;
-  /** Times `fuseAttention` produced a FUSED answer — not times it was called.
+  /** Times the fusion produced a FUSED answer — not times it was called.
    *  It is entered whenever the query has a remainder ≥ W and returns early when
-   *  there is nothing to bridge (`containsSpan`, a lone root, an empty pass), so
+   *  there is nothing to bridge (the question says the answer, a lone root, an empty pass), so
    *  the call and the fact are different things and only the fact is counted.
    *  Its own rationale step reports the fusion; this is the untraced view, and
    *  its cost is one bridging edge: `fuseRuns · STEP`. */
@@ -467,11 +460,6 @@ export class Meter {
   // the untraced view of it.
   /** `bridge` calls the cover makes assembling connectors (pairwise + n-ary). */
   coverBridges = 0;
-  /** Continuations a CHAIN hop offered the search.  Bounded by the question
-   *  (`ceil(queryLen / W)`) rather than by the corpus's fan-out — measured on a
-   *  hub of degree 1083, offering every continuation grew the chart to 3113 outs
-   *  and cost a 270 MB peak / 256 MB OOM for a two-word question. */
-  chainOffers = 0;
   /** Σ byte-allowance the n-ary interior passes those bridges.  The allowance
    *  is `middleBytes + (m + 1) * W` — every intermediate answer's bytes plus
    *  one window of glue per joint — so it is the quantity that grows with a hub
@@ -510,7 +498,7 @@ export class Meter {
     }
   }
 
-  /* * Time one SYNCHRONOUS phase.  The sync/async seam is a real contract
+  /** Time one SYNCHRONOUS phase.  The sync/async seam is a real contract
    * (meter.md) — perception, recognition and the graph search are synchronous —
    * so a synchronous layer must not be wrapped in `time`'s promise just to be
    * measured: that would make the profiled path await where the unprofiled one

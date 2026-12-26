@@ -9,28 +9,32 @@
 // each); the shared pre-computation they read lives in Precomputed
 // (pipeline-mechanism.ts).
 
+import type { Held } from "./held.js";
+import { judge, type Judged } from "./licence.js";
 import type { MindContext } from "./types.js";
 import { PASS, STEP } from "./graph-search.js";
-import { gistOf, read, resolve } from "./primitives.js";
+import { read, resolve } from "./primitives.js";
+import { contentOf } from "../kernel.js";
 import { recognise } from "./recognition.js";
 import { fusionLayer, walkLayer } from "./reasoning.js";
 import {
+  answers,
+  clipped,
   closed,
   closeOver,
   type DerivationState,
   remainderOf,
+  type Span,
   spanBytes,
   unexplainedSpans,
   windowOf,
 } from "./derivation.js";
 import { rItem } from "./trace.js";
 import { unexplainedLabel } from "./rationale.js";
-import {
-  hubBound,
-  offsetCanon,
-  readsOffInstances,
-  scaffoldExtents,
-} from "./traverse.js";
+import { hubBound } from "./scale.js";
+import { offsetCanon } from "./align.js";
+import { readsOffInstances } from "./instances.js";
+import { scaffoldExtents } from "./windows.js";
 import { windowIndex, witness } from "./evidence.js";
 import { indexOf } from "../bytes.js";
 import { compose, type GroundedPiece } from "./composition.js";
@@ -49,6 +53,12 @@ export type Provenance = string;
 export interface Thought {
   bytes: Uint8Array;
   provenance: Provenance;
+  /** The spans of the question it stands on. */
+  accounted: ReadonlyArray<Span>;
+  /** See {@link Judged.premise}: nothing has been taken from it yet. */
+  premise: boolean;
+  /** See {@link MechanismResult.scaffolding}. */
+  scaffolding: ReadonlyArray<readonly [number, number]>;
 }
 
 /** Structured payload of the "decideGrounding" rationale step — the same
@@ -70,6 +80,9 @@ export interface DecideGroundingData {
     /** The candidate's own discrete moves — `weight` is exactly these plus
      *  PASS per unexplained byte (the one formula). */
     moves: number;
+    /** Whether it is only where the question starts from ({@link Judged.premise}):
+     *  it competes with silence alone. */
+    premise: boolean;
     /** Whether this candidate won the decision. */
     decided: boolean;
   }>;
@@ -111,19 +124,17 @@ export async function think(
   ctx: MindContext,
   query: Uint8Array,
   mechanisms: readonly PipelineMechanism[],
-  /** False when `query` is a further topic's run of a question already being
-   *  fused (`MindContext.groundStretch`): that run's own further topics are
-   *  points of the question that asked it, which its fusion reads once.  Read
-   *  again inside, each is fused twice and the nesting deepens per topic. */
-  fuses = true,
+  /** The question `query` is a stretch of (`MindContext.groundStretch`). */
+  within?: Held,
 ): Promise<Thought | null> {
   if (query.length === 0) return null;
 
-  ctx._edgeGuide = gistOf(ctx, query);
+  ctx._edgeGuide = contentOf(query);
   {
     const asked = offsetCanon(ctx, query);
     ctx._edgeAsked = {
       raw: query,
+      of: within?.length ?? query.length,
       bytes: asked,
       index: windowIndex(asked, ctx.space.maxGroup),
     };
@@ -144,16 +155,14 @@ export async function think(
   // ── Pre-computation ──────────────────────────────────────────────────
   const meter = ctx.meter;
   // recognition is a shared analysis (meter.md contract 5): it does the query's
-  // own store work (perceive → foldTree → resolve), which used to land in
-  // `think` and in nothing narrower — the meter's one accounting surface must
-  // charge it to itself, exactly as attention/weave/resonance are charged.
+  // own store work (perceive → foldTree → resolve), and the meter's one
+  // accounting surface charges it to itself, exactly as attention/weave/resonance are charged.
   // SYNCHRONOUS phase: recognition is on the sync side of meter.md's seam, so
   // it is timed with `timeSync` — wrapping it in a promise would make a
   // profiled response await where an unprofiled one does not.
   const rec = meter
     ? meter.timeSync("recognise", () => recognise(ctx, query))
     : recognise(ctx, query);
-  ctx._edgeAsked.sites = rec.sites;
 
   // The shared pre-computation container. Eager fields only
   // (recognition, guide) — every expensive analysis (consensus
@@ -164,23 +173,14 @@ export async function think(
   // itself is trivial (it only derives `k`), so a phase here would add a
   // zero-work entry to every profiled report — the meter attributes WORK
   // (meter.md); the trace already represents structure.
-  const pre = new Precomputed(ctx, query, rec, ctx._edgeGuide);
+  const pre = new Precomputed(ctx, query, rec, ctx._edgeGuide, within);
 
   // ── Grounding: ONE lightest-derivation choice among the mechanisms ────
 
-  interface Candidate {
-    bytes: Uint8Array;
+  /** A judged result, priced; it keeps every declaration it came with. */
+  interface Candidate extends Judged {
     provenance: string;
     weight: number;
-    moves: number;
-    used?: ReadonlySet<number>;
-    accounted: ReadonlyArray<[number, number]>;
-    complete?: boolean;
-    piece?: boolean;
-    /** Bytes of this candidate's ANSWER that came from spans nothing
-     *  recognised — query words carried through verbatim (see
-     *  {@link liftedScaffolding}).  Absent means none/unreported. */
-    scaffolding?: number;
   }
   const grade = (w: number) => Math.floor(w / STEP);
   const unaccounted = (spans: ReadonlyArray<[number, number]>): number =>
@@ -190,11 +190,31 @@ export async function think(
     moves: number,
   ): number => moves + PASS * unaccounted(accounted);
 
-  const candidates: Candidate[] = [];
+  // ONE FORMULA, EVERY CANDIDATE: the chart's derivation reports how many
+  // discrete moves it made and which bytes it could not recognise; the currency
+  // prices both.  No mechanism passes a price of its own.
+  const candidate = (r: Judged, provenance: string): Candidate => ({
+    ...r,
+    provenance: r.provenance ?? provenance,
+    weight: weigh(r.accounted, r.moves),
+  });
+
+  let candidates: Candidate[] = [];
+  /** All that was weighed, premises among them, and which mechanism's each is:
+   *  what the decision records. */
+  let stood: Array<{ c: Candidate; by: number }> = [];
   let best: Candidate | null = null;
-  const consider = (c: Candidate) => {
+  /** The lightest premise ({@link Judged.premise}): it bounds and
+   *  outweighs nothing, and is read where no answer stands. */
+  let premise: Candidate | null = null;
+  const consider = (c: Candidate, by = -1) => {
     if (c.bytes.length === 0) return;
     if (ctx.meter) ctx.meter.candidates++;
+    stood.push({ c, by });
+    if (c.premise === true) {
+      if (premise === null || c.weight < premise.weight) premise = c;
+      return;
+    }
     candidates.push(c);
     if (best === null) {
       best = c;
@@ -223,8 +243,38 @@ export async function think(
     //
     // This never overrides the ladder — it only orders within one grade, so
     // coverage and moves still dominate exactly as before.
-    if (g === gb && (c.scaffolding ?? 0) < (best.scaffolding ?? 0)) best = c;
+    if (
+      g === gb &&
+      spanBytes(c.scaffolding ?? []) < spanBytes(best.scaffolding ?? [])
+    ) best = c;
   };
+  // One result per mechanism: a later reading of its own replaces the first.
+  const reconsider = (by: number, results: Judged[]) => {
+    const others = stood;
+    stood = [];
+    candidates = [];
+    best = null;
+    premise = null;
+    let read = false;
+    const weigh = () => {
+      if (read) return;
+      read = true;
+      for (const r of results) {
+        consider(candidate(r, mechanisms[by].provenance), by);
+      }
+    };
+    for (const o of others) {
+      if (o.by >= by) weigh();
+      if (o.by !== by) consider(o.c, o.by);
+    }
+    weigh();
+  };
+  const outread = (answer: Candidate | null, whole: Candidate | null) =>
+    answer !== null && whole !== null && answer.accounted.length > 0 &&
+    grade(whole.weight) < grade(answer.weight) &&
+    unexplainedSpans(query.length, whole.accounted).every((left) =>
+      clipped(answer.accounted, [left]).length === 0
+    );
   const worthRunning = (floor: number) =>
     best === null || grade(floor) < grade(best.weight);
 
@@ -283,8 +333,24 @@ export async function think(
   const floors = new Map<number, number | null>();
   const runs = new Map<
     number,
-    { results: MechanismResult[]; points: boolean }
+    { results: Judged[]; points: boolean }
   >();
+  /** The mechanisms whose results stand in the market. */
+  const weighed = new Set<number>();
+  /** The lowest grade a mechanism run ahead reaches: what stands is `best`'s. */
+  const reached = (): number => {
+    let low = Infinity;
+    for (const [i, { results }] of runs) {
+      if (weighed.has(i)) continue;
+      for (const r of results) {
+        // `consider` sets a premise aside: it bounds nothing.
+        if (r.premise !== true) {
+          low = Math.min(low, grade(weigh(r.accounted, r.moves)));
+        }
+      }
+    }
+    return low;
+  };
   let bound = Infinity;
   const worthAhead = (floor: number) =>
     grade(floor) <
@@ -313,7 +379,7 @@ export async function think(
   // A RESULT RUN AHEAD IS THE DECLARED ORDER'S ONLY IF IT SAW WHAT THE DECLARED
   // ORDER WOULD HAVE SHOWN IT.  A mechanism run ahead of the consensus climb
   // reads the question without the climb's points, so the evidence that names
-  // its pick through another instance (traverse.ts, `byCoInstance`) is not yet
+  // its pick through another instance (instances.ts, `byCoInstance`) is not yet
   // there, and its result is priced as if the question had not named it.  At
   // its declared turn, after an earlier mechanism ran the climb, it is run
   // again (`mechanismReruns`) — when other instances of the question carry a
@@ -329,10 +395,19 @@ export async function think(
   const staleBefore = (i: number): boolean =>
     readsOffInstances(ctx) ||
     (mechanisms[i].readsPoints?.(ctx, query, pre) ?? false);
+  /** What the market weighs of what was proposed (licence.ts), whoever did. */
+  const judged = async (proposals: MechanismResult[]): Promise<Judged[]> => {
+    const out: Judged[] = [];
+    for (const r of proposals) {
+      const j = r.bytes.length === 0 ? null : await judge(ctx, query, pre, r);
+      if (j !== null) out.push(j);
+    }
+    return out;
+  };
   const runOf = async (
     i: number,
     rerunWorth?: () => boolean,
-  ): Promise<MechanismResult[]> => {
+  ): Promise<Judged[]> => {
     const held = runs.get(i);
     if (
       held !== undefined &&
@@ -346,10 +421,13 @@ export async function think(
       if (held !== undefined) meter.mechanismReruns++;
     }
     const points = pointsShown();
-    const results = meter
-      ? await meter.time(`${mech.name}.run`, () => mech.run(ctx, query, pre))
-      : await mech.run(ctx, query, pre);
+    const results = await judged(
+      meter
+        ? await meter.time(`${mech.name}.run`, () => mech.run(ctx, query, pre))
+        : await mech.run(ctx, query, pre),
+    );
     runs.set(i, { results, points });
+    bound = reached();
     return results;
   };
   const runAhead = async (mi: number) => {
@@ -384,89 +462,71 @@ export async function think(
           mechanisms[mi].name
         } could win`,
       );
-      for (const r of await runOf(j)) {
-        // `consider` drops an empty answer, so it bounds nothing.
-        if (r.bytes.length === 0) continue;
-        bound = Math.min(bound, grade(weigh(r.accounted, r.moves)));
-      }
+      await runOf(j);
     }
   };
-  for (let mi = 0; mi < mechanisms.length; mi++) {
-    const mech = mechanisms[mi];
-    if (mi > 0) await runAhead(mi);
-    const floor = await floorOf(mi, worthDeclared);
-    if (floor === null) {
-      ctx.trace?.step(
-        "skipMechanism",
-        [],
-        [],
-        `${mech.name} skipped — structural precondition failed`,
-      );
-      continue;
-    }
-    if (grade(floor) > bound) {
-      if (meter) meter.mechanismsBounded++;
-      ctx.trace?.step(
-        "skipMechanism",
-        [],
-        [],
-        `${mech.name} skipped — floor ${floor} cannot beat grade ${bound}, already reached by a mechanism run ahead`,
-      );
-      continue;
-    }
-    if (!worthRunning(floor)) {
-      ctx.trace?.step(
-        "skipMechanism",
-        [],
-        [],
-        `${mech.name} skipped — floor ${floor} cannot beat incumbent (grade ${
-          grade(best!.weight)
-        })`,
-      );
-      continue;
-    }
-    const results = await runOf(mi, () => staleBefore(mi));
-    for (const r of results) {
-      // ONE FORMULA, EVERY CANDIDATE: the chart's derivation reports how many
-      // discrete moves it made and which bytes it could not recognise; the
-      // currency prices both.  No mechanism passes a price of its own.
-      const weight = weigh(r.accounted, r.moves);
-      consider({
-        bytes: r.bytes,
-        provenance: r.provenance ?? mech.provenance,
-        weight,
-        moves: r.moves,
-        used: r.used,
-        accounted: r.accounted,
-        complete: r.complete,
-        piece: r.piece,
-        scaffolding: r.scaffolding,
-      });
-    }
-  }
-  // …AND A RESULT READ BEFORE THE CLIMB IS READ AGAIN AFTER IT, whoever ran
-  // first.  A mechanism at the head of the declared order (the cover) runs
-  // before any climb, so the evidence that names its pick through another
-  // instance was not there either; once a later mechanism has run the climb and
-  // instances carry a relation, it is read again, as a run-ahead result is.
-  if (pointsShown()) {
+  for (;;) {
     for (let mi = 0; mi < mechanisms.length; mi++) {
-      const held = runs.get(mi);
-      if (held === undefined || held.points || !staleBefore(mi)) continue;
+      if (weighed.has(mi)) continue;
       const mech = mechanisms[mi];
-      for (const r of await runOf(mi, () => true)) {
-        consider({
-          bytes: r.bytes,
-          provenance: r.provenance ?? mech.provenance,
-          weight: weigh(r.accounted, r.moves),
-          moves: r.moves,
-          used: r.used,
-          accounted: r.accounted,
-          complete: r.complete,
-          piece: r.piece,
-          scaffolding: r.scaffolding,
-        });
+      await runAhead(mi);
+      const floor = await floorOf(mi, worthDeclared);
+      if (floor === null) {
+        ctx.trace?.step(
+          "skipMechanism",
+          [],
+          [],
+          `${mech.name} skipped — structural precondition failed`,
+        );
+        continue;
       }
+      if (grade(floor) > bound) {
+        if (meter) meter.mechanismsBounded++;
+        ctx.trace?.step(
+          "skipMechanism",
+          [],
+          [],
+          `${mech.name} skipped — floor ${floor} cannot beat grade ${bound}, already reached by a mechanism run ahead`,
+        );
+        continue;
+      }
+      if (!worthRunning(floor)) {
+        ctx.trace?.step(
+          "skipMechanism",
+          [],
+          [],
+          `${mech.name} skipped — floor ${floor} cannot beat incumbent (grade ${
+            grade(best!.weight)
+          })`,
+        );
+        continue;
+      }
+      const results = await runOf(mi, () => staleBefore(mi));
+      weighed.add(mi);
+      bound = reached();
+      reconsider(mi, results);
+    }
+    // …AND A RESULT READ BEFORE THE CLIMB IS READ AGAIN AFTER IT, whoever ran
+    // first.  A mechanism at the head of the declared order (the cover) runs
+    // before any climb, so the evidence that names its pick through another
+    // instance was not there either; once a later mechanism has run the climb and
+    // instances carry a relation, it is read again, as a run-ahead result is.
+    // What it reads then is its result: the first reading is withdrawn, and a
+    // mechanism only that reading outweighed is asked again.
+    if (!pointsShown()) break;
+    const stoodAt = best === null
+      ? Infinity
+      : grade((best as Candidate).weight);
+    for (const mi of weighed) {
+      if (runs.get(mi)!.points || !staleBefore(mi)) continue;
+      reconsider(mi, await runOf(mi, () => true));
+    }
+    const standsAt = best === null
+      ? Infinity
+      : grade((best as Candidate).weight);
+    if (standsAt <= stoodAt) break;
+    for (let mi = 0; mi < mechanisms.length; mi++) {
+      if (!weighed.has(mi)) floors.delete(mi);
     }
   }
   // PIECES OF INFERENCE COMBINE.  A candidate declared a piece (its answer
@@ -500,29 +560,22 @@ export async function think(
       pieces.some(({ i, j }) => owed.some(([a, b]) => i < b && a < j))
     ) {
       if (meter) meter.compositions++;
-      const results = meter
-        ? await meter.time("compose", () => compose(ctx, query, pre, pieces))
-        : await compose(ctx, query, pre, pieces);
+      const results = await judged(
+        meter
+          ? await meter.time("compose", () => compose(ctx, query, pre, pieces))
+          : await compose(ctx, query, pre, pieces),
+      );
       for (const r of results) {
         const before = best;
-        consider({
-          bytes: r.bytes,
-          provenance: "compose",
-          weight: weigh(r.accounted, r.moves),
-          moves: r.moves,
-          used: r.used,
-          accounted: r.accounted,
-          complete: r.complete,
-          scaffolding: r.scaffolding,
-        });
+        consider(candidate(r, "compose"));
         if (meter && best !== before) meter.composedGroundings++;
       }
     }
   }
   // THE REGIME, as the response took it: whether its market ran the consensus
   // climb.  Read off the response, so it names no mechanism and holds
-  // whatever the market's members are.
-  {
+  // whatever the market's members are.  A stretch of the question is no response.
+  if (within === undefined) {
     const incumbent = best as Candidate | null;
     const regime = pointsShown() ? "composition" : "retrieval";
     ctx.trace?.step(
@@ -543,8 +596,13 @@ export async function think(
 
   // (TS cannot see the closure assignments into `best` and narrows it to its
   // initial null, so the read-back needs the assertion.)
-  const decided = best as Candidate | null;
-  if (candidates.length > 1) {
+  // An answer that explains only a piece of what a premise does, and leaves more
+  // unexplained, reads that piece out of the whole the question holds: `29+1` of
+  // `the director of film 29+1` is the film, and no sum is asked.
+  const decided = (outread(best, premise) ? premise : best ?? premise) as
+    | Candidate
+    | null;
+  if (stood.length > 1) {
     // The runner-up is computed BEFORE the decideGrounding step so its grade
     // margin can ride along in the step's structured data payload; the
     // computation itself is pure and was always unconditional — only its
@@ -569,13 +627,13 @@ export async function think(
       // quantity one pure function already yields, computed on every response
       // whether or not anyone looked.  Here it is computed only when a rationale
       // is attached, because `trace?.step` short-circuits its arguments.
-      candidates.map((c) => {
+      stood.map(({ c }) => {
         const label = unexplainedLabel(query, c.accounted);
         return rItem(
           c.bytes,
           `${c.provenance} (weight ${c.weight.toFixed(3)}${
-            label ? `, unexplained: "${label}"` : ""
-          })`,
+            c.premise ? ", a premise" : ""
+          }${label ? `, unexplained: "${label}"` : ""})`,
         );
       }),
       decided ? [rItem(decided.bytes, decided.provenance)] : [],
@@ -583,12 +641,13 @@ export async function think(
       undefined,
       {
         version: 1,
-        candidates: candidates.map((c) => ({
+        candidates: stood.map(({ c }) => ({
           provenance: c.provenance,
           weight: c.weight,
           grade: grade(c.weight),
           unexplainedBytes: unaccounted(c.accounted),
           moves: c.moves,
+          premise: c.premise === true,
           decided: c === decided,
         })),
         ...(margin !== null ? { runnerUpMargin: margin } : {}),
@@ -648,7 +707,7 @@ export async function think(
   // THE REASONER JUDGES ITS OWN EXTENSIONS BY THE PIPELINE'S REMAINDER, not by
   // the ladder's `accounted` — and by the SAME reading the fuse gate below uses,
   // with the same W floor.  `accounted` is a COST quantity, and a remainder
-  // under one river-fold quantum is bridging punctuation, never a second topic
+  // under one quantum is bridging punctuation, never a second topic
   // — so it licenses no extension and blocks none.
   //
   // The state is built HERE, where these quantities are already computed, so it
@@ -667,18 +726,17 @@ export async function think(
     windowOf([a, b], answer, query, ctx.space.maxGroup) !== null
   );
   // THE DERIVATION IS BORN OWING ITS DISCRIMINATIVE MATERIAL.  The bytes a
-  // corpus-global scaffolding window reaches (traverse.ts, `scaffoldExtents`)
+  // corpus-global scaffolding window reaches (windows.ts, `scaffoldExtents`)
   // are nobody's debt — otherwise a later step could claim to pay them by
   // restating ` is `, which every fact holds, and the law (which measures
-  // carrying by any window of what is owed) would admit it; the substitution
-  // bridge reads gaps the same way (`explainedSpan`).  PRICING is untouched:
+  // carrying by any window of what is owed) would admit it.  PRICING is untouched:
   // the ladder still charges every unexplained byte, because for a question
   // made of nothing but scaffolding (`How are you today?`) covering those bytes
   // IS the evidence.
   const scaffold = scaffoldExtents(ctx, query);
   const paid = remainderOf(
     query.length,
-    [...explained, ...scaffold],
+    decided.replaced === true ? explained : [...explained, ...scaffold],
     ctx.space.maxGroup,
   );
   // WHAT THE CONSTRUCTION WITHHOLDS, at or above one quantum: the difference between
@@ -700,6 +758,7 @@ export async function think(
     remainder: paid,
     cost: decided.weight,
     fixed: decided.complete,
+    premise: decided.premise,
     used: decided.used,
   };
   const uncovered = state.remainder;
@@ -831,27 +890,19 @@ export async function think(
   // multi-hop WALK (`walkLayer`: a forward absorb or a pivot, offered one at a
   // time) and the multi-topic FUSION (`fusionLayer`: one composed transition).
   // Every step either layer offers goes through the same `closure` and the same
-  // law; this function no longer sequences them or gates them by hand.
-  //
-  // WHAT USED TO BE TWO HAND-WRITTEN GATES IS NOW THE LAW'S, OR THE LAYER'S:
-  //   • a declared-complete grounding (`fixed`) admits no transition — the
-  //     engine enters no layer for it (the law's first clause), which is the
-  //     walk-skip and the fusion-skip this branch used to spell separately;
-  //   • a CLOSED derivation has nothing left for a second topic to account for,
-  //     so the fusion layer does not ENGAGE — read off the state the walk
-  //     reached, the one fusion is actually offered against.
-  //
-  // Fusion places primary in the reading order by where its grounding stands
-  // in the query: the spans the winning transition priced.
+  // law, whose first clause admits none for a declared-complete grounding; and
+  // fusion does not engage on a closed derivation, which leaves a second topic
+  // nothing to account for.
   const fused = await closeOver(
     state,
     query,
     ctx.space.maxGroup,
     [
       walkLayer(ctx, query, preConsumed, pre, voiced),
-      ...(fuses
+      // What a stretch leaves is the whole question's to ground.
+      ...(within === undefined
         ? [{
-          ...fusionLayer(ctx, query, pre, state.accounted),
+          ...fusionLayer(ctx, query, pre),
           engages: (d: DerivationState) => !closed(d),
         }]
         : []),
@@ -859,15 +910,22 @@ export async function think(
     meter ? (name, walk) => meter.time(name, walk) : undefined,
   );
 
+  // A premise of a stretch waits for what the rest of the stretch grounds.
+  const waits = !answers(fused);
+  if (waits && within === undefined) {
+    done(null, "the premise led to nothing the question still asks");
+    return null;
+  }
   done(
     fused.product,
-    // NO CLAIM ABOUT FUSION HERE.  `fuseAttention` is entered whenever a
-    // remainder ≥ W exists and returns early when there is nothing to bridge, so
-    // this note used to assert a fusion that frequently did not happen (measured:
-    // "What is the capital of France famous for" fuses 0 times).  The fusion is
-    // reported by `fuseAttention`'s own `done` when it happens — the layer that
-    // did the work is the layer that says so.
+    // `fuseAttention` reports the fusion, where one happens.
     "grounded, reasoned forward",
   );
-  return { bytes: fused.product, provenance };
+  return {
+    bytes: fused.product,
+    provenance,
+    accounted: fused.accounted,
+    premise: waits,
+    scaffolding: decided.scaffolding ?? [],
+  };
 }

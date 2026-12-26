@@ -1,0 +1,5 @@
+// is the periodic noise a parameter or a limit? stream of period p, m repeats: g = A u, A = sum_j R(jp); noise^2 = sum|d|^4/(sum|d|^2)^2 per plane
+// (each angle = one plane of 2 dims). Compared with the bound for ANY homomorphic position with kappa(t)=0: (1/D) sum_j (m-|j|)^2/m^2 ~ (2m/3)/D
+const den=(th,p,m)=>{let a=0,b=0;for(const t of th){let c=0,s=0;for(let j=0;j<m;j++){c+=Math.cos(t*j*p);s+=Math.sin(t*j*p)}const e=c*c+s*s;a+=2*e*e;b+=2*e}return Math.sqrt(a)/b};
+let x=1;const R=()=>(x=(x*48271)%2147483647)/2147483647;
+for(const D of[1024])for(const p of[8,16,64])for(const n of[100,400,2000]){const m=Math.floor(n/p);if(m<2)continue;const all=Array.from({length:D/2},(_,i)=>Math.PI*(i+.5)/(D/2)),rnd=Array.from({length:D/2},()=>Math.PI*R()),eighth=Array.from({length:D/16},(_,i)=>Math.PI*(i+.5)/(D/16));console.log("p",p,"n",n,"m",m,"ruído: todos os planos",den(all,p,m).toFixed(3),"sorteados",den(rnd,p,m).toFixed(3),"1/8 dos planos",den(eighth,p,m).toFixed(3),"previsto √(2m/3D)",Math.sqrt(2*m/3/D).toFixed(3))}

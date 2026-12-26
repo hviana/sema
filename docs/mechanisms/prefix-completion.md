@@ -6,11 +6,12 @@ voiced whole and nothing is invented
 
 ## Supply — one union, decided once
 
-Resonance cannot rank a proper prefix. On the trained store, the cosine between
-a prefix and its form falls from 0.96 at one truncated byte to 0.62 at three,
-against a reach bar of 0.875. So the candidates come from two supplies:
+Resonance cannot rank a proper prefix: a form is as near as the share of it the
+question writes, so the longer what it goes on to say, the further it stands,
+behind every short form that shares a piece of the opening. So the candidates
+come from two supplies:
 
-- **`formsOpenedBy`** (`traverse.ts`) reads the write side's window index, which
+- **`formsOpenedBy`** (`windows.ts`) reads the write side's window index, which
   is position-invariant, and climbs containment and then parents to the deposits
   a prefix opens. It is bounded by `hubBound`.
 - **The response's top-`k` resonance.**

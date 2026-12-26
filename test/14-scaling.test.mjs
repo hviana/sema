@@ -138,17 +138,20 @@ function novelExperience(i, salt) {
 // because the count is exact and cache-independent.
 test("training: recall work does NOT grow with the store (storage reads, not time)", async () => {
   const probe = "fixed distinctive probe alpha beta gamma delta epsilon";
-  const store = new SQliteStore({ path: ":memory:" });
-  const mind = new Mind({ seed: 7, store });
+  // The breadth configured is a floor: under it a small index is read whole, on
+  // purpose, and its reads are its size.  One cluster of floor leaves the law
+  // alone to be measured: ⌈√C⌉ of C.
+  const store = new SQliteStore({ path: ":memory:", efSearch: 4 });
+  const mind = new Mind({ seed: 7, store, profile: true });
 
   // Reads the SAME fixed query touches in the content index at the current store
   // size. The page cache does not matter — reads are counted below it — so we
   // run with the default cache for a fast build and still measure the honest,
   // cache-independent cost.
   const readsNow = async () => {
-    await mind.respond(probe); // warm the scan automaton
-    await mind.respond(probe); // the measured resonate
-    return store.lastResonateReads();
+    await mind.respond(probe); // asked again, it would be read from the cache
+    const { annStorageReads, annQueries } = mind.lastCost.counters;
+    return Math.round(annStorageReads / annQueries); // per descent
   };
 
   // Grow ONE store from a small N to a ~6x larger N (disjoint novel content each
@@ -177,8 +180,8 @@ test("training: recall work does NOT grow with the store (storage reads, not tim
   // and graph-shape variation, far below the ~6x a true O(N) regression shows.
   assert.ok(
     large < small * 3 + 50,
-    `one recall read ${small} content-index rows at N=300 but ${large} at ` +
-      `N=1800 (6x corpus) — recall work is growing with the store; training/` +
+    `one recall read ${small} content-index rows at N=100 but ${large} at ` +
+      `N=600 (6x corpus) — recall work is growing with the store; training/` +
       `inference must stay sublinear in corpus size`,
   );
 });
@@ -275,13 +278,6 @@ function distinctiveCorpus(n) {
 
 // Training must not blur or drop a learned fact as the corpus grows: a fact that
 // was deposited must recall EXACTLY. This is the deposition correctness contract.
-//
-// KNOWN REGRESSION (2026-06-27): on the current build this FAILS — exact recall
-// is only ~50% at N=400 (and degrades with N), because the resonance/near-dedup
-// merge + 1-bit codec collapses distinct-but-similar gists at scale. The bar is
-// strict ON PURPOSE so the regression stays visible until the at-scale recall
-// accuracy is fixed; it is NOT relaxed to hide the loss. (The old N=400 recall
-// assertion existed but was SEMA_SCALE-skipped, so this went unnoticed.)
 test("training: exact recall is preserved at scale", async () => {
   const N = process.env.SEMA_SCALE ? Number(process.env.SEMA_SCALE) : 120;
   const store = new SQliteStore({ path: ":memory:" });
@@ -309,9 +305,7 @@ test("training: exact recall is preserved at scale", async () => {
     exact,
     sample,
     `only ${exact}/${sample} distinctive facts recalled exactly at N=${N} — ` +
-      `every deposited fact must recall exactly. KNOWN REGRESSION: at-scale ` +
-      `recall is degraded by gist over-merge + lossy codec; fix the store's ` +
-      `merge/recall accuracy, do not relax this bar.\n  ` +
+      `every deposited fact must recall exactly. \n  ` +
       misses.join("\n  "),
   );
 });
@@ -447,29 +441,83 @@ test("inference: input is processed at a roughly constant KB/s (linear, not quad
   );
 });
 
-// A further topic of a long input is the market's answer to its run, and that
-// nested question never fuses topics of its own: they are the question's.
-// Nesting, the 1 KB input below grounded a run inside a run (depth 2) — and,
-// read afresh at each level, six deep (126 groundings, 22 s instead of 0.5 s).
-test("inference: a further topic never nests (one market per run)", async () => {
+test("inference: a repetitive input costs its length, and none is too deep", async () => {
+  // A gram repeated meets every copy of itself, and a cover is as deep as the
+  // question is long.
+  const mind = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:" }),
+  });
+  const known = ["Who guards the gate of Tolmere?", "Old Bram does."];
+  await mind.ingest([known, ...corpus(50, "rep")]);
+  const spans = [2000, 4000, 8000];
+  for (const unit of ["-", "abcdefg"]) {
+    const asked = (n) => `${known[0]} ${unit.repeat(n / unit.length)}`;
+    await mind.respondText(asked(spans[0])); // warm up
+    const times = [];
+    for (const n of spans) {
+      const samples = [];
+      for (let r = 0; r < 3; r++) {
+        const t0 = performance.now();
+        assert.equal(await mind.respondText(asked(n)), known[1]);
+        samples.push(performance.now() - t0);
+      }
+      times.push(fastest(samples));
+    }
+    const k = logLogSlope(spans, times);
+    console.log(
+      `    repeated ${JSON.stringify(unit)}: ${
+        times.map((t) => t.toFixed(0)).join(" / ")
+      } ms · k ≈ ${k.toFixed(2)}`,
+    );
+    assert.ok(k < 1.6, `length exponent ${k.toFixed(2)}`);
+    assert.ok(times.at(-1) < 15_000, `${times.at(-1)} ms for 8 KB`);
+  }
+  await mind.store.close();
+});
+
+// A further topic is the market's answer to what an answer leaves unexplained,
+// and so on inside it.  Every stretch is part of what the one before left, so no
+// byte is asked twice: the markets number at most what the topics leave between
+// and around them, whatever the input's length.
+test("inference: the markets a question opens grow with its topics, and unknown input opens none", async () => {
+  const names = [
+    "amber",
+    "basalt",
+    "cobalt",
+    "dahlia",
+    "ember",
+    "fjord",
+    "garnet",
+    "harbor",
+    "indigo",
+    "juniper",
+    "kelp",
+    "linden",
+  ];
   const store = new SQliteStore({ path: ":memory:" });
   const mind = new Mind({ seed: 7, store, profile: true });
-  await mind.ingest(corpus(200, "infcorp200"));
-  let depth = 0, deepest = 0;
-  const ground = mind.groundStretch.bind(mind);
-  mind.groundStretch = async (q, run) => {
-    deepest = Math.max(deepest, ++depth);
-    try {
-      return await ground(q, run);
-    } finally {
-      depth--;
-    }
-  };
+  await mind.ingest(
+    names.map((
+      x,
+      i,
+    ) => [`Who looks after the ${x} garden?`, `Keeper ${i + 100} does.`]),
+  );
+  for (const k of [1, 2, 6, 12]) {
+    const asked = names.slice(0, k);
+    const got = await mind.respondText(
+      asked.map((x) => `the ${x} garden, who looks after it?`).join(" "),
+    );
+    const told = asked.filter((_, i) => got.includes(`Keeper ${i + 100} `));
+    assert.equal(told.length, k);
+    // A counter nothing touched is left out of the report.
+    const { topicGroundings: opened = 0 } = mind.lastCost.counters;
+    assert.ok(opened <= 2 * k + 1, `${k} topics opened ${opened} markets`);
+  }
   await mind.respond(unknownInput(1024));
   const topics = mind.lastCost.counters.topicGroundings;
   await mind.store.close();
-  assert.equal(topics, 1, "the input's further topic is grounded");
-  assert.equal(deepest, 1, "a topic's run grounds no topic of its own");
+  assert.equal(topics ?? 0, 0, "nothing known, nothing asked again");
 });
 
 // =========================================================================

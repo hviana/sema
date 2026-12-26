@@ -88,21 +88,21 @@ context, fact, then the instances' restated spelling (`restatedSpelling`).
 Nothing is stored; nothing approximate.
 
 **One measure ranks the two readings:** the question material that evidences a
-continuation. Witnessing counts the question bytes an establishing context
-holds; another instance counts the question frame it shares.
-`In which country
-was the paternal grandmother of Z born?` witnesses `Z mother`
-with the `mother` inside `grandmother` (10 bytes), while three instances of the
-whole frame (40 bytes) spell `· father` there, so the frame names the step. The
-whole question's frames, read once per question, bound what any material could
-evidence: when none spans more than the witnessing did, the co-instance reading
-is not made.
+continuation, by what it says (`saysIn`, `licence.md`). Witnessing weighs what
+of the question an establishing context holds; another instance, the question
+frame it shares. `In which country
+was the paternal grandmother of Z born?`
+witnesses `Z mother` with the `mother` inside `grandmother`, while three
+instances of the whole frame spell `· father` there, so the frame names the
+step. The whole question's frames, read once per question, bound what any
+material could evidence: when none spans more than the witnessing did, the
+co-instance reading is not made.
 
 The same measure ranks the frames among themselves, not their number of
 instances. Three instances of `Who is Y's dad?` share only `Who is` and `?` with
-a grandparent question (9 bytes), yet spell `· father` at the father as often as
-the derivation (36 bytes) spells `· mother` there. Only the strongest frames
-name, and frames equally strong name together.
+a grandparent question, yet spell `· father` at the father as often as the
+derivation spells `· mother` there. Only the strongest frames name, and frames
+equally strong name together.
 
 Instances that contradict one another (two of `elder grandmother` reading
 `· father → · mother`, two `· mother → · mother`) name both continuations.
@@ -191,7 +191,7 @@ takes no condition.
 
 A narrower naming wins over witnessing by the same measure as a different one:
 the reading that explains more of the question names the step. Witnessing names
-both children (`child of`, 10 bytes), and the derivation (30 bytes) names the
+both children (`child of`), and the derivation, which says more, names the
 surgeon.
 
 **What a slot says, on both sides.** The slot between a frame holds an entity
@@ -204,8 +204,8 @@ exact runs (`mark`) inside a name only the canonical class spells, so there the
 canonical class is asked for longer spans holding the exact one; a form in its
 own spelling holds its names exactly. The readings that refuse a co-instance
 (`coInstanceFiller`: never voiced, never compared) find the entity the same way,
-or CAST compares the question with an instance whose slot opens with a
-description. The rest of the slot is read in order:
+or a comparison seats an instance whose slot opens with a description. The rest
+of the slot is read in order:
 
 - **Less than one window** says nothing.
 - **A description other forms hold** around another entity is read off them
@@ -245,23 +245,22 @@ born?` is not about Z's birth.
 **An instance shares more than it differs.** A form whose slot says more beyond
 its entity than the frame it shares with the question is another question, not
 this one's frame around another filler: `Who is Y's paternal grandmother?`
-shares `Who is` and `?` (8 bytes) with `Who is the maternal grandfather of Z?`
-and says 23 more. Reading such slots costs 13–20% more lookups on 2Wiki and
-answers nothing more. They still count as forms that share a frame when the
+shares `Who is` and `?` with `Who is the maternal grandfather of Z?` and says
+far more. Reading such slots costs 13–20% more lookups on 2Wiki and answers
+nothing more. They still count as forms that share a frame when the
 question-entity fallback asks whether its hypothesis shows.
 
 **The proposals are one inventory, and their siblings.** The climb's points and
-the response's resonance inventory — the forms `reference` and the substitution
-bridge read as instances — are taken alternately under one budget
-(`instanceProposals`, `chainReach(W)`); the points alone miss co-instances the
-resonance ranks. One region votes for one context, so the climb's points hold
-one instance of a frame several share. Once a co-instance has shown the frame,
-the contexts its rarest non-hub window reaches on both surfaces
-(`siblingInstances`: the fold makes one window a chunk of one form and a run
-across another's) are read as further candidates. What a form says as an
-instance is independent of the material: its bytes, filler and relations are
-read once per question (`instanceBook`); each later material pays only the frame
-check.
+the response's resonance inventory — the forms `reference` reads as instances —
+are taken alternately under one budget (`instanceProposals`, `chainReach(W)`);
+the points alone miss co-instances the resonance ranks. One region votes for one
+context, so the climb's points hold one instance of a frame several share. Once
+a co-instance has shown the frame, the contexts its rarest non-hub window
+reaches on both surfaces (`siblingInstances`: the fold makes one window a chunk
+of one form and a run across another's) are read as further candidates. What a
+form says as an instance is independent of the material: its bytes, filler and
+relations are read once per question (`instanceBook`); each later material pays
+only the frame check.
 
 Where the points hold no two agreeing instances, the question's own entity shows
 the frame instead: the longest point the question holds whole, exactly or under
@@ -289,8 +288,8 @@ filler. A form witnessing all the question's slot says the question and more
 
 - recall's consensus anchor refuses it, else
   `Where was Nicki Minaj (Nicki Minaj Song) born?` answers another performer's
-  question, as does the substitution bridge;
-- fusion does not fuse it as another topic;
+  question;
+- no stretch of the question is answered by it;
 - no CAST schema transfers through it, else Shakira's birthplace is set against
   `John Lennon`;
 - the join takes it for no constraint: it binds the frame, and its evidence
@@ -339,29 +338,29 @@ Else a question may name a step by use: in `In which town did Z pass away?`,
 contexts holding it that its windows reach (at most `W` windows, each by its
 `chainReach(W)` oldest). The candidates are exact: the node's continuations, and
 the establishing contexts holding it, whose rest is the relation. The unsaid run
-of stored windows, free of scaffolding, telling them apart best ranks them, its
-best ahead of the next by `significanceBar`: a ranking floor, not a test of
-chance, since uses are bundles of halos sharing the corpus's common company
-(unrelated runs clear it on 3–4% of single contexts, 11–15% of bundles of 4–16).
-The use is evidence only where the corpus licenses it (`substitutionGrade` 2).
-Unlicensed, it only ranks, on the whole question for its own thing
-(`heldEntity`) with two continuations or more. On the walk (a node reached, not
-written) and for a single continuation, only a licensed use names
-(`test/154.15`): the licence is asked of the pair the company chose.
+of stored windows, common or rare, telling them apart best ranks them, its best
+ahead of the next by `significanceBar`: a ranking floor, not a test of chance,
+since uses are bundles of halos sharing the corpus's common company (unrelated
+runs clear it on 3–4% of single contexts, 11–15% of bundles of 4–16). The use is
+evidence only where the corpus licenses it (`substitutionGrade` 2). Unlicensed,
+it only ranks, on the whole question for its own thing (`heldEntity`) with two
+continuations or more. On the walk (a node reached, not written) and for a
+single continuation, only a licensed use names (`test/154.15`): the licence is
+asked of the pair the company chose.
 
 A fragment that answers other questions is set aside before the cover takes it
 as a site (`answersOtherQuestions`); a site that is all of the question is the
-cover, its pieces unread (`test/13` G1). The same predicate refuses CAST's
-substitution subject and redirection substitute (`ong)?`, the tail of every
-`… (… Song)?` question).
+cover, its pieces unread (`test/13` G1). The same predicate refuses every form
+an answer only names (`names`, `licence.md`): `ong)?`, the tail of every
+`… (… Song)?` question.
 
 A fragment with a single continuation is no safer when no deposit learnt it
 whole (`learntWhole`): every continuation it holds is inherited. Suffix
 inheritance admits a reused piece once two deposits share it, so `ther` carries
 only the fact of the first `… mother` context deposited after that, and cover
 would voice `Otto the Great`'s mother for `Anne of Kiev's grandmother`. A form
-learnt whole keeps its one continuation (the definition, bridge and ALU suites
-fail without that exception), unless every window of it is scaffolding: the song
+learnt whole keeps its one continuation (the definition and ALU suites fail
+without that exception), unless every window of it is scaffolding: the song
 `What` names nothing in `What country is Jerry Bock a citizen of?`
 (`test/154.20`). On the 2Wiki fixtures the rule costs one answer, a title
 reached through the subword `sistance` (`Resistance` for `résistance`). On the
@@ -370,35 +369,36 @@ fragments with several.
 
 ## Its consumers
 
-- `chooseNext` (`traverse.ts`): **The exact tier.** A continuation is named when
+- `chooseNext` (`choice.ts`): **The exact tier.** A continuation is named when
   one of its establishing contexts other than the node, never a subject of
   several questions, is witnessed by the question plus the node, and the
-  question supplies a window the node lacks. Named picks rank first, then the
-  instance and paraphrase readings, then the ladder.
-- `chainNext` (`traverse.ts`): past the first hop a chain takes a fork only
-  where it has one continuation or the question names one.
-- `askedEvidence` (`traverse.ts`): the question spans that named a pick, which a
+  question supplies a window the node lacks; then by the instance reading; then
+  by the facts themselves, rivals of one another: those of which the question
+  writes a part the rest do not say (`saidApart`, `test/154.26`). The use of a
+  span comes after, and support last.
+- `chainNext` (`choice.ts`): past the first hop a chain takes only the
+  continuation the question names.
+- `askedEvidence` (`choice.ts`): the question spans that named a pick, which a
   projecting mechanism then accounts for.
 - `preConsumed` (`pipeline.ts`): when a grounding declares no `used`: the forms
   inside its answer that the question already holds. The entity the answer added
   stays pivotable.
-- the walk (`reasoning.ts`): a named pivot moves; an unnamed one is offered only
-  while the derivation still owes something, and the closure law decides it by
-  carrying.
-- `answersOtherQuestions` (`traverse.ts`): a fragment (inside others; several
+- the walk (`reasoning.ts`): a named step moves, and so does the one out of a
+  form nothing leads to, a context and no answer yet; an unnamed one is offered
+  only while the derivation still owes something, and the closure law decides it
+  by carrying.
+- `answersOtherQuestions` (`choice.ts`): a fragment (inside others; several
   continuations or one only inherited), a subject of several questions (each
   continuation also established by a context holding more,
-  `Ronald Neame date of birth`), or a form ending the question and asked a
-  relation it holds no fact of (`asksAbsentRelation`: `director` ends
-  `The Paw director`, no context establishing the form's facts writing it),
-  leaving out a question window, leads somewhere only if the question names a
-  continuation. Its pieces go with it; no anchor or precedent sharing no window
-  past it voices them (`answersUnasked`; `test/154.21`, `154.22`, `76`). Read by
-  cover, CAST, recall, reference.
+  `Ronald Neame date of birth`), leaving out a question window, leads somewhere
+  only if the question names a continuation. Its pieces go with it; no anchor or
+  precedent sharing no window past it voices them (`answersUnasked`;
+  `test/154.21`, `154.22`, `76`). Read by the licence, for every candidate, the
+  cover's sites and the forms an answer names.
 - `bindPrecedent`: with no form near the question, the tops it mostly witnesses
   are precedents.
-- recall's anchor, fusion roots, CAST schemas: a co-instance is never voiced or
-  fused; a comparison names each side by a run no other context holds.
+- the licence: a co-instance is neither asked nor cited (`Held.isAnother`); a
+  comparison names each side by a run no other context holds.
 
 ## What the question owes
 

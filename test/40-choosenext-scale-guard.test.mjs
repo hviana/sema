@@ -31,8 +31,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { chooseNext } from "../dist/src/mind/traverse.js";
-import { gistOf, resolve } from "../dist/src/mind/primitives.js";
+import { chooseNext } from "../dist/src/mind/choice.js";
+import { resolve } from "../dist/src/mind/primitives.js";
+import { contentOf } from "../dist/src/kernel.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 
@@ -62,7 +63,7 @@ test("chooseNext: a genuinely-dominant edge is trusted at large corpus scale", a
   const winnerId = resolve(m, enc("winner"));
   assert.ok(triggerId !== null && winnerId !== null, "corpus must resolve");
 
-  const guide = gistOf(m, enc("trigger"));
+  const guide = contentOf(enc("trigger"));
   const picked = chooseNext(m, triggerId, guide);
   assert.equal(
     picked,

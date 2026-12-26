@@ -2,8 +2,7 @@
 // other instances carries what EVERY instance's entity is, not only how the
 // path leaves it, and every way the path reached it.
 //
-// THE READING (traverse.ts, `pathSearch`, `factFrames`, `relationFrames`,
-// `byCoInstance`; evidence.md).  `Which child of Y is a medic?` answered `The
+// THE READING (paths.ts, instances.ts; evidence.md).  `Which child of Y is a medic?` answered `The
 // occupation of C is surgeon.` is the derivation `· child → · occupation` from
 // Y — and Y has other children.  What selects C is a fact of C the question
 // never spells: every instance's child is a surgeon.  The facts each entity on

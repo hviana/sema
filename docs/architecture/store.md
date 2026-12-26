@@ -17,33 +17,18 @@ An id is an arbitrary mark; content decides which mark a thing gets. A subtree
 shared by a thousand deposits is one node with a thousand parents: storage grows
 with distinct content, and every span the fold produced is addressable.
 
-## Interning — dedup, then same bytes, then near, then mint
+## Interning — dedup, then same bytes, then mint
 
-`intern` runs four steps:
+`intern` runs three steps:
 
 1. **Exact dedup.** `findLeaf` or `findBranch` looks for equal content: a cache
    first, then a durable probe, so dedup survives a cold cache or a resumed run.
 2. **Same bytes, same node.** A branch whose children name nothing reuses the
-   flat node over the same bytes. Its gist is re-captured, because the same
-   bytes fold differently standing alone and embedded, and the index must hold
-   the gist that a direct query will present (`fold-contract.md`).
-3. **Near dedup** (`nearDedup`, on by default), branches only, onto a form a
-   deposit learnt whole (`learntWhole`), decided alike at any batch size, flush
-   schedule or session (`nearDedupTarget`). **Proposed by structure:** a
-   near-duplicate reuses every chunk away from its one-window difference, so its
-   target is a learnt whole holding the branch's first or last existing kid,
-   within `W` of its length: an end past the hub bound is a template's chunk and
-   passed by one probe; any other reads that band once (`whole_kid`). **Decided
-   by bytes, then the bar:** identical except one span of at most `W` bytes
-   (`differsByOneWindow`), and the exact gists clear the length-aware
-   `identityBar` (`X date of birth` is not `X date of death`). This is the only
-   place two different contents share an id; `nearDedup: false` keeps every
-   distinct byte sequence its own node.
-4. **Mint** a new id.
-
-Refuted: near targets from the unflushed write buffer (the flush schedule
-decides identity); the content index per mint (10× the training time) or per
-proposal (a flush each: 2Wiki fell to ~1 KB/s).
+   flat node over the same bytes: the same bytes have the same gist however they
+   were folded (`fold-contract.md`).
+3. **Mint** a new id: two different contents never share one. No count of bytes
+   tells a repeat from another fact, so facts one digit, one letter or one `not`
+   apart are two nodes, or a question about one is answered with its twin's.
 
 ## Relations on the nodes
 
@@ -54,7 +39,7 @@ proposal (a flush each: 2Wiki fell to ~1 KB/s).
   `containersSlice` pages its distinct parents.
 - **Gist index** (content) and **halo index** (company): RaBitQ-IVF ANN over
   node ids. Gists wait in `_pendingGist` until `indexSubtree` promotes them in
-  batches; halos persist 2-bit quantized (`halo-sketch.md`).
+  batches; halos persist as exact sums (`halo-sketch.md`).
 - **Wholes.** A deposit records what it learnt whole (`markWhole`): context,
   continuation, bare experience; `learntWhole` probes it.
 - **Sketches.** `sketchGet`/`sketchPut` hold derived state: a miss costs time,
@@ -69,25 +54,30 @@ form is knowledge only if it continues somewhere or keeps company.
 > from it alone, and never testifies.**
 
 - **Base** — written by ingestion alone: the nodes; the edges in learnt order,
-  deposited and suffix-inherited; the wholes; the halos, one accumulator per
-  episode in arrival order; the metadata.
+  deposited and suffix-inherited; the wholes; the halos, one sum of episodes per
+  node; the metadata.
 - **Derived** — rebuilt from the base: the reverse index (`kid`, and the wholes'
   by length), containment, the canonical index, the sketches, the filters, and
   the gist and halo indexes.
 
-The base is what nothing else can replay: the halo depends on the order and the
-repetition of episodes, and the edges' order breaks ties, so neither is derived.
-Each layer has its own file: `<stem>.sqlite` (the base alone) and
-`<stem>.derived.sqlite`, beside the two `.vec` indexes. `Mind.rebuildDerived`
-drops the derived layer and derives it again: exact structures come back
-identical (containment as every whole's windows: a superset of what ingestion's
-shortcuts recorded, save a deposit near dedup merged, whose bytes the base no
-longer holds), the vector indexes come back with the same vectors per id, not
-the same clusters, and the store answers byte for byte (`test/08`). The two
-files never commit as one: the base commits first, so a crash leaves the derived
-layer behind (`derived.base`), never ahead of it. The open re-derives the
-reverse index; `Mind.repairDerived`, run before every ingest, the containment of
-the deposits it had not seen, or all of it when the file was lost.
+The base is what nothing else can replay: the halo counts the repetition of
+episodes, and the edges' order breaks ties, so neither is derived. Nor is an
+inherited edge: a suffix inherits what followed only if it was known when the
+deposit was made, which is that moment's to say. Each layer has its own file:
+`<stem>.sqlite` (the base alone) and `<stem>.derived.sqlite`, beside the two
+`.vec` indexes. `Mind.rebuildDerived` drops the derived layer and derives it
+again: exact structures come back identical (containment as every whole's
+windows: a superset of what ingestion's shortcuts recorded), the vector indexes
+come back with the same vectors per id, not the same clusters, and the store
+answers byte for byte (`test/08`). The two files and the vector indexes never
+commit as one: the base commits first and the derived layer is stamped last
+(`derived.base`), so a crash leaves it behind: no index holds an id the base
+does not, and an id is never minted again for other content. A layer found ahead
+(the base lost commits, or the file came with another base) is dropped whole.
+The open re-derives the reverse index; `Mind.repairDerived`, run before every
+ingest, the containment and the vectors of the deposits it had not seen, or all
+of them when the file was lost. The first deposit stamps the seed the vectors
+are written under.
 
 ## Probes that do not grow with N
 
@@ -95,11 +85,12 @@ Hot paths read through `LIMIT` variants, point probes and capped byte reads, and
 full scans are for maintenance only (`bounded-reads.md`). Flat lookups are
 hashed, then verified:
 
-- `flatBranchMayExist` is a negative filter, so its `false` is exact.
+- the backend's `_dbFlatMayExist` is a negative filter, so its `false` is exact.
 - `findFlatBranch` memoizes hits only, and a miss builds no key.
-- `flatSpans(bytes)` extends one FNV-1a hash per start position, so sweeping a
-  span's ends costs O(1) per probe instead of O(span). Otherwise, recognition's
-  sweep would hash O(n · reach²) bytes (`test/153.4`).
+- `flatSpans(bytes)` reads the content hash of any span off one buffer's prefix
+  sums (a polynomial in an odd base, `bytes.ts`), so a sweep costs O(1) per
+  probe instead of O(span): recognition's would hash O(n · reach²) bytes
+  (`test/153.4`), a deposit's suffixes O(n²).
 
 `bytes(id)` and `bytesPrefix(id, cap)` return buffers shared with the caches.
 Callers must never mutate them.
@@ -126,14 +117,16 @@ Every in-memory cache is a budgeted `BoundedMap` (`caches.md`).
 
 `walThread` consolidates the logs on their own thread (`store-wal-worker.ts`):
 same files, each log capped at 256 MiB (`test/08`); a failed pass is retried,
-and a thread that ends hands consolidation back to the commits.
+and a thread that ends hands consolidation back to the commits. The store never
+blocks on the thread: what needs its files (`close`, `clearDerived`) awaits its
+answer or its end.
 
 Maintenance is incremental:
 
 - `compactContentIndex` removes isolated index entries written since its last
-  watermark.
-- `repairContentIndex` re-inserts bridge nodes whose gists were evicted before
-  they were indexed.
+  watermark. It trades recall of a piece of one experience for space: for an
+  archived store, never while training.
+- `repairContentIndex` re-inserts bridge nodes the content index lacks.
 - `buildCanonIndex` extends the canonical index from a given id.
 - `rebuildDerived` derives the whole derived layer from the base;
   `repairDerived` catches it up when it is behind.
@@ -150,11 +143,10 @@ Maintenance is incremental:
 ## Pins
 
 - `test/02` — the exact round trip.
-- `test/08` — storage: the node layout, halo persistence and 2-bit round trip,
-  the `haloMass`/`hasHalo` contract, survival across a reopen, what a deposit
-  learnt whole, near dedup (onto a whole form, kept apart by the bar, alike at
-  every batch size, off with `nearDedup: false`), and the layers: the derived
-  one rebuilt from the base answers byte for byte, and catches up when behind or
+- `test/08` — storage: the node layout, halo persistence and its exact sum, the
+  `haloMass`/`hasHalo` contract, survival across a reopen, what a deposit learnt
+  whole, that facts one window apart stay two, and the layers: the derived one
+  rebuilt from the base answers byte for byte, and catches up when behind or
   lost.
 - `test/36-bloom` — the filters' exactness and persistence; their positions read
   the whole hash.

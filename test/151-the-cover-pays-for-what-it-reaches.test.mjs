@@ -22,12 +22,14 @@
 //         closes the cover first;
 //   151.3 a grounding standing on the whole query pays no fusion climb;
 //   151.4 the work the cover generates does not grow with a hub's degree — a
-//         chain ends at a fork the question names nothing of, unexplored.
+//         chain ends at a fork the question names nothing of, unexplored;
+//   151.5 the search finds the lightest cover, however many bytes it crosses.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
+import { resolve } from "../dist/src/mind/primitives.js";
 
 async function fixture(pairs) {
   const mind = new Mind({
@@ -127,7 +129,7 @@ test("151.4 a hub's degree does not grow the work the cover generates", async ()
     answers.push(await mind.respondText("hello zqxv wbjk"));
     const c = mind.lastCost.counters;
     assert.ok(
-      c.chainsUndecided > 0,
+      c.chainsEnded > 0,
       "the chain ends at the fork, and no reply is explored",
     );
     generated.push(c.searchPops - (c.searchDominated ?? 0));
@@ -141,4 +143,38 @@ test("151.4 a hub's degree does not grow the work the cover generates", async ()
   assert.equal(answers[1], answers[0]);
   // What `hello` led to — not the first-deposited reply to it.
   assert.equal(answers[0], "hi there");
+});
+
+test("151.5 the lightest cover is found however long the span", async () => {
+  // Two halves a step each, or the whole by a concept at ten: a bridge costs the
+  // same over one byte and over twelve thousand, so no count of what is left to
+  // cross may stand for what crossing it costs.
+  const mind = await fixture([
+    ["left half", "one"],
+    ["right half", "two"],
+    ["leads", "whole"],
+  ]);
+  await mind.ingest("the whole of it");
+  const node = (text) => resolve(mind, new TextEncoder().encode(text));
+  const [left, right, whole] = ["left half", "right half", "the whole of it"]
+    .map(node);
+  const N = 24000;
+  const solved = mind.search.cover(
+    N,
+    [
+      { start: 0, end: N, payload: whole },
+      { start: 0, end: N / 2, payload: left },
+      { start: N / 2, end: N, payload: right },
+    ],
+    {
+      offered: new Set([whole]),
+      granted: new Map([[whole, node("leads")]]),
+      asked: new Set(),
+    },
+    [],
+    new Set(),
+  );
+  assert.equal(solved.segs.length, 2);
+  assert.ok(solved.cost < 3, `the two halves cost ${solved.cost}`);
+  await mind.store.close();
 });

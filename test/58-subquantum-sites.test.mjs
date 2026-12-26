@@ -3,10 +3,10 @@
 //
 // recognition.emit is the single choke point every pass emits sites through
 // (structural subtree, chunk sub-runs, canonical leaf-id chains, edge trims).
-// Below W, byte overlap carries no identity information — the SAME quantum
-// floor identityBar prices ("below one river window, byte overlap is chance")
-// and the bridge's attestedQ applies ("spans shorter than W carry no window of
-// their own and can never substitute"). No new constant.
+// Below W, byte overlap carries no identity information — "below one river
+// window, byte overlap is chance", the same floor substitution
+// applies ("spans shorter than W carry no window of their own and can never
+// substitute"). No new constant.
 //
 // Scoped to hub scale by the same `atomsAreHubs` switch that already guards
 // byte atoms, and for the same reason: on a SMALL store a two-byte fact is
@@ -44,7 +44,7 @@ test("1. a sub-quantum coincidental substring is not a recognised site", async (
     ["What is the capital of Italy?", " The capital of Italy is Rome."],
   ]);
   const { recognise } = await import("../dist/src/mind/recognition.js");
-  const { corpusN } = await import("../dist/src/mind/traverse.js");
+  const { corpusN } = await import("../dist/src/mind/scale.js");
   const { atomIsHub } = await import("../dist/src/geometry.js");
   const N = corpusN(mind);
   const W = mind.space.maxGroup;

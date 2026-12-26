@@ -1,0 +1,236 @@
+--- base/src/config.ts
++++ baseN/src/config.ts
+@@ -144,7 +144,7 @@
+     compactEveryNWrites: 50_000,
+     overfetch: 4,
+     batchSize: 256,
+-    nearDedup: true,
++    nearDedup: false,
+     bytesCacheMax: 20_000_000,
+     recCacheBytes: 10_000_000,
+     pendingGistBytes: 16_000_000,
+--- base/src/mind/attention.ts
++++ baseN/src/mind/attention.ts
+@@ -641,12 +641,13 @@
+   // A vote SUPERSEDED by exact joint evidence (its bytes literally live
+   // inside the joint container, yet it climbed elsewhere — grid aliasing)
+   // is dropped, not down-weighted: the joint container explains it away.
+-  const allVotes = cross.votes.length > 0
++  const everyVote = cross.votes.length > 0
+     ? [
+       ...rvs.votes.filter((v) => !cross.superseded.has(v)),
+       ...cross.votes,
+     ]
+     : rvs.votes;
++  const allVotes = everyVote;
+   // Mark, on the per-region trace, the source region of every superseded
+   // ordinary vote — an explicit pass over the exact
+   // set crossRegionVotes' explaining-away logic removed, never inferred
+@@ -679,7 +680,14 @@
+     const kept = allVotes.filter((v) => v.end > opening);
+     if (kept.length < allVotes.length) pooled = poolVotes(ctx, kept);
+   }
+-  return commitVotes(ctx, pooled, regions, rvs.voters, N, td, cfg, opening);
++  // The floor prices INDEPENDENT regions: what is held against it is read with a joint
++  // binding and its own parts as one piece of evidence (heldByJoint).  The ranking keeps all.
++  const alone = process.env.SEMA_POOL && cross.votes.length > 0
++    ? poolVotes(ctx, heldByJoint(rvs.votes.filter((v) => !cross.superseded.has(v)), cross.votes).filter((v) => v.end > opening)).votesIdf
++    : null;
++  const out = commitVotes(ctx, pooled, regions, rvs.voters, N, td, cfg, opening, alone);
++  if (alone) for (const r of [...out.roots, ...out.ranked]) r.independent = alone.get(r.anchor) ?? 0;
++  return out;
+ }
+ 
+ /** THE SHARED OPENING: the bytes the question begins with that EVERY anchor
+@@ -1336,6 +1344,26 @@
+   };
+ }
+ 
++/** LAB. A JOINT BINDING HOLDS THE VOTES OF ITS OWN PARTS.  Where a region lies
++ *  in one of a joint vote's parts and climbs to the same root, the two are one
++ *  piece of evidence for that root: the heavier stands.  The counterpart of
++ *  `superseded`, which explains away a part that climbed elsewhere.  Read only
++ *  against the consensus floor, which prices independent regions. */
++function heldByJoint(own: readonly RegionVote[], joint: readonly RegionVote[]): RegionVote[] {
++  const drop = new Map<RegionVote, Set<number>>();
++  const lose = (v: RegionVote, r: number): void => { const d = drop.get(v); if (d) d.add(r); else drop.set(v, new Set([r])); };
++  for (const j of joint) {
++    const parts = j.parts ?? [[j.start, j.end] as const];
++    for (const r of j.roots) {
++      const inside = own.filter((v) => v.roots.includes(r) && parts.some((p) => p[0] <= v.start && v.end <= p[1]));
++      let sum = 0;
++      for (const v of inside) sum += v.wFocus;
++      if (sum > j.wFocus) lose(j, r); else for (const v of inside) lose(v, r);
++    }
++  }
++  return [...own, ...joint].flatMap((v) => { const d = drop.get(v); if (!d) return [v]; const roots = v.roots.filter((r) => !d.has(r)); return roots.length ? [{ ...v, roots }] : []; });
++}
++
+ /** The consensus vote as EVIDENCE POOLING, not shortest path: each surviving
+  *  region is an axiom; it contributes to every root it climbed to (or, for a
+  *  terminal answer node, to the contexts that lead to it) by a `combine:
+@@ -1612,6 +1640,7 @@
+   td?: TraceDraft,
+   cfg?: ClimbConsensusCfg,
+   opening = 0,
++  alone: Map<number, number> | null = null,
+ ): AttentionRead {
+   const {
+     votes,
+@@ -1849,7 +1878,7 @@
+         // makes the verdict mode-independent, and changes nothing in the
+         // engine's own mode, where the two readings coincide.
+         passesNaturalBreak = point.idfVote >= rootCut;
+-        passesConsensusFloor = point.idfVote >= floor;
++        passesConsensusFloor = (alone?.get(point.anchor) ?? point.idfVote) >= floor;
+         // CO-DOMINANT — an anchor the estimator cannot separate from the
+         // dominant inherits the dominant's exemption, because that exemption's
+         // only warrant is being TOP, and "top" is not a fact about the corpus
+--- base/src/mind/mechanisms/recall.ts
++++ baseN/src/mind/mechanisms/recall.ts
+@@ -210,13 +210,14 @@
+       );
+     }
+   }
+-  if (spelled.length < 2 && top.score >= idBar) {
++  const propose = process.env.SEMA_TIER ? significanceBar(ctx.store.D) : idBar;
++  if (spelled.length < 2 && top.score >= propose) {
+     for (const h of whole) {
+       // The identity claim is PER HIT, not per tier: hits are ranked
+       // nearest-first, and grounding one below the bar under this tier's
+       // "near-identical" label would launder byte-overlap noise (observed:
+       // "merci" projecting through the unrelated near hit "meraih").
+-      if (h.score < idBar) break;
++      if (h.score < propose) break;
+       const own = read(ctx, h.id);
+       // THE QUESTION WRITTEN DIFFERENTLY: one part apart, and that part the
+       // same thing (`identicalAt`) — a typo, a variant spelling.  Recognition
+@@ -236,7 +237,7 @@
+           );
+         }
+       }
+-      if (h.id === qId || restates(own)) {
++      if (h.score >= idBar && (h.id === qId || restates(own))) {
+         const rev = ctx.store.prevFirst(h.id, hubBound(ctx));
+         const g = reverseContext(ctx, h.id, queryGist, rev);
+         if (g !== null) {
+@@ -392,7 +393,7 @@
+     if (
+       forest.length > 0 &&
+       !allWindowsAreScaffolding(ctx, query) &&
+-      (forest[0].idfVote >= minVote || // the IDF sum: the bar's own quantity
++      ((forest[0].independent ?? forest[0].idfVote) >= minVote || // the IDF sum: the bar's own quantity
+         (dominates(forest[0].breadth, 1) && forest[0].peak > Math.LN2))
+     ) {
+       const g = await project(ctx, forest[0].anchor, queryGist);
+@@ -694,6 +695,19 @@
+       0,
+     );
+   }
++  // LAB. An echo names ONE stored form.  Where another form that says something
++  // else stands within the estimator's noise of it, the question names neither
++  // (the contrastive margin the climb already asks of an approximate region).
++  if (process.env.SEMA_TIER) {
++    for (const h of whole) {
++      if (h.id === top.id) continue;
++      const b = read(ctx, h.id);
++      if (b.length < query.length / 2 || restates(b)) continue;
++      if (cosine(queryGist, gistOf(ctx, b)) >= exact - 1 / Math.sqrt(ctx.store.D)) {
++        return ground(null, "several forms resonate alike — an echo of one would be a pick", [], 0);
++      }
++    }
++  }
+   // Honest echo.
+   return ground(
+     topBytes,
+--- base/src/mind/traverse.ts
++++ baseN/src/mind/traverse.ts
+@@ -6,6 +6,7 @@
+ // The PROJECTIONS built on these walks (follow, conceptHop, reverseContext,
+ // project) live in match.ts — the elementary match-and-project operation.
+ 
++import { alignRuns } from "./match.js";
+ import { addInto, cosine, dot, normalize, Vec, zeros } from "../vec.js";
+ import { LifeMemo, MemoMap } from "../memo.js";
+ import {
+@@ -1896,6 +1897,61 @@
+   return { a, fe, qe, storedPart, askedPart, identical };
+ }
+ 
++/** LAB. Whether `[s, e)` lies in what tells `form` from a sibling: a proposed
++ *  form of the same frame (the bytes both open and close with hold most of it)
++ *  that leads elsewhere, and parts from it over a region holding `[s, e)`. */
++function toldApart(ctx: MindContext, form: Uint8Array, s: number, e: number, self: number | null, proposals: readonly number[]): boolean {
++  const cap = instanceCap(form.length), mine = self === null ? new Set<number>() : new Set(ctx.store.nextFirst(self, hubBound(ctx)));
++  for (const p of proposals) {
++    if (p === self || !ctx.store.hasNext(p)) continue;
++    const raw = read(ctx, p, cap + 1);
++    if (raw.length > cap) continue;
++    const [pa, pb] = sharedEnds(offsetCanon(ctx, raw), form);
++    if (!dominates(pa + pb, Math.max(form.length, raw.length)) || pa >= e || form.length - pb <= s) continue;
++    if (!ctx.store.nextFirst(p, hubBound(ctx)).some((n) => mine.has(n))) return true;
++  }
++  return false;
++}
++
++/** LAB. The same law for SEVERAL slips: exact runs of at least W bytes, in the
++ *  same order on both sides, pin the two forms together; every part between two
++ *  runs must be identical (`identicalAt`), and the runs must hold most of both. */
++function slipsOf(ctx: MindContext, raw: Uint8Array, read: readonly number[]): boolean {
++  const q = ctx._edgeAsked;
++  if (q === null) return false;
++  const own = offsetCanon(ctx, raw), ask = q.bytes, n = ask.length, m = own.length;
++  const kept: Array<{ qs: number; qe: number; cs: number }> = [];
++  for (const r of alignRuns(ctx, ask, own).sort((x, y) => (y.qe - y.qs) - (x.qe - x.qs) || x.qs - y.qs)) {
++    if (kept.every((o) => r.qe <= o.qs ? r.cs + (r.qe - r.qs) <= o.cs : r.cs >= o.cs + (o.qe - o.qs))) kept.push(r);
++  }
++  kept.sort((x, y) => x.qs - y.qs);
++  let shared = 0;
++  for (const r of kept) shared += r.qe - r.qs;
++  if (!dominates(shared, Math.max(n, m))) return false;
++  const self = resolve(ctx, raw);
++  const forms = [...(q.points ?? []), ...(q.forms ?? []), ...read];
++  let qa = 0, ca = 0;
++  for (const r of [...kept, { qs: n, qe: n, cs: m }]) {
++    let [s, e, a, b] = [ca, r.cs, qa, r.qs];
++    qa = r.qe; ca = r.cs + (r.qe - r.qs);
++    if (s === e && a === b) continue;
++    // at an OPEN END nothing bounds the part: bytes only one of the two holds there extend or cut the
++    // question, they do not misspell it (cover and the climb own them, and keep the extra mark)
++    if ((s === e || a === b) && ((s === 0 && a === 0) || (e === m && b === n))) return false;
++    // an inserted or dropped mark: read the part with its neighbours, up to like size
++    while (!dominates(Math.min(e - s, b - a), Math.max(e - s, b - a))) {
++      if (s > 0 && a > 0 && own[s - 1] === ask[a - 1]) { s--; a--; } else if (e < m && b < n && own[e] === ask[b]) { e++; b++; } else return false;
++      if (Math.max(e - s, b - a) > ctx.space.maxGroup) return false;
++    }
++    const asked = q.raw.subarray(a, b);
++    // what the question spells there is a form the store LEARNT: known exactly, it misspells nothing
++    if (q.sites?.some((x) => x.start < b && a < x.end && x.end - x.start >= ctx.space.maxGroup && !kept.some((k) => k.qs <= x.start && x.end <= k.qe))) return false;
++    if (identicalParts(ctx, raw.subarray(s, e), asked)) continue;
++    if (!withinTolerance(ctx, raw.subarray(s, e), asked) || toldApart(ctx, own, s, e, self, forms)) return false;
++  }
++  return true;
++}
++
+ /** Whether a stored form IS the question written differently: one part apart,
+  *  and that part identical (`identicalAt`) — `What is the capitol of France?`
+  *  for the stored `… capital …`.  The positive side of the parse
+@@ -1906,6 +1962,7 @@
+   raw: Uint8Array,
+   read: readonly number[] = [],
+ ): boolean {
++  if (process.env.SEMA_TIER) return slipsOf(ctx, raw, read);
+   return partedFrom(ctx, raw, read)?.identical ?? false;
+ }
+ 
+--- base/src/mind/types.ts
++++ baseN/src/mind/types.ts
+@@ -126,6 +126,8 @@
+ 
+ /** One POINT OF ATTENTION the consensus climb resolved. */
+ export interface Attention {
++  /** LAB. The IDF vote on independent evidence only (attention.ts, heldByJoint). */
++  independent?: number;
+   /** The learnt context this point resolves to. */
+   anchor: number;
+   /** IDF-weighted consensus vote — the strength that orders points. */

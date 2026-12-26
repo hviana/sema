@@ -11,12 +11,12 @@ When nothing explains the question, silence is the lightest answer.
 
 ## The ladder
 
-| Cost      | Value       | Charged for                                                                                                                                  |
-| --------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MICRO`   | `1e-3`      | a recognised advance, and a recomposed form's onward edge; it is also the A\* heuristic's unit per byte                                      |
-| `STEP`    | `1`         | every edge hop, computed result and projection. Charging every hop makes the lightest derivation the shortest chain                          |
-| `CONCEPT` | `10`        | an act mediated by a halo (a synonym hop, the consensus climb), and abandoning a chain early, so that a real fixpoint always beats giving up |
-| `PASS`    | `1000`/byte | carrying a byte nothing explains. It dominates everything, so the search always prefers to recognise                                         |
+| Cost      | Value       | Charged for                                                                                                                                      |
+| --------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MICRO`   | `1e-3`      | a recognised advance (a recomposed form's onward edge is free: its parts were paid for); it is also the A\* heuristic                            |
+| `STEP`    | `1`         | every edge hop, computed result and projection. Charging every hop makes the lightest derivation the shortest chain                              |
+| `CONCEPT` | `10`        | an act mediated by a halo (a synonym hop, the consensus climb), and stopping a chain before what the question names, so that the named step wins |
+| `PASS`    | `1000`/byte | carrying a byte nothing explains. It dominates everything, so the search always prefers to recognise                                             |
 
 The order `MICRO < STEP < CONCEPT < PASS` is the contract; ratios set horizons
 (`CONCEPT/STEP` edges cost one concept hop). The market weighs on the same
@@ -36,18 +36,18 @@ ladder, `moves + PASS·unaccounted`, compared at `STEP` grade
 
 ## Admissibility and dominance
 
-The heuristic `h = (queryLen − right) · MICRO` is admissible and consistent.
-`MICRO` is the smallest cost per byte, and only the suffix past the item is
-counted.
+Every item but the goal still owes one bridge at least, and a bridge costs
+`MICRO` however many bytes it crosses, so the heuristic is `MICRO` before the
+goal and 0 at it. A count of bytes would overstate what is owed.
 
-Because the heuristic charges `MICRO` for a byte the goal will charge `PASS`
-for, the search could spend up to `PASS/STEP` hops looking for one more
-explained byte. Coverage cannot use them: every recognised completion of
-`[i, j)` advances the cover at the same price. So a form or completion of
-`[i, j)` that costs as much as one already yielded is **dominated**, and fires
-no rule (`searchDominated`). Fusion, splicing and joining fire from the
-completion the search stands on, never from every alternative it reached. That
-makes the first hop's stop-here (`STEP + CONCEPT`) a real horizon.
+The goal charges `PASS` for a byte nothing explains, so the search could spend
+up to `PASS/STEP` hops looking for one more explained byte. Coverage cannot use
+them: every recognised completion of `[i, j)` advances the cover at the same
+price. So a form or completion of `[i, j)` that costs as much as one already
+yielded is **dominated**, and fires no rule (`searchDominated`). Fusion,
+splicing and joining fire from the completion the search stands on, never from
+every alternative it reached. That makes the first hop's stop-here
+(`STEP + CONCEPT`) a real horizon.
 
 ## Policy is not cost
 

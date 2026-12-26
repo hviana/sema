@@ -8,8 +8,7 @@
 // other mechanism produces its answer by following ONE evidence path (a
 // chain, a reverse step, a halo hop, one aligned frame); the consensus climb
 // SUMS votes, fusion CONCATENATES topics, CAST COMPARES two seats — none of
-// them intersects, so this class was previously answered wrong (fusion pairs
-// one fact per constraint, from DIFFERENT entities).
+// them intersects.
 //
 // THE MEET IS NATIVE, NOT A BYTE SCAN.  The store is content-addressed: any
 // content two deposits share IS the same node id, interned once at write
@@ -41,18 +40,11 @@
 
 import type { MindContext } from "../types.js";
 import { read } from "../primitives.js";
-import {
-  convergenceMeets,
-  convergenceOf,
-  corpusN,
-  entitiesIn,
-  heldEntity,
-  hubBound,
-  otherInstance,
-  reachOf,
-  thingIn,
-} from "../traverse.js";
-import { dominates, instanceCap, twoQuanta } from "../../geometry.js";
+import { convergenceMeets, convergenceOf } from "../convergence.js";
+import { corpusN, hubBound } from "../scale.js";
+import { entitiesIn, heldEntity, thingIn } from "../entities.js";
+import { reachOf } from "../traverse.js";
+import { dominates, twoQuanta } from "../../geometry.js";
 import { STEP } from "../graph-search.js";
 import { insideAnsweredTurn, unionSpans, windowSpans } from "../derivation.js";
 import { indexOf } from "../../bytes.js";
@@ -83,15 +75,19 @@ export async function confluenceJoin(
   pre: Precomputed,
 ): Promise<JoinResult | null> {
   const W = ctx.space.maxGroup;
-  if (query.length < twoQuanta(W) || ctx.store.edgeSourceCount() === 0) {
-    return null;
-  }
   const { ranked } = await pre.attention();
-  if (ranked.length < 2) return null;
+  const t = ctx.trace?.enter("confluence", [rItem(query, "query")]);
+  const none = (note: string): null => {
+    t?.done([], note);
+    return null;
+  };
+  if (ranked.length < 2) {
+    return none(`${ranked.length} anchor(s) — nothing to intersect`);
+  }
 
   // WHERE INSTANCES SHOW HOW THE CONSTRAINTS MEET, the meet is theirs.  A
   // question about two things whose instances agree on the derivation each
-  // thing takes to their answer (traverse.ts, `convergenceOf`: `· mother`
+  // thing takes to their answer (convergence.ts, `convergenceOf`: `· mother`
   // from one, `· spouse` from the other) is met where those derivations,
   // replayed from the question's own things, reach one entity — exact
   // lookups, the facts on both sides its evidence.
@@ -101,7 +97,6 @@ export async function confluenceJoin(
     if (meets.length > 0) {
       const m = meets[0];
       const bytes = m.name;
-      const t = ctx.trace?.enter("confluence", [rItem(query, "query")]);
       ctx.trace?.step(
         "convergeDerivations",
         [
@@ -193,48 +188,19 @@ export async function confluenceJoin(
   const bindsAConstituent = (cover: Array<[number, number]>): boolean =>
     cover.some(([cs, ce]) => ce - cs >= twoQuanta(W));
 
-  // THE VOTE ENTERS AS ORDER, NEVER AS A BAR.  This is the only one of the
-  // climb's four consumers (recall, fuseAttention, cast, here) that uses the
-  // evidence's MAGNITUDE without a floor, and it is legitimate by construction:
-  // `ranked` answers "which anchor is stronger" — a question about votes, so the
-  // comparison stays within one dimension — and the vote is otherwise only
-  // REPORTED (Stream.vote travels to the rationale's constraint nodes).  What
-  // actually SELECTS a constraint is byte-structural and never the magnitude: a
-  // run of at least 2W (`bindsAConstituent`, with its accidental-sharing
-  // counter-examples above), disjoint covers (`disjoint`), and scaffolding never
-  // binds at all (`dominates(reachOf(…), N)`).  The MEET such a stream may
-  // produce is selected the same way: a span shorter than 2W is rejected, and
-  // the winner is the one with the smallest `reach` (ties broken by the longer
-  // span) — a corpus quantity and bytes, never the vote, which appears only in
-  // the trace item.
-  // binds at all (`dominates(reachOf(…), N)`).  The only cut in this loop is a
-  // BUDGET, and it is measured: stopping the scan at 2W anchors saves 50-70% of
-  // confluence's cost on non-conjunctive queries while preserving every genuinely
-  // conjunctive case, whose top anchors ARE its constraints.
-  // MEASURED (this goal, on THIS file's own conjunctive fixture): the two
-  // streams appear at ranks 1 and 4 against a budget of 2W = 8, on a query whose
-  // `ranked` is 9 — so the cut IS live (it would have returned null at the 8th
-  // anchor) and it does NOT prune the case it exists to protect.  The other
-  // conjunctive fixture (the Leonardo one) finds them at ranks 0 and 1.  Scope:
-  // these are the repo's conjunctive fixtures, and no more.
+  // THE VOTE ENTERS AS ORDER, NEVER AS A BAR: `ranked` answers "which anchor is
+  // stronger", a question about votes.  What SELECTS a constraint is
+  // byte-structural: a run of at least 2W (`bindsAConstituent`), disjoint covers
+  // (`disjoint`), and scaffolding never binds.  The MEET is selected the same
+  // way, by the smallest `reach`, then the longer span.
+  const proposed = await pre.proposed();
   const streams: Stream[] = [];
   const rankedCapped = ranked.length > pre.k ? ranked.slice(0, pre.k) : ranked;
-  // CONJUNCTIVITY EARLY-EXIT: a conjunctive query's top-ranked anchors
-  // (largest vote weight) must already form at least two independent
-  // constraint streams.  When the first W anchors yield fewer than 2, the
-  // query has at most one topic — no join to compute.  The full pre.k scan
-  // would produce the same null result after reading every anchor's bytes
-  // and computing window identities (profiled at 18K–50K leaf lookups per
-  // refusing query), so cutting the scan short here saves 50–70% of
-  // confluence cost on non-conjunctive queries while preserving every
-  // genuinely conjunctive case (whose top anchors ARE its constraints).
-  const earlyExit = Math.min(rankedCapped.length, ctx.space.maxGroup * 2);
-  let exitAfter = earlyExit;
   for (const cand of rankedCapped) {
     if (streams.some((s) => s.anchor === cand.anchor)) continue;
     // ANOTHER INSTANCE OF THE QUESTION CONSTRAINS NOTHING.  A stored form
-    // that is the question's frame around another filler (traverse.ts,
-    // `otherInstance`) holds the question's windows because it asks the same
+    // that is the question's frame around another filler (held.ts,
+    // `isAnother`) holds the question's windows because it asks the same
     // of something else: what it binds is the frame, and the entity its
     // evidence meets another stream at is ITS filler, never what this
     // question asks about.  Measured on the 2Wiki fixtures: `What is the
@@ -242,12 +208,7 @@ export async function confluenceJoin(
     // `What is the place of birth of Bernard Fanning?` at `Bernard Fanning`,
     // and his birthplace was voiced — the one reading every consumer of such
     // a form already refuses by.
-    if (
-      otherInstance(
-        ctx,
-        read(ctx, cand.anchor, instanceCap(query.length) + 1),
-      ) !== null
-    ) {
+    if (pre.held.isAnother(cand.anchor, proposed)) {
       ctx.trace?.step(
         "coInstanceStream",
         [rItem(query, "query"), rNode(ctx, cand.anchor, "anchor")],
@@ -281,10 +242,12 @@ export async function confluenceJoin(
         binds,
       });
     }
-    // Early-exit: after 2W anchors, a non-conjunctive query is decided.
-    if (--exitAfter <= 0 && streams.length < 2) return null;
   }
-  if (streams.length < 2) return null;
+  if (streams.length < 2) {
+    return none(
+      `${streams.length} of ${ranked.length} anchors bind(s) a part of its own`,
+    );
+  }
 
   // WHAT A CONSTRAINT SAYS IS WHAT ITS ANCHOR ESTABLISHES.  An anchor binds a
   // part of the question by its own bytes, but the thing it says of the open
@@ -322,7 +285,6 @@ export async function confluenceJoin(
     }
     return st.evidence;
   };
-  const asked = ctx._edgeAsked;
 
   // Two streams are INDEPENDENT constraints when the query content they
   // hold is disjoint — each answers a different part of what was asked.
@@ -341,8 +303,7 @@ export async function confluenceJoin(
   let met: Meet | null = null;
   // Whether the question names a thing of its own (see THE SEAT IS A THING).
   let names: boolean | undefined;
-  const asksAThing = (): boolean =>
-    names ??= heldEntity(ctx, asked?.bytes ?? query, true) !== null;
+  const asksAThing = (): boolean => names ??= heldEntity(ctx, true) !== null;
 
   for (let i = 0; i < streams.length; i++) {
     for (let j = i + 1; j < streams.length; j++) {
@@ -379,19 +340,10 @@ export async function confluenceJoin(
           // finest grain the fold can address, where content-defined window
           // identity is at its most phase-sensitive: a scaffolding phrase
           // whose cut happens to land in a rare phase reads as rare content.
-          // Measured on test/29 C3, a 13-context store: the meet of `The Mona
-          // Lisa was painted by Leonardo da Vinci.` and `Hamlet was written by
-          // William Shakespeare.` came out as ` by ` at reach 3 — pure frame,
-          // priced as the corpus's third-rarest content, and voiced as the
-          // entity where the two evidence streams meet.  A single quantum
-          // agrees with half the corpus by accident (the same argument
-          // pipeline-mechanism.ts's proposed-run gate makes about a 4-byte
-          // span), so a meet must clear the two-quantum floor this file's own
-          // entry gate uses — the smallest span that carries a perceivable
-          // unit BEYOND the one being matched.
-          // (A further gate refusing a meet whose rarest window reaches a
-          // corpus majority was measured redundant with the query
-          // subtraction above and THE SEAT IS A THING below, and removed.)
+          // A single quantum agrees with half the corpus by accident, so a meet
+          // clears the two-quantum floor of this file's own entry gate: the
+          // smallest span that carries a perceivable unit BEYOND the one being
+          // matched.
           const len = e - s;
           if (len < twoQuanta(W)) continue;
           // THE SEAT IS A THING.  Where the question names a thing of its
@@ -445,6 +397,8 @@ export async function confluenceJoin(
               reach = Math.min(reach, reachOf(ctx, wid, N, reachMemo));
             }
           }
+          // What every form holds is where they all meet, not these two.
+          if (reach === Infinity) continue;
           if (
             met === null || reach < met.reach ||
             (reach === met.reach && len > met.len)
@@ -455,9 +409,10 @@ export async function confluenceJoin(
       }
     }
   }
-  if (met === null) return null;
+  if (met === null) {
+    return none(`what ${streams.length} constraints say meets nowhere`);
+  }
 
-  const t = ctx.trace?.enter("confluence", [rItem(query, "query")]);
   ctx.trace?.step(
     "intersectEvidence",
     [
@@ -540,6 +495,8 @@ export const confluenceMechanism: PipelineMechanism = {
       accounted: met.accounted,
       moves: met.moves,
       used: met.used,
+      // Where two constraints meet: no one form leads the question there.
+      reads: [],
     }];
   },
 };

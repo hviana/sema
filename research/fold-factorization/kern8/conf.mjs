@@ -1,0 +1,24 @@
+import*as F4 from"../kern4/fold4.mjs";import{Fold11}from"../kern6/fold11.mjs";import{Fold14,span}from"./fold14.mjs";
+// EXACT similarities, no vectors: which kernel identifies an edited string among its near twins?   node ker.mjs <kind> <seed>
+//   K(x,y) = sum_{i,j} sum_{m in M, m <= L(i,j)} a_m w_m(i) w_m(j) kappa(i-j)      L = length of the common match ending at (i,j);  a_m: content measure;  kappa: position kernel;  w = N^-s, N = occurrences of the m-gram within the window
+import{rngs,sample}from"../kern4/corpora.mjs";import*as C6 from"../kern6/corp6.mjs";
+const[kind,sd]=process.argv.slice(2),R=rngs(31000+ +sd),ri=k=>Math.floor(R()*k),Q=+(process.env.Q??40),NF=+(process.env.NF??80);
+const LB=184,H=64,th=Array.from({length:H},(_,h)=>1/(4*Math.pow(256,(h+.5)/H)));const k1=Float64Array.from({length:4000},(_,d)=>th.reduce((s,t)=>s+Math.cos(t*d),0)/H);
+const mk=(lo,hi)=>{const t=Array.from({length:H},(_,h)=>1/(lo*Math.pow(hi/lo,(h+.5)/H)));return Float64Array.from({length:700},(_,d)=>t.reduce((s,q)=>s+Math.cos(q*d),0)/H)};const TK={1:{},2:{},3:{}};for(let m=1;m<=32;m++){TK[1][m]=mk(m,256*m);TK[2][m]=mk(4,64*m);TK[3][m]=mk(Math.max(4,2*m),1024)}
+const enc=s=>[...new TextEncoder().encode(s)];let U;
+if(kind==="bits")U=()=>Array.from({length:60+ri(61)},()=>65+ri(2));else if(kind==="dna")U=()=>Array.from({length:60+ri(80)},()=>[65,67,71,84][ri(4)]);
+else{const raw=new TextDecoder().decode(C6.KINDS.includes(kind)?C6.text("fin2",kind):C6.text("dev",kind));const S=[...new Set(raw.split(/(?<=[.!?:。])\s+|\n+/).map(x=>x.replace(/\s+/g," ").trim()))].map(enc).filter(b=>b.length>=40&&b.length<=160);U=()=>S[ri(S.length)]}
+const al=kind==="bits"?[65,66]:kind==="dna"?[65,67,71,84]:enc("abcdefghijklmnopqrstuvwxyz 0123456789"),A=()=>al[ri(al.length)];
+const sub=(b,f)=>{b=[...b];for(let t=0;t<Math.max(1,Math.round(f*b.length));t++)b[ri(b.length)]=A();return b},ins=(b,f)=>{b=[...b];for(let t=0;t<Math.round(f*b.length);t++)b.splice(ri(b.length),0,A());return b},del=(b,f)=>{b=[...b];for(let t=0;t<Math.round(f*b.length);t++)b.splice(ri(b.length),1);return b},swap=b=>{const n=b.length,p=[ri(n),ri(n),ri(n)].sort((x,y)=>x-y);return[...b.slice(0,p[0]),...b.slice(p[1],p[2]),...b.slice(p[0],p[1]),...b.slice(p[2])]};
+// facts: half are twins of another one (two local changes)
+const F=[];while(F.length<NF){const b=U();F.push(b);F.push(R()<.5?sub(b,2/b.length):swap(b))}
+const E={sub25:b=>sub(b,.25),sub40:b=>sub(b,.4),ins25:b=>ins(b,.25),del25:b=>del(b,.25),mix:b=>del(ins(sub(b,.15),.1),.1),mid30:b=>b.slice(Math.floor(b.length*.35),Math.floor(b.length*.65)),swap2:b=>swap(swap(b))};
+const Ms={one4:[[4,1]],one2:[[2,1]],one8:[[8,1]],"1-16":[1,2,4,8,16].map(m=>[m,1]),"2-16":[2,4,8,16].map(m=>[m,1]),"2-8":[2,4,8].map(m=>[m,1]),"4-16":[4,8,16].map(m=>[m,1]),"3-6":[3,4,5,6].map(m=>[m,1])};
+const D=+(process.env.D??1024),AV=F4.alphabet(D,+sd),HE=new F4.TreeFold(D,AV,+sd,()=>null),cosv=(a,b)=>{let s=0,p=0,q=0;for(let d=0;d<D;d++){s+=a[d]*b[d];p+=a[d]*a[d];q+=b[d]*b[d]}return s/Math.sqrt(p*q||1)},bag=(ms)=>[b=>{const S=new Set();for(const m of ms)for(let i=m-1;i<b.length;i++)S.add(b.slice(i-m+1,i+1).join());return S},(a,b)=>{let s=0;for(const k of a)if(b.has(k))s++;return s/Math.sqrt(a.size*b.size||1)}];
+const vec=(ms,form)=>{const f=new Fold13(D,AV,+sd,{ms,form});return[b=>f.fold(Uint8Array.from(b)),cosv]};const f11=new Fold11(D,AV,+sd);
+const S=l=>l.map(span),P={"2-16 new":[S([2,4,8,16])],"2-16 1/N":[S([2,4,8,16]),1],"2-16 1/rN":[S([2,4,8,16]),.5],"2-8 new":[S([2,4,8])],"2-8 1/N":[S([2,4,8]),1],"2-8 1/rN":[S([2,4,8]),.5],"3-6 1/N":[S([3,4,6]),1],"4 1/N":[S([4]),1],"4-8 1/N":[S([4,8]),1],"2-8 1/rN own":[S([2,4,8]),.5,1],"2-8 1/N flat":[S([2,4,8]),1,0,1],"gap4 1/N":[[[1,2,3],[2,4,6],[4,8,12]],1],"gapmix 1/N":[[[1],[1,2,3],[1,2,4,8],[2,4,8]],1]};
+const vecP=(D,a)=>{const V0=F4.alphabet(D,+sd),f=new Fold14(D,V0,+sd,{sc:a[0],s:a[1]??Infinity,own:a[2],flat:a[3]});return[b=>f.fold(b),cosv2(D)]},cosv2=D=>(a,b)=>{let s=0,p=0,q=0;for(let d=0;d<D;d++){s+=a[d]*b[d];p+=a[d]*a[d];q+=b[d]*b[d]}return s/Math.sqrt(p*q||1)};
+const V={"4 1/rN (NOV)":[b=>f11.fold(Uint8Array.from(b)),cosv]};for(const n of["2-16 new","2-8 new","2-8 1/N"])V[n]=vecP(1024,P[n]);
+const ed=(a,b)=>{let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return-p[b.length]};
+const names=Object.keys(V),T={};for(const e in E)T[e]=names.map(()=>0);const qs=[];for(const e in E)for(let q=0;q<Q;q++){const t=ri(F.length);qs.push([e,t,E[e](F[t])])}
+names.forEach((nm,v)=>{const[f,c]=V[nm],G=F.map(f);for(const[e,t,x]of qs){const g=f(x);let b=-1e9,w=0;G.forEach((h,i)=>{const s=c(g,h);if(s>b){b=s;w=i}});if(w===t||String(F[w])===String(F[t]))T[e][v]++}});console.log(JSON.stringify({kind,sd,Q,names,T}));process.exit(0)

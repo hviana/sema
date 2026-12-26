@@ -4,20 +4,21 @@
 // DEPOSITION: perceive a stream into a tree and intern every node, so equal —
 // and, by resonance, similar — subtrees collapse to one shared node. A fact is
 // an EDGE between node ids; recall traverses edges; thinking completes the
-// query's OWN tree, node by node, to a fixed point. No whole, no weights.
+// query's OWN tree, node by node, to a fixed point. No weights.
 //
-// Architecture: 4 primitives × 2 patterns = all inference.
 // Implementation split across src/mind/*.ts — this file assembles the Mind class.
 
-import { makeKeyring, rng, setVecConfig, Vec } from "../vec.js";
+import type { Held } from "./held.js";
+import { type Content, contentOf, contentSize, likeness } from "../kernel.js";
+import { cosine, makeKeyring, rng, Vec } from "../vec.js";
 import { Sema, Space } from "../sema.js";
 import { sampleCorpus, searchCorpus } from "./corpus.js";
 import type { CorpusPair, CorpusResult } from "./corpus.js";
 import { Alphabet } from "../alphabet.js";
 import {
   contentFoldIncremental,
+  FOLD_ARITY,
   Grid,
-  KEYRING_SEATS,
   reachThreshold,
 } from "../geometry.js";
 import { keyEnds } from "./canonical.js";
@@ -25,8 +26,8 @@ import type { ContentFold } from "../geometry.js";
 import { BoundedMap, type Store } from "../store.js";
 import { SQliteStore } from "../store-sqlite.js";
 import { type MindConfig, resolveConfig } from "../config.js";
-import { type Canon, canonHash, textCanon, textEdgeTrim } from "../canon.js";
-import { bytesEqual, concat2, latin1 } from "../bytes.js";
+import { type Canon, textCanon, textEdgeTrim } from "../canon.js";
+import { bytesEqual, concat2, hashOf, latin1 } from "../bytes.js";
 import { GraphSearch, type Leaf, type Site, STEP } from "./graph-search.js";
 import type { ExtensionHost } from "../extension.js";
 import { defaultMechanisms } from "../mechanisms.js";
@@ -50,9 +51,7 @@ export type Input = string | Uint8Array | Grid | Grid[];
 export interface Response {
   v: Vec | null;
   bytes: Uint8Array;
-  /** How the answer was grounded (see {@link Provenance}).  `"recall-echo"`
-   *  marks the last-resort fallback that returned the nearest stored form's
-   *  own bytes verbatim — an echo, NOT a grounded fact.  Absent when there is
+  /** How the answer was grounded (see {@link Provenance}).  Absent when there is
    *  no answer. */
   provenance?: import("./pipeline.js").Provenance;
 }
@@ -72,9 +71,8 @@ export interface ConversationState {
    *  on.  Empty for a single-turn or new conversation. */
   boundaries: number[];
   /** Byte spans occupied by replies produced by this Mind. Unlike boundary
-   *  parity, this remains exact when a turn receives an empty reply. Optional
-   *  so states saved before the field existed remain restorable. */
-  answeredSpans?: Array<[number, number]>;
+   *  parity, this remains exact when a turn receives an empty reply. */
+  answeredSpans: Array<[number, number]>;
 }
 
 /** An active conversation handle.  Opaque — interact through the Mind's
@@ -144,13 +142,11 @@ import {
   gistOf,
   inputBytes,
   perceive as perceiveImpl,
-  perceiveKey,
   resolve as resolveImpl,
   storedGist,
 } from "./primitives.js";
+import { chainNext, chooseNext } from "./choice.js";
 import {
-  chainNext,
-  chooseNext,
   edgeAncestors as edgeAncestorsFn,
   invalidateStructuralCaches,
   leadsSomewhere,
@@ -166,7 +162,6 @@ import { meaningOf } from "./resonance.js";
 import {
   attentionWithin,
   climbAttention as climbAttentionFn,
-  naturalBreak as naturalBreakFn,
 } from "./attention.js";
 export type {
   AnchorRejectionReason,
@@ -183,13 +178,13 @@ export type {
   SaturationReason,
   SaturationStop,
 } from "./types.js";
-import { think } from "./pipeline.js";
+import { think, type Thought } from "./pipeline.js";
 import { articulate } from "./articulation.js";
 import { ingest, reindexContainment } from "./learning.js";
 import { rItem } from "./trace.js";
 // The work meter is exported from src/index.ts (via src/meter.ts) — the one
 // definition; the Mind only consumes it.
-import { type CostReport, Meter } from "../meter.js";
+import { type CostReport, Meter, sumReports } from "../meter.js";
 
 // ── MindOptions ───────────────────────────────────────────────────────────
 
@@ -235,6 +230,9 @@ function previewCorpusText(bytes: Uint8Array): string {
   return decodeText(bytes).replace(/\uFFFD+$/, "").replace(/\s+/g, " ").trim();
 }
 
+/** What of a mind is code, and no snapshot holds. */
+export type MindParts = Pick<MindOptions, "mechanisms" | "canon" | "profile">;
+
 export interface MindOptions {
   seed?: number;
   recallQueryK?: number;
@@ -248,11 +246,8 @@ export interface MindOptions {
   corpusSampleProbes?: number;
   corpusPreviewBytes?: number;
   corpusSampleFloorBytes?: number;
-  normalizeEpsilon?: number;
-  cosineEpsilon?: number;
   geometry?: Partial<import("../config.js").GeometryConfig>;
   alphabet?: Partial<import("../config.js").AlphabetConfig>;
-  storeConfig?: Partial<import("../config.js").StoreConfig>;
   store?: Store;
   /** The grounding mechanisms, in declared order: factories handed the
    *  {@link ExtensionHost}.  Default: `defaultMechanisms` (src/mechanisms.ts);
@@ -342,12 +337,12 @@ export class Mind implements MindContext {
   answeredSpans: ReadonlyArray<readonly [number, number]> = [];
   currentTurnStart = 0;
 
-  /** The perceived gist of the query currently being answered.  Set by `think`
+  /** The question being answered, as the kernel reads it.  Set by `think`
    *  before the graph search runs; `chooseNext` consults it as a gate (a null
    *  guide means no query is in flight, so structural walkers keep plain
    *  first-edge behaviour) and the reverse projection uses it for
    *  reverse-recall disambiguation via `chooseAmong`. */
-  _edgeGuide: Vec | null = null;
+  _edgeGuide: Content | null = null;
   /** See {@link MindContext._edgeAsked}. */
   _edgeAsked: MindContext["_edgeAsked"] = null;
   /** Per-response memo of {@link chooseNext} picks — ensures every mechanism
@@ -358,22 +353,21 @@ export class Mind implements MindContext {
   /** Previous deposit's seen node ids for incremental change detection. */
   _prevSeen: Set<number> | null = null;
 
-  /** Session cache of node-id → perceived gist for candidate scoring — see
-   *  {@link MindContext._gistCache}.  32 MB ≈ 8K gists at D=1024; hub
-   *  candidate sets (√N at most) fit comfortably and recur across queries. */
-  _gistCache: BoundedMap<number, Vec> = new BoundedMap<number, Vec>(
+  /** Session cache of node-id → content — see
+   *  {@link MindContext._contentCache}.  Hub candidate sets (√N at most) recur
+   *  across queries and fit comfortably. */
+  _contentCache: BoundedMap<number, Content> = new BoundedMap<number, Content>(
     32_000_000,
-    (v) => v.byteLength,
+    contentSize,
   );
   // Deposit-path fold-pyramid cache (see MindContext) — ENTRY-count
   // bounded: a pyramid costs ~KB per content byte (one D-float gist per
   // interior node), and only the few live conversation chains need to stay
   // warm, so 8 entries is the honest budget.
-  _depositTrees: BoundedMap<string, import("./types.js").DepositCacheEntry> =
-    new BoundedMap<
-      string,
-      import("./types.js").DepositCacheEntry
-    >(8);
+  _depositTrees: BoundedMap<string, ContentFold> = new BoundedMap<
+    string,
+    ContentFold
+  >(8);
   _depositLens: Set<number> = new Set<number>();
   _internIds: WeakMap<import("../sema.js").Sema, number> = new WeakMap<
     import("../sema.js").Sema,
@@ -459,57 +453,36 @@ export class Mind implements MindContext {
 
   // ── construction ─────────────────────────────────────────────────────────
 
-  constructor(opts?: MindOptions);
-  constructor(cfg: MindConfig, store: Store, _fromStore: true);
-  constructor(
-    optsOrCfg?: MindOptions | MindConfig,
-    storeArg?: Store,
-    _fromStore?: true,
-  ) {
-    let factories: readonly MechanismFactory[] = defaultMechanisms;
-    if (_fromStore !== undefined) {
-      this.cfg = resolveConfig(optsOrCfg as Partial<MindConfig>);
-      this.store = storeArg!;
-    } else {
-      const {
-        store: optsStore,
-        mechanisms: optsMechanisms,
-        canon: optsCanon,
-        profile: optsProfile,
-        ...rest
-      } = (optsOrCfg ?? {}) as MindOptions;
-      this._canonOpt = optsCanon ?? null;
-      this._profile = optsProfile === true;
-      // `explicitSeed` is read BEFORE resolveConfig folds the default in, so
-      // the store can be consulted only when the caller did not choose.
-      const explicitSeed = (rest as Partial<MindConfig>).seed;
-      this.cfg = resolveConfig(rest as Partial<MindConfig>);
-      this.store = optsStore ?? new SQliteStore({
-        maxGroup: this.cfg.geometry.maxGroup,
-      });
-      // THE ARTIFACT'S SEED GOVERNS.  `train.seed` is recovered by the store at
-      // open, exactly like `train.D` and `geometry.maxGroup`.  The seed feeds
-      // `makeKeyring`, `Space.rand` and the `Alphabet` below, so folding a
-      // query under config.ts's default (42) against a store trained with
-      // another seed (e.g. 7) lands in a DIFFERENT vector space than the one
-      // the artifact's nodes were folded into: recognition and resonance read
-      // the wrong space, and answers silently diverge — pinned by test/97,
-      // where only adoption reproduces the artifact's own answer.  An explicit
-      // caller seed still wins — this only replaces the unconfigured default.
-      if (explicitSeed === undefined && this.store.trainSeed !== null) {
-        this.cfg.seed = this.store.trainSeed;
-      }
-      factories = optsMechanisms ?? defaultMechanisms;
-    }
-    setVecConfig({
-      normalizeEpsilon: this.cfg.normalizeEpsilon,
-      cosineEpsilon: this.cfg.cosineEpsilon,
+  constructor(opts: MindOptions = {}) {
+    const { store, mechanisms, canon, profile, ...rest } = opts;
+    this._canonOpt = canon ?? null;
+    this._profile = profile === true;
+    this.cfg = resolveConfig(rest);
+    this.store = store ?? new SQliteStore({
+      maxGroup: this.cfg.geometry.maxGroup,
     });
+    // THE ARTIFACT'S WINDOW GOVERNS: its nodes were folded under it, and a
+    // question folded under another names none of them.
+    this.cfg.geometry.maxGroup = this.store.maxGroup;
+    // THE ARTIFACT'S SEED GOVERNS.  `train.seed` is recovered by the store at
+    // open, exactly like `train.D` and `geometry.maxGroup`.  The seed feeds
+    // `makeKeyring`, `Space.rand` and the `Alphabet` below, so folding a
+    // query under config.ts's default (42) against a store trained with
+    // another seed (e.g. 7) lands in a DIFFERENT vector space than the one
+    // the artifact's nodes were folded into: recognition and resonance read
+    // the wrong space, and answers silently diverge — pinned by test/97,
+    // where only adoption reproduces the artifact's own answer.  An explicit
+    // caller seed still wins — this only replaces the unconfigured default.
+    if (rest.seed === undefined && this.store.trainSeed !== null) {
+      this.cfg.seed = this.store.trainSeed;
+    }
+    const factories: readonly MechanismFactory[] = mechanisms ??
+      defaultMechanisms;
 
     const seedRand = rng((this.cfg.seed ^ 0x9e3779) >>> 0);
     const seats = makeKeyring(
       this.store.D,
-      Math.max(KEYRING_SEATS, this.cfg.geometry.maxGroup),
+      FOLD_ARITY,
       seedRand,
     );
     this.space = {
@@ -546,9 +519,8 @@ export class Mind implements MindContext {
   climbAttention(
     query: Uint8Array,
     k: number,
-    mode: import("./types.js").DFMode = "inverse",
   ): Promise<import("./types.js").Attention[]> {
-    return climbAttentionFn(this, query, k, mode);
+    return climbAttentionFn(this, query, k);
   }
 
   /** Exposed for tests: climb the structural DAG from a node to its
@@ -560,21 +532,12 @@ export class Mind implements MindContext {
     return edgeAncestorsFn(this, id, contextCount);
   }
 
-  /** Exposed for tests: find the natural break point in a sorted vote list. */
-  naturalBreak(votes: number[]): number {
-    return naturalBreakFn(votes);
-  }
-
   // ── respond ───────────────────────────────────────────────────────────
 
   /** Perceive input into a content-defined tree.  Deterministic — identical
    *  bytes always produce an identical tree. */
-  perceive(
-    input: Input,
-    leafAt?: (i: number) => number | null,
-    lookup?: (ids: number[]) => number | null,
-  ): Sema {
-    return perceiveImpl(this, input, leafAt, lookup);
+  perceive(input: Input): Sema {
+    return perceiveImpl(this, input);
   }
 
   /** Open one response's transient state — the tracer, the per-response
@@ -584,9 +547,8 @@ export class Mind implements MindContext {
    *  (content-keyed, so the previous turn's results are found by this turn's
    *  sub-span calls) and whose `resolvedSubtrees` spares foldTree the store
    *  probes for every prefix subtree — and, for walks that pass no visitor,
-   *  the descent as well.  respondTurn used to inline its own copy of this
-   *  and of {@link endResponse}; the two drifted (a memo added to one was
-   *  silently absent from the other), so there is exactly one pair now. */
+   *  the descent as well.  One pair for
+   *  both, so a memo added serves both. */
   private beginResponse(
     inspectRationale?: InspectRationale,
     canon?: Canon | null,
@@ -737,7 +699,8 @@ export class Mind implements MindContext {
   async groundStretch(
     query: Uint8Array,
     [a, b]: readonly [number, number],
-  ): Promise<Uint8Array | null> {
+    whole: Held,
+  ): Promise<Thought | null> {
     // THE RUN IS READ WITH THE QUESTION, never again: its recognition and its
     // climb are the question's within it (`recognitionWithin`,
     // `attentionWithin`), and what is a function of bytes alone — perception,
@@ -784,8 +747,7 @@ export class Mind implements MindContext {
     this._edgeChoice = new Map();
     this._prevSeen = null;
     try {
-      return (await think(this, stretch, this.mechanisms, false))?.bytes ??
-        null;
+      return await think(this, stretch, this.mechanisms, whole);
     } finally {
       Object.assign(this, outer);
     }
@@ -793,18 +755,10 @@ export class Mind implements MindContext {
 
   /** Answer ONE self-contained input.
    *
-   *  A MULTI-TURN context is not that, and this is the wrong entry point for
-   *  it.  `respond` folds the bytes it is handed with no boundary set, because
-   *  nothing in a flat byte string says where one turn ended — only the caller
-   *  who assembled it knows, which is the whole reason `boundaries` is a
-   *  parameter of {@link perceiveImpl} and never inferred from content.  A
-   *  conversation deposited through {@link ingest} folds its contexts over
-   *  those turn boundaries, so a hand-concatenated transcript passed here
-   *  folds differently from the way it was learnt and reaches the trained
-   *  context node only by luck (measured on a 7-turn conversation: 5/7 here
-   *  against 7/7 through {@link respondTurn}, same bytes).  Use
-   *  {@link beginConversation} + {@link respondTurn}, or {@link addTurn} to
-   *  replay turns the Mind should hear but not answer. */
+   *  A MULTI-TURN context is not that: `respond` reads one input whole, and
+   *  nothing in a flat byte string says where one turn ended or which were
+   *  answered already.  Use {@link beginConversation} + {@link respondTurn}, or
+   *  {@link addTurn} to replay turns the Mind should hear but not answer. */
   async respond(
     input: Input,
     inspectRationale?: InspectRationale,
@@ -848,12 +802,17 @@ export class Mind implements MindContext {
     if (first.bytes.length > 0 || typeof input !== "string") return first;
     const trimmed = textEdgeTrim(bytes);
     if (trimmed.length === bytes.length || trimmed.length === 0) return first;
-    return this._respondImpl(
+    const spent = this.lastCost;
+    const again = await this._respondImpl(
       trimmed,
       inspectRationale,
       "respond",
       canon,
     );
+    if (spent !== null && this.lastCost !== null) {
+      this.lastCost = sumReports([spent, this.lastCost]);
+    }
+    return again;
   }
 
   /** Text view of {@link respond}.  NUL bytes (0x00) are stripped before
@@ -943,23 +902,15 @@ export class Mind implements MindContext {
     // sequential `b > prev` filter, so an out-of-order entry is silently
     // DROPPED rather than rejected, and the conversation would then fold over
     // a different cut set than the one the caller believes it restored.
-    // `bytesToTree` used to sort on the way in and absorbed this; the
-    // incremental fold this now calls does not, so the normalisation belongs
-    // here, at the one public door untrusted boundaries come through.
+    // The one public door untrusted boundaries come through sorts them.
     const initBoundaries = state?.boundaries
       ? [...new Set(state.boundaries)]
         .filter((b) => b > 0 && b < initBytes.length)
         .sort((a, b) => a - b)
       : [];
-    const initAnswered = state?.answeredSpans
-      ? state.answeredSpans.map(([start, end]) =>
-        [start, end] as [number, number]
-      )
-      : initBoundaries.flatMap((start, i, cuts) =>
-        i % 2 === 0 && i + 1 < cuts.length
-          ? [[start, cuts[i + 1]] as [number, number]]
-          : []
-      );
+    const initAnswered = (state?.answeredSpans ?? []).map(([start, end]) =>
+      [start, end] as [number, number]
+    );
     // The same incremental fold `_growContext` uses, so a RESTORED
     // conversation starts with segment state its next turn can reuse — a
     // resumed conversation is otherwise identical to a live one and must not
@@ -1042,9 +993,7 @@ export class Mind implements MindContext {
    *  query is an ordinary CONTENT difference — the same kind as any other
    *  wording difference — and it is measured the same way.  It is NOT an
    *  incompatibility between the trainer and this API, and it does NOT
-   *  require choosing a project-wide separator convention.  A review that
-   *  concludes otherwise (this one did, before being corrected) has mistaken
-   *  its own harness feeding untrained bytes for an architectural defect. */
+   *  require choosing a project-wide separator convention.  */
   addTurn(conv: Conversation, turn: Input): ConversationState {
     const data = this._conversations.get(conv.id);
     if (!data) throw new Error(`Conversation ${conv.id} not found`);
@@ -1067,26 +1016,12 @@ export class Mind implements MindContext {
     if (!grow) return data.tree;
     const grown = prevLen > 0 ? concat2(data.bytes, turnBytes) : turnBytes;
     if (prevLen > 0) data.boundaries.push(prevLen);
-    // THE PLAIN FOLD, INCREMENTALLY.  No boundary set is imposed here: the
-    // tree is exactly the tree `perceive(grown)` builds for these bytes, which
-    // is exactly the tree the DEPOSIT path folded when it learnt them.  That
-    // agreement is the whole point — it is what lets a cumulative context
-    // resolve to its trained node, and when it was absent the alignment family
-    // went quadratic (measured: 5.2M cells on a 476-byte context, against 0
-    // when the two sides agree).
-    //
-    // The optimisation is unaffected by dropping the boundaries, because it
-    // never came from them: content cuts are stable under append, so the
-    // incremental fold reuses every segment left of the new turn as the SAME
-    // object (see contentFoldIncremental).  That object identity is what
-    // `resolvedSubtrees` — a WeakMap keyed by node identity — needs in order
-    // to hit at all.  Measured against the stable-prefix fold it replaces:
-    // ~40 rebuilt nodes per turn either way, flat as the context grows
-    // sevenfold, and ~92% of nodes reused by identity in both.
-    //
-    // `data.boundaries` is still tracked, and is still exact — it is API
-    // metadata (ConversationState, answeredSpans, currentTurnStart), not a
-    // fold instruction.
+    // The tree `perceive(grown)` builds, and the one the DEPOSIT path folded when
+    // it learnt these bytes: what lets a cumulative context resolve to its
+    // trained node.  Content cuts are stable under append, so the fold reuses
+    // every segment left of the new turn as the SAME object, and that object
+    // identity is what `resolvedSubtrees` needs in order to hit at all.
+    // `data.boundaries` is API metadata, never a fold instruction.
     const folded = contentFoldIncremental(
       this.space,
       this.alphabet,
@@ -1097,12 +1032,8 @@ export class Mind implements MindContext {
     data.content = folded.fold;
     data.tree = tree;
     data.bytes = grown;
-    // Seeded under the PLAIN content key, and that is now the only key there
-    // is: with no boundary set imposed, this tree IS what `perceive(grown)`
-    // computes, so the memo entry is an ordinary cache hit rather than the
-    // deliberate alias it had to be while the two folds differed.  The entry
-    // saves the pipeline re-folding the context it was just handed.
-    data.perceiveMemo.set(perceiveKey(grown), tree);
+    // An ordinary hit for the pipeline, which is about to perceive these bytes.
+    data.perceiveMemo.set(latin1(grown), tree);
     return tree;
   }
 
@@ -1141,13 +1072,8 @@ export class Mind implements MindContext {
     // turn is text by nature and carries the text equivalence, same as
     // respond() (see _canonFor).
     //
-    // No recognise-memo pre-seeding here: that used to be necessary because
-    // the flat/positional fold lost visibility into an earlier turn's own
-    // structure once later bytes shifted its position (foldTree no longer
-    // visited the turn's root node).  The content-defined fold (see {@link
-    // ConversationData}) cuts by the bytes, never by position, so an earlier
-    // turn's structure is the same whatever follows it, and recognise() finds
-    // it on its own, first-touch, exactly once per turn.
+    // Nothing seeds the recognise memo with an earlier turn: the fold cuts by the
+    // bytes, so what a turn holds is the same whatever follows it.
     this.beginResponse(
       inspectRationale,
       this._canonFor(typeof turn === "string" ? textCanon : null),
@@ -1195,21 +1121,41 @@ export class Mind implements MindContext {
     return (await this.respond(input)).v;
   }
 
-  /** Kinship note: the vector arm below is a miniature of recall's tier 3
-   *  (resonate → reach gate → read out the nearest form's bytes) — the
-   *  read-out direction of the same operation, without recall's grounding
-   *  ladder.  If either side's acceptance rule changes, revisit the other. */
+  /** THE BYTES A VECTOR SAYS, or none.  A vector is all there is to read here, so
+   *  the law by which a question holds a form (held.ts) is asked of cosines: the
+   *  index proposes, each proposal's own gist is read whole, and the nearest is
+   *  voiced where the vector stands apart from every other by what the reach
+   *  bar would leave of what tells the two:
+   *
+   *      cos(v,x) − cos(v,y) ≥ reach · (1 − cos(x,y))      with no other,  y = 0
+   *
+   *  Nearest is not near, and near two forms is neither.  Nor is a vector that
+   *  lacks a window or more of `x` at either end: another thing written there
+   *  leaves as much, and nothing stored tells of it. */
   async express(idOrV: number | Vec): Promise<Uint8Array> {
     if (typeof idOrV === "number") return this.store.bytes(idOrV);
-    const [hit] = await this.store.resonate(idOrV, 1);
-    // The same confidence floor recall uses: a vector whose nearest stored
-    // form sits below the reach threshold relates to NOTHING in the store —
-    // returning that form's bytes anyway would fabricate an answer from an
-    // unrelated neighbour.  Silence is the honest read-out.
-    if (hit && hit.score >= reachThreshold(this.space.maxGroup)) {
-      return this.store.bytes(hit.id);
-    }
-    return new Uint8Array(0);
+    const silence = new Uint8Array(0);
+    const said = (await this.store.resonate(idOrV, this.cfg.recallQueryK))
+      .map(({ id }) => {
+        const bytes = this.store.bytes(id);
+        const gist = gistOf(this, bytes);
+        return { id, bytes, gist, near: cosine(idOrV, gist) };
+      })
+      .sort((a, b) => b.near - a.near || a.id - b.id);
+    if (said.length === 0) return silence;
+    const [x, ...others] = said;
+    const { maxGroup: W } = this.space;
+    const reach = reachThreshold();
+    const { length: n } = x.bytes;
+    const whole = contentOf(x.bytes);
+    const but = (...span: [number, number]): number =>
+      likeness(contentOf(x.bytes.subarray(...span)), whole);
+    const least = n <= W ? reach : Math.max(reach, but(0, n - W), but(W, n));
+    const apart = others.every((y) =>
+      bytesEqual(x.bytes, y.bytes) ||
+      x.near - y.near >= reach * (1 - cosine(x.gist, y.gist))
+    );
+    return x.near > least && apart ? x.bytes : silence;
   }
 
   // ── Learning ─────────────────────────────────────────────────────────────
@@ -1243,7 +1189,7 @@ export class Mind implements MindContext {
   private extensionHost(): ExtensionHost {
     const mind = this;
     return {
-      meaningOf: (bytes, anchors) => meaningOf(this, bytes, anchors),
+      meaningOf: async (bytes, anchors) => meaningOf(this, bytes, anchors),
       continuation: (bytes) => this.groundedContinuation(bytes),
       segment: (bytes) =>
         segment(this, bytes).map((s) => ({ i: s.start, j: s.end })),
@@ -1251,6 +1197,9 @@ export class Mind implements MindContext {
         return mind.space.maxGroup;
       },
       step: STEP,
+      spent: (steps) => {
+        if (this.meter) this.meter.computeSteps += steps;
+      },
     };
   }
 
@@ -1259,8 +1208,8 @@ export class Mind implements MindContext {
   ): Promise<Uint8Array | null> {
     const id = resolveImpl(this, bytes);
     if (id === null) return null;
-    const grounded = await follow(this, id);
-    if (grounded !== null && !bytesEqual(grounded, bytes)) return grounded;
+    const grounded = (await follow(this, id))?.bytes;
+    if (grounded !== undefined && !bytesEqual(grounded, bytes)) return grounded;
     return null;
   }
 
@@ -1323,7 +1272,7 @@ export class Mind implements MindContext {
       // fallback's own exact probe of the canonical bytes), so indexing it
       // would only add rows.
       if (bytesEqual(key, bytes)) return;
-      store.canonAdd!(canonHash(key), id);
+      store.canonAdd!(hashOf(key), id);
       added++;
     }, from);
     await store.setMeta("canon.upto", String(maxId + 1));
@@ -1356,16 +1305,29 @@ export class Mind implements MindContext {
     store.eachWhole((id) => wholes.push(id));
     for (const id of wholes) await reindexContainment(this, id);
     store.commit();
-    const memo = new BoundedMap<number, Vec>(64_000_000, (v) => v.byteLength);
-    const gist = (id: number): Vec => storedGist(this, id, memo);
-    const subtree = (root: number): void => {
-      const stack = [root];
-      const seen = new Set<number>(stack);
+    await this.reindex(wholes);
+    await this.buildCanonIndex();
+    store.commit();
+    store.markDerivedCurrent();
+  }
+
+  /** Put into the vector indexes what they lack of the base: every target with
+   *  its subtree, every whole with its children, every bridge, every halo. */
+  private async reindex(wholes: readonly number[]): Promise<void> {
+    const store = this.store;
+    const memo = new BoundedMap<number, Vec>(
+      STORED_GIST_BYTES,
+      (v) => v.byteLength,
+    );
+    const put = (id: number): boolean =>
+      store.reindexGist(id, () => storedGist(this, id, memo));
+    store.eachTarget((root) => {
+      const stack = [root], seen = new Set<number>(stack);
       while (stack.length > 0) {
         const id = stack.pop()!;
         const kids = id < 0 ? null : store.get(id)?.kids;
-        if (!kids) continue;
-        store.reindexGist(id, gist(id));
+        // A target is indexed with its subtree, or not at all.
+        if (!kids || !put(id) && id === root) continue;
         for (const k of kids) {
           if (!seen.has(k)) {
             seen.add(k);
@@ -1373,31 +1335,24 @@ export class Mind implements MindContext {
           }
         }
       }
-    };
-    store.eachTarget((id) => {
-      if (id >= 0) subtree(id);
     });
     for (const id of wholes) {
-      store.reindexGist(id, gist(id));
-      for (const k of store.get(id)?.kids ?? []) {
-        if (k >= 0) store.reindexGist(k, gist(k));
-      }
+      put(id);
+      for (const k of store.get(id)?.kids ?? []) if (k >= 0) put(k);
     }
-    store.eachBridge((id) => store.reindexGist(id, gist(id)));
+    store.eachBridge(put);
     await store.reindexHalos();
-    await this.buildCanonIndex();
-    store.commit();
-    store.markDerivedCurrent();
   }
 
   /** CATCH THE DERIVED LAYER UP WITH THE BASE.  The layers commit base first,
    *  so a crash between their commits leaves the derived layer behind: the
    *  store re-derives on open what it can alone (the reverse index), and this
-   *  re-derives the containment of the deposits it had not seen — or the whole
-   *  layer, when its file was lost.  Cheap when nothing is behind (one check),
-   *  and run before every ingest: a write path, never an answer (asking never
-   *  writes). */
+   *  re-derives the containment of the deposits it had not seen and what the
+   *  vector indexes lack — or the whole layer, when its file was lost.  Cheap
+   *  when nothing is behind (one check), and run before every ingest, as the
+   *  seed's mark is: a write path, never an answer (asking never writes). */
   async repairDerived(): Promise<void> {
+    await this.store.stampSeed(this.cfg.seed);
     const from = this.store.derivedLag();
     if (from === null) return;
     if (from === 0) return this.rebuildDerived();
@@ -1406,6 +1361,8 @@ export class Mind implements MindContext {
       if (id >= from) behind.push(id);
     });
     for (const id of behind) await reindexContainment(this, id);
+    this.store.commit();
+    await this.reindex(behind);
     this.store.commit();
     this.store.markDerivedCurrent();
   }
@@ -1417,14 +1374,23 @@ export class Mind implements MindContext {
     await this.store.saveSnapshot(meta);
     return meta;
   }
-  static async load(snapshot: Uint8Array, store: Store): Promise<Mind> {
+  /** The mind a {@link save} describes, over its store.  Its parts are code
+   *  and no snapshot holds them: a mind built with its own is given them. */
+  static async load(
+    snapshot: Uint8Array,
+    store: Store,
+    parts: MindParts = {},
+  ): Promise<Mind> {
     const cfg = JSON.parse(new TextDecoder().decode(snapshot)) as MindConfig;
-    return new Mind(cfg, store, true);
+    return new Mind({ ...cfg, ...parts, store });
   }
 
-  static async loadFromStore(store: Store): Promise<Mind> {
+  static async loadFromStore(
+    store: Store,
+    parts: MindParts = {},
+  ): Promise<Mind> {
     const meta = await store.loadSnapshot();
     if (!meta) throw new Error("no snapshot in store");
-    return Mind.load(meta, store);
+    return Mind.load(meta, store, parts);
   }
 }

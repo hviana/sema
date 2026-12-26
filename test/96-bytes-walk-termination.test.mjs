@@ -90,26 +90,3 @@ test("bytes() terminates when its memo cannot hold the working set", async () =>
     }
   }
 });
-
-test("differsByOneWindow's reads are capped — no ALL-sentinel read on deposit", async () => {
-  // bounded-reads.md: the near-dedup byte check used to open with
-  // `bytesPrefix(k, Number.MAX_SAFE_INTEGER)` — the ALL sentinel, which routes
-  // to the full materialising `bytes()` — and only THEN compare lengths. A
-  // candidate the length test was about to reject had already been rebuilt byte
-  // for byte, and that read is what dragged the deposit path into the walk
-  // above. Lengths now decide first, from the `contentLen` memo.
-  const src = await import("node:fs").then((fs) =>
-    fs.readFileSync(new URL("../src/store.ts", import.meta.url), "utf8")
-  );
-  const body = src.slice(src.indexOf("private differsByOneWindow"));
-  const end = body.indexOf("\n  }\n");
-  const fn = body.slice(0, end);
-  assert.ok(
-    !fn.includes("MAX_SAFE_INTEGER"),
-    "differsByOneWindow must not read with the ALL sentinel",
-  );
-  assert.ok(
-    fn.includes("this.contentLen("),
-    "differsByOneWindow must decide on lengths before reading bytes",
-  );
-});

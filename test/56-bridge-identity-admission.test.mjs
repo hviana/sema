@@ -1,33 +1,14 @@
-// 56-bridge-identity-admission.test.mjs — the bridge's ZERO-SUBSTITUTION
-// admission: a candidate the alignment explains END TO END on BOTH sides,
-// separated from the query only by material that does not change what the
-// text SAYS, is the SAME learnt form and grounds through its own edge.
+// 56-bridge-identity-admission.test.mjs — a question that parts from a stored
+// form only by material that does not change what it SAYS is that form, and
+// answers through its own edge (src/mind/held.ts).
 //
-// "Material that does not change what it says" has ONE definition here, and it
-// is read from the corpus, never tuned (commonality.md, corpus-global
-// population): a span is EXPLAINED when it is sub-quantum (< W — typographic
-// glue) or every W-window in it is COMMON by the store's own climb (the ascent
-// saturates, or it reaches a majority of contexts). A window that reaches
-// NOTHING is novel content and is never explained — the reading that separates
-// a droppable "the process of " from a load-bearing "heavy ".
-//
-// THE GAP THIS CLOSES (measured on the 17.9M-node trained store).  The query
 // `Who wrote Romeo and Juliet?` against the trained `Who wrote "Romeo and
-// Juliet"?` — two inserted quote characters — returned honest silence.  The
-// gist is a STRUCTURAL signature, so a mid-string insertion shifts every fold
-// boundary after it: the pair scored cos 0.377, BELOW unrelated neighbours
-// like "Who wrote the opera Carmen??" (0.603).  Recall's identity tier gates
-// on identityBar (0.969 at that length) and its reach tiers on 0.875, so no
-// gist-based tier could ever see it.  Only byte-exact alignment can — and the
-// bridge, which does exactly that, refused it for producing NO substitution.
+// Juliet"?`: two marks taken out move everything after them, so the two are read
+// byte by byte, wherever each part stands, and never in place.
 //
-// WHAT MUST NOT REGRESS (the documented prefix trap, bridge.ts): when the
-// query is a strict byte-PREFIX of several candidates that continue
-// differently, the bridge must still refuse — nothing corroborates picking
-// one continuation over another, and the surplus IS the invented answer.
-// The two shapes are separated by the candidate-side test: an identity
-// candidate has ≤ W bytes beyond the alignment, a prefix candidate has its
-// whole completion beyond it.
+// The prefix trap stands beside it: a question that is a strict byte-PREFIX of
+// several forms holds none of what each goes on to say, and nothing corroborates
+// picking one continuation over another.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -37,9 +18,8 @@ import { SQliteStore } from "../dist/src/store-sqlite.js";
 const mk = () =>
   new Mind({ seed: 1, store: new SQliteStore({ path: ":memory:" }) });
 
-/** Corroboration for the query's own windows: the bridge only aligns against
- *  content whose W-windows are corpus-attested, so the fixture trains the
- *  phrasing family, not one isolated sentence. */
+/** The phrasing family, not one isolated sentence: what tells each form from the
+ *  others is stored too. */
 const TRAIN = [
   ['Who wrote "Romeo and Juliet"?', " William Shakespeare wrote it."],
   ['Who wrote "Hamlet"?', " William Shakespeare wrote it."],
@@ -87,21 +67,21 @@ test("3. a DIFFERENT trained question is not answered by its neighbour", async (
 test("4. PREFIX TRAP: a strict prefix of several candidates is still refused", async () => {
   const mind = mk();
   // Three facts sharing one prefix, each continuing differently.  A query
-  // that IS that prefix has no corroboration for any single completion; the
-  // candidate-side surplus is exactly the answer that would be invented.
+  // that IS that prefix has no corroboration for any single completion: what a
+  // form says past it is exactly the answer that would be invented.
   await mind.ingest([
     ["The capital city of France is Paris.", " It sits on the Seine."],
     ["The capital city of Spain is Madrid.", " It sits on the Manzanares."],
     ["The capital city of Italy is Rome.", " It sits on the Tiber."],
   ]);
   const a = await mind.respondText("The capital city of");
-  // Whatever the pipeline does with this, the bridge must not manufacture a
+  // Whatever the pipeline does with this, it must not manufacture a
   // country: an answer naming one of the three would be the invented
   // completion the trap describes.
   const named = ["Paris", "Madrid", "Rome"].filter((c) => a.includes(c));
   assert.ok(
     named.length !== 1 || a.includes("capital city of"),
-    `bridge invented a single completion (${named[0]}) for a bare prefix: ` +
+    `a single completion (${named[0]}) was invented for a bare prefix: ` +
       JSON.stringify(a),
   );
   await mind.store.close();
@@ -127,64 +107,6 @@ test("6. determinism: the admission is byte-exact, not scored", async () => {
   assert.equal(x, y);
   await a.store.close();
   await b.store.close();
-});
-
-// ── The scaffolding reading ────────────────────────────────────────────────
-
-test("7. an omitted CORPUS-COMMON span is explained; a RARE one is not", async () => {
-  const { windowAt } = await import("../dist/src/mind/canonical.js");
-  const { corpusN, edgeAncestors } = await import(
-    "../dist/src/mind/traverse.js"
-  );
-  const { dominates } = await import("../dist/src/geometry.js");
-
-  const mind = mk();
-  const T = [];
-  for (const x of ["A", "B", "C", "D", "E", "F", "G", "H"]) {
-    T.push([`What is the process of ${x}ation?`, ` ${x}ation is a process.`]);
-    T.push([`Tell me the process of ${x}ing.`, ` ${x}ing is a process.`]);
-  }
-  T.push(["Is heavy water wet?", " No, heavy water is not wet."]);
-  await mind.ingest(T);
-
-  const N = corpusN(mind);
-  const W = mind.space.maxGroup;
-  // The predicate under test, mirrored exactly (bridge.ts explainedSpan).
-  const explained = (text) => {
-    const b = new TextEncoder().encode(text);
-    if (b.length < W) return true;
-    for (let o = 0; o + W <= b.length; o++) {
-      const wid = windowAt(mind, b, o);
-      if (wid === null) return false;
-      const r = edgeAncestors(mind, wid, N);
-      if (r.saturated) continue;
-      if (r.roots.length === 0) return false;
-      if (!dominates(r.contextsReached, N)) return false;
-    }
-    return true;
-  };
-
-  assert.equal(
-    explained("the process of "),
-    true,
-    "corpus-common scaffolding must be droppable",
-  );
-  assert.equal(
-    explained("heavy "),
-    false,
-    "rare, discriminative content must NEVER be written off as scaffolding — " +
-      "a candidate omitting it answers a different, narrower question",
-  );
-  // The reading, not just the population: a window reaching NOTHING is novel
-  // content.  Going through reachOf (which maps both saturated and
-  // empty-rooted to Infinity) called "heavy " scaffolding and answered
-  // "Is water wet?" with "No, heavy water is not wet.".
-  assert.equal(
-    explained("zqxjwv "),
-    false,
-    "untrained content is never explained",
-  );
-  await mind.store.close();
 });
 
 test("8. EXACT query coverage — a sub-quantum query-side difference is NOT glue", async () => {

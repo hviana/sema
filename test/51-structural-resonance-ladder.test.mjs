@@ -1,8 +1,8 @@
 // 51-structural-resonance-ladder.test.mjs — the graded cross-region junction
-// ladder (exact → single-synonym → structural-resonance ANN)
-// specified this session.  See junction.ts (junctionSynonyms,
+// ladder (exact → single-synonym → structural-resonance ANN).
+// See junction.ts (junctionSynonyms,
 // loadJunctionSynonymSides) and attention.ts (crossRegionVotes,
-// structuralResonance) plus geometry.ts (composeStructuralGist).
+// structuralResonance).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,17 +11,19 @@ import { SQliteStore } from "../dist/src/store-sqlite.js";
 import {
   buildStructuralVariants,
   climbAttention,
+  electByMargin,
+  said,
   structuralResonance,
 } from "../dist/src/mind/attention.js";
+import { contentOf, shares } from "../dist/src/kernel.js";
 import { gistOf, resolve } from "../dist/src/mind/primitives.js";
 import {
   junctionContainers,
   junctionSynonyms,
   loadJunctionSynonymSides,
 } from "../dist/src/mind/junction.js";
-import { composeStructuralGist, riverFoldRaw } from "../dist/src/geometry.js";
-import { normalize } from "../dist/src/vec.js";
-import { corpusN } from "../dist/src/mind/traverse.js";
+import { cosine } from "../dist/src/vec.js";
+import { corpusN } from "../dist/src/mind/scale.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) =>
@@ -206,55 +208,27 @@ test("5. loadJunctionSynonymSides is reusable — a failed junction does not emp
 
 // ── 6-10, 13. structural-resonance variant generation + ANN per variant ──
 
-test("6-10. composeStructuralGist: deterministic, preserves slot length, never concatenates bytes", async () => {
+test("6-10. a variant spells the whole it imagines: what the index is asked is what a deposit of it holds", async () => {
+  // Both sides and the bytes between them are at hand, so the whole is folded
+  // and not estimated from its parts' vectors: its joints are the stored
+  // form's own, and the form it spells is held in full.
   const m = mk();
-  await m.ingest(ATTR_CORPUS);
-  const redV = m.store.bytesPrefix ? null : null; // placeholder, unused
-  const redTree = (await import("../dist/src/mind/primitives.js")).perceive(
+  await m.ingest([["red square", "answer beta"], ["blue circle", "gamma"]]);
+  const q = enc("red square");
+  const asked = await structuralResonance(
     m,
-    enc("red"),
+    q,
+    regionFor(m, "red", 0),
+    regionFor(m, "square", 4),
+    { leftSiblings: [], rightSiblings: [] },
+    12,
+    corpusN(m),
+    new Map(),
+    undefined,
+    undefined,
   );
-  const circleTree = (await import("../dist/src/mind/primitives.js")).perceive(
-    m,
-    enc("circle"),
-  );
-
-  const parts = [
-    { v: redTree.v, len: 3 },
-    { v: circleTree.v, len: 6 },
-  ];
-  const g1 = composeStructuralGist(m.space, parts);
-  const g2 = composeStructuralGist(m.space, parts);
-  assert.deepEqual(
-    Array.from(g1),
-    Array.from(g2),
-    "composition must be deterministic",
-  );
-
-  // The composed vector is NOT byte-identical to gistOf(concat(left,right)):
-  // no endpoint-byte concatenation ever happens.
-  const { gistOf } = await import("../dist/src/mind/primitives.js");
-  const concatGist = gistOf(m, enc("redcircle"));
-  let same = g1.length === concatGist.length;
-  if (same) {
-    for (let i = 0; i < g1.length; i++) {
-      if (Math.abs(g1[i] - concatGist[i]) > 1e-6) {
-        same = false;
-        break;
-      }
-    }
-  }
-  assert.ok(
-    !same,
-    "composeStructuralGist must NOT reproduce gistOf(concat(left,right))",
-  );
-
-  // A zero-length part contributes nothing (never divides by zero / NaNs).
-  const withEmpty = composeStructuralGist(m.space, [
-    { v: redTree.v, len: 0 },
-    { v: circleTree.v, len: 6 },
-  ]);
-  assert.ok(withEmpty.every((x) => Number.isFinite(x)));
+  assert.equal(dec(m.store.bytes(asked.proposal.id)), "red square");
+  assert.equal(asked.proposal.held, 1, "the stored whole holds all of it");
   await m.store.close();
 });
 
@@ -319,27 +293,6 @@ test("21. the full ladder (attention) is deterministic across repeated calls and
   assert.deepEqual(results[0], results[1]);
 });
 
-// ── 20. no endpoint-byte concatenation / rewritten-query gist anywhere ──
-
-test("20. composeStructuralGist's raw building block (riverFoldRaw) is reused, not duplicated", async () => {
-  const m = mk();
-  await m.ingest(ATTR_CORPUS);
-  // riverFoldRaw is EXPORTED and reused by composeStructuralGist rather than
-  // a second copy of the fold's mathematics — assert both are callable and
-  // agree on a trivial single-item fold (structural sanity, not a full
-  // fold-equivalence proof).
-  const { gistOf } = await import("../dist/src/mind/primitives.js");
-  const v = gistOf(m, enc("red"));
-  const dir = Float32Array.from(v);
-  normalize(dir);
-  const folded = riverFoldRaw(m.space, [{
-    tree: { v: dir, leaf: null, kids: null },
-    len: 3,
-  }]);
-  assert.equal(folded.len, 3);
-  await m.store.close();
-});
-
 // ── 7, 8, 9. structural-resonance variant generation (mandatory classes) ─
 
 function regionFor(m, text, start) {
@@ -367,18 +320,17 @@ test("7/8/9. buildStructuralVariants includes exact-exact and every LICENSED syn
   );
   assert.ok(sides.leftSiblings.length > 0, "sanity: crimson has halo siblings");
 
-  const { variants, exactLeft, exactRight } = buildStructuralVariants(
+  const variants = buildStructuralVariants(
     m,
     ra,
     rb,
     sides,
-    new Map(),
     q,
   );
   assert.equal(variants[0].kind, "exact-exact");
   assert.equal(variants[0].semanticConfidence, 1);
-  assert.equal(variants[0].left, exactLeft);
-  assert.equal(variants[0].right, exactRight);
+  assert.equal(dec(variants[0].left), "crimson");
+  assert.equal(dec(variants[0].right), "square");
   assert.ok(
     variants.some((v) =>
       v.kind === "left-synonym" && v.leftSiblingId === redId
@@ -396,9 +348,8 @@ test("7/8/9. buildStructuralVariants includes exact-exact and every LICENSED syn
     regionFor(r, "crimson", 0),
     regionFor(r, "square", 13),
     await loadJunctionSynonymSides(r, enc("crimson"), enc("square")),
-    new Map(),
     q,
-  ).variants;
+  );
   const red = resolve(r, enc("red"));
   assert.ok(
     !refuted.some((v) => v.leftSiblingId === red),
@@ -419,57 +370,36 @@ test("11. synonym variants are bounded to haloQueryK, in addition to the always-
     enc("crimson"),
     enc("square"),
   );
-  const { variants } = buildStructuralVariants(
+  const variants = buildStructuralVariants(
     m,
     ra,
     rb,
     sides,
-    new Map(),
     enc("crimson then square"),
   );
   assert.ok(variants.length <= 1 + m.cfg.haloQueryK);
   await m.store.close();
 });
 
-// ── 12. synonym variants preserve ORIGINAL endpoint slot lengths, never
-//    replace query bytes ─────────────────────────────────────────────────
+// ── 12. a sibling stands in its region's place as the corpus writes it ───
 
-test("12. a sibling's structural part keeps the ORIGINAL query-region slot length", async () => {
+test("12. a sibling is spelled as it is stored, whatever its region's length", async () => {
   const m = mk();
-  await m.ingest(SYN_ATTR_CORPUS);
-  const ra = regionFor(m, "crimson", 0); // 7 bytes
-  const rb = regionFor(m, "square", 13); // 6 bytes
-  const sides = await loadJunctionSynonymSides(
+  await m.ingest(LICENSED_SYN_CORPUS);
+  const variants = buildStructuralVariants(
     m,
-    enc("crimson"),
-    enc("square"),
-  );
-  const { variants } = buildStructuralVariants(
-    m,
-    ra,
-    rb,
-    sides,
-    new Map(),
+    regionFor(m, "crimson", 0),
+    regionFor(m, "square", 13),
+    await loadJunctionSynonymSides(m, enc("crimson"), enc("square")),
     enc("crimson then square"),
   );
-  for (const v of variants) {
-    assert.equal(
-      v.left.len,
-      ra.end - ra.start,
-      "left slot length must stay the ORIGINAL region length",
-    );
-    assert.equal(
-      v.right.len,
-      rb.end - rb.start,
-      "right slot length must stay the ORIGINAL region length",
-    );
-  }
-  // And the sibling's own vector is genuinely different content from the
-  // exact endpoint direction (a real substitution of DIRECTION only).
-  const leftSynonym = variants.find((v) => v.kind === "left-synonym");
-  if (leftSynonym) {
-    assert.notDeepEqual(Array.from(leftSynonym.left.v), Array.from(ra.v));
-  }
+  const swapped = variants.find((v) => v.kind === "left-synonym");
+  assert.equal(
+    dec(swapped.left),
+    dec(m.store.bytes(swapped.leftSiblingId)),
+    "the sibling's own bytes, neither cut nor stretched to the region's",
+  );
+  assert.equal(dec(swapped.right), "square");
   await m.store.close();
 });
 
@@ -506,7 +436,6 @@ test("13/18. structuralResonance composes the real middle query bytes and applie
     ra,
     rb,
     sides,
-    new Map(),
     12,
     N,
     new Map(),
@@ -521,11 +450,11 @@ test("13/18. structuralResonance composes the real middle query bytes and applie
     assert.ok(result.idf > 0);
     assert.ok(result.reach.roots.length > 0);
     assert.ok(!result.reach.saturated);
-    // effectiveScore = annScore * semanticConfidence (item 14).
+    // effectiveScore = held * semanticConfidence (item 14).
     assert.ok(
       Math.abs(
         result.proposal.effectiveScore -
-          result.proposal.annScore * result.proposal.semanticConfidence,
+          result.proposal.held * result.proposal.semanticConfidence,
       ) < 1e-9,
     );
   }
@@ -533,52 +462,6 @@ test("13/18. structuralResonance composes the real middle query bytes and applie
 });
 
 // ── 15. merged duplicate candidate ids retain the BEST effective proposal ─
-
-test("15. two variants proposing the SAME candidate keep only the higher-effectiveScore one", async () => {
-  const m = mk();
-  await m.ingest(SYN_ATTR_CORPUS);
-  const ra = regionFor(m, "crimson", 0);
-  const rb = regionFor(m, "square", 13);
-  const sides = await loadJunctionSynonymSides(
-    m,
-    enc("crimson"),
-    enc("square"),
-  );
-  const { variants } = buildStructuralVariants(
-    m,
-    ra,
-    rb,
-    sides,
-    new Map(),
-    enc("crimson then square"),
-  );
-  // Directly exercise the merge logic's contract: build two synthetic
-  // proposals for the SAME id with different effectiveScore and confirm the
-  // higher one is what a caller keeps (mirrors betterProposal's tie-break,
-  // exercised end-to-end through structuralResonance in test 13/18 too).
-  const query = enc("crimson then square");
-  const N = corpusN(m);
-  const result = await structuralResonance(
-    m,
-    query,
-    ra,
-    rb,
-    sides,
-    new Map(),
-    12,
-    N,
-    new Map(),
-    undefined,
-    undefined,
-  );
-  // No assertion failure regardless of outcome — the real contract (merge
-  // keeps the best) is that structuralResonance never throws when several
-  // variants collide on one id, and any returned pick's effectiveScore is
-  // the MAXIMUM among that id's contributing variants — checked directly
-  // against a fresh independent computation for at least one variant/hit.
-  assert.ok(result === null || typeof result.proposal.id === "number");
-  await m.store.close();
-});
 
 // ── 22. all existing tests pass — enforced by running the full suite
 //    (`npm test`), not re-asserted here; this file only adds coverage. ──
@@ -626,4 +509,277 @@ test("13. double-synonym: both sides replaced, each by an equivalent the corpus 
     ["red square"],
   );
   await m.store.close();
+});
+
+// ── The contrastive election (`electByMargin`) ───────────────────────────
+//
+// The bytes of each form say what it holds of the span and what the two
+// explain of one another; what a form concludes is given (`leads`), so each
+// case states exactly who competes with whom.
+
+const elect = (span, forms, opts = {}) => {
+  const mind = opts.mind;
+  const reach = new Map();
+  const said = forms.map(({ bytes, leads }, i) => {
+    const [held, back] = shares(contentOf(span), contentOf(bytes));
+    const id = 1000 + i;
+    reach.set(id, {
+      roots: leads,
+      contextsReached: leads.length,
+      saturated: false,
+    });
+    return { id, held, mutual: held * back, bytes, leads };
+  }).sort((a, b) => b.mutual - a.mutual);
+  const seen = [];
+  const won = electByMargin(mind, 100, reach, said, 1 / 32, {
+    examined: (i) => seen.push(i),
+    ...(opts.excluded ? { excluded: opts.excluded } : {}),
+  });
+  return { ...won, winner: said[won.at], against: said[won.rival], seen, said };
+};
+const orders = (xs) =>
+  xs.length < 2
+    ? [xs]
+    : xs.flatMap((x, i) =>
+      orders(xs.filter((_, j) => j !== i)).map((o) => [x, ...o])
+    );
+/** `n` bytes, the first `shared` the span's own (byte i is i), the rest none
+ *  of its. */
+const opening = (n, shared) =>
+  Uint8Array.from({ length: n }, (_, i) => (i < shared ? i : 128 + i));
+
+test("a rival is not hidden by a lesser one that explains the span better than it", async () => {
+  const mind = mk();
+  const span = opening(32, 32);
+  const A = { bytes: opening(27, 26), leads: [1] };
+  const B = { bytes: opening(21, 20), leads: [2] };
+  const C = { bytes: opening(42, 27), leads: [3] };
+  // A is what the span and a form explain best of one another; C holds more of
+  // the span and concludes otherwise; B is less than A on both.
+  const [a, b, c] = [A, B, C].map(({ bytes }) => {
+    const [held, back] = shares(contentOf(span), contentOf(bytes));
+    return { held, mutual: held * back };
+  });
+  assert.ok(a.mutual > b.mutual && b.mutual > c.mutual, "the premise's order");
+  assert.ok(c.held > a.held && a.held > b.held, "and what each holds");
+
+  for (const forms of [...orders([A, C]), ...orders([A, B, C])]) {
+    const won = elect(span, forms, { mind });
+    assert.equal(won.winner.leads[0], 1);
+    assert.equal(won.against.leads[0], 3, "the rival that holds most decides");
+    assert.equal(won.margin, a.held - c.held);
+    assert.equal(won.elected, false);
+  }
+  // Without C the span does tell A from B.
+  assert.equal(elect(span, [A, B], { mind }).elected, true);
+  await mind.store.close();
+});
+
+test("no lesser competitor turns a refusal into an election, in any order", async () => {
+  const mind = mk();
+  // A plain LCG: every draw is the same in every run.
+  let x = 51;
+  const draw = (n) =>
+    Math.floor(
+      (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296 * n,
+    );
+  let refused = 0;
+  for (let round = 0; round < 400; round++) {
+    const span = opening(16 + draw(24), 64);
+    const form = (leads) => {
+      const from = draw(span.length - 4);
+      const kept = span.subarray(from, from + 4 + draw(span.length - from - 3));
+      const own = Uint8Array.from({ length: draw(40) }, () => 100 + draw(120));
+      return { bytes: Uint8Array.from([...kept, ...own]), leads: [leads] };
+    };
+    const forms = Array.from({ length: 2 + draw(3) }, (_, i) => form(i));
+    const before = elect(span, forms, { mind });
+    if (before.elected) continue;
+    refused++;
+    const lesser = form(99);
+    const [held, back] = shares(contentOf(span), contentOf(lesser.bytes));
+    if (held >= before.winner.held || held * back >= before.winner.mutual) {
+      continue;
+    }
+    for (const o of [[lesser, ...forms], [...forms, lesser]]) {
+      const after = elect(span, o, { mind });
+      assert.equal(after.elected, false, `round ${round}`);
+      assert.equal(after.margin, before.margin);
+    }
+  }
+  assert.ok(refused > 20, `the draw must refuse (${refused})`);
+  await mind.store.close();
+});
+
+test("a long form that concludes what the winner does stands for it, and one that concludes otherwise against it", async () => {
+  const mind = mk();
+  const span = enc("planet.");
+  const word = { bytes: enc("plan"), leads: [1, 2] };
+  const holders = [
+    { bytes: enc("The largest planet is Jupiter."), leads: [1] },
+    { bytes: enc("What is the largest planet of all?"), leads: [2] },
+  ];
+  const won = elect(span, [word, ...holders], { mind });
+  assert.equal(won.winner.bytes, word.bytes, "the word speaks for the span");
+  assert.equal(won.rival, null, "nothing concludes otherwise");
+  assert.equal(won.elected, true);
+  assert.ok(won.held > won.winner.held, "its conclusion holds what they hold");
+
+  // The same length and the same share, leading elsewhere: the span does not
+  // tell the two apart.
+  const apart = { bytes: enc("The nearest planet is Mercury."), leads: [3] };
+  const lost = elect(span, [word, holders[0], apart], { mind });
+  assert.equal(lost.against.leads[0], 3);
+  assert.equal(lost.elected, false);
+  await mind.store.close();
+});
+
+test("a conclusion stands with the form that holds most of the span, and an excluded one with none", async () => {
+  const mind = mk();
+  const span = opening(32, 32);
+  const winner = { bytes: opening(27, 26), leads: [1] };
+  // Two forms of one conclusion: the one that explains the span better holds
+  // less of it.
+  const twice = [
+    { bytes: opening(21, 20), leads: [2] },
+    { bytes: opening(42, 27), leads: [2] },
+  ];
+  assert.equal(elect(span, [winner, ...twice], { mind }).elected, false);
+  const excluded = (roots) => roots[0] === 2;
+  assert.equal(
+    elect(span, [winner, ...twice], { mind, excluded }).elected,
+    true,
+  );
+  await mind.store.close();
+});
+
+test("an election reads no more reaches than it has proposals", async () => {
+  const mind = mk();
+  const span = opening(32, 32);
+  const forms = Array.from(
+    { length: 12 },
+    (_, i) => ({ bytes: opening(30 + i, 27 - i), leads: [i % 2] }),
+  );
+  const { seen, said } = elect(span, forms, { mind });
+  assert.equal(new Set(seen).size, seen.length);
+  assert.ok(seen.length <= said.length);
+  await mind.store.close();
+});
+
+/** Every seed's answer to `question`. */
+const everySeed = async (names, question, wants) => {
+  const PLACES = ["harbor", "castle", "library", "tower", "market"];
+  for (let seed = 1; seed <= 12; seed++) {
+    const m = mk(seed);
+    await m.ingest(
+      names.map(([e, v], i) => [e, `${e} is famous for the ${v} ${PLACES[i]}`]),
+    );
+    const answer = await m.respondText(question);
+    for (const want of wants) assert.match(answer, want, `seed ${seed}`);
+    await m.store.close();
+  }
+};
+
+test("a lesser form of another conclusion does not refuse the name a question ends on", async () => {
+  // `Guquidi` and `Diquidi` share their ending; which of their longer forms the
+  // index proposes changes with the seed.
+  await everySeed(
+    [
+      ["Difoce", "Panalwa"],
+      ["Zotel", "Xegonha"],
+      ["Guquidi", "Numo"],
+      ["Diquidi", "Papa"],
+      ["Pamarwa", "Zoquigu"],
+    ],
+    "Guquidi and the Papa tower",
+    [/Numo library/, /Diquidi is famous for the Papa tower/],
+  );
+});
+
+test("a whole that concludes only what one of its sides does is no joint evidence", async () => {
+  // Every form writes ` the `, so the side it stands in votes for all five; a
+  // whole spelled with it that leads to one of them says nothing that side has
+  // not.
+  await everySeed(
+    [
+      ["Gonwa", "Cenaltel"],
+      ["Fodi", "Nutapa"],
+      ["Tagu", "Molo"],
+      ["Loha", "Zobri"],
+      ["Sendi", "Nuzoha"],
+    ],
+    "Loha and the Molo library",
+    [/Zobri tower/, /Tagu is famous for the Molo library/],
+  );
+});
+
+test("a rival too long to be read is still a rival", async () => {
+  const mind = mk();
+  let x = 5;
+  const noise = (n) =>
+    Uint8Array.from(
+      { length: n },
+      () => 128 + (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) % 97,
+    );
+  const span = opening(8, 8);
+  // Whole, or with a byte of it damaged.
+  for (const damaged of [false, true]) {
+    const written = span.slice();
+    if (damaged) written[5] ^= 1;
+    const around = (n) =>
+      Uint8Array.from([...noise(n), ...written, ...noise(n)]);
+    // What is read of a form ends at √D times the span.
+    const read = span.length * Math.sqrt(mind.store.D);
+    const near = around(20);
+    for (const n of [read / 2 - 8, read / 2 + 8, read]) {
+      const long = around(n);
+      await mind.ingest([[near, "one"], [long, "two"]]);
+      const v = gistOf(mind, span);
+      const hits = [near, long].map((form) => ({
+        id: resolve(mind, form),
+        score: cosine(v, gistOf(mind, form)),
+      }));
+      const held = said(mind, span, hits);
+      const reach = new Map(
+        hits.map(({ id }, i) => [id, {
+          roots: [i],
+          contextsReached: 1,
+          saturated: false,
+        }]),
+      );
+      const won = electByMargin(mind, 100, reach, held, 1 / 32);
+      assert.equal(won.elected, false, `a rival of ${long.length} bytes`);
+    }
+  }
+  await mind.store.close();
+});
+
+test("the longer the form around a span, the less the two explain of one another", async () => {
+  const mind = mk();
+  let x = 5;
+  const noise = (n) =>
+    Uint8Array.from(
+      { length: n },
+      () => 128 + (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) % 97,
+    );
+  const span = opening(8, 8);
+  const read = span.length * Math.sqrt(mind.store.D);
+  // Read whole up to `read` bytes, and in the stretch it shares past them, where
+  // the cosine estimates it: two lengths are told apart there by more than its
+  // noise, 1/√D.
+  const forms = [0.5, 0.9, 1.1, 16].map((k) =>
+    Uint8Array.from([...span, ...noise(Math.round(read * k) - span.length)])
+  );
+  await mind.ingest(forms.map((form, i) => [form, `fact ${i}`]));
+  const v = gistOf(mind, span);
+  const order = said(
+    mind,
+    span,
+    forms.map((form) => ({
+      id: resolve(mind, form),
+      score: cosine(v, gistOf(mind, form)),
+    })),
+  ).map(({ id }) => forms.findIndex((form) => resolve(mind, form) === id));
+  assert.deepEqual(order, [0, 1, 2, 3]);
+  await mind.store.close();
 });

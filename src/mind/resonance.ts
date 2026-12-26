@@ -1,23 +1,25 @@
 // resonance.ts — Pattern A: Resonance Search.
 //
 //   Address → Resonate → filter by Traverse/Read predicates → transform.
-//   Used by bridge, recallByResonance, meaningOf; pivotInto (exact only).
-//   (The graded locate() matcher formerly here lives in match.ts.)
+//   Used by bridge, recallByResonance, meaningOf; pivotsOf (exact only).
 import { rItem } from "./trace.js";
 
-import { cosine, Vec } from "../vec.js";
+import { mutual } from "../kernel.js";
 import { LifeMemo } from "../memo.js";
-import { mergeThreshold } from "../geometry.js";
-import { concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
+import { phraseCap } from "../geometry.js";
+import { bytesEqual, concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
+import { windowIds } from "./canonical.js";
+import { unexplainedSpans } from "./derivation.js";
+import { isWrittenAs } from "./align.js";
 import type { MindContext } from "./types.js";
 import { gistOf, read, resolve } from "./primitives.js";
-import { argmaxCosine, candidateGist, hubBound } from "./traverse.js";
+import { contentAt } from "./traverse.js";
+import { hubBound } from "./scale.js";
+import { cachedRead, walkCache } from "./holders.js";
 import {
-  cachedRead,
   type Junction,
   junctionContainers,
   junctionSynonyms,
-  walkCache,
 } from "./junction.js";
 import { thingsIn } from "./recognition.js";
 
@@ -31,22 +33,22 @@ import { thingsIn } from "./recognition.js";
 //      similarity guess: any deposit containing L's bytes shares L's node (or
 //      L's canonical-window ids — position-independent identities), so
 //      climbing parents + containment links from L and R reaches every
-//      container exactly.  The legacy resonance seed (gist of the bare
+//      container exactly.  The resonance seed (gist of the bare
 //      concatenation — an object never learnt) could rank the true container
 //      out of its top-k; the ascent cannot.
 //
 //   2. EDGE JUNCTIONS.  A continuation edge IS junction information: when a
 //      learnt continuation of L contains R, the prefix before R is the learnt
 //      glue ("what comes after L on the way to R"); symmetrically, a learnt
-//      context of R that contains L yields its suffix after L.  The legacy
+//      context of R that contains L yields its suffix after L.  The
 //      bridge ignored edges entirely.
 //
-//   3. RESONANCE (the legacy path), kept as the last resort: containment
+//   3. RESONANCE, the last resort: containment
 //      links absent or saturated, the ANN may still surface a container.
 //
 // Selection among several junctions: the response guide (ctx._edgeGuide — the
-// same disambiguator every projection uses) picks by gist resonance through
-// the session gist cache; ties prefer the SHORTEST interior (a junction
+// same disambiguator every projection uses) picks the container the question
+// and it say most of one another (kernel.ts, `mutual`); ties prefer the SHORTEST interior (a junction
 // should not insert unnecessary glue), then the lowest node id
 // (deterministic, a property of the corpus, not the seed).  An EMPTY interior
 // found by evidence is a confirmed adjacency — returned as such, never
@@ -62,8 +64,11 @@ function pickJunction(
   if (cands.length === 1) return cands[0];
   const guide = ctx._edgeGuide;
   const scored = cands.map((c) => {
-    const g = guide !== null ? candidateGist(ctx, c.id) : null;
-    return { ...c, score: g !== null && guide !== null ? cosine(guide, g) : 0 };
+    const content = guide === null ? null : contentAt(ctx, c.id);
+    return {
+      ...c,
+      score: content === null ? 0 : mutual(guide!, content),
+    };
   });
   scored.sort((a, b) =>
     b.score - a.score ||
@@ -150,21 +155,12 @@ export async function bridge(
   let memo: Map<string, Uint8Array | null> | undefined;
   let memoKey: string | undefined;
   if (ctx.climbMemo !== null) {
-    // Per guide: the pick among several junctions reads the question's gist
+    // Per guide: the pick among several junctions reads the question
     // (`pickJunction`), and a conversation's memos outlive one question.
     const life = ctx._edgeGuide ?? ctx.climbMemo;
     memo = bridgeMemo.of(life);
-    // KEYED ON BYTES, NOT ON TEXT.  This key used to be built with
-    // `decodeText`, which decodes lossily AND strips NUL — so it is not
-    // injective on raw bytes, and a cache key that is not injective returns
-    // one input's answer for another's.  `bridge` takes arbitrary byte
-    // strings, and this system pads with NUL, so the collision is reachable:
-    // [65,0,66] and [65,66,0] have the same length and both decode to "AB",
-    // giving them the same key and the same cached bridge.
-    //
-    // `latin1` maps each byte to exactly one code unit and is therefore
-    // injective; both lengths are included so the two sides cannot be
-    // confused by a shared boundary, which is what the separator was for.
+    // Keyed on bytes: `latin1` is injective where decoding is not, and the two
+    // lengths keep the sides apart.
     memoKey = `${interiorAllowance ?? -1}:${left.length}:${right.length}:` +
       latin1(left) + latin1(right);
     const hit = memo.get(memoKey);
@@ -191,7 +187,7 @@ async function bridgeUncached(
   // allowance.  This is what lets the identity walks read every candidate
   // with a hard byte cap instead of reconstructing corpus-sized deposits.
   const maxInterior = interiorAllowance ??
-    (left.length + right.length) * ctx.space.maxGroup;
+    phraseCap(left.length + right.length, ctx.space.maxGroup);
   const maxContainer = joined.length + maxInterior;
 
   // Tier 1 — junction containers, by content-addressed identity.
@@ -244,32 +240,34 @@ async function bridgeUncached(
     return synonym.interior;
   }
 
-  // Tier 4 — the legacy resonance path (approximate, last resort).
+  // Tier 4 — resonance (approximate, last resort).
   const hits = await ctx.store.resonate(
     gistOf(ctx, joined),
     ctx.cfg.recallQueryK * 2,
   );
-  // `hits` arrive nearest-first, so the first containment-passing hit is also
-  // the best-scoring container — no further evidence comparison is needed.
-  for (const h of hits) {
-    // Same phrase-scale cap as the identity tiers: a hit longer than any
-    // admissible container is skipped without reconstructing it.
-    const f = read(ctx, h.id, maxContainer + 1);
-    if (f.length > maxContainer) continue;
-    if (f.length <= joined.length) continue; // no room for a connector
-    const li = indexOf(f, left, 0);
-    if (li < 0) continue;
-    const ri = indexOf(f, right, li + left.length);
-    if (ri < 0) continue;
-    ctx.trace?.step(
-      "bridge",
-      [rItem(left, "left"), rItem(right, "right")],
-      [rItem(f.subarray(li + left.length, ri), "connector", h.id)],
-      "resonant container — found by whole-gist resonance (approximate fallback)",
-    );
-    return f.subarray(li + left.length, ri);
-  }
-  return null;
+  const resonant = pickJunction(
+    ctx,
+    hits.flatMap((h): Junction[] => {
+      // Same phrase-scale cap as the identity tiers: a hit longer than any
+      // admissible container is skipped without reconstructing it.
+      const f = read(ctx, h.id, maxContainer + 1);
+      if (f.length > maxContainer) return [];
+      if (f.length <= joined.length) return []; // no room for a connector
+      const li = indexOf(f, left, 0);
+      if (li < 0) return [];
+      const ri = indexOf(f, right, li + left.length);
+      if (ri < 0) return [];
+      return [{ id: h.id, interior: f.subarray(li + left.length, ri) }];
+    }),
+  );
+  if (resonant === null) return null;
+  ctx.trace?.step(
+    "bridge",
+    [rItem(left, "left"), rItem(right, "right")],
+    [rItem(resonant.interior, "connector", resonant.id)],
+    "resonant container — found by whole-gist resonance (approximate fallback)",
+  );
+  return resonant.interior;
 }
 
 /** Join two spans with the learnt connector between them, when one exists —
@@ -297,9 +295,9 @@ export async function joinWithBridge(
   return concatBytes([left, link, right]);
 }
 
-/** The pivot a produced answer bridges through: the longest UNCONSUMED learnt
- *  CONTEXT (a node bearing a continuation edge) whose bytes `answer` literally
- *  contains.  Candidates are the stored forms recognition reads in the answer
+/** The pivots a produced answer may bridge through, longest first: the
+ *  UNCONSUMED learnt CONTEXTS (nodes bearing a continuation edge) whose bytes
+ *  `answer` literally contains.  Candidates are the stored forms recognition reads in the answer
  *  (content-addressed, every offset), then confirmed by exact byte
  *  containment.
  *
@@ -315,12 +313,12 @@ export async function joinWithBridge(
  *  overlap, so C3's further term — "Mona Lisa", inside the seat sentence but
  *  part of NEITHER analog — stays a candidate; whether the walk steps through
  *  it is the naming rule's decision (reasoning.ts, evidence.md). */
-export async function pivotInto(
+export function pivotsOf(
   ctx: MindContext,
   answer: Uint8Array,
   consumed: ReadonlySet<number>,
   voiced: readonly Uint8Array[] = [],
-): Promise<number | null> {
+): number[] {
   // THE THINGS THE ANSWER HOLDS (`thingsIn`): the stored forms recognition
   // reads in it and in its canonical spelling, each a thing — learnt WHOLE by
   // a deposit, leading on — with the span where the answer holds it.  The one
@@ -333,49 +331,39 @@ export async function pivotInto(
   // pivoting through `s=70`, a four-byte tail of `latency_ms=70`, onto an
   // unrelated record.  The separator is not length — `Paris`, `Jupiter`,
   // `Mona Lisa` are short too — but what the deposit RECORDED: `Paris` was
-  // learnt whole, `s=70` only as a piece.  (A resonance sweep of the answer's
-  // sub-regions beside recognition proposed nothing more, and a structural
-  // reading of the thing — no parents and no containers — answered the same;
-  // both measured on the suite and 900 fresh queries.)
+  // learnt whole, `s=70` only as a piece.
   //
-  // LONGEST WINS, the corpus's order on a tie (recognition's, exact spelling
-  // first): the span IS the thing's length, so the first candidate passing the
-  // filters in descending length decides.
-  const ranked = thingsIn(ctx, answer)
+  // LONGEST FIRST, the corpus's order on a tie (recognition's, exact spelling
+  // first): the span IS the thing's length.
+  return thingsIn(ctx, answer)
     .filter((t) => !consumed.has(t.id))
     .map((t, index) => ({ ...t, index }))
+    .filter(({ span: [s, e] }) =>
+      !voiced.some((v) => indexOf(v, answer.subarray(s, e), 0) >= 0)
+    )
     .sort((a, b) =>
       (b.span[1] - b.span[0]) - (a.span[1] - a.span[0]) || a.index - b.index
-    );
-  for (const t of ranked) {
-    const bytes = answer.subarray(t.span[0], t.span[1]);
-    if (voiced.some((v) => indexOf(v, bytes, 0) >= 0)) continue;
-    return t.id;
-  }
-  return null;
+    )
+    .map((t) => t.id);
 }
 
-/** Which of the given labelled forms a span MEANS — generic resonance over
- *  perceived gists.  Each anchor form's gist is memoised; the span's gist
- *  is matched against them.  Returns null when nothing resonates closely
- *  enough — the caller declines rather than guessing. */
-const anchorGists = new LifeMemo<Array<{ name: string; v: Vec }>>();
-export async function meaningOf(
+/** Which of the given labelled forms a span IS: the one it spells exactly, else
+ *  the one it writes but for damage ({@link isWrittenAs}), where no two are written
+ *  so.  What the memory holds is what it says and no other thing damaged.  null
+ *  when it is none of them — the caller declines rather than guessing. */
+export function meaningOf(
   ctx: MindContext,
   bytes: Uint8Array,
   anchors: ReadonlyArray<{ name: string; form: Uint8Array }>,
-): Promise<string | null> {
-  if (bytes.length === 0 || anchors.length === 0) return null;
-  const gists = anchorGists.of(
-    anchors,
-    () => anchors.map((a) => ({ name: a.name, v: gistOf(ctx, a.form) })),
+): string | null {
+  const exact = anchors.find((a) => bytesEqual(bytes, a.form));
+  const held = [...windowIds(ctx, bytes).keys()]
+    .map((o): [number, number] => [o, o + ctx.space.maxGroup]);
+  if (
+    exact !== undefined || unexplainedSpans(bytes.length, held).length === 0
+  ) return exact?.name ?? null;
+  const meant = new Set(
+    anchors.filter((a) => isWrittenAs(ctx, bytes, a.form)).map((a) => a.name),
   );
-  const qv = gistOf(ctx, bytes);
-  const found = argmaxCosine(
-    qv,
-    gists,
-    (g) => g.v,
-    mergeThreshold(ctx.store.D),
-  );
-  return found?.item.name ?? null;
+  return meant.size === 1 ? [...meant][0] : null;
 }

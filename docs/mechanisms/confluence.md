@@ -14,7 +14,7 @@ a set intersection by content-addressed window identity (`windowsOf`): a window
 present in both constraints' evidence and absent from the question. The windows
 propose a run and the bytes decide it: a meet is a run one text of each holds
 whole (`heldRuns`), else windows held apart weave `oln is Thomas Li`. Another
-instance of the question is no stream (`otherInstance`, `evidence.md`).
+instance of the question is no stream (`Held.isAnother`, `evidence.md`).
 
 **A constraint says what its anchor establishes.** An anchor binds the question
 by its own bytes, but what it says of the open seat may be in its continuation.

@@ -3,7 +3,10 @@
 // GraphSearchHost is defined first (minimal imports) so GraphSearch can import
 // it without pulling in the full MindContext.
 
+import type { Held } from "./held.js";
+import type { Thought } from "./pipeline.js";
 import type { Vec } from "../vec.js";
+import type { Content } from "../kernel.js";
 import type { Sema } from "../sema.js";
 import type { BoundedMap, Store } from "../store.js";
 import type { Space } from "../sema.js";
@@ -15,19 +18,8 @@ import type { Rationale } from "./rationale.js";
 import type { WindowIndex } from "./evidence.js";
 import type { ContentFold, Grid } from "../geometry.js";
 
-/** One {@link MindContext._depositTrees} entry — see that field's doc.
- *
- *  A PURE WORK CACHE.  It carries the already-folded content segments of a
- *  deposited stream so a longer stream sharing its byte prefix can skip
- *  refolding them.  It holds no turn boundaries and no continuation proof
- *  because the deposit fold imposes nothing: reuse is bit-identical to a cold
- *  fold, so a hit can only save time, never change a tree. */
-export interface DepositCacheEntry {
-  /** The plain content fold's reusable segment state. */
-  content: ContentFold;
-}
-import { bytesEqual, concatBytes, indexOf } from "../bytes.js";
-import { restates } from "./derivation.js";
+import { concatBytes } from "../bytes.js";
+import { restates, type Span, unionSpans } from "./derivation.js";
 import { dominates } from "../geometry.js";
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -59,7 +51,8 @@ export interface GraphSearchHost {
     starts: ReadonlySet<number>;
   };
   chooseNext?(node: number): number | undefined;
-  /** The next link of a chain, where decided (traverse.ts, `chainNext`). */
+  /** The next link of a chain, where the question names it (choice.ts,
+   *  `chainNext`). */
   chainNext?(node: number): number | undefined;
   /** The lengths `p` for which `prefix ‖ tail[0..p]` IS A STORED NODE, ascending
    *  — the join's candidate set, in the tail's own coordinates.  Optional: a host
@@ -121,9 +114,6 @@ export interface Recognition {
   starts: Set<number>;
 }
 
-/** How the consensus climb weights a region's Document-Frequency reach. */
-export type DFMode = "inverse" | "direct" | "combined";
-
 /** One POINT OF ATTENTION the consensus climb resolved. */
 export interface Attention {
   /** The learnt context this point resolves to. */
@@ -131,7 +121,7 @@ export interface Attention {
   /** IDF-weighted consensus vote — the strength that orders points. */
   vote: number;
   /** The query span of the point's STRONGEST contributing region — the argmax
-   *  over `wFocus` (see `peak`, which is that same region's weight), NOT a
+   *  over `w` (see `peak`, which is that same region's weight), NOT a
    *  union or hull over every region that voted.  Measured on test/24 3.2: the
    *  winning anchor's span here was 2 bytes while its contributing regions
    *  together covered most of the query.  It is the minimal honest statement
@@ -143,64 +133,28 @@ export interface Attention {
   end: number;
   /** The largest SINGLE region's contribution to this point's pooled vote —
    *  the weight of the very region `start`..`end` delimits (both are the
-   *  argmax over `wFocus`), so the two fields describe one region: its
+   *  argmax over `w`), so the two fields describe one region: its
    *  strength and its place.
    *  `vote` is a sum over every region that agreed, so it grows with how many
    *  places corroborated; `peak` is what the strongest one of them said on its
-   *  own.  THIS USED TO PRESCRIBE THE WRONG OPERAND.  It read: "a consumer
-   *  holding this point to consensusFloor(N) — a bar that prices ONE region's
-   *  maximally-discriminative evidence — must read `peak`, not `vote`."  The
-   *  engine reads the POOLED vote, and thresholds.md derives the floor for
-   *  exactly that ("Pooled-vote significance floor": one maximally-specific
-   *  region contributes at most ln N, and ln(N)+1/2 demands corroboration
-   *  BEYOND one region).  MEASURED across 27 anchors on 6 queries: all 11
-   *  admissions cleared the floor by the sum and NONE by `peak` alone — a gate
-   *  reading `peak` would refuse every root the engine elects.  `peak` remains
-   *  what it is: the strongest SINGLE region's contribution. */
+   *  own: a read-out, never a gate.  `consensusFloor` prices corroboration
+   *  BEYOND one region (thresholds.md), so what is held to it is the pooled
+   *  vote (test/55 test 17). */
   peak: number;
-  /** The IDF-WEIGHTED sum behind this point — the quantity `consensusFloor` is
-   *  derived for, and therefore the one the floor gates must read.  It is
-   *  MODE-INDEPENDENT by construction (its per-region weight is
-   *  `mutual · idf / roots`, never the mode-dependent `wf`), so gating on it
-   *  makes an anchor's admission the same in `inverse`, `direct` and `combined`.
-   *  In `inverse` — the only mode the engine runs — it equals `vote` exactly
-   *  (measured, test/55 test 17), so nothing about today's verdicts changes.
-   *  MEASURED before this field existed: gating on `vote` DID flip a verdict,
-   *  anchor 87 of test/55's query (inverse 2.682 admitted, direct 1.468
-   *  refused, floor 2.292). */
-  idfVote: number;
-  /** SCALE-INVARIANT confidence: the fraction of the query's OWN regions
-   *  whose evidence this point accounts for (Σ RegionVote.absorbed among
-   *  its contributors, over the query's total region count) — read PER-
-   *  ANCHOR, unlike the raw IDF vote (an absolute, ln(N)-scaled quantity
-   *  that means "strong" on a small store and "weak" on a large one for
-   *  the SAME degree of genuine consensus).  A point whose breadth clears
-   *  `dominates` (> half the query's regions corroborate it) is real
-   *  consensus; one that does not is a coincidental single-region echo —
-   *  see test/35-attention-confidence.test.mjs. */
-  breadth: number;
   /** DISPERSION: the number of distinct clusters this point's contributing
-   *  regions form, merging any two whose gap is under one river-fold
-   *  quantum W.  Neither breadth NOR raw region count discriminates a
-   *  genuine further topic from a coincidental echo (both were tried and
-   *  falsified — breadth starves a genuine, evenly-split multi-topic query,
-   *  since no root in a real N-way split can exceed half the vote; raw
-   *  count doesn't separate them either, since a short, structurally simple
-   *  echo racks up as many corroborating regions as a real topic does).
-   *  Dispersion asks a different question: not how MUCH evidence, but how
-   *  many separate PLACES in the query corroborate it.  A coincidental
+   *  regions form, merging any two whose gap is under one
+   *  quantum W: not how MUCH evidence, but in how many separate PLACES of the
+   *  query it stands.  A coincidental
    *  match — one local phrase resonating with an unrelated stored form —
    *  is structurally confined to ONE cluster no matter how strong its vote;
    *  a genuine further topic is named in its own distinctive wording
    *  somewhere the query's scaffolding does not reach, always a SEPARATE
-   *  cluster from whatever else corroborates it.  See
-   *  test/37-cluster-dispersion-fusion.test.mjs.
+   *  cluster from whatever else corroborates it.
+   *  CAST reads it before it transfers (mechanisms/cast.ts).
    *
    *  Read from the VOTES, this is a lossy witness: a region votes once, for its
    *  top anchor, so a place can be lost to a tie or won through an accident.
-   *  Fusion therefore also asks the root's CONTEXT the same question at window
-   *  scale (reasoning.ts `sharedPlaces`) and trusts a root that either reading
-   *  finds in two places. */
+   *  It proposes a weave (cast.ts); no topic is answered by it (reasoning.ts). */
   clusters: number;
 }
 
@@ -210,11 +164,10 @@ export interface AttentionRead {
   ranked: Attention[];
 }
 
-/** A positioned region of a byte stream paired with its gist. */
+/** A span of a byte stream the geometry groups. */
 export interface Segment {
   start: number;
   end: number;
-  v: Vec;
 }
 
 /** A region of the query's perceived tree for the consensus climb. */
@@ -225,31 +178,18 @@ export interface Region {
   chunk: boolean;
   /** Whether the region's bytes resolve to a KNOWN node (content-addressed,
    *  exact).  Exact regions vote with full weight; approximate ones pay the
-   *  contrastive margin (see voteRegions) — under the linear fold a raw
-   *  resonance score is byte-overlap, evidence only in excess of its best
-   *  rival conclusion. */
+   *  contrastive margin (see voteRegions): what a node holds of the region is
+   *  evidence only in excess of what its best rival conclusion holds. */
   known: boolean;
   /** The stored node this region's bytes ARE, when the region came from a
    *  recognised SITE — content-addressed and exact, so the climb has no
    *  reason to re-derive it approximately.  A perceived sub-tree leaves this
-   *  undefined; chunks get the same thing from `canonicalChunkId`. */
+   *  undefined; chunks and spans of windows get the same thing from the window
+   *  that singles them out. */
   id?: number;
   /** A FOLD region's own content-addressed node, when the store holds it: the
    *  exact anchor it votes through first (`voteRegions`). */
   node?: number;
-  /** EVIDENCE, NOT A POINT OF ATTENTION.  True for a region the query's own
-   *  fold never produced — a stored form that a content-defined cut SPLIT,
-   *  recovered by sliding-window lookup in collectRegions.  The store
-   *  guarantees such a form is addressable (canonicalWindows interns both
-   *  lengths), so it may corroborate an anchor's vote; but the query did not
-   *  weave it as an independent structure, so it must not make the query look
-   *  like it holds one more point of attention than it does — it is kept out
-   *  of the root-cut distribution and out of the breadth ratio (see
-   *  poolVotes/commitVotes).  Absent/false for every region from the fold.
-   *  (Flagging these `chunk: true` instead is REFUTED — a chunk is a
-   *  smallest unit the FOLD produced, and claiming first-class unit status
-   *  for an assembled span cost 5 tests.) */
-  corroborating?: boolean;
 }
 
 /** Per-region vote data from the consensus climb's resonance pass. */
@@ -258,15 +198,6 @@ export interface RegionVote {
   end: number;
   roots: readonly number[];
   w: number;
-  wFocus: number;
-  /** How many of the query's ORIGINAL regions this one vote's evidence
-   *  accounts for.  1 for an ordinary per-region vote (itself); for a
-   *  cross-region junction vote, 1 (itself) plus however many individual
-   *  votes it explained away (see crossRegionVotes) — the junction speaks
-   *  for all of them at once, and breadth accounting must not undercount it
-   *  to "one region" just because it collapsed to one pooled axiom.
-   *  Defaults to 1 when absent. */
-  absorbed?: number;
   /** The SEPARATE query places this vote's evidence occupies, when that is
    *  more than the one contiguous run [start, end].  A cross-region junction
    *  vote is pooled as a single synthetic region spanning its endpoints and
@@ -280,11 +211,6 @@ export interface RegionVote {
    *  a MULTI-topic query structurally cannot.  Absent for an ordinary
    *  per-region vote, where the merged span already is the truth. */
   parts?: readonly (readonly [number, number])[];
-  /** Carried through from {@link Region.corroborating}: this vote's evidence
-   *  is a stored form the query's fold SPLIT, not a structure the query wove.
-   *  Votes are what the pool sees (regions are not), so the flag has to
-   *  travel with the vote for the root election to honour it. */
-  corroborating?: boolean;
 }
 
 /** The structural gate that first decided an {@link edgeAncestors} climb was
@@ -333,8 +259,7 @@ export interface AncestorReach {
 /** The items of poolVotes' deduction system. */
 export type AItem =
   | { kind: "region"; ri: number }
-  | { kind: "anchor"; id: number }
-  | { kind: "anchorFocus"; id: number };
+  | { kind: "anchor"; id: number };
 
 // ═══════════════════════════════════════════════════════════════════════════
 // MindContext — bundles all state the mind's functions need
@@ -393,12 +318,7 @@ export interface MindContext extends GraphSearchHost {
    *
    *  THAT REUSE IS A PRECONDITION, NOT A GIVEN: the keys are node IDENTITIES,
    *  so it hits only while the conversation's fold hands back the SAME Sema
-   *  objects for the unchanged prefix.  `_growContext` rebuilt the whole tree
-   *  with `bytesToTree` on every turn, so every key was fresh and this cache
-   *  could not hit even once — the O(suffix) claim above described an
-   *  intention rather than the code.  It now grows the context through
-   *  contentFoldIncremental, which reuses each already-folded segment as the
-   *  same object (~92% of nodes reused by identity across turns). */
+   *  objects for the unchanged prefix, as contentFoldIncremental does. */
   _resolvedSubtrees: WeakMap<Sema, { id: number; len: number }> | null;
   /** Completed assistant-turn byte spans in the current cumulative query.
    *  Empty for ordinary respond(); response-scoped structural context for
@@ -407,7 +327,8 @@ export interface MindContext extends GraphSearchHost {
   /** Start offset of the user turn currently being answered. Zero for an
    *  ordinary respond() and for the first turn of a conversation. */
   currentTurnStart: number;
-  _edgeGuide: Vec | null;
+  /** The question as the kernel reads it, while one is being answered. */
+  _edgeGuide: Content | null;
   /** The question currently being answered, as the material `chooseNext`'s
    *  exact tier witnesses a continuation's establishing contexts against —
    *  its bytes (canonical when the response's canon preserves offsets) and
@@ -420,13 +341,12 @@ export interface MindContext extends GraphSearchHost {
     | {
       /** The question's own bytes, as asked. */
       raw: Uint8Array;
+      /** The length of the question this one is a stretch of, or its own. */
+      of: number;
       bytes: Uint8Array;
       index: WindowIndex;
       points?: readonly number[];
       forms?: readonly number[];
-      /** What recognition read in the question: its stored forms that lead
-       *  somewhere, with their spans (`asksAbsentRelation`). */
-      sites?: readonly Site[];
     }
     | null;
   _edgeChoice: Map<number, number>;
@@ -434,34 +354,28 @@ export interface MindContext extends GraphSearchHost {
   /** THE MARKET'S ANSWER TO A RUN `[a, b)` of the question in flight: the
    *  same `think`, the same mechanisms, under a question state of its own, the
    *  outer question's restored after; the run's recognition and climb are the
-   *  question's within it, never read again.  A run's answer is a function of
-   *  its bytes alone, whatever mechanism grounds it — how a further topic of
-   *  the question is answered (reasoning.ts, `fusionLayer`). */
+   *  question's within it, never read again.  Whatever mechanism grounds it,
+   *  a run answers for the `whole` question it was cut from — how a further
+   *  topic of the question is answered (reasoning.ts, `fusionLayer`). */
   groundStretch(
     query: Uint8Array,
     run: readonly [number, number],
-  ): Promise<Uint8Array | null>;
-  /** Session cache of node-id → perceived gist, for candidate scoring
-   *  ({@link chooseAmong} in the reverse projection's recall path re-gists up to
-   *  √N contexts per pick — the measured bottleneck there).  `chooseNext` does
-   *  NOT use this cache; forward-edge disambiguation uses prevOf counts
-   *  (distributional evidence) instead of gist comparison, because for short
-   *  answer candidates the gist is dominated by accidental byte-pattern
-   *  correlations.  A node's bytes are immutable and perception is a pure
-   *  function of bytes, so an entry stays valid for the store's lifetime —
-   *  never invalidated.  Bounded LRU (byte-sized); a miss only re-perceives,
-   *  never a correctness risk. */
-  _gistCache: BoundedMap<number, Vec>;
+    whole: Held,
+  ): Promise<Thought | null>;
+  /** Session cache of node-id → content as the kernel reads it (`contentAt`,
+   *  traverse.ts).  A node's bytes are immutable and the reading is a pure
+   *  function of them, so an entry is never invalidated.  Bounded LRU
+   *  (byte-sized); a miss only reads again, never a correctness risk. */
+  _contentCache: BoundedMap<number, Content>;
   /** DEPOSIT-path perception cache: content key (latin1) of a deposited
-   *  input → its reusable content-fold state ({@link DepositCacheEntry}).  A
+   *  input → its reusable content-fold state.  A
    *  deposit whose bytes extend a cached entry reuses that entry's
    *  already-folded segments (contentFoldIncremental) — O(turn) per deposit
    *  instead of O(context) — and gets exactly the tree a cold fold would
-   *  give, the same one query-time perception computes.  It holds no turn
-   *  boundaries: the fold imposes none (fold-contract.md).  Written only by
+   *  give, the same one query-time perception computes.  Written only by
    *  conversational deposits, so the 8-entry budget keeps the live chains;
    *  an evicted chain costs a re-fold, never a different tree. */
-  _depositTrees: BoundedMap<string, DepositCacheEntry>;
+  _depositTrees: BoundedMap<string, ContentFold>;
   /** The byte lengths present in {@link _depositTrees} — the candidate
    *  prefix lengths probed (longest first).  Drifts on eviction (a stale
    *  length only costs a miss); cleared with the map when it outgrows the
@@ -498,23 +412,23 @@ export function spliceAll(segs: Seg[]): Uint8Array | null {
  *  substitution.  A recognised site that is itself an entire PRIOR TURN of
  *  a multi-turn query is exactly this shape: it carries a genuine learnt
  *  continuation, but that continuation is something the asker already said
- *  moments later in the SAME query, not a new answer.  Below one river
+ *  moments later in the SAME query, not a new answer.  Below one
  *  window, byte overlap is chance, not evidence — the same floor
- *  identityBar and reachThreshold hold every other structural-overlap claim
- *  to. */
+ *  every other structural-overlap claim is held to. */
 export function segRestatesQuery(
   s: Seg,
   query: Uint8Array,
   W: number,
+  equate: ((b: Uint8Array) => Uint8Array) | null,
 ): boolean {
   if (!s.rec) return false;
   // THE LITERAL EXEMPTION IS THE CALLER'S.  A span that IS the site's own bytes
-  // at its own position is naming what is already there, not substituting for
-  // it — and only this caller knows that, so it says so by not asking.
-  const literal = s.j - s.i === s.bytes.length &&
-    bytesEqual(s.bytes, query.subarray(s.i, s.j));
-  if (literal) return false;
-  return restates(query, s.bytes, W, { proper: true });
+  // at its own position, or their other spelling, is naming what is already
+  // there, not substituting for it — and only this caller knows that, so it
+  // says so by not asking.
+  const own = query.subarray(s.i, s.j);
+  return !restates(own, s.bytes, 0, { equate, whole: true }) &&
+    restates(query, s.bytes, W, { equate, proper: true });
 }
 
 /** The spans {@link liftAnswer} actually concatenates, in order — the answer
@@ -538,8 +452,9 @@ export function liftAnswerParts(
   queryLen: number,
   query: Uint8Array,
   W: number,
+  equate: ((b: Uint8Array) => Uint8Array) | null,
 ): Seg[] {
-  const restated = segs.map((s) => segRestatesQuery(s, query, W));
+  const restated = segs.map((s) => segRestatesQuery(s, query, W, equate));
   const candidates: number[] = [];
   for (let k = 0; k < segs.length; k++) {
     if (segs[k].rec && !restated[k]) candidates.push(k);
@@ -556,7 +471,7 @@ export function liftAnswerParts(
       o !== k &&
       (segs[o].bytes.length > segs[k].bytes.length ||
         (segs[o].bytes.length === segs[k].bytes.length && o < k)) &&
-      indexOf(segs[o].bytes, segs[k].bytes, 0) >= 0
+      restates(segs[o].bytes, segs[k].bytes)
     )
   );
   if (recognised.length === 0) return [];
@@ -585,10 +500,10 @@ export function liftAnswerParts(
   return segs.slice(lo, hi + 1).filter((_, k) => !restated[lo + k]);
 }
 
-/** The SCAFFOLDING byte count of a lifted answer: how many of its bytes come
- *  from spans nothing recognised (see {@link liftAnswerParts}).
+/** The SCAFFOLDING of a lifted answer: the spans of the question it carries
+ *  through that nothing recognised (see {@link liftAnswerParts}).
  *
- *  ONLY RUNS OF AT LEAST ONE RIVER WINDOW COUNT.  Not all carried-through
+ *  ONLY RUNS OF AT LEAST ONE WINDOW COUNT.  Not all carried-through
  *  bytes are a failure to explain: a period, a question mark, the space
  *  between two fused topics are GLUE — they belong to the answer's surface,
  *  and dropping them to look better-derived would be a worse answer, not a
@@ -596,8 +511,8 @@ export function liftAnswerParts(
  *  ("famous for") is a different claim entirely.
  *
  *  W is the line between them, and it is the same line the rest of the mind
- *  already draws: below one river window byte overlap is chance, not evidence
- *  (see identityBar, the bridge's attestedQ, and recognition's site floor).
+ *  already draws: below one window byte overlap is chance, not evidence
+ *  (see recognition's site floor).
  *  Counting every scaffolding byte instead — which is what this did first —
  *  made punctuation preservation lose a tie it should win, and test/00's
  *  "period preserved" / "question mark preserved" caught it immediately. */
@@ -606,23 +521,17 @@ export function liftedScaffolding(
   queryLen: number,
   query: Uint8Array,
   W: number,
-): number {
+  equate: ((b: Uint8Array) => Uint8Array) | null,
+): Span[] {
   // MEASURED PER CONTIGUOUS RUN, not per span.  A PASS span is one BYTE — the
   // cover charges unrecognised bytes individually — so asking whether a single
   // span reaches W would find no run ever, whatever the query.  " famous for"
   // arrives as eleven one-byte spans in a row and is one eleven-byte run.
-  let n = 0;
-  let run = 0;
-  const close = () => {
-    if (run >= W) n += run;
-    run = 0;
-  };
-  for (const s of liftAnswerParts(segs, queryLen, query, W)) {
-    if (s.rec) close();
-    else run += s.bytes.length;
-  }
-  close();
-  return n;
+  return unionSpans(
+    liftAnswerParts(segs, queryLen, query, W, equate)
+      .flatMap((s): Span[] => s.rec ? [] : [[s.i, s.j]]),
+    0,
+  ).filter(([a, b]) => b - a >= W);
 }
 
 /** Lift the answer out of the cover for think: the recognised region, free of
@@ -637,11 +546,11 @@ export function liftAnswer(
   queryLen: number,
   query: Uint8Array,
   W: number,
+  equate: ((b: Uint8Array) => Uint8Array) | null,
 ): Uint8Array | null {
-  // ONE selection rule, in {@link liftAnswerParts} — this is its join.  The
-  // two used to be separate copies of the same lo/hi/restated reasoning, which
-  // is exactly how an answer and the accounting OF that answer drift apart.
-  const parts = liftAnswerParts(segs, queryLen, query, W);
+  // ONE selection rule, in {@link liftAnswerParts} — this is its join.  An
+  // answer and the accounting of it read the same parts.
+  const parts = liftAnswerParts(segs, queryLen, query, W, equate);
   if (parts.length === 0) return null;
   return concatBytes(parts.map((x) => x.bytes));
 }

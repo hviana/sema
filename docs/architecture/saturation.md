@@ -16,17 +16,18 @@ The trace records the first stop that decides as
 
 ## `edgeAncestors` — expand until decided (`mind/traverse.ts`)
 
-The model walk climbs parents, and the chunks a window overlaps (its
-neighbourhood), to the contexts it reaches, and stops at the first of five
-saturations, each exact below its threshold (`bound = √N`):
+The model walk climbs from the node itself, its parents, and the chunks a window
+overlaps (its neighbourhood), to the contexts it reaches, and stops at the first
+of five saturations, each exact below its threshold (`bound = √N` for contexts;
+for structure `readAllowance = max(√N, W²)`, since one deposit's own fold gives
+a node up to `W²` parents):
 
-1. **Predecessor fan-in.** `prevCount(node) > bound`: one indexed count proves
-   more than `bound` contexts.
+1. **Predecessor fan-in.** `prevCount(node, bound + 1) > bound`: one LIMITed
+   count proves more than `bound` contexts.
 2. **Distinct contexts.** `ctxSeen.size > bound` after `prevFirst(node, bound)`.
-3. **Parent fan-out.** `parentsFirst(node, bound + 1)` returns more than
-   `bound`, and the node is not expanded.
+3. **Parent fan-out.** The node has more parents than that, and is not expanded.
 4. **Lateral cone.** The extra parents summed over every expanded node exceed
-   `bound`. Commonness spread across the cone is caught as surely as commonness
+   it. Commonness spread across the cone is caught as surely as commonness
    concentrated at one node, while a deep chain inside one structure accrues no
    laterals and reaches its root at any depth.
 5. **Byte atoms.** Atoms carry no parent or containment rows, so their reach is
@@ -34,6 +35,10 @@ saturations, each exact below its threshold (`bound = √N`):
    corpus size (`byte-atom-unobservable`), though its edges remain traversable.
    A query whose only regions are single bytes commits no point of attention
    through them (`test/35-attention-confidence`).
+
+Parents and containers are both climbed, and only contexts are counted on the
+containers' side: a window one experience repeats stands in many places and is
+common to nobody.
 
 Below every stop, the walk equals the unbounded climb, and its work is
 `O(bound)` contexts, seeds streamed in `bound`-sized pages. A stop ends a VOTE;
@@ -47,14 +52,15 @@ as the neighbourhood silences frame windows. Holders are read by bytes
 (`heldElsewhere`: `held`, `apart`, or `saturated`, on which the caller
 abstains).
 
-## `pivotInto` — the longest wins (`mind/resonance.ts`)
+## `pivotsOf` — the longest first (`mind/resonance.ts`)
 
 Candidates are the things the answer holds (`thingsIn`, `mind/recognition.ts`),
 exact or canonical, learnt whole and leading on (past the sweep's reach, the
 contexts each stretch's rarest window climbs to that the bytes hold): the set
 the cover's derive-through reads (`entityProposals`). They rank by span length,
-descending, recognition's order breaking ties, so the first one passing the
-filters wins. A thing is a learnt whole (`s=70`, learnt only inside
+descending, recognition's order breaking ties. The walk takes the first with a
+step the question names, else the first that pays what is owed: a refused one is
+no end of the walk. A thing is a learnt whole (`s=70`, learnt only inside
 `latency_ms=70`, is none), not a structural top: the fold reuses a name's
 subtree inside its own contexts (`William Henry Fellowes`: parents 2), and
 refusing it stops the walk a hop short (`test/157`).
@@ -86,16 +92,27 @@ A preamble every deposit carries (a system prompt) is hash-consed into one
 structure, so structural counts miss it, but the climb sees it: bytes every
 ranked anchor begins with distinguish none. A further point focused there is no
 root (`leading-scaffolding`; the dominant is exempt, `test/17`), the votes of
-regions inside it are dropped, and fusion skips a point whose strongest evidence
-is under a window (`reasoning.ts`).
+regions inside it are dropped. The join refuses a meet no window of which
+reaches less than every form.
+
+## What the question says is evidence once
+
+The votes for an anchor add up over what the question says: a vote spreads over
+the novelty of the grams whole in its places (`saysOf`, `kernel.ts`), and each
+gram counts once, by the vote that weighs it most (`evidenceOf`). So overlapping
+regions, or a region and the joint binding it is part of, are not several
+confirmations, and a further reading never takes evidence away. The strongest
+anchor is proposed whatever it weighs; a further one is a point of attention by
+what it says that no point before it does, held to `consensusFloor`, so nothing
+else the question holds decides it (`test/87`).
 
 ## The ranking is an estimate
 
 A region the store holds is read by its own node: it votes for the contexts the
 node names, or abstains past `√N` of them (`test/52`). Else it votes through its
 nearest resonance hit: an orphan top hit hands the vote to the nearest hit that
-climbs; a saturated one abstains only when nearest beyond `estimatorNoise`
-(`anchorFallback`).
+climbs; a saturated one abstains unless a hit that climbs explains the region as
+well (`anchorFallback`).
 
 ## Pins
 

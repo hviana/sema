@@ -15,25 +15,15 @@
 // (see test/46's regression case) — but that bound also blocked recovering
 // this turn, which is naturally larger than one chunk.
 //
-// Fix: a canon-miss composite ALSO tries canonResolve from every position
-// UP TO W chunk-widths from its own left edge that the query's OWN
-// structural fold already treats as a chunk boundary (`starts` — the same
-// set the canonical pass privileges with full chain reach).  This is NOT a
-// blind offset guess (the size-bounded k-trim loop above it already covers
-// that): `starts.has(p)` is fold EVIDENCE the query itself produced —
-// "And " is a genuine W=4-byte leaf-parent chunk, so its own end (byte 65)
-// is already a `starts` boundary before this code ever runs (foldTree
-// visits children before parents).  Unbounded in the NODE's size (turn/
-// segment scale is fine), bounded in candidate COUNT (at most W probes,
-// each an O(1) starts.has() before paying for the real canonResolve fold).
+// Recognition reads every span under the equivalence, so the form is found
+// wherever the turn puts it.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind, SQliteStore } from "../dist/src/index.js";
 import { textCanon } from "../dist/src/canon.js";
 import { recognise } from "../dist/src/mind/recognition.js";
-import { perceive, resolve } from "../dist/src/mind/primitives.js";
-import { latin1 } from "../dist/src/bytes.js";
+import { resolve } from "../dist/src/mind/primitives.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) => new TextDecoder().decode(b).replace(/\0+$/, "");
@@ -56,24 +46,6 @@ test("recognise(): a real leading connective word ('And ') still finds the train
   assert.ok(
     expected !== null,
     "sanity: the trained fact must resolve standalone",
-  );
-
-  // The live shape is STABLE-PREFIX folded (each turn folds independently
-  // from its own local offset 0 — see mind.ts's _growContext) so "And "
-  // lands on a genuine chunk boundary; a plain fold of the whole query (no
-  // boundaries) radix-aligns from byte 0 instead, which happens to reduce
-  // this particular query to the already-shipped ±1 case and would not
-  // exercise this fix at all.  Priming perceiveMemo with the boundary-aware
-  // tree (content-keyed, exactly what _growContext itself does) makes this
-  // recognise() call see what the real multi-turn pipeline sees, without
-  // going through respondTurn's own memo (a second recognise() call on the
-  // same bytes is deliberately non-idempotent — see recognise()'s own
-  // doc comment — so this must be the FIRST call on this content).
-  const boundaries = [30, 61];
-  m.perceiveMemo = new Map();
-  m.perceiveMemo.set(
-    latin1(query),
-    perceive(m, query, undefined, undefined, boundaries),
   );
 
   const rec = recognise(m, query);

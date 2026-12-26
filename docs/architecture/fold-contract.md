@@ -11,8 +11,7 @@ it is cut exactly as the deposit was. When the two sides disagreed, alignment
 went quadratic (5.2M cells on a 476-byte context, against 0 when they agree),
 and cumulative contexts stopped resolving to what they were trained as.
 Conversation state (`ConversationState`, `answeredSpans`, `currentTurnStart`) is
-API metadata and never reaches the geometry. Passing turn boundaries into the
-fold is a correctness bug, not a tuning choice.
+API metadata: the fold takes the bytes and nothing else.
 
 ## The boundary rule — `contentLevels`
 
@@ -23,45 +22,75 @@ fold is a correctness bug, not a tuning choice.
   level-`L` cuts nest inside level-`(L−1)` cuts, and a level-`L` span holds
   about `W^L` segments.
 - **Segments.** Content cuts fall 3+ bytes apart (`GAP + 1`, not from `W`); a
-  segment is at most `seats.length`, one flat node, cut there by force.
-- **Grouping.** `groupByLevel` groups segments by their level, never by count.
+  segment is at most `FOLD_ARITY`, the longest gram a vector reads, one flat
+  node, cut there by force.
+- **Grouping.** `contentTree` groups segments by their level, never by count. A
+  row wider than `FOLD_ARITY` splits at its strongest cut, then at the item
+  whose bytes hash highest (`SpanHashes`), the latest of those that tie, so a
+  run of one byte folds in full groups and not into a spine.
 
 **Why content, not position.** A change moves only the cut it falls inside.
 After shifts of 1–7 bytes, 99.7% of cuts on real deposits survive, against 14.3%
-for a fixed grid. Grouping by index (a stride, a tile, a fixed-arity row such as
-`riverFold`'s `W`-ary grouping from byte 0) makes the same run a different
-subtree at a different offset.
+for a fixed grid. Grouping by index (a stride, a tile, a fixed-arity row) makes
+the same run a different subtree at a different offset.
 
-**The distribution is load-bearing.** Each of these has been changed
-experimentally, and each change broke tests:
+**What the rule chooses is how far a change reaches,** the four bytes of the
+register and `GAP` more. A least length counted from the previous cut, a hash
+with a longer memory, or a stride inside a segment would carry the phase of what
+stands before. The forced cut at `FOLD_ARITY` is the one a content does not
+choose; it ends at the next one the content does. The scale of a segment is the
+flat unit of recognition and of the climb's regions, so a change of it is a
+change of what they read. A second copy of the hash loop lets the write side and
+the read side drift without a type error.
 
-| Change                  | Tests broken    |
-| ----------------------- | --------------- |
-| cut rate                | 15–18           |
-| bits read               | 19–21           |
-| normalized chunking     | 5–6             |
-| relaxing the forced cut | the same suites |
+## The vector is a function of the bytes too
 
-The forced cut accounts for 32% of all cuts. Every mechanism downstream is
-fitted to this distribution, so any change here must be re-measured on the whole
-suite. A second copy of the hash loop lets the write side and the read side
-drift without a type error.
+A gist does not depend on how its bytes were grouped (`src/position.ts`):
 
-## One shape, two algebras
+```
+g = Σᵢ R(i) · Σₘ Pₘ · Cₘ(the m−1 bytes before i) · v(bᵢ) / Nₘ(i)
+```
 
-`groupByLevel` and `foldSlice` are written once, over a fold algebra (`join`,
-`key`), and run over two algebras:
+- **Position and content follow one scale law.** The wavelengths of `R` are
+  log-uniform over `W … W⁵`, the gram lengths `m` are `W/2, W, 2W`. This `W` is
+  the fold's own, fixed: a mind configured with another window
+  (`geometry.maxGroup`) builds other trees, and the same vectors.
+- **A context is its bytes and how far back each stands.** Each byte permutes
+  the coordinates by a map of its own at each distance, so the order of a
+  context is in the maps, not in whether two of them commute. Two contexts read
+  as one only by chance, about one pair in 43 thousand at a scale for
+  `D = 1024`; the kernel compares the bytes and has none.
+- **A byte alone is a content like any other.** Atoms are written in the fold's
+  own coordinates: the fold of one byte is its atom, with no case apart.
+- **A repeat counts for what it adds.** `Nₘ(i)` counts the gram's occurrences
+  within the mean wavelength, so a template or a filler run does not make two
+  spans alike, and `‖g‖²` is the amount of new content, not the length.
+- **Composed, never read again.** A node keeps its core, its length and a border
+  of about 190 bytes; a parent turns its children to their places and touches
+  only the units near a joint. Any tree over the same bytes gives the same
+  vector (`test/191`).
+- `src/kernel.ts` is the same inner product computed on the bytes.
 
-- **The vector fold (`perceive`)** produces gists.
+What it cannot do: tell a swapped word from damage (only the store's evidence
+can), or beat `1/√D` of noise. Streams that share their grams stand close
+whatever they say: smooth numeric runs (`ramp`, `test/63`) read up to 0.51
+unrelated against 0.78 and more for kin, and a corpus of alike texts packs its
+gists so that a raw index keeps 74% of the true ten nearest (`test/65`). The
+bytes order what the index returns. The derivation and its measurements are in
+`research/fold-factorization/SCALE.md`.
+
+## One shape, two readings
+
+`contentTree` is written once, over what a segment and a parent are made of:
+
+- **The vector fold (`perceive`)** makes gists.
 - **The identity fold (`contentIdentity`)** names the node a stream folds to by
   asking the store bottom-up as it folds.
 
-Inside an over-long row, grouping also reads each item's `itemKey`: eight raw
-gist coordinates. The identity fold computes only those coordinates, lazily,
-with the same float32 additions in the same order. `exactNode` is the identity
-fold, so resolving a span builds no `D`-dimensional gist. On the 31.7M-node
-store, one join query takes 40 s and retains 81 MB, against 185 s and 4.4 GB
-with gists built. Written once, the two folds cannot disagree about the tree.
+The shape reads the bytes alone, so the two cannot disagree about the tree, and
+`exactNode`, the identity fold, builds no `D`-dimensional gist to resolve a
+span. On the 31.7M-node store, one join query takes 40 s and retains 81 MB,
+against 185 s and 4.4 GB with gists built.
 
 ## The read side names as the write side names
 
@@ -95,32 +124,26 @@ Recognition's sweep probes every span within `W⁴ + 2r` of every start as a fla
 branch (`flatId`). This write/read pair finds a form embedded at an offset where
 the question's own cuts do not line up with it (`canonical.ts`).
 
-## Incremental folds — reuse is not boundaries
+## Incremental folds
 
 `contentFoldIncremental` reuses already-folded segments of a byte-identical
-prefix. The result is the cold fold's tree, so the reuse changes cost only. It
-is the only fold any internal path computes: `perceiveDeposit` keys the reuse on
-the prefix bytes, and a conversation advances only by appending.
+prefix. The result is the cold fold's tree, so the reuse changes cost only.
+`perceiveDeposit` keys the reuse on the prefix bytes, and a conversation
+advances only by appending.
 
-`stablePrefixFold` is a separate, public geometry capability. It takes cuts
-supplied by the caller and nests them to the left, so that each prefix root is
-an identical subtree inside the grown stream. No path inside the mind supplies
-such cuts, and confusing the two capabilities lets an imposed boundary set reach
-inference.
-
-Both capabilities require `prev` to be a fold of a byte-identical prefix. Reuse
-is keyed on offsets, and offsets cannot witness that the bytes agree: a
-mismatched `prev` produced a wrong tree on 336 of 400 random streams. A caller
-that cannot prove its prefix must pass no `prev`.
+`prev` must be a fold of a byte-identical prefix. Reuse is keyed on offsets, and
+offsets cannot witness that the bytes agree: a mismatched `prev` produced a
+wrong tree on 336 of 400 random streams. A caller that cannot prove its prefix
+must pass no `prev`.
 
 ## Pins
 
 - `test/59` — shift invariance: content-defined cuts survive shifts in random
   binary and in prose.
-- `test/63` — offset and `W` invariance, and the expected `contentLevels`
-  distribution.
+- `test/63` — the geometry law by law: what the vector is, what it does not
+  depend on, what can be read from it and what cannot; and the expected
+  `contentLevels` distribution.
 - `test/148` — the identity fold names exactly what the vector fold names, and
-  groups as it does over long low-entropy streams that force the `itemKey`
-  split.
+  groups as it does over long low-entropy streams that force the split by hash.
 - `test/152` — a deposit stored through an earlier deposit's flat window
   resolves to its own context, and is answered on the exact path.

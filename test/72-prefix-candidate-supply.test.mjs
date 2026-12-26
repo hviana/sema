@@ -28,7 +28,7 @@ import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { prefixCompletion } from "../dist/src/mind/mechanisms/prefix-completion.js";
-import { formsOpenedBy } from "../dist/src/mind/traverse.js";
+import { formsOpenedBy } from "../dist/src/mind/windows.js";
 import { gistOf, resolve } from "../dist/src/mind/primitives.js";
 
 const enc = (s) => new TextEncoder().encode(s);

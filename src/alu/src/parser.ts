@@ -6,11 +6,9 @@
 // The host (SEMA's Mind, or nothing) supplies exactly the two things bytes
 // alone cannot answer:
 //
-//   • MEANING (resonance)  — which operation an opaque span names, and what the
-//     resonant opposite of a symbol is.  Both are async (they hit the host's
-//     gist/halo index) and both are pre-resolved here, before any synchronous
-//     computation — the same hoisting discipline the host's search applies to
-//     concept hops and connectors.
+//   • MEMORY — which operation a span names when it spells none exactly, and
+//     what the opposite of a symbol is.  Both are async and both are resolved
+//     here, before any synchronous computation.
 //   • GEOMETRY (segmentation) — where coherent runs begin and end.  The parser
 //     never decides for itself whether the bytes between two tokens are "just a
 //     separator": it asks the host's geometric segmenter (the same one the
@@ -22,8 +20,7 @@
 // Everything else — what a numeral is, which symbols are operators, how infix
 // binds, which ops act on expressions — is read off the operation registry via
 // the facade.  The parser therefore has NO vocabulary of its own: extend the
-// registry and the parser understands the new notation; teach the host's
-// resonance space and it understands new spellings of the old one.
+// registry and the parser understands the new notation.
 //
 // The parser LEXES the query once into a single ascending TOKEN stream —
 // numeric OPERANDS and symbolic OPERATORS from the facade's scanner, and the
@@ -37,7 +34,7 @@
 //      registry-derived expression grammar, so chaining and precedence are a
 //      recursive application of the same kernel.
 //   2. OPERATIONS NAMED BY MEANING — a term (word, glyph, image/audio fragment)
-//      that names an operation literally or by resonance, applied to a
+//      that names an operation, spelled or damaged, applied to a
 //      following operand ("opposite large" → "small"), or, for the numerical
 //      layer, to a following EXPRESSION ("derivative of x^2 at 3").
 
@@ -48,7 +45,7 @@ import {
   prefetchResonance,
   withOppositesOnDemand,
 } from "./resonance.js";
-import { int, real, symbol, symbolSpans, type Value } from "./value.js";
+import { isNd, symbol, symbolSpans, type Value } from "./value.js";
 import { nonSpaceRuns, PAREN_CLOSE, PAREN_OPEN } from "./text.js";
 import { latin1 } from "../../bytes.js";
 
@@ -70,15 +67,13 @@ export interface ComputedSpan extends Span {
  *  host already has — nothing here mentions operations, vocabularies, or any
  *  ALU notion, so the host holds no ALU-specific logic either.
  *
- *  MEANING (resonance):
- *   • meaningOf — which of the given labelled forms does a span MEAN?  The ALU
- *     supplies the anchors (its own concept vocabulary); the host only answers
- *     nearness in its meaning space, above its own threshold, or null.  This
- *     is what recognises an operation the bytes do not literally spell — an
- *     "∫" drawn, a "plus" spoken — in any modality.
+ *  MEMORY:
+ *   • meaningOf — which of the given labelled forms does a span write?  The
+ *     ALU supplies the anchors (its operations' forms); the host answers the
+ *     one the span is, but for damage, or null.
  *   • continuation — the grounded form the host's corpus continues a form to
  *     (the same grounding its recall uses), or null.  The ALU is the one that
- *     READS this as the resonant opposite: it asks for the continuation of an
+ *     READS this as the opposite: it asks for the continuation of an
  *     operand under an inverse, and a corpus that learnt "opposite of large →
  *     small" grounds exactly that.  The host stays neutral — it only ever
  *     answers "where does this form lead?".
@@ -98,6 +93,8 @@ export interface AluHost {
   continuation(bytes: Uint8Array): Promise<Uint8Array | null>;
   segment(bytes: Uint8Array): Span[];
   reach: number;
+  /** Told the kernel steps a computation took: the host's own accounting. */
+  spent?(steps: number): void;
 }
 
 /** A host that knows nothing beyond structure: no resonance, whitespace-run
@@ -120,16 +117,6 @@ export class QueryParser {
    *  opposition relation leads from a form to its opposite; the host never
    *  needs to know that is what it grounded). */
   private readonly resonance: AluResonance;
-
-  /** Session memo of a term's meaning-based op reading, keyed by its bytes.
-   *  `meaningOf` is a full river fold of the span — measured at ~a third of
-   *  a plain-English respond's latency, paid per WORD per query — and it is
-   *  a pure function of the bytes (perception is pure; the concept anchors
-   *  are fixed for the Alu's lifetime), so the reading never changes.
-   *  Bounded: cleared wholesale when full (words recur; a rare clear only
-   *  re-pays folds, never changes a reading). */
-  private readonly meaningMemo = new Map<string, readonly string[]>();
-  private static readonly MEANING_MEMO_MAX = 4096;
 
   constructor(
     private readonly alu: Alu,
@@ -169,7 +156,7 @@ export class QueryParser {
     const runs = this.arithmeticRuns(query, tokens).map(([i, j]) => ({
       i,
       j,
-      bytes: this.evalRun(query.subarray(i, j)),
+      bytes: this.alu.evaluate(query.subarray(i, j)),
     }));
     // BRACKETED runs — "(3 + 4) * (10 - 2)" — extend across grouping
     // notation the flat alternation cannot cross.  The expression grammar
@@ -179,7 +166,11 @@ export class QueryParser {
     // authority law: contained spans are its material); one that does not
     // evaluate leaves the flat readings untouched.
     const bracketed = this.bracketedRuns(query, tokens)
-      .map(([i, j]) => ({ i, j, bytes: this.evalRun(query.subarray(i, j)) }))
+      .map(([i, j]) => ({
+        i,
+        j,
+        bytes: this.alu.evaluate(query.subarray(i, j)),
+      }))
       .filter((r): r is ComputedSpan => r.bytes !== null);
     const absorbed = (r: { i: number; j: number }) =>
       bracketed.some((b) => b.i <= r.i && r.j <= b.j);
@@ -218,7 +209,7 @@ export class QueryParser {
    *   • the FUNCTION ARGUMENT of a higher-order op — `reduce(xs, ‹+›)`,
    *     `map(xs, ‹negate›)`: the operator value is resolved by
    *     {@link "./operation.js".OpContext.resolveOp}, which falls through to
-   *     resonance when the bytes are not a literal surface form.
+   *     the host when the bytes are not a literal surface form.
    *
    *  Both are async, so every SYMBOL span reachable in the operands (recursing
    *  through nd nesting, see {@link "./value.js".symbolSpans}) is resolved ONCE
@@ -273,9 +264,17 @@ export class QueryParser {
    *  term it bounds stays whole ("-sqrt 9"). */
   private lex(query: Uint8Array): Token[] {
     const { operands, operators } = this.alu.scan(query);
+    const lists = this.alu.lists(query);
+    const inList = (o: Span) => lists.some((l) => l.i <= o.i && o.j <= l.j);
     const claimed = [
-      ...operands.map((o): Token => ({ i: o.i, j: o.j, kind: "operand" })),
-      ...operators.map((o): Token => ({ i: o.i, j: o.j, kind: "operator" })),
+      ...[...lists, ...operands.filter((o) => !inList(o))]
+        .map((o): Token => ({ i: o.i, j: o.j, kind: "operand" })),
+      // a sign that stands before its operands names its operation as a word does
+      ...operators.filter((o) => !inList(o)).map((o): Token => ({
+        i: o.i,
+        j: o.j,
+        kind: this.alu.isPrefix(query.subarray(o.i, o.j)) ? "term" : "operator",
+      })),
     ].sort((a, b) => a.i - b.i);
     const tokens: Token[] = [];
     let prev: Token | null = null;
@@ -309,6 +308,20 @@ export class QueryParser {
   ): Array<[number, number]> {
     const bridged = (from: number, to: number): boolean =>
       from >= to || this.host.segment(query.subarray(from, to)).length <= 1;
+    // An operand bound past its run to a term — the "2" of "x^2+1", the "3" of
+    // "2+3*x" — is part of an expression no run of numerals evaluates.
+    const open = (at: number, step: 1 | -1): boolean => {
+      const [own, op, past] = [
+        tokens[at],
+        tokens[at + step],
+        tokens[at + 2 * step],
+      ];
+      const flush = (a: Token, b: Token) =>
+        step > 0 ? a.j === b.i : b.j === a.i;
+      return op?.kind === "operator" && past?.kind === "term" &&
+        this.alu.isInfix(query.subarray(op.i, op.j)) &&
+        flush(own, op) && flush(op, past);
+    };
     const runs: Array<[number, number]> = [];
     let k = 0;
     while (k < tokens.length) {
@@ -324,7 +337,9 @@ export class QueryParser {
         bridged(tokens[end].j, tokens[end + 1].i) // pure-spacing gap coheres
       ) end++;
       while (end > k && tokens[end].kind === "operator") end--; // end on operand
-      if (end > k) runs.push([tokens[k].i, tokens[end].j]);
+      if (end > k && !open(k, -1) && !open(end, 1)) {
+        runs.push([tokens[k].i, tokens[end].j]);
+      }
       k = end + 1;
     }
     return runs;
@@ -413,25 +428,12 @@ export class QueryParser {
     return runs;
   }
 
-  /** Evaluate an infix-arithmetic run to its canonical result bytes, through
-   *  the kernel's recursive expression evaluator, or null if it does not
-   *  evaluate.  A whole result stays an exact int; otherwise the canonical
-   *  rounded real — deterministic, so the search's chart memoises identical
-   *  results identically. */
-  private evalRun(runBytes: Uint8Array): Uint8Array | null {
-    const x = this.alu.evalExpression(runBytes, "", 0);
-    if (x === null || !Number.isFinite(x)) return null;
-    return this.alu.codec.encode(
-      Number.isInteger(x) ? int(BigInt(x)) : real(x),
-    );
-  }
-
   // ── (2) operations named by NAME or MEANING ───────────────────────────────
 
   /** Recognise and apply the operations the query's TERMS name — the generic,
    *  multimodal path.  A term may name an operation literally (its bytes are a
-   *  registered surface form — no resonance cost) or by RESONANCE (its gist
-   *  lands on an operation's concept, any modality).
+   *  registered surface form — no resonance cost) or by MEANING (the
+   *  host reads it as an operation's concept, any modality).
    *
    *  Recognition PROPOSES, application DISPOSES: a surface form may be shared
    *  by several operations ("zero" is both the constant and solve's
@@ -457,24 +459,13 @@ export class QueryParser {
     await Promise.all(terms.map(async (term) => {
       if (readings.has(term)) return;
       const span = query.subarray(term.i, term.j);
-      const key = latin1(span);
-      const literal = this.alu.lookupOperator(key);
+      const literal = this.alu.lookupOperator(TEXT.decode(span));
       if (literal.length > 0) {
         readings.set(term, literal);
         return;
       }
-      const hit = this.meaningMemo.get(key);
-      if (hit !== undefined) {
-        readings.set(term, hit);
-        return;
-      }
       const m = await this.host.meaningOf(span, anchors);
-      const meant: readonly string[] = m ? [m] : [];
-      if (this.meaningMemo.size >= QueryParser.MEANING_MEMO_MAX) {
-        this.meaningMemo.clear();
-      }
-      this.meaningMemo.set(key, meant);
-      readings.set(term, meant);
+      readings.set(term, m ? [m] : []);
     }));
     const out: ComputedSpan[] = [];
     for (const term of terms) {
@@ -511,7 +502,9 @@ export class QueryParser {
     const exprEnd = operands.length > points
       ? operands[operands.length - points].i
       : operands[0]?.i ?? query.length;
-    const cleaned = this.cleanExprText(latin1(query.subarray(term.j, exprEnd)));
+    const cleaned = this.cleanExprText(
+      TEXT.decode(query.subarray(term.j, exprEnd)),
+    );
     if (cleaned.length === 0) return null;
     const args: Uint8Array[] = [UTF8.encode(cleaned)];
     for (const o of operands.slice(-points)) {
@@ -529,12 +522,20 @@ export class QueryParser {
    *  "gcd 12 18", and "opposite large" are one rule, and the NEAREST token is
    *  the operand ("opposite large 5" inverts "large", not the 5).
    *
+   *  It takes all it governs or computes nothing: a variadic op every operand
+   *  that runs on ("sum 1, 2 and 3", "max [4,9,2]"), and one of fixed arity none
+   *  past it ("sqrt 9 16" is no notation).
+   *
    *  Two structural refinements make this read like notation rather than a
    *  special case:
    *
    *   • WORD-INFIX — an under-supplied operator borrows the numeric operand
    *     immediately BEFORE it (within reach), so "7 minus 2" applies
    *     subtract(7, 2) exactly as "7 - 2" would: a synonym is notation too.
+   *     Infix means an operand on BOTH sides, so the span always contains the
+   *     operator: a unary op after its number ("9 sqrt") is no notation of the
+   *     grammar, and firing it over the number alone left the term in the
+   *     stream, to fire again forever ({@link parse}, point 3).
    *   • GROUNDED-ONLY SYMBOLS — when every operand is a symbol, what the
    *     kernel knows of them is what resonance grounds (an opposite the
    *     corpus learnt).  A result that read none only rearranged the query's
@@ -550,40 +551,57 @@ export class QueryParser {
   private async applyToStream(
     query: Uint8Array,
     name: string,
-    term: Span,
+    term: Token,
     tokens: Token[],
   ): Promise<ComputedSpan | null> {
     const arity = this.alu.arityOf(name);
     if (arity === 0) return null; // a constant consumes nothing → not a rule
+    const many = this.alu.isVariadic(name);
 
+    // What the operator governs: as many tokens as it takes, and past them the
+    // operands that run on.
     const picked: Token[] = [];
     let from = term.j;
     for (const tok of tokens) {
       if (tok.i < term.j || tok.kind === "operator" || tok.fragment) continue;
-      if (picked.length === arity) break;
       if (tok.i - from > this.host.reach) break; // next token too far
-      picked.push(tok);
       from = tok.j;
+      const runsOn = picked.length > 0 && isOperand(picked[picked.length - 1]);
+      if (
+        runsOn && (many || picked.length < arity) && this.joins(query, tok)
+      ) continue;
+      if (picked.length >= arity && !(runsOn && isOperand(tok))) break;
+      picked.push(tok);
     }
 
     // WORD-INFIX: borrow the numeric operand just before the operator.
     let start = term.i;
-    if (picked.length === arity - 1) {
-      let before: Token | undefined;
-      for (const t of tokens) {
-        if (t.j > term.i) break;
-        if (t.kind === "operand") before = t;
-      }
-      if (before && term.i - before.j <= this.host.reach) {
-        picked.unshift(before);
-        start = before.i;
-      }
+    const at = tokens.indexOf(term);
+    const before = tokens.slice(0, at).filter(isOperand).pop();
+    const lent = before && term.i - before.j <= this.host.reach;
+    if (lent && picked.length > 0 && picked.length === arity - 1) {
+      picked.unshift(before);
+      start = before.i;
+    } else if (
+      arity > 1 && picked.length >= arity && before !== undefined &&
+      tokens[at - 1] === before
+    ) return null; // one on this side too: more than one reading takes
+    const args = picked.map((t) =>
+      this.alu.recogniseValue(t.value ?? query.subarray(t.i, t.j))
+    );
+    // A list alone is the operands of a fold.
+    const [only] = args;
+    const operands = args.length === 1 && isNd(only) && this.alu.isFold(name)
+      ? only.items
+      : args;
+    // Under-supplied, or an operand it does not take: it computes nothing.
+    if (
+      many ? operands === args && args.length < arity : args.length !== arity
+    ) {
+      return null;
     }
-    if (picked.length !== arity) return null; // under-supplied → decline
-
-    const args = picked.map((t) => t.value ?? query.subarray(t.i, t.j));
     const symbols = picked.flatMap((t, k) =>
-      t.kind === "term" ? [args[k]] : []
+      t.kind === "term" ? [query.subarray(t.i, t.j)] : []
     );
     let grounded = false;
     const bytes = await withOppositesOnDemand(
@@ -596,11 +614,19 @@ export class QueryParser {
         },
       },
       symbols,
-      (resonance) => this.alu.applyBytes(name, args, resonance),
+      (resonance) => this.alu.applyValues(name, operands, resonance),
     );
     if (bytes === null) return null;
-    if (symbols.length === args.length && !grounded) return null;
+    if (symbols.length === picked.length && !grounded) return null;
     return { i: start, j: picked[picked.length - 1].j, bytes };
+  }
+
+  /** Whether a term joins operands into one list: it names conjunction, and
+   *  between quantities that is what it says (`sum 1, 2 and 3`). */
+  private joins(query: Uint8Array, term: Token): boolean {
+    return term.kind === "term" && this.alu.lookupOperator(
+      TEXT.decode(query.subarray(term.i, term.j)),
+    ).includes("and");
   }
 
   /** Strip non-math filler tokens from a raw expression string — keep numbers,
@@ -624,11 +650,11 @@ export class QueryParser {
         keep.push(t.text);
       }
     }
-    return keep.join("");
+    return keep.join(" ");
   }
 }
 
-const UTF8 = new TextEncoder();
+const UTF8 = new TextEncoder(), TEXT = new TextDecoder();
 
 /** One token of the query's single lex: a numeric OPERAND or symbolic
  *  OPERATOR (the scanner's reading) or an unclaimed TERM between them.  The
@@ -642,6 +668,8 @@ interface Token extends Span {
   value?: Uint8Array;
   fragment?: boolean;
 }
+
+const isOperand = (t: Token): boolean => t.kind === "operand";
 
 /** Sentinel closing the lex walk (never emitted). */
 const END: Token = { i: Infinity, j: Infinity, kind: "operator" };

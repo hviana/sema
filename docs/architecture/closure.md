@@ -18,7 +18,9 @@ extend into facts nobody asked for.
 | `remainder` | what the asker still owes, per span, at the `W` floor; empty means **closed**       |
 | `cost`      | its position on the ladder                                                          |
 | `fixed`     | a declared fixpoint: the query _is_ the context, so no transition is offered        |
+| `premise`   | the question starts here and asks past it: a derivation may not end on it           |
 | `used`      | the anchors the product speaks for; an empty set declares that it voices nothing    |
+| `through`   | the products it stood on before this one, in order                                  |
 
 No identity field, frontier, producer or count: what the derivation _reached_
 and _spent_ is the layer's, which holds the structure and hands the law its
@@ -37,8 +39,12 @@ No state is built by hand anywhere else (`test/137.7`).
   `test/134`, `test/135`). Only a declared move consumes, and only the material
   its window proves. Both shortcuts fail: draining whole spans (`test/110`) and
   trusting the window alone (`test/138`).
-- **A step the question did not name pays from what it still owes.** Naming is
-  the evidence law (`evidence.md`).
+- **A step the question did not name pays from what nothing has explained.**
+  Naming is the evidence law (`evidence.md`). `What is the capital of France?`,
+  answered `Paris`, owes nothing a further fact of Paris could pay, though
+  `Paris` writes none of it (`test/154.25b`).
+- **A premise is no place to end** (`answers`): whether it is one is the
+  market's judgement, which reads the corpus (`licence.md`); any step leaves it.
 - **The law owns no search, so it cannot prevent a cycle;** the layer, which
   holds the structure, does. A fusion the law refuses is not taken, with no
   hand-built fallback.
@@ -54,16 +60,28 @@ own end, in order, and is never revisited.
   (`engages`) is not entered, and pays no offer and no meter phase.
 - **The pipeline's post-grounding stage is this engine,** with two layers. The
   walk (`walkLayer`) absorbs forward or pivots. The fusion (`fusionLayer`) makes
-  one composed transition while the derivation is open. Each further topic, the
-  run primary left around its point, is grounded once by the market
-  (`groundStretch`) on the question's own reading of it, and never fuses again.
+  one composed transition while the derivation is open: **residual pursuit**.
+  Each stretch the derivation priced nothing of is grounded by the whole market
+  (`groundStretch`), and what that leaves by the same rule, in one list: each
+  topic is grounded once and joined to the one before it, and what a piece only
+  carries through of a stretch asked again is not voiced with it
+  (`test/190.28`). A premise is voiced only beside what the rest of its stretch
+  grounds (`test/190.26`). No vote admits a topic: a stretch answers when it
+  holds an experience (`licence.md`), judged by the question it was cut from
+  (`Precomputed.within`), and nothing the derivation came through (`through`) or
+  the question already says, verbatim or in its order (`isSaid`), is said again
+  (`test/36`, `test/37`, `test/153`). One that stands only on what the answer
+  already accounts for is no further topic (`test/190.14`). An answer stands
+  where what it accounts for does, but for what the question writes of the other
+  forms it is about (`placeOf`, `test/24`).
 
 ## What the law decides, and what it does not
 
 - **The offer of a hop is a consequence.** The chart offers the corpus's
   continuations under the read cap, each a move priced `STEP`, and the search
-  decides (`test/112`). Past the first hop a fork offers only the continuation
-  the question names (`chainNext`, `test/154.25`); naming none, the chain ends.
+  decides (`test/112`). Past the first hop only the continuation the question
+  names is offered (`chainNext`, `test/154.25`); naming none, the chain ends,
+  however few there are.
 - **The depth of a join is a consequence.** A join consumes the shortest tail
   prefix that names a learnt key leading somewhere, and chains until the tail is
   consumed (`test/108`). It is priced only for the facts the lightest derivation

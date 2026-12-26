@@ -119,8 +119,9 @@ async function observe(f) {
   // one candidate, so reading it left the producer null on two of these five
   // fixtures -- and a `Set` of producers then counted that null as a producer,
   // which is how an earlier version of this file passed for the wrong reason.
-  const pg = steps.filter((s) => s.data && s.data.fixed !== undefined).pop()
-    ?.data;
+  // The response's own is the first: the later ones are of the stretches a
+  // fusion asked again.
+  const pg = steps.find((s) => s.data && s.data.fixed !== undefined)?.data;
   const counters = mind.lastCost?.counters ?? {};
   const observed = {
     name: f.name,
