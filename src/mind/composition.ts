@@ -135,7 +135,7 @@ export function offerConnectors(
         // continuation already occurs in the query, so voicing it back adds
         // nothing.  It is the restatement law with no `proper` flag — the
         // containment reading that also admits the whole query.
-        return restates(query, bytes, 0);
+        return restates(query, bytes, 0, { equate: ctx.canon });
       });
     });
   const pairwise = new Set<string>();
@@ -450,7 +450,9 @@ export async function compose(
     // out of both the framing decision and the final concatenation — the
     // OTHER spans a derivation chose are independent evidence and must not
     // be discarded along with the stale one.
-    const restated = segs.filter((s) => segRestatesQuery(s, query, W));
+    const restated = segs.filter((s) =>
+      segRestatesQuery(s, query, W, ctx.canon)
+    );
     if (restated.length > 0) {
       ctx.trace?.step(
         "restatedSpan",
@@ -492,7 +494,7 @@ export async function compose(
       );
     const kept = segs.filter((x) => !(x.rec && (intermediate(x) || again(x))));
     const voicedSegs = kept.some((x) => x.rec) ? kept : segs;
-    const composed = liftAnswer(voicedSegs, query.length, query, W);
+    const composed = liftAnswer(voicedSegs, query.length, query, W, ctx.canon);
     if (composed === null) return [];
 
     ctx.trace?.step(
@@ -519,7 +521,7 @@ export async function compose(
     const scaffold = scaffoldSpans(ctx, query);
     const accounted: Array<[number, number]> = segs
       .filter((s) =>
-        s.rec && !segRestatesQuery(s, query, W) &&
+        s.rec && !segRestatesQuery(s, query, W, ctx.canon) &&
         !scaffold.some(([a, b]) => a <= s.i && s.j <= b)
       )
       .map((s) => [s.i, s.j]);
@@ -553,7 +555,13 @@ export async function compose(
       // (the spans the liftAnswer trace above labels "scaffolding").  Cover is
       // the mechanism that can carry them, because a PASS span still lands in
       // the cover it returns.
-      scaffolding: liftedScaffolding(segs, query.length, query, W),
+      scaffolding: liftedScaffolding(
+        segs,
+        query.length,
+        query,
+        W,
+        ctx.canon,
+      ),
     }];
   }
 }

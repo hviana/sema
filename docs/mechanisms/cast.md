@@ -49,10 +49,12 @@ Further competence checks:
   question is displaced (`test/29`).
 - **Redirection.** The question names a substitute by quoting its opening bytes,
   beyond scaffolding (`…were Lyon?` for `Lyon is a city in France`, never
-  `The`), after what it displaces, and names it (`names`). A dominant the
-  question does not displace is not redirected: a question restating one of its
-  continuations keeps that answer (`test/29` D2), and one writing both
-  structures out asks two things (`test/86`).
+  `The`), after what it displaces, and names it (`names`); of those one place
+  names, the one the question says most of (`test/71`). A dominant the question
+  does not displace is not redirected: a question restating one of its
+  continuations keeps that answer (`test/29` D2), one writing both structures
+  out asks two things (`test/86`), and one whose substitute leads to the
+  dominant names one thing twice (`test/32`).
 - **Comparison.** The dominant is seated against one analog (`seatOfNode`),
   corroborated by `analogyStrength`: halo company at `conceptThreshold`, else
   the frame tier (`test/47`). The question names each with a run it holds apart

@@ -29,7 +29,7 @@ export interface DepositCacheEntry {
   /** The plain content fold's reusable segment state. */
   content: ContentFold;
 }
-import { bytesEqual, concatBytes, indexOf } from "../bytes.js";
+import { concatBytes, indexOf } from "../bytes.js";
 import { restates, type Span, unionSpans } from "./derivation.js";
 import { dominates } from "../geometry.js";
 
@@ -432,15 +432,16 @@ export function segRestatesQuery(
   s: Seg,
   query: Uint8Array,
   W: number,
+  equate: ((b: Uint8Array) => Uint8Array) | null,
 ): boolean {
   if (!s.rec) return false;
   // THE LITERAL EXEMPTION IS THE CALLER'S.  A span that IS the site's own bytes
-  // at its own position is naming what is already there, not substituting for
-  // it — and only this caller knows that, so it says so by not asking.
-  const literal = s.j - s.i === s.bytes.length &&
-    bytesEqual(s.bytes, query.subarray(s.i, s.j));
-  if (literal) return false;
-  return restates(query, s.bytes, W, { proper: true });
+  // at its own position, or their other spelling, is naming what is already
+  // there, not substituting for it — and only this caller knows that, so it
+  // says so by not asking.
+  const own = query.subarray(s.i, s.j);
+  return !restates(own, s.bytes, 0, { equate, whole: true }) &&
+    restates(query, s.bytes, W, { equate, proper: true });
 }
 
 /** The spans {@link liftAnswer} actually concatenates, in order — the answer
@@ -464,8 +465,9 @@ export function liftAnswerParts(
   queryLen: number,
   query: Uint8Array,
   W: number,
+  equate: ((b: Uint8Array) => Uint8Array) | null,
 ): Seg[] {
-  const restated = segs.map((s) => segRestatesQuery(s, query, W));
+  const restated = segs.map((s) => segRestatesQuery(s, query, W, equate));
   const candidates: number[] = [];
   for (let k = 0; k < segs.length; k++) {
     if (segs[k].rec && !restated[k]) candidates.push(k);
@@ -532,13 +534,14 @@ export function liftedScaffolding(
   queryLen: number,
   query: Uint8Array,
   W: number,
+  equate: ((b: Uint8Array) => Uint8Array) | null,
 ): Span[] {
   // MEASURED PER CONTIGUOUS RUN, not per span.  A PASS span is one BYTE — the
   // cover charges unrecognised bytes individually — so asking whether a single
   // span reaches W would find no run ever, whatever the query.  " famous for"
   // arrives as eleven one-byte spans in a row and is one eleven-byte run.
   return unionSpans(
-    liftAnswerParts(segs, queryLen, query, W)
+    liftAnswerParts(segs, queryLen, query, W, equate)
       .flatMap((s): Span[] => s.rec ? [] : [[s.i, s.j]]),
     0,
   ).filter(([a, b]) => b - a >= W);
@@ -556,10 +559,11 @@ export function liftAnswer(
   queryLen: number,
   query: Uint8Array,
   W: number,
+  equate: ((b: Uint8Array) => Uint8Array) | null,
 ): Uint8Array | null {
   // ONE selection rule, in {@link liftAnswerParts} — this is its join.  An
   // answer and the accounting of it read the same parts.
-  const parts = liftAnswerParts(segs, queryLen, query, W);
+  const parts = liftAnswerParts(segs, queryLen, query, W, equate);
   if (parts.length === 0) return null;
   return concatBytes(parts.map((x) => x.bytes));
 }

@@ -119,3 +119,19 @@ test("reason(): an ordinary forward hop onto genuinely new content is unaffected
   );
   await m.store.close();
 });
+
+test("what the question says in another spelling is said", async () => {
+  const m = mk(1);
+  await m.ingest([["ask topic", "bridge context"], [
+    "bridge context",
+    "The Harbour",
+  ]]);
+  for (const said of ["The Harbour", "the harbour", "THE  HARBOUR"]) {
+    assert.equal(
+      await m.respondText(`${said}, ask topic`),
+      "bridge context",
+      said,
+    );
+  }
+  await m.store.close();
+});

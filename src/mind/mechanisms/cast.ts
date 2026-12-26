@@ -618,7 +618,7 @@ export async function counterfactualTransfer(
     const fwd = await follow(ctx, proj.anchor, qv);
     if (
       fwd !== null && indexOf(answer, fwd, 0) < 0 &&
-      !restates(query, fwd, 0, { proper: true })
+      !restates(query, fwd, 0, { equate: ctx.canon, proper: true })
     ) {
       // THROUGH THE SHARED JOINER, not a bare concatenation.
       //
@@ -724,10 +724,14 @@ export async function counterfactualTransfer(
   });
   // …and it must be named AFTER what it displaces.  Redirection replaces the
   // ANSWER, so the substitute is the newest thing the query says — `…of France
-  // were Lyon?` names Lyon past everything the displaced structure aligned.
+  // were Lyon?` names Lyon past everything the displaced structure aligned.  Of
+  // those one place names, it is the one the question says most of: `Who is the
+  // director of Man at Bath?` names `Man at Bath director`.
+  const after = named.filter((n) => n.run.qs > lastRun(dominant).qs);
+  const newest = Math.max(...after.map((n) => n.run.qs));
   const last = argmaxBy(
-    named.filter((n) => n.run.qs > lastRun(dominant).qs),
-    (n) => n.run.qs,
+    after.filter((n) => n.run.qs === newest),
+    (n) => says(runSpans(n.point)),
     -Infinity,
     true,
   )?.item;
@@ -744,7 +748,9 @@ export async function counterfactualTransfer(
   // appears".
   const displaced = last !== undefined &&
     ctx.store.nextFirst(dominant.anchor, hubBound(ctx)).every((n) =>
-      !restates(query, read(ctx, n, phraseCap(query.length, quantum)), 0)
+      !restates(query, read(ctx, n, phraseCap(query.length, quantum)), 0, {
+        equate: ctx.canon,
+      })
     );
   // …and nothing is displaced where the question writes both structures out:
   // `What is the capital of France? What is 2+2?` asks two things.
@@ -756,7 +762,12 @@ export async function counterfactualTransfer(
     !(whole(dominant) && whole(last.point))
   ) {
     const g = await project(ctx, last.point.anchor, qv);
-    if (g !== null && !(await enumerates(dominant, g))) {
+    // …nor by a fact that leads to it: `Corwin Ashdale, Lord Pellam's father`
+    // names one thing twice.
+    if (
+      g !== null && indexOf(g, dominant.ctx, 0) < 0 &&
+      !(await enumerates(dominant, g))
+    ) {
       ctx.trace?.step(
         "projectCounterfactual",
         [
@@ -835,7 +846,7 @@ export async function counterfactualTransfer(
       queryScale(p.ctx.length) &&
       indexOf(dominant.ctx, p.ctx, 0) < 0 &&
       indexOf(p.ctx, dominant.ctx, 0) < 0 &&
-      !restates(query, p.ctx, 0)
+      !restates(query, p.ctx, 0, { equate: ctx.canon })
     ) {
       analogs.push({ anchor: p.anchor, point: p, src: p });
     }
@@ -854,7 +865,7 @@ export async function counterfactualTransfer(
         !queryScale(nctx.length) ||
         indexOf(dominant.ctx, nctx, 0) >= 0 ||
         indexOf(nctx, dominant.ctx, 0) >= 0 ||
-        restates(query, nctx, 0)
+        restates(query, nctx, 0, { equate: ctx.canon })
       ) continue;
       analogs.push({ anchor: nid, point: null, src: p });
     }
@@ -1170,25 +1181,8 @@ export async function counterfactualTransfer(
     // is the continuation the query literally asked for worth following.  Same
     // `restatesQuery` primitive the substitution schema above already gates
     // its own forward step on; no new constant and no new notion of "named".
-    // Read the restatement UNDER THE RESPONSE'S OWN EQUIVALENCE.  Byte-exact
-    // containment misses the case that actually occurs: the trained node is
-    // "What is the largest planet?" while the query asks "And what is the
-    // largest planet?" — the same words, one capital letter apart, so
-    // `indexOf` finds nothing and the echo sails through.  `ctx.canon` is the
-    // response's injected notion of "the same text" (case, width, whitespace);
-    // consulting it here is the same fallback `resolve` already makes when an
-    // exact content lookup misses, and it keeps this mechanism from carrying
-    // any idea of its own about what a character is.
-    // TWO WITNESSES, ONE LAW: the byte reading, and — when the response carries
-    // one — the same reading under the response's own equivalence.  Asked twice
-    // rather than branched on, because the equivalence is a property of the
-    // injected canonicalizer (a substring-monotone function is the usual case,
-    // not a guarantee), and the two readings are OR-ed here exactly as they were
-    // before this became one definition.
     const echoesQuery = (x: Uint8Array): boolean =>
-      restates(query, x, 0, { proper: true }) ||
-      (ctx.canon !== null &&
-        restates(query, x, 0, { equate: ctx.canon, proper: true }));
+      restates(query, x, 0, { equate: ctx.canon, proper: true });
     // …and a stored form the question ASKS (held.ts) echoes it as surely,
     // elided or damaged: `What is the capital of France
     // and the largest planet?` writes all of `What is the largest planet?`,

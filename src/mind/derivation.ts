@@ -296,9 +296,10 @@ export function carries(
  *     because the caller has already handled a proper fragment elsewhere (a
  *     recall tier's own subspan tests).
  *   • `equate` — the response's own notion of "the same text" (whatever
- *     `src/canon.ts` equates: case, width, whitespace).  A caller that has one
- *     passes it; a caller that does not gets the byte-exact reading.  It is the
- *     same fallback `resolve` already makes when an exact lookup misses.
+ *     `src/canon.ts` equates: case, width, whitespace), read where the bytes do
+ *     not say it: the same fallback `resolve` makes when an exact lookup misses.
+ *     Every caller of a response passes it, but for an answer taught as the
+ *     other spelling of what is asked.
  *
  *  The LITERAL EXEMPTION is deliberately NOT here: whether a span is the site's
  *  own bytes at its own position is the CALLER's knowledge, and a caller states
@@ -321,16 +322,14 @@ export function restates(
     from?: number;
   } = {},
 ): boolean {
-  const equate = witnesses.equate ?? null;
-  const from = witnesses.from ?? 0;
-  const q = equate === null ? query : equate(query);
-  const b = equate === null ? bytes : equate(bytes);
-  if (b.length > q.length || b.length < floor) return false;
-  if (witnesses.whole === true) {
-    return b.length === q.length && indexOf(q, b, from) >= 0;
-  }
-  if (witnesses.proper === true && b.length === q.length) return false;
-  return indexOf(q, b, from) >= 0;
+  const { equate = null, from = 0, whole = false, proper = false } = witnesses;
+  const reads = (q: Uint8Array, b: Uint8Array): boolean =>
+    b.length <= q.length && b.length >= floor &&
+    !(whole && b.length < q.length) && !(proper && b.length === q.length) &&
+    indexOf(q, b, 0) >= 0;
+  const asked = query.subarray(from);
+  return reads(asked, bytes) ||
+    (equate !== null && reads(equate(asked), equate(bytes)));
 }
 
 /** Whether the query span `[from, to)` lies inside a COMPLETED ASSISTANT TURN —

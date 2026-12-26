@@ -210,7 +210,9 @@ async function bindFrame(
   }
   // Answering with the question is not answering — unless the instances agree
   // that the answer IS the asker's referent (an identity carriage).
-  if (!identity && restates(query, bound!, 0, { proper: true })) {
+  if (
+    !identity && restates(query, bound!, 0, { equate: ctx.canon, proper: true })
+  ) {
     return fail("the binding restates part of the question");
   }
   ctx.trace?.step(

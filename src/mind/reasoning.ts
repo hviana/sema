@@ -265,7 +265,7 @@ export function walkLayer(
       if (
         fwd !== null && !bytesEqual(fwd, cur) &&
         (fwdId === null || !consumed.has(fwdId)) &&
-        !restates(query, fwd, 0, { proper: true })
+        !restates(query, fwd, 0, { equate: ctx.canon, proper: true })
       ) {
         consumeAll(curId);
         pending = { kind: "absorb", cur, curId, fwd };
@@ -328,7 +328,7 @@ export function walkLayer(
     consumeAll(pivot);
     if (
       fc === null || bytesEqual(fc, cur) ||
-      restates(query, fc, 0, { proper: true })
+      restates(query, fc, 0, { equate: ctx.canon, proper: true })
     ) {
       // THE THREE REFUSALS, TOLD APART — a candidate was reached and declined,
       // which is NOT the same state as having none: the law reads both as "no
@@ -667,7 +667,8 @@ export function fusionLayer(
         ? []
         : ctx.store.nextFirst(asked, hubBound(ctx));
       if (
-        restates(query, g, 0, { from: a }) || isSaid(ctx, query, g, a) ||
+        restates(query, g, 0, { equate: ctx.canon, from: a }) ||
+        isSaid(ctx, query, g, a) ||
         answers.some((n) =>
           isSaid(ctx, query, read(ctx, n, phraseCap(b - a, W) + 1), a)
         ) ||

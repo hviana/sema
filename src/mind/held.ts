@@ -1210,9 +1210,11 @@ export class Held {
 
   /** What follows what followed an experience. */
   private onward(y: Experience): Uint8Array[] {
-    const { store } = this.ctx;
-    return (y.fact === undefined ? [] : store.nextFirst(y.fact, 1))
-      .flatMap((id) => this.at(id)?.form ?? []);
+    const next = y.fact === undefined
+      ? undefined
+      : guidedFirst(this.ctx, y.fact, true);
+    const form = next === undefined ? undefined : this.at(next)?.form;
+    return form === undefined ? [] : [form];
   }
 
   /** Whether the forms `ids` tell the same of whatever fills the place the

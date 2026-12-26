@@ -252,8 +252,8 @@ function formsRead(
   ) return [];
   const most = phraseCap(query.length, ctx.space.maxGroup) + r.bytes.length;
   const holds = (id: number): boolean =>
-    [id, ...ctx.store.nextFirst(id, 1)].some((at) =>
-      indexOf(read(ctx, at, most), r.bytes, 0) >= 0
+    [id, guidedFirst(ctx, id)].some((at) =>
+      at !== undefined && indexOf(read(ctx, at, most), r.bytes, 0) >= 0
     );
   const spoken = [...r.used ?? []];
   return spoken.length >= AGREEMENT && spoken.every(holds)
@@ -448,7 +448,10 @@ function isUnasked(
   });
   if (
     (!rewriting && again(query, answer)) ||
-    restates(query, answer, 0, { proper: true })
+    restates(query, answer, 0, {
+      equate: rewriting ? null : ctx.canon,
+      proper: true,
+    })
   ) return true;
   if (!answersUnasked(ctx, query, pre.rec.sites, answer, told)) return false;
   ctx.trace?.step(

@@ -148,6 +148,7 @@ test("a form held only under the response's equivalence is the cover's site", as
   // Both spellings are grounded alike, by whichever mechanism is lightest.
   assert.equal(held.provenance, exact.provenance);
   assert.equal(dec(held.bytes), dec(exact.bytes));
+  assert.match(dec(exact.bytes), /^The director of/);
   assert.ok(!dec(held.bytes).includes("Barbizon"));
   await m.respond("Tell me about Man At Bath", (s) => steps.push(s));
   const cover = steps.find((s) => s.mechanism.at(-1) === "cover");

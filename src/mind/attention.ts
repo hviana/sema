@@ -2376,7 +2376,7 @@ async function crossRegionVotes(
               Math.min(li, ri),
               Math.max(li + left.length, ri + right.length),
             );
-            if (restates(query, joined, 0)) {
+            if (restates(query, joined, 0, { equate: ctx.canon })) {
               if (structuralTrace) structuralTrace.selfEvidenceRejected++;
               continue; // query says it itself
             }

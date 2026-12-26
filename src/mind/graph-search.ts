@@ -501,6 +501,13 @@ export class GraphSearch {
     private readonly host: GraphSearchHost,
   ) {}
 
+  /** What a form the question holds leads to: of several continuations, the one
+   *  the evidence prefers (traverse.ts, `chooseNext`). */
+  private nextOf(node: number): number | undefined {
+    const nx = this.store.nextFirst(node, 2);
+    return (nx.length > 1 ? this.host.chooseNext?.(node) : undefined) ?? nx[0];
+  }
+
   /** Explore the Sema graph for the lightest cover of the query and return its
    *  chosen spans left-to-right — WITH the derivation's total weight (the g
    *  value of the goal item, in the exported cost ladder), which think's
@@ -1113,23 +1120,16 @@ export class GraphSearch {
         cost: 0,
       };
     } else {
-      // The FIRST hop out of a recognised site — unchanged from the
-      // original design.  LIMIT 2 only senses PLURALITY (does this node
-      // have more than one learnt continuation?); the actual bounded read
-      // and evidence-weighted pick both live inside {@link
-      // Mind.chooseNext} (see traverse.ts), which floors its own hub bound
-      // at √(max(2,N)) regardless of what we read here.
-      const nx = this.store.nextFirst(it.node, 2);
-      if (nx.length) {
+      // The FIRST hop out of a recognised site.
+      const next = this.nextOf(it.node);
+      if (next !== undefined) {
         yield {
           premises: [it],
           conclusion: {
             kind: "form",
             i: it.i,
             j: it.j,
-            node:
-              (nx.length > 1 ? this.host.chooseNext?.(it.node) : undefined) ??
-                nx[0],
+            node: next,
             via: true,
             rcmp: it.rcmp,
           },
@@ -1541,11 +1541,11 @@ export class GraphSearch {
           this.host.canonResolve?.(keyBytes) ??
           null;
         if (k === null) continue;
-        const nx = this.store.nextFirst(k, 1);
-        if (nx.length === 0) continue;
+        const chosen = this.nextOf(k);
+        if (chosen === undefined) continue;
         key = k;
         used = len;
-        next = nx[0];
+        next = chosen;
         break;
       }
       if (key === null) {
