@@ -13,7 +13,7 @@ import { guidedFirst, namedContinuations } from "./choice.js";
 import { hubBound } from "./scale.js";
 import { offsetCanon } from "./align.js";
 import { unspoken, type WindowIndex, windowIndex } from "./evidence.js";
-import { containsSpan, follow } from "./match.js";
+import { follow } from "./match.js";
 import { orderedRuns } from "./align.js";
 import { joinWithBridge, pivotsOf } from "./resonance.js";
 import {
@@ -495,8 +495,8 @@ export function walkLayer(
  *  holding the other is chance: `14` does not say `4`. */
 function tells(said: Uint8Array, g: Uint8Array, W: number): boolean {
   if (Math.min(said.length, g.length) < W) return bytesEqual(said, g);
-  return indexOf(said, g, 0) >= 0 ||
-    (g.length - said.length < W && indexOf(g, said, 0) >= 0);
+  return restates(said, g) ||
+    (g.length - said.length < W && restates(g, said));
 }
 
 /** Whether the question itself says `g`, in its order, coming to its end past
@@ -509,6 +509,7 @@ function isSaid(
   g: Uint8Array,
   from: number,
 ): boolean {
+  if (restates(query, g, 0, { equate: ctx.canon, from })) return true;
   const W = ctx.space.maxGroup;
   const runs = orderedRuns(ctx, offsetCanon(ctx, query), offsetCanon(ctx, g));
   if (runs.length === 0 || runs[runs.length - 1].qe <= from) return false;
@@ -560,7 +561,7 @@ export function fusionLayer(
     // would only add noise from unrelated stored contexts.  The gate is
     // STRICT containment (resolved node in the query's tree, or a contiguous
     // byte run): a sparse subsequence is found in any long enough query.
-    if (containsSpan(ctx, query, primary)) return null;
+    if (restates(query, primary)) return null;
 
     // WHAT THE ANSWER LEAVES UNEXPLAINED IS A QUESTION OF ITS OWN.  Each stretch
     // the derivation did not price, of the least a composition stands on, is
@@ -617,7 +618,7 @@ export function fusionLayer(
       if (2 * spanBytes(clipped(own, left)) < W) continue;
       explained.push(...own);
       // What it leaves is the next stretch, unless the stretch itself says it.
-      if (!containsSpan(ctx, query.subarray(a, b), g)) {
+      if (!restates(query.subarray(a, b), g)) {
         const rest = owedIn([a, b], own);
         owed.push(...rest);
         // Its words are asked again there, so they are not voiced here.
@@ -636,7 +637,6 @@ export function fusionLayer(
         ? []
         : ctx.store.nextFirst(asked, hubBound(ctx));
       if (
-        restates(query, g, 0, { equate: ctx.canon, from: a }) ||
         isSaid(ctx, query, g, a) ||
         answers.some((n) =>
           isSaid(ctx, query, read(ctx, n, phraseCap(b - a, W) + 1), a)
@@ -670,9 +670,7 @@ export function fusionLayer(
     // What one says in full, another does not say again.
     pieces = pieces.filter(({ bytes }) =>
       bytes.length < W ||
-      !pieces.some((o) =>
-        o.bytes.length > bytes.length && indexOf(o.bytes, bytes, 0) >= 0
-      )
+      !pieces.some((o) => restates(o.bytes, bytes, 0, { proper: true }))
     );
     if (pieces.length === 1 && pieces[0].bytes === primary) {
       t?.done(

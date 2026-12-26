@@ -406,7 +406,7 @@ export class Meter {
   postGroundingRemainderSpans = 0;
   /** Times the fusion produced a FUSED answer — not times it was called.
    *  It is entered whenever the query has a remainder ≥ W and returns early when
-   *  there is nothing to bridge (`containsSpan`, a lone root, an empty pass), so
+   *  there is nothing to bridge (the question says the answer, a lone root, an empty pass), so
    *  the call and the fact are different things and only the fact is counted.
    *  Its own rationale step reports the fusion; this is the untraced view, and
    *  its cost is one bridging edge: `fuseRuns · STEP`. */

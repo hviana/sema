@@ -18,7 +18,7 @@ import type { Rationale } from "./rationale.js";
 import type { WindowIndex } from "./evidence.js";
 import type { ContentFold, Grid } from "../geometry.js";
 
-import { concatBytes, indexOf } from "../bytes.js";
+import { concatBytes } from "../bytes.js";
 import { restates, type Span, unionSpans } from "./derivation.js";
 import { dominates } from "../geometry.js";
 
@@ -470,7 +470,7 @@ export function liftAnswerParts(
       o !== k &&
       (segs[o].bytes.length > segs[k].bytes.length ||
         (segs[o].bytes.length === segs[k].bytes.length && o < k)) &&
-      indexOf(segs[o].bytes, segs[k].bytes, 0) >= 0
+      restates(segs[o].bytes, segs[k].bytes)
     )
   );
   if (recognised.length === 0) return [];

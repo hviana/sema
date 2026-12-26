@@ -320,7 +320,7 @@ test("137.5 the positional reading is the law's, and the offset caller asks it",
   );
   assert.match(
     reasoning,
-    /restates\(query, g, 0, \{[^}]*from: a,? ?\}\)/,
+    /restates\(query, g, 0, \{[^}]*from,? ?\}\)/,
     "the alreadyAnswered guard must ask the law's positional reading",
   );
   assert.ok(

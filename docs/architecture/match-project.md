@@ -35,7 +35,7 @@
 "contained", and they are not interchangeable:
 
 - `isSpanShaped` — the open reading: a sparse subsequence.
-- `containsSpan` — the strict reading: a contiguous run, or a resolved node.
+- `restates` (`derivation.ts`) — the strict reading: a contiguous run.
 
 One more gate function: `skillExemplar` maps an anchor to its context and
 answer.

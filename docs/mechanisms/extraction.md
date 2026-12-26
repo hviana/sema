@@ -18,7 +18,7 @@ its context in order:
   accepts on it.
 - **`answerRunsInContext`** decomposes the answer into its pieces within the
   context, taking the longest runs greedily. Fusion gates on the strict reading,
-  `containsSpan`, instead.
+  `restates`, instead.
 
 ## Projection — locate the frames, read between them
 

@@ -270,7 +270,7 @@ export async function think(
     weigh();
   };
   const outread = (answer: Candidate | null, whole: Candidate | null) =>
-    answer !== null && whole !== null &&
+    answer !== null && whole !== null && answer.accounted.length > 0 &&
     grade(whole.weight) < grade(answer.weight) &&
     unexplainedSpans(query.length, whole.accounted).every((left) =>
       clipped(answer.accounted, [left]).length === 0

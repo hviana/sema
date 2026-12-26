@@ -39,7 +39,7 @@ import { cosine, Vec } from "../vec.js";
 import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
 import { chainNext, chooseAmong, chooseNext, guidedFirst } from "./choice.js";
 import { conceptThreshold, phraseCap } from "../geometry.js";
-import { foldTree, perceive, read, resolve } from "./primitives.js";
+import { read, resolve } from "./primitives.js";
 import { hubBound, hubCap } from "./scale.js";
 import { recognise } from "./recognition.js";
 import { sharedStretches } from "./align.js";
@@ -1092,12 +1092,11 @@ export async function project(
 // container, so they live here.
 //
 //   • isSpanShaped  — the OPEN reading (sparse in-order embedding).
-//   • containsSpan  — the STRICT reading (contiguous run or resolved node).
 //   • skillExemplar — classify one anchor into (context, answer) using them.
 //
-// The two readings are NOT interchangeable; match-project.md pins the
-// distinction and each function's own doc states what breaks if it is
-// substituted.
+// The open reading is no evidence that one span was drawn from another: that is
+// the restatement law's (`restates`, derivation.ts), a contiguous run
+// (match-project.md).
 
 /** Check whether an anchor is a span-shaped skill exemplar: it represents a
  *  fact whose context and answer together form a span-in-context pattern.
@@ -1145,13 +1144,9 @@ export async function skillExemplar(
  *  note above).  This is what lets extraction validate a MULTI-PIECE
  *  exemplar whose answer is stitched from several context runs — but it is
  *  deliberately permissive, so it must never be used as evidence that one
- *  span was "drawn from" another (see {@link containsSpan} for that).
- *
- *  There is deliberately NO containsSpan pre-check here: strict containment
- *  IMPLIES the subsequence embedding (a contiguous run, or a resolved node —
- *  whose content-addressed identity means its bytes occur contiguously — is
- *  an in-order embedding with zero gaps), so the scan below decides alone,
- *  with the same truth value. */
+ *  span was "drawn from" another (`restates` is: a contiguous run, which is an
+ *  in-order embedding with no gap).  Short answers over long questions embed
+ *  trivially: "cold" does in most sentences holding c…o…l…d in order. */
 export function isSpanShaped(
   _ctx: MindContext,
   context: Uint8Array,
@@ -1162,28 +1157,4 @@ export function isSpanShaped(
     if (context[ci] === answer[ai]) ai++;
   }
   return ai === answer.length;
-}
-
-/** STRICT containment: the answer's resolved node appears in the context's
- *  folded tree, or the answer occurs as one CONTIGUOUS byte run of the
- *  context.  This is real evidence the answer was drawn from the context.
- *  Fusion gates on this — the sparse-subsequence reading of
- *  {@link isSpanShaped} is trivially satisfied by short answers over long
- *  queries ("cold" is a gap-tolerant subsequence of most sentences holding
- *  c…o…l…d in order), and gating fusion on it silently starved multi-topic
- *  queries of their further points of attention. */
-export function containsSpan(
-  ctx: MindContext,
-  context: Uint8Array,
-  answer: Uint8Array,
-): boolean {
-  const ansId = resolve(ctx, answer);
-  if (ansId !== null) {
-    let found = false;
-    foldTree(ctx, perceive(ctx, context), 0, (_n, _s, _e, node) => {
-      if (node === ansId) found = true;
-    });
-    if (found) return true;
-  }
-  return indexOf(context, answer, 0) >= 0;
 }
