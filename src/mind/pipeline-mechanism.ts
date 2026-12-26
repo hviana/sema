@@ -33,7 +33,7 @@ import {
 } from "./match.js";
 import { climbAttentionAll } from "./attention.js";
 import { contentAt, sharedReachMemo } from "./traverse.js";
-import { inTurn } from "./instances.js";
+import { inTurn, rewordedWholes } from "./instances.js";
 import { heldPoints } from "./points.js";
 import { spelledWholes } from "./substitution.js";
 
@@ -215,6 +215,15 @@ export class Precomputed {
   spelled(): readonly number[] {
     return this._spelled ??= spelledWholes(this.ctx, this.query)
       .filter((id) => id !== this.queryResolved);
+  }
+
+  private _reworded?: Promise<readonly number[]>;
+  /** The question in the other words the memory has for it (instances.ts,
+   *  `rewordedWholes`), read off its nearest forms. */
+  reworded(): Promise<readonly number[]> {
+    return this._reworded ??= this.resonance().then((hits) =>
+      rewordedWholes(this.ctx, this.query, hits.map((h) => h.id))
+    );
   }
 
   private _asked = new Map<number, Promise<Licence | null>>();

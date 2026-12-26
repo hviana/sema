@@ -19,9 +19,10 @@ a stored form:
 
 - **exact identity:** the question resolves, and reverse-recall takes the
   predecessor it and the question most explain of one another;
-- **self-match:** a hit, or the one exchange the question's opening leads to,
-  that the bytes say is the question (`licence.md`) is `project`ed; one that
-  only restates it is read backwards.
+- **self-match:** a hit, the one exchange the question's opening leads to, or
+  the question in the memory's other words (`rewordedWholes`), that is the
+  question (`licence.md`) is `project`ed; one that only restates it is read
+  backwards.
 
 ## The forms proposed
 

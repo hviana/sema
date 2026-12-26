@@ -86,11 +86,18 @@ export async function recallByResonance(
   );
 
   // 1. THE QUESTION WRITTEN DIFFERENTLY: an exchange its own opening leads to
-  // (`spelled`), or a hit whose bytes are the question's, under its equivalence
-  // or but for damage; the licence reads them (`licenceOfQuestion`).
+  // (`spelled`), a hit whose bytes are the question's, under its equivalence or
+  // but for damage, or what the memory says in other words for the same
+  // (`reworded`); the licence reads them (`licenceOfQuestion`).
   // One that only restates the question is read backwards: what followed the
   // same bytes elsewhere is no answer to them.
-  for (const id of [...pre.spelled(), ...whole.map((h) => h.id)]) {
+  for (
+    const id of [
+      ...pre.spelled(),
+      ...whole.map((h) => h.id),
+      ...await pre.reworded(),
+    ]
+  ) {
     const l = await pre.licenceOfQuestion(id);
     if (l === null) continue;
     const twin = restates(query, read(ctx, id), 0, {

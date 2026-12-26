@@ -63,8 +63,9 @@ export interface Judged extends MechanismResult {
 }
 
 /** WHETHER A STORED FORM IS THE QUESTION: the one its bytes are, or, where it is
- *  none that leads on, one it writes but for damage ({@link Held.is}), or one
- *  it asks and its own opening leads to (`spelledWholes`). */
+ *  none that leads on, one it writes but for damage ({@link Held.is}), one it
+ *  asks and its own opening leads to (`spelledWholes`), or one the memory shows
+ *  to say the same in other words (`rewordedWholes`). */
 async function isTheQuestion(
   ctx: MindContext,
   query: Uint8Array,
@@ -77,7 +78,8 @@ async function isTheQuestion(
   }
   const near = (await pre.resonance()).map((h) => h.id);
   return pre.held.is(id, near) ||
-    (pre.spelled().includes(id) && pre.held.asks(id, near));
+    (pre.spelled().includes(id) && pre.held.asks(id, near)) ||
+    (await pre.reworded()).includes(id);
 }
 
 /** The licence of a form that is the question itself: all of it is accounted

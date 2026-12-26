@@ -25,8 +25,8 @@ import {
   type StructCache,
 } from "./traverse.js";
 import { saysIn, type WindowIndex, windowIndex } from "./evidence.js";
-import { bytesKey } from "../bytes.js";
-import { chainReach, instanceCap } from "../geometry.js";
+import { bytesKey, indexOf } from "../bytes.js";
+import { AGREEMENT, chainReach, instanceCap } from "../geometry.js";
 import {
   closingEntity,
   coInstanceFrame,
@@ -40,7 +40,87 @@ import { decodeText } from "./rationale.js";
 import { offsetCanon, pastShared } from "./align.js";
 import { pastHub, siblingInstances } from "./windows.js";
 import { rNode } from "./trace.js";
-import { read, resolve } from "./primitives.js";
+import { distinct, instancesOf, substituteAll } from "./match.js";
+import { canonResolve, read, resolve } from "./primitives.js";
+
+/** THE QUESTION IN THE OTHER WORDS THE MEMORY HAS FOR IT: a is to b as the
+ *  question is to … (test/63, 3.5).  An instance of the question and another
+ *  form that leads to the same fact say one thing in two wordings; with what the
+ *  question writes where the instance has its own, the other form is what the
+ *  question asks, and it is stored or it is not.  AGREEMENT instances show it,
+ *  and one whose own form in those words leads elsewhere refutes it: two
+ *  relations may meet in one fact by chance.  A fact more forms lead to than one
+ *  climb reads (`yes`) shows no wording. */
+export function rewordedWholes(
+  ctx: MindContext,
+  query: Uint8Array,
+  ids: readonly number[],
+): number[] {
+  const { store } = ctx, W = ctx.space.maxGroup, reach = chainReach(W);
+  const find = (bytes: Uint8Array): number | null => {
+    const id = resolve(ctx, bytes) ?? canonResolve(ctx, bytes);
+    return id !== null && store.hasNext(id) ? id : null;
+  };
+  const sameFacts = (a: readonly number[], b: readonly number[]): boolean =>
+    a.length === b.length && a.every((fact) => b.includes(fact));
+  const instances = instancesOf(ctx, query, ids).filter((inst) =>
+    inst.slots.length > 0 && store.hasNext(inst.id) &&
+    inst.slots.every((s) => s.kind === "substitution") &&
+    inst.matched.some(([s, e]) => e - s >= W) &&
+    distinct(inst.slots.map((s) => s.filler))
+  ).map((inst) => ({
+    id: inst.id,
+    facts: store.nextFirst(inst.id, W),
+    parts: inst.slots.map(({ qs, qe, filler }) => ({
+      needle: filler,
+      repl: query.subarray(qs, qe),
+    })),
+  }));
+  const said = new Set(
+    instances.flatMap(({ id, facts, parts }) =>
+      facts.flatMap((fact) => {
+        const forms = store.prevFirst(fact, reach);
+        return forms.length === reach ? [] : forms.flatMap((form) => {
+          // A piece leads where its wholes do: only a deposited form is a wording.
+          if (form === id || heldWithin(ctx, form)) return [];
+          const bytes = read(ctx, form, contextCap(ctx));
+          if (parts.some(({ needle }) => indexOf(bytes, needle, 0) < 0)) {
+            return [];
+          }
+          // What the question holds is no other wording: a thing it names.
+          const other = substituteAll(bytes, parts);
+          return indexOf(query, other, 0) >= 0 ? [] : find(other) ?? [];
+        });
+      })
+    ),
+  );
+  const shown = [...said].filter((id) => {
+    const bytes = read(ctx, id, contextCap(ctx));
+    // Each instance asked in those words: whether they lead where it does, and
+    // nowhere else.
+    const own = instances.flatMap((inst) => {
+      const back = inst.parts.map(({ needle, repl }) => ({
+        needle: repl,
+        repl: needle,
+      }));
+      if (back.some(({ needle }) => indexOf(bytes, needle, 0) < 0)) return [];
+      const form = find(substituteAll(bytes, back));
+      return form === null || form === inst.id || form === id ? [] : [
+        sameFacts(store.nextFirst(form, W), inst.facts),
+      ];
+    });
+    return own.length >= AGREEMENT && own.every((same) => same);
+  });
+  if (shown.length > 0) {
+    ctx.trace?.step(
+      "askedInOtherWords",
+      instances.map(({ id }) => rNode(ctx, id, "instance")),
+      shown.map((id) => rNode(ctx, id, "wording")),
+      "the question's instances are asked in other words too, and so is it",
+    );
+  }
+  return shown;
+}
 
 /** What `slotSteps` reads of a slot: its entity and the steps the rest of the
  *  slot applies to it, or an entity whose remainder determines nothing. */

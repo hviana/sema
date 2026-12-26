@@ -152,7 +152,10 @@ async function ask(mind, question) {
   const steps = [];
   const answer = await mind.respondText(question, (st) => {
     const name = st.mechanism.at(-1);
-    if (name === "askedByCoInstance" || name === "pivotStep") {
+    if (
+      name === "askedByCoInstance" || name === "askedInOtherWords" ||
+      name === "pivotStep"
+    ) {
       steps.push({
         name,
         inputs: st.inputs.map((o) => o.text ?? ""),
@@ -232,9 +235,11 @@ test("155.4 the same reading names the first hop when the entity is asked direct
   );
   assert.ok(
     steps.some((s) =>
-      s.name === "askedByCoInstance" && s.outputs.includes(BIRTH)
+      s.name === "askedByCoInstance" && s.outputs.includes(BIRTH) ||
+      s.name === "askedInOtherWords" &&
+        s.outputs.includes("Edmond T. Gréville place of birth")
     ),
-    "a co-instance names the fact",
+    "the co-instances name the relation",
   );
   assert.equal(answer, BIRTH);
   // The co-instances come from the consensus climb, so the pick depends on
@@ -627,7 +632,9 @@ test("155.14 the relation is available where an instance and a context reach one
     await mind.ingest([...items, ...target]);
     named.byInstance = false;
     const a = await mind.respondText(`Where was ${x} born?`, (s) => {
-      if (s.mechanism.at(-1) === "askedByCoInstance") named.byInstance = true;
+      const by = s.mechanism.at(-1);
+      named.byInstance ||= by === "askedByCoInstance" ||
+        by === "askedInOtherWords";
     });
     await mind.store.close();
     return a;
