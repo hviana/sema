@@ -1000,7 +1000,6 @@ export abstract class AbstractStore implements Store {
    *  the caller's configured seed in force. */
   protected _trainSeed: number | null = null;
   protected readonly efSearch: number;
-  protected readonly overfetch: number;
   protected readonly batchSize: number;
   protected readonly compactEveryNWrites: number;
 
@@ -1096,7 +1095,6 @@ export abstract class AbstractStore implements Store {
     this._D = D;
     this._maxGroup = maxGroup;
     this.efSearch = config.efSearch;
-    this.overfetch = config.overfetch;
     this.batchSize = config.batchSize;
     this.compactEveryNWrites = config.compactEveryNWrites;
     this._bytesCache = new BoundedMap(
@@ -1875,15 +1873,13 @@ export abstract class AbstractStore implements Store {
     const clusters = this._vecContentClusterCount();
     const results = this._vecContentQuery(
       normalize(copy(v)),
-      k * this.overfetch,
+      k,
       this.efFor(clusters),
     );
-    const out: Hit[] = [];
-    for (const r of results) {
-      const id = r.id as NodeId;
-      out.push({ id, score: 1 - r.distance });
-      if (out.length >= k) break;
-    }
+    const out = results.map((r): Hit => ({
+      id: r.id as NodeId,
+      score: 1 - r.distance,
+    }));
 
     // Vectors the index actually scored for THIS descent — the counter that
     // exposes a query whose ANN cost is growing with the corpus.
@@ -2310,16 +2306,14 @@ export abstract class AbstractStore implements Store {
     if (this.meter) this.meter.haloQueries++;
     const results = this._vecHaloQuery(
       normalize(copy(v)),
-      k * this.overfetch,
+      k,
       this.efFor(this._vecHaloClusterCount()),
     );
     if (this.meter) this.meter.annVectorReads += this._vecHaloLastScored();
-    const out: Hit[] = [];
-    for (const r of results) {
-      const id = r.id as NodeId;
-      out.push({ id, score: 1 - r.distance });
-      if (out.length >= k) break;
-    }
+    const out = results.map((r): Hit => ({
+      id: r.id as NodeId,
+      score: 1 - r.distance,
+    }));
 
     const rhc = this._resonateHaloCache ??= new Map();
     if (rhc.size >= RESONATE_CACHE_MAX) rhc.clear();

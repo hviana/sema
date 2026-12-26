@@ -20,7 +20,6 @@ import {
   contrast,
   placed,
   standing,
-  total,
   WINDOW_MASS,
 } from "../kernel.js";
 import { SCALES } from "../position.js";
@@ -1008,7 +1007,7 @@ export class Held {
       const x = this.at(id);
       return x === null ? 0 : x.explained ??= Math.max(
         ...[x.form, concat2(x.form, x.followed)].map((said) =>
-          total(placed(this.content, contentOf(said)))
+          placed(this.content, contentOf(said))
         ),
       );
     };

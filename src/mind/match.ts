@@ -29,7 +29,8 @@
 // tuned); the STRUCTURAL gate that is a byte predicate rather than a
 // threshold — isSpanShaped — lives here beside the matchers it gates.
 
-import { type Content } from "../kernel.js";
+import { type Content, contentOf, contrast } from "../kernel.js";
+import { unionSpans } from "./derivation.js";
 import type { Hit } from "../store.js";
 import { LifeMemo } from "../memo.js";
 import type { MindContext } from "./types.js";
@@ -750,7 +751,7 @@ export function bestHaloMate<T>(
   for (const item of items) {
     const h = haloOf(item);
     const score = h ? cosine(halo, h) : 0;
-    if (score > conceptThreshold(ctx.store.D)) mates.push({ item, score });
+    if (score >= conceptThreshold(ctx.store.D)) mates.push({ item, score });
   }
   mates.sort((a, b) => b.score - a.score);
   let onCompany: { item: T; score: number } | null = null;
@@ -905,20 +906,19 @@ export function sharedFrameStrengthOf(
 ): number {
   const W = ctx.space.maxGroup;
   if (A.length < W || B.length < W) return 0;
-  // Mark every byte of the shorter side covered by a learnt W-window that
-  // also occurs in the longer side.
+  // What the learnt W-windows of the shorter side that also occur in the longer
+  // say of it.
   const [s, l] = A.length <= B.length ? [A, B] : [B, A];
-  const covered = new Uint8Array(s.length);
+  const covered: Array<[number, number]> = [];
   for (let off = 0; off + W <= s.length; off++) {
-    const win = s.subarray(off, off + W);
     // Learnt: the window resolves as a content-addressed flat form.
     if (windowAt(ctx, s, off) === null) continue;
-    if (indexOf(l, win, 0) < 0) continue;
-    covered.fill(1, off, off + W);
+    if (indexOf(l, s.subarray(off, off + W), 0) >= 0) {
+      covered.push([off, off + W]);
+    }
   }
-  let n = 0;
-  for (let i = 0; i < s.length; i++) n += covered[i];
-  return n >= W ? n / s.length : 0;
+  const [held, rest] = contrast(contentOf(s), unionSpans(covered));
+  return held > 0 ? held / (held + rest) : 0;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1103,7 +1103,7 @@ export async function project(
  *  fact whose context and answer together form a span-in-context pattern.
  *  If the anchor has a nextOf continuation, that is the answer and the anchor
  *  itself is the context.  Otherwise the anchor's prevOf parents provide
- *  candidate contexts, and the longest one whose span is span-shaped wins. */
+ *  candidate contexts, and of the span-shaped ones the question's nearest wins. */
 export async function skillExemplar(
   ctx: MindContext,
   anchor: number,
@@ -1131,17 +1131,12 @@ export async function skillExemplar(
     }
   }
   if (spanShaped.length === 0) return null;
-  // Among span-shaped contexts, the longest wins (the smallest spanning frame
-  // heuristic's dual: more frame to locate in the query); the question,
-  // when given, breaks LENGTH TIES via chooseAmong — the same reverse-regime
-  // disambiguator every context pick uses.
-  const maxLen = Math.max(...spanShaped.map((s) => s.bytes.length));
-  const longest = spanShaped.filter((s) => s.bytes.length === maxLen);
-  let contextBytes = longest[0].bytes;
-  if (guide && longest.length > 1) {
-    const pick = chooseAmong(ctx, longest.map((s) => s.id), guide).id;
-    contextBytes = longest.find((s) => s.id === pick)!.bytes;
-  }
+  // Of several, the one the question and it say most of one another
+  // ({@link chooseAmong}), as every context pick; without one, the first taught.
+  const pick = guide
+    ? chooseAmong(ctx, spanShaped.map((s) => s.id), guide).id
+    : spanShaped[0].id;
+  const contextBytes = spanShaped.find((s) => s.id === pick)!.bytes;
   return { contextBytes, answerBytes };
 }
 

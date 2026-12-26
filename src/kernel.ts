@@ -43,8 +43,8 @@ export interface Content {
   n: number;
   grams: Array<Map<Gram, number[]>>;
   mass: number;
-  /** Its own magnitude over its whole grams, per scale. */
-  own: readonly number[];
+  /** Its own magnitude over its whole grams. */
+  own: number;
 }
 
 /** What a content holds in memory, in bytes: per scale, at most one gram a byte
@@ -76,11 +76,11 @@ export function contentOf(bytes: Uint8Array): Content {
     }
     return at;
   });
-  const c: Content = { n, grams, mass: 0, own: [] };
+  const c: Content = { n, grams, mass: 0, own: 0 };
   c.own = innerAt(c, c, 0);
   // Each gram the start cuts short is new, and meets itself alone.
-  const cut = total(SCALES.map((m) => Math.min(m - 1, n)));
-  c.mass = (total(c.own) + cut) / SCALES.length;
+  const cut = SCALES.reduce((sum, m) => sum + Math.min(m - 1, n), 0);
+  c.mass = (c.own + cut) / SCALES.length;
   return c;
 }
 
@@ -196,27 +196,25 @@ export function inner(x: Content, y: Content): number {
 const isWhole = (gram: Gram): boolean =>
   typeof gram === "number" || !gram.startsWith(CUT);
 
-/** ⟨g(x), T_shift g(y)⟩ over the grams that stand whole in both, per scale. */
-function innerAt(x: Content, y: Content, shift: number): number[] {
-  return x.grams.map((grams, s) => {
-    let sum = 0;
+/** ⟨g(x), T_shift g(y)⟩ over the grams that stand whole in both. */
+function innerAt(x: Content, y: Content, shift: number): number {
+  let sum = 0;
+  for (const [s, grams] of x.grams.entries()) {
+    let at = 0;
     for (const [gram, l] of grams) {
       const r = isWhole(gram) ? y.grams[s].get(gram) : undefined;
-      if (r !== undefined) sum += pairs(l, r, shift);
+      if (r !== undefined) at += pairs(l, r, shift);
     }
-    return sum;
-  });
+    sum += at;
+  }
+  return sum;
 }
 
-/** What the scales say together. */
-export const total = (byScale: readonly number[]): number =>
-  byScale.reduce((a, b) => a + b, 0);
-
-/** WHAT TWO SPANS SAY TOGETHER, when either may stand anywhere in the other: max
- *  over shifts of the transported product, per scale.  The shifts tried are the
- *  ones most new grams agree on: a repeat proposes no place of its own, so a
- *  span of a period the fold sees as one costs its length. */
-export function placed(x: Content, y: Content): number[] {
+/** WHAT TWO SPANS SAY TOGETHER, when either may stand anywhere in the other: the
+ *  transported product at the shift it is largest at, of the few most new grams
+ *  agree on.  A repeat proposes no place of its own, so a span of a period the
+ *  fold sees as one costs its length. */
+export function placed(x: Content, y: Content): number {
   const votes = new Map<number, number>();
   for (let s = 0; s < SCALES.length; s++) {
     for (const [gram, l] of x.grams[s]) {
@@ -235,21 +233,15 @@ export function placed(x: Content, y: Content): number[] {
   const shifts = [...votes].sort((a, b) =>
     b[1] - a[1] || Math.abs(a[0]) - Math.abs(b[0]) || a[0] - b[0]
   ).slice(0, W);
-  let best = SCALES.map(() => 0);
-  for (const [shift] of shifts) {
-    const at = innerAt(x, y, shift);
-    if (total(at) > total(best)) best = at;
-  }
-  return best;
+  return Math.max(0, ...shifts.map(([shift]) => innerAt(x, y, shift)));
 }
 
 /** HOW MUCH OF EACH OF TWO SPANS THE OTHER HOLDS, 0 to 1, wherever the one
  *  stands in the other. */
 export function shares(x: Content, y: Content): [number, number] {
-  const said = total(placed(x, y));
+  const said = placed(x, y);
   return [x, y].map((c) => {
-    const own = total(c.own);
-    return own > 0 ? Math.min(1, said / own) : 0;
+    return c.own > 0 ? Math.min(1, said / c.own) : 0;
   }) as [number, number];
 }
 

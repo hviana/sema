@@ -50,6 +50,7 @@ import { offsetCanon } from "../align.js";
 import { scaffoldSpans } from "../windows.js";
 import { AGREEMENT, dominates, twoQuanta } from "../../geometry.js";
 import { bytesEqual, concatBytes, indexOf } from "../../bytes.js";
+import { argmaxBy } from "../choice.js";
 import { restates, unexplainedSpans } from "../derivation.js";
 import {
   explainsMost,
@@ -116,8 +117,9 @@ async function bindFrame(
   // slots are all substitutions (an insertion or deletion has no occupant to
   // carry), sharing at least one window with the question (a frame with no
   // window in common is chance), and saying at least what varies in it does (a
-  // frame that says less is another sentence).  The largest frame is the
-  // question's.
+  // frame that says less is another sentence).  Of those that agree, the frame
+  // that says most of the question is its own.
+  const says = saysIn(asked);
   const classes: FrameInstance[][] = [];
   for (const inst of await pre.frames()) {
     if (inst.slots.length === 0 || !ctx.store.hasNext(inst.id)) continue;
@@ -134,18 +136,18 @@ async function bindFrame(
       inst.matched.map(([a, b]) => asked.subarray(a, b)),
     );
     const varies = inst.slots.map(({ qs, qe }) => [qs, qe] as const);
-    if (saysIn(shared)([[0, shared.length]]) < saysIn(asked)(varies)) continue;
+    if (saysIn(shared)([[0, shared.length]]) < says(varies)) continue;
     const cls = classes.find((c) => sameFrame(c[0], inst));
     if (cls === undefined) classes.push([inst]);
     else cls.push(inst);
   }
-  let frame: FrameInstance[] = [];
-  // Ties keep the FIRST class, in resonance order (determinism.md).
-  for (const c of classes) if (c.length > frame.length) frame = c;
-  if (frame.length < AGREEMENT) {
-    return fail(
-      `${frame.length} instance(s) of one frame — agreement needs ${AGREEMENT}`,
-    );
+  // On a tie the first class, in resonance order (determinism.md).
+  const frame = argmaxBy(
+    classes.filter((c) => c.length >= AGREEMENT),
+    ([inst]) => says(inst.matched),
+  )?.item;
+  if (frame === undefined) {
+    return fail(`no frame of ${AGREEMENT} instances — agreement needs them`);
   }
 
   let bound: Uint8Array | null = null;

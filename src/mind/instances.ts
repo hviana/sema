@@ -403,23 +403,23 @@ export function instanceProposals(
   const sources = [whole.points ?? [], whole.forms ?? []].map((xs) =>
     xs.filter((c) => cachedHasNext(ctx, c, cache))
   );
-  const proposals: number[] = [];
+  return inTurn(sources, budget);
+}
+
+/** Several ranked proposals as one, each source's best first in turn. */
+export function inTurn(
+  sources: ReadonlyArray<readonly number[]>,
+  budget = Infinity,
+): number[] {
   const taken = new Set<number>();
-  for (
-    let i = 0;
-    proposals.length < budget && sources.some((xs) => i < xs.length);
-    i++
-  ) {
+  const most = Math.max(...sources.map((xs) => xs.length));
+  for (let i = 0; i < most; i++) {
     for (const xs of sources) {
-      const c = xs[i];
-      if (c === undefined || taken.has(c) || proposals.length >= budget) {
-        continue;
-      }
-      taken.add(c);
-      proposals.push(c);
+      if (taken.size >= budget) return [...taken];
+      if (i < xs.length) taken.add(xs[i]);
     }
   }
-  return proposals;
+  return [...taken];
 }
 
 /** The relation frames the question's co-instances carry — a property of the
@@ -547,7 +547,8 @@ export function relationFrames(
     reached: boolean;
   }> = [];
   let frame: Array<[number, number]> | null = null;
-  let frameSize = 0;
+  let framed = 0;
+  const said = saysIn(asked.bytes);
   // Whether `q` shares a frame with the question — what the question-entity
   // fallback asks of its siblings — whether or not its slot then reads as an
   // instance's.
@@ -568,11 +569,9 @@ export function relationFrames(
         : { id: said.x.id, span: said.x.span, said: said.steps };
     }
     if (r.filler === null) return true;
-    // The most specific frame shown — the longest — leads to the siblings.
-    const size = co.open + co.close;
-    if (frame === null || size > frameSize) {
-      [frame, frameSize] = [co.spans, size];
-    }
+    // The frame that says most of the question leads to the siblings.
+    const says = said(co.spans);
+    if (frame === null || says > framed) [frame, framed] = [co.spans, says];
     r.steps ??= instanceSteps(
       ctx,
       q,

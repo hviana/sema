@@ -7,7 +7,7 @@ import {
   getStructCache,
   type StructCache,
 } from "./traverse.js";
-import { type WindowIndex, windowIndex, witness } from "./evidence.js";
+import { saysIn, type WindowIndex, windowIndex, witness } from "./evidence.js";
 import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
 import { canonResolve, read, resolve } from "./primitives.js";
 import { chainReach, instanceCap } from "../geometry.js";
@@ -419,8 +419,8 @@ export function entitiesBetween(
   return out;
 }
 
-/** The question's own entity: the longest of the climb's points the question
- *  holds whole, exactly or under the response's equivalence, that has
+/** The question's own entity: of the climb's points the question holds whole,
+ *  the one that says most of it, exactly or under the response's equivalence, that has
  *  continuations of its own — `[start, end)` in the question, or null.
  *  `learnt`: only a thing learnt WHOLE, with company of its own as well
  *  (`entitiesIn`'s law), not a piece that inherits continuations. */
@@ -432,23 +432,26 @@ export function heldEntity(
   if (asked === null || points === undefined) return null;
   const all = asked.raw.length, W = ctx.space.maxGroup;
   const cache = getStructCache(ctx);
-  let best: { span: [number, number]; exact: boolean } | null = null;
+  const says = saysIn(asked.bytes);
+  let best:
+    | { span: [number, number]; said: number; exact: boolean }
+    | null = null;
   for (const id of points.slice(0, chainReach(W))) {
     const raw = read(ctx, id, all);
     if (raw.length < W || raw.length + W > all) continue;
-    const longer = best === null
-      ? raw.length
-      : raw.length - (best.span[1] - best.span[0]);
-    if (longer < 0 || (longer === 0 && best!.exact)) continue;
     // As the question writes it, then as it compares.
     let at = indexOf(asked.raw, raw, 0);
     const exact = at >= 0;
-    if (!exact && longer > 0) {
-      at = indexOf(asked.bytes, offsetCanon(ctx, raw), 0);
-    }
-    if (at < 0 || !cachedHasNext(ctx, id, cache)) continue;
+    if (!exact) at = indexOf(asked.bytes, offsetCanon(ctx, raw), 0);
+    const said = at < 0 ? 0 : says([[at, at + raw.length]]);
+    if (
+      said === 0 ||
+      (best !== null &&
+        (said < best.said || (said === best.said && (best.exact || !exact))))
+    ) continue;
+    if (!cachedHasNext(ctx, id, cache)) continue;
     if (learnt && !ctx.store.learntWhole(id)) continue;
-    best = { span: [at, at + raw.length], exact };
+    best = { span: [at, at + raw.length], said, exact };
   }
   return best?.span ?? null;
 }

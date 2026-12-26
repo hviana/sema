@@ -40,22 +40,15 @@ import { read, resolve } from "./primitives.js";
 
 // ── Edge disambiguation ──────────────────────────────────────
 
-/** The best-scoring item by cosine against `query`, among items scoring at
- *  or above `threshold` — the shared arg-max every Pattern-A "which of these
- *  resonates best" decision reduces to.  `strict` picks the tie-break a
- *  caller needs: `true` keeps the first-seen leader on a tie (`>`), the
- *  default lets a later equal score take it (`>=`). */
+/** The best-scoring item, the first of equals. */
 export function argmaxBy<T>(
   items: Iterable<T>,
   scoreOf: (item: T) => number,
-  threshold: number,
-  strict: boolean = false,
 ): { item: T; score: number } | null {
   let best: { item: T; score: number } | null = null;
   for (const item of items) {
     const score = scoreOf(item);
-    const bar = best?.score ?? threshold;
-    if (strict ? score > bar : score >= bar) best = { item, score };
+    if (score > (best?.score ?? -Infinity)) best = { item, score };
   }
   return best;
 }
@@ -558,8 +551,6 @@ export function chooseAmong(
       const content = contentAt(ctx, c);
       return content === null ? -Infinity : mutual(guide, content);
     },
-    -Infinity,
-    true,
   );
   return found
     ? { id: found.item, score: found.score }

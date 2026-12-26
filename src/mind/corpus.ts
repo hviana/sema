@@ -44,7 +44,7 @@ import {
 } from "./evidence.js";
 import { recognise } from "./recognition.js";
 import { corpusN, hubBound } from "./scale.js";
-import { edgeAncestors } from "./traverse.js";
+import { edgeAncestors, idfOf } from "./traverse.js";
 import { guidedFirst } from "./choice.js";
 import { offsetCanon } from "./align.js";
 import { rarestWindows } from "./windows.js";
@@ -159,8 +159,8 @@ export function searchCorpus(
   const reachedBy = new Map<number, Reading[]>();
   const N = corpusN(ctx);
   for (const { id, parts } of climbed) {
-    const { roots, saturated } = edgeAncestors(ctx, id, N);
-    const weight = saturated ? 0 : Math.log(N / Math.max(1, roots.length));
+    const reach = edgeAncestors(ctx, id, N), { roots } = reach;
+    const weight = reach.saturated ? 0 : idfOf(reach, N);
     for (const root of roots.slice(0, ctx.cfg.corpusContextsPerClimb)) {
       reachedBy.set(root, [...reachedBy.get(root) ?? [], {
         parts,

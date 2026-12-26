@@ -529,8 +529,6 @@ export async function counterfactualTransfer(
           : [];
       }),
       (s) => s.run.qs,
-      -Infinity,
-      true,
     )?.item;
   const displacement = points
     .map((p) => {
@@ -602,7 +600,7 @@ export async function counterfactualTransfer(
       return { p, before, depth: p.ctx.length - r.cs };
     })
     .filter((c): c is NonNullable<typeof c> => c !== null);
-  const picked = argmaxBy(displacement, (c) => c.depth, -Infinity, true);
+  const picked = argmaxBy(displacement, (c) => c.depth);
   const proj = picked?.item.p ?? null;
   const subj = picked?.item.before ?? null;
   if (proj !== null && subj !== null) {
@@ -729,8 +727,6 @@ export async function counterfactualTransfer(
   const last = argmaxBy(
     after.filter((n) => n.run.qs === newest),
     (n) => says(runSpans(n.point)),
-    -Infinity,
-    true,
   )?.item;
   // The SUBSTITUTE is what redirection speaks — the answer IS `project(last)`,
   // its own fact — so the question must name it (`names`, licence.ts).  The

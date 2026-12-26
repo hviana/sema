@@ -33,7 +33,7 @@ import {
   phraseCap,
 } from "../geometry.js";
 import { longestRun } from "./align.js";
-import { foldTree, gistOf, perceive, read, resolve } from "./primitives.js";
+import { foldTree, gistOf, perceive, read } from "./primitives.js";
 import { recognise } from "./recognition.js";
 import { flatId, windowAt } from "./canonical.js";
 import {
@@ -56,7 +56,6 @@ import {
   loadJunctionSynonymSides,
   type SynonymJunction,
 } from "./junction.js";
-import type { Vec } from "../vec.js";
 import {
   contentOf,
   contrast,
@@ -201,6 +200,7 @@ export interface ConsensusAnchorTrace {
   clusters: number;
 
   commit: {
+    /** `overlap`: all it says a point before it does. */
     status: "root" | "overlap" | "rejected";
     dominant: boolean;
     /** What it says that no point before it does: what the floor was held to,
@@ -826,7 +826,7 @@ export async function voteRegions(
   for (let ri = 0; ri < regions.length; ri++) {
     // `v`/`start`/`end` are rebindable: a long approximate segment may vote
     // with the sub-span that actually carries its evidence — see below.
-    let { v, start, end } = regions[ri];
+    const { v, start, end } = regions[ri];
     const { chunk } = regions[ri];
     // BELOW ONE WINDOW, BYTE IDENTITY IS NOT EVIDENCE.  The same
     // principle recognition's own `emit` enforces on sites ("below one
@@ -845,25 +845,10 @@ export async function voteRegions(
     // longer, it is the question ("red" asked on its own — test/34).
     const subWindow = end - start < W &&
       !(start === 0 && end === query.length);
-    // EXACTNESS IS A PROPERTY OF THE CONTENT, NOT OF THIS QUERY'S GROUPING: a
-    // region is known when its bytes are one stored node, and when every
-    // window of it is stored, though the deposit grouped them otherwise.  Held
-    // in part it is mixed evidence: it pays the contrast's bar in proportion to
-    // what of it is NOT content-addressed.  Read only where the whole-region
-    // test failed, bounded by the region's length.
-    const windowCoverage = (): number => {
-      if (end - start < W) return 0;
-      let tot = 0, hit = 0;
-      for (let o = start; o + W <= end; o++) {
-        tot++;
-        if (resolve(ctx, query.subarray(o, o + W)) !== null) hit++;
-      }
-      return tot === 0 ? 0 : hit / tot;
-    };
-    // A sub-window region pays in full: below one window its byte
-    // identity is chance, so it has no coverage to claim.
-    const cov = subWindow ? 0 : (regions[ri].known ? 1 : windowCoverage());
-    const known = cov >= 1 && !subWindow;
+    // EXACT IS ONE STORED NODE: windows the store holds in other forms are no
+    // evidence that it holds the region, and below one window byte identity is
+    // chance.
+    const known = regions[ri].known && !subWindow;
     // Trace-only bookkeeping for this region — allocated only under `td`
     // (i.e. only when ctx.trace is set); see ConsensusRegionTrace/
     // RegionOutcome.  `examinedIds` tracks distinct ANN hits
@@ -924,12 +909,12 @@ export async function voteRegions(
       : edgeAncestors(ctx, own, N, reachMemo);
     const ownDecides = ownReach !== null &&
       (ownReach.saturated || ownReach.roots.length > 0);
-    let canonicalId = subWindow
+    const canonicalId = subWindow
       ? null
       : ownDecides
       ? own!
       : (chunk ? anchorOf(ctx, query, start, end) : (regions[ri].id ?? null));
-    let canonicalUsable = canonicalId !== null &&
+    const canonicalUsable = canonicalId !== null &&
       (ownDecides || heldWithin(ctx, canonicalId));
     let hits: readonly Said[] | null = null;
     const ensureHits = async (): Promise<readonly Said[]> => {
@@ -943,71 +928,6 @@ export async function voteRegions(
       }
       return hits;
     };
-
-    // A DILUTED SEGMENT VOTES WITH THE SPAN THAT CARRIES ITS EVIDENCE.
-    //
-    // A content segment runs up to `FOLD_ARITY` bytes and folds FLAT, so
-    // its gist superposes every one of its bytes: an entity inside a longer
-    // segment is averaged together with whatever scaffolding shares the
-    // segment, and the resonance reads the average.  Measured on
-    // `How is ice like steel?` against a store holding `Steel is hard`: the
-    // segment `ike stee` resonates to `Ice is c` at 0.297 — the WRONG deposit —
-    // with `Steel ` fourth at 0.123, while the sub-span `stee` resonates to
-    // `Steel ` at 0.627.  The evidence is there; the whole-segment read cannot
-    // see it, and `Steel is hard` received no vote at all (test/29 C1).
-    //
-    // Entered only after the EXACT path has already failed — a chunk with a
-    // usable canonical identity has a content-addressed handle on its own bytes
-    // and needs no estimator at all — so this is honest degradation, not extra
-    // work on regions that already resolved.  The candidates are the segment's
-    // two EDGE sub-spans at the write side's own unit scale (W) — the scale
-    // `canonicalWindows` interns, and the only one at which a sub-span could
-    // carry a stored identity; a segment of W or less has no interior at all.
-    // Edges because a content cut lands INSIDE a unit, so the remnant it split
-    // sits against the cut: `steel` is cut after `stee`.  An interior
-    // offset is a span no boundary ever separated.
-    //
-    // Selection is by the SAME quantity the region's vote is weighted by —
-    // what the span and the hit explain of one another, times idf — never by
-    // score alone: the scaffolding window `is i`
-    // resonates at 0.832, far above `stee`, and is worth nothing because its
-    // reach is the whole corpus.  The region's SPAN narrows with its gist, so breadth,
-    // clusters and cross-region pairing all see where the evidence really sits.
-    if (!canonicalUsable && chunk && !known && end - start > W) {
-      const weigh = (h: Said): { w: number; id: number } | null => {
-        const r = edgeAncestors(ctx, h.id, N, reachMemo);
-        if (r.saturated || r.roots.length === 0) return null;
-        const idf = idfOf(r, N);
-        if (idf <= 0) return null;
-        return { w: h.mutual * idf, id: h.id };
-      };
-      // The whole-segment candidate reuses the ranking the region needs
-      // anyway, so only the two edge probes are new work.
-      const h0 = await ensureHits();
-      let best: ReturnType<typeof weigh> = null;
-      for (const h of h0) {
-        const cand = weigh(h);
-        if (cand !== null && (best === null || cand.w > best.w)) best = cand;
-      }
-      let bestSpan: [number, number, Vec] | null = null;
-      for (const s0 of [start, end - W]) {
-        const bytes = query.subarray(s0, s0 + W);
-        const sub = gistOf(ctx, bytes);
-        const h = said(ctx, bytes, await ctx.store.resonate(sub, 1));
-        const cand = h.length === 0 ? null : weigh(h[0]);
-        if (cand !== null && (best === null || cand.w > best.w)) {
-          best = cand;
-          bestSpan = [s0, s0 + W, sub];
-        }
-      }
-      if (bestSpan !== null) {
-        [start, end, v] = bestSpan;
-        hits = null; // the whole-segment ranking no longer describes this span
-        canonicalId = anchorOf(ctx, query, start, end);
-        canonicalUsable = canonicalId !== null &&
-          heldWithin(ctx, canonicalId);
-      }
-    }
 
     let voter: Said;
     let selectedSource: "canonical" | "ann";
@@ -1119,13 +1039,12 @@ export async function voteRegions(
     let contrastiveRival: ConsensusContrastiveRivalTrace | undefined;
     if (!known) {
       // The one contrastive election (`electByMargin`), the region's own top
-      // proposal as the candidate; the bar is one gram, scaled by what
-      // the region does NOT address (`cov`).
+      // proposal as the candidate; the bar is one gram.
       const props = [
         voter,
         ...(await ensureHits()).filter((h) => h.id !== voter.id),
       ];
-      const appliedFloor = gramShare(end - start) * (1 - cov);
+      const appliedFloor = gramShare(end - start);
       const el = electByMargin(ctx, N, reachMemo, props, appliedFloor, {
         firstOnly: true,
         examined: (i) => {
@@ -1172,7 +1091,7 @@ export async function voteRegions(
         ? {
           contrastiveMargin,
           // The bar the gate applied, as the rejection path's `appliedFloor`.
-          contrastiveNoiseFloor: gramShare(end - start) * (1 - cov),
+          contrastiveNoiseFloor: gramShare(end - start),
           ...(contrastiveRival ? { contrastiveRival } : {}),
         }
         : {}),
@@ -1331,10 +1250,7 @@ export function commitVotes(
     // With equal evidence the order decides which overlapping point is placed
     // first: the first taught (determinism.md).
     .sort((a, b) => b.vote - a.vote || a.anchor - b.anchor);
-  const overlaps = (a: Attention, b: Attention) =>
-    a.start < b.end && b.start < a.end;
   const floor = consensusFloor(N);
-  const placed: Attention[] = [];
   const roots: Attention[] = [];
   for (const [rank, point] of ranked.entries()) {
     const { votes, vote } = anchors.get(point.anchor)!;
@@ -1344,33 +1260,35 @@ export function commitVotes(
     let own: number | undefined;
     let tiedWithDominant: boolean | undefined;
     const rejectionReasons: AnchorRejectionReason[] = [];
-    if (placed.some((p) => overlaps(point, p))) {
-      status = "overlap";
-    } else if (roots.length === 0) {
+    if (roots.length === 0) {
       // THE STRONGEST IS PROPOSED, whatever it weighs: what an analogy or a
       // substitution stands on is no form the question contains, and seldom
       // clears a floor.  What it says of the question is judged by the licence.
       status = "root";
     } else {
-      // A FURTHER POINT is one by what it says that no point before it does, held
-      // to the floor no chance agreement clears: what else was asked has no say.
-      own = vote < floor ? vote : evidenceOf(
-        says,
-        votes.map(readingOf),
-        roots.flatMap(({ anchor }) => placesOf(anchor)),
-      );
       // One of the first point's own vote is proposed with it: which of the two
       // is first says nothing of the question.  Votes are sums of exact shares,
       // equal up to the rounding of a sum of as many terms.
       tiedWithDominant = roots[0].vote - vote <=
         votes.length * Number.EPSILON * roots[0].vote;
+      // A FURTHER POINT is one by what it says that no point before it does, held
+      // to the floor no chance agreement clears: what else was asked has no say.
+      own = vote < floor && !tiedWithDominant ? vote : evidenceOf(
+        says,
+        votes.map(readingOf),
+        roots.flatMap(({ anchor }) => placesOf(anchor)),
+      );
       if (own < floor && !tiedWithDominant) {
         rejectionReasons.push("below-consensus-floor");
       }
       // …and none starts inside the question's shared opening: that names what
       // every deposit opens with.
       if (point.start < opening) rejectionReasons.push("leading-scaffolding");
-      status = rejectionReasons.length === 0 ? "root" : "rejected";
+      status = own <= 0
+        ? "overlap"
+        : rejectionReasons.length === 0
+        ? "root"
+        : "rejected";
     }
     td?.anchors.push({
       anchor: point.anchor,
@@ -1390,7 +1308,6 @@ export function commitVotes(
       },
     });
     if (status === "root") roots.push(point);
-    if (status !== "rejected") placed.push(point);
   }
 
   traceAttention(
@@ -2625,7 +2542,8 @@ async function crossRegionVotes(
             ? `; ${superseded.size} aliasing vote(s) explained away`
             : ""),
       );
-      break; // ra is consumed — move to the next unconsumed candidate
+      // Only what consumed ra moves on to the next candidate.
+      if (structuralPick === null) break;
     }
   }
 

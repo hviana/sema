@@ -19,13 +19,7 @@ import type { AttentionRead } from "./types.js";
 import type { ExtensionHost } from "../extension.js";
 import type { Hit } from "../store.js";
 import { phraseCap, significanceBar, twoQuanta } from "../geometry.js";
-import {
-  type Content,
-  likeness,
-  placed,
-  total,
-  WINDOW_MASS,
-} from "../kernel.js";
+import { type Content, likeness, placed, WINDOW_MASS } from "../kernel.js";
 import { windowIds } from "./canonical.js";
 import { Held } from "./held.js";
 import { type Licence, licence, licenceOfQuestion } from "./licence.js";
@@ -39,6 +33,7 @@ import {
 } from "./match.js";
 import { climbAttentionAll } from "./attention.js";
 import { contentAt, sharedReachMemo } from "./traverse.js";
+import { inTurn } from "./instances.js";
 import { heldPoints } from "./points.js";
 import { spelledWholes } from "./substitution.js";
 
@@ -195,9 +190,10 @@ export class Precomputed {
       id,
       phraseCap(this.query.length, ctx.space.maxGroup),
     );
-    return c === null ? score >= significanceBar(ctx.store.D) : total(
-      placed(content, c),
-    ) >= Math.min(WINDOW_MASS, total(content.own), total(c.own));
+    return c === null
+      ? score >= significanceBar(ctx.store.D)
+      : placed(content, c) >=
+        Math.min(WINDOW_MASS, content.own, c.own);
   }
 
   private _proposed?: Promise<readonly number[]>;
@@ -293,16 +289,7 @@ export class Precomputed {
       const climb = (await this.attention()).ranked
         .slice(0, this.k)
         .map((a) => a.anchor);
-      const ids: number[] = [];
-      const taken = new Set<number>();
-      for (let i = 0; i < Math.max(gist.length, climb.length); i++) {
-        for (const id of [gist[i], climb[i]]) {
-          if (id === undefined || taken.has(id)) continue;
-          taken.add(id);
-          ids.push(id);
-        }
-      }
-      return instancesOf(this.ctx, this.query, ids);
+      return instancesOf(this.ctx, this.query, inTurn([gist, climb]));
     });
   }
 

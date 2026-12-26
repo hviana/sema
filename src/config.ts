@@ -32,8 +32,6 @@ export interface StoreConfig {
    *  (not on a flush count that goes quiet during repeat-heavy training) keeps
    *  the index dense and query cost bounded. */
   compactEveryNWrites: number;
-  /** Over-fetch factor for vector-index queries (ANN recall cushion). */
-  overfetch: number;
   /** Combined buffered-write ceiling before a flush of both vector indices
    *  (content + halo). Higher ⇒ fewer, larger flushes into the in-memory
    *  indices and fewer write-transaction commits. */
@@ -135,7 +133,6 @@ export const DEFAULT_CONFIG: MindConfig = {
   store: {
     efSearch: 64,
     compactEveryNWrites: 50_000,
-    overfetch: 4,
     batchSize: 256,
     bytesCacheMax: 20_000_000,
     recCacheBytes: 10_000_000,
@@ -178,7 +175,6 @@ export function resolveConfig(opts: Partial<MindConfig> = {}): MindConfig {
       efSearch: opts.store?.efSearch ?? DEFAULT_CONFIG.store.efSearch,
       compactEveryNWrites: opts.store?.compactEveryNWrites ??
         DEFAULT_CONFIG.store.compactEveryNWrites,
-      overfetch: opts.store?.overfetch ?? DEFAULT_CONFIG.store.overfetch,
       batchSize: opts.store?.batchSize ?? DEFAULT_CONFIG.store.batchSize,
       bytesCacheMax: opts.store?.bytesCacheMax ??
         DEFAULT_CONFIG.store.bytesCacheMax,
