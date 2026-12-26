@@ -298,7 +298,8 @@ export class Held {
 
   /** The other readings of what `x` reads of the question: the proposed forms
    *  that lead elsewhere, and what others led to, where they read a window of
-   *  the same, or all of it.  A part of `x` is none. */
+   *  the same, or all of it.  What led to `x`, where that tells what `x` is
+   *  about, says the same by what it is.  A part of `x` is none. */
   private rivals(x: Experience, proposed: readonly number[]): Experience[] {
     const { store } = this.ctx;
     const cap = hubBound(this.ctx);
@@ -307,7 +308,11 @@ export class Held {
       this.ctx.space.maxGroup,
       spanBytes(this.laid(x).kept),
     );
+    const led = leads.size === 0 && this.isTwice(x)
+      ? store.prevFirst(x.id, cap)
+      : [];
     const contest = (y: Experience): boolean =>
+      led.includes(y.id) ||
       clipped(this.laid(x).spans, this.laid(y).spans)
         .some(([s, e]) => e - s >= least);
     return [...new Set(proposed)].flatMap((other) => {

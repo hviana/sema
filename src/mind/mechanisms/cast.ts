@@ -177,8 +177,10 @@ export async function counterfactualTransfer(
   const seated = argmaxBy(
     both.flatMap((pair) => {
       const [first, second] = [pair.first.anchor, pair.second.anchor];
-      // Asked of itself, the first has nothing displaced.
-      const at = held.alike(first, second) || held.asks(first, [first, second])
+      // Asked of itself, the first has nothing displaced; and a thing the
+      // question starts and goes on to another is not what it puts there.
+      const at = held.breaksOff(second) || held.alike(first, second) ||
+          held.asks(first, [first, second])
         ? null
         : held.opening(first, second);
       if (at === null) return [];
