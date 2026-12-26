@@ -669,16 +669,20 @@ export class Held {
       return rivals.some((y) =>
         clipped(this.own(said, y), [place(n)]).length > 0
       ) || this.isKnown(part) &&
-          heldElsewhere(
-              ctx,
-              this.raw,
-              longest(this.stretches(part)),
-              x.id,
-              said.id,
-              [],
-              true,
-            ) !== "apart";
+          cores(longest(this.stretches(part))).some((core) =>
+            heldElsewhere(ctx, this.raw, core, x.id, said.id, [], true) !==
+              "apart"
+          );
     };
+    /** A stretch, and it but for less than a window at the end away from the
+     *  subject, where it meets the question's own words by chance. */
+    const cores = ([s, e]: Span): Span[] =>
+      e - s < twoQuanta(W) + W ? [[s, e]] : [
+        [s, e],
+        e <= to + here[0] - form[0] && s < here[0]
+          ? [s + W - 1, e]
+          : [s, e - W + 1],
+      ];
     const before = runs[i - 1], after = runs[i + 1];
     const joints = [from - form[0], form[1] - to];
     return idle(here[1] - joints[1], asked.length) &&
@@ -1339,6 +1343,32 @@ export class Held {
         beside >= more && more >= W && dominates(less, W) &&
         !framing(this.ctx, this.raw.subarray(s, e));
     });
+  }
+
+  /** Whether what the question writes `by` these spans, where it names a form,
+   *  leaves out most of what that is about, and past them it goes on to what the
+   *  form does not say (`Ismael Moreno`, of `Ismael Vidal date of death`): the
+   *  name is another's.  A name it leaves there (`the spouse of Bess?`) is that
+   *  one's. */
+  isAnothers(id: number, by: readonly Span[]): boolean {
+    const x = this.at(id), W = this.ctx.space.maxGroup;
+    if (x === null) return false;
+    const about = this.subject(x);
+    const said = by.flatMap(([s, e]): Span[] => {
+      const at = indexOf(x.form, this.asked.subarray(s, e), 0);
+      return at < 0 ? [] : [[at, at + e - s]];
+    });
+    const [held, left] = contrast(
+      x.content,
+      clipped(about, unionSpans([...said, ...this.laid(x).kept])),
+      about,
+    );
+    const past = Math.max(...by.map(([, e]) => e));
+    return held < left &&
+      unexplainedSpans(this.asked.length, [[0, past], ...this.laid(x).spans])
+        .some(([s, e]) =>
+          e - s >= W && !framing(this.ctx, this.raw.subarray(s, e))
+        );
   }
 
   /** Whether the question writes all of a form, or all but damage. */

@@ -238,12 +238,10 @@ export function windowOf(
   product: Uint8Array,
   query: Uint8Array,
   W: number,
-  said: Uint8Array | null = null,
 ): Span | null {
   const [a, b] = span;
   for (let i = a; i + W <= b; i++) {
     const w = query.subarray(i, i + W);
-    if (said !== null && indexOf(said, w, 0) >= 0) continue;
     if (indexOf(product, w, 0) >= 0) return [i, i + W];
   }
   return null;
@@ -263,10 +261,9 @@ export function carries(
   product: Uint8Array,
   query: Uint8Array,
   W: number,
-  said: Uint8Array | null = null,
 ): Array<Witness> | null {
   for (const span of remainder) {
-    const window = windowOf(span, product, query, W, said);
+    const window = windowOf(span, product, query, W);
     if (window !== null) return [{ span, window }];
   }
   return null;
@@ -500,7 +497,25 @@ export function admissible(
     d.remainder,
     unexplainedSpans(query.length, d.accounted),
   );
-  return carries(unexplained, t.product, query, W, d.product);
+  return carries(
+    clipped(unexplained, unexplainedSpans(query.length, said(d, query, W))),
+    t.product,
+    query,
+    W,
+  );
+}
+
+/** What of the question the product says, in whole quanta.  A quantum astride it
+ *  and what is not said is no new one: `t is`, of `What is the`, where ` is ` is
+ *  said, is not what `… of Nora Quist is 3 May 1901.` tells. */
+function said(d: DerivationState, query: Uint8Array, W: number): Span[] {
+  const spans: Span[] = [];
+  for (let i = 0; i + W <= query.length; i++) {
+    if (indexOf(d.product, query.subarray(i, i + W), 0) >= 0) {
+      spans.push([i, i + W]);
+    }
+  }
+  return spans;
 }
 
 /** ADVANCE — the transition itself: the state that results from consuming `t`

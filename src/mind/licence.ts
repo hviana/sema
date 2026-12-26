@@ -366,7 +366,14 @@ export async function judge(
           .map(([s, e]) => [s, e]),
       };
     }
-    return pre.held.owes(used, r.bytes, r.accounted, proposed)
+    // The fact of a form it names is no answer where the question asks something
+    // else of that, whoever read it.
+    const facts = named.filter(({ form }) => leads(form));
+    return facts.length > 0 &&
+          facts.every(({ form }) =>
+            pre.held.asksOther(form, fact!, proposed)
+          ) ||
+        pre.held.owes(used, r.bytes, r.accounted, proposed)
       ? { ...r, premise: true }
       : r;
   }

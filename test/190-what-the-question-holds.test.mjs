@@ -1239,3 +1239,34 @@ test("190.47 what the memory varies at a place is what is asked there", async ()
   ]);
   await m.store.close();
 });
+
+test("190.48 what is told of one thing answers no question of another, nor another question of it", async () => {
+  const facts = [
+    ["performer", "Hands", "Mike Perry"],
+    ["performer", "Blue Rain", "Nora Quist"],
+    ["director", "Third Street", "Otto Kemp"],
+    ["director", "Pale Harbour", "Lena Voss"],
+    ["spouse", "Bess Taffel", "Robert Boyle"],
+    ["spouse", "Adele of Paris", "Louis Horn"],
+    ["date of death", "Ismael Rodríguez", "7 August 2004"],
+    ["date of birth", "Carl Benz", "25 November 1844"],
+    ["date of birth", "Nora Quist", "3 May 1901"],
+    ["date of birth", "Otto Kemp", "9 June 1870"],
+  ];
+  const said = ([r, x, y]) => `The ${r} of ${x} is ${y}.`;
+  const m = await mindOf([
+    ...facts.flatMap((f) => [[`${f[1]} ${f[0]}`, said(f)], [f[1], said(f)]]),
+    ["What is the capital of Jordan?", "Amman"],
+    ["What is the capital of Laos?", "Vientiane"],
+  ]);
+  await asks(m, [
+    ...facts.map((f) => [`What is the ${f[0]} of ${f[1]}?`, said(f)]),
+    // Another's name that starts as one told of.
+    ["What is the date of birth of Ismael Moreno?", ""],
+    // The name left there is that one's.
+    ["What is the spouse of Bess?", said(facts[4])],
+    // Of the thing, what the store tells only of others.
+    ["What is the director of Hands?", ""],
+  ]);
+  await m.store.close();
+});

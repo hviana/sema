@@ -248,6 +248,7 @@ export async function counterfactualTransfer(
       if (
         first !== dominant ||
         held.breaksOff(second.anchor) ||
+        held.isAnothers(second.anchor, secondNamed) ||
         held.writesAll(dominant.anchor) && held.writesAll(second.anchor)
       ) return false;
       const form = offsetCanon(ctx, read(ctx, second.anchor));
