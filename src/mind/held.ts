@@ -986,8 +986,8 @@ export class Held {
   }
 
   /** The spans of the question an experience accounts for: what it writes in the
-   *  order the question does, and elsewhere what no other experience proposed is
-   *  written whole to say. */
+   *  order the question does, and elsewhere what no other experience proposed,
+   *  but one that is a piece of it, is written whole to say. */
   spans(id: number, proposed: readonly number[]): Span[] {
     const x = this.at(id);
     if (x === null) return [];
@@ -997,7 +997,7 @@ export class Held {
       const y = other === id || !this.ctx.store.hasNext(other)
         ? null
         : this.at(other);
-      if (y === null) return [];
+      if (y === null || indexOf(x.form, y.form, 0) >= 0) return [];
       const at = indexOf(this.asked, y.form, 0);
       return at < 0 ? [] : [[at, at + y.form.length]];
     });
