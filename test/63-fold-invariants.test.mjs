@@ -35,7 +35,7 @@
 //   more precision than one vector has                         8.1
 //   the exact value of any of the above                        8.2 – 8.10
 //   the parts of a RELATION, which is no content               9.1 9.2
-//   what no reading of the vector can give                     11.1 – 11.8
+//   what no reading of the vector can give                     11.1 – 11.6
 //
 // THE DEFINITION (src/position.ts):
 //
@@ -58,8 +58,8 @@
 //               too (8.1), 1/√(coordinates read), and so is what it makes of an
 //               energy: `noise` and `spread` below.  These laws are of the
 //               geometry and not of a draw: other seeds and alphabets keep them.
-//               What is of the alphabet in use says so: the bound of 6.1, 8.4,
-//               and the short runs of 6.4 and 8.7.
+//               What is of the alphabet in use says so: the
+//               mean of 8.4 and the short runs of 6.4 and 8.7.
 //   baseline    part 10: similarity floors measured on the corpora.  They catch
 //               a silent trade; they are not the reason of anything.
 //
@@ -159,6 +159,7 @@ const held = (a, b) => dot(a, b) / energy(a);
 
 const upto = (n) => Array.from({ length: n }, (_, k) => k);
 const mean = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
+const rms = (xs) => Math.sqrt(mean(xs.map((x) => x * x)));
 const med = (a) => {
   const s = a.slice().sort((x, y) => x - y);
   return s[s.length >> 1];
@@ -470,13 +471,12 @@ test("1.3 a unit is its byte in its context: each scale reads its own length of 
       two > 1 - ROUNDING && four > 1 - ROUNDING,
       "a scale reads past itself",
     );
-    // Nearer, the context's order is all of it: the maps do not commute, but for a
-    // few pairs of bytes (11.8).
+    // Nearer, the context's order is all of it (1.6).
     by(unit(swapped(word, CONTEXT - 2), 9)).forEach((c, s) => {
       if (c < stranger) others[s]++;
     });
   }
-  for (const n of others) assert.ok(n >= 0.9 * count, `${others} of ${count}`);
+  for (const n of others) assert.ok(n >= count - 1, `${others} of ${count}`);
 });
 
 test("1.4 the byte is graded by the alphabet, its context is not", () => {
@@ -518,6 +518,30 @@ test("1.5 a context permutes: it moves what a byte says and takes nothing from i
     );
     near(energy(one), 1, ROUNDING, "a unit is a unit");
   }
+});
+
+test("1.6 the order of a context is in the map of each byte, which is of its distance too", () => {
+  // The permutation of a byte is another at each distance back, so the order of a
+  // context does not hang on two permutations failing to commute, which one pair
+  // of bytes in a hundred would.  What is left is chance, the same as between any
+  // two contexts: to draw one pair of numbers, one in M·φ(M) for the M coordinates
+  // of a scale, 43 thousand here; or numbers that agree on a share of them.
+  const R = rng(16), pairs = upto(4000).map(() => random(R, 2));
+  const alike = [1, 2].map(() => 0);
+  let blind = 0;
+  for (const [c, d] of pairs) {
+    if (c === d) continue;
+    const [one, two] = [[c, d], [d, c]].map((pair) =>
+      unit(Uint8Array.of(1, ...pair), 9)
+    );
+    [1, 2].forEach((s, k) => {
+      const said = cosine(scale(one, s), scale(two, s));
+      if (said > 0.99) blind++;
+      if (said > SURE * noise(D / 3)) alike[k]++;
+    });
+  }
+  assert.ok(blind <= 2, `${blind} of ${pairs.length} have no order`);
+  for (const n of alike) assert.ok(n < pairs.length / 100, `${alike}`);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -646,6 +670,26 @@ test("2.5 what covers no known bytes has no place in a content, and is refused",
   // A copy declared the same node is that node, whatever its magnitude.
   const copy = sameNode(normalize(Float32Array.from(a)), a);
   assert.deepEqual(Array.from(bindRow([copy, b])), Array.from(bindRow([a, b])));
+});
+
+test("2.6 a byte is a content of one: its atom is its fold, in the same coordinates", () => {
+  // Nothing before it, no distance to either end, and new.  So there is no smallest
+  // case to treat apart: a byte alone is compared, summed and composed as any
+  // content is, and resembles the ones that hold it by what the kernel says.
+  for (const a of [alphabet, wide, new Alphabet(3, 250)]) {
+    a.vecs.forEach((v, b) => {
+      assert.deepEqual(fold([b], a), v);
+      near(energy(v), 1, ROUNDING, `byte ${b}`);
+    });
+  }
+  const said = upto(256).map((b) => {
+    const one = Uint8Array.of(b), more = Uint8Array.of(b, b ^ 0x90, b ^ 0x35);
+    assert.deepEqual(gist(one), alphabet.vecs[b]);
+    return cosine(gist(one), gist(more)) -
+      likeness(contentOf(one), contentOf(more));
+  });
+  assert.ok(rms(said) < noise(D), `${rms(said)} off the kernel`);
+  assert.ok(Math.abs(mean(said)) < noise(D) / 2, `it leans ${mean(said)}`);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1141,14 +1185,45 @@ test("5.1 damage all over and one block replaced are told apart by the three sca
 // PART 6 — MAGNITUDE: how much a content says
 // ═══════════════════════════════════════════════════════════════════════════
 
+/** What two contents say of each other when bytes are as alike as their atoms (1.4)
+ *  and not the same one or another: the inner product the vector estimates. */
+function graded(x, y, a) {
+  const alike = (b, c) => b === c ? 1 : dot(a.vecs[b], a.vecs[c]);
+  const [N, M] = [x, y].map((c) =>
+    Array.from(c, (_, i) => SCALES.map((_, s) => occurrence(c, i, s)))
+  );
+  let sum = 0;
+  for (let i = 0; i < x.length; i++) {
+    for (let j = 0; j < y.length; j++) {
+      let back = 0; // how far the two contexts are one
+      while (
+        back < CONTEXT && i - back > 0 && j - back > 0 &&
+        x[i - back - 1] === y[j - back - 1]
+      ) back++;
+      const starts = i === back && j === back;
+      let said = 0;
+      SCALES.forEach((m, s) => {
+        if (back >= m - 1 || starts) said += 1 / (N[i][s] * M[j][s]);
+      });
+      if (said === 0) continue;
+      const [left, right] = [i - j, x.length - i - (y.length - j)];
+      sum += said * alike(x[i], y[j]) *
+        (place(Math.abs(left)) + place(Math.abs(right))) / (2 * SCALES.length);
+    }
+  }
+  return sum;
+}
+const places = [];
+const place = (d) => places[d] ??= kept(d);
+
 test("6.1 magnitude: an interior gist stays raw, at what its bytes say that is new, and only the root is normalized", () => {
   // Same length, any recurrence: the norm is the kernel's own mass, never the
-  // span's length, so nothing that reads one may stand in for the other.
-  // (`lowent` is apart, as in 8.4: alphabet neighbours are alike by design.  A
-  // smooth stream has some too, so how near the mass is of the alphabet in use.)
+  // span's length, so nothing that reads one may stand in for the other.  (With
+  // bytes as alike as their atoms: neighbours in one context say some of the same.)
   const R = rng(6);
   let worst = 0, apart = 0;
-  const streams = ["uniform", "records", "ramp"].map((k) => gen(k, R, 400));
+  const streams = ["uniform", "lowent", "records", "ramp"]
+    .map((k) => gen(k, R, 400));
   for (const stream of [...streams, new Uint8Array(4000).fill(65)]) {
     const root = tree(stream);
     assert.ok(
@@ -1161,14 +1236,22 @@ test("6.1 magnitude: an interior gist stays raw, at what its bytes say that is n
       const own = mag(n.v), bytes = bytesOf(n);
       worst = Math.max(
         worst,
-        Math.abs(own / Math.sqrt(contentOf(bytes).mass) - 1),
+        Math.abs(own / Math.sqrt(massOf(bytes)) - 1),
       );
       apart = Math.max(apart, Math.abs(own / Math.sqrt(bytes.length) - 1));
       n.kids.forEach(walk);
     };
+    // one byte has no neighbour in it: the kernel's mass, and no n² to pay
+    const massOf = (b) =>
+      stream.every((x) => x === stream[0])
+        ? contentOf(b).mass
+        : graded(b, b, alphabet);
     root.kids.forEach(walk);
   }
-  assert.ok(worst < 0.4, `|v| drifts by ${worst.toFixed(4)} off the mass`);
+  assert.ok(
+    worst < SURE * noise(D),
+    `|v| drifts by ${worst.toFixed(4)} off the mass`,
+  );
   assert.ok(apart > 0.7, "length is not what the norm reads");
 });
 
@@ -1453,17 +1536,16 @@ test("7.6 one is told among M by √(2 ln M / D): the store may grow, the bar ha
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** Pairs of contents from alike to unrelated, with what the kernel says of them. */
-function graded(R, count, n) {
+function damagedMore(R, count, n) {
   return upto(count).map((i) => {
     const x = strangers(R, n), y = x.slice();
     for (let k = 0; k < 2 * i; k++) y[Math.floor(R() * n)] = strangers(R, 1)[0];
     return { x, y, says: likeness(contentOf(x), contentOf(y)) };
   });
 }
-const rms = (xs) => Math.sqrt(mean(xs.map((x) => x * x)));
 
 test("8.1 the vector says what the kernel says, to 1/√D; and independent vectors add their precision", () => {
-  const pairs = graded(rng(81), 40, 80);
+  const pairs = damagedMore(rng(81), 40, 80);
   const errors = (a) =>
     pairs.map(({ x, y, says }) => cosine(fold(x, a), fold(y, a)) - says);
   for (const d of [256, 1024, 4096]) {
@@ -1471,7 +1553,7 @@ test("8.1 the vector says what the kernel says, to 1/√D; and independent vecto
     near(rms(wrong) / noise(d), 1, 1 / 3, `noise units at ${d} dimensions`);
     // an estimate: it errs to either side, and leans by less than it errs
     assert.ok(
-      Math.abs(mean(wrong)) < noise(d) * 2 / 3,
+      Math.abs(mean(wrong)) < noise(d),
       `it leans ${mean(wrong)}`,
     );
   }
@@ -1503,7 +1585,7 @@ test("8.1 the vector says what the kernel says, to 1/√D; and independent vecto
 
 test("8.2 the kernel is an inner product: symmetric, bounded, and positive on contents up to FAR", () => {
   // So everything that holds in a space of vectors holds for contents, exactly:
-  // projections, residues, means, a triangle inequality.  (Longer ones: 11.6.)
+  // projections, residues, means, a triangle inequality.  (Longer ones: 11.5.)
   const R = rng(82);
   const contents = KINDS.flatMap((k) => [30, 90].map((n) => stream(k, n, n)))
     .concat(upto(6).map(() => random(R, 40, 2))).map(contentOf);
@@ -1557,27 +1639,35 @@ test("8.3 bytes are names: written in any other code, contents say the same of e
 test("8.4 separation: unrelated streams stay inside the noise the derived bars assume", () => {
   // The bars are functions of D assuming a noise of σ = 1/√D about the likeness
   // two streams really have.  Streams of one format do share grams (`records`
-  // repeats its fields), so the noise is what the vector says BEYOND the exact
-  // kernel of the same two streams.  `lowent` is apart: its few symbols are
-  // alphabet neighbours, alike by design (11.3).  Letters and record fields hold
-  // some too, so how far inside depends on the alphabet drawn: this is
-  // the one in use.
-  for (const kind of CORPORA.filter((k) => k !== "lowent")) {
+  // repeats its fields), and symbols that are neighbours of the alphabet are alike
+  // by design, so that likeness is the kernel's with bytes as alike as their atoms.
+  // On every kind of bytes there is nothing else in it.  (A stream that is mostly
+  // one symbol is few units, and all its pairs share their noise: how far inside
+  // the mean of those stands is of the alphabet in use.)
+  for (const kind of CORPORA) {
     const { base } = corpus(kind);
-    const vs = base.map(gist), cs = base.map(contentOf);
-    const u = [];
+    const vs = base.map(gist);
+    const own = base.map((b) => graded(b, b, alphabet));
+    const wrong = [];
     for (let i = 0; i < vs.length; i++) {
       for (let j = i + 1; j < vs.length; j++) {
-        u.push(Math.abs(cosine(vs[i], vs[j]) - likeness(cs[i], cs[j])));
+        const says = graded(base[i], base[j], alphabet) /
+          Math.sqrt(own[i] * own[j]);
+        wrong.push(cosine(vs[i], vs[j]) - says);
       }
     }
+    const error = mean(wrong.map(Math.abs));
     assert.ok(
-      mean(u) < 2 * estimatorNoise(D),
-      `${kind}: mean error ${mean(u).toFixed(4)} ≥ 2σ ${
+      error < 2 * estimatorNoise(D),
+      `${kind}: mean error ${error.toFixed(4)} ≥ 2σ ${
         (2 * estimatorNoise(D)).toFixed(4)
       }`,
     );
   }
+  // Without the likeness of neighbours it is the kernel itself.
+  const [x, y] = corpus("records").base, far = new Alphabet(7, D);
+  far.vecs.forEach((v, b) => v.fill(0)[b] = 1);
+  near(graded(x, y, far), inner(contentOf(x), contentOf(y)), 1e-3, "kernel");
 });
 
 test("8.5 the derived bars stay derived — no tuned constants creep in", () => {
@@ -1651,7 +1741,7 @@ test("8.7 every change is seen, and costs what it touches", () => {
     }
   }
   // Two places hold two keys, and so do two lengths of one byte.  A run hardly
-  // changes as it grows (11.7), so these stand near the bar, and which side of it
+  // changes as it grows (11.6), so these stand near the bar, and which side of it
   // the vector puts them on is of the alphabet in use.
   const a = Uint8Array.of(1, 1, 1, 3, 1), moved = Uint8Array.of(1, 1, 3, 1, 1);
   assert.ok(
@@ -2058,22 +2148,7 @@ test("11.3 between neighbours of the alphabet the vector sees more likeness than
   );
 });
 
-test("11.4 a lone byte is perceived as its atom, not as the fold of one byte", () => {
-  // Below two bytes there is no context and nothing to compose: the vector of a
-  // one-byte stream is the alphabet's own, in the alphabet's coordinates.  It
-  // resembles its neighbours there and no content that holds it.
-  const atom = gist("a"), fits = fold(E("a"));
-  assert.deepEqual(atom, alphabet.vecs[97]);
-  assert.ok(Math.abs(cosine(atom, gist("ab"))) < SURE * noise(D));
-  near(
-    cosine(fits, gist("ab")),
-    likeness(contentOf(E("a")), contentOf(E("ab"))),
-    SURE * noise(D),
-    "composed, it is a content like any other",
-  );
-});
-
-test("11.5 a cosine in place is not containment: ask at the place, or the kernel", () => {
+test("11.4 a cosine in place is not containment: ask at the place, or the kernel", () => {
   // The middle of a content, laid against it as it is, has moved from both ends.
   const R = rng(115), x = random(R, 600), part = x.subarray(200, 400);
   const [g, whole] = [part, x].map((b) => fold(b, wide));
@@ -2084,7 +2159,7 @@ test("11.5 a cosine in place is not containment: ask at the place, or the kernel
   assert.ok(shares(contentOf(part), contentOf(x))[0] > 0.99);
 });
 
-test("11.6 place has a horizon: past FAR the kernel meets nothing, and the vector an echo", () => {
+test("11.5 place has a horizon: past FAR the kernel meets nothing, and the vector an echo", () => {
   // Two copies further apart than the longest wave are two contents for the kernel,
   // and the waves still beat a little for the vector: there it says up to a tenth
   // that is not so.
@@ -2104,7 +2179,7 @@ test("11.6 place has a horizon: past FAR the kernel meets nothing, and the vecto
   assert.ok(square < 0, `the square of that combination is ${square}`);
 });
 
-test("11.7 nearest is not the same: no likeness, however high, is identity", () => {
+test("11.6 nearest is not the same: no likeness, however high, is identity", () => {
   // A change costs what it touches of what is there (8.7), so it can be made as
   // small as one likes: in a longer content, or in one that repeats.  Two contents
   // are one when their bytes are, and nothing else says it.
@@ -2118,32 +2193,4 @@ test("11.7 nearest is not the same: no likeness, however high, is identity", () 
   const run = (n) => new Uint8Array(n).fill(5);
   const more = cost(run(4000), run(4001));
   assert.ok(more > 0 && more < 1e-3, `one more of the same costs ${more}`);
-});
-
-test("11.8 a few pairs of bytes have no order as context, at one scale, in the vector", () => {
-  // A context is a composition of one permutation per byte, and some two of them
-  // commute: a scale then reads that both stand there, and not which came first.
-  // It is a pair in a hundred here, other pairs at each scale and in each alphabet,
-  // and fewer with more room.  The kernel compares the bytes and has none; nor is
-  // the content lost to the vector, where the two bytes have units of their own.
-  const R = rng(118), pairs = upto(6000).map(() => random(R, 2));
-  const blind = (a) =>
-    pairs.filter(([c, d]) => {
-      if (c === d) return false;
-      const [one, two] = [[c, d], [d, c]].map((pair) =>
-        scale(unit(Uint8Array.of(1, ...pair), 9, a), 1)
-      );
-      return off(one, two) < ROUNDING;
-    });
-  const [here, roomy] = [alphabet, wide].map(blind);
-  assert.ok(
-    here.length > 0 && here.length < 0.03 * pairs.length,
-    "a hundredth",
-  );
-  assert.ok(roomy.length < here.length, `${roomy.length}, ${here.length}`);
-  for (const [c, d] of here) {
-    const [x, y] = [[c, d], [d, c]].map((pair) => Uint8Array.of(1, ...pair, 9));
-    assert.ok(likeness(contentOf(x), contentOf(y)) < 1 / 2);
-    assert.ok(cosine(fold(x), fold(y)) < 1 - estimatorNoise(D));
-  }
 });

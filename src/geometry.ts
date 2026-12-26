@@ -1,7 +1,7 @@
 // geometry.ts — every modality is a stream; geometry is only a reading order.
 //
-//   1. Each byte is a leaf — an atom carrying its own vector straight from
-//      the alphabet.
+//   1. Each byte is a leaf — an atom, whose vector is the alphabet's and the
+//      fold of that one byte.
 //   2. The bytes themselves say where the stream is cut (`contentLevels`), and a
 //      segment between two cuts is one flat node.
 //   3. The cuts carry levels, so the same rule groups the segments, level after
@@ -519,7 +519,7 @@ export function contentFoldIncremental(
   );
   // THE ROOT IS A UNIT VECTOR, A CACHED SEGMENT NEVER IS: a later turn reuses it
   // as an interior node whose magnitude is its bytes' own.  A single byte's
-  // vector is the alphabet's, already a unit.
+  // fold is its atom, already a unit.
   const tree = root.kids === null
     ? sema(root.v, root.leaf)
     : sema(sameNode(Float32Array.from(root.v), root.v), null, root.kids);

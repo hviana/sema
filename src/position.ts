@@ -6,14 +6,16 @@
 //   Pₘ  the planes given to gram length m: m runs over W/2, W, 2W, and the
 //       lengths are interleaved over the planes, so each sees every wavelength;
 //   Cₘ  the m−1 bytes before the unit, as affine maps of the coordinates of
-//       its planes: they do not commute, so the ORDER of the context is kept,
-//       but for the few pairs of bytes whose maps do at one scale (about one in
-//       a hundred at D = 1024, fewer with more room);
+//       its planes: a map is of a byte AND of how far back it stands, so the
+//       ORDER of the context is kept;
 //   R   plane h turned by i/λₕ, λ log-uniform over W … W⁵; two planes in four
 //       coordinates, one counted from the left end and one from the right;
 //   Nₘ  the occurrences of the m-gram ending at i among the last REACH bytes,
 //       the mean wavelength: closer ones add up in phase, so a repeat counts
 //       for what it adds.
+//
+// A byte alone has no context, stands at no distance from either end and is new:
+// its fold is its atom.  So an atom is a node like any other.
 //
 // g is a function of the BYTES, linear in the units, and ‖g‖² is the amount of
 // content the span holds that is not a repeat.  Its inner product estimates
@@ -25,7 +27,7 @@
 // REACH of a joint: those whose context crosses it, and those that repeat a
 // gram beyond it.  So a node keeps its core, its length and EDGE bytes of
 // either border, whatever it covers.
-import { rng, type Vec } from "./vec.js";
+import { normalize, rng, type Vec } from "./vec.js";
 import { DEFAULT_CONFIG } from "./config.js";
 import { LifeMemo } from "./memo.js";
 
@@ -52,12 +54,15 @@ interface Planes {
   high: Map<number, Float32Array>;
   turns: Map<number, Float32Array>;
 }
-/** What the atoms are read through: one draw per alphabet. */
+/** What the atoms are read through: one draw per alphabet.  A scale has the
+ *  `size` coordinates of its planes, `own`, and two numbers per byte and
+ *  distance back, x → a·x + z. */
 interface Medium {
   vecs: readonly Vec[];
   planes: Planes;
-  shuffle: Uint32Array;
-  scales: Array<{ base: number; size: number; a: Uint32Array; z: Uint32Array }>;
+  scales: Array<
+    { size: number; own: Uint32Array; a: Uint32Array; z: Uint32Array }
+  >;
 }
 /** What composition needs of a node: the medium its bytes are read through, its
  *  length, its core and its borders. */
@@ -128,29 +133,27 @@ function turn(p: Planes, offset: number): Float32Array {
 
 const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
 
-/** Draw the medium of an alphabet: the coordinate shuffle and, per gram
- *  length, one affine map x → a·x + z per byte.  Every atom is a node of one
- *  byte from here on. */
+/** Draw the medium of an alphabet: per gram length, one affine map
+ *  x → a·x + z for each byte at each distance back.  Every atom is a node of one
+ *  byte from here on, and holds nothing where no plane is. */
 export function registerAtoms(vecs: readonly Vec[], D: number, seed: number) {
-  const r = rng(seed >>> 0), p = planes(D);
-  const shuffle = Uint32Array.from({ length: D }, (_, i) => i);
-  for (let i = D - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [shuffle[i], shuffle[j]] = [shuffle[j], shuffle[i]];
-  }
-  const medium: Medium = { vecs, planes: p, shuffle, scales: [] };
-  let base = 0;
-  for (let s = 0; s < SCALES.length; s++) {
-    const size = 4 * Math.ceil(Math.max(0, p.H - s) / SCALES.length);
+  const r = rng(seed >>> 0), p = planes(D), S = SCALES.length;
+  for (const v of vecs) normalize(v.fill(0, 4 * p.H));
+  const medium: Medium = { vecs, planes: p, scales: [] };
+  for (let s = 0; s < S; s++) {
+    const size = 4 * Math.ceil(Math.max(0, p.H - s) / S);
     const units: number[] = [];
     for (let a = 1; a < size; a++) if (gcd(a, size) === 1) units.push(a);
+    const maps = { length: vecs.length * (SCALES[s] - 1) };
     medium.scales.push({
-      base,
       size,
-      a: Uint32Array.from(vecs, () => units[Math.floor(r() * units.length)]),
-      z: Uint32Array.from(vecs, () => Math.floor(r() * size)),
+      own: Uint32Array.from(
+        { length: size },
+        (_, y) => 4 * (s + S * (y >> 2)) + (y & 3),
+      ),
+      a: Uint32Array.from(maps, () => units[Math.floor(r() * units.length)]),
+      z: Uint32Array.from(maps, () => Math.floor(r() * size)),
     });
-    base += size;
   }
   vecs.forEach((v, b) => {
     const own = Uint8Array.of(b);
@@ -171,25 +174,25 @@ function addUnit(
   right: number,
   weight: number,
 ): void {
-  const { planes: p, shuffle } = medium, sc = medium.scales[s], M = sc.size;
+  const { planes: p, vecs } = medium, map = medium.scales[s];
+  const { size: M, own } = map;
   if (M === 0) return;
   let a = 1, z = 0;
   for (let j = m; j >= 1; j--) {
-    const c = text[x - j];
-    z = (sc.a[c] * z + sc.z[c]) % M;
-    a = (sc.a[c] * a) % M;
+    const c = (j - 1) * vecs.length + text[x - j];
+    z = (map.a[c] * z + map.z[c]) % M;
+    a = (map.a[c] * a) % M;
   }
-  const v = medium.vecs[text[x]], F = turn(p, left), B = turn(p, right);
+  const v = vecs[text[x]], F = turn(p, left), B = turn(p, right);
   let y = z;
-  const at = sc.base;
   for (let h = s; h < p.H; h += SCALES.length) {
-    const x1 = v[shuffle[at + y]];
+    const x1 = v[own[y]];
     if ((y += a) >= M) y -= M;
-    const y1 = v[shuffle[at + y]];
+    const y1 = v[own[y]];
     if ((y += a) >= M) y -= M;
-    const x2 = v[shuffle[at + y]];
+    const x2 = v[own[y]];
     if ((y += a) >= M) y -= M;
-    const y2 = v[shuffle[at + y]];
+    const y2 = v[own[y]];
     if ((y += a) >= M) y -= M;
     const o = 4 * h;
     const c = weight * F[2 * h], e = weight * F[2 * h + 1];

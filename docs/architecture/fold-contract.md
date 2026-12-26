@@ -55,6 +55,13 @@ g = Σᵢ R(i) · Σₘ Pₘ · Cₘ(the m−1 bytes before i) · v(bᵢ) / Nₘ
   log-uniform over `W … W⁵`, the gram lengths `m` are `W/2, W, 2W`. This `W` is
   the fold's own, fixed: a mind configured with another window
   (`geometry.maxGroup`) builds other trees, and the same vectors.
+- **A context is its bytes and how far back each stands.** Each byte permutes
+  the coordinates by a map of its own at each distance, so the order of a
+  context is in the maps, not in whether two of them commute. Two contexts read
+  as one only by chance, about one pair in 43 thousand at a scale for
+  `D = 1024`; the kernel compares the bytes and has none.
+- **A byte alone is a content like any other.** Atoms are written in the fold's
+  own coordinates: the fold of one byte is its atom, with no case apart.
 - **A repeat counts for what it adds.** `Nₘ(i)` counts the gram's occurrences
   within the mean wavelength, so a template or a filler run does not make two
   spans alike, and `‖g‖²` is the amount of new content, not the length.
@@ -133,8 +140,9 @@ must pass no `prev`.
 
 - `test/59` — shift invariance: content-defined cuts survive shifts in random
   binary and in prose.
-- `test/63` — offset and `W` invariance, and the expected `contentLevels`
-  distribution.
+- `test/63` — the geometry law by law: what the vector is, what it does not
+  depend on, what can be read from it and what cannot; and the expected
+  `contentLevels` distribution.
 - `test/148` — the identity fold names exactly what the vector fold names, and
   groups as it does over long low-entropy streams that force the split by hash.
 - `test/152` — a deposit stored through an earlier deposit's flat window
