@@ -9,6 +9,10 @@
       content="© Sema: a deterministic, auditable, weight-free reasoning engine. No neural network, no GPU, no hallucination."
     >
     <meta name="theme-color" content="#060609">
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-width='5'%3E%3Crect width='32' height='32' rx='8' fill='%23060609'/%3E%3Cellipse cx='16' cy='16' rx='10' ry='6' stroke='%232447ff' transform='rotate(-35 16 16)'/%3E%3Cpath d='M7.8 21.7A10 6 -35 0 1 24.2 10.3' stroke='%23ff4b1f'/%3E%3C/svg%3E"
+    >
     <style>
     /* Archivo, © The Archivo Project Authors, SIL Open Font License 1.1
        (https://openfontlicense.org).
@@ -37,7 +41,7 @@
       --dim: #a9a6b2;
       --line: rgba(246, 243, 238, 0.16);
       --ember: #ff4b1f;
-      --blue: #3f6bff;
+      --blue: #2447ff;
       --gutter: clamp(18px, 3.2vw, 56px);
       --wide: "Archivo Wide", "Arial Black", system-ui, sans-serif;
       --ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -59,12 +63,19 @@
     a {
       color: inherit;
     }
+    ::selection {
+      background: var(--blue);
+      color: var(--ink);
+    }
     :focus-visible {
       outline: 2px solid currentColor;
       outline-offset: 5px;
     }
 
     /* ——— hero: the word, and the threads that run through it ——— */
+    main {
+      position: relative;
+    }
     .hero {
       position: relative;
       min-height: 100svh;
@@ -72,6 +83,15 @@
       grid-template: auto 1fr auto / minmax(0, 1fr);
       padding: clamp(18px, 2.6vh, 32px) var(--gutter) clamp(28px, 5vh, 56px);
       overflow: hidden;
+    }
+    /* where the hero fits the window it stays, and the next field of colour
+       rises over it */
+    .pinned {
+      position: fixed;
+      inset: 0 0 auto;
+    }
+    .pinned + .grab {
+      margin-top: 100svh;
     }
     #threads {
       position: absolute;
@@ -106,6 +126,28 @@
       margin: 0 0.045em 0 -0.04em;
       white-space: nowrap;
       padding-block: 0.06em;
+      animation: rise 1.3s var(--ease) backwards;
+    }
+    @keyframes rise {
+      from {
+        clip-path: inset(100% 0 0 0);
+      }
+      to {
+        clip-path: inset(0);
+      }
+    }
+    .kicker,
+    .say > * {
+      animation: enter 1.4s 0.5s var(--ease) backwards;
+    }
+    .say > * + * {
+      animation-delay: 0.65s;
+    }
+    @keyframes enter {
+      from {
+        opacity: 0;
+        transform: translateY(28px);
+      }
     }
     .mark {
       position: absolute;
@@ -158,7 +200,7 @@
       display: inline-flex;
       align-items: center;
       min-height: 52px;
-      padding: 0 26px;
+      padding: 0 clamp(18px, 1.8vw, 26px);
       border-radius: 26px;
       border: 1px solid var(--line);
       font-weight: 600;
@@ -193,53 +235,78 @@
       }
     }
 
-    /* ——— downloads: one field of colour ——— */
+    /* ——— downloads: one field of colour, the same threads unrolled ——— */
     .grab {
+      position: relative;
+      z-index: 4;
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
       background: var(--ember);
       color: #0b0503;
-      padding: clamp(56px, 9vw, 140px) var(--gutter) clamp(28px, 4vw, 56px);
+      padding: clamp(36px, 5vw, 80px) var(--gutter) clamp(24px, 3.2vw, 48px);
+    }
+    #field {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
     }
     .head {
+      position: relative;
       display: grid;
-      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-      gap: clamp(20px, 4vw, 72px);
-      align-items: end;
+    }
+    .head > * {
+      grid-area: 1 / 1;
     }
     .lede {
-      font: 200 clamp(2.3rem, 6.6vw, 7.2rem)/0.95 var(--wide);
+      font: 200 clamp(1.9rem, 4.1vw, 4.4rem)/1 var(--wide);
       letter-spacing: -0.045em;
-      text-wrap: balance;
     }
     .lede b {
+      display: block;
+      margin: 0.12em 0 0 -0.045em;
       font-weight: 900;
+      font-size: 14.2vw;
+      line-height: 0.93;
+      letter-spacing: -0.034em;
     }
     .note {
-      font-size: clamp(17px, 1.35vw, 21px);
-      line-height: 1.5;
+      justify-self: end;
+      width: 22.5vw;
+      margin-top: calc(clamp(1.9rem, 4.1vw, 4.4rem) + 3.4vw);
+      font-size: clamp(16px, 1.3vw, 22px);
+      line-height: 1.45;
       font-weight: 500;
     }
     .note b {
       font-weight: 700;
     }
     .grabs {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      margin: clamp(40px, 6vw, 96px) -16px 0;
+      position: relative;
+      display: flex;
+      margin: clamp(32px, 4vw, 64px) -16px 0;
     }
     .chip {
       position: relative;
       overflow: hidden;
       isolation: isolate;
+      flex: 1 1 0;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-height: clamp(150px, 17vw, 270px);
+      min-height: clamp(150px, 17vw, 290px);
       padding: 18px 16px;
       border-top: 2px solid #0b0503;
-      font: 800 clamp(1.3rem, 2.15vw, 2.4rem)/1 var(--wide);
+      font: 800 clamp(1.3rem, 2.15vw, 2.6rem)/1 var(--wide);
       letter-spacing: -0.04em;
+      white-space: nowrap;
       text-decoration: none;
-      transition: color 0.3s;
+      transition: color 0.3s, flex-grow 0.7s var(--ease);
     }
     .chip span {
       font: 500 16px/1.35 "Archivo Text", system-ui, sans-serif;
@@ -273,38 +340,47 @@
         9% 42%,
         44% 77%
       );
-      transition: transform 0.55s var(--ease);
+      transform-origin: 100% 100%;
+      transition: transform 0.7s var(--ease);
     }
     @media (hover: hover) {
       .chip:hover {
         color: var(--ink);
       }
       .chip:hover::after {
-        transform: scale(1.7);
-        transform-origin: 100% 100%;
+        transform: scale(2.6);
+      }
+      .chip:hover {
+        flex-grow: 1.55;
       }
       .chip:hover::before {
         transform: none;
       }
     }
 
-    /* ——— ticker and footer ——— */
+    /* ——— ticker: two rows passing each other ——— */
     .ticker {
+      position: relative;
+      z-index: 4;
       overflow: hidden;
-      padding: clamp(28px, 4.4vw, 72px) 0;
-      border-bottom: 1px solid var(--line);
+      background: var(--blue);
+      padding: clamp(26px, 3.6vw, 64px) 0;
     }
     .rail {
       display: flex;
       width: max-content;
       white-space: nowrap;
       will-change: transform;
-      animation: run 70s linear infinite;
+      animation: run 60s linear infinite;
+    }
+    .rail + .rail {
+      animation-duration: 48s;
+      animation-direction: reverse;
     }
     .rail span {
-      font: 800 clamp(1.7rem, 3.9vw, 4.2rem)/1.15 var(--wide);
-      letter-spacing: -0.04em;
-      padding-right: 0.9em;
+      font: 900 clamp(2.5rem, 8.4vw, 9.6rem)/1.1 var(--wide);
+      letter-spacing: -0.035em;
+      padding-right: 0.5em;
     }
     .rail span:nth-child(even) {
       font-weight: 100;
@@ -315,6 +391,9 @@
       }
     }
     footer {
+      position: relative;
+      z-index: 4;
+      background: var(--ground);
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: clamp(20px, 4vw, 72px);
@@ -333,23 +412,39 @@
       .tag {
         font-size: min(8.2vw, 3.8rem);
       }
+      .btn {
+        padding: 0 25px;
+      }
       .say,
-      .head,
       footer {
         grid-template-columns: minmax(0, 1fr);
       }
+      .head {
+        display: block;
+      }
+      .note {
+        width: auto;
+        max-width: 36em;
+        margin-top: 24px;
+        font-size: 17px;
+      }
       .grabs {
-        grid-template-columns: minmax(0, 1fr);
+        flex-direction: column;
       }
       .chip {
         flex-direction: row;
         align-items: center;
+        flex: none;
         min-height: 76px;
         padding: 0 62px 0 16px;
         font-size: 1.6rem;
       }
       .chip::after {
         bottom: calc(50% - 13px);
+        transform-origin: 100% 50%;
+      }
+      .chip:hover::after {
+        transform: scale(1.3);
       }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -395,6 +490,7 @@
       </section>
 
       <section class="grab" aria-labelledby="grab-t">
+        <canvas id="field" aria-hidden="true"></canvas>
         <div class="head">
           <p class="lede" id="grab-t">try it — <b>one file, zero setup</b></p>
           <p class="note">
@@ -429,16 +525,28 @@
 
     <div class="ticker" aria-hidden="true">
       <div class="rail">
-        <span>no gpu bills</span><span>no hallucinations</span><span>audit-ready
-          answers</span><span>runs on your hardware</span><span>total data
-          sovereignty</span><span>train in one pass</span><span>no api
-          costs</span><span>reproducible results</span><span>compliance
-          friendly</span><span></span>
-        <span>no gpu bills</span><span>no hallucinations</span><span>audit-ready
-          answers</span><span>runs on your hardware</span><span>total data
-          sovereignty</span><span>train in one pass</span><span>no api
-          costs</span><span>reproducible results</span><span>compliance
-          friendly</span><span></span>
+        <span>no gpu bills</span>
+        <span>no hallucinations</span>
+        <span>audit-ready answers</span>
+        <span>runs on your hardware</span>
+        <span>no gpu bills</span>
+        <span>no hallucinations</span>
+        <span>audit-ready answers</span>
+        <span>runs on your hardware</span>
+      </div>
+      <div class="rail">
+        <span>total data sovereignty</span>
+        <span>train in one pass</span>
+        <span>no api costs</span>
+        <span>reproducible results</span>
+        <span>compliance friendly</span>
+        <span></span>
+        <span>total data sovereignty</span>
+        <span>train in one pass</span>
+        <span>no api costs</span>
+        <span>reproducible results</span>
+        <span>compliance friendly</span>
+        <span></span>
       </div>
     </div>
 
@@ -462,29 +570,150 @@
     </footer>
 
     <script>
-    /* The threads: places turned at wavelengths in a geometric ladder, as Sema's
-       fold turns them, wound round a ring.  The turning is done in the vertex
-       shader, so a frame is one draw call and no work for the page.  Threads
-       behind the word are cut by its mask; those in front cover it.  The turning
-       swings to and fro: unbounded, it would tangle the threads into noise. */
+    /* One idea, drawn twice: places turned at wavelengths in a geometric ladder,
+       as Sema's fold turns them.  In the hero the threads are wound round a ring
+       that runs through the word; further down they are unrolled.  The turning is
+       done in the vertex shader, so a frame costs the page nothing but a few draw
+       calls, and a field out of sight draws nothing. */
     {
-      const canvas = document.getElementById("threads");
-      const title = document.querySelector("h1");
-      const hero = document.querySelector(".hero");
+      const find = (selector) => document.querySelector(selector);
+      const hero = find(".hero"), title = find("h1"), grab = find(".grab");
       const still = matchMedia("(prefers-reduced-motion: reduce)");
-      const gl = canvas.getContext("webgl", { antialias: true });
+      const pointer = { x: 9, y: 9, force: 0, hitX: 0, hitY: 0, age: 9 };
 
-      const VERTEX = `
+      // ——— a little WebGL ———
+      const compile = (gl, vertex, fragment) => {
+        const program = gl.createProgram();
+        for (
+          const [kind, source] of [
+            [gl.VERTEX_SHADER, vertex],
+            [gl.FRAGMENT_SHADER, fragment],
+          ]
+        ) {
+          const shader = gl.createShader(kind);
+          gl.shaderSource(shader, source);
+          gl.compileShader(shader);
+          gl.attachShader(program, shader);
+        }
+        gl.bindAttribLocation(program, 0, "a");
+        gl.linkProgram(program);
+        const at = {};
+        const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < count; i++) {
+          const { name } = gl.getActiveUniform(program, i);
+          at[name] = gl.getUniformLocation(program, name);
+        }
+        return { program, at };
+      };
+      const buffer = (gl, data) => {
+        const made = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, made);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        return made;
+      };
+      const use = (gl, { program }, points) => {
+        gl.useProgram(program);
+        gl.bindBuffer(gl.ARRAY_BUFFER, points);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      };
+      const texture = (gl) => {
+        const made = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, made);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        return made;
+      };
+      // threads as line segments: (which thread, how far along it), every other
+      // thread first, so that half the buffer is a sparser whole
+      const spin = (threads, steps, sides) => {
+        const out = new Float32Array(threads * steps * sides.length * 4);
+        let i = 0;
+        for (let n = 0; n < threads; n++) {
+          const turn = 2 * n % threads + (threads % 2 === 0 && 2 * n >= threads);
+          for (const side of sides) {
+            for (let k = 0; k < steps; k++) {
+              out[i++] = side * (turn + 0.5) / threads;
+              out[i++] = k / steps;
+              out[i++] = side * (turn + 0.5) / threads;
+              out[i++] = (k + 1) / steps;
+            }
+          }
+        }
+        return out;
+      };
+      const STIR = `
+        uniform vec3 poke;   // where the pointer is, and how hard it pushes
+        uniform vec3 hit;    // where it was pressed, and how long ago
+        uniform float aspect;
+        varying float struck;
+        vec2 stir(vec2 q) {
+          vec2 d = (q - poke.xy) * vec2(aspect, 1.);
+          q += d / (length(d) + .05) * poke.z * exp(-dot(d, d) * 9.) / vec2(aspect, 1.);
+          d = (q - hit.xy) * vec2(aspect, 1.);
+          float far = (length(d) - hit.z * 1.5) * 5.;
+          struck = exp(-far * far - hit.z * 1.7);
+          return q + d / (length(d) + .05) * struck * .16 / vec2(aspect, 1.);
+        }`;
+      const stir = (gl, at, box) => {
+        gl.uniform1f(at.aspect, box.width / box.height);
+        const y = (py) => 1 - 2 * (py - box.top) / box.height;
+        const x = (px) => 2 * (px - box.left) / box.width - 1;
+        gl.uniform3f(at.poke, x(pointer.x), y(pointer.y), pointer.force);
+        gl.uniform3f(at.hit, x(pointer.hitX), y(pointer.hitY), pointer.age);
+      };
+
+      /* Runs `draw` each frame while `seen` says so.  A machine that cannot keep
+         the pace is found out within a second or so, and gets a sparser drawing or
+         a still one. */
+      const loops = [];
+      const run = (seen, draw, sparser) => {
+        let running = 0, last = 0, frames = 0, spent = 0, level = 0;
+        const frame = (now) => {
+          const gap = now - last;
+          last = now;
+          if (!seen()) return running = 0;
+          draw(Math.min(gap, 200) / 1000);
+          spent += Math.min(gap, 400);
+          if (++frames > 3 && spent > 900) {
+            const each = spent / frames;
+            frames = spent = 0;
+            if (each > 40) {
+              level += each > 90 ? 2 : 1;
+              if (level > 1) {
+                draw(9);
+                return running = 0;
+              }
+              sparser();
+            }
+          }
+          running = requestAnimationFrame(frame);
+        };
+        const wake = () => {
+          if (running || level > 1 || still.matches || !seen()) return;
+          last = performance.now();
+          frames = spent = 0;
+          running = requestAnimationFrame(frame);
+        };
+        loops.push(wake);
+        wake();
+      };
+
+      // ——— the ring through the word ———
+      const RING = `
         precision highp float;
         attribute vec2 a;
         uniform float time, grow, tilt, gain;
         uniform vec2 zoom, centre, lean;
         varying vec4 tint;
-        varying float front;
+        varying float front, along, bead;
+        ${STIR}
         mat2 turn(float r) { return mat2(cos(r), -sin(r), sin(r), cos(r)); }
         void main() {
           float s = abs(a.x), e = sign(a.x), u = a.y * 2. - 1.;
           float wave = 4. * pow(256., s);
+          // the turning swings to and fro: unbounded, it would tangle into noise
           float place = (e > 0. ? a.y : 1. - a.y) * 44. + 80. * sin(time * .02);
           float th = place / wave * e + (e < 0. ? 3.14159 : 0.);
           float tube = .07 + .56 * s, ph = u * 3.14159 + th * .5;
@@ -494,231 +723,335 @@
           p.xz = turn(time * .06 + lean.x) * p.xz;
           p.yz = turn(tilt + lean.y) * p.yz;
           float w = 3.6 - p.z;
-          gl_Position = vec4(p.xy * zoom * 3.6 + centre * w, 0., w);
+          vec2 q = stir(p.xy * zoom * 3.6 / w + centre);
+          gl_Position = vec4(q * w, 0., w);
           front = p.z;
+          along = a.y;
+          bead = fract(sin(a.x * 917.) * 43758.5);
           float ends = smoothstep(0., .1, a.y) * smoothstep(1., .9, a.y);
           float drawn = smoothstep(0., .08, grow * 1.1 - a.y);
           float near = smoothstep(-1.4, 1.1, p.z);
-          vec3 warm = mix(vec3(1., .84, .66), mix(vec3(1., .29, .1), vec3(.62, .04, .16), smoothstep(.4, 1., s)), smoothstep(0., .4, s));
-          vec3 cool = mix(vec3(.86, .92, 1.), mix(vec3(.2, .4, 1.), vec3(.16, .1, .72), smoothstep(.4, 1., s)), smoothstep(0., .4, s));
+          vec3 warm = mix(vec3(1., .84, .66), mix(vec3(1., .29, .1), vec3(.7, .03, .2), smoothstep(.4, 1., s)), smoothstep(0., .4, s));
+          vec3 cool = mix(vec3(.86, .92, 1.), mix(vec3(.16, .38, 1.), vec3(.2, .08, .85), smoothstep(.4, 1., s)), smoothstep(0., .4, s));
           float light = ends * drawn * gain * (.12 + .5 * near * near) * mix(.55, 1., smoothstep(0., .25, s));
-          tint = vec4(e > 0. ? warm : cool, 1.) * light;
+          tint = vec4(e > 0. ? warm : cool, 1.) * light * (1. + 3. * struck);
         }`;
-      const FRAGMENT = `
+      const RING_INK = `
         precision mediump float;
         uniform sampler2D word;
         uniform vec2 size;
         uniform vec4 read;
+        uniform highp float time;
+        uniform float soft;
         varying vec4 tint;
-        varying float front;
+        varying float front, along, bead;
         void main() {
-          float letter = texture2D(word, gl_FragCoord.xy / size).a;
+          vec2 at = gl_FragCoord.xy / size;
+          float letter = texture2D(word, at).a;
           // the threads dim where there is text to read, above and below
-          float dim = mix(.22, 1., smoothstep(read.x, read.y, gl_FragCoord.y)) *
-            mix(1., .45, smoothstep(read.z, read.w, gl_FragCoord.y));
-          gl_FragColor = dim * (front < 0. ? tint * (1. - letter) : tint * vec4(vec3(1. + 1.5 * letter), 2.7));
+          float dim = mix(.2, 1., smoothstep(read.x, read.y, at.y)) *
+            mix(1., .45, smoothstep(read.z, read.w, at.y));
+          // a signal runs along one thread in three
+          float d = (fract(along + bead * 7. - time * (.05 + .08 * bead)) - .5) * mix(90., 40., soft);
+          float signal = step(.66, bead) * exp(-d * d);
+          vec4 ink = tint * dim;
+          ink.rgb += (ink.rgb * 5. + ink.a * .8) * signal;
+          gl_FragColor = front < 0. ? ink * (1. - letter) : ink * vec4(vec3(1. + 1.5 * letter), 2.7);
+        }`;
+      const SHEET = `
+        attribute vec2 a;
+        varying vec2 at;
+        void main() { at = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }`;
+      const BLUR = `
+        precision mediump float;
+        uniform sampler2D from, word;
+        uniform vec2 step_;
+        uniform float cut;
+        varying vec2 at;
+        void main() {
+          vec3 sum = texture2D(from, at).rgb * .2;
+          sum += (texture2D(from, at + step_).rgb + texture2D(from, at - step_).rgb) * .17;
+          sum += (texture2D(from, at + step_ * 2.2).rgb + texture2D(from, at - step_ * 2.2).rgb) * .12;
+          sum += (texture2D(from, at + step_ * 4.).rgb + texture2D(from, at - step_ * 4.).rgb) * .07;
+          sum += (texture2D(from, at + step_ * 6.).rgb + texture2D(from, at - step_ * 6.).rgb) * .04;
+          gl_FragColor = vec4(sum * (1. - cut * texture2D(word, at).a), 0.);
         }`;
 
-      const begin = () => {
+      const ring = () => {
+        const canvas = find("#threads");
+        const gl = canvas.getContext("webgl", { antialias: true });
+        if (!gl) return;
         const threads = innerWidth < 700 ? 110 : 230, steps = 240;
-        const at = new Float32Array(threads * steps * 8);
-        let i = 0;
-        // every other thread first, so that half the buffer is a sparser whole
-        for (let n = 0; n < threads; n++) {
-          const s = ((n * 2 % threads + (n * 2 >= threads ? 1 : 0)) + 0.5) /
-            threads;
-          for (const side of [1, -1]) {
-            for (let k = 0; k < steps; k++) {
-              at[i++] = s * side;
-              at[i++] = k / steps;
-              at[i++] = s * side;
-              at[i++] = (k + 1) / steps;
-            }
-          }
-        }
-        const program = gl.createProgram();
-        for (
-          const [kind, source] of [
-            [gl.VERTEX_SHADER, VERTEX],
-            [gl.FRAGMENT_SHADER, FRAGMENT],
-          ]
-        ) {
-          const shader = gl.createShader(kind);
-          gl.shaderSource(shader, source);
-          gl.compileShader(shader);
-          gl.attachShader(program, shader);
-        }
-        gl.linkProgram(program);
-        gl.useProgram(program);
-        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-        gl.bufferData(gl.ARRAY_BUFFER, at, gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(0);
-        gl.vertexAttribPointer(
-          gl.getAttribLocation(program, "a"),
-          2,
-          gl.FLOAT,
-          false,
-          0,
-          0,
-        );
+        const points = buffer(gl, spin(threads, steps, [1, -1]));
+        const sheet = buffer(gl, new Float32Array([-1, -1, 3, -1, -1, 3]));
+        const line = compile(gl, RING, RING_INK), blur = compile(gl, SHEET, BLUR);
+        const word = texture(gl);
+        const glow = [0, 1].map(() => {
+          const image = texture(gl), frame = gl.createFramebuffer();
+          return { image, frame };
+        });
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
-        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-        for (
-          const [name, value] of [
-            [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-            [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-            [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
-          ]
-        ) gl.texParameteri(gl.TEXTURE_2D, name, value);
-        const at_ = {};
-        for (
-          const name of [
-            "time",
-            "grow",
-            "tilt",
-            "gain",
-            "zoom",
-            "centre",
-            "lean",
-            "size",
-            "read",
-          ]
-        ) at_[name] = gl.getUniformLocation(program, name);
+        let density = 1, w = 0, h = 0, gw = 0, gh = 0, zoom = [1, 1], tilt = 0;
+        let read = [0, 0, 1, 1], centre = 0, gain = 1, box;
 
-        let density = 1; // lowered where the machine cannot keep the pace
         const fit = () => {
-          const box = canvas.getBoundingClientRect();
+          box = canvas.getBoundingClientRect();
           const scale = Math.min(devicePixelRatio || 1, 2) *
             (density < 1 ? 0.6 : 1);
-          const w = canvas.width = Math.round(box.width * scale);
-          const h = canvas.height = Math.round(box.height * scale);
-          gl.viewport(0, 0, w, h);
-
+          w = canvas.width = Math.round(box.width * scale);
+          h = canvas.height = Math.round(box.height * scale);
           // the word's own mask, drawn where the page draws it
           const mask = document.createElement("canvas");
           mask.width = w;
           mask.height = h;
           const pen = mask.getContext("2d");
-          const style = getComputedStyle(title);
-          const line = title.getBoundingClientRect();
+          const style = getComputedStyle(title),
+            row = title.getBoundingClientRect();
           pen.scale(scale, scale);
           pen.font = `900 ${style.fontSize} "Archivo Wide"`;
-          const m = pen.measureText("SEMA");
-          const middle = line.top - box.top + line.height / 2;
-          const base = middle +
-            (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
-          let x = line.left - box.left;
+          const middle = row.top - box.top + row.height / 2;
+          // an empty inline block stands on the baseline
+          const foot = document.createElement("span");
+          foot.style.display = "inline-block";
+          title.append(foot);
+          const base = Math.round(
+            (foot.getBoundingClientRect().bottom - box.top) * scale,
+          ) / scale;
+          foot.remove();
+          let x = row.left - box.left;
           for (const letter of "SEMA") {
             pen.fillText(letter, x, base);
             x += pen.measureText(letter).width + parseFloat(style.letterSpacing);
           }
+          gl.bindTexture(gl.TEXTURE_2D, word);
           gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-          gl.texImage2D(
-            gl.TEXTURE_2D,
-            0,
-            gl.RGBA,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            mask,
-          );
-
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, word);
+          gl.activeTexture(gl.TEXTURE0);
+          gw = Math.round(box.width / 3);
+          gh = Math.round(box.height / 3);
+          for (const { image, frame } of glow) {
+            gl.bindTexture(gl.TEXTURE_2D, image);
+            gl.texImage2D(
+              gl.TEXTURE_2D,
+              0,
+              gl.RGBA,
+              gw,
+              gh,
+              0,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              null,
+            );
+            gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+            gl.framebufferTexture2D(
+              gl.FRAMEBUFFER,
+              gl.COLOR_ATTACHMENT0,
+              gl.TEXTURE_2D,
+              image,
+              0,
+            );
+          }
           const tall = Math.min(1, Math.max(0, box.height / box.width - 0.6));
           const reach = box.width * (0.4 - 0.03 * tall);
-          gl.uniform2f(at_.zoom, reach / box.width * 1.5, reach / box.height * 1.5);
-          gl.uniform2f(at_.centre, 0, 1 - 2 * middle / box.height);
-          gl.uniform2f(at_.size, w, h);
-          const above = hero.querySelector(".kicker").getBoundingClientRect();
-          const below = hero.querySelector(".say").getBoundingClientRect();
-          gl.uniform4f(
-            at_.read,
-            h - (below.top - box.top + 10) * scale,
-            h - (below.top - box.top - 60) * scale,
-            h - (above.bottom - box.top + 40) * scale,
-            h - (above.bottom - box.top) * scale,
-          );
-          gl.uniform1f(at_.tilt, 0.62 + 0.5 * tall);
+          zoom = [1.5 * reach / box.width, 1.5 * reach / box.height];
+          tilt = 0.62 + 0.5 * tall;
+          centre = 1 - 2 * middle / box.height;
+          const above = find(".kicker"), below = find(".say").offsetTop;
+          const up = (y) => 1 - y / box.height;
+          const under = above.offsetTop + above.offsetHeight;
+          read = [up(below + 10), up(below - 60), up(under + 40), up(under)];
           // the wider the threads stand apart, the brighter each one
-          const apart = reach * scale / (threads * density);
-          gl.uniform1f(at_.gain, Math.min(1.5, 0.3 + 0.2 * apart));
+          gain = Math.min(1.5, 0.3 + 0.2 * reach * scale / (threads * density));
         };
 
-        let clock = still.matches ? 9 : 4, grown = still.matches ? 1 : 0;
-        let leanX = 0, leanY = 0, toX = 0, toY = 0;
-        const draw = () => {
-          gl.uniform1f(at_.time, clock);
-          gl.uniform1f(at_.grow, 1 - (1 - grown) ** 3);
-          gl.uniform2f(at_.lean, leanX, leanY + 0.5 * scrollY / innerHeight);
+        let clock = still.matches ? 9 : 4, grown = still.matches ? 1 : -0.1;
+        let leanX = 0, leanY = 0, scroll = 0;
+        const draw = (dt) => {
+          clock += Math.min(dt, 0.05);
+          grown = Math.min(1, grown + dt / 3);
+          const ease = Math.min(1, dt * 3);
+          leanX += (pointer.leanX - leanX) * ease;
+          leanY += (pointer.leanY - leanY) * ease;
+          scroll += (Math.min(1, scrollY / innerHeight) - scroll) *
+            Math.min(1, dt * 9);
+          const nearer = 1 + 2.4 * scroll * scroll; // the way down leads through it
+          box = canvas.getBoundingClientRect();
+          use(gl, line, points);
+          const at = line.at;
+          gl.uniform1f(at.time, clock);
+          gl.uniform1f(at.grow, 1 - (1 - Math.max(0, grown)) ** 3);
+          gl.uniform2f(at.lean, leanX + scroll * 0.8, leanY + scroll * 0.75);
+          gl.uniform1f(at.tilt, tilt);
+          gl.uniform2f(at.zoom, zoom[0] * nearer, zoom[1] * nearer);
+          gl.uniform2f(at.centre, 0, centre);
+          gl.uniform4f(at.read, ...read);
+          stir(gl, at, box);
+          gl.bindTexture(gl.TEXTURE_2D, word);
+          const pass = (target, wide, high, light, soft, share) => {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+            gl.viewport(0, 0, wide, high);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            gl.uniform2f(at.size, wide, high);
+            gl.uniform1f(at.gain, light);
+            gl.uniform1f(at.soft, soft);
+            gl.drawArrays(
+              gl.LINES,
+              0,
+              Math.floor(threads * density * share) * steps * 4,
+            );
+          };
+          pass(glow[0].frame, gw, gh, 0.3 * nearer, 1, 0.5);
+          pass(null, w, h, gain * nearer, 0, 1);
+          // the glow: a small copy, blurred across and then down, laid over
+          use(gl, blur, sheet);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, glow[1].frame);
+          gl.viewport(0, 0, gw, gh);
           gl.clear(gl.COLOR_BUFFER_BIT);
-          gl.drawArrays(gl.LINES, 0, Math.floor(threads * density) * steps * 4);
+          gl.bindTexture(gl.TEXTURE_2D, glow[0].image);
+          gl.uniform2f(blur.at.step_, 1.6 / gw, 0);
+          gl.uniform1f(blur.at.cut, 0);
+          gl.uniform1i(blur.at.word, 1);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, w, h);
+          gl.bindTexture(gl.TEXTURE_2D, glow[1].image);
+          gl.uniform2f(blur.at.step_, 0, 1.6 / gh);
+          gl.uniform1f(blur.at.cut, 0.85);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
         };
-
-        let running = 0, last = 0, seen = true, frames = 0, spent = 0;
-        const frame = (now) => {
-          const gap = now - last;
-          last = now;
-          const dt = Math.min(gap, 50) / 1000;
-          clock += dt;
-          grown = Math.min(1, grown + dt / 2.8);
-          leanX += (toX - leanX) * Math.min(1, dt * 3);
-          leanY += (toY - leanY) * Math.min(1, dt * 3);
-          draw();
-          // a machine that cannot keep the pace gets fewer threads, then a still
-          if (gap < 1000) spent += gap;
-          if (++frames === 40) {
-            if (spent / frames > 40) {
-              if (density === 1) {
-                density = 0.5;
-                fit();
-              } else {
-                grown = 1;
-                draw();
-                seen = false;
-                still.slow = true;
-                running = 0;
-                return;
-              }
-            }
-            frames = spent = 0;
-          }
-          running = requestAnimationFrame(frame);
-        };
-        const pace = () => {
-          const go = seen && !document.hidden && !still.matches && !still.slow;
-          if (go && !running) {
-            last = performance.now();
-            frames = spent = 0;
-            running = requestAnimationFrame(frame);
-          } else if (!go && running) {
-            cancelAnimationFrame(running);
-            running = 0;
-          }
-        };
-        new IntersectionObserver(([e]) => {
-          seen = e.isIntersecting;
-          pace();
-        }).observe(hero);
         // the word moves when it, or a block above or below it, changes size
         const sized = new ResizeObserver(() => {
+          hero.classList.toggle("pinned", hero.offsetHeight <= innerHeight + 1);
           fit();
-          draw();
+          draw(0);
         });
         for (const block of [hero, ...hero.children]) sized.observe(block);
-        document.addEventListener("visibilitychange", pace);
-        still.addEventListener("change", pace);
-        addEventListener("pointermove", (e) => {
-          if (e.pointerType !== "mouse") return;
-          toX = (e.clientX / innerWidth - 0.5) * 0.7;
-          toY = (e.clientY / innerHeight - 0.5) * 0.5;
-        }, { passive: true });
-        pace();
+        fit();
+        run(
+          () => !document.hidden && grab.getBoundingClientRect().top > 0,
+          draw,
+          () => {
+            density = 0.5;
+            fit();
+          },
+        );
       };
-      if (gl) {
-        Promise.all([
-          document.fonts.load('900 100px "Archivo Wide"'),
-          document.fonts.load('400 17px "Archivo Text"'),
-        ]).then(begin);
+
+      // ——— the same threads, unrolled ———
+      const WAVES = `
+        precision highp float;
+        attribute vec2 a;
+        uniform float time;
+        varying float ink, along, bead;
+        ${STIR}
+        void main() {
+          float s = a.x, x = a.y * 2. - 1.;
+          float wave = .16 * pow(14., s);
+          float swell = .5 + .5 * sin(x * 1.3 + time * .11);
+          float y = (s - .5) * 1.5 * (.35 + .65 * swell);
+          y += sin(x / wave + time * .35 / (.4 + s)) * (.05 + .3 * s) * (.4 + .6 * swell);
+          y += sin(x * 1.9 - time * .17) * .22 - .12 - .22 * smoothstep(1.1, .5, aspect);
+          gl_Position = vec4(stir(vec2(x * 1.04, y)), 0., 1.);
+          along = a.y;
+          bead = fract(sin(a.x * 917.) * 43758.5);
+          ink = .16 + .3 * swell + struck;
+        }`;
+      const WAVES_INK = `
+        precision mediump float;
+        uniform highp float time;
+        varying float ink, along, bead;
+        void main() {
+          float d = (fract(along + bead * 7. - time * (.03 + .06 * bead)) - .5) * 60.;
+          float signal = step(.6, bead) * exp(-d * d);
+          gl_FragColor = mix(vec4(.28, .02, 0., 1.) * ink, vec4(1., .93, .84, 1.), signal);
+        }`;
+      const waves = () => {
+        const canvas = find("#field");
+        const gl = canvas.getContext("webgl", { antialias: true });
+        if (!gl) return;
+        const threads = innerWidth < 700 ? 70 : 160, steps = 260;
+        const points = buffer(gl, spin(threads, steps, [1]));
+        const line = compile(gl, WAVES, WAVES_INK);
+        use(gl, line, points);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        let density = 1, clock = 20;
+        const fit = () => {
+          const scale = Math.min(devicePixelRatio || 1, 2) *
+            (density < 1 ? 0.6 : 1);
+          canvas.width = Math.round(canvas.clientWidth * scale);
+          canvas.height = Math.round(canvas.clientHeight * scale);
+          gl.viewport(0, 0, canvas.width, canvas.height);
+        };
+        const draw = (dt) => {
+          clock += Math.min(dt, 0.05);
+          gl.uniform1f(line.at.time, clock);
+          stir(gl, line.at, canvas.getBoundingClientRect());
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.drawArrays(gl.LINES, 0, Math.floor(threads * density) * steps * 2);
+        };
+        new ResizeObserver(() => {
+          fit();
+          draw(0);
+        }).observe(grab);
+        fit();
+        run(
+          () => {
+            const { top, bottom } = grab.getBoundingClientRect();
+            return !document.hidden && top < innerHeight && bottom > 0;
+          },
+          draw,
+          () => {
+            density = 0.5;
+            fit();
+          },
+        );
+      };
+
+      // ——— the hand ———
+      pointer.leanX = pointer.leanY = 0;
+      addEventListener("pointermove", (e) => {
+        const speed = Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y);
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.push = Math.min(0.3, 0.1 + speed * 0.01);
+        if (e.pointerType === "mouse") {
+          pointer.leanX = (e.clientX / innerWidth - 0.5) * 0.7;
+          pointer.leanY = (e.clientY / innerHeight - 0.5) * 0.5;
+        }
+      }, { passive: true });
+      addEventListener("pointerdown", (e) => {
+        pointer.hitX = e.clientX;
+        pointer.hitY = e.clientY;
+        pointer.age = 0;
+      }, { passive: true });
+      pointer.push = 0;
+      run(() => !document.hidden, (dt) => {
+        pointer.age += dt;
+        pointer.push *= Math.exp(-dt * 1.2);
+        pointer.force += (pointer.push - pointer.force) * Math.min(1, dt * 6);
+      }, () => {});
+
+      const wake = () => loops.forEach((loop) => loop());
+      for (const event of ["scroll", "resize"]) {
+        addEventListener(event, wake, { passive: true });
       }
+      document.addEventListener("visibilitychange", wake);
+      still.addEventListener("change", wake);
+      // a link of the hero reached by keyboard is under the field that covers it
+      hero.addEventListener("focusin", (e) => {
+        if (e.target.matches(":focus-visible")) scrollTo({ top: 0 });
+      });
+      Promise.all([
+        document.fonts.load('900 100px "Archivo Wide"'),
+        document.fonts.load('400 17px "Archivo Text"'),
+      ]).then(() => {
+        ring();
+        waves();
+      });
     }
     </script>
   </body>
