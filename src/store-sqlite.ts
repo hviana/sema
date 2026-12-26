@@ -88,6 +88,9 @@ CREATE TABLE IF NOT EXISTS edge (
   seq INTEGER PRIMARY KEY
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_edge ON edge(src, dst);
+-- Each holds its rows in learnt order (an index entry ends in the rowid, and
+-- seq is the rowid), so the first rows of a fan-out are the first read.
+CREATE INDEX IF NOT EXISTS idx_edge_src ON edge(src);
 CREATE INDEX IF NOT EXISTS idx_edge_dst ON edge(dst);
 CREATE TABLE IF NOT EXISTS halo (
   id   INTEGER PRIMARY KEY,
@@ -250,18 +253,22 @@ class NodeBloom {
     }
     return true;
   }
-  /** Whether the filter is due for a bigger rebuild (< 12 bits/key). */
+  /** Whether the filter is due for a bigger rebuild (< 12 bits/key).  At the
+   *  ceiling there is none, and the false positives drift up instead. */
   get saturated(): boolean {
-    return this.n * 12 > this.bits.length * 8;
+    const bits = this.bits.length * 8;
+    return this.n * 12 > bits && bits < 2 ** BLOOM_LOG2_MAX;
   }
 }
 
+const BLOOM_LOG2_MAX = 30;
+
 /** log2 of the bloom bit count sized for `n` keys at 16 bits/key, clamped to
- *  [17, 30] — 16 KiB floor, 128 MiB ceiling (past ~90M nodes the FPR is
- *  allowed to drift up rather than RAM). */
+ *  [17, {@link BLOOM_LOG2_MAX}] — 16 KiB floor, 128 MiB ceiling (past ~90M
+ *  nodes the FPR is allowed to drift up rather than RAM). */
 function bloomLog2For(n: number): number {
   let log2 = 17;
-  while (log2 < 30 && (1 << log2) < n * 16) log2++;
+  while (log2 < BLOOM_LOG2_MAX && (1 << log2) < n * 16) log2++;
   return log2;
 }
 
@@ -545,8 +552,8 @@ export class SQliteStore extends AbstractStore implements Store {
       "SELECT MAX(id) AS m FROM node",
     ).get() as { m: number | null }).m ?? -1) + 1;
 
-    this._bloomLoad();
     this._derivedCatchUp();
+    this._bloomLoad();
   }
 
   /** Where the derived layer stands behind the base (see {@link
@@ -556,12 +563,26 @@ export class SQliteStore extends AbstractStore implements Store {
   /** On open: a store whose derived layer lacks the base's last commit
    *  re-derives what the store alone can — the reverse index of
    *  the nodes it has not seen — and records where the rest (containment,
-   *  read off the deposits' trees) must resume. */
+   *  read off the deposits' trees) must resume.  A layer AHEAD of the base (its
+   *  file outlived commits the base lost, or came with another base) names
+   *  nodes the base does not hold: it is no layer of this base, and is dropped
+   *  to be derived whole. */
   private _derivedCatchUp(): void {
     this._commits = Number(this._dbGetMeta("base.commits") ?? 0);
     const held = this._dbGetMeta("derived.base");
-    if (held === this.baseMark() || this._nextId === 0) return;
-    const covered = Number(held?.split(":")[0] ?? 0);
+    if (held === this.baseMark()) {
+      this._edgeSrcCount = Number(this._dbGetMeta("derived.sources") ?? -1);
+      return;
+    }
+    const [nodes, commits] = (held ?? "0:0").split(":").map(Number);
+    const ahead = nodes > this._nextId || commits > this._commits;
+    if (ahead) {
+      this._dbBeginTx();
+      this._dbClearDerived();
+      this._dbCommitTx();
+    }
+    if (this._nextId === 0) return;
+    const covered = ahead ? 0 : nodes;
     this._derivedFrom = covered;
     const scan = this.sqlite!.prepare(
       "SELECT id, kids FROM node WHERE id >= ? AND kids IS NOT NULL " +
@@ -713,6 +734,7 @@ export class SQliteStore extends AbstractStore implements Store {
     const mark = this.baseMark();
     if (this._stamped === mark) return;
     this._dbSetMeta("derived.base", mark);
+    this._dbSetMeta("derived.sources", String(this.edgeSourceCount()));
     this._stamped = mark;
   }
   /** What `derived.base` holds. */

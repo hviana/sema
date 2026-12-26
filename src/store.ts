@@ -648,6 +648,7 @@ export const DERIVED_META_KEYS: ReadonlySet<string> = new Set([
   "canon.upto",
   "contentCompact.watermark",
   "derived.base",
+  "derived.sources",
 ]);
 
 /** Hand control back to the event loop for exactly one turn.

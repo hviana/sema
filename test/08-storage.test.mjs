@@ -1158,6 +1158,7 @@ test("a derived layer behind the base, or lost, catches up and answers the same"
     await mind.ingest(first);
     await mind.store.close();
     copyFileSync(`${stem}.derived.sqlite`, `${stem}.behind`);
+    copyFileSync(`${stem}.sqlite`, `${stem}.base`);
     mind = new Mind({ seed: 7, store: new SQliteStore({ path: stem, D }) });
     await mind.ingest(second);
     const truth = await answers(mind);
@@ -1184,8 +1185,19 @@ test("a derived layer behind the base, or lost, catches up and answers the same"
     await mind.repairDerived();
     assert.deepEqual(await answers(mind), truth);
     await mind.store.close();
+
+    // A derived layer AHEAD of its base names nodes the base does not hold.
+    copyFileSync(`${stem}.base`, `${stem}.sqlite`);
+    mind = new Mind({ seed: 7, store: new SQliteStore({ path: stem, D }) });
+    assert.equal(mind.store.derivedLag(), 0, "it is no layer of this base");
+    await mind.repairDerived();
+    await mind.ingest(second);
+    assert.deepEqual(await answers(mind), truth);
+    await mind.store.close();
+    assert.equal(parents(), kids);
   } finally {
     cleanup(stem);
+    rmSync(`${stem}.base`, { force: true });
     rmSync(`${stem}.behind`, { force: true });
   }
 });
@@ -1380,5 +1392,35 @@ test("a commit that adds no node still leaves an older derived layer behind", as
   } finally {
     cleanup(stem);
     rmSync(`${stem}.behind`, { force: true });
+  }
+});
+
+test("the first of a fan-out are read in learnt order, never sorted", async () => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { DatabaseSync } = await import("node:sqlite");
+  const dir = mkdtempSync(join(tmpdir(), "sema-08-"));
+  try {
+    const stem = join(dir, "s");
+    let mind = new Mind({ seed: 7, store: new SQliteStore({ path: stem }) });
+    await mind.ingest([["ask", "one"], ["ask", "two"], ["other", "one"]]);
+    const n = mind.store.edgeSourceCount();
+    await mind.store.close();
+    const db = new DatabaseSync(`${stem}.sqlite`, { readOnly: true });
+    for (const [out, by] of [["dst", "src"], ["src", "dst"]]) {
+      const plan = db.prepare(
+        `EXPLAIN QUERY PLAN SELECT ${out} FROM edge WHERE ${by} = ? ` +
+          "ORDER BY seq ASC LIMIT ?",
+      ).all(1, 1).map((r) => r.detail).join(" ");
+      assert.doesNotMatch(plan, /TEMP B-TREE/, plan);
+    }
+    db.close();
+    // How many contexts were learnt is kept with the derived layer.
+    mind = new Mind({ seed: 7, store: new SQliteStore({ path: stem }) });
+    assert.equal(mind.store.edgeSourceCount(), n);
+    await mind.store.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

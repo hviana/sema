@@ -71,12 +71,13 @@ windows: a superset of what ingestion's shortcuts recorded), the vector indexes
 come back with the same vectors per id, not the same clusters, and the store
 answers byte for byte (`test/08`). The two files and the vector indexes never
 commit as one: the base commits first and the derived layer is stamped last
-(`derived.base`), so a crash leaves it behind, never ahead: no index holds an id
-the base does not, and an id is never minted again for other content. The open
-re-derives the reverse index; `Mind.repairDerived`, run before every ingest, the
-containment and the vectors of the deposits it had not seen, or all of them when
-the file was lost. The first deposit stamps the seed the vectors are written
-under.
+(`derived.base`), so a crash leaves it behind: no index holds an id the base
+does not, and an id is never minted again for other content. A layer found ahead
+(the base lost commits, or the file came with another base) is dropped whole.
+The open re-derives the reverse index; `Mind.repairDerived`, run before every
+ingest, the containment and the vectors of the deposits it had not seen, or all
+of them when the file was lost. The first deposit stamps the seed the vectors
+are written under.
 
 ## Probes that do not grow with N
 
