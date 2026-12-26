@@ -17,7 +17,6 @@ import type { Held } from "../held.js";
 import type { Content } from "../../kernel.js";
 import { read } from "../primitives.js";
 import { argmaxBy } from "../choice.js";
-import { hubBound } from "../scale.js";
 import { offsetCanon } from "../align.js";
 import {
   alignRuns,
@@ -29,7 +28,7 @@ import {
 } from "../match.js";
 import { joinWithBridge } from "../resonance.js";
 import { CONCEPT, STEP } from "../graph-search.js";
-import { bytesEqual, concatBytes, indexOf } from "../../bytes.js";
+import { concatBytes, indexOf } from "../../bytes.js";
 import { twoQuanta } from "../../geometry.js";
 import {
   placeOf,
@@ -177,10 +176,8 @@ export async function counterfactualTransfer(
   const seated = argmaxBy(
     both.flatMap((pair) => {
       const [first, second] = [pair.first.anchor, pair.second.anchor];
-      // Asked of itself, the first has nothing displaced; and a thing the
-      // question starts and goes on to another is not what it puts there.
-      const at = held.breaksOff(second) || held.alike(first, second) ||
-          held.asks(first, [first, second])
+      // Asked of itself, the first has nothing displaced.
+      const at = held.alike(first, second) || held.asks(first, [first, second])
         ? null
         : held.opening(first, second);
       if (at === null) return [];
@@ -238,7 +235,6 @@ export async function counterfactualTransfer(
   const dominant = argmaxBy(points, (p) => says(p.spans))!.item;
 
   // ── REDIRECTION ────────────────────────────────────────────────────
-  // A name the question only starts to write is another's.
   // The substitute is named from its opening, past where the dominant is written,
   // which only leaves the place its answer had.  One the question writes in full
   // asks for its own answer, and two written so, but for damage, or told the same
@@ -247,8 +243,7 @@ export async function counterfactualTransfer(
     pairs.filter(({ first, second, secondNamed }) => {
       if (
         first !== dominant ||
-        held.breaksOff(second.anchor) ||
-        held.isAnothers(second.anchor, secondNamed) ||
+        !held.names(second.anchor, secondNamed) ||
         held.writesAll(dominant.anchor) && held.writesAll(second.anchor)
       ) return false;
       const form = offsetCanon(ctx, read(ctx, second.anchor));

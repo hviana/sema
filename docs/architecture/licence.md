@@ -16,19 +16,20 @@ about, no frame, that no other experience says (`Held.quotes`). A form the
 answer speaks of for a reason of its own, the one put in the place of another
 (`…were Lyon?`), need not be asked: it is declared with the spans that quote it
 (`names`). Where the answer is its fact, the question **names** it
-(`Held.names`): of a form that says nothing twice, it writes as much as it
-leaves out too, and nothing else has to be explained (`test/29`, `test/160.8`).
-What reads none, constructed or cut from the question, stands on its own
-accounting: where the question asks no form it speaks for, it explains most of
-the question, by its novelty (`contrast`), frame aside, or it is refused; so
-does what was read off a form that is all frame (`What`), which any question
-holds (`test/190.45`). A computed piece owes none of it. It is a premise where
-the forms it speaks for (`used`) leave something owed
-(`Where was Mira Osk born?`, of a `Mira Osk` two facts meet at; `test/160.7`).
-The composition stands only on licensed sites (`compose`), so one refused topic
-does not take the others with it. What named the step from a form to what it
-leads to is accounted with it (`askedEvidence`, `evidence.md`); read backwards,
-to what leads to it, a form accounts for nothing.
+(`Held.names`): it starts no other's name there, going on to what the form does
+not say; of a form that says nothing twice, it writes as much as it leaves out;
+and nothing else has to be explained (`test/29`, `test/160.8`). What reads none,
+constructed or cut from the question, stands on its own accounting: where the
+question asks no form it speaks for, it explains most of the question, by its
+novelty (`contrast`), frame aside, or it is refused; so does what was read off a
+form that is all frame (`What`), which any question holds (`test/190.45`). A
+computed piece owes none of it. It is a premise where the forms it speaks for
+(`used`) leave something owed (`Where was Mira Osk born?`, of a `Mira Osk` two
+facts meet at; `test/160.7`). The composition stands only on licensed sites
+(`compose`), so one refused topic does not take the others with it. What named
+the step from a form to what it leads to is accounted with it (`askedEvidence`,
+`evidence.md`); read backwards, to what leads to it, a form accounts for
+nothing.
 
 Each form is an **experience**: itself, and what followed it
 (`src/mind/held.ts`).
@@ -57,13 +58,13 @@ question asks an experience (`Held.asks`) when
   (`test/154.21`). What the question holds of the one's own passes what it holds
   of the other's by what a window adds (`WINDOW_MASS`), or it writes the one's
   but for damage, and the other's with more or not at all (`test/190.32`); where
-  neither tells, the one it lacks only by damage, or writes on into and puts
-  nothing in the place of (`Frances Carpenter`, of `Frances Aretta Carpenter`,
-  `test/188.1`), is meant over one it leaves a window out of (a title without
-  its quotes, `test/190.39`). A rival in the place of a piece of which it writes
-  what the form is about contests nothing (`test/190.25`), and a form within
-  this one does where the question names, by more, another fact of it (`mother`,
-  inside `grandmother`, `test/156`);
+  neither tells, one it puts nothing in the place of is meant over one that
+  loses more by what is missing (a title without its quotes, `test/190.39`), or
+  where it writes on into it (`Frances Carpenter`, of
+  `Frances Aretta Carpenter`, `test/188.1`). A rival in the place of a piece of
+  which it writes what the form is about contests nothing (`test/190.25`), and a
+  form within this one does where the question names, by more, another fact of
+  it (`mother`, inside `grandmother`, `test/156`);
 - what it writes of it is **its own in the store** (`Held.isIts`): of a form it
   leaves a window or more out of, no other experience holds all it writes
   (`heldElsewhere`), proposed or not. The larger the corpus, the more of a form

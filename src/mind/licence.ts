@@ -128,13 +128,12 @@ export function licence(
   const asked = rival === null && isForm &&
     !(within !== undefined && within.answered === null &&
       within.replaces(id, proposed) && !held.isOnlyOf(id, proposed));
-  // One that writes some of a form, and not for another it asks, may leave to the
-  // question it is cut from what that one says for both: `… of France and
-  // Germany?`; what a premise answered is missing from it, whatever it writes
-  // there.  That one is read among what was proposed for it too: what another
+  // One that writes some of a form may leave to the question it is cut from what
+  // that one says for both: `… of France and Germany?`; what a premise answered
+  // is missing from it, whatever it writes there.  That one is read among what was proposed for it too: what another
   // form contests there, no stretch settles.
   const whole = !asked && isForm && within !== undefined &&
-    held.touches(id, proposed) &&
+    spans.length > 0 &&
     (within.answered !== null ||
       !held.replaces(id, proposed) && !held.fills(id)) &&
     within.asks(id, proposed) && within.asks(id, within.proposed);
