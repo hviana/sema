@@ -632,6 +632,12 @@ export function readAllowance(ctx: MindContext): number {
   return Math.max(hubBound(ctx), chainReach(ctx.space.maxGroup));
 }
 
+/** THE MOST READ OF A STORED FORM that is only evidence, never voiced: `D` times
+ *  a naming's reach, whatever length the corpus taught it at. */
+function contextCap(ctx: MindContext): number {
+  return ctx.store.D * chainReach(ctx.space.maxGroup);
+}
+
 /** The establishing contexts ONE derivation search may read — every entity
  *  it stands on, together: the same √N, floored at one naming's own floor
  *  (`chainReach(W)` contexts) for each of the `chainReach(W)` entities the
@@ -1387,7 +1393,7 @@ function spanHaloOf(
     for (const c of oldestContexts(ctx, w, chainReach(W))) {
       if (seen.has(c) || !ctx.store.hasNext(c)) continue;
       seen.add(c);
-      if (indexOf(read(ctx, c), span, 0) < 0) continue;
+      if (indexOf(read(ctx, c, contextCap(ctx)), span, 0) < 0) continue;
       const h = ctx.store.halo(c);
       if (h === null) continue;
       const n = Math.sqrt(dot(h, h));
@@ -1481,7 +1487,7 @@ function licenceBytes(
     const hit = memo.get(key);
     if (hit !== undefined) return hit;
   }
-  const raw = read(ctx, id);
+  const raw = read(ctx, id, contextCap(ctx));
   const out = canon ? offsetCanon(ctx, raw) : raw;
   memo?.set(key, out);
   return out;
@@ -2590,7 +2596,7 @@ function describedSteps(
   const bySeq = new Spellings<{ by: number[]; steps: Step[]; key: string }>();
   for (const f of siblingInstances(ctx, bytes, spans, allowance)) {
     if (heldWithin(ctx, f) || !cachedHasNext(ctx, f, cache)) continue;
-    const raw = read(ctx, f);
+    const raw = read(ctx, f, contextCap(ctx));
     const fb = offsetCanon(ctx, raw);
     for (const z of entitiesBetween(ctx, raw, fb, before, after)) {
       if (z.id === x.id) continue;
@@ -3765,10 +3771,9 @@ export function entitiesIn(
   ctx: MindContext,
   factId: number,
 ): { fact: Uint8Array; held: Array<{ span: [number, number]; id: number }> } {
-  // What a fact holds WHOLE is read off the whole fact: a prefix cut at the
-  // material's length would hold `Henry` where the fact holds `Henry IV of
-  // France`.
-  const fact = read(ctx, factId);
+  // Not cut at the material's length: a prefix would hold `Henry` where the fact
+  // holds `Henry IV of France`.
+  const fact = read(ctx, factId, contextCap(ctx));
   const memo = derivationCache(ctx);
   const hit = memo?.entities.get(factId);
   if (hit !== undefined) return { fact, held: hit };
@@ -4612,6 +4617,8 @@ function readConvergence(
     alts: string[];
     f: Uint8Array;
   }> = [];
+  // An answer's length is the corpus's: only its opening is read.
+  const mostOf = phraseCap(Q.length, W);
   // Set by `spellShown` (a closure), so not narrowed here.
   let x = null as ConvergenceReading["x"] | null;
   // The forms are the ones `relationFrames` read as instances of this
@@ -4705,13 +4712,13 @@ function readConvergence(
     const key = at(qa, len);
     const alts = runs.slice(1).map(([, b, n]) => at(b, n));
     for (const f of ctx.store.nextFirst(q, W)) {
-      candidates.push({ q, raw, e1, e2, key, alts, f: read(ctx, f) });
+      candidates.push({ q, raw, e1, e2, key, alts, f: read(ctx, f, mostOf) });
     }
   };
   for (const form of forms) consider(form);
   const cohort: Array<{
     c: (typeof candidates)[number];
-    answers: Uint8Array[];
+    answers: Piece[];
     shown: Array<[Arrival, Arrival]>;
   }> = [];
   // Spells what one instance shows, at the question's own things.
@@ -4763,31 +4770,32 @@ function readConvergence(
   // WHAT AN INSTANCE ANSWERS is what its continuation holds beyond the frame
   // every instance's continuation shares (`The answer is ` … `.`) — the filler
   // of the answers, read as a co-instance's is: frame shared, filler differs.
-  for (const c of candidates) {
-    const cut = pastShared(
-      c.f,
-      candidates.filter((o) => o.q !== c.q).map((o) => o.f),
-      W,
-    );
-    if (cut === null) continue;
-    const [pre, suf] = cut;
-    const answer = c.f.subarray(pre, c.f.length - suf);
-    // An answer that is itself a fact (`Konrad Fenwick is Ignatius Fenwick.`)
-    // holds more than one thing: the run every other instance's answer holds
-    // inside it too (` is `) parts it into pieces, as a shared run parts a
-    // slot.
-    const fillers = candidates.filter((o) => o.q !== c.q).map((o) =>
-      o.f.subarray(pre, o.f.length - suf)
-    );
-    let pieces: Uint8Array[] = [];
-    const sep = innerRunOfAll(answer, fillers, W);
-    if (sep !== null) {
-      pieces = [answer.subarray(0, sep[0]), answer.subarray(sep[1])].filter((
-        p,
-      ) => p.length >= W);
+  // Where they close alike by chance too (`…way.`, `…bury.`), the fact an
+  // answer is found in says where it ends (`pieceIn`).  One that is itself a
+  // fact (`Konrad Fenwick is Ignatius Fenwick.`) holds more than one thing: the
+  // run every instance's answer holds inside it too (` is `) parts it into
+  // pieces, as a shared run parts a slot.
+  const [open, close] = candidates.length < AGREEMENT
+    ? [0, Infinity]
+    : endsOfAll(candidates.map(({ f }) => f));
+  const from = open < W ? 0 : open;
+  const answered = candidates.filter(({ f }) => f.length - from - close >= W);
+  const part = answered.length < AGREEMENT ? null : innerRunOfAll(
+    answered.map(({ f }) => f.subarray(from, f.length - close)),
+    W,
+  );
+  for (const [i, c] of answered.entries()) {
+    const to = c.f.length - close;
+    const pieces: Piece[] = [{ of: c.f, from, to, most: c.f.length }];
+    if (part !== null) {
+      const [a, b] = [from + part.at[i], from + part.at[i] + part.length];
+      if (a - from >= W) pieces.push({ of: c.f, from, to: a, most: b });
+      if (to - b >= W) {
+        pieces.push({ of: c.f, from: b, to, most: c.f.length });
+      }
     }
     const ik = `${c.q}:${c.e1.id}:${c.e2.id}:${formCap}:` +
-      bytesKey(answer, ...pieces);
+      pieces.map((p) => `${p.from}-${p.to}`).join() + ":" + bytesKey(c.f);
     let shown = memo?.converges.get(ik);
     if (shown === undefined) {
       if (ctx.meter) ctx.meter.convergenceReads++;
@@ -4796,13 +4804,13 @@ function readConvergence(
         c.raw,
         c.e1,
         c.e2,
-        [answer, ...pieces],
+        pieces,
         allowance,
         formCap,
       );
       memo?.converges.set(ik, shown);
     }
-    cohort.push({ c, answers: [answer, ...pieces], shown });
+    cohort.push({ c, answers: pieces, shown });
     spellShown(c, shown);
   }
   // THE COHORT CONTESTS WHAT IT AGREED ON — partial completeness, the one
@@ -4843,7 +4851,7 @@ function readConvergence(
         );
         return refutes(
           facts.length < allowance ? facts : null,
-          (g) => answers.some((a) => indexOf(read(ctx, g), a, 0) >= 0),
+          (g) => answers.some((a) => pieceIn(read(ctx, g), a) !== null),
         );
       });
       if (out) {
@@ -4971,10 +4979,36 @@ function readConvergence(
 
 type Arrival = { steps: Step[]; frame: AnswerFrame; name: Uint8Array };
 
+/** A piece of an instance's answer: it opens at `from` and closes no earlier
+ *  than `to` and no later than `most`, past which every answer reads alike. */
+type Piece = { of: Uint8Array; from: number; to: number; most: number };
+
+/** Where a fact holds a piece, as far as it does; null where it does not. */
+function pieceIn(fact: Uint8Array, piece: Piece): [number, number] | null {
+  const { of, from, to, most } = piece;
+  const core = of.subarray(from, to);
+  let best: [number, number] | null = null;
+  for (
+    let s = indexOf(fact, core, 0);
+    s >= 0;
+    s = indexOf(fact, core, s + 1)
+  ) {
+    let n = core.length;
+    while (
+      from + n < most && s + n < fact.length && of[from + n] === fact[s + n]
+    ) {
+      n++;
+    }
+    if (best === null || n > best[1] - best[0]) best = [s, s + n];
+  }
+  return best;
+}
+
 /** What one instance shows of a convergence: for each pair of derivations by
  *  which its two things reach a fact holding its answer exactly, the steps and
- *  that fact's answer frame on each side.  The answer is the instance's whole
- *  filler (`G.` of `The answer is G.`) where both things reach it; else each
+ *  that fact's answer frame on each side, the answer as far as both hold it.  It
+ *  is the instance's whole filler (`G.` of `The answer is G.`) where both things
+ *  reach it; else each
  *  of its pieces both reach (`Ignatius Fenwick.` of `Konrad Fenwick is
  *  Ignatius Fenwick.`) is a reading, and the agreement between instances
  *  decides among them. */
@@ -4983,64 +5017,77 @@ function instanceConvergence(
   raw: Uint8Array,
   e1: { span: [number, number]; id: number },
   e2: { span: [number, number]; id: number },
-  answers: Uint8Array[],
+  answers: Piece[],
   allowance: number,
   formCap: number,
   refused?: [(steps: Step[]) => boolean, (steps: Step[]) => boolean],
 ): Array<[Arrival, Arrival]> {
   const found: Array<[Arrival, Arrival]> = [];
   for (const [i, answer] of answers.entries()) {
-    const at = (g: number): number => indexOf(read(ctx, g), answer, 0);
-    const ends = (
-      e: { id: number; span: [number, number] },
-      k: number,
-    ): Arrival[] =>
+    const ends = (e: { id: number; span: [number, number] }, k: number) =>
       pathToFact(
         ctx,
         e.id,
         raw.subarray(e.span[0], e.span[1]),
-        (g) => at(g) >= 0,
+        (g) => pieceIn(read(ctx, g), answer) !== null,
         allowance,
         formCap,
         undefined,
         refused?.[k],
-      ).flatMap((p) => {
-        const s0 = at(p.fact);
-        const fr = answerFrameOf(read(ctx, p.fact), p.stand, [
-          s0,
-          s0 + answer.length,
-        ]);
-        return fr === null ? [] : [{ steps: p.steps, frame: fr, name: answer }];
+      ).map((p) => {
+        const fact = read(ctx, p.fact);
+        return { ...p, fact, at: pieceIn(fact, answer)! };
       });
     const p1 = ends(e1, 0);
     if (p1.length === 0) continue;
-    for (const b of ends(e2, 1)) for (const a of p1) found.push([a, b]);
+    for (const b of ends(e2, 1)) {
+      for (const a of p1) {
+        const n = Math.min(...[a, b].map(({ at }) => at[1] - at[0]));
+        const [one, two] = [a, b].map((p): Arrival | null => {
+          const span: [number, number] = [p.at[0], p.at[0] + n];
+          const frame = answerFrameOf(p.fact, p.stand, span);
+          return frame === null
+            ? null
+            : { steps: p.steps, frame, name: p.fact.subarray(...span) };
+        });
+        if (one !== null && two !== null) found.push([one, two]);
+      }
+    }
     if (i === 0 && found.length > 0) return found;
   }
   return found;
 }
 
-/** The longest run of `a`, strictly inside it, that every one of `others`
- *  holds strictly inside too — at least one window long — as a span of `a`;
- *  null when there is none or no other. */
+/** How much every one of `all` opens with, and closes with, alike. */
+function endsOfAll(all: readonly Uint8Array[]): [number, number] {
+  const [first, ...rest] = all;
+  return rest.reduce(([open, close]: [number, number], o) => {
+    const [a, b] = sharedEnds(first, o);
+    return [Math.min(open, a), Math.min(close, b)];
+  }, [first.length, first.length]);
+}
+
+/** The longest run that every one of `all` holds strictly inside itself, at
+ *  least one window long, and where each does; null when there is none. */
 function innerRunOfAll(
-  a: Uint8Array,
-  others: Uint8Array[],
+  all: readonly Uint8Array[],
   W: number,
-): [number, number] | null {
-  if (others.length === 0) return null;
-  for (let len = a.length - 2; len >= W; len--) {
-    for (let s0 = 1; s0 + len < a.length; s0++) {
-      const run = a.subarray(s0, s0 + len);
-      if (
-        others.every((o) => {
-          const at = indexOf(o, run, 1);
-          return at > 0 && at + len < o.length;
-        })
-      ) return [s0, s0 + len];
+): { at: number[]; length: number } | null {
+  const [first, ...rest] = all;
+  // How long a run from each place every one read so far holds.
+  const reach = new Array<number>(first.length).fill(first.length);
+  for (const other of rest) {
+    const held = new Array<number>(first.length).fill(0);
+    for (const [a, , n] of sharedRuns(first, other, W)) {
+      for (let k = 0; k < n; k++) held[a + k] = Math.max(held[a + k], n - k);
     }
+    for (const [i, n] of held.entries()) reach[i] = Math.min(reach[i], n);
   }
-  return null;
+  const length = Math.max(...reach);
+  if (length < W) return null;
+  const from = reach.indexOf(length);
+  const run = first.subarray(from, from + length);
+  return { at: all.map((bytes) => indexOf(bytes, run, 1)), length };
 }
 
 /** The runs two slots share strictly inside both — where a slot holding two

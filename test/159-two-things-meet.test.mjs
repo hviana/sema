@@ -55,7 +55,9 @@
 //   159.14 …and through a thing that states a hop only as the instances'
 //         things restate it, under the cohort's contest: a coincident
 //         spelling a counterexample refutes is not read, and two standing
-//         spellings meet nothing.
+//         spellings meet nothing;
+//   159.15 what the instances' answers are is what the facts write of them,
+//         however they were told to close.
 // Control: with the instances' answers scrambled, nothing meets.
 
 import { test } from "node:test";
@@ -584,4 +586,19 @@ test("159.14 a derivation replays through the spelling its instances restate a h
     );
   }
   assert.ok(!(await run("tie")).met, "two standing spellings meet nothing");
+});
+
+test("159.15 however the instances' answers close, the facts say where each ends", async () => {
+  // Their closings share bytes the names end with by chance too (`k`), and
+  // bytes no fact writes: neither belongs to what is met.
+  for (const close of ["", ". ", " .", ".\n", ". Yes.", ". That is it"]) {
+    const { items, c } = world();
+    const told = items.map(([q, a]) => [
+      q,
+      a.startsWith("The answer is ") ? a.slice(0, -1) + close : a,
+    ]);
+    const { a, met } = await respond(told, ask(c));
+    assert.ok(met, `${JSON.stringify(close)}: no meet`);
+    assert.equal(a.replace(/\.$/, ""), c.g, JSON.stringify(close));
+  }
 });

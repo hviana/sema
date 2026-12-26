@@ -11,9 +11,11 @@ convention for this trade, and no second one. The same holds of length: to the
 licence a form longer than `W²` questions is not read against one, neither as
 what it holds nor as a rival (`Held`), and of one past `√D` times a span of the
 climb, only the stretch of its first `D` times that shares most with it (`said`,
-`test/51`). The few forms a mechanism has elected to voice or to lay on the
-question (at most `k`) are read whole: their bytes are the answer. Deciding
-_when to stop_ inside the cap is the walk's own saturation (`saturation.md`).
+`test/51`); a context, a fact or a description's form that is evidence and no
+voice is read to `D·W²` bytes (`contextCap`). The few forms a mechanism has
+elected to voice or to lay on the question (at most `k`) are read whole: their
+bytes are the answer. Deciding _when to stop_ inside the cap is the walk's own
+saturation (`saturation.md`).
 
 ## Scale — defined once (`mind/traverse.ts`)
 

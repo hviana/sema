@@ -698,6 +698,18 @@ function sharedOpening(
   return opening >= query.length ? 0 : opening;
 }
 
+/** Per place of a question of `n` bytes, the farthest end of the spans that open
+ *  there or before: one holds `[a, b)` where that of `a` is `b` or more. */
+function farthestEnds(
+  spans: ReadonlyArray<{ start: number; end: number }>,
+  n: number,
+): Int32Array {
+  const ends = new Int32Array(n + 1);
+  for (const { start, end } of spans) ends[start] = Math.max(ends[start], end);
+  for (let i = 1; i <= n; i++) ends[i] = Math.max(ends[i], ends[i - 1]);
+  return ends;
+}
+
 export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
   const regions: Region[] = [];
   // A region that DOMINATES the query (covers more than half — the shared
@@ -768,32 +780,11 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
     // discriminative part, i.e. its reach is bounded by the MIN over the
     // windows that built it.
     const offsets: number[] = [];
-    // COVERAGE BY PREFIX MAXIMUM, NOT BY RESCANNING THE REGIONS.
-    // The containment test below is the loop's hot path — it rejects 97% of
-    // windows — and asking it as `regions.some(...)` re-walked every region
-    // at every offset: O(|query| · |regions|).  That is quadratic in the
-    // input, and the region count grows with it — measured 1,510 regions on
-    // an 8,195-byte query, i.e. ~12.4M predicate evaluations in ONE call,
-    // against the constant-KB/s law test/14 asserts.
-    //
-    // A region contains the window [o, o+W) exactly when it starts at or
-    // before `o` and ends at or after `o+W`.  So the only thing the test
-    // needs from the regions is, per offset, the FARTHEST end among those
-    // starting at or before it — a prefix maximum, built in one pass and
-    // read in O(1).  Identical verdict by construction, no behaviour change.
-    const maxEndFrom = new Int32Array(query.length + 1);
-    for (const r of regions) {
-      if (r.start <= query.length && r.end > maxEndFrom[r.start]) {
-        maxEndFrom[r.start] = r.end;
-      }
-    }
-    for (let i = 1; i <= query.length; i++) {
-      if (maxEndFrom[i - 1] > maxEndFrom[i]) maxEndFrom[i] = maxEndFrom[i - 1];
-    }
+    const farthest = farthestEnds(regions, query.length);
     for (let o = 0; o + W <= query.length; o++) {
       // A window some fold region wholly contains offers no address the walk
       // above did not already offer.
-      if (maxEndFrom[o] >= o + W) continue;
+      if (farthest[o] >= o + W) continue;
       const wid = windowAt(ctx, query, o);
       if (wid === null) continue;
       const reach = edgeAncestors(ctx, wid, N, reachMemo);
@@ -2041,15 +2032,14 @@ async function crossRegionVotes(
     eligible.push(ri);
     if (isStrong) strong.add(ri);
   }
-  const cand = eligible.filter((x) =>
-    !eligible.some((y) =>
-      y !== x &&
-      regions[y].start <= regions[x].start &&
-      regions[x].end <= regions[y].end &&
-      regions[y].end - regions[y].start > regions[x].end - regions[x].start &&
-      (regions[y].known || !regions[x].known)
-    )
-  );
+  const spans = eligible.map((ri) => regions[ri]);
+  const farthest = farthestEnds(spans, query.length);
+  const exactly = farthestEnds(spans.filter((r) => r.known), query.length);
+  const cand = eligible.filter((ri) => {
+    const { start, end, known } = regions[ri];
+    const ends = known ? exactly : farthest;
+    return ends[start] <= end && (start === 0 || ends[start - 1] < end);
+  });
   const none = { votes: [], superseded: new Set<RegionVote>() };
   if (td) {
     td.crossRegionSummary = {
