@@ -330,7 +330,7 @@ export function walkLayer(
           d.accounted,
         );
       };
-      const asked = pivots.find(asks) ?? pivots.find(tells);
+      const named = pivots.find(asks), asked = named ?? pivots.find(tells);
       const pivot = asked ?? pivots[0];
       if (pivot === undefined) {
         // THE ENUMERATION, DECLARED: only the layer knows that it has nothing
@@ -379,7 +379,8 @@ export function walkLayer(
       return {
         product: fc,
         contains: true,
-        reaches: asked !== undefined,
+        // One that pays what is owed is admitted by that.
+        reaches: named !== undefined || asked !== undefined && !pays(d, fc),
         cost: hop.moves,
       };
     }

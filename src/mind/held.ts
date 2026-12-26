@@ -383,14 +383,30 @@ export class Held {
     return e > s ? [[s, e]] : this.all(x);
   }
 
-  /** Whether the question writes most of a form, and of this part of it nothing,
-   *  nor anything in its place. */
+  /** Whether the question writes most of a form, something no other of the store
+   *  says among it, and of this part of it nothing, nor anything in its place. */
   private leavesOpen(x: Experience, part: Span): boolean {
-    const { kept, between } = this.laid(x), W = this.ctx.space.maxGroup;
+    const { ctx } = this, W = ctx.space.maxGroup;
+    const { kept, runs, between } = this.laid(x);
     return clipped(kept, [part]).length === 0 &&
       dominates(spanBytes(kept), x.form.length - (part[1] - part[0])) &&
       between.every(({ form, asked: [s, e] }) =>
         e - s < W || clipped([form], [part]).length === 0
+      ) &&
+      runs.some(({ asked }) =>
+        asked[1] - asked[0] >= W &&
+        [false, true].every((told) =>
+          heldElsewhere(
+            ctx,
+            this.raw,
+            asked,
+            x.id,
+            x.fact ?? x.id,
+            [],
+            told,
+          ) ===
+            "apart"
+        )
       );
   }
 
@@ -1539,8 +1555,8 @@ function settled(
 }
 
 /** What two streams share out of order and by no chance, the longest first, of
- *  what is `free` of each: the pieces of every stretch free in both, each
- *  against the free parts it stands in.  It reads each stretch once. */
+ *  what is `free` of each: the pieces of every stretch free in both, against
+ *  the free parts they stand in.  It reads each stretch once. */
 function elsewhere(
   W: number,
   stretches: ReturnType<typeof sharedStretches>,
@@ -1571,7 +1587,12 @@ function elsewhere(
         around(q, run.qs, run.qe, 2 * len + 1),
         around(c, run.cs, cs + i, 2 * len + 1),
       ];
-      if (byChance(W, [i - from], a, b)) continue;
+      // Two parts may share the byte of the question they meet at; what is told of
+      // the form already is not told by this one again.
+      let [lo, hi] = [from, i];
+      while (lo > 0 && c[cs + lo - 1] === 1) lo--;
+      while (hi < len && c[cs + hi] === 1) hi++;
+      if (byChance(W, [hi - lo], a, b)) continue;
       q.fill(0, run.qs, run.qe);
       c.fill(0, run.cs, cs + i);
       left -= i - from;

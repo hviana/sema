@@ -1173,3 +1173,26 @@ test("190.45 a word every question opens with is asked by none, and a piece unde
     ["What colour is item number 79?", "colour 1"],
   ]);
 });
+
+test("190.46 a name written without its middle is that name, and of no one else", async () => {
+  const of = (name, father) => [
+    name,
+    `The father of ${name} is ${father}.`,
+  ];
+  const died = (
+    name,
+    town,
+  ) => [name, `The place of death of ${name} is ${town}.`];
+  const NATHAN = of('Nathan "Nate" Phelps', "Fred Phelps");
+  const MARIA = of('Maria "Mia" Santos', "Rui Santos");
+  const FRED = died("Fred Phelps", "Topeka");
+  await asks(
+    await mindOf([NATHAN, FRED, MARIA, died("Robert the Bruce", "Cardross")]),
+    [
+      ["Who is the father of Nathan Phelps?", NATHAN[1]],
+      ["Who is the father of Maria Santos?", MARIA[1]],
+      ["Where was the place of death of Nathan Phelps's father?", FRED[1]],
+      ["Who is the father of Nathan Santos?", ""],
+    ],
+  );
+});
