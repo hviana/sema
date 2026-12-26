@@ -370,3 +370,32 @@ test("a region's vote does not die with an orphan top hit", async () => {
   assert.equal(fb.inputs[0].role, "orphan-anchor");
   await m.store.close();
 });
+
+test("a span of the question reads as one address where one form holds all its windows", async () => {
+  const { Mind } = await import("../dist/src/index.js");
+  const { SQliteStore } = await import("../dist/src/store-sqlite.js");
+  const { collectRegions } = await import("../dist/src/mind/attention.js");
+  const store = new SQliteStore({ path: ":memory:" });
+  const mind = new Mind({ seed: 1, store });
+  await mind.ingest([
+    ["The World Gone Mad director", "Christy Cabanne made it."],
+    ["a wondered thing", "it was seen"],
+    ["say how paid", "by the hour"],
+    ["he offered, how", "as a gift"],
+  ]);
+  const read = (question, span) => {
+    const bytes = new TextEncoder().encode(question);
+    return collectRegions(mind, bytes).find((r) =>
+      new TextDecoder().decode(bytes.subarray(r.start, r.end)) === span
+    );
+  };
+  // The slip is in one word; the rest of the name stands in a stretch the store
+  // does not hold, and still names the one form that has it.
+  const name = read("the director of The Wolrd Gone Mad", "d Gone Mad");
+  assert.notEqual(name?.id, undefined, "the name addresses its form");
+  // `ondered` is of one form and `ered, how` of another: neither speaks for both.
+  const mixed = read("I pondered, how does it go", "ondered, how ");
+  assert.notEqual(mixed, undefined, "the span is gathered");
+  assert.equal(mixed.id, undefined, "windows of several forms address none");
+  await store.close();
+});

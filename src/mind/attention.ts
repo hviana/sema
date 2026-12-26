@@ -775,10 +775,12 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
     // discriminative part, i.e. its reach is bounded by the MIN over the
     // windows that built it.
     const offsets: number[] = [];
-    const farthest = farthestEnds(regions, query.length);
+    const windows = new Map<number, { id: number; roots: readonly number[] }>();
+    const farthest = farthestEnds(regions.filter((r) => r.known), query.length);
     for (let o = 0; o + W <= query.length; o++) {
-      // A window some fold region wholly contains offers no address the walk
-      // above did not already offer.
+      // A window inside a fold region the store holds offers no address the walk
+      // above did not already offer.  Inside one it does not hold — a name
+      // written with a slip, `Gone Mad` beside `Wolrd` — it is the only one.
       if (farthest[o] >= o + W) continue;
       const wid = windowAt(ctx, query, o);
       if (wid === null) continue;
@@ -787,11 +789,25 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
       // could corroborate anything.  Neither is evidence.
       if (reach.saturated || reach.roots.length === 0) continue;
       offsets.push(o);
+      windows.set(o, { id: wid, roots: reach.roots });
     }
     for (const [start, end] of unionSpans(windowSpans(offsets, W))) {
       // The same wrapper filter the fold regions pass through.
       if (dominates(end - start, query.length) && regions.length > 0) continue;
+      // Where one context holds every window of it, the span is read by the one
+      // that singles out most, an exact address: no estimate of its gist may say
+      // otherwise.  Windows no context holds together are of several forms, and
+      // none of them speaks for the span.
+      const inside = offsets.filter((o) => start <= o && o + W <= end)
+        .map((o) => windows.get(o)!);
+      const rarest = inside.reduce((least, w) =>
+        w.roots.length < least.roots.length ? w : least
+      );
+      const together = rarest.roots.some((root) =>
+        inside.every(({ roots }) => roots.includes(root))
+      );
       regions.push({
+        ...(together ? { id: rarest.id } : {}),
         v: gistOf(ctx, query.subarray(start, end)),
         start,
         end,

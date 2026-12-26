@@ -184,7 +184,8 @@ export interface Region {
   /** The stored node this region's bytes ARE, when the region came from a
    *  recognised SITE — content-addressed and exact, so the climb has no
    *  reason to re-derive it approximately.  A perceived sub-tree leaves this
-   *  undefined; chunks get the same thing from the window that singles them out. */
+   *  undefined; chunks and spans of windows get the same thing from the window
+   *  that singles them out. */
   id?: number;
   /** A FOLD region's own content-addressed node, when the store holds it: the
    *  exact anchor it votes through first (`voteRegions`). */

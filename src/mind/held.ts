@@ -76,8 +76,10 @@ interface Laid {
   ordered: Array<{ form: Span; asked: Span }>;
   /** What the question writes where a part of the form is missing, and whether
    *  that place is known by what stands at both sides of it: as much as stands
-   *  in it, or an end of both. */
-  between: Array<{ asked: Span; form: Span; anchored: boolean }>;
+   *  in it, or an end of both.  `beside` is the least of what stands so. */
+  between: Array<
+    { asked: Span; form: Span; anchored: boolean; beside: number }
+  >;
   /** What the question writes at a place of the form where nothing is missing,
    *  and less than a window: it says nothing of its own, so it is of what it
    *  touches. */
@@ -190,9 +192,11 @@ export class Held {
         asked: [q + a, r.qs - b],
         form: [c + a, r.cs - b],
         anchored: false,
+        beside: 0,
       };
       const after = r.cs === form.length ? Infinity : r.qe - r.qs + b;
-      place.anchored = Math.min(before + a, after) >=
+      place.beside = Math.min(before + a, after);
+      place.anchored = place.beside >=
         Math.max(r.qs - b - q, r.cs - b - c) - a;
       // Less than a window seeds no run: what the two still write there in one
       // order is read by the symbol, where it can be no chance.
@@ -502,9 +506,14 @@ export class Held {
     rivals: readonly Experience[],
   ): boolean {
     const W = this.ctx.space.maxGroup, { asked: [s, e], form } = gap;
-    const gone = spanBytes(clipped([form], this.subject(x)));
+    const about = this.subject(x);
+    const gone = spanBytes(clipped([form], about));
     const [less, more] = [e - s, gone].sort((a, b) => a - b);
-    return gap.anchored && e > s &&
+    // Its place is known by what stands beside it.  Where what the form is about
+    // is written up to there, a window at least, what the form goes on to past it (`Herman Weiss
+    // date of birth`) is no part of that place.
+    const goesOn = about.some(([a, b]) => form[0] - a >= W && form[0] < b);
+    return (gap.anchored || goesOn && gap.beside >= more) && e > s &&
       (rivals.some((y) => this.isSaidBy(y, gap)) ||
         (more >= W && dominates(less, W) &&
           !framing(this.ctx, this.raw.subarray(s, e))));

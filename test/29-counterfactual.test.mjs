@@ -916,3 +916,28 @@ test("a substitution subject named only by a common opening fills no seat", asyn
   const got = await ask(m, "When did Corin Maldove study at?");
   assert.ok(!got.includes("Orlan Vesk"), `got "${got}"`);
 });
+
+test("a piece of another's name is no substitute", async () => {
+  const fact = (n, d) => `The date of birth of ${n} is ${d}.`;
+  const weiss = fact("Herman Weiss", "February 19, 1856");
+  const others = [["Anna Bell", "May 2, 1901"], ["Otto Kern", "June 3, 1870"]]
+    .map(([n, d]) => [`${n} date of birth`, fact(n, d)]);
+  // Alone, or among others told of the same: `illkie` stands where `eiss` does.
+  for (const beside of [[], others]) {
+    const m = mk();
+    await m.ingest([
+      ["What is the capital of Jordan?", "Amman"],
+      ["Herman Weiss", weiss],
+      ["Herman Weiss date of birth", weiss],
+      ...beside,
+    ]);
+    for (
+      const q of [
+        "What is the father of Philip Herman Willkie?",
+        "What is the capital of Herman Willkie?",
+      ]
+    ) assert.equal(await ask(m, q), "", q);
+    assert.ok((await ask(m, "Herman Weiss date of birth")).includes("1856"));
+    await m.store.close();
+  }
+});
