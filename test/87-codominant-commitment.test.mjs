@@ -1,17 +1,15 @@
-// 87-codominant-commitment.test.mjs — two anchors whose votes stand closer than
-// the geometry tells contents apart commit together.
+// 87-codominant-commitment.test.mjs — two anchors of one vote commit together.
 //
 // `commitVotes` (src/mind/attention.ts) exempts the DOMINANT anchor from both
 // vote gates and holds every later one to `naturalBreak` and to an absolute
-// `consensusFloor(N) = ln N + 1/2`. In a corpus this small no anchor reaches
-// that floor (1.599 at N = 3, votes near 1), so without the band the query could
-// settle on one point only, by a margin that says nothing of it: 0.002 here.
+// `consensusFloor(N) = ln N + 1/2`. In a corpus this small a runner-up seldom
+// reaches that floor (1.599 at N = 3), so of two points the question says alike
+// it would settle on the first by nothing but its place in a list.
 //
-// The band is sqrt(k)*s: s = 1/sqrt(D) is what the fold resolves of one content,
-// and a vote is a sum over the anchor's k contributing regions. The invariant,
-// read from the trace and not from the answer: an anchor inside its own band of
-// the dominant is never rejected by a gate the dominant was exempt from. One
-// outside it may be.
+// A vote is a sum of exact shares, so two are one vote when they differ by no
+// more than the rounding of a sum of as many terms. The invariant, read from the
+// trace and not from the answer: an anchor of the dominant's vote is never
+// refused by a gate the dominant was exempt from. Any other may be.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -19,19 +17,16 @@ import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 
 const D = 1024;
-const SIGMA = 1 / Math.sqrt(D); // what the fold resolves of one content
+const SEEDS = [1, 7, 8, 18, 20, 22, 23, 42];
 
-// test/29 D1's corpus: "steel is frigid" aligns "steel is " with one context
-// and "frigid" with another.
-const ANALOGY = [
-  ["ice is cold so ice is brittle", "brittle"],
-  ["steel is hard so steel is strong", "strong"],
-  ["water is frigid so water is freezing", "freezing"],
+// Forms of one length and nothing in common, two of them written whole and one
+// after the other: the question says the one as it says the other.
+const PAIR = [
+  ["redkites", "flies"],
+  ["bigbells", "rings"],
+  ["oldboats", "sinks"],
 ];
-
-// The query names two contexts by a word of each, and what else its regions
-// hold parts them by less than the band at every seed.
-const QUERY = "brittle or frigid";
+const QUERY = "redkitesbigbells";
 
 /** The climb's per-anchor commit record for one query. */
 async function commitRecord(seed, train, query) {
@@ -47,65 +42,45 @@ async function commitRecord(seed, train, query) {
   return anchors;
 }
 
-/** The anchor's own band: sqrt(k) * sigma, k = its contributing-vote count. */
-const bandOf = (a) => Math.sqrt(Math.max(1, a.contributingVotes ?? 1)) * SIGMA;
+/** What the rounding of the anchor's own sum may move its vote by. */
+const roundingOf = (a, dom) =>
+  Math.max(1, a.contributingVotes ?? 1) * Number.EPSILON * dom.idfVote;
 
-test("an anchor inside its band of the dominant is never refused by the floor", async () => {
-  let rescued = 0;
-  for (const seed of [1, 7, 8, 18, 20, 22, 23, 42]) {
-    const anchors = await commitRecord(seed, ANALOGY, QUERY);
+test("an anchor of the dominant's vote is never refused by the floor", async () => {
+  for (const seed of SEEDS) {
+    const anchors = await commitRecord(seed, PAIR, QUERY);
     const dom = anchors.find((a) => a.commit?.dominant);
     assert.ok(dom !== undefined, `seed ${seed}: no dominant anchor recorded`);
-    for (const a of anchors) {
-      if (a === dom || a.commit?.status === "overlap") continue;
-      const margin = (dom.idfVote ?? 0) - (a.idfVote ?? 0);
-      if (margin >= bandOf(a)) continue; // genuinely separated — may be rejected
-      rescued++;
-      assert.equal(
-        a.commit?.status,
-        "root",
-        `seed ${seed}: anchor #${a.anchor} sits ${
-          margin.toFixed(5)
-        } from the ` +
-          `dominant — inside its own band of ${
-            bandOf(a).toFixed(5)
-          } — yet was ` +
-          `${a.commit?.status} for ${
-            JSON.stringify(a.commit?.rejectionReasons)
-          }, gates the dominant never had to clear`,
-      );
-    }
+    const equal = anchors.filter((a) =>
+      a !== dom && a.commit?.status !== "overlap" &&
+      dom.idfVote - a.idfVote <= roundingOf(a, dom)
+    );
+    assert.equal(equal.length, 1, `seed ${seed}: the fixture must tie two`);
+    assert.equal(
+      equal[0].commit?.status,
+      "root",
+      `seed ${seed}: anchor #${
+        equal[0].anchor
+      } has the dominant's vote and was ` +
+        `refused for ${JSON.stringify(equal[0].commit?.rejectionReasons)}`,
+    );
   }
-  assert.ok(
-    rescued > 0,
-    "no anchor in the sweep landed inside its band — fixture no longer covers the defect",
-  );
 });
 
-test("a band-admitted root is genuinely inside its own sqrt(k)*sigma", async () => {
-  // WIDTH GUARD. The band must be exactly what it claims. Recomputed here from
-  // the trace's OWN recorded numbers, so a widened band cannot pass silently.
-  let checked = 0;
-  for (const seed of [1, 7, 8, 18, 20, 22, 23, 42]) {
-    const anchors = await commitRecord(seed, ANALOGY, QUERY);
-    const dom = anchors.find((a) => a.commit?.dominant);
-    if (dom === undefined) continue;
-    for (const a of anchors) {
-      if (!a.commit?.tiedWithDominant) continue;
-      checked++;
-      const margin = (dom.idfVote ?? 0) - (a.idfVote ?? 0);
-      assert.ok(
-        margin < bandOf(a),
-        `seed ${seed}: anchor #${a.anchor} admitted as tied with margin ${
-          margin.toFixed(5)
-        } but its band is only ${bandOf(a).toFixed(5)}`,
-      );
+test("an anchor admitted as tied has the dominant's vote", async () => {
+  // WIDTH GUARD, recomputed from the trace's own numbers: with a space between
+  // the two the votes part, and the second must clear the gates by itself.
+  for (const [query, ties] of [[QUERY, 1], ["redkites bigbells", 0]]) {
+    for (const seed of SEEDS) {
+      const anchors = await commitRecord(seed, PAIR, query);
+      const dom = anchors.find((a) => a.commit?.dominant);
+      const tied = anchors.filter((a) => a.commit?.tiedWithDominant);
+      assert.equal(tied.length, ties, `seed ${seed}: "${query}"`);
+      for (const a of tied) {
+        assert.ok(dom.idfVote - a.idfVote <= roundingOf(a, dom));
+      }
     }
   }
-  assert.ok(
-    checked > 0,
-    "no root was admitted by the band — fixture no longer covers it",
-  );
 });
 
 test("band admissions are bounded by the QUERY, not by the corpus", async () => {

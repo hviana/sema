@@ -24,7 +24,9 @@ the container-as-hub saturation in `saturation.md`).
   particular (`saturation.md`): a slot whose every window is stored and such
   holds no filler (`framing`). A span is looked up by the window that reaches
   fewest contexts, the first of equals (`rarestWindow`).
-- Read by the consensus climb, `confluence`'s gate and the licence (`Held`).
+- Read by the consensus climb, `confluence`'s gate and the licence (`Held`):
+  what too many experiences write of a form (`frameSpans`) does not make the
+  question say it.
 
 **The cohort: the structures aligned to this question.**
 

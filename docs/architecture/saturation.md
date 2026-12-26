@@ -16,11 +16,11 @@ The trace records the first stop that decides as
 
 ## `edgeAncestors` — expand until decided (`mind/traverse.ts`)
 
-The model walk climbs parents, and the chunks a window overlaps (its
-neighbourhood), to the contexts it reaches, and stops at the first of five
-saturations, each exact below its threshold (`bound = √N` for contexts; for
-structure `readAllowance = max(√N, W²)`, since one deposit's own fold gives a
-node up to `W²` parents):
+The model walk climbs from the node itself, its parents, and the chunks a window
+overlaps (its neighbourhood), to the contexts it reaches, and stops at the first
+of five saturations, each exact below its threshold (`bound = √N` for contexts;
+for structure `readAllowance = max(√N, W²)`, since one deposit's own fold gives
+a node up to `W²` parents):
 
 1. **Predecessor fan-in.** `prevCount(node, bound + 1) > bound`: one LIMITed
    count proves more than `bound` contexts.

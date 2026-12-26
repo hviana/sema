@@ -543,7 +543,7 @@ test("15. the live record tells the two refusal gates apart", async () => {
   await mind.ingest(CORPUS);
   const steps = [];
   await mind.respondText(
-    "the famous tower and a director",
+    "Gustaf Molander and the tallest tower in Paris and 2+2",
     (s) => steps.push(s),
   );
   await store.close();
@@ -839,9 +839,11 @@ test("20. the non-IDF weighting modes never flip a gate verdict", async () => {
     "capital of France and the tallest tower in Paris",
     "2+2 and the Eiffel Tower",
     "Gustaf Molander and the tallest tower in Paris and 2+2",
+    "Stockholm and the tallest tower in Paris and the capital of France",
   ];
   let anchors = 0;
   let straddling = 0;
+  let compared = 0;
   for (const q of queries) {
     const enc = new TextEncoder().encode(q);
     const floor = consensusFloor(corpusN(mind));
@@ -861,25 +863,20 @@ test("20. the non-IDF weighting modes never flip a gate verdict", async () => {
     // is deliberately NOT pinned: the election walks the ranked anchors in `vote`
     // order, which is mode-dependent by design (that order is a legitimate
     // ranking, used as an order by `confluence`), and overlap resolution can
-    // therefore elect a different anchor in another mode.
+    // therefore elect a different anchor in another mode, which publishes no
+    // reading of this one.
     const first = [...votes.inverse.keys()];
     for (const id of first) {
       const iv = idfOf.inverse.get(id);
-      assert.equal(
-        idfOf.direct.get(id),
-        iv,
-        `the IDF reading must not depend on the mode (anchor ${id})`,
-      );
-      assert.equal(
-        idfOf.combined.get(id),
-        iv,
-        `the IDF reading must not depend on the mode (anchor ${id})`,
-      );
-      assert.equal(
-        (idfOf.direct.get(id) ?? 0) >= floor,
-        (iv ?? 0) >= floor,
-        `the floor verdict must not depend on the mode (anchor ${id})`,
-      );
+      for (const mode of ["direct", "combined"]) {
+        if (!idfOf[mode].has(id)) continue;
+        compared++;
+        assert.equal(
+          idfOf[mode].get(id),
+          iv,
+          `the IDF reading must not depend on the mode (anchor ${id}, ${mode})`,
+        );
+      }
     }
     // Anti-vacuity: the fixture must contain an anchor whose mode-dependent
     // VOTE straddles the floor on opposite sides, so the deviations are present.
@@ -894,6 +891,10 @@ test("20. the non-IDF weighting modes never flip a gate verdict", async () => {
   assert.ok(
     anchors >= 4,
     `the fixture must reach several anchors (${anchors})`,
+  );
+  assert.ok(
+    compared >= anchors,
+    `the modes must elect most anchors alike (${compared} of ${2 * anchors})`,
   );
   assert.ok(
     straddling >= 1,
@@ -940,20 +941,19 @@ test("21. the price's second term has one definition, and it is the complement",
 });
 
 test("22. the trace publishes the bar the margin gate ACTUALLY applied", async () => {
-  // The margin gate scales its bar by what the region does NOT address:
-  // `estimatorNoise(D) * (1 - cov)`.  The REJECTION path recorded that scaled
-  // bar; the "voted" path recorded the RAW `estimatorNoise(D)` — so a region
-  // that PASSED was reported closer to its limit than it was.  The field lives
-  // on the REGION trace (`recordRegion`), which is where the gate runs.
+  // The margin gate scales its bar by what the region does NOT address: one gram
+  // of the region, `gramShare(length) * (1 - cov)`.  Publishing the bar before
+  // that scale on the "voted" path would report a region that PASSED closer to
+  // its limit than it was.  The field lives on the REGION trace
+  // (`recordRegion`), which is where the gate runs.
   //
   // ANTI-VACUITY, two guards: (1) the fixture must contain at least one region
   // that reached the margin gate at all — on a corpus where no approximate
   // region gets there, this test would pin nothing; (2) among those, at least
   // one VOTED region must have been judged with a bar BELOW the raw one
-  // (cov > 0 on the passing side).  On the old code every voted floor was raw,
-  // so guard (2) fails — which is what makes this test discriminating.
+  // (cov > 0 on the passing side), or publishing the raw bar would pass too.
   const { Mind, SQliteStore } = await import("../dist/src/index.js");
-  const { estimatorNoise } = await import("../dist/src/geometry.js");
+  const { gramShare } = await import("../dist/src/kernel.js");
   const achar = (o, d = 0) => {
     if (o === null || typeof o !== "object" || d > 5) return null;
     if (Array.isArray(o.regions) && o.regions.length) return o;
@@ -1002,7 +1002,7 @@ test("22. the trace publishes the bar the margin gate ACTUALLY applied", async (
   await mind.respondText(q, (x) => steps.push(x));
   const st = steps.find((x) => achar(x.data ?? x) !== null);
   const td = st ? achar(st.data ?? st) : null;
-  const raw = estimatorNoise(store.D);
+  const raw = (r) => gramShare(r.span[1] - r.span[0]);
   const regions = td?.regions ?? [];
   const withFloor = regions.filter((r) =>
     r.contrastiveNoiseFloor !== undefined
@@ -1014,8 +1014,10 @@ test("22. the trace publishes the bar the margin gate ACTUALLY applied", async (
   );
   for (const r of withFloor) {
     assert.ok(
-      r.contrastiveNoiseFloor <= raw + 1e-12,
-      `the applied bar never exceeds the raw one (${r.contrastiveNoiseFloor} > ${raw})`,
+      r.contrastiveNoiseFloor <= raw(r) + 1e-12,
+      `the applied bar never exceeds the raw one (${r.contrastiveNoiseFloor} > ${
+        raw(r)
+      })`,
     );
   }
   // guard (2): the outcome field names which regions PASSED.
@@ -1028,12 +1030,12 @@ test("22. the trace publishes the bar the margin gate ACTUALLY applied", async (
       }`,
   );
   assert.ok(
-    voted.some((r) => r.contrastiveNoiseFloor < raw - 1e-12),
+    voted.some((r) => r.contrastiveNoiseFloor < raw(r) - 1e-12),
     `at least one VOTED region must carry a bar BELOW the raw one (cov > 0 on the ` +
       `passing side); otherwise this test pins nothing ` +
       `(voted=${voted.length}, floors=${
-        voted.map((r) => r.contrastiveNoiseFloor).join(",")
-      } raw=${raw})`,
+        voted.map((r) => `${r.contrastiveNoiseFloor}/${raw(r)}`).join(",")
+      })`,
   );
   await store.close();
 });

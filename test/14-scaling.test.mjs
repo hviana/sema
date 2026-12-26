@@ -138,7 +138,10 @@ function novelExperience(i, salt) {
 // because the count is exact and cache-independent.
 test("training: recall work does NOT grow with the store (storage reads, not time)", async () => {
   const probe = "fixed distinctive probe alpha beta gamma delta epsilon";
-  const store = new SQliteStore({ path: ":memory:" });
+  // The breadth configured is a floor: under it a small index is read whole, on
+  // purpose, and its reads are its size.  One cluster of floor leaves the law
+  // alone to be measured: ⌈√C⌉ of C.
+  const store = new SQliteStore({ path: ":memory:", efSearch: 4 });
   const mind = new Mind({ seed: 7, store });
 
   // Reads the SAME fixed query touches in the content index at the current store
@@ -177,8 +180,8 @@ test("training: recall work does NOT grow with the store (storage reads, not tim
   // and graph-shape variation, far below the ~6x a true O(N) regression shows.
   assert.ok(
     large < small * 3 + 50,
-    `one recall read ${small} content-index rows at N=300 but ${large} at ` +
-      `N=1800 (6x corpus) — recall work is growing with the store; training/` +
+    `one recall read ${small} content-index rows at N=100 but ${large} at ` +
+      `N=600 (6x corpus) — recall work is growing with the store; training/` +
       `inference must stay sublinear in corpus size`,
   );
 });

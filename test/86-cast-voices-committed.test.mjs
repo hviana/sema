@@ -18,16 +18,12 @@
 //     displaced-structure "France capital"  #90   vote 0.57
 //   answer "What is the capitalThe capital of France is Paris."   [cast]
 //
-// Neither voiced structure was committed and both scored 9-34x BELOW the floor,
-// while the root that licensed the weave supplied no bytes at all.
+// Neither was committed, both scored 9-34x BELOW the floor, and the root that
+// licensed the weave supplied no bytes at all.
 //
-// WHY THE TEST READS THE TRACE AND NOT THE ANSWER. The answer text is the wrong
-// probe: both the pre-fix and post-fix answers on this fixture are malformed
-// concatenations, and which one happens to contain the right substring is
-// cosmetic. That remaining garbling is a SEPARATE defect — CAST bidding at all
-// on a plain factual question — and this file deliberately asserts nothing
-// about it. The invariant is structural, so it is asserted structurally: the
-// node CAST voices must be a node the climb committed.
+// What CAST projects is judged as any candidate is (`judge`, licence.ts): what it
+// read off no form the question asks, leaving most of it unexplained, is not
+// weighed. The trace says what was projected and what was weighed.
 //
 // THE OTHER HALF OF THE CONTRACT is tests 2 and 3. Commitment is not the only
 // warrant — a structure the asker QUOTED is content the query did ask about —
@@ -69,9 +65,14 @@ async function voicedVsCommitted(query, train) {
   const mind = new Mind({ seed: 7, store });
   await mind.ingest(train);
   const committed = new Set();
-  const voiced = [];
-  await mind.respondText(query, (s) => {
+  const voiced = [], weighed = [];
+  const answer = await mind.respondText(query, (s) => {
     const name = s.mechanism[s.mechanism.length - 1];
+    if (name === "decideGrounding") {
+      weighed.push(
+        ...(s.inputs ?? []).filter((i) => i.role.startsWith("cast")),
+      );
+    }
     if (name === "climbConsensus") {
       for (const o of s.outputs ?? []) {
         if (o.role === "anchor" && o.node !== undefined) committed.add(o.node);
@@ -90,35 +91,28 @@ async function voicedVsCommitted(query, train) {
     }
   });
   await store.close();
-  return { committed, voiced };
+  return { committed, voiced, weighed, answer };
 }
 
-test("CAST voices only a structure the climb committed to", async () => {
-  // THE REGRESSION. Without the gate the displaced structure is #90
-  // ("France capital", uncommitted, vote 0.57) while the climb's only
-  // committed root is #5 — so `voiced` is not a subset of `committed`.
-  const { committed, voiced } = await voicedVsCommitted(TWO_HOP, [
-    ...CHAIN,
-    ...Array.from({ length: 50 }, (_, i) => filler(i)),
-  ]);
+test("a structure the climb did not commit to answers nothing", async () => {
+  // The displaced structure is #90 ("France capital", uncommitted, and of what it
+  // is about the question writes ` capital` alone).  CAST projects through it,
+  // and what it voices is judged as anyone's: it never reaches the decider, and
+  // the chain from the committed root answers.
+  const { committed, voiced, weighed, answer } = await voicedVsCommitted(
+    TWO_HOP,
+    [...CHAIN, ...Array.from({ length: 50 }, (_, i) => filler(i))],
+  );
   assert.ok(
     committed.size > 0,
     "fixture no longer reaches the consensus climb",
   );
   assert.ok(
-    voiced.length > 0,
-    "fixture no longer fires a CAST projection — it no longer covers the defect",
+    voiced.some((v) => !committed.has(v.node)),
+    "fixture no longer projects through an uncommitted structure",
   );
-  for (const v of voiced) {
-    assert.ok(
-      committed.has(v.node),
-      `CAST voiced #${v.node} ${
-        JSON.stringify(v.text.slice(0, 48))
-      }, which the climb never committed (committed: ${
-        [...committed].join(", ")
-      })`,
-    );
-  }
+  assert.deepEqual(weighed.map((i) => i.text), []);
+  assert.equal(answer, "The capital of France is Paris.");
 });
 
 test("a substitute the query NAMES may still be voiced", async () => {

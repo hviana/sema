@@ -44,6 +44,7 @@ import { read } from "./primitives.js";
 import {
   corpusN,
   edgeAncestors,
+  frameSpans,
   framing,
   guidedFirst,
   heldElsewhere,
@@ -67,6 +68,10 @@ interface Experience {
   laid?: Laid;
   /** What it is about, and what is its own beside each other form. */
   about?: Span[];
+  /** Whether it tells that itself: its form and what followed both say it. */
+  twice: boolean;
+  /** All its form says that is no frame. */
+  all?: Span[];
   run?: Span;
   beside: Map<number, Span[]>;
 }
@@ -145,6 +150,7 @@ export class Held {
         followed: fact === undefined
           ? raw.subarray(0, 0)
           : offsetCanon(ctx, read(ctx, fact, cap)),
+        twice: false,
         beside: new Map(),
       };
     }
@@ -317,15 +323,27 @@ export class Held {
     });
   }
 
+  /** All a form says: what too many forms write (a system preamble) is
+   *  nobody's evidence and nobody's debt (commonality.md); of one that is all
+   *  frame, all of it. */
+  private all(x: Experience): Span[] {
+    if (x.all === undefined) {
+      const own = unexplainedSpans(x.form.length, frameSpans(this.ctx, x.raw));
+      x.all = own.length > 0 ? own : [[0, x.form.length]];
+    }
+    return x.all;
+  }
+
   /** WHAT THE EXPERIENCE IS ABOUT, as the experience itself says it: the longest
    *  run its form and what followed share that is no frame, or what led to it
    *  where nothing did; the rest of a form that writes all of what followed; all
-   *  of the form when it says none. */
+   *  its form says ({@link all}) when it says none. */
   private subject(x: Experience): Span[] {
     return x.about ??= this.aboutOf(x);
   }
 
-  private aboutOf({ id, raw, form, followed }: Experience): Span[] {
+  private aboutOf(x: Experience): Span[] {
+    const { id, raw, form, followed } = x;
     const [led] = followed.length > 0
       ? []
       : this.ctx.store.prevFirst(id, 1).flatMap((p) => this.at(p) ?? []);
@@ -333,7 +351,9 @@ export class Held {
     const W = this.ctx.space.maxGroup;
     const at = followed.length === 0 ? -1 : indexOf(form, followed, 0);
     if (at >= 0 && followed.length < form.length) {
-      return unexplainedSpans(form.length, [[at, at + followed.length]]);
+      const rest = unexplainedSpans(form.length, [[at, at + followed.length]]);
+      const said = clipped(rest, this.all(x));
+      return said.length > 0 ? said : rest;
     }
     const [s, e] = longest(
       alignRuns(this.ctx, form, other).map(({ qs, qe }): Span => [qs, qe])
@@ -342,7 +362,8 @@ export class Held {
           !framing(this.ctx, raw.subarray(s, e))
         ),
     );
-    return [e > s ? [s, e] : [0, form.length]];
+    x.twice = e > s && e - s < form.length;
+    return e > s ? [[s, e]] : this.all(x);
   }
 
   /** What of `x` the other reading does not write: its own beside it. */
@@ -488,6 +509,7 @@ export class Held {
     rivals: readonly Experience[],
   ): boolean {
     const W = this.ctx.space.maxGroup, { asked: [s, e], form } = gap;
+    const gone = spanBytes(clipped([form], this.subject(x)));
     const [less, more] = [e - s, form[1] - form[0]].sort((a, b) => a - b);
     return gap.anchored && less > 0 &&
       (rivals.some((y) =>
@@ -497,8 +519,7 @@ export class Held {
           dominates(Math.min(b, e) - Math.max(a, s), e - s)
         )
       ) ||
-        (more >= W && dominates(less, W) &&
-          clipped([form], this.subject(x)).length > 0 &&
+        (more >= W && dominates(less, W) && dominates(gone, W) &&
           !framing(this.ctx, this.raw.subarray(s, e))));
   }
 
@@ -714,9 +735,9 @@ export class Held {
    *  damage, or, where nothing it says twice tells what that is, as much of it
    *  as it leaves out, and nothing in the place of the answer the form writes. */
   private says(x: Experience): boolean {
-    const whole: Span[] = [[0, x.form.length]], about = this.subject(x);
+    const about = this.subject(x);
     const said = spanBytes(clipped(about, this.laid(x).kept));
-    return said === spanBytes(about) || this.writes(x, whole) ||
+    return said === spanBytes(about) || this.writes(x, this.all(x)) ||
       this.evidence(x) && (this.writes(x, about) ||
           (!this.isTwice(x) && this.writesMost(x, about) &&
             this.isOpen(x, unexplainedSpans(x.form.length, about))));
@@ -733,9 +754,8 @@ export class Held {
   /** Whether the experience itself tells what it is about: its form and what
    *  followed both say it. */
   private isTwice(x: Experience): boolean {
-    const about = this.subject(x);
-    return spanBytes(about) < x.form.length &&
-      (x.followed.length === 0 || indexOf(x.form, x.followed, 0) < 0);
+    this.subject(x);
+    return x.twice;
   }
 
   /** Whether what the question writes of an experience is its own: all of the
@@ -756,13 +776,15 @@ export class Held {
         "apart";
   }
 
-  /** Whether of what stands on `parts` of a form, all of it if none is given,
+  /** Whether of what stands on `parts` of a form, all it says if none is given,
    *  the question writes as much as it leaves out: what is written against what
    *  is not, two contents each read alone.  What stands where they meet neither
    *  says, so they make no whole of the form. */
-  private writesMost(x: Experience, parts?: readonly Span[]): boolean {
-    const { kept } = this.laid(x);
-    const said = parts === undefined ? kept : clipped(kept, parts);
+  private writesMost(
+    x: Experience,
+    parts: readonly Span[] = this.all(x),
+  ): boolean {
+    const said = clipped(this.laid(x).kept, parts);
     const [held, left] = contrast(x.content, said, parts);
     return held >= left;
   }

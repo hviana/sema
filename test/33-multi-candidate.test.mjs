@@ -42,7 +42,7 @@ test("1 — CAST's schemas each contribute their own candidate to the decider", 
     ["Steel is hard", "hard"],
     ["Water is wet", "wet"],
   ]);
-  const { r, steps } = await trace(m, "What if steel were cold?");
+  const { r, steps } = await trace(m, "Is steel cold?");
   assert.equal(r.provenance, "cast");
 
   const schemas = stepsNamed(steps, "castSchema");

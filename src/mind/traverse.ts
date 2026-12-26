@@ -273,7 +273,7 @@ export function heldWithin(ctx: MindContext, id: number): boolean {
 
 /** Climb the structural DAG from a node to its edge-bearing ancestor contexts.
  *  Ascent stops at hub nodes ({@link readAllowance}) — their reach is
- *  non-discriminative.  It climbs from the start node's structural parents and
+ *  non-discriminative.  It climbs from the start node, its structural parents and
  *  from the chunks it overlaps (its containment rows): how many places hold a
  *  window says nothing of how many experiences do, so only these are counted,
  *  and a window's reach is its NEIGHBOURHOOD's:
@@ -467,12 +467,9 @@ export function edgeAncestors(
     return true;
   };
 
-  const stack: number[] = [];
-  const structural = cachedHasParents(ctx, id, structCache);
-  if (structural) {
-    stack.push(id);
-    depths?.push(0);
-  }
+  // The node first: taught whole, it is an experience too, whoever holds it.
+  const stack: number[] = [id];
+  depths?.push(0);
 
   // The containment seed is STREAMED in pages from √N up: a distinctive window's
   // containers (which converge on one or two contexts, however many chunks
@@ -499,12 +496,7 @@ export function edgeAncestors(
           depths?.push(1);
         }
       }
-      if (stack.length === 0) {
-        if (containerOff === 0 && !structural) {
-          stack.push(id); // no containers at all
-          depths?.push(0);
-        } else break;
-      }
+      if (stack.length === 0) break;
     }
     while (stack.length > 0) {
       let x = stack.pop()!;
@@ -5543,10 +5535,36 @@ export function framing(
   bytes: Uint8Array,
   least = 1,
 ): boolean {
-  const W = ctx.space.maxGroup, N = corpusN(ctx), reach = sharedReachMemo(ctx);
-  const common = [...windowIds(ctx, bytes).values()]
-    .filter((id) => edgeAncestors(ctx, id, N, reach).saturated);
+  const W = ctx.space.maxGroup, common = commonWindows(ctx, bytes);
   return common.length > 0 && bytes.length - W + 1 - common.length < least;
+}
+
+/** Where the windows of `bytes` stand that climb to more forms than a hub may. */
+function commonWindows(ctx: MindContext, bytes: Uint8Array): number[] {
+  const N = corpusN(ctx), reach = sharedReachMemo(ctx);
+  return [...windowIds(ctx, bytes)]
+    .filter(([, id]) => edgeAncestors(ctx, id, N, reach).saturated)
+    .map(([at]) => at);
+}
+
+/** What of `bytes` too many experiences share, as spans: the bytes no window
+ *  but such a one stands on.  {@link scaffoldSpans} reads places, this the
+ *  contexts climbed to (commonality.md). */
+export function frameSpans(ctx: MindContext, bytes: Uint8Array): Span[] {
+  const W = ctx.space.maxGroup;
+  return coreSpans(bytes.length, W, new Set(commonWindows(ctx, bytes)));
+}
+
+/** The bytes of `n` that no window stands on but those at `among`: every byte
+ *  lies under some window, so what the others do not reach. */
+function coreSpans(
+  n: number,
+  W: number,
+  among: ReadonlySet<number>,
+): Array<[number, number]> {
+  const others: number[] = [];
+  for (let o = 0; o + W <= n; o++) if (!among.has(o)) others.push(o);
+  return among.size === 0 ? [] : unexplainedSpans(n, windowSpans(others, W));
 }
 
 /** The query's SCAFFOLDING CORE, as spans: the bytes every W-window over which
@@ -5558,12 +5576,9 @@ export function scaffoldSpans(
 ): Array<[number, number]> {
   const W = ctx.space.maxGroup;
   const hub = hubWindows(ctx, query);
-  if (hub.length <= 0) return [];
-  // Every byte lies under some window, so the core is what no NON-hub window
-  // reaches: the complement of the discriminating windows' extents.
-  const free: number[] = [];
-  for (let o = 0; o < hub.length; o++) if (!hub[o]) free.push(o);
-  return unexplainedSpans(query.length, windowSpans(free, W));
+  const among = new Set<number>();
+  hub.forEach((is, o) => is && among.add(o));
+  return coreSpans(query.length, W, among);
 }
 
 /** The EXTENTS of the query's SCAFFOLDING windows, merged: every byte some

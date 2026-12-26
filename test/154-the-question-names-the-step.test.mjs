@@ -1001,19 +1001,9 @@ test("154.22 a relation the form holds no fact of is not answered by its one fac
     ["Forbidden Love", "director", "Erik Lund"],
     ["Burt Reynolds", "country of citizenship", "American"],
   ]));
-  const refused = [];
-  const asked = await mind.respondText(
-    "Who is the director of Burt Reynolds?",
-    (st) => {
-      if (st.mechanism.at(-1) === "unaskedFragments") {
-        for (const x of st.inputs ?? []) refused.push(x.text);
-      }
-    },
-  );
-  assert.ok(refused.includes("Burt Reynolds"), "the subject is refused");
-  assert.notEqual(
-    asked,
-    "The country of citizenship of Burt Reynolds is American.",
+  assert.equal(
+    await mind.respondText("Who is the director of Burt Reynolds?"),
+    "",
     "its one fact answers another question",
   );
   // Asked a relation it holds, or asked alone, the form answers.
