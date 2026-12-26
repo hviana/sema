@@ -6,7 +6,9 @@
 //   Pₘ  the planes given to gram length m: m runs over W/2, W, 2W, and the
 //       lengths are interleaved over the planes, so each sees every wavelength;
 //   Cₘ  the m−1 bytes before the unit, as affine maps of the coordinates of
-//       its planes: they do not commute, so the ORDER of the context is kept;
+//       its planes: they do not commute, so the ORDER of the context is kept,
+//       but for the few pairs of bytes whose maps do at one scale (about one in
+//       a hundred at D = 1024, fewer with more room);
 //   R   plane h turned by i/λₕ, λ log-uniform over W … W⁵; two planes in four
 //       coordinates, one counted from the left end and one from the right;
 //   Nₘ  the occurrences of the m-gram ending at i among the last REACH bytes,
