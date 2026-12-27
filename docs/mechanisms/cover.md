@@ -10,27 +10,28 @@ composition again with every piece the market grounded (`mechanism-market.md`).
 
 **Recognition** (`recognise`) names every span that is a stored form leading
 somewhere (`leadsSomewhere`). It reads the question's own fold, and sweeps every
-span up to `W⁴ + 2r` bytes from every offset (`sweepReach`; longer ones only at
-the question's two ends), exactly and then under the response's equivalence. A
-span that writes a form only under the equivalence is refused where the corpus
-gives that spelling another use (`writesForm`, `role.ts`): `father` is no film
-`Father`. Once byte atoms are hubs (`atomIsHub`), a site must also span one
-window, unless it is the whole question.
+span up to `W⁴ + 2·FOLD_ARITY` bytes from every offset (`sweepReach`; longer
+ones only at the question's two ends), exactly and then under the response's
+equivalence. A span that writes a form only under the equivalence is refused
+where the corpus gives that spelling another use (`writesForm`, `role.ts`):
+`father` is no film `Father`. Once byte atoms are hubs (`atomIsHub`), a site
+must also span one window, unless it is the whole question.
 
 **Points held otherwise than byte for byte** (`heldPoints`): the climb proposes
-a form and the question's bytes decide. So the cover reads them only once the
-climb has run, and declares when they would change it (`readsPoints`). Either
-the question holds the form's canonical spelling (`Man At Bath` for
-`Man at Bath`), or it writes the form with one span left out (`leftOut`),
-`Frances Carpenter` for `Frances Aretta Carpenter`:
+a form and the question's bytes decide, two windows of them at least. So the
+cover reads them only once the climb has run, and declares when they would
+change it (`readsPoints`). Either the question holds the form's canonical
+spelling (`Man At Bath` for `Man at Bath`), or it writes the form with one span
+left out (`leftOut`), `Frances Carpenter` for `Frances Aretta Carpenter`:
 
 - the opening and the close stand one after the other, each at least a window. A
   shorter close, or none where the question ends, is enough when at most a
   window is missing;
 - together they say most of the form (`explainsMost`);
-- nothing else claims the place: no proposed form opens and closes alike around
-  something else and leads elsewhere (`discriminates`), none is short of the
-  same bytes or writes them whole, and no site covers the span.
+- nothing else claims the place: no form, proposed or reached by the rarest
+  window of those ends, opens and closes alike around something else and leads
+  elsewhere (`discriminates`), no proposed one is short of the same bytes or
+  writes them whole, and no site covers the span.
 
 ## Gates
 
