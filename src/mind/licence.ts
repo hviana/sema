@@ -115,10 +115,10 @@ export function licence(
   // question is asked as the form would say it, each such part a paid act.
   const form = read(ctx, id, phraseCap(query.length, ctx.space.maxGroup) + 1);
   const as = licensedReading(ctx, form);
-  const held = as === null ? pre.held : new Held(ctx, as.bytes);
+  const { within } = pre;
+  const held = as === null ? pre.held : new Held(ctx, as.bytes, null, within);
   const spans = held.spans(id);
   const rival = held.against(id, proposed);
-  const { within } = pre;
   const isForm = as !== null || !held.full(id) || spans.length !== 1 ||
     writesForm(ctx, query, spans[0], id);
   const asked = rival === null && isForm;
@@ -309,7 +309,11 @@ export async function judge(
   if (
     forms.length >= AGREEMENT && forms.every(leads) &&
     pre.held.vary(forms)
-  ) return isUnasked(ctx, query, pre, r.bytes, forms) ? null : r;
+  ) {
+    return isUnasked(ctx, query, pre, r.bytes, forms)
+      ? null
+      : settled(r, forms, r.accounted, await pre.proposed(), pre);
+  }
   const told: Licence[] = [], cited: number[] = [];
   for (const id of forms) {
     const l = await pre.licence(id);

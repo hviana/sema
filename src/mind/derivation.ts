@@ -58,12 +58,10 @@
 // with no further transition (the grounding built it closed); and neither of those
 // is termination.
 //
-// THE REMAINDER TRAVELS UNCHANGED, and this was measured, not assumed: letting
-// `advance` drain the witness made a step that engaged the gap CLOSE the
-// derivation, the next step was admitted unconstrained, and test/110's
-// three-link chain drifted one hop past its satisfying answer.  A step ENGAGES
-// the question's leftover; it does not consume it.  Termination is therefore not
-// the law's: it is the walker's cycle protection over a finite graph.
+// A STEP ADMITTED BY CARRYING LEAVES THE REMAINDER AS IT WAS: it ENGAGES the
+// question's leftover, which any repetition does too, and consumes none of it;
+// only a move does.  Termination is therefore not the law's: it is the walker's
+// cycle protection over a finite graph.
 //
 // TWO LIMITS ARE PROVED AND LEFT OUT (test/136 pins both, with the measurements):
 //   1. the CHART cannot evaluate accounting — its interface has no parameter for

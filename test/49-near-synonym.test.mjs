@@ -20,6 +20,8 @@ import {
 } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { licensedReading, spanHalo } from "../dist/src/mind/substitution.js";
+import { Held } from "../dist/src/mind/held.js";
+import { licence } from "../dist/src/mind/licence.js";
 import { perceive, resolve } from "../dist/src/mind/primitives.js";
 
 const enc = (s) => new TextEncoder().encode(s);
@@ -288,5 +290,41 @@ test("a question read in other words keeps its places, both ways", async () => {
   ]);
   await m.respond(question);
   assert.ok(seen > 0, "the corpus shows the two stand for one another");
+  await m.store.close();
+});
+
+test("a stretch read in other words is still of the question it is cut from", async () => {
+  // What the whole question denies or asks of a form is read of its stretches
+  // (licence.md), in whatever words they are read.
+  const stretch = enc("Name the biggest planet");
+  let told = null, within;
+  const reader = () => ({
+    name: "reader",
+    provenance: "reader",
+    floor: async () => 0,
+    run: async (ctx) => {
+      const id = resolve(ctx, enc(TRAIN[0][0]));
+      within = new Held(
+        ctx,
+        enc("Name the biggest planet and the oldest city"),
+      );
+      within.proposed = [id];
+      const held = new Held(ctx, stretch, null, within);
+      told = licence(ctx, stretch, { held, within }, id, [id]);
+      assert.notEqual(told?.held, held, "the reading is another");
+      return [];
+    },
+  });
+  const m = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:" }),
+    mechanisms: [reader],
+  });
+  await m.ingest([
+    ...TRAIN,
+    ["What is the biggest country by area?", "The largest country is Russia."],
+  ]);
+  await m.respond(stretch);
+  assert.equal(told.held.within, within);
   await m.store.close();
 });
