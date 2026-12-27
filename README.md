@@ -47,14 +47,14 @@ _instance-based memory_ — not in billions of trained parameters.**
 
 🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹
 
-<a href="#-it-chooses-how-to-think"><kbd>It&nbsp;chooses&nbsp;how&nbsp;to&nbsp;think</kbd></a>
-<a href="#-why-sema"><kbd>Why&nbsp;Sema</kbd></a>
-<a href="#-see-it-think"><kbd>See&nbsp;it&nbsp;think</kbd></a>
-<a href="#-learn-it-in-one-pass"><kbd>Learn&nbsp;it&nbsp;in&nbsp;one&nbsp;pass</kbd></a>
-<a href="#-where-it-matters"><kbd>Where&nbsp;it&nbsp;matters</kbd></a>
-<a href="#-try-it--one-file-zero-setup"><kbd>Try&nbsp;it</kbd></a>
-<a href="#-research-it--one-skill"><kbd>Research&nbsp;it</kbd></a>
-<a href="#-learn-more"><kbd>Learn&nbsp;more</kbd></a>
+<a href="#-it-chooses-how-to-think"><kbd>🧠&nbsp;It&nbsp;chooses&nbsp;how&nbsp;to&nbsp;think</kbd></a>
+<a href="#-why-sema"><kbd>💎&nbsp;Why&nbsp;Sema</kbd></a>
+<a href="#-see-it-think"><kbd>👁️&nbsp;See&nbsp;it&nbsp;think</kbd></a>
+<a href="#-learn-it-in-one-pass"><kbd>📥&nbsp;Learn&nbsp;it&nbsp;in&nbsp;one&nbsp;pass</kbd></a>
+<a href="#-where-it-matters"><kbd>🎯&nbsp;Where&nbsp;it&nbsp;matters</kbd></a>
+<a href="#-try-it--one-file-zero-setup"><kbd>🚀&nbsp;Try&nbsp;it</kbd></a>
+<a href="#-research-it--one-skill"><kbd>🔬&nbsp;Research&nbsp;it</kbd></a>
+<a href="#-learn-more"><kbd>📚&nbsp;Learn&nbsp;more</kbd></a>
 
 </div>
 
@@ -66,8 +66,10 @@ _instance-based memory_ — not in billions of trained parameters.**
 > **© Sema is not a large language model.** Today's LLMs compress the world into
 > opaque floating-point weights and answer by sampling from them. Sema does the
 > opposite: it **keeps your knowledge as knowledge** — content-addressed,
-> inspectable, exact — and _reasons_ over it on demand. The store **is** the
-> model. What it knows, you can read. Why it answered, you can trace.
+> inspectable, exact — and _reasons_ over it on demand.
+>
+> 🔹 The store **is** the model.<br> 🔹 What it knows, you can **read**.<br> 🔹
+> Why it answered, you can **trace**.
 
 </td>
 </tr>
@@ -75,11 +77,19 @@ _instance-based memory_ — not in billions of trained parameters.**
 
 <h3 align="center">The difference is not a matter of degree.</h3>
 
+<table>
+<tr>
+<td>
+
 A trained model's meanings are real, but nothing in it records where they came
 from — provenance is diffused across an entire training run rather than kept.
 Sema's meanings are assembled from **enumerable events**, and the record is the
 mechanism: for any concept it holds, you can list what taught it, and in what
 role.
+
+</td>
+</tr>
+</table>
 
 <table>
 <tr>
@@ -87,10 +97,10 @@ role.
 
 > [!NOTE]
 > Formally, Sema is a **non-parametric, instance-based reasoning system**: a
-> Vector Symbolic Architecture (Plate 1995; Kanerva 2009) over a
-> content-addressable memory, with inference by weighted automated deduction
-> (Knuth 1977; Felzenszwalb & McAllester 2007). Each term is grounded in
-> [docs/INDEX.md](docs/INDEX.md).
+> **Vector Symbolic Architecture** (_Plate 1995; Kanerva 2009_) over a
+> **content-addressable memory**, with inference by **weighted automated
+> deduction** (_Knuth 1977; Felzenszwalb & McAllester 2007_). Each term is
+> grounded in [docs/INDEX.md](docs/INDEX.md).
 
 </td>
 </tr>
@@ -185,16 +195,25 @@ flowchart TB
   class A win
 ```
 
+<table>
+<tr>
+<td>
+
 Because the price is _unexplained question_ — not speed, not confidence — the
 winner is the route that accounts for most of what you actually asked, rather
 than the one most eager to answer. It is also why the last line of that table is
 a legitimate outcome and not a failure: when no route can account for what you
 asked, **silence is a first-class answer.**
 
+</td>
+</tr>
+</table>
+
 <table align="center">
 <tr>
 <td align="center">
 <br>
+🔹&nbsp;🔷&nbsp;🔹<br><br>
 <b>A system that must always produce something will always, eventually, produce fiction.</b>
 <br><br>
 </td>
@@ -216,9 +235,10 @@ asked, **silence is a first-class answer.**
 
 Everything stored carries a vector for what it is _made of_; anything that takes
 part in a fact carries a second for the **company it keeps**. The first makes
-_colour_ close to _colours_; the second makes _colour_ close to _hue_, two words
-whose spellings have nothing to do with each other. Meaning here is assembled
-and readable, not smeared across a weight matrix.
+<kbd>colour</kbd> close to <kbd>colours</kbd>; the second makes
+<kbd>colour</kbd> close to <kbd>hue</kbd>, two words whose spellings have
+nothing to do with each other. Meaning here is assembled and readable, not
+smeared across a weight matrix.
 
 </td>
 </tr>
@@ -240,9 +260,9 @@ regulated, high-stakes, and safety-critical deployments.
 
 ### Deterministic & reproducible
 
-Same seed + same bytes → **identical result, every time.** No temperature, no
-sampling, no drift between runs. Reproducibility is a property of the
-architecture, not a flag you toggle.
+<kbd>Same&nbsp;seed</kbd> + <kbd>same&nbsp;bytes</kbd> → **identical result,
+every time.** No temperature, no sampling, no drift between runs.
+Reproducibility is a property of the architecture, not a flag you toggle.
 
 </td>
 </tr>
@@ -313,14 +333,23 @@ leak. Everything a trained mind knows lives in a few files on your disk.
 
 <h3 align="center">Give Sema four plain notes — the way you'd jot them down — then ask things no note answers.</h3>
 
+<table>
+<tr>
+<td>
+
 From three worked examples it learns the _shape_ of "X was painted by Y", lifts
 the painter out of a sentence it has **never seen**, and — in the same pass —
 reasons onward to a separate fact about that painter.
+
+</td>
+</tr>
+</table>
 
 <table align="center">
 <tr>
 <td align="center">
 <br>
+🔹&nbsp;🔷&nbsp;🔹<br><br>
 <b>The reply contains no word from the question: it is retrieval, generalization, and reasoning composing as a single act.</b>
 <br><br>
 </td>
@@ -423,13 +452,18 @@ Pablo Picasso co-founded the Cubist movement
 
 > [!NOTE]
 > This is **[example/demo.ts](example/demo.ts)**, verbatim — run it yourself
-> with `npm run demo`. Look closely at the first answer: the question names a
-> painting Sema was never shown and asks nothing explicit, yet the reply is a
-> fact about Picasso that appears **nowhere** in the question. Sema generalized
-> "_painted by_" from three examples to recognize _Pablo Picasso_ as the answer
-> slot, then followed that name to the one thing it knows about him — retrieval,
-> an analogy, and a reasoning hop, in one query. The second answer is exact, not
-> a plausible-looking guess. Every step traces back to the four notes above.
+> with `npm run demo`.
+>
+> 🔹 **Look closely at the first answer:** the question names a painting Sema
+> was never shown and asks nothing explicit, yet the reply is a fact about
+> Picasso that appears **nowhere** in the question. Sema generalized "_painted
+> by_" from three examples to recognize _Pablo Picasso_ as the answer slot, then
+> followed that name to the one thing it knows about him — retrieval, an
+> analogy, and a reasoning hop, in one query.
+>
+> 🔹 **The second answer is exact**, not a plausible-looking guess.
+>
+> 🔹 **Every step traces back** to the four notes above.
 
 </td>
 </tr>
@@ -474,9 +508,10 @@ Pablo Picasso co-founded the Cubist movement
 
 > [!TIP]
 > It does not learn by repetition and does not need an enormous corpus. What it
-> needs is **coverage of fundamental patterns** — conversation, logic,
-> relationships, quantities — not the same pattern ten thousand times. A small,
-> well-chosen curriculum teaches it more than a scraped ocean.
+> needs is **coverage of fundamental patterns** — <kbd>conversation</kbd>,
+> <kbd>logic</kbd>, <kbd>relationships</kbd>, <kbd>quantities</kbd> — not the
+> same pattern ten thousand times. A small, well-chosen curriculum teaches it
+> more than a scraped ocean.
 
 </td>
 </tr>
@@ -501,50 +536,50 @@ Pablo Picasso co-founded the Cubist movement
 <th colspan="2">🏥 Healthcare</th>
 </tr>
 <tr>
-<td>Patient data cannot leave; a recommendation must be explicable</td>
-<td>Runs in the building, cites the record behind every answer</td>
+<td>⬡&nbsp; Patient data cannot leave; a recommendation must be explicable</td>
+<td>⬢&nbsp; Runs in the building, cites the record behind every answer</td>
 </tr>
 <tr>
 <th colspan="2">🏦 Finance & credit</th>
 </tr>
 <tr>
-<td>An adverse decision must be justified, and reproduced on demand</td>
-<td>The same inputs give the same decision, with the reasoning attached</td>
+<td>⬡&nbsp; An adverse decision must be justified, and reproduced on demand</td>
+<td>⬢&nbsp; The same inputs give the same decision, with the reasoning attached</td>
 </tr>
 <tr>
 <th colspan="2">⚖️ Legal & compliance</th>
 </tr>
 <tr>
-<td>A cited authority that does not exist is a career-ending event</td>
-<td>Nothing is invented: every answer is a derivation over what was deposited</td>
+<td>⬡&nbsp; A cited authority that does not exist is a career-ending event</td>
+<td>⬢&nbsp; Nothing is invented: every answer is a derivation over what was deposited</td>
 </tr>
 <tr>
 <th colspan="2">🛡️ Defense & intelligence</th>
 </tr>
 <tr>
-<td>Air-gapped, no external inference, no telemetry</td>
-<td>One binary, no network, no API key, no weights to exfiltrate</td>
+<td>⬡&nbsp; Air-gapped, no external inference, no telemetry</td>
+<td>⬢&nbsp; One binary, no network, no API key, no weights to exfiltrate</td>
 </tr>
 <tr>
 <th colspan="2">🏭 Industrial & safety</th>
 </tr>
 <tr>
-<td>Certification requires deterministic, auditable behaviour</td>
-<td>Determinism is architectural, and every answer is a replayable derivation</td>
+<td>⬡&nbsp; Certification requires deterministic, auditable behaviour</td>
+<td>⬢&nbsp; Determinism is architectural, and every answer is a replayable derivation</td>
 </tr>
 <tr>
 <th colspan="2">🏛️ Public sector</th>
 </tr>
 <tr>
-<td>Decisions about citizens must be contestable</td>
-<td>A citizen can be shown exactly which rules and records produced the outcome</td>
+<td>⬡&nbsp; Decisions about citizens must be contestable</td>
+<td>⬢&nbsp; A citizen can be shown exactly which rules and records produced the outcome</td>
 </tr>
 <tr>
 <th colspan="2">🛰️ Edge & robotics</th>
 </tr>
 <tr>
-<td>No datacenter, tight power budget, knowledge changes in the field</td>
-<td>CPU-only, memory capped by configuration; new knowledge is a write, not a build</td>
+<td>⬡&nbsp; No datacenter, tight power budget, knowledge changes in the field</td>
+<td>⬢&nbsp; CPU-only, memory capped by configuration; new knowledge is a write, not a build</td>
 </tr>
 </table>
 
@@ -597,13 +632,13 @@ Pablo Picasso co-founded the Cubist movement
 </td>
 <td align="center" valign="top" width="33%">
 <h3>🍎<br>Mac</h3>
-<p>M1–M4<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-arm64?download=true">⬇️ Download · 73 MB</a></b></p>
-<p>Intel<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-x64?download=true">⬇️ Download · 85 MB</a></b></p>
+<p><kbd>M1–M4</kbd><br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-arm64?download=true">⬇️ Download · 73 MB</a></b></p>
+<p><kbd>Intel</kbd><br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-x64?download=true">⬇️ Download · 85 MB</a></b></p>
 </td>
 <td align="center" valign="top" width="33%">
 <h3>🐧<br>Linux</h3>
-<p>Intel/AMD<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-x64?download=true">⬇️ Download · 113 MB</a></b></p>
-<p>ARM<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-arm64?download=true">⬇️ Download · 114 MB</a></b></p>
+<p><kbd>Intel/AMD</kbd><br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-x64?download=true">⬇️ Download · 113 MB</a></b></p>
+<p><kbd>ARM</kbd><br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-arm64?download=true">⬇️ Download · 114 MB</a></b></p>
 </td>
 </tr>
 </table>
@@ -638,8 +673,9 @@ Pablo Picasso co-founded the Cubist movement
 > [!TIP]
 > **[`start-research`](.agents/skills/start-research)** pulls the trained memory
 > into `data/`, builds a fast harness and a gate harness over it, then loops
-> <kbd>brainstorm</kbd> → <kbd>hypothesis</kbd> → <kbd>Arbor</kbd> →
-> <kbd>measure</kbd> — admitting a change only when it clears
+> <kbd>💡&nbsp;brainstorm</kbd> → <kbd>🧪&nbsp;hypothesis</kbd> →
+> <kbd>🌳&nbsp;Arbor</kbd> →
+> <kbd>📏&nbsp;measure</kbd> — admitting a change only when it clears
 > [every gate](docs/harness/gates.md) and Sema's quality criteria.
 
 </td>
@@ -731,9 +767,12 @@ mkdir -p .claude/skills &&
 
 > [!CAUTION]
 > **Commercial use requires a separate paid license.** This includes — but is
-> not limited to — use by a company; use to provide paid services or serve
-> clients; use inside a SaaS, hosted product, or any revenue-generating
-> platform; and use to reduce business costs or support business operations.
+> not limited to —
+>
+> - use by a company;
+> - use to provide paid services or serve clients;
+> - use inside a SaaS, hosted product, or any revenue-generating platform;
+> - and use to reduce business costs or support business operations.
 >
 > Operating Sema commercially (artifacts and algorithmic logic) without a
 > license is a violation of its terms. See
@@ -752,13 +791,16 @@ mkdir -p .claude/skills &&
 > [!NOTE]
 > **Trained memory files are licensed in two layers.** Sema is non-parametric,
 > so a trained store retains its training text verbatim — it is a database that
-> contains its corpora, not a weight file. The **engine** (algorithms, geometry,
-> deduction, indexes, formats, and all code) is under PolyForm Noncommercial
-> with a separate commercial license. The **corpus content inside a store**
-> stays under each corpus's own upstream license, and Sema's license is not
-> extended over it. If you distribute a store, ship
-> **[DATASETS.md](DATASETS.md)** with it — it carries the attribution and
-> modification statement those licenses require.
+> contains its corpora, not a weight file.
+>
+> 🔹 The **engine** (algorithms, geometry, deduction, indexes, formats, and all
+> code) is under PolyForm Noncommercial with a separate commercial license.
+>
+> 🔹 The **corpus content inside a store** stays under each corpus's own
+> upstream license, and Sema's license is not extended over it.
+>
+> 🔹 If you distribute a store, ship **[DATASETS.md](DATASETS.md)** with it — it
+> carries the attribution and modification statement those licenses require.
 
 </td>
 </tr>
@@ -770,6 +812,7 @@ mkdir -p .claude/skills &&
 <tr>
 <td align="center">
 <br>
+🔹&nbsp;🔷&nbsp;🔹<br><br>
 <b>Respecting these terms funds the research that makes work like this possible.</b><br>If Sema creates value for your business, license it — and help keep independent, weight-free AI research alive.
 <br><br>
 </td>
