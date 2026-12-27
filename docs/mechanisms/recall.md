@@ -1,48 +1,48 @@
 # Recall — The Nearest Stored Form
 
-`recall` answers with the continuation of the stored form the question holds.
-Resonance and the climb propose, and bytes decide
-(`src/mind/mechanisms/recall.ts`, `src/mind/held.ts`). Each answer is priced as
-what it is, so anything that explains more beats it.
-
-## Supply and budget
-
-All readings share the response's single top-`k` resonance (`pre.resonance()`,
-`k = 2·recallQueryK`), guided by what each and the question explain of one
-another.
+`recall` (`src/mind/mechanisms/recall.ts`) answers with what the stored form the
+question holds leads to. Resonance and the climb propose, and bytes decide
+(`licence.md`). Each answer is priced as what it is, so anything that explains
+more beats it.
 
 ## The question itself, first
 
-A question's sole edge-source constituent, its continuation followed, is the
-cover's site, not recall's (`cover.md`). At `STEP`, recall reads the question as
-a stored form:
+The first of these that answers is recall's only candidate:
 
-- **exact identity:** the question resolves, and reverse-recall takes the
-  predecessor it and the question most explain of one another;
-- **self-match:** a hit, the one exchange the question's opening leads to, or
-  the question in the memory's other words (`rewordedWholes`), that is the
-  question (`licence.md`) is `project`ed; one that only restates it is read
+- **The question is stored, and something leads to it:** the context that does,
+  read backwards (`reverseContext`), the one it and the question most explain of
+  one another.
+- **A stored form is the question** (`licenceOfQuestion`): the exchange its own
+  opening leads to (`spelledWholes`), one of the response's `k = 2·recallQueryK`
+  nearest forms (`pre.resonance()`), or the question in the memory's other words
+  (`rewordedWholes`; `exact-vs-approximate.md`). It answers with what it leads
+  to (`project`); a form that only spells the question another way is read
   backwards.
 
 ## The forms proposed
 
-Else every form the resonance and the climb propose is read, those that explain
-most of the question first (`Held.byExplained`). Each that the question holds
-(`licence.md`) is proposed with what it leads to; the market judges it and
-chooses. None is silence.
+Else recall reads what the response proposes (`pre.proposed()`): the nearest
+forms, those the question writes in full, and, where one of the nearest shares
+with it more than chance, the climb's points of attention. Those that explain
+most of the question come first (`Held.byExplained`). Each that the question
+asks (`licence.md`) and that leads somewhere is a candidate of its own; the
+market chooses among them. None is silence.
 
 ## Cost
 
-The question itself, and a form it writes in full, cost `STEP`; a held form
-costs `CONCEPT`, and one more per licensed part. The floor is `STEP`.
+Every answer pays the edges it follows, a `STEP` each. The question itself, or a
+form it writes in full, pays nothing more; any other form pays `CONCEPT`, and
+one more per part read in other words (`licensedReading`). `accounted` is what
+the question writes of the form, all of it where the form is the question, and
+nothing where it was read backwards. The floor is `STEP`; provenance, `recall`.
 
 ## Pins
 
-- `test/03` — exact identity and reverse-recall; a stored question written
-  differently answers by its continuation, a told-apart neighbour does not.
+- `test/03` — an exchange answers from either seat; a question written
+  differently is the stored one, and a name the corpus tells apart is not.
+- `test/13` F, `test/192` — the question by its own opening, and in other words.
 - `test/17` — paraphrases, reorderings and partial questions reach their own
-  record under a shared prompt; a question about none of them is silent.
+  record under a shared prompt.
 - `test/49` — a near-synonym answers where the corpus shows it, and only there.
 - `test/73` — a question made only of scaffolding stays silent.
-- `test/190` — the law itself: what is held, named, damaged or replaced, over
-  text and raw bytes.
+- `test/190` — what the question holds of a form, over text and raw bytes.

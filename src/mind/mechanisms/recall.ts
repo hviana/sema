@@ -63,14 +63,6 @@ export async function recallByResonance(
     }
   }
 
-  // (0b. ARGUMENT BINDING — the query's sole edge-source constituent, its
-  // continuation followed — is the cover's site + followed edge, answered by
-  // the cover under its output law and taken on by the walk: the product
-  // voices the form's replacement alone when the question has an ask, the
-  // cover accounts the evidence that named its step and declares what it
-  // voices, and a chain's intermediate fact is not voiced.  Measured on 900
-  // fresh questions: the 293 answers it won are the cover's.)
-
   // The response's ONE top-k read (Precomputed.resonance) — the same list the
   // frame inventory is assembled from, so a query that reaches both pays for a
   // single ANN query rather than two identical ones.
