@@ -19,7 +19,7 @@ import { Alphabet } from "./alphabet.js";
 // dimension D, maxGroup, etc. — never a tuned magic number.  They live here
 // (not in a config file) because they follow from the structure itself.
 //
-// MEASUREMENT CAVEAT: the cosine bars are compared against RaBitQ-ESTIMATED
+// MEASUREMENT CAVEAT: a bar read on an index's hits meets RaBitQ-ESTIMATED
 // cosines (1-bit stored codes scored against an 8-bit-quantized query; the
 // index never reranks with exact vectors), and the small, rotation-uniformised
 // error of the estimate is not in them.  Benign for inequality gates over broad
@@ -128,13 +128,11 @@ export function profileCapacity(D: number): number {
  *  unit above ONE region's ceiling — it demands corroboration BEYOND a single
  *  region, which is what makes it a consensus bar rather than a resonance bar.
  *
- *  PREMISE: that per-region ceiling is an IDF, `ln(N/c)` (attention.ts,
+ *  PREMISE: that per-region ceiling is an IDF, `ln(N/c)` (traverse.ts,
  *  `idfOf`).
  *
- *  MEASURED: the floor is read on the pooled vote (attention.ts,
- *  `commitVotes`).  Across 27 anchors on 6 queries, 11 cleared it by the sum and
- *  NONE by a single region's peak — gating on one region would refuse every
- *  elected root.
+ *  Every point after the strongest is held to it, by its pooled vote
+ *  (attention.ts, `commitVotes`): no single region's peak can clear it.
  */
 export function consensusFloor(N: number): number {
   return Math.log(N) + 1 / 2;
@@ -163,10 +161,10 @@ export function instanceCap(len: number): number {
   return 2 * len;
 }
 
-/** The READ side's chain reach: how many leaf ids a canonical chain may grow
- *  to from one position — W², the deepest two-level composite the write side's
- *  windows can spell.  Also the floor of the read allowance
- *  (`readAllowance` = max(√N, W²)). */
+/** THE LEAST A READING LOOKS AT, whatever the corpus: W², the chunks and
+ *  branches one deposit's own fold may hold a window in.  The contexts sampled
+ *  to name one thing, the bytes a name may run past its slot, and the floor of
+ *  the read allowance (`readAllowance` = max(√N, W²)). */
 export function chainReach(W: number): number {
   return W * W;
 }

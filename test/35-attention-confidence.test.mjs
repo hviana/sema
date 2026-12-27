@@ -50,10 +50,8 @@ test("single-byte regions commit no point of attention — the echo cannot form"
 });
 
 test("the same holds as the corpus grows (scale invariance)", async () => {
-  // A byte's vote no longer depends on how many unrelated experiences the store
-  // holds: it was withheld only past N > 4096 contexts (a uniform expectation
-  // N·W/256), so the same byte voted on a small store and abstained on a large
-  // one.  More arithmetic facts change nothing.
+  // Whether a byte votes does not depend on how many unrelated experiences the
+  // store holds: more arithmetic facts change nothing.
   const bigArith = [...ARITH_CORPUS];
   for (let a = 1; a <= 9; a++) {
     for (let b = 1; b <= 9; b++) {

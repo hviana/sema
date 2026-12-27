@@ -1,24 +1,16 @@
 // 78-atom-hub-recognition-cliff.test.mjs — recognition must not LOSE interior
 // sites when the corpus crosses the atomIsHub threshold.
 //
-// THE BUG THIS PINS.  `atomIsHub` flips at exactly N = 4096 edge sources:
-// atomReach = ⌈N·W/256⌉ = ⌈N/64⌉ exceeds boundFor = √N there (W = 4).
-// recogniseImpl gated FOUR things on that flip, and one of them —
-// tryChain's `!boundary && atomsAreHubs` — blanket-suppressed every
-// off-boundary chain. A store crossing 4096 therefore silently stopped
-// recognising interior forms it had recognised at 4095, with no error and no
-// failing test. Measured on the two-hop fixture below: 4 sites including
-// "France" at N = 3920, 2 sites without it at N = 4227.
-//
-// The fix asks whether the byte-exact branch tryChain ALREADY found is a
-// deposited whole (`bearsEdge`) instead of whether its offset happened to land
-// on a fold cut. So the discriminating assertion is: at N > 4096, an interior
-// form that BEARS A CONTINUATION EDGE is still a recognised site.
+// `atomIsHub` flips past N = 4096 edge sources: atomReach = ⌈N·W/256⌉ = ⌈N/64⌉
+// exceeds boundFor = √N there (W = 4).  Past it, a stored run starting off the
+// fold's own cuts is read only when it can lead somewhere.  Asking only where it
+// starts would silently lose, at 4097, the interior forms recognised at 4095.
+// So the discriminating assertion is: past the flip, an interior form that
+// BEARS A CONTINUATION EDGE is still a recognised site.
 //
 // WHY THIS IS SLOW AND MUST STAY SO.  The threshold is a property of corpus
 // scale, so the only honest fixture is one that actually crosses it — 4300
-// deposits, ~6 s. A cheaper store would sit below the flip and pass under the
-// old code too, which is exactly the hole this file exists to close.
+// deposits, ~6 s. A cheaper store would sit below the flip and say nothing.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -39,8 +31,7 @@ const ANSWER = "The country of Eiffel Tower is France.";
 
 // Lexically VARIED filler. A single repeated template ("filler 12 alpha") folds
 // to a handful of shared chunks and leaves the query almost uncontested, which
-// was enough to let the two-hop chain compose even with the gate in place —
-// i.e. a templated corpus makes the behavioural test non-discriminating. Real
+// makes the behavioural test non-discriminating. Real
 // corpora are lexically diverse, so the filler must be too.
 const WORDS =
   ("alpha bravo charlie delta echo foxtrot golf hotel india juliet " +
@@ -116,8 +107,7 @@ test("the interior form is reachable as a pivot, so the chain composes", async (
 });
 
 test("a fragment that leads nowhere is still NOT recognised", async () => {
-  // The other half of the contract: the gate was protecting against
-  // opportunistic byte-atom chains, and the fix must not have opened that door.
+  // The other half of the contract: no opportunistic byte-atom chain.
   // "owe" occurs inside "Eiffel Tower country" but was never deposited as a
   // form of its own, so it bears no edge and no halo.
   const { store, mind } = await pastTheFlip();
