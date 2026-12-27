@@ -308,8 +308,8 @@ context window:
   into memory.
 - **The weights are rarity,** derived and not learned.
 - **The votes are absolute.** A softmax must attend somewhere, because its
-  weights sum to one. Sema's strongest point is only proposed, for the licence
-  to judge; any further one counts by what it alone says, above a floor derived
+  weights sum to one. Sema's strongest point is only proposed, and may still be
+  refused; any further one counts by what it alone says, above a floor derived
   from `N`.
 - **Nothing is blended.** Mixing would produce bytes nobody deposited. Attention
   selects, and does not mix.
@@ -364,17 +364,17 @@ never who made it. The ALU's code lives apart to show that any mechanism can
 join (`mechanism-market.md`).
 
 **One judge.** To be near is not to be asked for. Whatever form an answer was
-read off, one law says whether the question _asks_ that form, so that what
-followed it is an answer (`licence.md`). The form is laid on the question, and
-of each of its parts three things are read: what the question says of it, what
-it leaves out, and what it puts in that place instead. Every byte weighs the
-rarity of the windows it stands in, the same measure by which attention counted
-votes, so nobody has to say which words are grammar. The question asks a form
-when it says more of it than against it, and more of what sets it apart from
-each rival. Here the question says the whole of `Beat Girl director`. Of
-`Where was Peter Jackson born?` it says everything but the person, and what it
-puts in that place is another thing, when the person is what that form was
-about. The first is asked, the second is not.
+read off, one law, the _licence_, says whether the question asks that form, so
+that what followed it is an answer (`licence.md`). The form is laid on the
+question, and of each of its parts three things are read: what the question says
+of it, what it leaves out, and what it puts in that place instead. Every byte
+weighs the rarity of the windows it stands in, the same measure by which
+attention counted votes, so nobody has to say which words are grammar. The
+question asks a form when it says more of it than against it, and more of what
+sets it apart from each rival. Here the question says the whole of
+`Beat Girl director`. Of `Where was Peter Jackson born?` it says everything but
+the person, and what it puts in that place is another thing, when the person is
+what that form was about. The first is asked, the second is not.
 
 A form may be asked and still not be the answer, because the question goes on
 past it. It is then a **premise**: true, wanted, and no place to stop. What
@@ -408,11 +408,11 @@ premise, it wins only the right to go on.
 
 **What is owed.** What the question says and the derivation has not yet said is
 owed to the asker, save the scaffolding: a step that repeats `is the` has told
-nothing. In the example the director has been told, and `born` is still owed. A
-step is admitted only if the question sends it on to something the derivation
-has not used yet, or if it carries something of what is owed (`closure.md`). So
-a chain neither circles nor wanders off to a fact nobody asked for. It ends when
-nothing is left to follow or owed, never at a count.
+nothing. In the example the director has been told, and `born` is still owed.
+One law, the _closure_, admits every step: only if the question sends it on to
+something the derivation has not used yet, or if it carries something of what is
+owed (`closure.md`). So a chain neither circles nor wanders off to a fact nobody
+asked for. It ends when nothing is left to follow or owed, never at a count.
 
 **What names a step.** A node may lead to many facts, and the best supported
 need not be the one asked for. The question decides, and it need not have
