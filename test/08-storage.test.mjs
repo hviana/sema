@@ -1,20 +1,21 @@
 // 08-storage.test.mjs — the storage layer (SQliteStore), end to end.
 //
-// SQliteStore is the whole persistence system. It is THREE independent SQLite
+// SQliteStore is the whole persistence system. It is FOUR independent SQLite
 // databases working as one store, plus the write discipline that keeps them
 // consistent:
 //
-//   • <path>.sqlite       — the content-addressed DAG: node rows (leaf|kids),
-//                           the reverse child→parent index, continuation edges,
-//                           halo accumulators, metadata, the snapshot blob.
-//   • <path>.content.vec  — the STORAGE vector index over node gists (the
-//                           resonant lookup that finds a node by meaning).
-//   • <path>.halo.vec     — the CACHE vector index over halos (concept siblings).
+//   • <path>.sqlite         — the base: node rows (leaf|kids), continuation
+//                             edges, wholes, halo sums, metadata, the snapshot.
+//   • <path>.derived.sqlite — what the base rebuilds: the reverse child→parent
+//                             index, containment, the canonical index, sketches.
+//   • <path>.content.vec    — the vector index over node gists (the resonant
+//                             lookup that finds a node by meaning).
+//   • <path>.halo.vec       — the vector index over halos (concept siblings).
 //
-// This file verifies EACH responsibility the store owns, and that the three
+// This file verifies EACH responsibility the store owns, and that the four
 // pieces are wired together consistently:
 //
-//   1. Construction      — the three databases are created and set up.
+//   1. Construction      — the four databases are created and set up.
 //   2. The DAG           — hash-consed leaves/branches, dense ids, reverse
 //                          parents, byte reconstruction.
 //   3. Identity rules    — exact dedup (everywhere); different bytes are
@@ -37,10 +38,7 @@
 //                          halos, meta) is dropped and rebuilt from the base
 //                          alone, and the store answers byte for byte.
 //
-// (This file is the single home for storage correctness; it absorbs the old
-// 06-sleep and 12-compression suites, whose concerns are the store's.)
-//
-// Tests that touch disk use a unique temp stem and clean up all three files.
+// Tests that touch disk use a unique temp stem and clean up every file.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -82,7 +80,7 @@ function foldToId(mind, store, text) {
   return fold(mind.perceive(text));
 }
 
-// A unique on-disk stem + a cleanup that removes all three files.
+// A unique on-disk stem + a cleanup that removes every file.
 function tmpStem(tag) {
   return `/tmp/sema-storage-${tag}-${process.pid}-${
     Math.floor(performance.now())
@@ -106,7 +104,7 @@ function cleanup(stem) {
 }
 
 // =========================================================================
-// 1 — CONSTRUCTION: the three databases are created and set up
+// 1 — CONSTRUCTION: the four databases are created and set up
 // =========================================================================
 
 test("store opens with dimension from constructor", async () => {
@@ -116,14 +114,15 @@ test("store opens with dimension from constructor", async () => {
   assert.ok(s.get(id) !== null);
 });
 
-test("an on-disk store creates all three SQLite files", async () => {
+test("an on-disk store creates all four SQLite files", async () => {
   const stem = tmpStem("files");
   try {
     const s = new SQliteStore({ path: stem, D });
     const next = vecs(1);
     await s.putLeaf(enc("ab"), next());
     s.commit(); // make node + vector writes durable
-    assert.ok(existsSync(`${stem}.sqlite`), "main DAG file exists");
+    assert.ok(existsSync(`${stem}.sqlite`), "base file exists");
+    assert.ok(existsSync(`${stem}.derived.sqlite`), "derived file exists");
     assert.ok(
       existsSync(`${stem}.content.vec`),
       "content (gist) vector file exists",
@@ -770,10 +769,10 @@ test("compression: unique content scales linearly, with a bounded per-deposit co
   );
 });
 
-// On disk the store materialises into exactly its three files; their combined
+// On disk the store materialises into exactly its four files; their combined
 // size is a bounded multiple of the logical input (it is a vector index, so it
 // is larger than the text by design — but bounded, not runaway).
-test("compression: on-disk footprint is the three files, bounded in input", async () => {
+test("compression: on-disk footprint is the four files, bounded in input", async () => {
   const stem = tmpStem("disk");
   try {
     const store = new SQliteStore({ path: stem, D });
@@ -789,19 +788,20 @@ test("compression: on-disk footprint is the three files, bounded in input", asyn
     await store.close();
 
     const main = statSync(`${stem}.sqlite`).size;
+    const derived = statSync(`${stem}.derived.sqlite`).size;
     const content = statSync(`${stem}.content.vec`).size;
     const halo = statSync(`${stem}.halo.vec`).size;
-    const total = main + content + halo;
+    const total = main + derived + content + halo;
     console.log(
-      `    on-disk: input ${inputBytes}B → sqlite ${main}B + content.vec ${content}B + halo.vec ${halo}B = ${total}B (${
+      `    on-disk: input ${inputBytes}B → sqlite ${main}B + derived ${derived}B + content.vec ${content}B + halo.vec ${halo}B = ${total}B (${
         (total / inputBytes).toFixed(1)
       }×)`,
     );
     // Every file is real and non-empty, and the whole store is a sane multiple
     // of the input — a vector index expands the text but does not run away.
     assert.ok(
-      main > 0 && content > 0 && halo > 0,
-      "all three files materialised",
+      main > 0 && derived > 0 && content > 0 && halo > 0,
+      "all four files materialised",
     );
     assert.ok(
       total < inputBytes * 200,
@@ -812,18 +812,12 @@ test("compression: on-disk footprint is the three files, bounded in input", asyn
   }
 });
 
-// STORAGE-AMPLIFICATION GUARD (the regression this whole change fixes). Folding
-// text into a Merkle DAG explodes it into ~0.2 nodes/byte, most of which are
-// intermediate branches that recall reaches by CLIMBING the structural graph,
-// never by direct resonance. Indexing every one into the content index made the
-// on-disk store ~50× the learned content and training crawl at a few KB/s. The
-// fix indexes a form's gist only when it becomes a resonance target AND it is
-// not already covered by the content index — the index adds a
-// form only if it cannot already resonate to a stored gist within ε = 1 − 1/√D,
-// so near-duplicate and frame forms collapse to one anchor and the kept set
-// tracks the diversity of MEANING, not the size of the DAG. This guard pins both
-// halves on disk so the regression cannot return silently: total footprint per
-// learned byte, AND content-index selectivity (indexed vectors ≪ total nodes).
+// STORAGE-AMPLIFICATION GUARD.  Folding text into a Merkle DAG makes many more
+// nodes than experiences, most of them interior branches that recall reaches by
+// climbing the structure.  Compaction is what keeps an archived store small: it
+// leaves in the content index the targets and the nodes several experiences
+// share.  Both halves are pinned on disk: the footprint per learned byte, and
+// the index's selectivity (indexed vectors against total nodes).
 test("compression: post-hoc compaction bounds content-index footprint", async () => {
   const stem = tmpStem("ampl");
   try {
@@ -840,9 +834,6 @@ test("compression: post-hoc compaction bounds content-index footprint", async ()
     await m.save();
 
     // Post-hoc compaction: remove structurally-isolated interior nodes.
-    // Vector-similarity gating was removed from the training hot path — it was rigid,
-    // dimensionally fragile, and a no-op at typical D.  Structural
-    // compaction (parent-count-based) replaces it as a batch step.
     const nodes = await store.size();
     const rawIndexed = store.indexedVectorCount();
     const rawRatio = (statSync(`${stem}.sqlite`).size +
@@ -870,22 +861,13 @@ test("compression: post-hoc compaction bounds content-index footprint", async ()
         }×)`,
     );
 
-    // After structural compaction (minParents=2), the content index holds
-    // only nodes that bridge multiple experiences (2+ parents) or are
-    // experience roots (1 parent + edges).  This is a small minority of
-    // the exploded DAG.  Vector-similarity gating previously tried to achieve this during
-    // training via expensive index probes, but was rigid, dimensionally
-    // fragile, and a no-op at typical D.  Post-hoc structural compaction
-    // is adaptive (the data decides what's shared) and doesn't slow training.
+    // What is left holds two parents or more, an edge, or a halo.
     assert.ok(
       selectivity < 0.55,
       `content index holds ${(selectivity * 100).toFixed(1)}% of nodes — ` +
         `expected a minority after structural compaction`,
     );
     // Footprint: a bounded multiple of the learned content after compaction.
-    // Before the fix this was ~50×; after structural compaction it drops
-    // well below 45×.  On larger corpora the ratio drops further as shared
-    // scaffoldings dominate the index.
     assert.ok(
       ratio < 45,
       `on-disk footprint is ${ratio.toFixed(1)}× the learned content — ` +
@@ -900,11 +882,8 @@ test("compression: post-hoc compaction bounds content-index footprint", async ()
 // 12 — CONCEPT FORMATION: incremental halos, idempotency, conflict
 // =========================================================================
 //
-// Concepts form continuously during deposition — there is no separate "sleep"
-// pass. These are the store-level guarantees the old 06-sleep suite covered,
-// now where they belong: the halo machinery is the store's.
-
-// Cross-name transfer works the moment the company is poured — no sleep call.
+// Concepts form during deposition, with no pass of their own: cross-name
+// transfer works the moment the company is poured.
 test("concepts: cross-name transfer forms incrementally during training", async () => {
   const img = (n) => {
     const g = { width: 4, height: 4, channels: 1, data: new Uint8Array(16) };

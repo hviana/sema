@@ -23,9 +23,9 @@ with distinct content, and every span the fold produced is addressable.
 
 1. **Exact dedup.** `findLeaf` or `findBranch` looks for equal content in the
    store itself, so a resumed run deduplicates like an unbroken one.
-2. **Same bytes, same node.** A branch whose children name nothing reuses the
-   flat node over the same bytes: the same bytes have the same gist however they
-   were folded (`fold-contract.md`).
+2. **Same bytes, same node.** A branch whose children name nothing takes the
+   flat node over its bytes, where one is stored: the same bytes have the same
+   gist however they were folded (`fold-contract.md`).
 3. **Mint** a new id: two different contents never share one. No count of bytes
    tells a repeat from another fact, so facts one digit, one letter or one `not`
    apart are two nodes, or a question about one is answered with its twin's.
@@ -57,7 +57,7 @@ form is knowledge only if it continues somewhere or keeps company.
 
 - **Base** — written by ingestion alone: the nodes; the edges in learnt order,
   deposited and suffix-inherited; the wholes; the halos, one sum of episodes per
-  node; the metadata.
+  node; the metadata and the snapshot of the configuration.
 - **Derived** — rebuilt from the base: the reverse index (`kid`), containment,
   the canonical index, the sketches, the filters, and the gist and halo indexes.
 
@@ -76,10 +76,10 @@ commit as one: the base commits first and the derived layer is stamped last
 does not, and an id is never minted again for other content. A layer found ahead
 (the base lost commits, or the file came with another base) is dropped whole.
 The open re-derives the reverse index; `Mind.repairDerived`, run before every
-ingest, the containment and the vectors of the deposits it had not seen, or all
-of them when the file was lost. The first opening stamps `W` and the first
-deposit the seed and `D` the vectors are written under; a later opening reads
-them back.
+ingest, the containment of the deposits it had not seen and the vectors the
+indexes lack, or the whole layer when its file was lost. The first opening
+stamps `W` and the first deposit the seed and `D` the vectors are written under;
+a later opening reads them back.
 
 ## Probes that do not grow with N
 
@@ -110,8 +110,8 @@ capability. Without it, `resolve` has no equivalence fallback.
   A fixture store that skips it under-reports every case variant.
 - **SQLite keeps a negative filter over the canonical hashes** (`canon_bloom`).
   It is persisted in the same transaction as the rows it covers and stamped with
-  `canon.upto`. An open whose stamp disagrees rebuilds the filter once
-  (`test/36-bloom`).
+  `canon.upto`; one whose stamp disagrees is rebuilt from the rows, on its first
+  use (`test/36-bloom`).
 
 ## Caches and maintenance
 
@@ -128,7 +128,8 @@ Maintenance is incremental:
 - `compactContentIndex` removes isolated index entries written since its last
   watermark. It trades recall of a piece of one experience for space: for an
   archived store, never while training.
-- `repairContentIndex` re-inserts bridge nodes the content index lacks.
+- `repairContentIndex` inserts the nodes with an edge or a halo that the content
+  index lacks, by default those with two parents.
 - `buildCanonIndex` extends the canonical index from a given id.
 - `rebuildDerived` derives the whole derived layer from the base;
   `repairDerived` catches it up when it is behind.

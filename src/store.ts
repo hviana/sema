@@ -339,8 +339,8 @@ export interface Store {
   /** A {@link findFlatBranch} over spans of ONE buffer: `probe(start, end)`
    *  answers exactly `findFlatBranch(bytes.subarray(start, end))`, with the
    *  span's content hash read off the buffer's own sums: O(1) per probe, in
-   *  any order, instead of O(span).  The buffer must not change while the prober is used.
-   *  Optional, like the probe it accelerates. */
+   *  any order, instead of O(span).  The buffer must not change while the
+   *  prober is used.  Optional, like the probe it accelerates. */
   flatSpans?(bytes: Uint8Array): (start: number, end: number) => NodeId | null;
   /** The branch nodes that list `id` among their children — the reverse of
    *  `get(id).kids`. Lets the structural DAG be climbed upward, from a
@@ -404,7 +404,7 @@ export interface Store {
    *  implicitly via {@link link}/{@link pourHalo}; this is the EXPLICIT hook for
    *  the one target those do not cover — a DEPOSIT ROOT, the node `express`,
    *  `bridge`, and whole-query recall resonate the input to.  Idempotent; a
-   *  no-op once a node is indexed or if its captured gist has been evicted. */
+   *  no-op once a node is indexed. */
   indexTarget(id: NodeId): void;
   /** Where a node's gist is re-derived when the pending capture is gone — the
    *  caller's perception over the node's stored structure (the store holds no
@@ -433,9 +433,9 @@ export interface Store {
    *  @returns number of entries removed */
   compactContentIndex(minParents?: number): Promise<number>;
 
-  /** Re-index structurally-important nodes whose gists were evicted from the
-   *  pending cache before they could be indexed — the inverse of {@link
-   *  compactContentIndex}.  Walks the edge/halo-bearing id set (a repairable
+  /** Index the resonance targets the content index lacks: what a gist nobody
+   *  could re-derive ({@link setGistSource}) left out.  Walks the
+   *  edge/halo-bearing id set (a repairable
    *  node must carry edges or a halo, so that set IS the candidate set —
    *  corpus-of-experiences-sized, not node-count-sized); for each candidate
    *  that (a) has ≥ `minParents` structural parents and (b) is NOT already
@@ -1201,10 +1201,10 @@ export abstract class AbstractStore implements Store {
    *  TERMINATION.  The walk memoizes into a LOCAL map, and `_bytesCache` is
    *  consulted only as a warm hint whose hit is immediately promoted into that
    *  map.  `_bytesCache` itself is no memo to walk by: it EVICTS, and its
-   *  `"smallest"` policy prefers precisely the freshly-resolved small children that the pending parents on the stack are
-   *  waiting for.  A parent then finds them uncached again, re-pushes them,
-   *  they are re-resolved, re-inserted, re-evicted — the loop makes no
-   *  progress and never exits.  A local map resolves each
+   *  `"smallest"` policy prefers precisely the freshly-resolved small children
+   *  that the pending parents on the stack are waiting for.  A parent would
+   *  then find them uncached again and re-push them, to be re-resolved,
+   *  re-inserted, re-evicted — a loop that makes no progress and never exits.  A local map resolves each
    *  node at most once per call, so the walk terminates by construction. */
   bytes(id: NodeId): Uint8Array {
     if (this.meter) {
@@ -1404,9 +1404,8 @@ export abstract class AbstractStore implements Store {
    *  So for such a run the kid array and the byte span are the same object in
    *  two spellings, and `findBranch(leafIds.slice(i, j))` and this call are
    *  the same lookup — except that the array path allocates the slice, then
-   *  `kids.join(",")`, then the flat bytes, all O(span), for a probe whose
-   *  answer is usually "no".  The bloom filter behind `_dbFindBranchByLeaf`
-   *  answers most of those with no I/O at all, so the allocations dominated.
+   *  the flat bytes, both O(span), for a probe whose answer is usually "no"
+   *  and which a negative filter answers with no I/O at all.
    *
    *  Pass a subarray: it is a view, so a caller scanning spans of a query
    *  allocates nothing per probe. */
@@ -1986,9 +1985,9 @@ export abstract class AbstractStore implements Store {
   // THE BASE is what only ingestion can write, because it records what
   // happened: the nodes (content), the edges in the order they were learnt
   // (deposited and suffix-inherited alike: both are the deposit law, and the
-  // order breaks ties), the wholes, the halos (one accumulator per episode, in
-  // arrival order and with repetition — nothing else in the store can replay
-  // them) and the training metadata.  EVERYTHING ELSE IS DERIVED: a function of
+  // order breaks ties), the wholes, the halos (one sum per node, of every
+  // episode with its repetitions — nothing else in the store can replay them),
+  // the training metadata and the snapshot.  EVERYTHING ELSE IS DERIVED: a function of
   // the base alone, kept to make reading cheap.  Dropping it loses speed, never
   // knowledge, and `Mind.rebuildDerived` rebuilds it.  The approximate vector
   // indexes rebuild the same vectors per id, not the same clusters.
@@ -2112,8 +2111,7 @@ export abstract class AbstractStore implements Store {
       const gist = await regenerateGist(id);
       if (!gist) continue;
 
-      // Index it — same code path as indexGist, but the vector is injected
-      // directly rather than read from the (empty) pending-gist cache.
+      // Index it — as indexGist does, under the vector the caller supplies.
       this._contentBuffer.push({ id, vector: gist });
       this._bufferedIds.add(id);
       added++;

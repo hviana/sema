@@ -1209,8 +1209,7 @@ export class Mind implements MindContext {
 
   // ── Content-index repair ───────────────────────────────────────────────
 
-  /** Re-index structurally-important nodes whose gists were evicted from the
-   *  pending cache before they reached the content index.  See {@link
+  /** Index the resonance targets the content index lacks.  See {@link
    *  Store.repairContentIndex} for the contract; this method wires the
    *  Mind's perception into the store's repair walk.
    *

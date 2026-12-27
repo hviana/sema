@@ -3,8 +3,9 @@
 //
 // SQliteStore extends AbstractStore and implements only the bare essentials
 // required for database communication: SQL schema, prepared statements, and
-// VectorDatabase management. All domain logic — caching, dedup,
-// interior-node indexing, geometric halo scheduling, buffer management — lives in the AbstractStore base class (store.ts).
+// VectorDatabase management. All domain logic — caching, dedup, interior-node
+// indexing, geometric halo scheduling, buffer management — lives in the
+// AbstractStore base class (store.ts).
 //
 // Two clearly separated concerns, each with its OWN vector index:
 //
@@ -381,7 +382,7 @@ export class SQliteStore extends AbstractStore implements Store {
       // Query-side estimator precision.  8 bits: 4 bits measurably misranks
       // tight gist clusters (mixture recall@10 37.5% vs 39.0%, self-recall
       // 69% vs 76%; rabitq test 2a), and the codes on disk are independent of
-      // it, so existing stores adopt the sharper setting on reopen.  The one
+      // it.  The one
       // decision that depends on it — a saturated hub winning a sub-noise rank tie
       // and silencing its region — is attention.ts's tie-band fallback, derived
       // from the estimator's own margin noise, not from a bit width.
@@ -553,9 +554,9 @@ export class SQliteStore extends AbstractStore implements Store {
   private _derivedFrom: number | null = null;
 
   /** On open: a store whose derived layer lacks the base's last commit
-   *  re-derives what the store alone can — the reverse index of
-   *  the nodes it has not seen — and records where the rest (containment,
-   *  read off the deposits' trees) must resume.  A layer AHEAD of the base (its
+   *  re-derives what the store alone can — the reverse index of the nodes it
+   *  has not seen — and records where the rest (containment, read off the
+   *  deposits' trees, and the vectors) must resume.  A layer AHEAD of the base (its
    *  file outlived commits the base lost, or came with another base) names
    *  nodes the base does not hold: it is no layer of this base, and is dropped
    *  to be derived whole. */
