@@ -32,7 +32,7 @@ const usesKept = derivedTable<string, Vec | null>(
   (v) => RECORD_BYTES + 4 * (v?.length ?? 0),
 );
 
-/** THE USE OF A SPAN: what the learnt CONTEXTS holding its windows led to —
+/** THE USE OF A SPAN: what the learnt CONTEXTS that hold it whole led to —
  *  their halos, poured at the seat of what a context leads to, bundled.
  *  Continuations' halos keep the other seat and are left out, so the two
  *  seats do not blur.  At most W windows, evenly spaced (`spanHalo`'s
@@ -78,8 +78,8 @@ function sampledWindows(from: number, to: number, W: number): number[] {
 }
 
 /** THE COMPANY OF A SPAN — the one reading of what a span of bytes is USED
- *  for: the halos of the learnt contexts holding its windows that lead on,
- *  bundled.  At most W windows, evenly spaced, each read by its
+ *  for: the halos of the learnt contexts that hold it whole and lead on,
+ *  bundled.  At most W windows, evenly spaced, propose them, each by its
  *  `chainReach(W)` oldest contexts (`oldestContexts`), common or rare — a
  *  sample constant in the corpus, so a common window is read, not abstained
  *  on.  Components are normalized before bundling, so one context's mass is

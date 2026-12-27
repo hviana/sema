@@ -115,10 +115,11 @@ than a window says nothing. A description other forms hold around another entity
 is read off them (`describedSteps`): `Y's dad` is the shortest sequence two of
 them spell, if every other agreed sequence begins with it. Else a fact of the
 entity the slot witnesses is that step (`Eleanor of Aquitaine's father`). Else
-it qualifies an entity the slot opens with (`Blanche of Portugal (1259–1321)`),
-and leaves one found at the close undetermined: the relation then holds for any
-node but that entity. The question's derivation is what its slot says, then what
-the frame says; an instance's frame says what follows its own slot's steps.
+it qualifies an entity the slot opens with (`Blanche of Portugal (1259–1321)`).
+Where it names several facts, or qualifies one found at the close, the slot
+determines nothing: a relation of one step then holds for any node but that
+entity. The question's derivation is what its slot says, then what the frame
+says; an instance's frame says what follows its own slot's steps.
 
 **The proposals** (`instanceProposals`) are the climb's points and the resonance
 inventory, alternately, `chainReach(W)` in all: the tier climbs nothing itself,
@@ -129,8 +130,7 @@ says around its own entity (`heldEntity`), a hypothesis. A frame shared past the
 hub bound is common because its instances are: a hub's vote discriminates
 nothing, but these readers check bytes, so they sample the `chainReach(W)`
 oldest contexts of each side, stop once two agree, and give up when as many show
-no instance. The form the question itself is reads none: it holds all the
-question says.
+no instance. The question's own form is no instance: nothing differs in it.
 
 **A co-instance is never the answer**: its continuation speaks of its own
 filler. The licence refuses it (`licence.md`), whichever mechanism brings it,
@@ -163,7 +163,7 @@ What this cannot do:
 `In which town did Z pass away?` holds no window of `Z end` and may have no
 instance, but `pass away` is used as `end` is. The candidates are exact: the
 node's continuations, by what their establishing contexts say beside it. The use
-of a span is the company of the contexts holding its windows (`useOf`), and the
+of a span is the company of the contexts that hold it whole (`useOf`), and the
 question's run that best tells the continuations apart ranks them, the best
 ahead of the next by `significanceBar`. That is a floor for ranking, not a test
 of chance, since uses share the corpus's common company. So the use is evidence
