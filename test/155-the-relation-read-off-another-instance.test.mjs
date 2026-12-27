@@ -383,9 +383,8 @@ test("155.9 a comparison's dominant that is a co-instance is not compared", asyn
     ["Imagine", "performer", "John Lennon"],
     ["John Lennon", "place of birth", "Liverpool"],
   ]));
-  // Nothing is stored about the song `God`.  The comparison used to set
-  // `Where was Shakira (Shakira Song) born?` against `John Lennon` and voice
-  // Shakira's birthplace.
+  // Nothing is stored about the song `God`, and `Where was Shakira (Shakira Song)
+  // born?` is another instance of the question, not an analog of `John Lennon`.
   const answer = await mind.respondText(
     "Where was the performer of song God (Lennon Song) born?",
   );
@@ -505,9 +504,8 @@ test("155.11 a frame shared past the hub bound is read by a sample of its instan
 });
 
 test("155.12 no CAST schema transfers through a co-instance of the question", async () => {
-  // Minimised from a two-hop world: substitution took `Where was Rilo Vesga
-  // born?` as its subject and voiced its opening before the first hop —
-  // `Where was fatherThe father of Trapho Quiko is Quipho Kodel.`
+  // `Where was Rilo Vesga born?` is another instance of the question, so its
+  // opening is no seat for the first hop's fact.
   const m = new Mind({ seed: 7 });
   await m.ingest([
     ["Gaba Viten occupation", "The occupation of Gaba Viten is potter."],

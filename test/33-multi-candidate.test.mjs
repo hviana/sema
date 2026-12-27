@@ -69,10 +69,7 @@ test("1b — different CAST schemas are weighed by their OWN explanatory power, 
   // comparison pairs the dominant with a DIFFERENT analog reached through
   // the halo gate — two genuinely different point-pairs, so their accounted
   // spans (and hence weights) may legitimately differ by far more than any
-  // fixed move-cost offset (at most CONCEPT + STEP ≈ 12). Before the fix,
-  // every fired CAST schema shared ONE weave-wide `accounted` array
-  // regardless of which points it actually used, so this spread was
-  // impossible — schemas could only ever differ by move cost.
+  // fixed move-cost offset (at most CONCEPT + STEP ≈ 12).
   const m = mk(2);
   await m.ingest([
     ["The Mona Lisa was painted by Leonardo da Vinci.", "Leonardo da Vinci"],
@@ -91,7 +88,7 @@ test("1b — different CAST schemas are weighed by their OWN explanatory power, 
     ["known as", "Il Divino"],
     ["Il Divino", "Il Divino was a nickname coined by his contemporaries"],
   ]);
-  // The correct answer is still reachable — the fix must not cost accuracy.
+  // The correct answer is still reachable.
   const { r } = await trace(
     m,
     "The Weeping Woman was painted by Pablo Picasso.",

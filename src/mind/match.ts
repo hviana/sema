@@ -817,12 +817,9 @@ export async function analogyStrength(
     // evidence on its own, so its bar is the one every other halo claim is
     // held to — the concept
     // threshold — not significanceBar, whose 3σ is the null of INDEPENDENT
-    // vectors.  Halos are not independent: every one carries the corpus's
-    // common company.  Measured on two 300-question stores, random node pairs
-    // (unrelated by construction): the tier cleared significanceBar on 2–5%
-    // of them (direct 1–1.3%, mutual-sibling — a best over two sibling lists
-    // — 1–4%), 20–40× the 0.13% the bar claims; the concept threshold on
-    // 0–0.2%.  Below it the company is a proposal, and the shared-frame tier
+    // vectors.  Halos are not independent: every one carries the corpus's common
+    // company, so unrelated nodes clear that bar far more often than it claims.
+    // Below the concept threshold company is a proposal, and the shared-frame tier
     // reads the pair.
     const bar = conceptThreshold(ctx.store.D);
     const direct = cosine(ha, hb);
@@ -831,8 +828,7 @@ export async function analogyStrength(
     // siblings are proposed once by the index (memoised per response — the
     // dominant is one side of every pair a comparison weighs), and each is
     // decided against `b` by its stored halo: one index read per comparison,
-    // not one per candidate (a dialogue hub offered 976 candidates, each
-    // paying its own query: 24 s of one response).
+    // not one per candidate.
     let best = 0;
     for (const x of await haloSiblings(ctx, a)) {
       if (x.id === b) continue;

@@ -44,10 +44,8 @@ export function computeWeave(
   // recognition and the cover already handle).  W is the
   // perceptual quantum — the same scale multiplier the bridge's phrase-scale
   // contract uses.  The prefix-capped read makes an oversized anchor cost a
-  // bounded read instead of reconstructing (and then canonically
-  // recognising) a corpus-sized deposit: profiled on a 17.7M-node store,
-  // uncapped weaves spent 5–8s per query recognising conversation-length
-  // anchors that could never form a weave point.
+  // bounded read instead of reconstructing (and then canonically recognising) a
+  // corpus-sized deposit.
   const askerBytes = query.length - spanBytes(ctx.answeredSpans);
   const capBytes = askerBytes * quantum;
   // RUNS ARE NOT TRIMMED AGAINST EACH OTHER.  A point keeps every byte it
@@ -182,40 +180,27 @@ export function computeWeave(
   };
   // PHASE 2 — THE CLIMB'S OWN CONCLUSION IS AN ALIGNMENT THE LITERAL MATCHER
   // CANNOT SEE.  `alignRuns` seeds on W-grams, so two forms differing by a
-  // single byte share no run at all: on `How is ice like steel?` against a
-  // store holding `Ice is cold`, the query's `ice` and the stored `Ice` agree
-  // on only `ce ` — three bytes, never seeded — so that structure entered the
-  // weave carrying nothing but the ` is ` scaffolding every exemplar shares,
-  // lost it to the first point that claimed it, and vanished.  The climb had
-  // ALREADY identified it: its resonance elected `Ice is cold` from the query
-  // span `ce l` and `Steel is hard` from `stee`, two disjoint spans each naming
-  // its own structure, weighed through the region's contrastive margin and its
-  // IDF — gates the aligner has no equivalent of.
+  // single byte may share no run at all: on `How is ice like steel?` against a
+  // store holding `Ice is cold`, the query's `ice` and the stored `Ice` agree on
+  // only `ce ` — three bytes, never seeded — and literally that structure carries
+  // nothing but the ` is ` scaffolding every exemplar shares.  The climb HAS
+  // identified it: its resonance elected `Ice is cold` from the query span `ce l`
+  // and `Steel is hard` from `stee`, weighed through the region's contrastive
+  // margin and its IDF — gates the aligner has no equivalent of.
   //
   // So the climb PROPOSES the pairing (which structure, which query span) and
-  // bytes DECIDE its terms (exact-vs-approximate.md). Three gates, each one
-  // measured:
+  // bytes DECIDE its terms (exact-vs-approximate.md), by three gates:
   //
-  //   • it may only take query bytes NO literal run claimed.  Run inline with
-  //     phase 1 this did the opposite of "exact decides" — a higher-ranked
-  //     candidate's proposal trimmed a lower-ranked candidate's byte-for-byte
-  //     match out of existence (`he W`, proposed for `a nickname meaning the
-  //     divine one`, cut the literal `The ` out of `The Starry Night was
-  //     painted by Vincent van Gogh.` and CAST's redirection lost its
-  //     dominant — test/29 C4).  Hence a second pass, after every literal run
-  //     is placed.
+  //   • it may only take query bytes NO literal run claimed, whatever the rank of
+  //     the candidate that did: exact decides.  Hence a second pass, after every
+  //     literal run is placed.
   //   • the literal agreement must DOMINATE the span.  A climb vote is not by
-  //     itself an alignment: on `The Persistence of Memory was painted by
-  //     Salvador Dali.` the climb elects `The Starry Night…` from the span
-  //     ` Dali.`, which shares barely a byte with it — the resonance was
-  //     carried by the frame those exemplars share.  Admitting it let CAST
-  //     weave points out of pure scaffolding and out-account the correct
-  //     extraction (test/00, test/24).  Where the proposal is real the
-  //     agreement is overwhelming: both C1 spans agree on three of four bytes.
-  //   • and the span must not be FRAME.  Literal dominance alone is too weak
-  //     at this scale — a 4-byte span agrees three-of-four with half the
-  //     corpus by accident (`he W` against `a nickname meaning the divine
-  //     one`).  Frame is the weave-local measure of exactly that.
+  //     itself an alignment: a span may elect a form for the frame its exemplars
+  //     share, holding barely a byte of it.
+  //   • and the span must not be FRAME.  Literal dominance alone is too weak at
+  //     this scale — a 4-byte span agrees three-of-four with half the corpus by
+  //     accident (`he W` against `a nickname meaning the divine one`).  Frame is
+  //     the weave-local measure of exactly that.
   const claimed = new Uint8Array(query.length);
   for (const p of points) {
     for (const r of p.runs) claimed.fill(1, r.qs, r.qe);
@@ -286,10 +271,8 @@ export function computeWeave(
   // not two independent structures when the query's evidence for them is the
   // same bytes — they are one place read at two grains, and admitting both
   // lets a nest of containing sentences outvote the entity the query actually
-  // named.  Measured on test/29 C2 ("How is Shakespeare like Leonardo da
-  // Vinci?"): the five sentences that merely CONTAIN the two names align the
-  // same q6-18 / q23-41 the names do, and comparison ended up seated on a
-  // 49-byte sentence instead of the 17-byte entity.
+  // named (test/29 C2: five sentences merely CONTAIN the two names `How is
+  // Shakespeare like Leonardo da Vinci?` compares).
   //
   // A point earns its own place in the weave the same way a second point earns
   // CAST's entry: at least one perception quantum of query bytes no

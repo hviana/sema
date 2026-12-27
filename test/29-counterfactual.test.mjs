@@ -2,12 +2,12 @@
 //
 // Counterfactual reasoning asks "what if X were different?" — substitute one
 // element of a known structure for an analog and trace what changes.  It composes
-// three capabilities the reasoner does not yet have:
+// three capabilities:
 //
 //   1. STRUCTURAL ANALOGY — given a form F in context C, find an analog F' that
 //      plays the SAME role in a structurally-similar context C'.  Halos already
-//      capture distributional roles; the missing piece is validating that the
-//      CONTEXTS (not just the forms) are structurally alike.
+//      capture distributional roles; the CONTEXTS (not just the forms) must be
+//      structurally alike too.
 //
 //   2. COUNTERFACTUAL PROJECTION — given an analog F' and a property P
 //      associated with F, project what would follow if F' carried P instead of
@@ -15,8 +15,6 @@
 //
 //   3. ANALOGICAL COMPARISON — given two forms from different domains whose
 //      structural roles align, articulate HOW they are alike.
-//
-// Analysis via Structural Transfer) is implemented in mind.ts.
 //
 // The tests use only the existing API: respond / respondText.
 
@@ -41,10 +39,6 @@ const ask = async (m, q) =>
 //      "X is Y" frames)
 //   2. Substitute "cold" (ice's property) for "hard" (steel's property)
 //   3. Answer with what steel would be like if it were cold
-//
-// Today: the system cannot find structural analogs.  It returns "" (nothing
-// resonates cleanly) or "hard" (steel's own property, ignoring the
-// counterfactual).  Neither is correct.
 test("A1 — find structural analog and substitute property", async () => {
   const m = mk();
   await m.ingest([
@@ -55,12 +49,10 @@ test("A1 — find structural analog and substitute property", async () => {
   ]);
 
   const got = await ask(m, "What if steel were cold?");
-  // When CAST lands: the answer must reference steel AND a cold-like property
-  // (e.g. "steel would be brittle", "steel would feel cold", or similar).
-  // Today: returns "" or "hard" — the counterfactual substitution is absent.
+  // The answer must reference steel AND a cold-like property.
   assert.ok(
     /steel/i.test(got) && /cold|brittle|chill/i.test(got),
-    `CAST not yet implemented — expected steel+cold, got "${got}"`,
+    `expected steel+cold, got "${got}"`,
   );
   await m.store.close();
 });
@@ -82,19 +74,11 @@ test("A1 — find structural analog and substitute property", async () => {
 // was sculpted by Michelangelo." against "The Iliad was written by Homer."
 // reads 0.452.
 //
-// WHAT THIS TEST DELIBERATELY DOES NOT ASSERT.  It used to ask
-// "Michelangelo is to sculpture as who is to literature?" and accept any
-// answer matching /Shakespeare|Homer|writer|literature/.  That passed, but
-// never through this mechanism: the trace read `analogy strength 0.0000`
-// and `no candidate passed the similarity gates — using the best-supported
-// structural hub`, and Homer entered the ranked set last of seven, at 0.237,
-// through a graded 0.50 near-match on the region "omer" — which shares no
-// byte with that query.  The assertion was satisfied by a blind fallback
-// landing on a writer.  Selecting an analog in a domain the query NAMES is
-// a capability nothing here implements; asserting it while the hub fallback
-// happened to satisfy the regex measured luck.  So this test asserts what
-// the mechanism actually decides, and reads the decision from the rationale
-// rather than from a string the pipeline may reach by other means.
+// WHAT THIS TEST DELIBERATELY DOES NOT ASSERT.  "Michelangelo is to sculpture as
+// who is to literature?" asks for an analog in a domain the query NAMES, and
+// nothing here implements that: any writer in the answer would be luck.  So this
+// test asserts what the mechanism decides, and reads the decision from the
+// rationale rather than from a string the pipeline may reach by other means.
 test("A2 — cross-domain analog via shared structural role", async () => {
   // The analogy decision itself: its strength, and whether it was reached on
   // evidence or by the structural-hub fallback (which carries none).
@@ -186,10 +170,6 @@ test("A2 — cross-domain analog via shared structural role", async () => {
 // Query: "What if steel were hot?"
 // Correct: steel is analog to ice (both materials), hot substitutes for hard,
 //   the counterfactual relation projects: steel would melt.
-//
-// Today: the system cannot do this.  It returns "" or "hard" or "melt" (the
-//   last by accident — whole-query resonance on "were hot" → the ice fact,
-//   ignoring steel).
 test("B1 — project counterfactual outcome through analog substitution", async () => {
   const m = mk();
   await m.ingest([
@@ -200,11 +180,11 @@ test("B1 — project counterfactual outcome through analog substitution", async 
   ]);
 
   const got = await ask(m, "What if steel were hot?");
-  // When CAST lands: the answer must mention steel AND the projected outcome
+  // The answer must mention steel AND the projected outcome
   // (melt, soften, etc.).
   assert.ok(
     /steel/i.test(got) && /melt|soften|liquid/i.test(got),
-    `CAST not yet implemented — expected steel+melt, got "${got}"`,
+    `expected steel+melt, got "${got}"`,
   );
   await m.store.close();
 });
@@ -214,15 +194,11 @@ test("B1 — project counterfactual outcome through analog substitution", async 
 //   • Picasso → co-founded Cubism (downstream fact)
 //   • Michelangelo → painted Sistine Chapel (downstream fact for the
 //     counterfactual substitute)
-// Baseline (works today): "The Weeping Woman was painted by Pablo Picasso."
+// Baseline: "The Weeping Woman was painted by Pablo Picasso."
 //   → "Pablo Picasso co-founded the Cubist movement"
 // Counterfactual: "What if The Weeping Woman had been painted by
 //   Michelangelo?" — must substitute Michelangelo for Picasso and return
 //   Michelangelo's fact, not Picasso's.
-//
-// Today: the counterfactual query either returns Picasso's fact (no
-//   substitution), or a jumble of exemplar names + Michelangelo's fact
-//   (the climb finds the exemplars but cannot redirect the hop).
 test("B2 — counterfactual substitution redirects the downstream hop", async () => {
   const m = mk();
   await m.ingest([
@@ -251,13 +227,13 @@ test("B2 — counterfactual substitution redirects the downstream hop", async ()
     m,
     "What if The Weeping Woman had been painted by Michelangelo?",
   );
-  // When CAST lands: must carry Michelangelo's fact AND NOT Picasso's fact
+  // It must carry Michelangelo's fact AND NOT Picasso's fact
   // AND NOT the exemplar painters' names.  Clean substitution.
   assert.ok(
     /Sistine/i.test(got) &&
       !/Cubist/i.test(got) &&
       !/Leonardo|van Gogh|Rembrandt/i.test(got),
-    `CAST not yet implemented — expected clean Michelangelo substitution, got "${got}"`,
+    `expected clean Michelangelo substitution, got "${got}"`,
   );
   await m.store.close();
 });
@@ -266,10 +242,6 @@ test("B2 — counterfactual substitution redirects the downstream hop", async ()
 // The counterfactual framing changes the answer.  When the graph knows facts
 // about both the original and the substitute, the counterfactual must follow
 // the substitute, not the original.
-//
-// Today: "What if the capital of France were Lyon?" returns the Paris fact
-//   (or both Paris and Rome facts jumbled together).  The word "if" is just
-//   bytes; no mechanism interprets it as a substitution directive.
 test("B3 — counterfactual framing is distinguished from factual recall", async () => {
   const m = mk();
   await m.ingest([
@@ -285,10 +257,10 @@ test("B3 — counterfactual framing is distinguished from factual recall", async
 
   // Counterfactual: substitute Lyon for Paris.
   const got = await ask(m, "what if the capital of France were Lyon?");
-  // When CAST lands: must talk about LYON (the substitute), not Paris.
+  // It must talk about LYON (the substitute), not Paris.
   assert.ok(
     /Lyon/i.test(got) && !/Paris/i.test(got),
-    `CAST not yet implemented — expected Lyon (not Paris), got "${got}"`,
+    `expected Lyon (not Paris), got "${got}"`,
   );
   await m.store.close();
 });
@@ -301,9 +273,6 @@ test("B3 — counterfactual framing is distinguished from factual recall", async
 // "How is ice like steel?" — both are materials that appear in "X is Y"
 // frames.  The answer must identify the shared structure, not just list
 // individual properties and not just echo the query words.
-//
-// Today: returns "ice like steel?" (an echo) or "" or "cold"/"hard"
-//   individually.  No comparison.
 test("C1 — analogical comparison identifies shared structure", async () => {
   for (const seed of [1, 2, 7]) {
     const m = mk(seed);
@@ -367,13 +336,13 @@ test("C2 — cross-domain comparison identifies shared role", async () => {
   ]);
 
   const got = await ask(m, "How is Shakespeare like Leonardo da Vinci?");
-  // When CAST lands: must articulate the shared role (both created works in
+  // It must articulate the shared role (both created works in
   // their domains), not just dump one person's biography.
   assert.ok(
     got.length > 0 &&
       !/39 plays/i.test(got) &&
       !/Renaissance polymath/i.test(got),
-    `CAST not yet implemented — expected shared-role comparison, got "${got}"`,
+    `expected shared-role comparison, got "${got}"`,
   );
   await m.store.close();
 });
@@ -381,14 +350,9 @@ test("C2 — cross-domain comparison identifies shared role", async () => {
 // C3 — CAST's terminal treatment is the walk's law, not a rule of its own.  A
 // comparison's seat sentence can contain a further pivotable term with its OWN
 // downstream fact ("Mona Lisa" inside "The Mona Lisa was painted by Leonardo
-// da Vinci" leads on to "Mona Lisa hangs in the Louvre").  This test used to
-// require that hop: a grounding that declared what it voiced was allowed to
-// step past it unasked.  On the trained store the same licence turned "Who is
-// the director of The Jerk?" into "The country of citizenship of Carl Reiner
-// is American." — a step nobody asked for, taken because CAST grounded the
-// first hop.  A further hop is now taken when the question NAMES it or the
-// step carries what the question still owes, whichever mechanism grounded the
-// first hop (evidence.md; test/154.3 pins a CAST grounding followed by a named
+// da Vinci" leads on to "Mona Lisa hangs in the Louvre").  A further hop is taken
+// when the question NAMES it or the step carries what the question still owes,
+// whichever mechanism grounded the first hop (closure.md; test/154.3 pins a named
 // second hop).  "How is Shakespeare like Leonardo da Vinci?" asks for neither
 // the Louvre nor either analog's biography, so the comparison stands alone.
 test("C3 — a further hop inside a comparison's seat waits to be asked", async () => {
@@ -488,17 +452,15 @@ test("C4 — a synonym of a CAST analog is protected the same as the analog itse
 // Section D — graded alignment and site-aware consensus climb
 // ═══════════════════════════════════════════════════════════════════════════
 //
-// D1 verifies the SITE-REGIONS fix: the consensus climb now uses recognised
-// sites as additional voting regions, so words crossing W-boundaries (which
-// perceived sub-regions split into non-resonant chunks) can still vote for
-// their containing contexts.  Without this fix, the climb sees only W-byte
-// fragments; with it, the full word "frigid" votes for contexts that contain
-// it, enabling CAST to find a weave across diverse anchors.
+// D1 verifies that the consensus climb votes with recognised sites beside the
+// perceived regions, so a word crossing the fold's cuts still votes for its
+// containing contexts: the full word "frigid" votes for the context that contains
+// it, and CAST finds a weave across diverse anchors.
 //
 // Three template facts share the same structure ("X is Y so X is Z") but
 // differ in the Y-property word.  The query uses a Y-word ("frigid") that IS
 // literally in one anchor but NOT in another — the weave forms because the
-// climb now sees anchors from BOTH the subject and predicate domains via the
+// climb sees anchors from BOTH the subject and predicate domains via the
 // recognised site, and CAST's graded alignment bridges the gap where literal
 // coverage is absent for a given anchor.
 
@@ -511,8 +473,7 @@ test("D1 — site-aware climb finds diverse anchors for CAST weave", async () =>
   ]);
 
   // "steel is frigid" — "frigid" literally aligns with water/frigid
-  // context but NOT with ice/cold.  The site-regions fix lets the climb
-  // vote with the full word "frigid" (which perception splits at W=4).
+  // context but NOT with ice/cold.
   // CAST substitution fires: the deepest displaced seat wins.
   const r = await m.respond("steel is frigid");
   assert.equal(r.provenance, "cast", `CAST must fire — got ${r.provenance}`);
@@ -527,24 +488,11 @@ test("D1 — site-aware climb finds diverse anchors for CAST weave", async () =>
   await m.store.close();
 });
 
-// D2 asserted `provenance === "cast"` — a PROXY, and it hid the very thing this
-// test is named for.  The climb here elects between two anchors whose votes sit
-// 0.54σ–1.04σ apart, i.e. inside the estimator's own resolution: `steel is hard
-// so steel is strong` scores 0.897–1.013 depending on the seed while `water is
-// frigid so water is freezing` holds ~0.983, so the TOP FLIPS on 6 of 24 seeds
-// (measured; the SD tracks 1/√D and the flip rate collapses 19/60 → 12/60 →
-// 2/60 as D goes 256 → 1024 → 4096).  CAST voiced the runner-up regardless of
-// which anchor the climb had committed, so the proxy stayed green while the
-// climb was demonstrably seed-dependent.  See `test/87-codominant-commitment`.
-//
-// The strong form asserts the property in the title: every seed must produce
-// the SAME OUTCOME — same provenance and same bytes.  Uniformity alone is not
-// enough (all seeds could agree on a wrong answer), so correctness is asserted
-// too: the property transfer must still land on "freezing" via CAST.
-//
-// The seed set deliberately includes 1, 8, 18, 20, 22 and 23 — the seeds whose
-// noise puts the OTHER anchor on top.  A seed set that never flips would not
-// exercise the defect at all.
+// The climb here elects between two anchors whose votes sit inside the
+// estimator's own resolution, so which of them is on top depends on the seed: the
+// set deliberately includes seeds whose noise flips it (test/87).  Every seed must
+// produce the SAME OUTCOME — same provenance and same bytes — and the correct one:
+// the property transfer lands on "freezing" via CAST.
 test("D2 — site-aware climb is seed-independent", async () => {
   const outcomes = new Map();
   for (const seed of [1, 7, 8, 18, 20, 22, 23, 42, 99]) {
@@ -696,9 +644,8 @@ test("a fragment answering other questions is no substitution subject", async ()
 });
 
 // A run NAMES a substitute only by what is not scaffolding.  `The ` of `The Fj
-// Holden` opens `The Hobbit: An Unexpected Journey director` too: redirection
-// took that as the question naming `The Hobbit`, and voiced Peter Jackson over
-// the director of the film the question does name; nor may a comparison set
+// Holden` opens `The Hobbit: An Unexpected Journey director` too, and that is not
+// the question naming `The Hobbit`; nor may a comparison set
 // it beside `Michael Thornhill place of birth`, since ` director` names every
 // `… director` (cast.ts, TWO THINGS NAMED).  (Minimised from the 2Wiki
 // fixture.)
@@ -782,12 +729,10 @@ test("scaffolding names no redirection substitute", async () => {
   assert.ok(answer.includes("Michael Thornhill"), answer);
 });
 
-// C5 — NO ANALOG BY POPULARITY.  When no candidate passes the similarity
-// gates, the only warrant left for a comparison is the question naming its
-// analog.  A fallback once elected the best-supported structural hub (edge
-// support, then poured mass): on this corpus it elected `Michelangelo` for a
-// sentence about Pablo Picasso — a name the question never says.  The elected
-// analog must now be named by the question (two windows of its bytes).
+// C5 — NO ANALOG BY POPULARITY.  Where no candidate shares company or a frame, the
+// warrant for a comparison is the question naming its analog, never the
+// best-supported structural hub: here `Michelangelo`, for a sentence about Pablo
+// Picasso that never says that name.
 test("C5 — an analog without similarity is one the question names", async () => {
   const m = mk(2);
   await m.ingest([
@@ -834,8 +779,8 @@ test("C5 — an analog without similarity is one the question names", async () =
 // D2 — REDIRECTION REPLACES A DISPLACED ANSWER ONLY.  A question that already
 // restates the dominant's established continuation keeps it: `the capital of
 // France is and the capital of Japan is and Paris is in` restates France's
-// ` Paris`, and redirecting to `Paris is in` voiced ` Europe` alone, dropping
-// ` Tokyo` (once the displacement test was withdrawn).
+// ` Paris`, and redirecting to `Paris is in` would voice ` Europe` alone, dropping
+// ` Tokyo`.
 test("D2 — redirection does not replace an answer the question restates", async () => {
   const m = mk(7);
   await m.ingest([
@@ -854,11 +799,8 @@ test("D2 — redirection does not replace an answer the question restates", asyn
 // A SUBSTITUTION VOICES A STRUCTURE THE QUESTION NAMES.  The displaced
 // structure is the one the answer speaks, so the question must name it with
 // material of its own, as a comparison must name both of its structures
-// (`Held.apart`): `When did Orlan's mother die?` displaced `Where did Orlan
-// Vesk study at?` on ` did ` and `Orlan`, which other contexts hold too, and
-// voiced `When did Orlan Vesk study at?` with that question's answer (2Wiki:
-// `When did Prince John Konstantinovich Of Russia's mother die?` →
-// `When did Eunseong Kim study at?…`).
+// (`Held.apart`): `When did Orlan's mother die?` does not name `Where did Orlan
+// Vesk study at?` by ` did ` and `Orlan`, which other contexts hold too.
 test("a substitution does not voice a structure the question names only by shared windows", async () => {
   const m = mk();
   await m.ingest([
@@ -884,9 +826,8 @@ test("a substitution does not voice a structure the question names only by share
 // …AND THE SUBJECT THE QUESTION NAMES TOO.  Both structures a substitution
 // transfers between are the question's, so the subject is named apart as the
 // displaced structure is: where `When` opens forty `When was … born?`
-// questions, the title `When Were You Born` is named by nothing of its own,
-// and its `When` filled the seat of `Where did Orlan Vesk study at?` for a
-// question about someone the store does not know.
+// questions, the title `When Were You Born` is named by nothing of its own, and
+// its `When` fills no seat.
 test("a substitution subject named only by a common opening fills no seat", async () => {
   const SYL = ["ba", "ko", "ri", "ten", "mar", "lo", "vi", "sun", "del", "ga"];
   const name = (n) =>
