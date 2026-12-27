@@ -47,7 +47,9 @@ cover at the same price. So a form or completion of `[i, j)` that costs as much
 as one already yielded is dominated, and fires no rule (`searchDominated`).
 Fusion and splicing fire from the completion the search stands on, never from
 every alternative it reached, and the first hop's stop-here (`STEP + CONCEPT`)
-is a real horizon.
+is a real horizon. What lies one lone step past what the question names is
+material: it answers nothing, but may spell a learnt whole with what stands
+beside it, and is dropped a `CONCEPT` past the span's best.
 
 **Only what the answer stands on.** Three costly steps are resolved where the
 lightest derivation is, never for all it could reach, or the work would follow
