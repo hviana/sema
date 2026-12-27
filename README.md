@@ -113,10 +113,13 @@ flowchart TB
   R2("route")
   R3("route")
   R4("route")
-  P{{"one price, one question:<br><i>&quot;how much of what you asked<br>did this route fail to account for?&quot;</i>"}}
+  P{{"one price, one question:<br><i>&quot;how much of what you asked<br>did this route fail to account for?&quot;</i>&nbsp;"}}
   A(["<b>the lightest answer wins</b> — and arrives<br>tagged with the route that produced it"])
   Q q@--> W
-  W --- R1 & R2 & R3 & R4
+  W r1@--- R1
+  W r2@--- R2
+  W r3@--- R3
+  W r4@--- R4
   R1 a@--> P
   R2 b@--> P
   R3 c@--> P
@@ -127,6 +130,10 @@ flowchart TB
   b@{ animation: slow }
   c@{ animation: slow }
   d@{ animation: slow }
+  r1@{ animation: slow }
+  r2@{ animation: slow }
+  r3@{ animation: slow }
+  r4@{ animation: slow }
   w@{ animation: fast }
   classDef ask fill:#0969da26,stroke:#0969da,stroke-width:2px
   classDef way fill:#8250df26,stroke:#8250df,stroke-width:2px
@@ -575,14 +582,14 @@ independent, weight-free AI research alive.
 
 ### Academic purpose:
 
-<b><a href="mailto:hv5088@gmail.com">hv5088@<wbr>gmail.com</a></b>
+<a href="mailto:hv5088@gmail.com"><kbd><b>hv5088@gmail.com</b></kbd></a>
 
 </td>
 <td width="50%" align="center">
 
 ### Commercial licensing:
 
-<b><a href="mailto:reis.marcelo@gmail.com">reis.marcelo@<wbr>gmail.com</a></b>
+<a href="mailto:reis.marcelo@gmail.com"><kbd><b>reis.marcelo@gmail.com</b></kbd></a>
 
 </td>
 </tr>
