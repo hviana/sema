@@ -2,7 +2,7 @@
 // instances is a PATH of whatever length the corpus shows, replayed in order
 // from what the question's slot names.
 //
-// THE READING (traverse.ts, `pathSteps`, `replayOf`, `slotSteps`,
+// THE READING (paths.ts, `pathSteps`, `replayOf`; instances.ts, `slotSteps`,
 // `describedSteps`; evidence.md).  An instance `Who is the paternal
 // great-grandmother of Z?` answered `The mother of Y2 is W.` is reached from
 // `Z` through facts that each hold the entity the next one stands on: `Z
@@ -15,12 +15,6 @@
 // its entity — a description other forms hold, or one fact it witnesses — is
 // applied first: stripped from an instance's derivation, prefixed to the
 // question's.
-//
-// MEASURED on a constructed genealogical world (version 3: 2,276 people, 66
-// instances, 172 questions): 59 → 138 correct; depth 3–5 from 0 to 42 of 42; a
-// frame composed with a description no instance asks, 0 → 9 of 12; wrong
-// first hops 52 → 9.  With the instances' answers scrambled, so that no path
-// joins filler and answer, the reading transfers nothing.
 //
 // Pinned:
 //   157.1 three steps: a paternal great-grandmother is read off three instances;

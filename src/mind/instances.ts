@@ -271,8 +271,7 @@ function describedSteps(
 }
 
 /** THE RELATION, READ OFF ANOTHER INSTANCE — the exact tier's second reading,
- *  asked only when no establishing context of `id`'s continuations is
- *  witnessed outright.
+ *  asked where the question's frames say more of it than witnessing did.
  *
  *  `When was the director of film Jinpa born?` reaches `Pema Tseden`, whose
  *  date-of-birth fact is established by `Pema Tseden date of birth`: the
@@ -470,9 +469,8 @@ export function readsOffInstances(ctx: MindContext): boolean {
  *  climb's points and the response's resonance inventory — the forms
  *  `reference` reads as instances (`Precomputed.frames`) — taken alternately,
  *  each most corroborated first, forms that lead somewhere only, at most
- *  `chainReach(W)` of them: the exact tier's own floor.  Reading only the
- *  points missed co-instances the resonance ranked (measured: +7/−0 answers
- *  over three 2Wiki fixtures, grandparent derivations above all). */
+ *  `chainReach(W)` of them: the exact tier's own floor.  The points alone miss
+ *  co-instances the resonance ranks. */
 export function instanceProposals(
   ctx: MindContext,
   whole: { points?: readonly number[]; forms?: readonly number[] },
@@ -532,8 +530,6 @@ export function relationFrames(
   // each form (its bytes, filler and relations) is kept on the question
   // (`instanceBook`) and every later material pays only the frame check.
   const book = instanceBook(whole!);
-  // The question's own entity between a frame — read by the rule that reads
-  // an instance's, once per frame.
   // What the question's own slot says between a frame — read by the rule an
   // instance's is, once per frame.
   const slotAt = (

@@ -1,7 +1,7 @@
 // 188-a-form-with-a-span-left-out.test.mjs — the question writes a stored
 // form's opening and its close, one after the other.
 //
-// THE READING (traverse.ts, `heldPoints`, `leftOut`; evidence.md).  A stored
+// THE READING (points.ts, `heldPoints`, `leftOut`; cover.md).  A stored
 // form the question spells with one span missing is no site of recognition,
 // which reads bytes: `Frances Carpenter` is not `Frances Aretta Carpenter`,
 // and an exchange asked without one of its words is not that exchange.  The
@@ -15,12 +15,6 @@
 // and leads elsewhere, the corpus tells the position apart and the question
 // names neither (`discriminates`); and where the bytes the question writes
 // are themselves a form that leads somewhere, the exact reading stands.
-//
-// MEASURED.  2Wiki fixtures (240 two-hop questions, the second fixture never
-// read while this was written): 204 → 213, none lost — nine people asked by
-// a shorter name.  The trained store's gate (188 stored exchanges asked
-// perturbed, the second draw held out): 149 → 165, none lost; one byte
-// deleted 26 → 32 of 32, one word removed 13 → 23 of 30.
 //
 // Pinned:
 //   188.1 a name with a part left out is the stored name, and the chain goes

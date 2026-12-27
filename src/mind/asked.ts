@@ -105,8 +105,8 @@ export const none = (): AskedEntry => ({ named: null, spans: new Map() });
  *    it only where the corpus licenses it, whole question or walk alike;
  *  - the question's runs of stored windows, outside `id` and what a product
  *    restated, common or rare (a word every other question uses is still used
- *    for something); the run that best tells the continuations apart ranks them, its best
- *    ahead of the next by `significanceBar` — a RANKING floor, not a test of
+ *    for something); the run that best tells the continuations apart ranks
+ *    them, its best ahead of the next by `significanceBar` — a RANKING floor, not a test of
  *    chance: the bar's 3σ is the null of independent vectors, and uses are
  *    bundles of halos that share the corpus's common company (measured on
  *    two 300-question stores: of four continuations against a question run,
@@ -290,7 +290,7 @@ export function witnessedEntry(
   // at the √N cap the read may have cut the named one off, so "none of these is
   // named" and "this is the named one" are both unfounded — and this is exactly
   // where witnessing would read most.  The tier abstains, metered, and the
-  // distributional ladder decides as it always has.
+  // distributional ladder decides.
   if (nx.length >= hubBound(ctx)) {
     if (ctx.meter) ctx.meter.askedReadsSaturated++;
     return null;

@@ -111,16 +111,8 @@ test("1b — different CAST schemas are weighed by their OWN explanatory power, 
   const cast = decide.inputs.filter((i) => i.role.startsWith("cast"));
   assert.ok(cast.length >= 1, "CAST must contribute a candidate at all");
 
-  // THE PROPERTY, MEASURED WHERE IT IS STILL OBSERVABLE.  This test asserted
-  // TWO CAST candidates whose weights diverge, and it can no longer: on this
-  // fixture the comparison schema now honestly DECLINES (its analog is
-  // frame-tier and dismisses stored query content, which is precisely what
-  // test/50 pins), leaving redirection as the only schema that fires.  Three
-  // replacement queries were measured hoping to reach a halo-tier comparison
-  // here — "The Sistine Chapel ceiling was painted by Michelangelo.", "The
-  // Pieta was sculpted by Michelangelo.", "How is Michelangelo like Il
-  // Divino?" — and none produces a second CAST candidate either.  The junk
-  // comparison that USED to supply it is the defect, not the coverage.
+  // On this fixture redirection is the only schema that fires: the question
+  // names no analog, so there is no comparison (test/50).
   //
   // What the shared-span bug would still show, with one schema, is this: a
   // CAST candidate carrying the whole WEAVE's alignment would account the same
@@ -128,9 +120,7 @@ test("1b — different CAST schemas are weighed by their OWN explanatory power, 
   // same unexplained label.  Schema-specific accounting means it accounts what
   // ITS OWN two points cover — here redirection explains "The " that cover and
   // recall both leave unexplained, so its label is strictly SHORTER than
-  // theirs and different in content.  That is the same property the weight
-  // spread was evidence for, read directly off the accounting instead of
-  // through two candidates.
+  // theirs and different in content.
   const castLabel = label(cast[0]);
   const others = decide.inputs
     .filter((i) => !i.role.startsWith("cast"))

@@ -2,8 +2,8 @@
 // other instances carries what EVERY instance's entity is, not only how the
 // path leaves it, and every way the path reached it.
 //
-// THE READING (paths.ts, instances.ts; evidence.md).  `Which child of Y is a medic?` answered `The
-// occupation of C is surgeon.` is the derivation `· child → · occupation` from
+// THE READING (paths.ts, instances.ts; evidence.md).  `Which child of Y is a
+// medic?` answered `The occupation of C is surgeon.` is the derivation `· child → · occupation` from
 // Y — and Y has other children.  What selects C is a fact of C the question
 // never spells: every instance's child is a surgeon.  The facts each entity on
 // an instance's path holds, with the entity cut out (`The occupation of · is
@@ -13,11 +13,6 @@
 // once per depth with every way the search reached it there, so two relations
 // to one child (`child`, `heir`) are both read, whichever the corpus deposited
 // first.
-//
-// MEASURED on a constructed world (examples answered with the deciding fact):
-// selection by a condition the question does not spell, 1 and 4 of 6 by
-// deposit order → 6 of 6 in both orders; with the answers scrambled nothing
-// changes; the 2Wiki fixtures and the 31.7M-node battery are unchanged.
 //
 // Pinned:
 //   158.1 the condition selects the branch, in either deposit order, traced or

@@ -124,8 +124,9 @@ export function licence(
   const asked = rival === null && isForm;
   // One that writes some of a form may leave to the question it is cut from what
   // that one says for both: `… of France and Germany?`; what a premise answered
-  // is missing from it, whatever it writes there.  That one is read among what was proposed for it too: what another
-  // form contests there, no stretch settles.
+  // is missing from it, whatever it writes there.  That one is read among what
+  // was proposed for it too: what another form contests there, no stretch
+  // settles.
   const whole = !asked && isForm && within !== undefined &&
     spans.length > 0 &&
     (within.answered !== null ||

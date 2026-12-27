@@ -403,7 +403,7 @@ export function namedContinuations(
  *
  *  BOUNDED: predecessor reads share one √N budget across the candidates (see
  *  the loop below), asked cheapest first; past it the tier abstains for the
- *  rest, metered, and the ladder decides as before.
+ *  rest, metered, and the ladder decides.
  *  Each form is read at most to the material's length — a form longer than
  *  everything at hand cannot be wholly witnessed without repeating it. */
 function askedContinuations(

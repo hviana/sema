@@ -1,7 +1,7 @@
 // 155-the-relation-read-off-another-instance.test.mjs — a question's relation
 // is identified through ANOTHER INSTANCE of the same question.
 //
-// THE READING (traverse.ts, `byCoInstance`; evidence.md).  A stored context the
+// THE READING (instances.ts, `byCoInstance`; evidence.md).  A stored context the
 // question witnesses in every byte but ONE contiguous span is a CO-INSTANCE:
 // the question's own frame around a different filler (`Where was Peter Jackson
 // born?` against `Where was the director of film Beat Girl born?` leaves
@@ -14,12 +14,8 @@
 // content, names that node's continuation for the same relation — `born`
 // becomes `place of birth` without either equivalence or frame being stored.
 //
-// MEASURED on 2WikiMultihopQA: 58% of compositional questions phrase the
-// second relation differently from its stored label.  With the evidence
-// triples of 300 held-out rows plus 261 one-hop questions about OTHER entities
-// (built from other rows by replacing the first hop's phrase with its
-// referent), compositional answers went 35 → 65 of 133; no test entity had a
-// one-hop question of its own.
+// Most two-hop questions phrase the second relation otherwise than its stored
+// label, so witnessing alone names few of them.
 //
 // Pinned:
 //   155.1 the second hop's relation is read off another instance of the frame;

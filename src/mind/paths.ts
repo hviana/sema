@@ -362,8 +362,8 @@ function opensFrom(
   return out;
 }
 
-/** The breadth-first search a derivation is read by: from `z`, through facts each established by a context holding
- *  the entity the search stands on, until `arrive` completes some ways at the
+/** The breadth-first search a derivation is read by: from `z`, through facts
+ *  each established by a context holding the entity the search stands on, until `arrive` completes some ways at the
  *  depth it stands at — the shortest the corpus holds.  Each entity expanded
  *  is one read of its facts out of `allowance`, each establishing context read
  *  one out of `searchReads`; a hub is not expanded, and a search that spends

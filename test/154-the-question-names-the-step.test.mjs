@@ -8,18 +8,11 @@
 // when one of those questions is witnessed by the asker's bytes plus the node
 // being followed.
 //
-// THE DEFECTS IT CLOSES, measured on the 31.7M-node store and on 5,236 held-out
-// 2WikiMultihopQA compositional questions deposited exactly as the trainer
-// deposits their evidence triples (example/train_base/corpora/wiki2.ts):
-//   • the forward choice among a node's continuations read popularity only, so
-//     `Who is the father of Frederick II?` answered the most-poured of his
-//     eight facts (his citizenship) — the father fact's own establishing
-//     question `Frederick II father` lay wholly inside the question;
-//   • the walk consumed EVERY form recognised inside the first hop's answer, the
-//     entity the hop introduced included, so the chain could not step past it
-//     (3 pivot steps over 133 compositional questions);
-//   • the second hop's establishing question is held by neither the question
-//     (1% of the 5,236) nor the first hop's fact, only by both (41%).
+// Read without it, a node's continuations are told apart by popularity alone
+// (`Who is the father of Frederick II?` answers his citizenship, though
+// `Frederick II father` lies wholly inside the question), and a second hop has
+// nothing to name it: its establishing question is held by neither the question
+// nor the first hop's fact, only by both.
 //
 // Pinned:
 //   154.1 witnessing is order-free, complete or nothing, credits a window to the
@@ -36,17 +29,16 @@
 //         query's sole argument;
 //   154.7 a comparison needs the question to name two things: an analog
 //         evidenced only by windows the dominant holds, or by scaffolding, is
-//         not compared (it used to glue its bare question onto the answer);
+//         not compared;
 //   154.8 an argument the question holds only under the response's
 //         equivalence (`Man At Bath` for the stored `Man at Bath`, inside the
 //         question) still binds: the climb proposes it, canonical containment
 //         decides;
 //   154.9 a fragment with ONE continuation answers another question too when
-//         it never was a context itself: suffix inheritance gave `ther` the
+//         it never was a context itself: suffix inheritance gives `ther` the
 //         fact of the context it first found reused (`Otto the Great
-//         mother`), and the cover voiced it for `Anne of Kiev's grandmother`.
-//         (A form learnt as a context keeps its one continuation: the
-//         definition, bridge and ALU suites fail without that exception.)
+//         mother`), which is no answer for `Anne of Kiev's grandmother`.
+//         (A form learnt as a context keeps its one continuation.)
 //   154.12 …and is found among ALL the climb's points: a title cased otherwise
 //         shares few windows with its stored form and ranks low.
 //   154.21 a subject of several questions answers none it is not asked by
