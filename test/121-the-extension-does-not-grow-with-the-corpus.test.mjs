@@ -1,26 +1,18 @@
 // 121-the-extension-does-not-grow-with-the-corpus.test.mjs — the POST-GROUNDING
-// extension must be flat in the corpus too.
+// extension is flat in the corpus too.
 //
-// THE LAW, applied one layer out.  test/119 pins that the DERIVATION's work does
-// not grow with the corpus.  But the answer also passes through the post-grounding
-// extension (`reason()`), and bounded-reads.md does not care which layer does the
-// work: a bigger store may answer differently, never buy arbitrary computation for
-// the same answer.
+// test/119 pins that the DERIVATION's work does not grow with the corpus.  The
+// answer also passes through the post-grounding extension (`reason()`), and
+// bounded-reads.md does not care which layer does the work: a bigger store may
+// answer differently, never buy arbitrary computation for the same answer.
 //
-// MEASURED BEFORE THIS TEST EXISTED, one call per size:
-//
-//     N= 250 / 500 / 1000 / 2000  ⇒  reasonSteps 1, reasonAccountedBytes 11,
-//                                     pops 338 (k = 0.000), same answer
-//
-// THE BARS ARE THE REPO'S OWN (trap 4 — no new numbers): test/89 asserts k < 1 for
-// agenda pops ("only outright linear growth is the forbidden case … so this asserts
-// the law itself", measured 1.40 unfixed → 0.54 fixed).  The exponent helper is
-// test/14's `logLogSlope`, copied because suites here are standalone.
+// The bar is test/89's k < 1 ("only outright linear growth is the forbidden case"),
+// and the exponent helper test/14's `logLogSlope`, copied because suites here are
+// standalone.
 //
 // THE ANTI-VACUITY GUARD IS THE POINT: `reasonSteps ≥ 1` at every size.  Most
-// fixtures in this repository answer before the extension can run — measured five
-// times over in the closure work — and a flat curve for an extension that never
-// runs would prove nothing at all.
+// fixtures answer before the extension can run, and a flat curve for an extension
+// that never runs would prove nothing.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

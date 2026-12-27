@@ -1,16 +1,12 @@
-// 146-the-contains-gate.test.mjs — `contains`, the one gate no producer ever closes.
+// 146-the-contains-gate.test.mjs — `contains`, the one gate no producer closes.
 //
-// WHAT IS PINNED.  The formula above `admissible` is written with CONTAINS as a term, and the
-// engine's three producers all declare it true (measured: the only `contains:` literals in src/
-// are reasoning.ts's absorb, pivot and fusion — all constants).  So the gate cannot reject
-// anything today, and this file makes that state explicit rather than accidental:
+// `admissible` is written with CONTAINS as a term, and every producer of the engine
+// (reasoning.ts: the absorb, the pivot, the fusion) declares it true.  This file
+// makes that explicit rather than accidental:
 //
 //   • the clause WORKS when it is told false — the law is not ignoring the field;
-//   • and a layer that wants to END a walk does it by offering nothing (`null`), not by declaring
-//     a step that is not a continuation.
-//
-// The second half is the contract; the first is the proof that the field is real.  A gate that
-// neither fires nor is exercised is indistinguishable from a field that was forgotten.
+//   • and a layer that wants to END a walk does it by offering nothing (`null`), not
+//     by declaring a step that is not a continuation.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

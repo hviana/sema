@@ -1,20 +1,10 @@
 // 109-the-pivot-is-counted.test.mjs — how far the reasoner hopped is a
-// BEHAVIOUR, so it is observable without a rationale.
+// BEHAVIOUR, so it is observable without a rationale: `meter.ts` counts the pivots
+// (AGENTS §6).
 //
-// WHY THIS EXISTS.  EXTENSION (the study's gap 3): the pivot does not stop when
-// the question is already satisfied — it hops on while the answer still contains
-// an unconsumed learnt context (`reasoning.ts`: the loop breaks only on a null
-// pivot, a null forward step, an unchanged answer, or a restatement).  That is a
-// property of how far the chain went, and until now it was visible only through
-// `pivotStep` in the rationale — which PERTURBS the search (measured: appending
-// text to a refusal note changed a traced answer).  `meter.ts` is the untraced
-// view and the one home for a counter name (AGENTS §6).
-//
-// WHAT IS PINNED.  The pivot is counted on the fixture where the multi-hop
-// genuinely needs it (test/23's two-fact chain), untraced.  The assertion is
-// "at least one", so it stays true whether or not the EXTENSION fix changes how
-// many hops a satisfied question takes — the drift itself gets its own test
-// once the criterion for "satisfied" is measured.
+// Pinned on the fixture where the multi-hop genuinely needs one (test/23's two-fact
+// chain), untraced, as "at least one": how many hops a question takes is not this
+// file's claim.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

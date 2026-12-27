@@ -98,26 +98,11 @@ function unknownInput(targetBytes) {
 // TRAINING — constant-rate ingestion + exact recall at scale
 // =========================================================================
 
-// ── why the OLD constant-rate test missed the real regression ───────────────
-// The earlier guard poured several `corpus()` batches into one growing store and
-// compared early-vs-late wall-clock KB/s. It missed the real regression for two
-// reasons this rewrite removes:
-//
-//   1. It timed BATCHES of scaffolding-sharing pairs. `corpus()` pairs share a fixed
-//      frame ("query … please?"), so most of each later batch DEDUPS — the costly
-//      path (intern + INDEX a new node) is rarely hit, and per-batch KB/s stays
-//      flat regardless of store size.
-//   2. WALL-CLOCK at test scale is too noisy to assert on: GC and scheduling
-//      jitter swamp the signal over a few thousand deposits, so any strict
-//      degradation bound is either flaky or so loose it catches nothing.
-//
-// The real degradation lived in the vector index (rabitq-ivf) and is now guarded
-// DETERMINISTICALLY at its own layer (testScalabilityWithoutCache, on the
-// cache-independent storage-read count). HERE we assert the same contract end to
-// end through the Mind, also by STORAGE READS rather than time: the work one
-// recall touch does in the content index must be set by the query, not by how
-// many vectors the store holds. Reads are exact and jitter-free, so the bound can
-// be strict and the test fast.
+// The contract is measured by STORAGE READS, not by time: what one recall touch
+// reads of the content index must be set by the query, not by how many vectors the
+// store holds. Reads are exact and jitter-free, so the bound can be strict and the
+// test fast; wall clock at this scale is neither. test/35-ivf pins the same at the
+// index's own layer.
 
 // A genuinely-novel experience of distinctive words — every call interns fresh
 // leaves/branches and indexes new gists (the expensive path), so the store grows

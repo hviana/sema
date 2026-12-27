@@ -1,24 +1,16 @@
-// 65-ann-recall.test.mjs — the ACCURACY half of rabitq-ivf's speed/accuracy
-// trade, pinned to a measured baseline.
+// 65-ann-recall.test.mjs — the ACCURACY half of rabitq-ivf's speed/accuracy trade.
 //
 // Every geometry constant in the sub-library (rotation `rounds`, `queryBits`,
-// `efSearch`/nprobe, SPLIT_MAX, and the estimator's own arithmetic) buys speed
-// by giving up recall. Nothing measured the recall, so nothing could be
-// changed: a faster encoder that quietly lost neighbours looked exactly like a
-// faster encoder. These assertions are that missing half — an optimisation is
-// free only if it holds this line.
+// `efSearch`/nprobe, SPLIT_MAX, and the estimator's own arithmetic) buys speed by
+// giving up recall, and an encoder that quietly loses neighbours looks exactly like
+// a faster one.  An optimisation is free only if it holds these floors.
 //
-// Deliberately SELF-CONTAINED: vectors are real Sema gists, but folded here
-// from generated text rather than read out of sema.*, so the test is
-// deterministic, needs no trained store, and cannot drift when one is
-// retrained.
-//
-// Absolute recall here (~74%) runs higher than the ~71% measured against the
-// trained store (100,000 gists sampled from sema.*, 400 queries, exact-cosine
-// ground truth): generated word-salad folds to an easier distribution than a
-// real corpus. The FLOORS are what matter, and they are set from what this
-// file itself measures, with margin for the estimator's quantisation noise —
-// never from what looked good on a different distribution.
+// Deliberately SELF-CONTAINED: vectors are real Sema gists, but folded here from
+// generated text rather than read out of a trained store, so the test is
+// deterministic and cannot drift when a store is retrained.  Generated word-salad
+// folds to an easier distribution than a real corpus: the FLOORS are what matter,
+// and they are set from what this file itself measures, with margin for the
+// estimator's quantisation noise.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

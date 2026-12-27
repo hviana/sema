@@ -1,27 +1,10 @@
-// 38-reason-restate-guard.test.mjs — reason()'s multi-hop chain
-// (absorbForward/pivotStep) must not walk onto a fixpoint whose bytes are
-// ALREADY PRESENT in the query.
+// 38-reason-restate-guard.test.mjs — reason()'s multi-hop walk must not land on
+// bytes ALREADY PRESENT in the query.
 //
-// Traced live (analyze_training.ts, dialogue D): a scaffolding-dominated
-// query ("Can you help me with something?", accumulated on top of "Hello,
-// how are you today?Hello! How can I assist you today?") legitimately
-// grounds (recallByResonance tier 2, consensus-floor-gated) on an unrelated
-// but well-corroborated anchor.  reason() then hops FORWARD from that
-// grounding across two further, ungated steps and lands on the literal
-// bytes "Hello" — content already sitting in the query's own first turn.
-// The final answer is that bare, contextless echo.
-//
-// recallByResonance already refuses exactly this shape at grounding time —
-// three separate guards (`restates`, tier 2's subspan check, tier 0b's
-// argument-binding subspan check) all reject a candidate whose bytes are a
-// proper byte-subspan of the query, because voicing them back only restates
-// part of the question.  reason() is the one place that walks MULTIPLE
-// additional hops past the initial (already-vetted) grounding, and it had
-// no equivalent guard — every hop only checked structural novelty
-// (`consumed`), never whether the result had drifted onto something the
-// query already contains.  Fix: apply the same restates/subspan guard,
-// verbatim, to reason()'s own hop candidates — no new tuned constant, just
-// the existing convention applied where it was missing.
+// A question can ground on an anchor that leads on, hop after hop, to content the
+// query itself holds: `Hello`, from its own first turn.  Voicing that back only
+// restates part of the question.  So a hop is refused where what it lands on is
+// already said, in whatever spelling, unless the question still asks it.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

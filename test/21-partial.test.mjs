@@ -1,35 +1,17 @@
 // 21-partial.test.mjs — leveraging the PARTIAL results of an experience.
 //
-// Sema learns a fact or experience as a continuation EDGE between two interned
-// trees, and answers by resonating a query to a learnt node and following the
-// graph. The recall machinery has always treated a learnt CONTEXT as reachable
-// down to its interior — `link` reach-indexes the whole `from` subtree, and the
-// consensus climb (test 17) resonates a reworded QUESTION's distinctive
-// sub-regions and climbs the parents-DAG to the context they agree on.
+// Sema learns a fact as a continuation EDGE between two interned trees.  A query
+// that names only a PORTION of a stored answer — a distinctive interior slice of
+// it — must reach that experience as a slice of a stored question does:
 //
-// The CONTINUATION seat was the missing half. A query that names only a PORTION
-// of a stored answer — a distinctive interior slice of an experience, an
-// intermediate node of the continuation's DAG — had nothing to resonate to: only
-// the answer ROOT was indexed, so the answer's discriminative interior was
-// invisible and a partial-answer query landed on noise. Yet this is exactly the
-// symmetric case: an intermediate node of a fact/experience should be a
-// first-class resonance anchor, reachable and climbable like any other, so the
-// graph can reason from the part to the whole.
-//
-// The fix completes that symmetry with the machinery already there:
-//   • `link` reach-indexes BOTH subtrees, so every experience's interior (context
-//     AND continuation) is resonance-findable — while keeping each ROOT the sole
-//     MERGE target, so enlarging reach never enlarges the merge candidate set
-//     (the over-merge pathology the lazy index exists to avoid);
+//   • `link` indexes the subtrees of BOTH sides, so an experience's interior,
+//     context and continuation alike, is findable by resonance;
 //   • `edgeAncestors` collects a node bearing an edge in EITHER direction, so the
-//     climb grounds an answer-interior slice on the continuation that owns it,
-//     exactly as it already grounds a question slice on its context.
+//     climb grounds an answer-interior slice on the continuation that owns it.
 //
-// These assertions pin the capability: a query that is only an INTERIOR SLICE of
-// a stored answer resolves to its own experience, not a random neighbour. The
-// aggregate bar clears comfortably with the fix and collapses without it (whole-
-// answer-root indexing answers essentially none of these), so a regression that
-// re-buries the continuation interior fails here.
+// Pinned: a query that is only an INTERIOR SLICE of a stored answer resolves to its
+// own experience, not to a neighbour.  Indexing whole answers alone would answer
+// essentially none of these.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -116,12 +98,9 @@ test("a slice of a stored answer's INTERIOR resolves to its own experience", asy
   await store.close();
 
   const total = got.filter((g) => g.ok).length;
-  // The fix scores well over half here; whole-answer-root indexing (the old
-  // behaviour) answers essentially none of these — every probe is an interior
-  // slice, indexed only once its experience's whole subtree is reach-indexed.
-  // The bar is set generously below the fix's score to absorb ANN/codec jitter
-  // while a reversion (re-burying the continuation interior) drops to ~0 and
-  // fails.
+  // Every probe is an interior slice, reachable only because its experience's
+  // whole subtree is indexed: without that this drops to ~0.  The bar leaves room
+  // for the estimator's noise.
   assert.ok(
     total >= 5,
     `only ${total}/${PROBES.length} interior-slice queries resolved — ` +

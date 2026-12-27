@@ -339,7 +339,7 @@ test("ONE INSTANCE: agreement needs two — a lone exemplar licenses nothing", a
 });
 
 test("the window floor applies PER SLOT, not to the query", async () => {
-  // `gcc` / `zig` are three bytes — under one river window, where byte overlap
+  // `gcc` / `zig` are three bytes — under one window, where byte overlap
   // is chance.  The first slot is a good referent; the second is not, and one
   // bad slot refuses the binding rather than being dropped.
   const m = await mindWith([
@@ -464,7 +464,7 @@ test("a projection that carries the ASKER's own occupant is untouched", async ()
 });
 
 test("a sub-quantum difference does not trip the gate", async () => {
-  // Below one river window byte overlap is chance, not a displaced slot.
+  // Below one window byte overlap is chance, not a displaced slot.
   const m = await mindWith([
     ["What is the capital of France?", "Paris"],
     ["Who wrote Hamlet?", "Shakespeare"],

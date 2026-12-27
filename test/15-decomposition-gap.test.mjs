@@ -1,15 +1,10 @@
-// 15-decomposition-gap.test.mjs — validation of the node-graph rewrite.
+// 15-decomposition-gap.test.mjs — parts are shared, addressable, and rewritten.
 //
-// The old gap: a deposit was one opaque "whole"; its parts were invisible and
-// equal deposits never merged. The rewrite removes "the whole" entirely. Memory
-// is now a content-addressed node graph where every node — leaf, interior, or
-// root, with no distinction — is interned by RESONANCE: a new subtree reuses an
-// existing node when their gist vectors are within τ. So equal (and similar)
-// subtrees collapse to one shared node, a former root becomes an interior child
-// of a larger deposit by reference, and every span is individually addressable.
-//
-// These assertions are the old GAP assertions, flipped: what used to be silence
-// / opacity is now sharing / addressability.
+// Memory is a content-addressed node graph: every node — leaf, interior, or root,
+// with no distinction — is interned by its CONTENT, so equal subtrees are one node,
+// a former root becomes an interior child of a larger deposit by reference, and
+// every span is individually addressable.  A question is rewritten part by part and
+// recomposed to a fixpoint.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -41,7 +36,7 @@ test("identical content is stored once (compaction)", async () => {
 
 // ── 2. A larger deposit REUSES a contained deposit's nodes (real sharing) ─
 test("a larger deposit reuses a contained deposit's nodes", async () => {
-  const W = 4; // the river-fold quantum (space.maxGroup)
+  const W = 4; // the window (space.maxGroup)
   const SHORT = "the quick brown fox";
   const LONG = "the quick brown fox jumps over the lazy dog";
 
@@ -62,8 +57,8 @@ test("a larger deposit reuses a contained deposit's nodes", async () => {
   const cBoth = c.store.nodeCount();
   await c.store.close();
 
-  // If parts were opaque wholes (the old design), the two deposits would cost
-  // their full sum. Sharing means LONG absorbs SHORT's subtree by reference, so
+  // If parts were opaque wholes, the two deposits would cost their full sum.
+  // Sharing means LONG absorbs SHORT's subtree by reference, so
   // the combined store is far smaller than the sum — and barely more than LONG
   // alone, since SHORT's nodes already live inside it.
   assert.ok(
@@ -77,9 +72,8 @@ test("a larger deposit reuses a contained deposit's nodes", async () => {
   // ROOT plus the nodes on its RIGHT SPINE — the groupings that end where
   // SHORT ends and therefore cannot exist inside LONG, which groups straight
   // through that boundary ("ck brown fox" in SHORT is "ck brown fox jumps
-  // over " in LONG).  That spine is as deep as the tree, so a constant 2 was
-  // only ever right for one particular segmentation; under content-defined
-  // cuts the depth is a property of the content.  The bound below is the same
+  // over " in LONG).  That spine is as deep as the tree, and the depth is
+  // a property of the content.  The bound below is the same
   // 1/W the honesty-density and site-length rules already use, and it states
   // the actual claim: SHORT's incremental cost is a small fraction of its
   // standalone cost.  If sharing broke outright the delta would be ~cShort
@@ -94,8 +88,8 @@ test("a larger deposit reuses a contained deposit's nodes", async () => {
   );
 });
 
-// ── 3. Similar (not identical) parts merge via semantic merge ────────────
-test("near-variant merges into base via semantic merge", async () => {
+// ── 3. A near-variant shares every part the change left alone ────────────
+test("a near-variant shares the parts it has in common with the base", async () => {
   const base = "the quick brown fox jumps";
   const variant = "the quick brown foxx jumps"; // one byte off
 
@@ -105,16 +99,15 @@ test("near-variant merges into base via semantic merge", async () => {
   await m.ingest(variant);
   const added = m.store.nodeCount() - n0;
 
-  // The near-variant shares most structure with the base. Semantic merge
-  // collapses similar subtrees, so the added node count is small.
+  // Only the segments the change touches, and the spine above them, are new.
   assert.ok(
     added < n0,
-    `near-variant must merge heavily (base has ${n0} nodes, added only ${added})`,
+    `a near-variant must share heavily (base has ${n0} nodes, added only ${added})`,
   );
   await m.store.close();
 });
 
-// ── 4. Every part is individually addressable (the gap, fixed) ───────────
+// ── 4. Every part is individually addressable ───────────────────────────
 test("interior parts of a deposit are stored and addressable", async () => {
   const m = mk();
   await m.ingest("the quick brown fox jumps over the lazy dog");

@@ -260,8 +260,7 @@ test("B2: per-turn perception cost does not grow with the accumulated context", 
   const finalCtx = perTurn[perTurn.length - 1].ctx;
 
   // ALIGNMENT IS THE LOUD ONE.  When the cumulative context resolves exactly,
-  // the quadratic alignment family never has to run.  Before the boundary
-  // agreement was fixed this reached 3.1e7 cells on a 579-byte context, so a
+  // the quadratic alignment family never has to run, so a
   // ceiling here is the single most sensitive regression signal in the file.
   const worstAlign = Math.max(...perTurn.map((p) => p.align));
   assert.ok(
@@ -441,9 +440,8 @@ test("D3: a deposited context resolves through the plain path", async () => {
 });
 
 test("D4: an unrelated deposit sharing a byte prefix is harmless", async () => {
-  // This used to need a continuation-bytes proof, because a wrong guess
-  // changed the TREE. Nothing is imposed now, so a coincidental prefix simply
-  // reuses identical segments and both deposits keep their own correct trees.
+  // Nothing is imposed on the fold, so a coincidental prefix simply reuses
+  // identical segments and both deposits keep their own correct trees.
   const mind = newMind();
   await mind.ingest("what is two plus two", "four");
   await mind.ingest("what is two plus two hundred", "two hundred and two");
@@ -714,9 +712,8 @@ test("F1: every turn of a trained conversation is answered exactly", async () =>
     const got = (await mind.respondTurnText(conv, u)).response.trim();
     if (got !== want) wrong.push({ u, want, got });
   }
-  // Before the boundary agreement was fixed this scored 3/10, and the failures
-  // were not silence but CONFIDENT WRONG ANSWERS from later turns — so a floor
-  // here guards meaning, not just recall.
+  // A turn that does not resolve is answered with a later turn's answer, so this
+  // guards meaning, not just recall.
   assert.deepEqual(
     wrong,
     [],
@@ -848,37 +845,22 @@ test("F3: the conversation API is never WORSE than respond() on the same bytes",
 // ═══════════════════════════════════════════════════════════════════════
 // G. A CACHE MAY ELIDE WORK, NEVER OBSERVATION
 //
-// THE FIFTH BUG THIS FILE EXISTS TO PREVENT RECURRING.  `_resolvedSubtrees`
-// records a subtree's {id, len} and NOTHING about its descendants' spans.
-// foldTree's fast path returned on a hit without recursing, so it fired
-// `visit` ONCE for the subtree root where a cold walk fires once per node.
+// `_resolvedSubtrees` records a subtree's {id, len} and NOTHING about its
+// descendants' spans.  `visit` is not instrumentation: recognise() emits its SITES
+// from it and attention's collectRegions votes over what it yields.  So foldTree
+// takes its fast path only when NOBODY IS WATCHING: with a visitor present it still
+// walks, and the cache is what it soundly is, an elision of the store probes, not
+// of the traversal.  Otherwise an answer would depend on what was computed BEFORE.
 //
-// `visit` is not instrumentation.  recognise() emits its SITES from it and
-// attention's collectRegions votes over what it yields, so a warm cache
-// silently shrank the evidence those mechanisms saw — the answer could change
-// because of what had been computed BEFORE, which is unreproducible by
-// construction and is the same hazard as bug 4, one level up.
-//
-// It was not an edge case.  The incremental fold deliberately shares prefix
-// segment OBJECTS across turns (~99% reuse, section B), so a conversation's
-// prefix is warm from its second turn on; meanwhile recogniseMemo/climbMemo
-// are keyed on exact query BYTES, which a GROWING context never repeats.
-// Warm subtrees + missed memos is the unprotected quadrant, and it is where
-// every real conversation lives.  Measured before the fix: recognising an
-// identical context with a warm prefix lost 67-92% of its leaves (772->204,
-// 589->47, 872->291, 377->37) while `sites` stayed EQUAL — invisible to any
-// coarse count, and invisible to F1/F3, which passed throughout.
-//
-// The fix: take the fast path only when NOBODY IS WATCHING.  With a visitor
-// present foldTree still walks, and the cache degrades to what it soundly is —
-// an elision of the store probes, not of the traversal.  G1-G3 pin the
-// observation; G4 pins that the elision itself survives, so a future
-// optimisation cannot "fix" the cost by quietly deleting the cache, and G5
-// pins the behaviour the whole machine exists for.
+// The quadrant is where every real conversation lives: the incremental fold shares
+// prefix segment OBJECTS across turns, so a conversation's prefix is warm from its
+// second turn on, while recogniseMemo and climbMemo are keyed on exact query BYTES,
+// which a GROWING context never repeats.  G1-G3 pin the observation; G4 pins that
+// the elision itself survives, and G5 the behaviour the whole machine exists for.
 // ═══════════════════════════════════════════════════════════════════════
 
 /** Every node reachable from a root that carries a subtree-cache entry AND has
- *  children — a branch entry is exactly what the old fast path skipped INTO,
+ *  children — a branch entry is exactly what a fast path skips INTO,
  *  so a test with none of these proves nothing. */
 const cachedBranches = (mind, n) => {
   let c = 0;
@@ -990,9 +972,8 @@ test("G2: a warm PREFIX cannot change recognition of a GROWN context", async () 
 });
 
 test("G3: recognise() is idempotent under a warm cache, memo bypassed", async () => {
-  // The memo used to be load-bearing for CORRECTNESS: with it bypassed, a
-  // second call on the SAME bytes found fewer sites than the first (observed
-  // live: 31 -> 5).  The memo is an accelerator again only while this holds.
+  // The memo is an accelerator only while a second call on the SAME bytes, with it
+  // bypassed, finds the same sites as the first.
   const mind = newMind();
   await teach(mind, CONV, "");
   const bytes = enc(CONV.join(""));

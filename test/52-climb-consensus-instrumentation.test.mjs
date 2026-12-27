@@ -130,13 +130,9 @@ test("2. an exact chunk region is selected canonically, without an ANN query", a
 // ═══════════════════════════════════════════════════════════════════════════
 
 test("2b. a region the store holds votes through its own node, not a window inside it", async () => {
-  // The exact anchor of a chunk region used to be a W-window inside it.  On
-  // a trained store nearly every W-window is held by more than √N contexts
-  // and abstains, so a region naming ONE context exactly cast no vote unless
-  // the estimator happened to find the very node the store can address — on
-  // the 900 MB store a stored sentence asked without its last mark went
-  // silent, and with this anchor its perturbed askings went from 31 to 47
-  // answered of 94.  The fold node of the region's own bytes is the anchor.
+  // On a trained store nearly every W-window is held by more than √N contexts and
+  // abstains, so a region that names ONE context exactly can say so only through
+  // the fold node of its own bytes: that node is the anchor.
   const m = mk();
   await m.ingest([
     ["The harbour master of Port Elowen keeps the tide ledger.", "Yes."],

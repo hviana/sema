@@ -384,10 +384,9 @@ test("a halo accumulates poured signatures and gates on mass", async () => {
 // turn) into a halo again and again — once per later turn of every conversation
 // that quotes it. That shared prefix is a recurring node, so its halo mass piles
 // up without bound as the corpus grows, swamping the genuine company it kept and
-// polluting concept/synonym recall. That is the "edges and halos are reinforced
-// on every call" behaviour applied where it must NOT be.
+// polluting concept/synonym recall.
 //
-// The fix reinforces the halo on the CHANGED part — what THIS deposit added over
+// So a deposit pours the halo on the CHANGED part — what THIS deposit added over
 // the previous one (found by diffing the perceived trees through interned ids, so
 // it is modality-agnostic and separator-free) — not the whole accumulated blob.
 //

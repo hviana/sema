@@ -1,23 +1,15 @@
 // 104-composition-is-reported.test.mjs — every composition of an answer is
 // VISIBLE in the rationale.
 //
-// THE GAP THIS CLOSES.  `joinWithBridge` (resonance.ts) is the composition step
-// every out-of-search assembly shares: it asks the corpus for a learnt
-// connector between two pieces, and on a miss it joins them BARE and emits a
-// `bridgeMiss` step — never silent.  CAST's projection-to-continuation join
-// bypassed it with a bare `concat2`, and that single bypass is the whole of the
-// gluing the study measured: `"Steel is hard"` + `"wet"` came back as
-// `"hardwet"`, `"eva director father"` + `"The father of Gustaf Molander…"` as
-// `"fatherThe"`, the real store's `"Dutch.na"`.  The house rule is NOT "never
-// join bare" — it is "joined bare, and REPORTED", so that a reader of the
-// rationale can see the seam and its pieces.  The bypass made the seam
-// invisible, which is why the gluing survived an audit that read rationales.
+// `joinWithBridge` (resonance.ts) is the composition step every out-of-search
+// assembly shares: it asks the corpus for a learnt connector between two pieces,
+// and on a miss joins them BARE and emits a `bridgeMiss` step.  The rule is not
+// "never join bare", it is "joined bare, and REPORTED", so that a reader of the
+// rationale sees the seam and its pieces.
 //
-// WHAT IS PINNED.  On the fixture below the join IS a miss (this tiny corpus
-// attests no connector between the two pieces), so the step must exist and must
-// name BOTH pieces.  The answer must still USE the followed content — test/39
-// pins that the follow is unaffected, and a fix that refuses the join instead
-// of reporting it would silently drop the evidence.
+// On the fixture below the join IS a miss (this tiny corpus attests no connector
+// between the two pieces), so the step must exist and name BOTH pieces.  The
+// answer must still USE the followed content, which test/39 pins.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

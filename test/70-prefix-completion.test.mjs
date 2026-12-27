@@ -9,7 +9,7 @@
 // It is a RETRIEVABILITY gap, not a semantic one.
 //
 // The mechanism has NO notion of text: no separator, no character class, no
-// "word".  Its only structural quantity is W, the river's grouping window.  So
+// "word".  Its only structural quantity is W, the window.  So
 // these fixtures are readable prose only for the reader's benefit -- every
 // assertion below is about bytes and geometry.
 

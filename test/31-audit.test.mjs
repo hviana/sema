@@ -1,11 +1,14 @@
-// 31-audit.test.mjs — flip points pinned by the inference-path audit.
+// 31-audit.test.mjs — decision boundaries of the inference path, each pinned.
 //
-// Each section freezes a decision boundary the audit found unguarded:
 //   A. Response provenance (honesty read-out)
-//   B. express() confidence floor (no fabrication from unrelated vectors)
-//   C. Perfect-self-match reverse recall with MULTIPLE predecessors
+//   B. express(): no fabrication from unrelated vectors
+//   C. Reverse recall of a shared answer, with MULTIPLE predecessors
 //   D. The reason() echo gate (a query that is itself a learnt continuation)
-//   E. consensusFloor — one derived formula, shared by its two consumers
+//   E. consensusFloor — one derived formula, shared by its consumers
+//   F. The rationale sees the pipeline end to end
+//   G. Runs of an answer in its context; halo mass as evidence
+//   H. The ALU's declines are counted, and its memo changes no answer
+//   I. The two readings of "contained"; a dangling id is safe and counted
 //
 // The assertions describe BEHAVIOUR only.
 

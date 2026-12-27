@@ -1,5 +1,5 @@
 // 58-subquantum-sites.test.mjs — at hub scale, a recognised form shorter
-// than one river window (W) is CHANCE, not evidence.
+// than one window (W) is CHANCE, not evidence.
 //
 // recognition.emit is the single choke point every pass emits sites through.
 // Below W, byte overlap carries no identity information, the same floor

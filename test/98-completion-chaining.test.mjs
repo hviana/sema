@@ -1,24 +1,15 @@
-// 98-completion-chaining.test.mjs — the completion recursion NESTS, and the
-// two properties that make that reachable are pinned here.
+// 98-completion-chaining.test.mjs — the completion recursion NESTS, and the two
+// properties that make that reachable are pinned here.
 //
-// `graph-search.ts`'s `recompleteNode` used to refuse any re-cover inside a
-// re-cover (`recompleteOpen.size > 0`), so a chain through a PRODUCED composite
-// stopped after a single recomposition: the depth the A*LD substrate licenses
-// was unreachable.  The recursion now nests, but only through ACCEPTED
-// completions and only along the produced form's own parts — and with per-query
-// work that stays the answer's (test/89 pins the cost).
+// `graph-search.ts`'s `recompleteNode` re-covers a produced composite, and a
+// re-cover may open another, but only through ACCEPTED completions and only along
+// the produced form's own parts, with per-query work that stays the answer's
+// (test/89 pins the cost).
 //
-// WHY THESE AND NOT test/15's sibling recompositions: those exercise chains whose
-// parts all live INSIDE the query's own span ("a e", "x y", "p q r"); they pass
-// even with `recompleteNode` disabled outright.  Its fixpoint test reaches a
-// produced composite, but only one recomposition deep.  The cases here fail on the pre-change tree:
-//   1. the chain stops at the intermediate composite ("m n", not "z"), and
-//   2. the nested derivation never reaches the rationale.
-//
-// MEASURED on the pre-change tree (this file's fixtures):
-//   respondText("seed") === "m n"   (one recomposition)
-//   rationale moves      = no `fuse`, no `recompose`
-// After the change: "z", and both moves present.
+// test/15's sibling recompositions exercise chains whose parts all live INSIDE the
+// query's own span; here every part after the first hop is PRODUCED:
+//   1. the chain does not stop at the intermediate composite ("m n", not "z"), and
+//   2. the nested derivation reaches the rationale (`fuse`, `recompose`).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

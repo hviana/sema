@@ -1,30 +1,11 @@
-// 101-alignment-gap-bound.test.mjs — the alignment's gap bound SAYS SO when it
-// bites.
+// 101-alignment-gap-bound.test.mjs — the aligner bridges a divergence of
+// any length.
 //
-// THE GAP THIS CLOSES.  `alignAround` matches a query against a stored context
-// by sweeping for the next common run of ≥ W bytes, with each side's gap
-// bounded by `chainReach(W)` = W².  When the sweep ends with material still
-// unmatched on BOTH sides, the alignment stopped because of that BOUND — and
-// nothing reported it: `match.ts` emitted no trace at all.  A reader of the
-// rationale therefore saw a substituted answer (the frame filled with ANOTHER
-// instance's filler) with no way to tell that the answer's own span had been
-// refused by a cap.
-//
-// MEASURED BOUNDARY (W = 4, cap = 16).  Against a learned
-// `Book a table at <filler> tonight.` → `Your table at <filler> is booked.`
-// frame, a NOVEL filler binds while it fits the cap and is replaced by a stored
-// instance's filler once it does not:
-//
-//     filler 7 B  → answer quotes the asker's filler   (bound)
-//     filler 12 B → answer quotes the asker's filler   (bound)
-//     filler 18 B → answer carries ANOTHER filler      (substituted)
-//     filler 30 B → answer carries ANOTHER filler      (substituted)
-//
-// THIS FILE PINS THE REPORT, not the substitution: the step must exist and must
-// carry the derived cap, so the bound is auditable at the point it truncates
-// (AGENTS §6).  The substitution itself is the scope defect a later lot fixes;
-// when it is fixed, this file's behavioural control (a filler inside the cap is
-// quoted back) stays true and the report stays reachable.
+// `alignAround` matches a query against a stored context by finding the next run
+// of ≥ W bytes both hold.  Its work is proportional to the bytes a run spans, so
+// nothing caps the gap between two runs: a divergence far longer than
+// `chainReach(W)` = W² is one substitution, of the pair's own extent.  The control
+// asserts what that buys: a frame quotes the asker's own filler back.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -62,11 +43,8 @@ async function frame(n = 60, opts = {}) {
 /** A novel filler of exactly `len` bytes, never ingested. */
 const novel = (len) => "zephyr quartz lantern ".repeat(3).slice(0, len).trim();
 
-// THE LAW'S ASSERTION, straight on the aligner.  There is no bound to report
-// any more: the sweep's work is proportional to the bytes a run spans, so a
-// divergence far past the old arity bound (chainReach(W) = 16) is simply
-// bridged, on both sides, by finding the next common run.
-test("a divergence far past the old arity bound is bridged, not truncated", () => {
+// Straight on the aligner: a divergence far past chainReach(W) = 16.
+test("a divergence far past chainReach is bridged, not truncated", () => {
   const enc = new TextEncoder();
   const head = "the common head of the frame ";
   const tail = " and the common tail of the frame";
@@ -93,7 +71,7 @@ test("a divergence far past the old arity bound is bridged, not truncated", () =
   );
 });
 
-test("control: a filler inside the cap is quoted back, and the fixture is live", async () => {
+test("control: a short filler is quoted back, and the fixture is live", async () => {
   const filler = novel(12);
   const { mind } = await frame();
   const answer = (await mind.respondText(
@@ -101,6 +79,6 @@ test("control: a filler inside the cap is quoted back, and the fixture is live",
   )).replace(/\0+/g, "").trim();
   assert.ok(
     answer.includes(filler),
-    "inside the cap the frame binds the asker's own filler",
+    "the frame binds the asker's own filler",
   );
 });

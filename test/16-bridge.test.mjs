@@ -23,10 +23,9 @@ import { SQliteStore } from "../dist/src/store-sqlite.js";
 //                    (a space, a ".", or a whole phrase), so it is inserted
 //                    even though the asker never wrote it.
 //
-// The synthesised case is what these tests pin down. A previous refactor, with
-// no test guarding it, silently dropped synthesis — "icefire" answered
-// "coldhot" with the two rewrites run together, even when the store had learned
-// how "cold" and "hot" connect. That is the regression these tests forbid.
+// The synthesised case is what these tests pin down: "icefire" must not answer
+// "coldhot", the two rewrites run together, when the store has learned how
+// "cold" and "hot" connect.
 //
 // The graph signal: resonate the bare concatenation of the two result spans;
 // if a learned form both BEGINS WITH the left result and ENDS WITH the right,
@@ -95,9 +94,7 @@ test("bridge keeps the asker's connector when it coheres", async () => {
 // ("ice fire" → "cold hot"). The moment the store ALSO learns a phrase that
 // happens to contain those answers ("cold or hot"), the cover search must still
 // rewrite each part cleanly — it must not let the phrase's chunks bleed into a
-// part and turn "cold" into "or hot". (Before the fix, this regressed "ice fire"
-// from "cold hot" to "or hothot": the fuse/resolve rules absorbed a completed
-// rewrite into an unrelated learned phrase chunk.)
+// part and turn "cold" into "or hot".
 test("learning a connector phrase does not corrupt the rewrites", async () => {
   const base = mk();
   await base.ingest([["ice", "cold"], ["fire", "hot"]]);

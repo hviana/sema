@@ -1,31 +1,17 @@
 // 36-already-answered-fusion.test.mjs — a point of attention whose own
-// learnt continuation is ALREADY present later in the query must not be
-// fused in again.
+// learnt continuation is ALREADY present in the query must not be fused in again.
 //
-// This is Category A of a two-part defect found while investigating a
-// multi-turn dialogue's garbled fusion ("Thank you very much!" fused with
-// unrelated points of attention).  One of those points (root "Hello",
-// anchor of the greeting) traced back to substantial, genuine regions —
-// not noise — and its learnt continuation ("Hello! How can I assist you
-// today?") was found to be VERBATIM present earlier in the query, because
-// it was Sema's own prior reply, appended by addTurn the same way any turn
-// is appended.  Re-surfacing it is redundant: the query has already spoken
-// its own answer.
+// In a conversation the greeting is a genuine point of attention, and what it leads
+// to ("Hello! How can I assist you today?") is already there: it was the reply.
+// Re-surfacing it is redundant.
 //
-// Deliberately turn-agnostic and Mind-bookkeeping-free: Mind's multi-turn
-// API is strictly a computational optimization (incremental fold reuse) —
-// it must never be the thing inference depends on for correctness.  This
-// check uses only what already exists for ANY accumulated byte stream,
-// single-shot or multi-turn: `follow()` (the same content-addressed
-// continuation walk's own echo guard already uses,
-// `ctx.store.prevCount(qId) > 0`, just applied per-candidate-root instead
-// of to the whole query) and plain byte containment.  A query that embeds
-// its own prior exchange — via real respondTurn(), or a caller manually
-// pasting a transcript into one respond() call — is caught identically.
+// The check is turn-agnostic: the multi-turn API is a computational optimization
+// (incremental fold reuse), never something inference depends on for correctness.
+// A query that embeds its own prior exchange, via respondTurn() or a transcript
+// pasted into one respond() call, is treated identically.
 //
-// (Category B — coincidental echo of a short, generic CURRENT-turn phrase
-// against unrelated corpus content, unrelated to staleness — is a SEPARATE
-// matter: test/37.2.)
+// (A coincidental echo of a short, generic current-turn phrase against unrelated
+// content is a separate matter: test/37.2.)
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

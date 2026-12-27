@@ -101,11 +101,9 @@ test("142.2 the walk ends at the refusal, with the satisfying answer untouched",
 // for the law to filter would be wrong here, and its own fallbacks must therefore be
 // INTERNAL to one offer call — which is what the engine's layer does.
 //
-// WHAT THIS DOES NOT SETTLE, and must not be read as settling: the walk reads every
-// reason the layer stopped as exhaustion, and the audit found six of them (exhausted,
-// candidate refused, cycle, read bound, no structure, layer done).  `enumerationExhausted`
-// in reasoning.ts now makes that claim observable; proving the claim TRUE is the open
-// decision the audit left (its section 18.6), not something this test asserts.
+// Why the layer stopped is told apart in the rationale (`enumerationExhausted`,
+// `pivotCandidateRefused`, `absorbCandidateRefused`, reasoning.ts); that nothing
+// more could have been offered is not what this test asserts.
 test("142.3 a refusal ends the walk, and is not retried", async () => {
   const enc = (t) => new TextEncoder().encode(t);
   // Refused on the law's own ground; admitted for carrying a window (both from 142.1).

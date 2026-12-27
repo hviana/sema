@@ -110,7 +110,7 @@ test("1b — different CAST schemas are weighed by their OWN explanatory power, 
   // On this fixture redirection is the only schema that fires: the question
   // names no analog, so there is no comparison (test/50).
   //
-  // What the shared-span bug would still show, with one schema, is this: a
+  // What a shared span would still show, with one schema, is this: a
   // CAST candidate carrying the whole WEAVE's alignment would account the same
   // query bytes as the mechanisms that read the whole query, and report the
   // same unexplained label.  Schema-specific accounting means it accounts what

@@ -67,11 +67,8 @@ test("learn to extract a NAME, then extract it from unseen sentences", async () 
 // contexts with no content but one frame is below the scale at which anything
 // can discriminate, and it is not a shape a real corpus takes.
 //
-// Deliberately STRENGTHENED rather than relaxed while being fixed: the two
-// original queries are kept verbatim and two more unseen capitals are asserted
-// alongside them, so this cannot pass by the same coincidence it used to fail
-// by.  If extraction regresses on this relation, four assertions now catch it
-// instead of two.
+// Two more unseen capitals are asserted beside the two queries, so that the
+// relation cannot pass by coincidence.
 test("the SAME mechanism learns a different relation: the capital", async () => {
   const mind = await taught([
     ["The capital of France is Paris.", "Paris"],

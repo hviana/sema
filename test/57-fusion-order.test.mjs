@@ -1,28 +1,17 @@
-// 57-fusion-order.test.mjs — a fused multi-topic answer must READ in the
-// order the question posed its topics.
+// 57-fusion-order.test.mjs — a fused multi-topic answer must READ in the order
+// the question posed its topics.
 //
-// fuseAttention sorts its pieces by `start`, their position in the query.
-// Every attention ROOT carries its own start.  `primary` did not: it was
-// given forest[0].start — the FIRST root's position — which is primary's own
-// source only when primary happens to come from that root.  When it does
-// not, primary sorts to a position it never occupied.
+// The fusion sorts its pieces by their position in the query.  Every attention ROOT
+// carries its own start; the grounded answer's position is the earliest query byte
+// its own grounding stands on, never the start of whichever root came first:
 //
-// Observed live on the 17.9M-node trained store:
 //   "What is the capital of France? And what is 2 + 2?"
-//     -> "4The capital city of France is Paris."
-// Both pieces were correct; only the order was wrong.  The ALU result, whose
-// evidence is the "2 + 2" span at the END of the query, had inherited the
-// France root's start of 0.
 //
-// primary's position is now the earliest query byte its own grounding stands
-// on: `accounted` when non-empty, else the computed span (a pure computation
-// is priced out of `accounted` by cover — the same cost-ladder-vs-coverage
-// distinction think() already draws for the fusion remainder).
+// answers France first and `4` second, though the computation is what grounded.
 //
-// NOT under test: the missing separator between the pieces.  joinWithBridge
-// splices only a LEARNT connector; when the corpus holds none the pieces join
-// bare.  Inventing a space would synthesize bytes the store never saw, which
-// this system does not do — bare joining is the honest degradation.
+// NOT under test: the missing separator between the pieces.  joinWithBridge splices
+// only a LEARNT connector; when the corpus holds none the pieces join bare.
+// Inventing a space would synthesize bytes the store never saw.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -105,7 +94,7 @@ test("2b. a topic is never ECHOED back instead of answered", async () => {
   //
   // Asserted in BOTH orders because the echo appeared in only one: which topic
   // got echoed depended on whether the climb landed on the question node or
-  // the answer node, so a single-order test passes while the bug is live.
+  // the answer node, so a single order would not show it.
   // ITS OWN CORPUS, DELIBERATELY. The file's shared `trained()` fixture cannot
   // reproduce this: with five same-frame facts the climb often commits only
   // ONE point, so there is no second topic to echo and the test would pass

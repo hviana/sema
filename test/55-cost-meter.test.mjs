@@ -245,8 +245,7 @@ test("9c. a recursive read is one read, not one per node descended", async () =>
   await mind.respondText(QUERY);
   const c = mind.lastCost.counters;
   // bytesRead is the byte VOLUME, byteReads the number of read REQUESTS.
-  // Reconstructing a branch used to charge one read per node descended, which
-  // made byteReads track tree size — it read as ~1 byte per read.  Real reads
+  // Reconstructing a branch is one read, however many nodes it descends.  Real reads
   // return whole forms, so the volume must comfortably exceed the count.
   assert.ok(c.byteReads > 0 && c.bytesRead > 0);
   assert.ok(
@@ -753,10 +752,8 @@ test("19. the floor is read on the pooled vote, not on one region", async () => 
 });
 
 test("21. the price's second term has one definition, and it is the complement", async () => {
-  // `spanBytes` collapsed four copies of the same `reduce` (audit, etapa 6).
-  // Since the value did NOT change, the lot is only pinned if something would
-  // fail when the helper sums the wrong thing — so this test uses an input where
-  // the two candidate readings DIFFER.
+  // This uses an input where the two candidate readings of the helper DIFFER, so
+  // summing the wrong thing fails.
   // PATH ONLY: the span algebra moved to the closure law's home
   // (src/mind/derivation.ts) when the law was extracted; the assertions below
   // are untouched and still pin the same contract.

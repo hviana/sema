@@ -1,34 +1,13 @@
-// 103-alignment-gap-budget.test.mjs — a learned frame's slot is bounded by the
-// PAIR, not by the write side's arity; the WORK is bounded by a declared budget.
+// 103-alignment-gap-budget.test.mjs — a learned frame's slot is as long as
+// the PAIR makes it.
 //
-// THE GAP THIS CLOSES.  `alignAround` bounded each side's gap by
-// `chainReach(W)` = W².  A learnt frame whose slot is longer than that could not
-// be aligned, so the frame binding produced no candidate and a cheaper
-// mechanism answered instead — measured on a
+// A gap's LENGTH is how far two byte strings diverge, a fact about the pair, and
+// no cap on work may stand for it.  So on a
 // `Book a table at <filler> tonight.` → `Your table at <filler> is booked.`
-// frame: at 18, 24, 30 and 36 bytes `bindReference` reported the cap and the
-// answer came back carrying ANOTHER instance's filler ("bravo1").
-//
-// Bounding the work instead is the fix, and the two questions are genuinely
-// different: the gap's LENGTH is how far the two byte strings actually diverge
-// (a fact about the pair), while the WORK is how many (queryGap, contextGap)
-// pairs the sweep examines, which is what a cost bound must limit — reaching a
-// gap of size G costs about G²/2 pairs, so a length bound is a work bound only
-// by accident, and at the wrong scale.
-//
-// WHAT IS PINNED: the asker's OWN filler comes back.  The old defect used to be
-// reproduced by injecting a tiny budget; that knob is gone because there is no
-// budget any more — the sweep indexes the context's windows and walks the
-// query's, so its work is proportional to the bytes a run spans and its reach is
-// the bytes' own.  There is nothing to make artificially small, and nothing that
-// silently drops a far continuation:
-//
-//     filler 18/20/24 B   → the asker's own filler   (the pair's own extent spans it)
-//
-// Beyond what the frame's own instances can span (measured: from ~30 bytes) a
-// DIFFERENT cause takes over — the frame inventory drops to a single instance,
-// and the licence correctly refuses to voice from one exemplar.  That is the
-// reference mechanism's own gate, not this bound, and it is not asserted here.
+// frame, a filler longer than `chainReach(W)` = W² still comes back as the ASKER'S
+// own, never another instance's.  Beyond what the frame's own instances span the
+// licence refuses to voice from one exemplar: that is `reference`'s gate, and is
+// not asserted here.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -69,7 +48,7 @@ const answer = async (mind, filler) =>
   (await mind.respondText(`Book a table at ${filler} tonight.`))
     .replace(/\0+/g, "").trim();
 
-test("the default budget spans it, and the answer quotes the ASKER's filler", async () => {
+test("a long filler is spanned, and the answer quotes the ASKER's filler", async () => {
   const filler = novel(24);
   const { mind } = await frame();
   const got = await answer(mind, filler);
@@ -79,7 +58,7 @@ test("the default budget spans it, and the answer quotes the ASKER's filler", as
   );
 });
 
-test("an 18-byte slot is spanned too — the boundary moved off W²", async () => {
+test("a slot just past W² is spanned too", async () => {
   const { mind } = await frame();
   for (const len of [18, 20, 24]) {
     const filler = novel(len);

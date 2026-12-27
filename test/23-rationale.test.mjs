@@ -4,7 +4,7 @@
 // is a DERIVATION over explicit facts — and `inspectRationale` reads that
 // derivation out, as it happens, for debugging the engine and for a human to
 // follow the reasoning. This file pins the STRUCTURAL CONTRACT of that trace so
-// a refactor of the inference path cannot silently break it:
+// a change to the inference path cannot silently break it:
 //
 //   • a step's ordering is incremental and unique (the `index`);
 //   • the dependency graph is sound — every `parent` and every `dependsOn`

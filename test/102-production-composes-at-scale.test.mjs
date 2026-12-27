@@ -1,35 +1,16 @@
 // 102-production-composes-at-scale.test.mjs — a produced composite is
 // decomposed by ITS OWN TREE, at every corpus size.
 //
-// THE GAP THIS CLOSES.  `recompleteNode` re-covers a node an edge produced, and
-// it seeds that re-cover from `recogniseSpan(bytes)` filtered to the node's own
-// kids.  Above the `atomIsHub` flip the recognition of a produced span returns
-// the WHOLE and deliberately suppresses its atoms (the off-boundary
-// suppression), so the kid filter admitted nothing and the chain ended at the
-// intermediate composite.  Measured on
+// `recompleteNode` re-covers a node an edge produced.  Above the `atomIsHub` flip
+// the recognition of a produced span names the WHOLE and not its atoms, so the
+// node's own kids seed the re-cover directly: they ARE its decomposition.
 //
 //     seed → "p q" → (p→r, q→s) → "r s" → "m n"
 //
-// below the flip it reached "m n" with `fuse`+`recompose`; above it stopped at
-// "p q" with neither, and the trace showed `recognise("p q") ⇒ form "p q"`
-// alone.  The node's own kids ARE its decomposition — the machine that built
-// the composite stated its parts — so they seed the re-cover directly, and a
-// kid recognition already offers is skipped (below the flip the seed set is
-// byte-identical to what it was).
-//
-// WHY THE FIXTURE CROSSES THE FLIP.  The property was never false below it: the
-// whole point is that composition must not depend on corpus size.  The flip sits
-// between N = 3 658 (composes) and N = 4 174 (did not), so the fixture ingests
-// 4 400 filler pairs, exactly as test/99 does for the join.
-//
-// WHAT IS PINNED.
-//   1. the answer above the flip EQUALS the answer below it (scale invariance,
-//      asserted as one comparison rather than two magic strings);
-//   2. above the flip the composition is reported — `fuse` and `recompose`
-//      appear in the rationale, so the fix is visible in the rationale and not
-//      just in the bytes;
-//   3. the chain still ends where the graph ends ("m n"), so the fix does not
-//      invent depth.
+// The fixture ingests 4,400 filler pairs, past the flip, as test/99 does for the
+// join.  Pinned: the answer above the flip EQUALS the one below it; above it,
+// `fuse` and `recompose` appear in the rationale; and the chain ends where the
+// graph ends ("m n").
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -102,7 +83,7 @@ test("above the flip the composition is reported, not just performed", async () 
   );
 });
 
-test("the fix does not invent depth: the chain still ends at the graph's end", async () => {
+test("no depth is invented: the chain ends at the graph's end", async () => {
   const { mind } = await atScale();
   const answer = text(await mind.respondText("seed"));
   assert.notEqual(answer, "r s", "it must not stop at the parts it followed");

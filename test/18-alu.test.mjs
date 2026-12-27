@@ -22,7 +22,7 @@ import { Alu, QueryParser } from "../dist/src/alu/src/index.js";
 //     having learned no arithmetic, because the ALU grounds it.
 //   • NO PRIVILEGE — a computation competes like every candidate: a learnt fact
 //     that explains the same bytes at the same price wins by the declared
-//     order, and a query with no operation behaves exactly as before.
+//     order, and a query with no operation gets no candidate of the ALU.
 
 const mk = () => new Mind({ seed: 7 });
 
