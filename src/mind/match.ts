@@ -363,7 +363,13 @@ export function alignAround(
     qe++;
     se++;
   }
-  const matched: Array<[number, number]> = [[qs, qe]];
+  // Under a window it is chance, as every run is: the sweep starts from the
+  // seed itself, unless the seed's run is all there is of the query.
+  if (qe - qs < W && qe - qs < q.length) {
+    qs = qe = qo;
+    ss = se = co;
+  }
+  const matched: Array<[number, number]> = qe > qs ? [[qs, qe]] : [];
   const gaps: AlignGap[] = [];
   // THE SWEEP IS STRUCTURAL, NOT ENUMERATIVE.
   //

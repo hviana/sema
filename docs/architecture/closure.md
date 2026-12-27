@@ -17,7 +17,7 @@ extend into facts nobody asked for.
 | `accounted` | the asker's spans its steps explain, a cost quantity                                |
 | `remainder` | what the asker still owes, per span, at the `W` floor; empty means **closed**       |
 | `cost`      | its position on the ladder                                                          |
-| `fixed`     | a declared fixpoint: the query _is_ the context, so no transition is offered        |
+| `fixed`     | a declared fixpoint: the producer built the answer, so no transition is offered     |
 | `premise`   | the question starts here and asks past it: a derivation may not end on it           |
 | `used`      | the anchors the product speaks for; an empty set declares that it voices nothing    |
 | `through`   | the products it stood on before this one, in order                                  |

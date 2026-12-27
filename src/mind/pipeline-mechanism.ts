@@ -411,23 +411,14 @@ export interface MechanismResult {
    *  When absent, the pipeline uses `mech.provenance`. */
   provenance?: string;
 
-  /** This grounding is a COMPLETE trained answer — post-grounding must not
-   *  extend it.  Declared by the mechanism about its own result, exactly like
-   *  `accounted`/`used`; the decider honours the property and
-   *  never asks which mechanism set it, so the market stays uniform.
+  /** COMPLETE: the answer is bytes the mechanism BUILT, which no deposit says
+   *  (a frame with the asker's own thing set in it).  Nothing may go on from
+   *  them: a step taken through them would read the engine's construction as a
+   *  trained fact.  It becomes the derivation's `fixed` (derivation.ts).
    *
-   *  Set it only when the answer is a stored form's OWN continuation reached
-   *  through an identity claim about the query — i.e. the query IS some
-   *  trained context, so its continuation is the whole read-out and a further
-   *  multi-hop pivot would chain PAST the fact that produced the answer.
-   *  That is the same reasoning the walk's echo guard already applies to a
-   *  query that resolves exactly (see reasoning.ts); this carries the claim
-   *  for the mechanisms that establish the identity by another route.
-   *
-   *  Observed without it: the correct "What is the process of
-   *  photosynthesis?" grounding was pivoted forward four times, out of the
-   *  fact that answered it and into an unrelated "Hello! How can I assist you
-   *  today?" conversational turn. */
+   *  A stored continuation is never complete, however it was reached: whether
+   *  a chain goes past it or another topic joins it is the closure law's to
+   *  say, from what the question still asks. */
   complete?: boolean;
   /** A PIECE OF THE QUESTION: the answer depends on its one accounted stretch
    *  alone — it would be the same inside any question holding those bytes —

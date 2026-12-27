@@ -250,3 +250,47 @@ test("37.9 a stretch may leave to the rest of the question what it shares of it"
     await m.store.close();
   }
 });
+
+test("37.10 a topic other instances answer leaves the next one to be told", async () => {
+  // What precedents agree on is a stored continuation, not a construction: the
+  // question goes on past it, whichever of its topics comes first, and nothing
+  // of one topic's words is voiced with the other's answer.
+  for (
+    const { of, seen, asked, same, other, fact } of [
+      {
+        of: (x) => `What tariff group covers a ${x} woollen blanket?`,
+        seen: ["heavy", "striped", "quilted"],
+        asked: "fringed",
+        same: "T-7731",
+        other: ["What tariff group covers a garden rake?", "K-2045"],
+        fact: ["Where does the river Osmar end?", "Osmar ends at Lake Pell."],
+      },
+      {
+        of: (x) => `Which shelf keeps the ${x} winter rope?`,
+        seen: ["blue", "long", "waxed"],
+        asked: "braided",
+        same: "row nineteen",
+        other: ["Which shelf keeps the copper bell?", "row four"],
+        fact: [
+          "Who painted the Harbour at Dusk?",
+          "The Harbour at Dusk was painted by Oda Lind.",
+        ],
+      },
+    ]
+  ) {
+    const m = await mindOf([...seen.map((x) => [of(x), same]), other, fact]);
+    const [q1, a1] = [of(asked), same];
+    const [q2, a2] = fact;
+    for (
+      const [q, want] of [[`${q1} ${q2}`, [a1, a2]], [`${q2} ${q1}`, [a2, a1]]]
+    ) {
+      const got = await m.respondText(q);
+      assert.deepEqual(
+        got.split(want[0]).map((x) => x.trim()),
+        ["", want[1]],
+        `${q} → ${got}`,
+      );
+    }
+    await m.store.close();
+  }
+});

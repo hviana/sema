@@ -45,9 +45,9 @@ nothing about Peru), and says nothing.
 Frame: `moves = STEP · voiced + STEP`, one binding per carried referent and one
 edge followed; the matched frame and carried referents are `accounted`.
 Precedent: `2·STEP`; what the winning precedents matched is `accounted`, the
-rest pays `PASS` per byte. A constructed or precedent answer is `complete`; an
-identity reading is not. The floor is `2·STEP`, checked with `worthRunning`
-before `frames()`.
+rest pays `PASS` per byte. Only an answer that carries a referent is `complete`,
+being built; a constant one or a precedent's is a stored continuation. The floor
+is `2·STEP`, checked with `worthRunning` before `frames()`.
 
 ## Provenance
 

@@ -85,10 +85,10 @@ common.
 4. **Evidence travels.** A candidate carries `accounted` and `moves`, and
    optionally `reads`, `names`, `scaffolding` (spans of the question nothing
    recognised that the answer carries through; they break ties, and are not
-   voiced where they are asked again, `closure.md`), `complete` (a continuation
-   reached by identity, which nothing after grounding may extend), `used` (the
-   anchors it speaks for), `piece` (which composes) and `provenance`, honoured
-   whoever set them.
+   voiced where they are asked again, `closure.md`), `complete` (the answer is
+   built, said by no deposit: nothing after grounding may extend it), `used`
+   (the anchors it speaks for), `piece` (which composes) and `provenance`,
+   honoured whoever set them.
 
 ## Two disciplines
 

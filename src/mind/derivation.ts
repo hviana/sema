@@ -373,8 +373,9 @@ export interface DerivationState {
   /** COST — position on the one ladder (`graph-search.ts`'s MICRO/STEP/CONCEPT/
    *  PASS); the market takes the lattice minimum over it. */
   readonly cost: number;
-  /** FIXED — the producer SUPPLIED a fixed point: the query IS the context, so
-   *  no transition may consume this state.  Declared, never inferred. */
+  /** FIXED — the producer SUPPLIED a fixed point: the product is its own
+   *  construction, which no deposit says, so no transition may consume this
+   *  state.  Declared, never inferred. */
   readonly fixed?: boolean;
   /** PREMISE — the product is where the question starts from, not what it asks:
    *  a derivation that ends here has not answered.  Declared by the grounding;

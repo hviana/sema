@@ -245,8 +245,9 @@ async function bindFrame(
     // A CONSTRUCTED answer is complete: the walk must not take bytes the corpus
     // never said for a trained fact (the binding `Run gcc main.c` once pivoted
     // on to `then execute ./a.out`).  The asker's own referent read back is not
-    // constructed, and reasoning may go on from it (`Rome` → its fact).
-    complete: !identity,
+    // constructed, and reasoning may go on from it (`Rome` → its fact); nor is
+    // a constant one, which is what the instances lead to.
+    complete: voiced.length > 0 && !identity,
   };
 }
 
@@ -386,9 +387,6 @@ async function bindPrecedent(
     accounted: winner.by.flatMap((p) => p.matched.filter(([a, b]) => b > a)),
     // The precedent taken for the question, and the edges followed from it.
     moves: STEP + winner.moves,
-    // A stored continuation, but the question is not its context: nothing is
-    // walked on from it as though it were.
-    complete: true,
   };
 }
 

@@ -865,7 +865,7 @@ export async function think(
   // REPORTABLE, NOT SILENT.  A declared-complete grounding ends the derivation
   // here, and that decision is part of the derivation's shape: the reader of a
   // rationale must be able to see that the chain stopped because the mechanism
-  // claimed the query WAS the context, not because nothing followed.  The step
+  // built the answer, not because nothing followed.  The step
   // carries the claim, not a re-description of the answer — the extension is
   // skipped, so there is no output item to show.
   if (decided.complete) {
@@ -873,8 +873,8 @@ export async function think(
       "completeGrounding",
       [rItem(answer, provenance)],
       [],
-      "grounding declared complete — the query IS the context, so " +
-        "post-grounding extension is skipped",
+      "grounding declared complete — the answer is the mechanism's own " +
+        "construction, so post-grounding extension is skipped",
     );
   }
   // PUBLISHED, NOT RECOMPUTED: the same `uncovered` the gates below read.  A
