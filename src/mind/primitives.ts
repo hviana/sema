@@ -257,11 +257,9 @@ export function exactNaming(
 /** THE READ SIDE NAMES A BRANCH EXACTLY AS THE WRITE SIDE DID.  `intern`
  *  (store.ts) names a branch by its children; when they name none, it looks up
  *  the flat node over the same bytes and REUSES it (step 1b, "same bytes, same
- *  node") — so a deposit whose fold grouped `ver` + `!` was stored with the
- *  window `ver!` as that child.  Reading by the children alone
- *  cannot name such a deposit again: on a 31.7M-node store, 7 of 80 stored
- *  dialogue turns asked verbatim resolve to nothing.  Same order as the write
- *  side: the children first, the bytes when they name nothing — and an unnamed
+ *  node") — so a deposit whose fold grouped `ver` + `!` may be stored with the
+ *  window `ver!` as that child, and reading by the children alone could not name
+ *  it again.  Same order as the write side: the children first, the bytes when they name nothing — and an unnamed
  *  child does not settle it, since the write side minted that child and still
  *  reached step 1b. */
 function branchNaming(

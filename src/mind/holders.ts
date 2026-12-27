@@ -55,8 +55,7 @@ export function cachedRead(
 /** A node's first `limit` rows, from the cache when the page it holds answers
  *  that limit — a page shorter than the limit it was read under is the whole
  *  list, and one read under a larger limit holds this one's prefix (a LIMITed
- *  read keeps the full read's order).  Keyed by id alone, a page read under a
- *  small fan was handed, truncated, to a walk with a larger one. */
+ *  read keeps the full read's order). */
 function cachedPage(
   pages: Map<number, Page> | undefined,
   id: number,
