@@ -2108,10 +2108,11 @@ async function crossRegionVotes(
       );
       const cap = left.length + right.length + maxInterior;
 
-      // The graded ladder: exact DAG junction, then single-synonym, then —
-      // only when every DAG tier found nothing — structural-resonance.  `sides` (the two halo sibling lists) is loaded
-      // ONCE and reused by junctionSynonyms AND structural-resonance, so no
-      // ladder rung repeats a halo ANN query an earlier rung already paid for.
+      // The graded ladder: exact DAG junction, then one synonym, then two,
+      // then — only when every DAG tier found nothing — structural-resonance.
+      // `sides` (the two halo sibling lists) is loaded ONCE and reused by
+      // junctionSynonyms AND structural-resonance, so no ladder rung repeats a
+      // halo ANN query an earlier rung already paid for.
       const sides = await loadJunctionSynonymSides(ctx, left, right);
 
       let tier: CrossRegionTier = "exact";
@@ -2133,7 +2134,7 @@ async function crossRegionVotes(
         };
       }
       if (containers.length === 0) {
-        // Tier 2 — synonym containers: one side replaced by a halo sibling
+        // Synonym containers: one side replaced by a halo sibling, else both
         // (see junction.ts).
         const syn = await junctionSynonyms(
           ctx,
@@ -2290,9 +2291,9 @@ async function crossRegionVotes(
         confidence = structuralPick.proposal.effectiveScore;
         mutual = structuralPick.proposal.mutual;
       } else {
-        // Aggregate structural-tier trace — one per DAG tier that
-        // returned at least one container (exact or single-synonym); only aggregate counts and the final outcome are
-        // recorded, never every candidate.
+        // Aggregate structural-tier trace — of the DAG tier that returned a
+        // container; only aggregate counts and the final outcome are recorded,
+        // never every candidate.
         const structuralTrace: CrossRegionStructuralTrace | undefined = probe
           ? {
             tier: tier as "exact" | "single-synonym" | "double-synonym",
@@ -2404,9 +2405,9 @@ async function crossRegionVotes(
         }
         reach = r;
         idf = df;
-        // Confidence used by voting: exact junction = 1;
-        // single-synonym = the sibling's score, carried on the
-        // SynonymJunction the ladder selected.
+        // Confidence used by voting: exact junction = 1; a synonym's = the
+        // weaker replaced side's score, carried on the SynonymJunction the
+        // ladder selected.
         confidence = "confidence" in best ? best.confidence : 1;
         // The container spells every part, so what is left to weigh is how much
         // of the container the parts are.
@@ -2457,7 +2458,7 @@ async function crossRegionVotes(
       // disjointness is the disagreement test: a vote sharing even one root
       // with the junction corroborates it and keeps its say elsewhere.
       // Only EXACT DAG evidence may explain away ordinary votes (exact-vs-approximate.md).
-      // Single-synonym and structural-resonance may ADD
+      // Synonym tiers and structural-resonance may ADD
       // supporting evidence but never remove it: their evidence is itself
       // approximate (a sibling substitution, or an ANN guess), so treating
       // their byte-containment the way exact containment is treated would

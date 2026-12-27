@@ -45,7 +45,7 @@ export interface SynonymJunction extends Junction {
 
 /** The exact node ids and halo siblings resolved for one junction call's two
  *  sides — computed ONCE and reused by every ladder rung that needs them
- *  (junctionSynonyms' two tiers, and the structural-resonance tier beyond
+ *  (junctionSynonyms' two rungs, and the structural-resonance tier beyond
  *  it).  A failed synonym junction means only "no common DAG container was
  *  proven" — it does NOT mean the loaded siblings stop being useful. */
 export interface JunctionSynonymSides {
@@ -317,8 +317,8 @@ export function junctionContainers(
   );
 }
 
-/** Tier 2.5: synonym junctions — the container ascent (tier 1) applied to
- *  halo siblings of left and right.  When a distributional synonym of one
+/** SYNONYM JUNCTIONS — the container ascent applied to halo siblings of left
+ *  and right: one side replaced first, both only where no single one is held.  When a distributional synonym of one
  *  form participates in a learnt whole with the other form, the container
  *  between the synonym and the other side is valid evidence for the
  *  original pair.  The container evidence is exact (content-addressed DAG
@@ -326,9 +326,8 @@ export function junctionContainers(
  *  ascend); the relaxation is only in which form occupies one side — a
  *  distributional sibling rather than the exact form.
  *
- *  ONE expansion budget is shared by every sibling walk in this call, so
- *  cost is bounded at √N·W pops total regardless of how many siblings are
- *  tried.  A sibling whose bytes exceed `maxInterior` is skipped (it
+ *  ONE expansion budget is shared by every sibling walk of a rung, so its cost
+ *  is bounded (`readAllowance`·W pops) however many siblings are tried.  A sibling whose bytes exceed `maxInterior` is skipped (it
  *  cannot be junction-sized). */
 export async function junctionSynonyms(
   ctx: MindContext,
@@ -342,7 +341,7 @@ export async function junctionSynonyms(
   const s = sides ?? await loadJunctionSynonymSides(ctx, left, right);
   if (s.leftId === null && s.rightId === null) return [];
 
-  // ── Tier 2.5a: single-synonym — one side replaced by a halo sibling ──────
+  // ── Single-synonym — one side replaced by a halo sibling ─────────────────
   // ONE shared expansion budget across BOTH directions.
   const singleBudget = sharedBudget ??
     { n: readAllowance(ctx) * ctx.space.maxGroup };

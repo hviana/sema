@@ -10,10 +10,11 @@ inherits the estimator's error, and an identity minted from one corrupts every
 count built on it; a content address cannot be near-but-wrong. So vectors (gists
 and halos) say where to look, and bytes say what is there. The one read of the
 whole question (`Precomputed.resonance`) puts its proposals in the order of the
-exact kernel on their bytes (`src/kernel.ts`), the climb elects the proposal
-that explains most of a region, and it of the region, where its conclusion holds
-more of the region than any other does (`electByMargin`, `attention.ts`), and
-recall answers by a stored form only where the question asks it (`Held.asks`,
+exact kernel on their bytes (`src/kernel.ts`); only a form too long to be read
+keeps its estimate. The climb lets the proposal speak that a region and it
+explain most of one another, and elects it where its conclusion holds more of
+the region than any other's does (`electByMargin`, `attention.ts`). Recall
+answers by a stored form only where the question asks it (`Held.asks`,
 `licence.md`).
 
 Two different contents never share an id (`store.md`). Thresholds gate breadth,
@@ -21,10 +22,10 @@ not truth.
 
 **A vector is for asking the index.** Between two spans whose bytes are at hand
 the kernel decides: it is what the cosine estimates, without the estimate's
-noise, and costs less than folding a gist. Only `express` reads cosines to
-decide, since the caller hands it a vector and nothing else; a vector does not
-tell a damaged byte from a replaced window, so it voices a form only where less
-than a window of it is missing.
+noise, and costs less than folding a gist. Only `express` reads gists to decide,
+since the caller hands it a vector and nothing else; a vector does not tell a
+damaged byte from a replaced window, so it voices a form only where less than a
+window of it is missing.
 
 ## Identity, equivalence, and the licence of a transfer
 
@@ -48,15 +49,15 @@ Three relations, never standing in for one another:
   the stored one stands, lead to the same continuation: `Did X pass away in E?`
   and `X end`); else **unread**.
 
-`substitutionGrade`: 0 refuted or below the proposal floor, 1 unread with
-company at `conceptThreshold` (counted), 2 shown; grade 1 transfers where
-nothing refutes, yielding to 2. Every substitution reads it, each side at its
-strongest grade (`licensedVariants`). A use names a step only at grade 2
-(`evidence.md`); a swapped span answers only where the corpus shows the swap
-(`licensedReading`). A canonical site swaps spelling, refused where its role and
-the member's meet below `significanceBar` on a side both read and the corpus
-writes the class in another spelling (`role.ts`, `writesForm`). Bars:
-`thresholds.md`.
+`substitutionGrade`: 0 refuted, or company below the bar; 1 unread, with company
+at `conceptThreshold` (counted); 2 shown, with company past `significanceBar`.
+Grade 1 transfers where nothing refutes, yielding to 2. Every substitution reads
+it, each side at its strongest grade (`licensedVariants`). A use names a step
+only at grade 2 (`evidence.md`); a swapped span answers only where the corpus
+shows the swap (`licensedReading`). A canonical site swaps spelling, refused
+where its role and the member's meet below `significanceBar` on a side both
+read, unless the corpus writes the class only as the member (`role.ts`,
+`writesForm`). Bars: `thresholds.md`.
 
 ## Graded ladders — exact first, never reordered
 
@@ -67,8 +68,8 @@ preferred and never overridden. A new matcher is a tier of the shared family
 - `resolve` (`mind/primitives.ts`): exact fold → canonical class
   (`canonResolve`, hash-then-verify).
 - `locate` (`mind/match.ts`): exact bytes → halo role (`substitutionGrade`).
-- `alignGraded` (`mind/match.ts`): literal `W`-gram runs → halo-matched sites →
-  climb proposals.
+- `alignGraded` (`mind/match.ts`): literal `W`-gram runs → halo-matched sites,
+  only where the runs leave the question uncovered.
 - junction `bridge` (`mind/resonance.ts`): containers by DAG ascent →
   continuation edges → halo-synonym containers → resonance.
 - `crossRegionVotes` (`mind/attention.ts`): exact joint containers → one synonym
@@ -83,12 +84,14 @@ preferred and never overridden. A new matcher is a tier of the shared family
 Two rules in `attention.ts` encode the law, and they must not be flattened:
 
 - Only the **exact** tier may explain other votes away.
-- Only **container-backed** evidence may consume its endpoints.
+- Only **container-backed** evidence may consume its endpoints: what
+  `structuralResonance` proposes votes beside them.
 
 ## Pins
 
-- `test/16`, `test/51`, `test/56` — the edge junction, the cross-region ladder,
-  and a junction that admits only what bytes explain end to end.
+- `test/16`, `test/51` — the bridge's tiers, the cross-region ladder and the
+  contrastive election.
+- `test/56` — a form is reached through typographic glue, and never a neighbour.
 - `test/42` — recognition is idempotent: identity is byte-determined.
 - `test/47`, `test/49`, `test/51`, `test/53`, `test/154` — the licence: refuted
   pairs refuse, shown pairs transfer, company stands alone only at

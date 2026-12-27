@@ -53,8 +53,9 @@ import { windowAt } from "./canonical.js";
 /** Where {@link locate} found a needle: the span the HAYSTACK holds there,
  *  with its own start and end, and whether its bytes ARE the needle's.  A
  *  relaxed tier finds a span that plays the needle's part — a query form
- *  whose distributional role matches it — not the needle's bytes, so its length is the span's, never the needle's, and
- *  `exact: false` says an equivalence, not identity, made it correspond. */
+ *  whose distributional role matches it — not the needle's bytes, so its length
+ *  is the span's, never the needle's, and `exact: false` says an equivalence,
+ *  not identity, made it correspond. */
 export interface Located {
   start: number;
   end: number;
@@ -173,8 +174,7 @@ export interface GradedRun {
  *  runs sorted by query position.
  *
  *  `querySites` are the pre-computed recognition sites for the query
- *  (optional — when absent, only literal alignment fires and graded degrades
- *  to the original behaviour).  Context sites are recognised internally. */
+ *  (optional — when absent, only literal alignment fires).  Context sites are recognised internally. */
 export function alignGraded(
   ctx: MindContext,
   query: Uint8Array,
