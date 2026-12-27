@@ -2,7 +2,7 @@
 
 <br>
 
-<kbd>▒▒▒▒▒▒▒▒▒▒▒&nbsp;&nbsp;▒▒▒▒▒▒▒▒▒▒▒&nbsp;&nbsp;▒▒▒&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;▒▒▒&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;▒▒▒▒▒&nbsp;&nbsp;&nbsp;<br>▓▓▓▓▓▓▓▓▓▓▓&nbsp;&nbsp;▓▓▓▓▓▓▓▓▓▓▓&nbsp;&nbsp;▓▓▓▓&nbsp;&nbsp;&nbsp;▓▓▓▓&nbsp;&nbsp;&nbsp;&nbsp;▓▓▓▓▓▓▓&nbsp;&nbsp;<br>███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;█████&nbsp;█████&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;███&nbsp;<br>███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███████████&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███<br>███████████&nbsp;&nbsp;█████████&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;███&nbsp;███&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███<br>███████████&nbsp;&nbsp;█████████&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;█&nbsp;&nbsp;███&nbsp;&nbsp;███████████<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;███████████<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███<br>███████████&nbsp;&nbsp;███████████&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███<br>███████████&nbsp;&nbsp;███████████&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███</kbd>
+<kbd>▒▒▒▒▒▒▒▒▒&nbsp;&nbsp;▒▒▒▒▒▒▒▒▒&nbsp;&nbsp;▒▒▒&nbsp;&nbsp;&nbsp;▒▒▒&nbsp;&nbsp;&nbsp;&nbsp;▒▒▒▒▒&nbsp;&nbsp;<br>▓▓▓▓▓▓▓▓▓&nbsp;&nbsp;▓▓▓▓▓▓▓▓▓&nbsp;&nbsp;▓▓▓▓&nbsp;▓▓▓▓&nbsp;&nbsp;&nbsp;▓▓▓▓▓▓▓&nbsp;<br>███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;█████████&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;███<br>█████████&nbsp;&nbsp;███████&nbsp;&nbsp;&nbsp;&nbsp;█████████&nbsp;&nbsp;█████████<br>█████████&nbsp;&nbsp;███████&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;█&nbsp;███&nbsp;&nbsp;█████████<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;███<br>█████████&nbsp;&nbsp;█████████&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;███<br>█████████&nbsp;&nbsp;█████████&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;███&nbsp;&nbsp;███&nbsp;&nbsp;&nbsp;███</kbd>
 
 ### The mind without weights.
 
@@ -113,7 +113,7 @@ flowchart TB
   R2("route")
   R3("route")
   R4("route")
-  P{{"one price, one question:<br><i>&quot;how much of what you asked<br>did this route fail to account for?&quot;</i>&nbsp;"}}
+  P{{"one price, one question:<br><i>#quot;how much of what you asked<br>did this route fail to account for?#quot;</i>"}}
   A(["<b>the lightest answer wins</b> — and arrives<br>tagged with the route that produced it"])
   Q q@--> W
   W r1@--- R1
