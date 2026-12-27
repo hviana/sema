@@ -224,8 +224,7 @@ function formsRead(
 
 /** Whether a form is read for what it says itself: it leads to nothing, or to
  *  what it states (`Ice is cold`).  It is a fact, and nothing says what it
- *  answers; cited, it is no other instance of the question
- *  ({@link Held.isAnother}), whose seat is another filler's answer. */
+ *  answers. */
 function isCited(ctx: MindContext, id: number, most: number): boolean {
   const next = guidedFirst(ctx, id);
   return next === undefined ||
