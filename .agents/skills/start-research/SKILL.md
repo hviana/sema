@@ -224,12 +224,9 @@ whole. They must describe current behaviour. Do not rewrite them: they contain
 human-written passages. Replace the pertinent passage, in place, and keep the
 file's size from growing.
 
-**Criterion 11, how.** Its evidence is the reasoning, not a measurement: the
-hypotheses weighed against one another, and why the chosen one is the better
-path. Measurement says what a change does, and the other criteria are judged by
-it; it does not say which path is worth taking. So a good path is never failed
-or reverted only for being incomplete or not yet proven: it is kept in Arbor's
-tree and continued. What breaks another criterion still fails.
+**Criterion 11, how.** Good sense is what guides the research, so the evidence
+for this row is the reasoning: which paths were considered, and why this one is
+the best. Lack of proof or measurement alone never fails a good path.
 
 A cycle that passes: keep the diff, record the result in Arbor's tree, and
 return to 4 with the next gap. Stop when no gap remains, or when the user says
