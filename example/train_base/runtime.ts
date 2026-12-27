@@ -766,7 +766,7 @@ export function createRuntime(opts: RuntimeOptions): TrainCtx {
             } ${DIM}(no re-reading)${R}`,
           );
         }
-      } catch { /* no cursor — resume at unit granularity, as before */ }
+      } catch { /* no cursor — resume at unit granularity */ }
 
       if (prog.completedFiles.length > 0) {
         progress.log(

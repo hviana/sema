@@ -30,9 +30,8 @@ import { flatBytesKids } from "../store.js";
  *  ids: W−1 and W (the perceptual quantum and its off-by-one neighbour,
  *  so a form straddling a group boundary is reachable from either cut).
  *
- *  Windows of every length up to the reader's segment scale (W−1..2W) triple the
- *  store (3,160 → 8,980 nodes on a 200-pair corpus) and slow ingest by 80%, and
- *  recognition finds nothing more: its sweep extends a window a byte at a time. */
+ *  Windows of longer lengths would multiply the store and find nothing more:
+ *  recognition's sweep extends a window a byte at a time. */
 export function canonicalWindows(W: number): [number, number] {
   return [W - 1, W];
 }
@@ -61,9 +60,7 @@ export function flatId(ctx: MindContext, span: Uint8Array): number | null {
  *  has not stored: a key names a relation exactly when `prefix ‖ tail[0..p]` IS
  *  a node, and a key can end strictly inside the tail without sitting on any
  *  fold boundary (a stored member's end is the end of ITS OWN stream, and the
- *  fold never emits a cut at a stream's end).  Measured: "stockholm mayor"
- *  exists, leads on, and its boundary 6 is in neither the tail's cuts nor the
- *  concatenation's.
+ *  fold never emits a cut at a stream's end).
  *
  *  ONE cheap content-addressed probe per offset, the hash extended by one byte
  *  per probe ({@link Store.flatSpans}), and NO `resolve`, which is what keeps
@@ -88,8 +85,7 @@ export function keyEnds(
 
 /** The content-addressed id of the W-window of `bytes` at offset `o`, or
  *  null when none was interned — THE window identity every W-window reading
- *  of the engine asks (commonness, scaffolding, anchors, dismissed content,
- *  shared content).  Memoised per byte array and store state, offset by
+ *  of the engine asks (commonness, scaffolding, anchors, shared content).  Memoised per byte array and store state, offset by
  *  offset, so a reader that stops early pays only for what it read and a
  *  second reader of the same bytes pays nothing. */
 export function windowAt(

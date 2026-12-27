@@ -386,9 +386,8 @@ function searchWays(
   let budget = allowance;
   // …AND EVERY ESTABLISHING CONTEXT READ IS WORK, of its own account
   // (`searchReads`): an entity expanded reads the contexts of each fact it
-  // leads to, and counted by entities alone a search that found nothing had
-  // read a hundred thousand of them (measured on the trained store, where
-  // the searches that found a derivation read 13 at the median).
+  // leads to, and counted by entities alone a search that finds nothing reads
+  // without bound.
   let reads = searchReads(ctx);
   const spent = (): Step[][] => {
     if (ctx.meter) ctx.meter.pathReadsSaturated++;

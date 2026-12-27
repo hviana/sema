@@ -397,9 +397,7 @@ export function namedContinuations(
  *  the second hop of `Where was the place of death of the director of film
  *  Beat Girl?` the node is `Edmond T. Gréville` — reached, never written — and
  *  its fact's establishing context `Edmond T. Gréville place of death` is held
- *  by neither the question nor the node, only by both.  Measured over 5,236
- *  held-out 2Wiki questions: such a context is wholly witnessed by the
- *  question alone 69 times, by the question and the first hop 2,153 times.
+ *  by neither the question nor the node, only by both.
  *
  *  BOUNDED: predecessor reads share one √N budget across the candidates (see
  *  the loop below), asked cheapest first; past it the tier abstains for the

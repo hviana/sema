@@ -284,8 +284,7 @@ function longestWholeFrom(
  *  those {@link entitiesIn} reports there, read where they can be instead of
  *  off every span of the form: the frame fixes where such an entity opens or
  *  closes, so a form that holds none costs a probe per offset, not per pair of
- *  offsets (a description's rarest window reaches up to √N forms, and sweeping
- *  each whole was most of a short question's time on a trained store).
+ *  offsets (a description's rarest window reaches up to √N forms).
  *  `canon` is the form as the frame is compared (offset-preserving). */
 export function entitiesBetween(
   ctx: MindContext,

@@ -215,8 +215,8 @@ export function alignGraded(
 
   // Candidate halos, also hoisted (lazily, first query site that needs them):
   // bestHaloMate consults every candidate's halo PER QUERY SITE, and sites
-  // share the candidate set — without this memo the same few dozen halos were
-  // re-fetched thousands of times per response.  Distinct payloads can repeat
+  // share the candidate set — without this memo the same few dozen halos
+  // would be re-fetched thousands of times per response.  Distinct payloads can repeat
   // across sites, hence the map by payload id.
   const ctxHalos = new Map<number, Vec | null>();
   const ctxHaloOf = (cs: Site): Vec | null => {
@@ -494,7 +494,7 @@ export function alignAround(
 
 /** Contract a gap to its VARYING CORE: strip the prefix and suffix the two
  *  sides share.  {@link alignAround} cannot match a shared affix shorter than
- *  W, so that affix lands INSIDE the gap — measured, the slot of
+ *  W, so that affix lands INSIDE the gap: the slot of
  *  `How do I compile main.c?` against `…hello.c?` comes back as
  *  `main.c?`/`hello.c?`, three bytes of which (`.c?`) both sides hold.
  *
@@ -865,11 +865,10 @@ export function sharedFrameStrength(
  *  reads the tier this way when two candidate analogs are fillers (bare entity
  *  names) rather than frame-bearing structures themselves.  A role is a
  *  property of the context that establishes a filler, never of the filler's
- *  own bytes: measured on test/29's corpus, "Michelangelo" against "Homer"
- *  reads 0.000 while their establishing contexts ("The David was sculpted
- *  by…" against "The Iliad was written by…") read 0.452, and a context in a
- *  genuinely different frame ("Water boils at…") still reads 0.000 — the tier
- *  discriminates, asked about the right bytes. */
+ *  own bytes: "Michelangelo" and "Homer" share no frame, while their
+ *  establishing contexts ("The David was sculpted by…", "The Iliad was written
+ *  by…") do, and a context in a genuinely different frame ("Water boils at…")
+ *  does not (test/29). */
 export function sharedFrameStrengthOf(
   ctx: MindContext,
   A: Uint8Array,

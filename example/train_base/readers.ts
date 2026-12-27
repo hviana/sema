@@ -405,14 +405,14 @@ function checkColumns(available: Set<string>, want: string[]): string[] {
  *  into memory.
  *
  *  Batching also makes a single-group file INTERRUPTIBLE: the abort check runs
- *  per batch, where before a 1.19M-row group could not be cancelled at all.
+ *  per batch.
  *
  *  `columns` PROJECTS the read down to the columns the adapter actually uses.
  *  That is not only a memory economy: 2Wiki's `context` column holds the
  *  Wikipedia prose the adapter exists to avoid depositing, and naming the
  *  columns makes that exclusion structural — the bytes are never decoded at
  *  all — in the same way reading only `utterances[].text` structurally excludes
- *  Taskmaster's `instructions` scaffolding. Absent ⇒ every column, as before. */
+ *  Taskmaster's `instructions` scaffolding. Absent ⇒ every column. */
 export const parquet = (
   opts: { batchBytes?: number; columns?: string[] } = {},
 ): Reader =>

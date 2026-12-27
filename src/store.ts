@@ -144,7 +144,7 @@ export class BoundedMap<K, V> {
     // victim — the bit is CLEARED and the sweep moves on, so it survives this
     // pass but not the next unless `get` touches it again.  Each skip spends
     // one bit and bits are only set by hits, so a sweep skips at most `size`
-    // times before finding a victim: amortised O(1), as before.
+    // times before finding a victim: amortised O(1).
     let skips = this.m.size;
     for (let wrapped = false;;) {
       if (this._cursor === null) this._cursor = this.m.keys();

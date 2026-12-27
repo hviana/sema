@@ -198,9 +198,8 @@ export function junctionSeeds(ctx: MindContext, b: Uint8Array): number[] {
  *     climb's own saturation semantics).
  *
  *     NOT edgeAncestors' cumulative LATERAL-CONE limit: a junction container
- *     is legitimately reached across many containing structures (measured at
- *     325K contexts, half of the walks that found one had a lateral spread past
- *     1400, where √N is 570).
+ *     is legitimately reached across many containing structures, its
+ *     lateral spread often past twice √N.
  *
  *     NOR one side's upward cone EMPTIED: the junction test is a BYTE
  *     containment over the UNION of the two cones, and a junction can be

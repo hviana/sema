@@ -231,9 +231,7 @@ export function edgeAncestors(
   // into the kid or contain tables), so no climb can observe which contexts
   // hold it.  The walk below would see only the atom's own direct edges and
   // report contextsReached ≈ 1, turning the most common content in the store
-  // into the most discriminative voter (observed on a 325K-context store:
-  // every recognised single-letter site voted full ln N for the one fact
-  // whose continuation is that letter).  Unknown is neither rare nor common:
+  // into the most discriminative voter.  Unknown is neither rare nor common:
   // the climb abstains.  The atom's own edges stay fully traversable (exact
   // recall, chooseNext, project) — only its say as a consensus voter is
   // withheld.  So a query
@@ -573,8 +571,7 @@ export function contains(
  *  Halos measure company, and the strongest company any two forms can keep is
  * standing next to each other: a question and its answer co-occur in every
  * episode that taught the pair, so their halos SHOULD be similar, and on a
- * conversational store they are (measured on the CONV fixture: consecutive
- * turns at 0.809 against a 0.516 concept threshold). A gate reading halo cosine
+ * conversational store they are, above any concept threshold. A gate reading halo cosine
  * alone therefore reads adjacency as synonymy and revoices an answer in the
  * words of the question it answers — "it hangs in madrid" spliced back into
  * "where is it kept now". The distributional layer cannot tell the two

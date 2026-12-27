@@ -94,8 +94,7 @@ export async function articulate(
     // revoice — substituting it discards the answer and emits the asker's own
     // words back, which is what a conversational store makes tempting: an
     // answer and the question it answers keep maximal company, so the whole
-    // answer resonates with the whole query above any concept threshold
-    // (measured on the CONV fixture at 0.809 against 0.516).  Articulation
+    // answer resonates with the whole query above any concept threshold.  Articulation
     // splices the asker's wording INTO an answer where the same concept
     // appears; when the "concept" is the entire answer there is nothing left
     // of it, and "where is it kept now" comes back in place of "it hangs in

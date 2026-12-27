@@ -108,10 +108,9 @@ export const none = (): AskedEntry => ({ named: null, spans: new Map() });
  *    for something); the run that best tells the continuations apart ranks
  *    them, its best ahead of the next by `significanceBar` — a RANKING floor, not a test of
  *    chance: the bar's 3σ is the null of independent vectors, and uses are
- *    bundles of halos that share the corpus's common company (measured on
- *    two 300-question stores: of four continuations against a question run,
- *    all unrelated, the best clears the floor and the margin on 3–4% for
- *    single contexts and 11–15% for bundles of 4–16).  So the use is
+ *    bundles of halos that share the corpus's common company (of
+ *    four unrelated continuations the best clears the floor and the margin on a
+ *    few percent of single contexts, and on more than one in ten of bundles).  So the use is
  *    evidence only where the corpus licenses it (`substitutionGrade` 2). */
 export function byUse(
   ctx: MindContext,
@@ -366,9 +365,8 @@ export function witnessedEntry(
       if (!indexes.some((ix) => ix.has(head))) continue;
       // AN ESTABLISHING CONTEXT IS A DEPOSITED ONE.  A span interned inside
       // bigger forms inherits their edges (the fragment ` born?` leads to the
-      // fact of every `Where was … born?` question), so witnessing it names
-      // every one of them — measured on the 2Wiki fixture with one-hop
-      // questions deposited, ` born?` named nine strangers' birthplaces.  The
+      // fact of every `Where was … born?` question), so witnessing it would
+      // name every stranger's birthplace.  The
       // structural predicate pivotsOf already reads: a form with parents or
       // containers was never a context on its own.
       if (
@@ -426,5 +424,5 @@ export function witnessedEntry(
  *  witnessing has read, under the response's equivalence — null where the
  *  context is shorter than one.  A dialogue's turns are continuations of
  *  every piece of it the question holds, so each node asked about reads the
- *  same contexts (measured on the trained store: five reads of each). */
+ *  same contexts. */
 const contextHeads = new LifeMemo<Map<number, string | null>>(() => new Map());

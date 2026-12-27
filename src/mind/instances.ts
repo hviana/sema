@@ -851,9 +851,9 @@ export function relationFrames(
   // ONE INSTANCE AGREES WITH NOTHING.  A relation is read off the corpus only
   // where two co-instances spell it the same way — the agreement `reference`
   // demands of a frame (AGREEMENT), for the same reason: a single
-  // coincidental alignment is not evidence of what the frame means.  Measured
-  // on the trained store, long dialogue turns proposed hundreds of one-off
-  // "frames", each an exact lookup for every node asked about.
+  // coincidental alignment is not evidence of what the frame means, and long
+  // dialogue turns propose hundreds of one-off "frames", each an exact lookup for
+  // every node asked about.
   for (const fr of spelled.all.values()) {
     if (fr.held.every((h) => h.facts() !== null)) {
       fr.cond = fr.held.map((h) => h.facts()!);

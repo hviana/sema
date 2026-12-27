@@ -25,8 +25,7 @@ import type { ContentFold, Grid } from "../geometry.js";
 export type Input = string | Uint8Array | Grid | Grid[];
 
 // NOTE: the public `Response` interface lives in mind/mind.ts (it carries the
-// `provenance` read-out).  A second copy briefly lived here and drifted —
-// keep exactly one definition.
+// `provenance` read-out), and nowhere else.
 
 // ═══════════════════════════════════════════════════════════════════════════
 // GraphSearchHost — the contract GraphSearch needs (no closures)
@@ -58,12 +57,10 @@ export interface GraphSearchHost {
    *  WHY NOT THE FOLD'S CUTS.  A key names a relation exactly when the
    *  concatenation is a node, and a node's end is the end of ITS OWN stream —
    *  where the fold never emits a cut (geometry's `emit` guards `at >= n`).  So a
-   *  key can end strictly inside the tail with no boundary anywhere near it:
-   *  measured, "stockholm mayor" exists, leads on to the mayor fact, and its
-   *  boundary 6 is in neither the tail's cuts ([4,7]) nor the concatenation's.
+   *  key can end strictly inside the tail with no boundary anywhere near it.
    *  The fold's boundaries are a SUBSET of the real ends, not a proxy for them,
-   *  and using them skipped the shortest names first — which is a semantic law,
-   *  not an optimisation (test/106, test/108 pin it). */
+   *  and reading them alone would skip the shortest names first — which is a
+   *  semantic law, not an optimisation (test/106, test/108 pin it). */
   contentKeyEnds?(prefix: Uint8Array, tail: Uint8Array): readonly number[];
   /** Report a SEARCH REFUSAL into the rationale — the channel AGENTS §6
    *  requires: a callback threaded through a call chain must FEED the
@@ -78,9 +75,8 @@ export interface GraphSearchHost {
   /** The CANONICAL resolver ({@link canonResolve}), optional like
    *  {@link leadsSomewhere}.  The store's keys were written through the
    *  canonical fold, so a fact's `Gustaf Molander` and the deposited
-   *  `gustaf molander` are the SAME node (measured inside a response: the
-   *  canonical resolver maps the surface form to the deposited node while a raw
-   *  resolve returns null).  A bare host falls back to the plain probe. */
+   *  `gustaf molander` are the SAME node, which a raw resolve does not
+   *  say.  A bare host falls back to the plain probe. */
   canonResolve?(bytes: Uint8Array): number | null;
   /** The THINGS a span holds — `recognition.ts`'s `thingsIn`, the one entity
    *  reader of the walk's pivot and the search's derive-through.  A bare host
@@ -118,12 +114,10 @@ export interface Attention {
   vote: number;
   /** The query span of the point's STRONGEST contributing region — the argmax
    *  over `w` (see `peak`, which is that same region's weight), NOT a
-   *  union or hull over every region that voted.  Measured on test/24 3.2: the
-   *  winning anchor's span here was 2 bytes while its contributing regions
-   *  together covered most of the query.  It is the minimal honest statement
-   *  of what a grounding on this anchor rests on, and recall accounts exactly
-   *  it for that reason — widening it to every contributing region made recall
-   *  out-bid mechanisms that had genuinely explained more (a GENERATED list
+   *  union or hull over every region that voted.  It is the minimal honest
+   *  statement of what a grounding on this anchor rests on, and recall accounts
+   *  exactly it for that reason: widened to every contributing region, recall
+   *  would out-bid mechanisms that genuinely explain more (a GENERATED list
    *  degraded to a RETRIEVED one, test/24 3.2 and test/04 1). */
   start: number;
   end: number;

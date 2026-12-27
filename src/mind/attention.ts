@@ -161,8 +161,7 @@ export interface ConsensusReachTrace {
   contextsReached: number;
   saturated: boolean;
   saturation?: SaturationStop;
-  /** Nodes the climb processed — see {@link AncestorReach.visited}.  Absent
-   *  on payloads recorded before this field existed. */
+  /** Nodes the climb processed — see {@link AncestorReach.visited}. */
   visited?: number;
   /** Maximum ascent distance — see {@link AncestorReach.maxDepth}. */
   maxDepth?: number;
@@ -340,8 +339,8 @@ export interface ClimbConsensusData {
   /** A NAME SHARED WITH THE LAW, AND NOT THE SAME THING: these are the reaches
    *  the consensus climb took, for the trace.  The law's `Continuation.reaches`
    *  (derivation.ts) is a producer's claim that a step moves — different type,
-   *  different owner, no relation.  Kept distinct rather than renamed because the
-   *  trace's own vocabulary is about the climb, not about derivation. */
+   *  different owner, no relation.  The
+   *  trace's vocabulary is about the climb, not about derivation. */
   reaches?: ConsensusReachTrace[];
 
   crossRegion?: {
@@ -472,7 +471,7 @@ export async function climbAttentionAll(
       // Cache-hit exit: the abbreviated payload shape — only what
       // is actually stored in the cached AttentionRead is reported.  No
       // candidate, reach, saturation, pooling or anchor detail is fabricated
-      // (that per-region detail was never retained by the memo).
+      // (the memo keeps no per-region detail).
       const data: ClimbConsensusData | undefined = ctx.trace
         ? {
           version: 1,
@@ -634,9 +633,9 @@ export async function computeAttention(
 
   // A SHARED OPENING IS NOBODY'S EVIDENCE (`sharedOpening`): the votes of
   // regions lying in it are dropped and the rest pooled again, and a further
-  // point whose focus starts in it is no root (commitVotes).  Measured on
-  // test/17: the preamble's regions alone carried an unrelated stored answer
-  // (time-management advice) to a root beside the photosynthesis fact.
+  // point whose focus starts in it is no root (commitVotes): the
+  // preamble's regions alone would carry an unrelated stored answer to a root
+  // beside the fact asked for (test/17).
   let pooled = poolVotes(ctx, says, allVotes);
   const opening = sharedOpening(ctx, query, [...pooled.anchors.keys()]);
   if (opening > 0) {
@@ -709,12 +708,10 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
     // The dominance filter is about WRAPPERS, not about size.  A chunk is the
     // smallest grouped unit — it wraps no other region — so it can never be the
     // "broad, non-discriminative wrapper" this rule exists to exclude, however
-    // much of a short query it happens to cover.  Testing it by span alone was
-    // safe only while chunks were exactly W bytes: content-defined segments run
-    // up to `FOLD_ARITY` bytes, so on a 15-byte query the 8-byte segment
-    // "is frigi" counted as dominant and was discarded, leaving CAST one point
-    // of attention where it needs two (test/29 D1/D2).  Composites are still
-    // filtered exactly as before.
+    // much of a short query it happens to cover.  A content-defined segment runs
+    // up to `FOLD_ARITY` bytes, so on a 15-byte query the 8-byte `is frigi`
+    // covers half of it, and discarding it would leave CAST one point of
+    // attention where it needs two (test/29 D1/D2).
     if (
       isChunk(n) || !dominates(end - start, query.length) ||
       regions.length === 0
@@ -729,7 +726,7 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
       });
     }
     // A region comes from the fold, never from a stride over a segment: tiles
-    // would bring back the phase the content cuts removed.
+    // would vote by where a byte stands, not by what it is.
   });
 
   // ─── FORMS THE QUERY'S OWN CUT SPLIT ────────────────────────────────────
@@ -1894,11 +1891,10 @@ async function crossRegionVotes(
   // container (a fold segment whose gist merely resonated) does not hold the
   // evidence of an EXACT one (a recognised site, content-addressed): its
   // bytes straddle the site rather than explain it, so calling the site a
-  // fragment of it discards the only exact reading of those bytes.  Measured:
-  // on `blue then square` the segment `blue t` swallowed the site `blue`,
-  // leaving one candidate and no pair, while on `red then circle` the
-  // segment happened to end at `red `'s edge and the same query shape
-  // composed — the outcome turned on where a cut fell.  This is the same
+  // fragment of it discards the only exact reading of those bytes: on
+  // `blue then square` the segment `blue t` would swallow the site `blue`,
+  // leaving one candidate and no pair, and the outcome would turn on where a
+  // cut fell.  This is the same
   // discipline the between-region gate below already states: an approximate
   // region climbing "somewhere" is ordinary noise, not evidence.
   //
@@ -1986,7 +1982,7 @@ async function crossRegionVotes(
   // evidence tier, shared across every pair — k pairs × W phrase-scale levels,
   // the minimal exact check; a pair whose container is not reached within it
   // falls through to the resonance tier (the ANN proposes what the shallow walk
-  // no longer exhaustively scans, exact-vs-approximate.md).
+  // does not scan, exact-vs-approximate.md).
   //
   // Below atomIsHub the store is small and atoms still discriminate, so the
   // walks keep exhaustive exact traversal (per-walk √N·W) — the shared budget
@@ -2432,7 +2428,7 @@ async function crossRegionVotes(
       // stops genuine evidence from ever composing them.
       // This is exact-vs-approximate.md's asymmetry (only exact DAG evidence may explain
       // ordinary votes away) applied to the other way a tier can silence
-      // evidence.  Both votes now stand and pooling decides between them,
+      // evidence.  So both votes stand and pooling decides between them,
       // which is what the mechanism market is for.
       if (structuralPick === null) {
         consumed.add(cand[a]);
@@ -2558,12 +2554,11 @@ async function crossRegionVotes(
   return { votes: out, superseded };
 }
 
-/** Emit the "climbConsensus" step — the human-readable note this always
- *  produced, now paired (when `ctx.trace` and `cfg` are both present) with
- *  the structured {@link ClimbConsensusData} payload on the SAME step's
- *  `data` field.  Every exit of {@link computeAttention} funnels through
- *  here, so instrumentation and the existing rationale text can never drift
- *  apart. */
+/** Emit the "climbConsensus" step — the human-readable note, paired
+ *  (when `ctx.trace` and `cfg` are both present) with the structured
+ *  {@link ClimbConsensusData} payload on the SAME step's `data` field.  Every
+ *  exit of {@link computeAttention} funnels through here, so the two can never
+ *  drift apart. */
 export function traceAttention(
   ctx: MindContext,
   regions: ReadonlyArray<{ start: number; end: number }>,
