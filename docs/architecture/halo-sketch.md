@@ -27,13 +27,14 @@ collocation (parts of one context at 0.74) over use (0.19).
 
 A partner's own signature (`companySignature`, a random unit vector seeded by
 its node id) records a token: "occurred near node #4711992". Whole deposits
-almost never recur (whole-span dedup on the trained store is 0.98×), so by
-tokens alone genuine synonyms are quasi-orthogonal: the best distributional
-sibling of `Eiffel Tower` scores 0.146 against a bar of 0.516.
+almost never recur, so by tokens alone genuine synonyms are quasi-orthogonal:
+the best distributional sibling of `Eiffel Tower` scores 0.146 against a bar of
+0.516.
 
 So `companyProfile` superposes the partner's own signature with the signatures
 of its **bottom-k constituent sketch**: the `k = profileCapacity(D) = ⌊√D⌋`
-minimal units of its subtree with the smallest identity-keyed priority.
+minimal units of its subtree (nodes of `W` bytes or more with no child that
+wide) with the smallest identity-keyed priority.
 
 - **The sketch descends to every depth.** Content-defined cuts depend on the
   surrounding bytes, so a shared unit such as `Paris` is often not a top-level
@@ -43,18 +44,18 @@ minimal units of its subtree with the smallest identity-keyed priority.
   until a unit is attested twice" depends on which partner was trained first,
   and its pairs never meet (0.0165 against 0.0375). The priority is a hash of
   the unit's id, so a unit shared by two partners is kept by both or by neither.
-- **Hubs are excluded, but still descended into.** A unit with more than `√N`
-  parents (`is`, `the`) would put one shared term into every profile, all halos
-  would correlate, and the concept bar's null model would collapse. Byte atoms
-  are skipped for the same reason. So is a unit that dominates the partner,
-  because that unit is the partner itself.
+- **Hubs are sketched, but not superposed.** A unit with more than `√N` parents
+  (`is`, `the`) would put one shared term into every profile, all halos would
+  correlate, and the concept bar's null model would collapse. Nor is a unit that
+  dominates the partner, because that unit is the partner itself. A byte atom is
+  no unit.
 - **Composable and durable.** Bottom-k of a union is bottom-k of the children's;
   stored sketches (`sketchGet`/`sketchPut`) make a partner met again `O(k)`.
 
 Every term is a seeded function of a node identity, never of a gist, so spelling
-cannot leak into use. Two partners sharing `j` of `k` sketched constituents meet
-at `j/(1+k)`. As `N` grows, which terms are excluded as hubs may change, never
-which units are sketched.
+cannot leak into use. Two partners sharing `j` of `k` superposed constituents
+meet at `j/(1+k)`. As `N` grows, which terms are excluded as hubs may change,
+never which units are sketched.
 
 `k = √D` is a correctness limit, not a budget. Beyond it, one more term
 contributes less than `1/√D`, the estimator's noise, and dilutes every accepted
@@ -78,19 +79,24 @@ unlike its store; gist comparisons do not (`determinism.md`).
 
 ## Where halos are read
 
-| Use                                                                               | Gate                      |
-| --------------------------------------------------------------------------------- | ------------------------- |
-| admission: a form _leads somewhere_ if `hasNext \|\| hasHalo` (`store.md`)        | existence probe           |
-| `locate`'s second tier (halo role), `alignGraded`'s halo-matched sites            | best halo mate            |
-| synonym tiers: junction bridge, `crossRegionVotes`                                | `conceptThreshold`        |
-| every substitution, graded by the licence (`exact-vs-approximate.md`)             | refuted / shown / unread  |
-| concept hops: an edge-less form borrows a halo sibling's continuation (`CONCEPT`) | `conceptThreshold`        |
-| CAST's analogy strength                                                           | `conceptThreshold`        |
-| `chooseNext`: halo mass breaks ties after `prevCount`                             | ordering only             |
-| a step named by its use: halos rank, the licence decides (`evidence.md`)          | `significanceBar` (ranks) |
-| articulation: an answer's form (never the whole) voiced as the asker's synonym    | `conceptThreshold`        |
+A span that is no node has a company too: `spanHalo` bundles the halos of the
+oldest contexts that hold it whole and lead on.
 
-The bars are derived in `geometry.ts` (`thresholds.md`).
+| Use                                                                                                   | Gate                        |
+| ----------------------------------------------------------------------------------------------------- | --------------------------- |
+| admission: a form _leads somewhere_ if `hasNext \|\| hasHalo` (`store.md`)                            | existence probe             |
+| `locate`'s second tier (halo role), `alignGraded`'s halo-matched sites                                | `conceptThreshold`, licence |
+| synonym tiers: junction bridge, `crossRegionVotes`                                                    | `conceptThreshold`          |
+| every other substitution (`exact-vs-approximate.md`)                                                  | `significanceBar`, licence  |
+| concept hops: an edge-less form borrows a halo sibling's continuation (`CONCEPT`)                     | `conceptThreshold`, licence |
+| CAST's analogy strength                                                                               | `conceptThreshold`          |
+| `chooseNext`: halo mass breaks ties after `prevCount`; a reverse projection with no guide picks by it | ordering only               |
+| a step named by its use: halos rank, the licence decides (`evidence.md`)                              | `significanceBar`, licence  |
+| articulation: an answer's form (never the whole) voiced as the asker's synonym                        | `conceptThreshold`, licence |
+
+The bars are derived in `geometry.ts` (`thresholds.md`). The licence is what the
+corpus says of the swap: refuted, shown, or unread, when company alone carries
+it.
 
 `haloMass` and `hasHalo` are point probes. `halo(id)` is the bounded vector
 read, and `resonateHalo` is the capped ANN query.
@@ -101,5 +107,7 @@ read, and `resonateHalo` is the capped ANN query.
   contract, and the index surviving a reopen.
 - `test/76-type-level-company` — company shared by type: synonyms meet through
   their constituents.
-- `test/29` C1 — CAST's halo-tier analogy evidence; byte atoms would silence it.
+- `test/77` — a profile stops at the representation's capacity, and its reads do
+  not grow with the partner or the corpus.
+- `test/47` — CAST's halo tier stands alone only at the concept threshold.
 - `test/35-ivf` — the RaBitQ-IVF contract under the halo index.

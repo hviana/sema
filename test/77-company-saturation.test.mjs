@@ -1,18 +1,12 @@
 // 77-company-saturation.test.mjs — companyProfile stops because the
 // REPRESENTATION IS FULL, not because a budget ran out.
 //
-// The old rule was `PROFILE_VISITS = 64`: a constant, and one that decided
-// which constituents entered a halo by where they sat in a BFS. It was also
-// wrong in both directions on the trained store — it fired at 64 visits while
-// capacity needed a median of 69 (dropping readable evidence), and an uncapped
-// walk accepted ~50 terms where the representation holds √D = 32.
-//
-// The replacement is derived: a superposition of m unit signatures contributes
-// 1/m per term to any cosine taken against it, so once m > √D one term moves
-// nothing above estimatorNoise(D) = 1/√D. `profileCapacity(D) = √D` is that
-// point (geometry.ts). The constituent set is stored as a bottom-k sketch keyed
-// on each unit's own identity, so membership is a property of the UNIT and not
-// of traversal order.
+// A superposition of m unit signatures contributes 1/m per term to any cosine
+// taken against it, so once m > √D one term moves nothing above
+// estimatorNoise(D) = 1/√D. `profileCapacity(D) = √D` is that point
+// (geometry.ts). The constituent set is stored as a bottom-k sketch keyed on
+// each unit's own identity, so membership is a property of the UNIT and not of
+// traversal order.
 //
 // Every check below reads the diagnostics companyProfile reports through
 // ingest's inspectRationale — if the instrumentation were decorative, T8 fails.
@@ -37,8 +31,8 @@ async function ingestTraced(mind, items) {
 /** A store that counts the reads companyProfile's stopping rule performs. */
 function countingStore(opts) {
   const store = new SQliteStore(opts);
-  const counts = { get: 0, sketchGet: 0, sketchPut: 0, parentsFirst: 0 };
-  for (const m of ["get", "sketchGet", "sketchPut", "parentsFirst"]) {
+  const counts = { get: 0, sketchGet: 0, sketchPut: 0, parentsExceed: 0 };
+  for (const m of ["get", "sketchGet", "sketchPut", "parentsExceed"]) {
     const orig = store[m].bind(store);
     store[m] = (...a) => {
       counts[m]++;
@@ -155,10 +149,6 @@ test("T4: a unit shared at different fold depths enters both sketches", async ()
   // "Tour Eiffel " + "dia any Paris" — so the shared unit is a child of
   // NEITHER. A selection keyed on traversal position reaches it in one partner
   // and not the other; one keyed on the unit's own identity keeps it in both.
-  //
-  // NOTE the earlier version of this test compared "zzmarker " at the head
-  // against " zzmarker" at the tail. Those are DIFFERENT BYTES, hence different
-  // node identities, so the comparison could never have been about position.
   const { store, mind } = mk();
   const A = "The Eiffel Tower is in Paris";
   const B = "Tour Eiffel dia any Paris";
@@ -202,19 +192,20 @@ test("T5: work per profile does not grow with an irrelevant structural tail", as
     const { store, counts } = countingStore({ path: ":memory:", D: 1024 });
     const mind = new Mind({ seed: 7, store });
     await mind.ingest([[longText(n), "continuation"]]);
-    work.push({ n, parentsFirst: counts.parentsFirst });
+    work.push({ n, probes: counts.parentsExceed });
   }
-  // parentsFirst is the hub probe — exactly one per SKETCHED constituent, so it
+  // parentsExceed is the hub probe — at most one per SKETCHED constituent, so it
   // measures the stopping rule's own cost. Capacity bounds it at √D per pour.
   const cap = profileCapacity(1024);
+  assert.ok(work[0].probes > 0, "the hub probe is what is counted");
   for (const w of work) {
     assert.ok(
-      w.parentsFirst <= cap * 8,
-      `hub probes ${w.parentsFirst} at n=${w.n} exceed a capacity-bounded budget`,
+      w.probes <= cap * 8,
+      `hub probes ${w.probes} at n=${w.n} exceed a capacity-bounded budget`,
     );
   }
   // 16x the tail must not cost 16x the stopping work.
-  const ratio = work[2].parentsFirst / Math.max(1, work[0].parentsFirst);
+  const ratio = work[2].probes / work[0].probes;
   assert.ok(
     ratio < 4,
     `stopping work grew ${ratio.toFixed(1)}x for a 16x tail`,
@@ -231,12 +222,13 @@ test("T6: the same partner costs the same to profile as the corpus grows", async
       (_, i) => [`ctx ${i} alpha`, `ans ${i} beta`],
     );
     await mind.ingest(filler);
-    const before = counts.parentsFirst;
+    const before = counts.parentsExceed;
     await mind.ingest([[longText(30), "continuation"]]);
-    return counts.parentsFirst - before;
+    return counts.parentsExceed - before;
   };
   const small = await probe(20);
   const large = await probe(600);
+  assert.ok(small > 0, "the hub probe is what is counted");
   assert.ok(
     large <= small * 2 + 16,
     `profiling cost grew with corpus size: ${small} -> ${large} hub probes`,

@@ -347,13 +347,12 @@ function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
 }
 
 /** The COMPANY PROFILE of a partner: its own identity signature superposed
- *  with the signatures of its RECURRING content-defined constituents.
+ *  with the signatures of its content-defined constituents.
  *
  *  THE WHOLE PARTNER'S SIGNATURE ALONE IS NOT ENOUGH.  The distributional
  *  hypothesis is a claim about TYPES ("occurs near a city name"); a signature
  *  keyed on the whole partner's node id records a TOKEN ("occurred near node
- *  #4711992"), and natural language almost never repeats a whole deposit (on a
- *  trained store, whole-span dedup is 0.98×).  By it alone the halos of genuine
+ *  #4711992"), and natural language almost never repeats a whole deposit.  By it alone the halos of genuine
  *  synonyms are quasi-orthogonal: 0.146 for the best sibling of a name whose
  *  translations the corpus attests, against a concept threshold of 0.516.
  *
@@ -371,8 +370,8 @@ function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
  *  with more than √N structural parents (" is ", "the ") is scaffolding
  *  (bounded-reads.md).  Superposed, it would put a term shared by every deposit
  *  into every profile and collapse the concept threshold's null model (unrelated
- *  halos at 0 ± 1/√D, halo-sketch.md).  It is still DESCENDED into, since it can
- *  contain a rare unit.
+ *  halos at 0 ± 1/√D, halo-sketch.md).  The sketch keeps it: which unit is a hub
+ *  moves with the corpus.
  *
  *  Byte atoms are skipped: an atom's fan-in is the alphabet's, so it can only
  *  read as a hub.
@@ -422,12 +421,11 @@ function companyProfile(ctx: MindContext, id: number): Vec {
 
   // FALSIFIABILITY.  The claim this function makes is that it stops because the
   // representation is FULL, never because a budget ran out — so the diagnostics
-  // report the capacity, the mass actually reached, and what the frontier still
-  // held.  `residual` is the evidence NOT superposed; `marginal` is what one
-  // more term would have contributed to a downstream cosine (1/mass), and
-  // `saturated` says whether that had fallen to or below `noiseFloor`.  A run
-  // that reports `saturated: false` with `residual > 0` is this design being
-  // WRONG, not tuning: it would mean readable evidence was dropped.
+  // report the capacity and the mass actually reached.  `saturated` says the
+  // sketch filled the capacity; `marginal` is what one term contributes to a
+  // downstream cosine (1/mass), against `noiseFloor`; `residual` is what was
+  // sketched and not superposed.  A `residual` other than `hubDropped +
+  // dominating` would mean readable evidence was dropped.
   const mass = accepted + 1; // the node's own signature counts
   const marginal = 1 / mass;
   const noiseFloor = estimatorNoise(ctx.space.D);
