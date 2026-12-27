@@ -85,13 +85,14 @@ a sentence. The hierarchy makes every scale a node, so recurrence is caught
 wherever it happens, and an edit touches only the path from the change to the
 root.
 
-**Interned by content.** Every subtree becomes a node named by what it contains:
-a branch by its children, a short run by its bytes. The same subtree in a
-thousand deposits is one node with a thousand parents, so the store is a DAG,
-not a forest, and teaching the same thing twice creates no structure. A cut can
-still fall inside what a question will ask for, so every window of `W−1` and `W`
-bytes is a node of its own too, linked to the chunks it lies in or across, and a
-span can be found whatever the fold did around it.
+**Equal content is one node.** Every subtree becomes a node named by what it
+contains: a branch by its children, a short run by its bytes. The same subtree
+in a thousand deposits is one node with a thousand parents, so the store is not
+a forest of separate trees but one graph with shared parts (a DAG), and teaching
+the same thing twice creates no structure. A cut can still fall inside what a
+question will ask for, so every window of `W−1` and `W` bytes is a node of its
+own too, linked to the chunks it lies in or across, and a span can be found
+whatever the fold did around it.
 
 **Linked by succession.** The context gets an edge to what followed it. If the
 end of the context is a form in its own right, it gets the same edge, so a
@@ -144,14 +145,16 @@ and by what they are used for.
 
 **The gist: nearness of form.** Each byte value has a vector from an alphabet
 built by refinement (16 coarse directions, then 64, then 256), so neighbouring
-values resemble each other. A gist takes each short run of the content, turns it
-by an angle that depends on where it stands, and adds everything into one
-vector. A run already said counts only for what it adds. So the size of a gist
-grows with how much a content says, whatever its length, and the angle between
-two gists estimates how much of what each says they both say, in the same place.
-The gist exists at birth. It is a function of the bytes alone, whatever tree
-composed them, and nothing need be learnt about them first. It puts `colour`
-near `colours`.
+values resemble each other. A gist takes each short run of the content, at three
+scales, turns it by an angle that depends on where it stands, and adds
+everything into one vector. Some directions turn fast and others slowly, so it
+feels both exact place and rough place, and a small displacement costs little. A
+run already said counts only for what it adds. So the size of a gist grows with
+how much a content says, whatever its length, and the angle between two gists
+estimates how much of what each says they both say, in the same place. The gist
+exists at birth. It is a function of the bytes alone, whatever tree composed
+them, and nothing need be learnt about them first. It puts `colour` near
+`colours`.
 
 **The halo: nearness of use.** Each time a fact is deposited, two pours happen:
 
@@ -256,11 +259,11 @@ All of this happened before anyone asked.
 
 ## 3. A question arrives
 
-The question is folded by the same rule as every deposit, and the identity fold
-names each part by asking the store as it folds. So perceiving a question is
-already recognising what of it memory holds; representation and search begin as
-one act. A conversation is no exception: its context is one growing stream, and
-who spoke which part is told beside the bytes, never inside the fold.
+The question is folded by the same rule as every deposit, and each part gets its
+name by asking the store for it as it folds. So perceiving a question is already
+recognising what of it memory holds; representation and search begin as one act.
+A conversation is no exception: its context is one growing stream, and who spoke
+which part is told beside the bytes, never inside the fold.
 
 Recognition returns the question's _sites_: every stored form inside it that
 leads somewhere, at whatever offset it stands, byte for byte or under the
@@ -291,8 +294,9 @@ independent parts agree.
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
    stored contexts it reaches, and abstains where they are more than `√N`.
 4. **Weigh by rarity.** A region that reaches `c` of `N` contexts weighs
-   `ln(N/c)`. This is inverse document frequency, read over structure, at every
-   scale and with no list of words.
+   `ln(N/c)`. The fewer contexts a part belongs to, the more it says about which
+   one is meant. This is inverse document frequency, read over structure, at
+   every scale and with no list of words.
 5. **Agree.** Independent regions add, each part of the question counted once,
    by the vote that weighs it most. Overlapping regions are not several
    witnesses.
