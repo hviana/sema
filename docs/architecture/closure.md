@@ -43,7 +43,9 @@ no state is built by hand anywhere else (`test/137.7`).
   remainder only the window its product carries. A repetition can carry, so
   consuming on that would let a cycle close a derivation (`test/138`); it cannot
   move. A layer declares a move where the question names the step
-  (`evidence.md`) or the step tells a part of it nothing told yet.
+  (`evidence.md`), where the step tells a part of it nothing told yet, where the
+  answer is a context nothing leads to, so what follows is the first the
+  question is told, and in a fusion.
 - **From a closed derivation only a move goes on.** Nothing is owed that could
   be carried, so a fact that is merely near extends no answer (`test/134.1`).
 - **A premise is no place to end** (`answers`). The market judges what is one
@@ -78,7 +80,8 @@ with two layers (`src/mind/reasoning.ts`):
   (`isSaid`) or the derivation came through (`through`; `test/36`, `test/37`),
   and the words of a stretch that is asked again (`test/190.28`). The pieces are
   joined in the question's order, each standing where what it accounts for does
-  (`placeOf`).
+  (`placeOf`), and one that another says in full is not said again. A stretch is
+  given the walk alone: what it leaves is the whole question's to ground.
 
 ## Where the law stops
 
