@@ -461,6 +461,7 @@ flowchart LR
   B("brainstorm") b@--> H("hypothesis") h@--> R("Arbor") a@--> M("measure")
   M m@--> B
   M g@==> G(["every gate"])
+  G ~~~ Z[" "]
   b@{ animation: slow }
   h@{ animation: slow }
   a@{ animation: slow }
@@ -476,6 +477,7 @@ flowchart LR
   class H,R way
   class M price
   class G win
+  style Z fill:none,stroke:none,color:transparent
 ```
 
 The skills are versioned in `.agents/skills/`; your `.claude/` stays yours. Link
