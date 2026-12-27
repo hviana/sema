@@ -6,7 +6,7 @@
 // bound no answer of the ALU's can undercut (`floor`), and the answers
 // (`run`).  Each answer is a computed span: the result bytes, the query span
 // they explain, and one move.  The shape is spelled here, structurally — the
-// ALU imports nothing from its host, and its answers compete with every other
+// ALU imports nothing of a mind or store, and its answers compete with every other
 // mechanism's on the host's own terms: no precedence, no reading of what
 // another mechanism found.
 

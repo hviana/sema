@@ -30,22 +30,16 @@ export interface ConceptAnchor {
 }
 import { latin1 } from "../../bytes.js";
 
-/** The async resonance capability the host provides.  Both methods may return
- *  null when resonance finds nothing above the host's own threshold — ALU then
- *  declines to guess (operation unrecognised, inverse left unchanged).  This
- *  keeps synthesis graph-evidenced: ALU never invents meaning resonance did not
- *  supply. */
+/** What the ALU asks of the host's memory.  Both methods may return null — the
+ *  ALU then declines to guess (operation unrecognised, inverse left unchanged):
+ *  it never invents meaning the memory did not supply. */
 export interface AluResonance {
-  /** The canonical operation a span's MEANING names, found by resonance over the
-   *  operation concepts — the GENERIC, modality-agnostic recognition path.  This
-   *  is how an operation that is NOT literally spelled (no "∫" for an integral,
-   *  no "+" for a sum drawn or spoken) is still recognised: the
-   *  span writes one of the operation's concept forms.  Returns the canonical
-   *  op name, or null when it writes none. */
+  /** The canonical operation a span names where it is not literally one of its
+   *  surface forms: the host reads it as writing one of the operations' concept
+   *  forms, but for damage.  Null when it writes none. */
   recogniseOp(bytes: Uint8Array): Promise<string | null>;
-  /** The resonant opposite of a symbol's bytes (its antonym / inverse in the
-   *  resonance space, any modality), or null.  The host finds it by halo
-   *  resonance over the negated concept. */
+  /** The opposite of a symbol's bytes, any modality, or null: what the host's
+   *  memory continues it to. */
   opposite(bytes: Uint8Array): Promise<Uint8Array | null>;
 }
 

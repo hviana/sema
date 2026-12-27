@@ -27,15 +27,14 @@ export type Arity = number | "variadic";
  *  This is the only path by which a computation reads MEANING from a symbol's
  *  opaque bytes; numbers never touch it. */
 export interface ResonanceSync {
-  /** The resonant opposite of a symbol's bytes — its antonym / inverse in the
-   *  resonance space, of whatever modality — or null if none is known.  Found
-   *  by the host's halo resonance and handed in pre-resolved (see
-   *  resonance.ts). */
+  /** The opposite of a symbol's bytes, of whatever modality — what the host's
+   *  memory continues it to — or null if none is known.  Handed in pre-resolved
+   *  (see resonance.ts). */
   opposite(bytes: Uint8Array): Uint8Array | null;
-  /** The canonical operation a symbol's bytes MEAN, found by resonance over the
-   *  operation concepts — the GENERIC, modality-agnostic recognition path, the
-   *  same one the host uses to recognise an operator a query does not literally
-   *  spell.  Pre-resolved by the host; null when nothing resonates.  This is how
+  /** The canonical operation a symbol's bytes MEAN: the one of the operations'
+   *  forms the host reads them as, the same path by which an operator a query
+   *  does not literally spell is recognised.  Pre-resolved; null when they write
+   *  none.  This is how
    *  the FUNCTION ARGUMENT of a higher-order nd op (the "+" of a reduce, the
    *  predicate of a filter) is resolved when it is not a literal surface form —
    *  see {@link OpContext.resolveOp}. */

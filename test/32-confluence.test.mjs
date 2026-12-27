@@ -186,7 +186,7 @@ test("E1 — the intersection is seed-independent (it is exact, not resonant)", 
 
 test("F1 — the two streams are found well inside the anchors read", async () => {
   // The mechanism reads the climb's first `pre.k` anchors (a capacity: config.ts,
-  // `recallQueryK`, 12).  The two streams of a conjunctive query must stand well
+  // `2·recallQueryK`, 24).  The two streams of a conjunctive query must stand well
   // inside it: here among the first `2W` of the anchors ranked.  The last
   // assertion is the anti-vacuity guard: with no more than `2W` anchors this test
   // would pin nothing.

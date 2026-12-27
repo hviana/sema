@@ -1,8 +1,8 @@
 // kernel-arith.ts — the field-and-order layer.
 //
-// Identities 0 and 1, then the six primitives the field stands on — add,
-// negate, multiply, reciprocal, sign (plus floor / mod for integer number
-// theory).  Everything else is a derivation:
+// Identities 0 and 1, then the five primitives the field stands on — add,
+// negate, multiply, reciprocal, sign (plus floor, for integer number theory).
+// Everything else is a derivation:
 //
 //   subtract  = add ∘ negate
 //   divide    = multiply ∘ reciprocal
@@ -146,7 +146,7 @@ export function registerArith(r: OperationRegistry): void {
     return int(n > 0n ? 1n : n < 0n ? -1n : 0n);
   });
 
-  // floor / mod — the optional integer-number-theory primitives.
+  // floor — the integer-number-theory primitive.
   r.prim("floor", 1, ["floor"], (args) => {
     const v = args[0];
     return v.domain === "real" ? int(BigInt(Math.floor(v.x))) : int(asInt(v));
