@@ -409,7 +409,8 @@ step cannot name the next, so the question is spent as it is answered.
 
 Where the question names none, the first step falls back on what the most
 distinct contexts support, then on the weight of company, then on what was
-taught first. Later steps get no such credit. Each is named, or tells some part
+taught first. All the facts it chooses among are established; company only
+orders them. Later steps get no such credit. Each is named, or tells some part
 of the question that nothing has told yet, or pays what is still owed, or is not
 taken. The question owns the inference.
 
