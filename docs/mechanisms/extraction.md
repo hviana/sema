@@ -2,56 +2,65 @@
 
 Extraction transfers a learnt skill of the form "the answer is a span of the
 context" to a question it has never seen. A **skill exemplar** is a stored fact
-whose answer appears inside its own context. Extraction finds the exemplar's
-framing bytes in the question and reads what sits between them
+whose answer appears inside its own context. Extraction lays the exemplar on the
+question and reads what stands where the answer stood
 (`src/mind/mechanisms/extraction.ts`).
 
 ## Matcher — span-shaped exemplars
 
 The candidates are the climb's ranked anchors, then the forms the response
-proposes (where every form shares the frame the climb elects none, and any of
-them shows the skill), tried up to `pre.k` (`Precomputed.spanShapedOf`,
-`skillExemplar`; `test/68` 5). An exemplar qualifies when its answer embeds in
-its context in order:
+proposes (`pre.proposed`: where every form shares the frame the climb elects
+none, and any of them shows the skill), the first `pre.k` in that order. The
+first to yield a usable read wins.
 
-- **`isSpanShaped`** is the open reading, a sparse subsequence. Extraction
-  accepts on it.
-- **`answerRunsInContext`** decomposes the answer into its pieces within the
-  context, taking the longest runs greedily. Fusion gates on the strict reading,
-  `restates`, instead.
+An anchor is an exemplar when its answer embeds in its context in order, the
+open reading `isSpanShaped` (`Precomputed.spanShapedOf`, `match-project.md`). It
+applies when `answerRunsInContext` also cuts the answer into the longest pieces
+the context holds, each of a window at least: `Rex`'s single span, or a list's
+several.
 
-## Projection — locate the frames, read between them
+## Projection — place the borders, read between them
 
-For each piece, the bytes just before it (and just after it, or before the next
-piece), bounded at `W`, are located in the question (`locate`). The located
-frames fix the read's start and end. The relaxed tier of `locate` (halo role)
-finds a span playing the frame's part, so the border is that span's end, never
-the frame's length (`test/68` 4). Multi-piece skills concatenate their reads in
-order. Results shorter than one quantum are skipped.
+Each piece stands between two borders, the bytes of the context just before and
+just after it, `W` at most.
 
-## Gate and accounting — both borders, or nothing
+- **The exemplar is aligned whole** (`orderedRuns`), and a border falls where
+  the alignment puts it: a frame is a place in a structure, not the first copy
+  of a few bytes.
+- **A border no run holds** is looked for by its role (`locate`: a span of the
+  question that plays the frame's part), unless the question writes its bytes
+  out of the exemplar's order. The border is then that span's end, never the
+  frame's length.
+- **An answer that closes its context** is read to the question's end.
+- **A piece missing its opening or the last one's close** is not read. Between
+  two pieces, a border not found is placed at the exemplar piece's length.
 
-- **No frame located** (`accounted = []`): the read is discarded. That is
-  silence, not extraction.
-- **A located frame is always evidence.**
-- **The span read between frames is accounted only when both of its borders were
-  located.** An open-ended read stays priced at `PASS` per byte, so a bounded
-  extraction outweighs an echo that merely sets things side by side.
-- **All the exemplar and the question write alike is explained**, not the
-  borders alone: the alignment that places them is one reading.
+The pieces read are joined in order. Under a window in all, they are chance.
+
+## Gate and accounting
+
+- **No border located, no extraction.** The open reading accepts exemplars whose
+  relation to the question is accidental; a located border is what ties the read
+  to it.
+- **What the exemplar and the question write alike is explained**, whole, and so
+  are the borders located.
+- **The span read is explained only between two located borders.** A read to the
+  question's end is a guess about where it stops, and stays priced at `PASS` per
+  byte.
 
 ## Cost
 
-`moves = CONCEPT + STEP · located + CONCEPT · equivalences`, over the borders
-and pieces located, with a floor of `CONCEPT + STEP`: a frame located by an
-equivalence costs a concept step, never identity's. The floor checks
-`worthRunning` before touching the climb.
-
-## Provenance
-
-`extract`.
+`CONCEPT + STEP · located + CONCEPT · equivalences`: `located` counts the
+borders and the spans read between two of them, `equivalences` the borders
+placed by role rather than by their bytes. The floor is `CONCEPT + STEP`, and
+the climb is touched only when that can still win (`mechanism-market.md`).
+Provenance: `extract`.
 
 ## Pins
 
-- `test/00` — skill transfer across values and relations.
-- `test/68` — an unanchored read is silence.
+- `test/00` — a skill read across unseen values and relations, and into a hop.
+- `test/24` — a skill of several pieces.
+- `test/68` — an answer under a window teaches no skill (1); gibberish reads
+  nothing (3); a border placed by role (4); a skill every form shows (5); the
+  whole frame explained (6).
+- `test/29` C1 — a read to the question's end is not explained.

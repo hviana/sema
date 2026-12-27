@@ -6,8 +6,7 @@
 // not a fallback: it must produce answers the retrieval half cannot reach at
 // all — a value never stored, a LIST synthesized from an unseen sentence, a
 // SUMMARY generated in a learnt shape, an answer that fuses SEVERAL distinct
-// points of attention. This file pins three gaps the earlier suites left open
-// and proves, irrefutably, that the reasoner closes them.
+// points of attention.
 //
 // GAP 1  — the reasoner is primary, not a fallback. A query whose answer is a
 //          value NEVER stored (a generated list / summary) has no node to
@@ -24,15 +23,13 @@
 //          none before it does, span-disjoint.  Tests here cover
 //          K = 2 (the minimum multi-root case).
 //
-// GAP 3.2 — extractByAlignment must extract MULTIPLE pieces, not one span. A
+// GAP 3.2 — extraction must read MULTIPLE pieces, not one span. A
 //          skill whose answer is several NON-CONTIGUOUS spans of its context
 //          (a list, a summary) must transfer to an unseen sentence: read every
 //          analogous piece and synthesize them in the learnt shape — generating
 //          something entirely new.
 //
-// The assertions are literal / marker-based and corpus-independent. They FAIL
-// on a build that resolves one point of attention and reads one span; they PASS
-// only when the reasoner generalizes multi-piece and multi-root.
+// The assertions are literal / marker-based and corpus-independent.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

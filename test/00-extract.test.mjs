@@ -11,10 +11,9 @@
 //     the context — "The dog is named Rex." → "Rex", etc. The episodes share a
 //     shape; the answer is the part that varies.
 //   • You then ask an UNSEEN sentence of the same shape. The mind matches it to
-//     the skill (the consensus climb, `climbAttentionAll`, over the structural DAG), locates the invariant
-//     frame bytes bordering the answer in the exemplar, finds those same bytes
-//     in the query by exact match, and reads whatever sits between them out of
-//     the QUESTION itself — returning a value it was never told.
+//     the skill (the consensus climb over the structural DAG), lays the exemplar
+//     on it, and reads whatever stands where the answer stood out of the QUESTION
+//     itself — returning a value it was never told.
 //
 // The result is approximate by nature — a reasoner's relational read, not a byte
 // rule — but consistent: the analogous span transfers across unseen values and

@@ -17,7 +17,7 @@ question by identity (`windowsOf`), prior replies left out, scaffolding (a
 window `reachOf` finds in most contexts, `commonality.md`) never binding. It is
 a condition only if they run at least `2W` somewhere: a long document holds a
 few of any question's windows by accident. Another instance of the question is
-no stream (`Held.isAnother`, `licence.md`): it binds the frame, and constrains
+no stream (`Held.isAnother`, `evidence.md`): it binds the frame, and constrains
 nothing the question asks about.
 
 **It says what its anchor establishes.** `Porcelain is translucent` holds its

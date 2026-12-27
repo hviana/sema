@@ -3,9 +3,7 @@
 // Given a query and its consensus-ranked anchors, find the first span-shaped
 // skill exemplar among the ranked anchors and read the analogous span of the
 // query.  A skill exemplar is a learnt fact whose context and answer together
-// form a span-in-context pattern: the answer is a subsequence of the context
-// (or one of its pieces is), and the context is the smallest spanning frame
-// that contains it.
+// form a span-in-context pattern: the answer is a subsequence of the context.
 
 import type { MindContext } from "../types.js";
 import { locate, type Located } from "../match.js";
@@ -22,8 +20,8 @@ import { rItem, rNode, traceFail } from "../trace.js";
 
 // ── Extraction ────────────────────────────────────────────────────────────
 
-/** Find the first span-shaped skill exemplar among the ranked anchors from
- *  climbAttentionAll and read the analogous span from the query.  Returns
+/** Find the first span-shaped skill exemplar among the climb's ranked anchors
+ *  and the forms proposed, and read the analogous span from the query.  Returns
  *  the extracted bytes PLUS the query spans the skill ACCOUNTED FOR — the
  *  located frames AND any read span BOUNDED by located frames on both
  *  sides, the elementary evidence think's grounding decider weighs.  A
@@ -32,11 +30,7 @@ import { rItem, rNode, traceFail } from "../trace.js";
  *  (the exemplar's answer reaches the context's end, so the query is read
  *  to its own end with no located right border) remains a guess about where
  *  the span stops — it stays unaccounted, priced by exclusion like the
- *  cover's bridged bytes.  (Accounting frames only — the earlier convention
- *  — let a CAST juxtaposition that merely echoed the query's exact site
- *  outweigh a correct bounded extraction: the same span counted as
- *  explained for one mechanism and not the other, and the asymmetry, not
- *  the answers' merits, decided the grounding.)  Null when no skill
+ *  cover's bridged bytes. Null when no skill
  *  applies. */
 export async function extractBySkill(
   ctx: MindContext,
@@ -56,8 +50,8 @@ export async function extractBySkill(
     rItem(query, "query"),
   ]);
   const fail = traceFail(t);
-  // Use climbAttentionAll to get the FULL ranked list, not just the
-  // roots that cleared commitVotes' significance floor.  The floor
+  // The FULL ranked list, not just the roots that cleared commitVotes'
+  // significance floor.  The floor
   // gates further points of attention for fusion, but extraction only
   // needs ONE anchor that IS a span-shaped skill exemplar — and on
   // some seeds the top-voted anchor is not one (e.g. a concept-merge
@@ -80,13 +74,8 @@ export async function extractBySkill(
   // isSpanShaped (spanShapedOf) is a deliberately permissive sparse-
   // subsequence check — see the section note below — so it accepts exemplars
   // whose relation to the query is coincidental gap-matching, not genuine
-  // structure.  Stopping at the FIRST such exemplar let a coincidental match
-  // early in the ranked list win outright and read out a sub-quantum
-  // fragment (observed: a 3-byte "Hel" pulled from an unrelated exemplar,
-  // while a later ranked anchor would have read the query's own "Hello…"
-  // correctly).  Trying further anchors when one produces nothing usable is
-  // the same idiom this loop already uses for non-exemplars — extended to
-  // cover a bad extraction, not just a structural non-match.
+  // structure: a coincidental match early in the ranked list must not win over a
+  // later anchor that reads the query's own span.
   //
   // The retry is bounded at pre.k — the SAME evidence-breadth constant every
   // other consumer of a ranked list already self-limits to (resonance, the
@@ -94,12 +83,9 @@ export async function extractBySkill(
   // full ranked list.  locate()'s frame match has an EXACT-byte tier with no
   // significance correction of its own (short W-byte frames are cheap to
   // match by pure chance), so trying every ranked anchor turns that per-
-  // anchor chance into a near-certainty over enough attempts: on a pure-
-  // gibberish query, 170 anchors deep found an unrelated Zulu exemplar whose
-  // short frame happened to byte-match, producing "xyzzy pl" — a coincidence
-  // like any other.  Bounding the search to the ranked list's own top-k restores
-  // the "genuinely relevant but not root-significant" exemplars this loop
-  // was built for, without the unbounded tail's chance collisions.
+  // anchor chance into a near-certainty over enough attempts.  Bounding the
+  // search to the list's own top-k keeps the "genuinely relevant but not
+  // root-significant" exemplars without the unbounded tail's chance collisions.
   const W = ctx.space.maxGroup;
   const searched = anchors.slice(0, pre.k);
   let shapeMisses = 0;
@@ -128,19 +114,14 @@ export async function extractBySkill(
     // this question — the skill applied its exemplar's geometry to a query it
     // never matched.
     //
-    // The live case (analyze_training.ts F, the battery's ONLY wrong non-silent
-    // answer): "Which city is France's seat of government?" answered "Which ci"
-    // — a fragment of the query itself — from the exemplar "What is dll", with
-    // accounted=[] and pieces=1.  isSpanShaped is deliberately permissive (a
-    // sparse-subsequence check), so it accepts exemplars whose relation to the
-    // query is coincidental gap-matching; requiring at least one LOCATED frame
-    // is the structural evidence that permissiveness leaves out.
+    // isSpanShaped is deliberately permissive (a sparse-subsequence check), so it
+    // accepts exemplars whose relation to the query is coincidental gap-matching;
+    // requiring at least one LOCATED frame is the structural evidence that
+    // permissiveness leaves out.
     //
-    // Scoped to extraction ON PURPOSE.  `accounted` is passed empty
-    // BY CONVENTION on recall's own tiers (recall.ts's ground(…, [], …)), so the
-    // same test over every grounding would refuse legitimate reverse recalls.
-    // Here the field is this mechanism's own output and carries its documented
-    // meaning, so the test is sound exactly where the convention does not reach.
+    // Scoped to extraction ON PURPOSE.  Another mechanism may account for nothing
+    // and answer legitimately (recall read backwards); here an empty `accounted`
+    // has one meaning.
     if (built.accounted.length === 0) {
       unanchored++;
       continue;
@@ -365,11 +346,9 @@ function buildFromExemplar(
 //     DECOMPOSITION into contiguous pieces.  Greedy-longest is strictly
 //     stronger than subsequence (a long late match can consume context an
 //     earlier shorter choice needed), so an ACCEPTED exemplar can still fail
-//     to decompose — extractBySkill then fails with "answer is not a
-//     subsequence of the context" and think falls through to recall.  That
-//     fall-through is BEHAVIOUR, pinned by the extraction suites: do not
+//     to decompose, and extractBySkill tries the next.  Do not
 //     "unify" the two into one machine — replacing the open reading with the
-//     strong one silently rejects exemplars extraction today accepts, and
+//     strong one silently rejects exemplars extraction accepts, and
 //     replacing the strong one with a backtracking embedding changes which
 //     pieces are read out of the query.
 
@@ -395,8 +374,7 @@ export function answerRunsInContext(
   while (ai < answer.length) {
     // Longest match of the remaining answer at any position of the remaining
     // context: one direct extend per context position — O(|ctx|·match) per
-    // run, replacing the previous longest-first indexOf countdown whose
-    // repeated scans were cubic on long sparse-subsequence answers.
+    // run.
     let bestLen = 0;
     let bestPos = -1;
     for (let p = ci; p < context.length; p++) {
