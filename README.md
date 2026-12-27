@@ -26,26 +26,18 @@ _instance-based memory_ — not in billions of trained parameters.**
 
 <table align="center">
 <tr>
-<td>
-
-```diff
-- No weights.
-- No gradients.
-- No training loop.
-- No neural network.
-- No GPU.
-+ Deterministic
-+ Auditable
-+ CPU-only
-```
-
-</td>
+<td align="center" colspan="3">No weights. No gradients. No training loop.<br>No neural network. No GPU.</td>
+</tr>
+<tr>
+<td align="center" width="33%">♻️<br><kbd>Deterministic</kbd></td>
+<td align="center" width="33%">🔍<br><kbd>Auditable</kbd></td>
+<td align="center" width="33%">⚡<br><kbd>CPU-only</kbd></td>
 </tr>
 </table>
 
 [![npm version](https://img.shields.io/npm/v/@hviana/sema.svg)](https://www.npmjs.com/package/@hviana/sema)
 
-<sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub>
+<sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub>
 
 <a href="#-it-chooses-how-to-think"><kbd>It&nbsp;chooses&nbsp;how&nbsp;to&nbsp;think</kbd></a>
 <a href="#-why-sema"><kbd>Why&nbsp;Sema</kbd></a>
@@ -110,7 +102,7 @@ holds, you can list what taught it, and in what role.
 
 <br>
 
-<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
+<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
 
 <h2 align="center">✦ It chooses how to think</h2>
 
@@ -122,13 +114,13 @@ holds, you can list what taught it, and in what role.
 
 |     | What Sema claims about your question                                               |
 | :-: | :--------------------------------------------------------------------------------- |
-| 🟦  | _"I can build this answer out of pieces I already know."_                          |
+| 🟪  | _"I can build this answer out of pieces I already know."_                          |
 | 🟪  | _"You've woven two things I know — let me carry structure between them."_          |
-| 🟨  | _"You gave me two conditions; the answer is where they meet."_                     |
-| 🟩  | _"I've seen this shape of question before — let me read yours the same way."_      |
-| 🟦  | _"You've begun something I know the whole of."_                                    |
+| 🟪  | _"You gave me two conditions; the answer is where they meet."_                     |
+| 🟪  | _"I've seen this shape of question before — let me read yours the same way."_      |
+| 🟪  | _"You've begun something I know the whole of."_                                    |
 | 🟪  | _"Part of this answer is **your** words, in a place my memory keeps open."_        |
-| 🟨  | _"The nearest thing I hold is this — and I'm telling you it's near, not derived."_ |
+| 🟪  | _"The nearest thing I hold is this — and I'm telling you it's near, not derived."_ |
 | ⬜  | **_"Nothing I hold bears on this."_**                                              |
 
 </div>
@@ -187,12 +179,21 @@ Because the price is _unexplained question_ — not speed, not confidence — th
 winner is the route that accounts for most of what you actually asked, rather
 than the one most eager to answer. It is also why the last line of that table is
 a legitimate outcome and not a failure: when no route can account for what you
-asked, **silence is a first-class answer.** A system that must always produce
-something will always, eventually, produce fiction.
+asked, **silence is a first-class answer.**
+
+<table align="center">
+<tr>
+<td align="center">
+<br>
+<b>A system that must always produce something will always, eventually, produce fiction.</b>
+<br><br>
+</td>
+</tr>
+</table>
 
 <br>
 
-<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
+<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
 
 <h2 align="center">✦ Why Sema</h2>
 
@@ -290,16 +291,25 @@ leak. Everything a trained mind knows lives in a few files on your disk.
 
 <br>
 
-<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
+<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
 
 <h2 align="center">✦ See it think</h2>
 
-Give Sema four plain notes — the way you'd jot them down — then ask things **no
-note answers**. From three worked examples it learns the _shape_ of "X was
-painted by Y", lifts the painter out of a sentence it has **never seen**, and —
-in the same pass — reasons onward to a separate fact about that painter. The
-reply contains no word from the question: it is **retrieval, generalization, and
-reasoning composing as a single act**.
+<h3 align="center">Give Sema four plain notes — the way you'd jot them down — then ask things no note answers.</h3>
+
+From three worked examples it learns the _shape_ of "X was painted by Y", lifts
+the painter out of a sentence it has **never seen**, and — in the same pass —
+reasons onward to a separate fact about that painter.
+
+<table align="center">
+<tr>
+<td align="center">
+<br>
+<b>The reply contains no word from the question: it is retrieval, generalization, and reasoning composing as a single act.</b>
+<br><br>
+</td>
+</tr>
+</table>
 
 ```mermaid
 ---
@@ -410,7 +420,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
+<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
 
 <h2 align="center">✦ Learn it in one pass</h2>
 
@@ -457,7 +467,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
+<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
 
 <h2 align="center">✦ Where it matters</h2>
 
@@ -467,8 +477,8 @@ Pablo Picasso co-founded the Cubist movement
 
 <table>
 <tr>
-<th width="50%">🟥&nbsp; The blocker</th>
-<th width="50%">🟩&nbsp; What Sema puts on the table</th>
+<th width="50%">⬡&nbsp; The blocker</th>
+<th width="50%">⬢&nbsp; What Sema puts on the table</th>
 </tr>
 <tr>
 <th colspan="2">🏥 Healthcare</th>
@@ -536,7 +546,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
+<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
 
 <h2 align="center">✦ Try it — one file, zero setup</h2>
 
@@ -587,7 +597,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
+<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
 
 <h2 align="center">✦ Research it — one skill</h2>
 
@@ -598,8 +608,9 @@ Pablo Picasso co-founded the Cubist movement
 > [!TIP]
 > **[`start-research`](.agents/skills/start-research)** pulls the trained memory
 > into `data/`, builds a fast harness and a gate harness over it, then loops
-> _brainstorm → hypothesis → Arbor → measure_ — admitting a change only when it
-> clears [every gate](docs/harness/gates.md) and Sema's quality criteria.
+> <kbd>brainstorm</kbd> → <kbd>hypothesis</kbd> → <kbd>Arbor</kbd> →
+> <kbd>measure</kbd> — admitting a change only when it clears
+> [every gate](docs/harness/gates.md) and Sema's quality criteria.
 
 </td>
 </tr>
@@ -617,7 +628,7 @@ mkdir -p .claude/skills &&
 
 <br>
 
-<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
+<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
 
 <h2 align="center">✦ Learn more</h2>
 
@@ -662,7 +673,7 @@ mkdir -p .claude/skills &&
 
 <br>
 
-<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
+<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
 
 <div align="center">
 
@@ -725,25 +736,35 @@ mkdir -p .claude/skills &&
 
 <div align="center">
 
-**Respecting these terms funds the research that makes work like this
-possible.** If Sema creates value for your business, license it — and help keep
-independent, weight-free AI research alive.
-
-**© Sema Author** — Henrique Viana (creator).
-
 <table align="center">
 <tr>
-<th align="left">🎓 Academic purpose:</th>
-<td><b><a href="mailto:hv5088@gmail.com">hv5088@gmail.com</a></b></td>
-</tr>
-<tr>
-<th align="left">💼 Commercial licensing:</th>
-<td><b><a href="mailto:reis.marcelo@gmail.com">reis.marcelo@gmail.com</a></b></td>
+<td align="center">
+<br>
+<b>Respecting these terms funds the research that makes work like this possible.</b><br>If Sema creates value for your business, license it — and help keep independent, weight-free AI research alive.
+<br><br>
+</td>
 </tr>
 </table>
 
-**© Sema Supporters** — Marcelo Oliveira dos Reis
+<table align="center">
+<tr>
+<th align="left">© Sema Author</th>
+<td>Henrique Viana (creator).</td>
+</tr>
+<tr>
+<th align="left">Academic purpose:</th>
+<td><a href="mailto:hv5088@gmail.com">hv5088@gmail.com</a></td>
+</tr>
+<tr>
+<th align="left">Commercial licensing:</th>
+<td><a href="mailto:reis.marcelo@gmail.com">reis.marcelo@gmail.com</a></td>
+</tr>
+<tr>
+<th align="left">© Sema Supporters</th>
+<td>Marcelo Oliveira dos Reis</td>
+</tr>
+</table>
 
-<sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub>
+<sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub>
 
 </div>
