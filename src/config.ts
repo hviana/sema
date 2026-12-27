@@ -31,12 +31,12 @@ export interface StoreConfig {
    *  the index dense and query cost bounded. */
   compactEveryNWrites: number;
   /** Combined buffered-write ceiling before a flush of both vector indices
-   *  (content + halo). Higher ⇒ fewer, larger flushes into the in-memory
-   *  indices and fewer write-transaction commits. */
+   *  (content + halo). Higher ⇒ fewer, larger flushes and fewer
+   *  write-transaction commits. */
   batchSize: number;
-  /** Max bytes of reconstructed content cached in memory (regenerable).
-   *  Large branch nodes cost more budget than small leaves, so the cache
-   *  naturally favours cheap, frequently-hit entries. */
+  /** Max bytes of reconstructed content cached in memory (regenerable), where
+   *  the smallest of the oldest entries goes first; and, apart, of the content
+   *  lengths. */
   bytesCacheMax: number;
   /** Max bytes of node-record cache (avoids repeated SQLite lookups for
    *  shared DAG nodes).  Each record is ~30-50 bytes. */

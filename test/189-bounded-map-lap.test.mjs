@@ -4,17 +4,9 @@
 // entry a second chance: the eviction cursor passes it and leaves it BEHIND.
 // Each second chance therefore brings the cursor one step nearer the tail of
 // the map, and a Map iterator standing at the tail is not done — it yields the
-// next key appended.  Eviction only runs right after an append, so the cursor
-// never saw the end: once at the tail it evicted every key as it arrived, and
-// the cache held the population it had, forever, admitting nothing.
-//
-// MEASURED on a live training run (store of 22,285,195 node ids, read through
-// the inspector): `_lenCache` held 1,250,000 keys, all ≤ 1,723,440;
-// `_recCache` 290,400 keys, all ≤ 448,887; 99% of the CPU was the near dedup
-// re-deriving lengths it had just derived, at 0.5 deposits/s.  The moment the
-// cursors wrapped, the same process on the same rows ran at 162, then 200–270.
-// A fresh process never accumulates the second chances — one per entry of the
-// budget — which is why the slowdown never reproduced in one.
+// next key appended.  Eviction only runs right after an append, so a cursor at
+// the tail would evict every key as it arrives, and the cache would hold the
+// population it has, forever, admitting nothing.
 //
 // The law pinned here: a sweep is over the entries that were there when it
 // began; the first key appended since ends it (`_lapEnd`), and the next sweep
@@ -51,8 +43,7 @@ function recentReuse(map, steps) {
 for (const evict of ["lru", "smallest"]) {
   test(`clock/${evict}: recent keys stay cached past any number of second chances`, () => {
     // 200,000 steps give 600,000 hits against a budget of 1,000 entries: six
-    // hundred times the second chances that used to bring the cursor to the
-    // tail (the old build answers 0% here; exact LRU answers 100%).
+    // hundred times the second chances that bring a cursor to the tail.
     const clock = new BoundedMap(CAP, () => 1, evict, "clock");
     const exact = new BoundedMap(CAP, () => 1, evict, "reorder");
     const got = recentReuse(clock, 200_000);

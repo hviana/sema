@@ -22,10 +22,10 @@ O(1) over a persistent cursor. It has two settings:
 **`recency`, how use is recorded:**
 
 - `"reorder"`, the default — exact LRU.
-- `"clock"` — a use bit, a fraction of the hot-path time (the table's "clock"
-  rows); a worse victim only costs a re-read. A sweep covers the entries present
-  when it began: the first key appended since ends it, so what is new is never
-  the victim of the sweep it arrived in (`test/189`).
+- `"clock"` — a use bit, which costs a hit one probe (the table's "clock" rows);
+  a worse victim only costs a re-read. A sweep covers the entries present when
+  it began: the first key appended since ends it, so what is new is never the
+  victim of the sweep it arrived in (`test/189`).
 
 ## Store caches — budgets in `StoreConfig` (`src/config.ts`)
 
@@ -70,6 +70,7 @@ Per-response memos are in `memoization.md`.
 ## Pins
 
 - `test/91` — a branch's bytes are cached, so rebuilding it twice does not
-  re-walk its subtree.
+  re-walk its subtree; no answer depends on a cache budget or on what the
+  session asked before, and no memo outlives a write.
 - `test/96` — `bytes()` terminates even when `_bytesCache` evicts its working
   set: a miss re-derives.

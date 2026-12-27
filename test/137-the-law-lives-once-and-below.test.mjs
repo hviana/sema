@@ -389,10 +389,8 @@ test("137.7 no transition of the derivation is built by hand outside the law", a
 });
 
 test("137.8 a memo kept for a lifetime is a LifeMemo, and there is one", async () => {
-  // A memo that lives as long as a response, a store state or a question was
-  // spelled by hand in six modules — a `WeakMap` and the same "make it on the
-  // first ask" lines, twenty times, three of them with a budget rule of their
-  // own.  `src/memo.ts` says it once.  What stays a bare `WeakMap` is identity,
+  // How a memo that lives as long as a response, a store state or a question is
+  // made, budgeted and dropped, `src/memo.ts` says once.  What stays a bare `WeakMap` is identity,
   // not lifetime: the tree-node → id maps a Mind and a conversation hold, the
   // search's own licences, and the per-byte-array tables INSIDE a LifeMemo.
   const { text } = await graph();
