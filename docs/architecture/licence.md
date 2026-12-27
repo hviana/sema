@@ -23,10 +23,11 @@ asks:
   `test/160.8`), else only **quote** it (`Held.quotes`: a window at least, that
   no other experience says together);
 - what reads none, constructed or cut from the question, stands on its own
-  accounting: where the question asks no form it speaks for (`used`), it
-  explains most of the question (`explainsMost`), frame aside, or it is refused.
-  So does what was read off a form that is all frame (`What`), which any
-  question holds (`test/190.45`). A computed piece owes none of it;
+  accounting: unless the question asks every form it speaks for (`used`), or
+  names the one whose fact it is, it explains most of the question
+  (`explainsMost`), frame aside, or it is refused. So does what was read off a
+  form that is all frame (`What`), which any question holds (`test/190.45`). A
+  computed piece owes none of it;
 - an answer that `AGREEMENT` forms or more lead to alike is the corpus's for any
   filler, and none of them has to be the question's (`reference.md`), where what
   the question writes something else in place of is another thing in each
@@ -53,10 +54,10 @@ A form and what followed it are an **experience**, laid on the question
 any order or those of one order, and, where one of them gives the place, what
 stands there in both. One measure reads it (`Held.balance`): of a part of the
 form, what the question **says**, what it **leaves out**, and what it **puts**
-in the place of that. Every byte weighs the mean rarity, `ln(N/c)`, of the
-windows it stands in, over the whole memory: what every form holds weighs
-little, and nothing has to say which bytes are frame. The question asks the form
-when it says more of it than against it:
+in the place of that. Every byte weighs the mean rarity of the windows it stands
+in, `ln((N+1)/c)` over the whole memory and the question: what every form holds
+weighs little, and nothing has to say which bytes are frame. The question asks
+the form when it says more of it than against it:
 
 - **of the form**, past what most of those proposed with it say (`ownOf`), or of
   what its fact says again of it (`told`), which is what it is about; or the
