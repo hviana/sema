@@ -1,20 +1,11 @@
 // 108-the-join-chains.test.mjs — DIRECTION, the other half: the result of one
 // join feeds the next.
 //
-// THE GAP THIS CLOSES.  The join's conclusion covered the WHOLE remaining tail
-// (`j = queryLen`), so it consumed everything and could only ever conclude: a
-// three-relation query got one join and stopped.  The whole-tail key was the
-// same defect seen from the key side — a two-relation tail names no learnt key
-// at all.
-//
-// THE FIX, and the measurement that found the last piece of it.  The key is the
-// SHORTEST tail prefix that BOTH resolves and leads somewhere, and the
-// conclusion covers only that prefix, leaving the rest of the tail for the next
-// step.  Resolving is not enough: a dry run of these very primitives showed the
-// first prefix that resolves for the candidate `Sweden` is the key `Sweden `
-// (trailing space) — which leads NOWHERE — while the key that names the fact
-// (`sweden capital`) sat one prefix further; accepting the first resolving key
-// refused the join.
+// The key is the SHORTEST tail prefix that BOTH resolves and leads somewhere, and
+// the conclusion covers only that prefix, leaving the rest of the tail for the
+// next step.  Resolving is not enough: `Sweden ` (trailing space) resolves and
+// leads NOWHERE, while the key that names the fact (`sweden capital`) sits one
+// prefix further.
 //
 // WHAT IS PINNED, untraced (a rationale perturbs the search — test/107):
 //   1. the answer is the THIRD fact, reached through two joins;

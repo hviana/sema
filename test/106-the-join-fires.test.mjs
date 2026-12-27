@@ -1,23 +1,17 @@
 // 106-the-join-fires.test.mjs — DIRECTION: the join reaches the subject the
 // query never wrote.
 //
-// THE GAP THIS CLOSES.  `deriveThrough` derives the answer THROUGH a produced
-// fact: the fact carries the subject the query never named, and the query's
-// remaining tail names the relation to follow FROM that subject.  Measured, the
-// rule never fired — and the report added for it (test/105) named the gate:
-// `leading.length === 0`.  The cause was then measured exactly: the recognition
-// of the fact's bytes returns EXACTLY ONE site — the fact itself — because a
-// STORED WHOLE stops the sweep, so the interior entity the join exists for was
-// never proposed, and the query was answered by gluing the intermediate KEY to
-// the fact (`The director of Eva is Gustaf Molander.gustaf molander country`).
+// `deriveThrough` derives the answer THROUGH a produced fact: the fact carries
+// the subject the query never named, and the query's remaining tail names the
+// relation to follow FROM that subject.
 //
 // WHAT IS PINNED.
 //   1. the join FIRES: the answer is the second fact, reached through the
 //      subject the query never wrote (`The country of Gustaf Molander is
 //      Sweden.`);
 //   2. the rationale says so (`derive-through` is the move that reached it);
-//   3. the intermediate KEY never appears in the answer — the glued reading is
-//      what the query got before, and it is not an answer;
+//   3. the intermediate KEY never appears in the answer: glued to the fact it is
+//      not an answer;
 //   4. a query with no tail is not a join at all: it is answered directly, and
 //      the move must not be claimed.
 //

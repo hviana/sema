@@ -2,19 +2,14 @@
 // premises are resolved where the search REACHES them, and a span's cheapest
 // completion dominates the rest.
 //
-// THE TRAP, four times.  Each of these paid for every candidate the search
-// could have used, before (or regardless of whether) it used it:
-//   • connectors — every touching pair of recognised sites was bridged before
-//     the search ran (measured on the 31.7M-node store: a 262-byte query
-//     recognised whole paid 23 bridges, 143,520 junction pops, 7.3 s of 7.9 s);
-//   • concept hops — every edge-less site paid a halo lookup, though the hop is
+// What would otherwise be paid for every candidate the search could have used:
+//   • connectors — a bridge for every touching pair of recognised sites;
+//   • concept hops — a halo lookup for every edge-less site, though the hop is
 //     priced at CONCEPT and the whole's own edge closes the cover at one STEP;
-//   • fusion — the post-grounding fusion climbed for a second point of
-//     attention even when primary's evidence spans the whole query, where no
-//     root can stand a quantum apart from it (3.7 s for an exact dialogue turn);
-//   • alternatives — a greeting's thousands of replies were each a completion of
-//     the same span, each fused and canonically resolved with its neighbours
-//     (122,096 pops, 5.4 s of an 8.6 s cover, to stand in the end on two hops).
+//   • fusion — a climb for a second topic where primary's evidence spans the
+//     whole query;
+//   • alternatives — a greeting's thousands of replies, each a completion of the
+//     same span, each fused and canonically resolved with its neighbours.
 //
 // Pinned:
 //   151.1 a query recognised whole bridges no connector for its parts;

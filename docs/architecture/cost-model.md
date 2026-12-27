@@ -11,12 +11,12 @@ When nothing explains the question, silence is the lightest answer.
 
 ## The ladder
 
-| Cost      | Value       | Charged for                                                                                                                                      |
-| --------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MICRO`   | `1e-3`      | a recognised advance (a recomposed form's onward edge is free: its parts were paid for); it is also the A\* heuristic                            |
-| `STEP`    | `1`         | every edge hop, computed result and projection. Charging every hop makes the lightest derivation the shortest chain                              |
-| `CONCEPT` | `10`        | an act mediated by a halo (a synonym hop, the consensus climb), and stopping a chain before what the question names, so that the named step wins |
-| `PASS`    | `1000`/byte | carrying a byte nothing explains. It dominates everything, so the search always prefers to recognise                                             |
+| Cost      | Value       | Charged for                                                                                                                                                                                              |
+| --------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MICRO`   | `1e-3`      | a recognised advance (a recomposed form's onward edge is free: its parts were paid for); it is also the A\* heuristic                                                                                    |
+| `STEP`    | `1`         | every edge hop, computed result and projection. Charging every hop makes the lightest derivation the shortest chain                                                                                      |
+| `CONCEPT` | `10`        | an approximate act (a halo sibling's edge, a transferred frame or analogy, a form the question does not write in full), and stopping a chain before what the question names, so that the named step wins |
+| `PASS`    | `1000`/byte | carrying a byte nothing explains. It dominates everything, so the search always prefers to recognise                                                                                                     |
 
 The order `MICRO < STEP < CONCEPT < PASS` is the contract; ratios set horizons
 (`CONCEPT/STEP` edges cost one concept hop). The market weighs on the same
@@ -34,20 +34,35 @@ ladder, `moves + PASS·unaccounted`, compared at `STEP` grade
   instead of keeping the cheapest. This powers the consensus climb's votes
   (`poolVotes`).
 
-## Admissibility and dominance
+## What the search does not pay for
 
-Every item but the goal still owes one bridge at least, and a bridge costs
-`MICRO` however many bytes it crosses, so the heuristic is `MICRO` before the
-goal and 0 at it. A count of bytes would overstate what is owed.
+**An admissible heuristic.** Every item but the goal still owes one bridge at
+least, and a bridge may cross any number of bytes for `MICRO`, so that is the
+heuristic, and 0 at the goal. A count of bytes would overstate what is owed.
 
-The goal charges `PASS` for a byte nothing explains, so the search could spend
-up to `PASS/STEP` hops looking for one more explained byte. Coverage cannot use
-them: every recognised completion of `[i, j)` advances the cover at the same
-price. So a form or completion of `[i, j)` that costs as much as one already
-yielded is **dominated**, and fires no rule (`searchDominated`). Fusion,
-splicing and joining fire from the completion the search stands on, never from
-every alternative it reached. That makes the first hop's stop-here
-(`STEP + CONCEPT`) a real horizon.
+**Dominance.** The goal charges `PASS` for a byte nothing explains, so the
+search could spend up to `PASS/STEP` hops looking for one more explained byte.
+Coverage cannot use them: every recognised completion of `[i, j)` advances the
+cover at the same price. So a form or completion of `[i, j)` that costs as much
+as one already yielded is dominated, and fires no rule (`searchDominated`).
+Fusion and splicing fire from the completion the search stands on, never from
+every alternative it reached, and the first hop's stop-here (`STEP + CONCEPT`)
+is a real horizon.
+
+**Only what the answer stands on.** Three costly steps are resolved where the
+lightest derivation is, never for all it could reach, or the work would follow
+how densely the corpus interconnects the forms on the way:
+
+- a connector or a halo sibling needs an async read, so the search asks for it
+  where it gets there, the caller grants it, and the cover runs again
+  (`Licence`);
+- a join through a produced fact (`deriveThrough`) reaches a subject the
+  question never wrote: an entity the fact holds, with the shortest prefix of
+  the question's tail that spells a learnt key leading somewhere. It is priced
+  for the facts the derivation stands on, one `STEP`, and the search runs again
+  until none joins, so a chain is as long as the question asks;
+- an answer that is itself a composite is covered in turn by the same rules
+  (`recompleteNode`) after the cover was chosen, and changes no price.
 
 ## Policy is not cost
 
@@ -58,7 +73,11 @@ the ladder has, its order.
 
 ## Pins
 
-- `test/04`, `test/55` — the decider's weighing, and the cost meter.
-- `test/151` — dominance: a hub's degree generates no work in the chart.
-- `test/52`, `test/53`, `test/54` — instrumentation of the climb, the
-  cross-region probe and evidence `k`.
+- `test/04` — chains, compositions and gaps, end to end; `test/33` — the
+  decider's weighing.
+- `test/151` — dominance, and connectors and halo siblings asked only where the
+  search gets.
+- `test/106`, `test/108`, `test/150` — the join: it fires, it chains, and it
+  prices only the derivation's facts.
+- `test/89` — a composite answer is covered as deep as the graph leads, and
+  ends.

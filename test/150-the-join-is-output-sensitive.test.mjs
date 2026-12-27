@@ -1,15 +1,10 @@
 // 150-the-join-is-output-sensitive.test.mjs — the join is priced for the facts
 // a derivation STANDS ON, never for every fact the exploration REACHES.
 //
-// THE TRAP.  `deriveThrough` used to fire for every finalized out with a node.
-// A chain hop forks across every continuation (trap 13: the offer is the
-// corpus's own structure), so a form whose continuation is a hub reaches every
-// one of that hub's fixpoints — and each paid an entity scan, and each join it
-// fired was a new fact to scan.  Measured on the 31.7M-node store: a 46-byte
-// dialogue query reached 2,000+ fixpoints in a minute and passed 10 GB.  It is
-// the trap `recompleteNode` records, and the cure is `deepen`'s: the solve runs
-// to its lightest derivation, licenses the facts THAT derivation stood on, and
-// re-runs with their joins as ordinary rules, until no licensed fact joins.
+// A chain hop reaches a hub's continuations, and a join priced from each fixpoint
+// the search REACHES would pay an entity scan for every one of them.  The solve
+// runs to its lightest derivation, licenses the facts THAT derivation stood on,
+// and re-runs with their joins as ordinary rules, until no licensed fact joins.
 //
 // Pinned:
 //   150.1 the facts priced do not grow with the hub's degree — the same query
