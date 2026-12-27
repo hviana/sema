@@ -8,9 +8,9 @@
 // bare concatenation — an object never learnt) could rank the true container
 // out of its top-k; the ascent cannot.
 //
-// Extracted from resonance.ts so BOTH the bridge (a connector between two
-// adjacent ANSWER pieces) and cross-region attention (the joint CONTEXT of two
-// non-adjacent QUERY regions) ascend by the same disciplined, bounded walk.
+// BOTH the bridge (a connector between two adjacent ANSWER pieces) and
+// cross-region attention (the joint CONTEXT of two non-adjacent QUERY regions)
+// ascend by this one bounded walk.
 
 import type { Hit } from "../store.js";
 import type { MindContext } from "./types.js";
@@ -181,8 +181,7 @@ export function junctionSeeds(ctx: MindContext, b: Uint8Array): number[] {
  *  that side's seeds once, not once per call.  The byte-containment check
  *  below ensures only genuine containers are returned regardless of seeds.
  *
- *  BOUNDED at corpus scale by three disciplines (profiled on a 17.7M-node
- *  store, where the unbounded form spent >90% of a query's CPU here):
+ *  BOUNDED at corpus scale by three disciplines (saturation.md):
  *   • PHRASE-SCALE READS — a junction container is by contract a whole the
  *     pair nearly exhausts (glue from a period to a phrase), so every visit
  *     reads at most `maxContainer + 1` bytes (`bytesPrefix` stops early).
@@ -198,28 +197,17 @@ export function junctionSeeds(ctx: MindContext, b: Uint8Array): number[] {
  *     budget abstains here and falls through to the resonance tier (the
  *     climb's own saturation semantics).
  *
- *     REFUTED TIGHTENING (measured, 325K contexts): giving this walk
- *     edgeAncestors' cumulative LATERAL-CONE limit — abstain once the
- *     accumulated lateral entries pass √N — would cut most of the pops (47
- *     of 56 walks exceed √N lateral, and 47 exhaust the budget), but TWO OF
- *     THE FOUR walks that actually found a container had lateral spread of
- *     1425 and 1426, far past √N.  The cone limit is sound for
- *     edgeAncestors' question and wrong for this one: a junction container
- *     is legitimately reached across many containing structures.  Half the
- *     successful junctions would be lost.
+ *     NOT edgeAncestors' cumulative LATERAL-CONE limit: a junction container
+ *     is legitimately reached across many containing structures (measured at
+ *     325K contexts, half of the walks that found one had a lateral spread past
+ *     1400, where √N is 570).
  *
- * REFUTED EARLY-STOP (side-cone exhaustion, saturation.md's "real saturation"):
- *     stopping the walk the moment ONE side's upward cone is emptied is wrong,
- *     in both a hub-guarded form and a hub-flagged form.  The junction test is
- *     a BYTE containment over the UNION of the two cones, and a junction can be
- *     structurally reachable from only ONE side — the side whose seed is a
- *     FOLD sub-node of the container (test/16: "cold or hot" is reached from
- *     the window "cold", but the 3-byte answer "hot" is not a 4-byte window of
- *     it, so "hot"'s cone is empty while the junction still lies ahead in
- *     "cold"'s cone; test/34's n-ary binding fails the hub-guarded form the
- *     same way).  "One cone exhausted" therefore never proves "no junction
- *     left", and the walk must keep the √N·W budget as its NET after the
- *     per-node saturations below.
+ *     NOR one side's upward cone EMPTIED: the junction test is a BYTE
+ *     containment over the UNION of the two cones, and a junction can be
+ *     reachable from only ONE side — the side whose seed is a FOLD sub-node of
+ *     the container (test/16: "cold or hot" is reached from the window "cold",
+ *     but the 3-byte answer "hot" is not a 4-byte window of it).  "One cone
+ *     exhausted" never proves "no junction left".
  *   • per-node hub guards — parent fan-outs beyond √N are hubs (not
  *     expanded); each node contributes at most one √N page of containers;
  *     √N collected candidates decide. */
@@ -318,17 +306,18 @@ export function junctionContainers(
 }
 
 /** SYNONYM JUNCTIONS — the container ascent applied to halo siblings of left
- *  and right: one side replaced first, both only where no single one is held.  When a distributional synonym of one
- *  form participates in a learnt whole with the other form, the container
- *  between the synonym and the other side is valid evidence for the
- *  original pair.  The container evidence is exact (content-addressed DAG
+ *  and right: one side replaced first, both only where no single one is held.
+ *  When a distributional synonym of one form participates in a learnt whole
+ *  with the other form, the container between the synonym and the other side is
+ *  valid evidence for the original pair.  The container evidence is exact (content-addressed DAG
  *  ascent, with window-id-enhanced seeds so non-W-aligned siblings still
  *  ascend); the relaxation is only in which form occupies one side — a
  *  distributional sibling rather than the exact form.
  *
  *  ONE expansion budget is shared by every sibling walk of a rung, so its cost
- *  is bounded (`readAllowance`·W pops) however many siblings are tried.  A sibling whose bytes exceed `maxInterior` is skipped (it
- *  cannot be junction-sized). */
+ *  is bounded (`readAllowance`·W pops) however many siblings are tried.  A
+ *  sibling whose bytes exceed `maxInterior` is skipped (it cannot be
+ *  junction-sized). */
 export async function junctionSynonyms(
   ctx: MindContext,
   left: Uint8Array,

@@ -199,8 +199,8 @@ function oldestContextsOf(
  *  context that is neither `point` nor `voiced`, holds neither, lies in neither
  *  and leads to neither.  No index says who holds a span — a window's
  *  containment rows are the chunks it OVERLAPS (`indexSubSpans`), so a climb
- *  from it proposes contexts that may not hold it — so holders are proposed by climbing and decided by their
- *  bytes, under the response's equivalence.  The climb starts from the
+ *  from it proposes contexts that may not hold it — so holders are proposed by
+ *  climbing and decided by their bytes, under the response's equivalence.  The climb starts from the
  *  smallest node of `point`'s own tree that holds the span (every context
  *  above it does too) and from the rarest window of each spelling — the
  *  question's, its canonical form, `point`'s own — since the holders under
@@ -275,9 +275,7 @@ export function heldElsewhere(
   const apart = (t: Uint8Array): boolean =>
     indexOf(t, pB, 0) < 0 && indexOf(pB, t, 0) < 0 &&
     indexOf(t, vB, 0) < 0 && indexOf(vB, t, 0) < 0;
-  // Proposed by the climb, decided by the bytes (`holdersFrom`).  A frontier
-  // left unread past the net is commonness past the hub, which singles nothing
-  // out (saturation.md) — read as held.
+  // Proposed by the climb, decided by the bytes (`holdersFrom`).
   const { found, exhausted } = holdersFrom(
     ctx,
     frontier,

@@ -80,10 +80,8 @@ import { rItem, rNode, traceDerivation } from "./trace.js";
 // climbConsensus / inspectRationale instrumentation.
 //
 // Purely additive tracing over the consensus climb: it never changes an
-// inference result or the human-readable rationale text traceAttention
-// already produces (see below) — it only exposes, as one structured `data`
-// payload on the SAME "climbConsensus" step, the machinery that produced
-// that text: every structural saturation stop, candidate breadth versus
+// inference result — it exposes, as one structured `data` payload on the
+// "climbConsensus" step, the machinery that produced its text: every structural saturation stop, candidate breadth versus
 // evidence that actually contributed, and the decisions that removed or
 // accepted evidence.
 //
@@ -93,18 +91,8 @@ import { rItem, rNode, traceDerivation } from "./trace.js";
 // (untraced) climb pays exactly zero allocation for this instrumentation.
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** How the graded junction ladder (junction.ts / attention.ts's
- *  {@link CrossRegionTier}) is reported on a `junctionVotes` entry.  The
- *  instrumentation spec this implements predates that ladder and only knew
- *  two tiers ("exact" | "synonym"); with the richer `CrossRegionTier` now
- *  the real shape of a junction vote's provenance, `junctionVotes[].tier`
- *  reports it DIRECTLY (the tier as-is: "exact" | "single-synonym" |
- *  "double-synonym" |
- *  "structural-resonance") rather than collapsing every
- *  non-exact tier into a lossy "synonym" bucket — the whole point of
- *  exposing `tier` here is to let a debugger tell a halo-sibling
- *  substitution apart from a structural-resonance ANN guess, which the
- *  spec's original two-value type cannot do. */
+/** The tier of a `junctionVotes` entry, as the graded ladder names it: a
+ *  halo-sibling substitution is told apart from a structural-resonance guess. */
 export type ClimbConsensusJunctionTier = CrossRegionTier;
 
 export type RegionOutcome =

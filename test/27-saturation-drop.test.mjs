@@ -1,18 +1,17 @@
-// 27-saturation-drop.test.mjs — SATURATION NOISE DROP + FLAT-BRANCH
-// CANONICALIZATION: IRREVERSIBLE SAFEGUARDS.
+// 27-saturation-drop.test.mjs — FLAT-BRANCH CANONICALIZATION, AND WHAT A
+// SATURATED CLIMB KEEPS.
 //
-// The six pre-existing failures (11-universality, 13-conversation, 17-intelligence,
-// 21-partial, 24-generalization) share one root cause: position-dependent perception
-// — the same bytes at different byte offsets produce different perceived trees →
-// different node ids → the DAG treats them as different entities.  Single-byte
+// Perception is position-dependent: the same bytes at different byte offsets
+// may produce different perceived trees → different node ids → the DAG would
+// treat them as different entities.  Single-byte
 // leaves are immune (findLeaf always returns the same id), but multi-byte sequences
 // lose this property because bytesToTree groups bytes into leaf-parent chunks based
 // on surrounding context.
 //
-// The solution has two CONCEPTUALLY DISTINCT layers, both derived purely from DAG
-// geometry with no weights, no learning, and no byte scanning:
+// The identity layer is derived purely from DAG geometry, with no weights, no
+// learning, and no byte scanning:
 //
-//   LAYER 1 — IDENTITY INFRASTRUCTURE (position-independent content identity):
+//   IDENTITY INFRASTRUCTURE (position-independent content identity):
 //     A. FLAT-BRANCH STORAGE — during deposit, store flat branches (keyed by
 //        single-byte leaf ids) for sub-spans of lengths W-1 and W.  Single-byte
 //        leaf ids are position-independent, so a flat branch is the SAME node
@@ -27,15 +26,9 @@
 //        A feeds this by storing flat branches BEFORE internTreeIds, so common
 //        words in multiple contexts share one node id → correct parent count.
 //
-//   NO LAYER 2.  A saturation noise drop used to follow: votes of regions
-//   inside a detected saturated opening whose canonicalisation failed were
-//   dropped before pooling, and a root starting inside a leading saturated
-//   interval was refused.  Measured over the suite and three 2Wiki fixtures
-//   (900 questions), neither changed an answer: once layer 1 gives a region a
-//   position-independent identity its IDF is honest, saturated regions abstain
-//   by `reach.saturated`, and nothing is left for a drop to correct.  The
-//   tests below that pinned the drop now pin that layer 1 alone keeps the
-//   focus past a shared opening.
+//   Nothing is dropped past that layer: once a region has a position-independent
+//   identity its IDF is honest, and saturated regions abstain by
+//   `reach.saturated`.
 //
 // REMOVAL INDICATORS (what breaks if each mechanism is removed):
 //   A removed → findBranch returns null for KNOWN leaf-parent sub-span ids
@@ -104,7 +97,7 @@ function leafParentChunks(mind, input) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// A — FLAT-BRANCH STORAGE (identity infrastructure, layer 1)
+// A — FLAT-BRANCH STORAGE (identity infrastructure)
 //
 // After deposit, EVERY leaf-parent chunk's sub-spans (lengths W-1 and W)
 // must have flat branches findable via findBranch.  These flat branches are
@@ -183,7 +176,7 @@ test("A — sub-span flat branches exist for canonicalization-relevant lengths (
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// C — flatLeafIds HASH-CONSING (ordering proof, identity infrastructure layer 1)
+// C — flatLeafIds HASH-CONSING (ordering proof, identity infrastructure)
 //
 // Flat-branch storage runs BEFORE internTreeIds.  This ordering is load-bearing:
 // the store's intern() flatLeafIds check finds the pre-stored flat branch and
@@ -269,7 +262,7 @@ test("C — repeated deposit of same content reuses the same flat branch ids", a
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// B — FLAT-BRANCH CANONICALIZATION (identity infrastructure, layer 1)
+// B — FLAT-BRANCH CANONICALIZATION (identity infrastructure)
 //
 // The vote loop canonicalizes query regions through the LONGEST matching flat
 // branch.  This gives the position-independent parent count for honest IDF —
@@ -331,7 +324,7 @@ test("B — single-topic query is not fragmented", async () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// A SHARED OPENING DOES NOT TAKE THE FOCUS — layer 1 alone.
+// A SHARED OPENING DOES NOT TAKE THE FOCUS — by identity alone.
 //
 // A query with a shared SYS opening must return roots whose focus is PAST the
 // opening (in distinctive content): the opening's regions resolve to their
