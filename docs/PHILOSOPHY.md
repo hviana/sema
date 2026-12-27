@@ -2,22 +2,23 @@
 
 `docs/INDEX.md` routes the laws. This file follows information from the moment
 it enters Sema to the moment it is used, and says at each step what happens, why
-it must happen that way, and what it makes possible. One principle runs through
-the whole path:
+it must happen that way, and what it makes possible. Each step exists because
+the one before it left something unsolved, so the order of the path is also its
+argument. One principle runs through the whole of it:
 
 > **Keep exactly what was given. Build ways of finding it. Decide only on what
 > was kept. Charge for what was not found.**
 
 ```
-a deposit    bytes ─▶ fold ─▶ nodes and edges ─▶ gists and halos
-                                     │                  │
-                               what is there      where to look
-                                     ▼                  ▼
-a question   bytes ─▶ fold ─▶ recognition ─▶ attention ─▶ readings ─▶ licence ─▶ price ─▶ closure ─▶ answer
+a deposit   ─▶ fold ─▶ nodes, edges ─────▶ gists, halos
+                       what is there       where to look
+                            ▼                   ▼
+a question  ─▶ fold ─▶ recognition ──▶ attention ──▶ readings
+                                                        ▼
+an answer   ◀── closure ◀── price ◀── licence ◀─────────┘
 ```
 
-Information goes in along the first line and comes out along the second. Nothing
-goes back: asking never writes.
+Nothing goes back to the first line: asking never writes.
 
 **Two questions place every structure.** _Was it given, or can it be rebuilt?_
 And: _does it say what is there, or only where to look?_ They are independent,
@@ -29,16 +30,17 @@ and all four answers occur:
 | **derived** (rebuilt) | parents, containers, the index of equivalent spellings  | the vector indexes over gists and halos |
 
 The first question says what may be lost. The base is all the knowledge there
-is; every index, cache and consolidation is rebuilt from it alone, and adds
-speed but no testimony (`store.md`). The second says what may decide. A parent
-is only a child read upwards, as sure as the content it is read from. A halo was
-given, since nothing else remembers how often an experience came, but a sum no
-longer says which experience it was, so it may only propose. Hold both questions
-and the behaviour of any part of Sema can be predicted.
+is; every index, cache and consolidation is rebuilt from it alone, and never
+testifies (`store.md`). The second says what may decide. The instructive corners
+are the two where they part. A parent is derived and may still decide, being
+only a child read upwards. A halo was given, since nothing else remembers how
+often an experience came, and may still only propose, since a sum no longer says
+which experience it was. Holding these two questions is what lets a reader
+predict how any part of Sema behaves.
 
-**The example** followed below, a reduction of `test/155`, is five facts and two
-questions already answered. Each fact is deposited twice, after its subject
-alone and after the subject with the relation:
+**One example** is carried from here to the end. The memory holds five facts,
+each deposited twice, after its subject alone and after the subject with the
+relation, and two questions already answered:
 
 ```
 Beat Girl director                 →  The director of Beat Girl is Edmond T. Gréville.
@@ -59,38 +61,40 @@ death was taught before his birth.
 **What enters.** A deposit is a pair, a context and what followed it, or a bare
 experience. That is the only relation Sema assumes of the world: _this came
 after that_. It imposes no schema, no entities and no types. Everything else
-must be discovered from what follows what.
+must be discovered from what follows what, and there is no training phase in
+which to discover it: to deposit is to learn, and what no deposit says outright
+is read off them when a question needs it.
 
 **As bytes.** There is no tokenizer, no vocabulary and no language. A modality
 is only a reading order: text is read as written, and a grid along a Hilbert
 curve, which keeps most of the plane's locality in the stream. Whatever can be
 read as a stream can be learnt.
 
-**Into a tree, cut by the content itself.** A rolling hash runs over the bytes.
+**What it needs first is a name.** To keep a thing exactly is to know it for the
+same thing when it comes again: inside another deposit, at another offset, or in
+a question, which has only its own bytes to go by. So its name must come from
+its content, and so must its borders. A border set by position would move with
+everything written before it. A border told from outside, a turn or a field, is
+one no question could reproduce, and it would make the same thing two things.
+
+**So the content cuts itself, into a tree.** A rolling hash runs over the bytes.
 Where it vanishes, a cut falls, and the more digits it vanishes on, the higher
 the cut's level. Higher cuts nest inside lower ones, so the stream folds into a
 tree of about `W` children per node (`W` = 4 by default), level by level
-(`fold-contract.md`). There are three reasons for this shape:
-
-- **Content-defined cuts make identity independent of position.** A phrase is
-  cut the same way wherever it occurs, so in two different deposits it is the
-  same subtree. After a shift, over 99% of cuts survive, against 14.3% for a
-  fixed grid.
-- **A tree, not a flat list.** Recurrence happens at every scale: a word, a
-  phrase, a sentence. The hierarchy makes every scale a node, so recurrence is
-  caught wherever it happens, and an edit touches only the path from the change
-  to the root.
-- **Nothing is imposed that a later question could not reproduce.** No turn
-  boundaries, no metadata: a question will be cut by the same rule from its own
-  bytes, and any cut it could not reproduce would make the same thing two
-  things.
+(`fold-contract.md`). A phrase is cut the same way wherever it occurs: after a
+shift, over 99% of cuts survive, against 14.3% for a fixed grid. It is a tree
+and not a flat list because recurrence happens at every scale, a word, a phrase,
+a sentence. The hierarchy makes every scale a node, so recurrence is caught
+wherever it happens, and an edit touches only the path from the change to the
+root.
 
 **Interned by content.** Every subtree becomes a node named by what it contains:
 a branch by its children, a short run by its bytes. The same subtree in a
 thousand deposits is one node with a thousand parents, so the store is a DAG,
-not a forest. Every window of `W−1` and `W` bytes is also a node of its own,
-linked to the chunks it lies in or across, so a span can be found whatever the
-fold did around it. Teaching the same thing twice creates no structure.
+not a forest, and teaching the same thing twice creates no structure. A cut can
+still fall inside what a question will ask for, so every window of `W−1` and `W`
+bytes is a node of its own too, linked to the chunks it lies in or across, and a
+span can be found whatever the fold did around it.
 
 **Linked by succession.** The context's root gets an edge to the continuation's
 root. Each suffix of the context that is a form in its own right inherits that
@@ -98,50 +102,59 @@ edge too, and inside a bare experience the parts are chained in order. An edge
 is a unique pair, so how many contexts lead to a continuation counts distinct
 contexts, not repetitions.
 
+**What this makes possible** is that a question about the world becomes a read
+of the graph:
+
+- **Is this stored?** Fold it and look the name up. One byte apart is another
+  name.
+- **What holds it?** Climb the parents and containers.
+- **What followed it?** Read its edges.
+- **What do two things have in common?** The nodes under both. Writing them
+  already computed the intersection.
+- **How common is it?** Count the contexts that reach it.
+- **What of this is already known?** Ask of every span inside it whether it is
+  stored, with a bounded number of probes per byte.
+
 In the example, `Where was Peter Jackson born?` and
 `Peter Jackson place of birth` lead to the same bytes, hence to the same node.
 Nobody declared that the two ask the same thing. Identity by content recorded
 it, and the whole answer will turn on it.
 
-**What this structure can answer:**
+**What keeping everything costs.** Some things come to lie inside everything,
+and a reader that followed them in full would think slower the more it knew. But
+what reaches nearly everything tells nothing apart: ubiquity is at once what is
+expensive to read and what says nothing, so the cut that makes thought
+affordable is the same that makes it relevant. Every read of the graph is
+therefore bounded, at about `√N` of the `N` contexts learnt. The store enforces
+it, and every walk names the saturation that ended it (`bounded-reads.md`,
+`saturation.md`). A stop is an abstention, never a refutation: what was not
+found within the bound is unknown, not false.
 
-- **Is this stored?** Fold it and look the name up. One byte apart is another
-  name.
-- **What contains this, and what is it part of?** Climb the parents and
-  containers.
-- **What followed this?** Read its edges.
-- **How common is this?** Count the contexts that reach it: a minority
-  discriminates, and what reaches nearly everything is scaffolding
-  (`commonality.md`).
-- **What of this is already known?** Ask of every span inside it whether it is
-  stored, with a bounded number of probes per byte.
-
-Each answer is exact, or is a named stop that says the count went past what
-could matter (section 7).
-
-**What it cannot answer:** of everything stored, what is most _like_ this. A
-content address destroys locality on purpose, because that is what makes it a
-name. `colour` and `colours` are as far apart, by name, as `colour` and
-`Zanzibar`. The windows give some of it back, exactly: two forms that share a
-run share its nodes. But a run has to be asked for one at a time, a common one
-leads everywhere, and none leads from `colour` to `hue`. The vectors exist
-because of that gap.
+**What this structure cannot answer** is what is _near_. A content address
+destroys locality on purpose, because that is what makes it a name. `colour` and
+`colours` are as far apart, by name, as `colour` and `Zanzibar`. The windows
+give some of it back, exactly, since two forms that share a run share its nodes.
+But a run has to be asked for one at a time, a common one leads everywhere, and
+none leads from `colour` to `hue`. Of everything stored, what is most like this?
+The vectors exist because of that gap.
 
 ## 2. Two ways of being near
 
-What the structure cannot rank, vectors in a high-dimensional space can (a
-vector-symbolic architecture: Plate 1995; Kanerva 2009). There are two kinds,
-because there are two independent ways for things to be near.
+A name says _same_ or _not same_. To say _near_ takes a space, so what is stored
+also gets vectors in one of high dimension `D`. There are two kinds, because
+there are two independent ways for things to be near: by what they are made of,
+and by what they are used for.
 
 **The gist: nearness of form.** Each byte value has a vector from an alphabet
 built by refinement (16 coarse directions, then 64, then 256), so neighbouring
-values resemble each other. A node's gist binds what it says, at three scales of
+values resemble each other. A gist binds what a content says, at three scales of
 run, to where it says it, by a rotation that turns with the position, counted
-from either end, at the pace of each scale, and adds it all up, a repeated run
-counting only for what it adds. So the cosine of two gists estimates how much of
-what each says the two say in place. It is a function of the bytes alone: any
-tree over them gives the same vector, and it exists before anything is learnt
-about them. It puts `colour` near `colours`.
+from either end, and then adds it up. A run already said counts only for what it
+adds, so the size of a gist is how much a content says, not how long it is, and
+the cosine of two estimates how much of what each says the two say in place. The
+gist exists at birth. It is a function of the bytes alone, whatever tree
+composed them, and nothing need be learnt about them first. It puts `colour`
+near `colours`.
 
 **The halo: nearness of use.** Each time a fact is deposited, two pours happen:
 
@@ -150,242 +163,291 @@ about them. It puts `colour` near `colours`.
 - the continuation receives the context's signature, in the seat for _what led
   to it_.
 
-Read as whole partners, company would almost never recur, since whole deposits
-rarely repeat. So each partner contributes its own signature together with a
-sketch of its constituents: `√D` of them, the terms a vector of dimension `D`
-holds before each falls below noise, with scaffolding excluded
-(`halo-sketch.md`). Two words that never meet can therefore still share the
-_kinds_ of things around them. Each episode adds one unit, by addition, so order
-is forgotten and proportion kept. The halo is earned by experience. It puts
-`colour` near `hue`.
+A signature is a random direction drawn for a node's identity. Read as whole
+partners, company would almost never recur, since whole deposits rarely repeat.
+So each partner contributes its own signature together with a sketch of its
+constituents: `√D` of them, all a superposition holds before each term falls
+below noise, with what everything contains left out (`halo-sketch.md`). Two
+words that never meet can therefore still share the _kinds_ of things around
+them. The halo is earned by experience. It puts `colour` near `hue`.
 
 **Why two, and why kept apart.** Form and use are different axes of meaning, and
-neither predicts the other. A signature is keyed on a node's identity and never
-on its gist, so resemblance of spelling cannot leak into resemblance of use.
-When the two agree, it is corroboration, not echo. The example already shows
-them apart:
+neither predicts the other. Signatures are keyed on identities and never on
+gists, so resemblance of spelling cannot leak into resemblance of use. When the
+two agree, it is corroboration, not echo. The example already shows them apart:
 
-| `Where was Peter Jackson born?` beside | form | use   |
-| -------------------------------------- | ---- | ----- |
-| `Where was Taika Waititi born?`        | 0.49 | 0.29  |
-| `Peter Jackson place of birth`         | 0.31 | 1.00  |
-| `Beat Girl director`                   | 0.02 | −0.02 |
+| `Where was Peter Jackson born?` beside | form | use   |                                          |
+| -------------------------------------- | ---- | ----- | ---------------------------------------- |
+| `Where was Taika Waititi born?`        | 0.49 | 0.29  | written alike, led elsewhere             |
+| `Peter Jackson place of birth`         | 0.31 | 1.00  | written otherwise, led to the same place |
+| `Beat Girl director`                   | 0.02 | −0.02 | a stranger to both                       |
 
-The first is written alike and led elsewhere. The second is written otherwise
-and led to the same place. The third is a stranger to both, at the level of
-chance (`1/√D` = 0.03 at the default `D` = 1024).
+**Two memories.** Only in the halo does repetition count. Taught twice, a fact
+is one node and one edge; its halo receives one unit for each episode, so order
+is forgotten and proportion kept. The deposits are a record, verbatim and
+enumerable. The halos are a statistic accumulated over that record. It is the
+difference between remembering an event and knowing how things usually go, with
+fixed roles: **the statistic proposes, the record decides.** A halo can say that
+two things are of a kind. It never says they are the same thing, and it never
+establishes a fact.
 
-**Why vectors never decide.** An index over them (RaBitQ-IVF) finds the near
-ones among millions in one query. But a vector is a lossy summary, and its score
-is an estimate. So the space proposes and the structure decides
-(`exact-vs-approximate.md`). Once two contents are at hand the vector has done
-its work: the measure its cosine estimates is computed on the bytes themselves
-(`src/kernel.ts`). This departs from the VSA literature, where the vector
-carries the content: Sema keeps the content exact in the DAG, so a vector earns
-its place only where the structure is blind (nearness of form, of use, of role),
-and much of what the literature asks of vectors (unbinding, n-gram bags, second
-order over form) the structure already answers exactly.
+**Why vectors never decide.** A vector restores the locality the name destroyed,
+and an index over the vectors (RaBitQ-IVF) finds the near ones among millions in
+one query. But a vector is a lossy summary, and its score is an estimate. So the
+space proposes and the structure decides (`exact-vs-approximate.md`). Once two
+contents are at hand the vector has done its work, and what its cosine estimates
+is computed on the bytes themselves (`src/kernel.ts`). Where a vector has to
+carry the content itself, everything read back from it is an estimate. Sema
+keeps the content exact in the DAG, so a vector is asked only for what the
+structure is blind to: nearness of form, of use, of role.
 
-**Two memories.** The deposits are a record: verbatim, enumerable, each fact
-with the contexts that establish it. The halos are a statistic accumulated over
-that record. This is the episodic/semantic distinction (Tulving 1972) with fixed
-roles: **the statistic proposes, the record decides.** A halo can say that two
-things are of a kind; it never says they are the same thing, and it never
-establishes a fact. Whether one span may stand for another is read off the
-record too: a stored minimal pair, or contexts that converge, show the swap or
-refute it. Where the record is silent, company alone may carry a hypothesis,
-held to a higher bar, charged for being one, and yielding to anything shown.
+**How near is near** is measured against the medium itself, never chosen
+(`thresholds.md`). Three quantities give every bar its scale:
 
-**The order is always the same.** Where Sema looks for a span, it tries the
-exact bytes first and the halo's role after; where it looks for a stored form,
-the gist proposes and the bytes decide. An earlier tier is never overridden by a
-later one.
+- `D`, the dimension, fixes **chance**. Random vectors meet at about `1/√D`,
+  0.03 at the default `D` = 1024, which is where the strangers above stand. So a
+  resemblance counts at `3/√D`, and two halos share a concept at `0.5 + 0.5/√D`.
+- `W`, the window, fixes the **quantum of perception**. Below it, an overlap of
+  bytes is an accident.
+- `N`, the experience, fixes **commonness**. What is rare among ten contexts is
+  not what is rare among ten million.
 
-**What the vectors add to reasoning:**
+`D` and `W` are the size of the instrument, set before any data, and `N` is the
+memory itself. Nothing is fitted, so nothing expires as the memory grows, and a
+wrong answer indicts a law, never a parameter.
+
+**Standing for one another.** Near is not the same, and may yet stand for it.
+Two forms are _identical_ when their content is. They are _equivalent_, in a
+context, when the record shows the swap: a stored pair that differs only in them
+and leads to one place, or contexts that converge. A pair that leads apart
+refutes it. Where the record is silent, company alone may carry the swap as a
+hypothesis, held to the higher bar, charged for being one, and yielding to
+anything shown. Every search therefore goes down one ladder, exact first and
+approximate last, and no lower rung overrides a higher one.
+
+**What the vectors add to reasoning.** They add three things:
 
 - **Paraphrase:** a question one byte off its stored twin is found by its gist.
 - **Substitution:** a form with no continuation of its own may borrow a halo
   sibling's, at the price of a concept hop.
 - **Imagination, bounded:** spelling stored parts together gives the gist of a
   whole never seen, which can be searched for. That search is the most
-  approximate tier of all, and is gated hardest, because nothing about it is
+  approximate rung of all, and is gated hardest, because nothing about it is
   contained in bytes.
+
+The memory can now say what is there, what followed it and what is near it. All
+of this happened before anyone asked.
 
 ## 3. A question arrives
 
-All of this happened before anyone asked. The question is folded by the same
-rule as every deposit, and the identity fold names each part by asking the store
-as it folds. So perceiving a question is already recognising what of it memory
-holds; representation and search begin as one act. A conversation is no
-exception: its context is one growing stream, and who spoke which part is told
-beside the bytes, never inside the fold.
+The question is folded by the same rule as every deposit, and the identity fold
+names each part by asking the store as it folds. So perceiving a question is
+already recognising what of it memory holds; representation and search begin as
+one act. A conversation is no exception: its context is one growing stream, and
+who spoke which part is told beside the bytes, never inside the fold.
 
 Recognition returns the question's _sites_: every stored form inside it that
 leads somewhere, at whatever offset it stands, byte for byte or under the
 equivalence the caller supplies (case and typography, for text), each with its
 exact identity. To _lead somewhere_ is to have a continuation or a company, and
-it is the one test of what a form can start: one that never led anywhere is
-stored, and may be completed by a question that is its beginning, but no
-inference sets out from it.
+only what leads somewhere can start an inference. A form that never did is
+stored all the same, and can be completed by a question that is its beginning.
 
 In the example the only site is `Beat Girl`. The rest of the question is not
 unknown: pieces of it stand inside stored contexts. But none of them leads
-anywhere by itself, so what they say together is still to be read.
+anywhere by itself. The sites say what the question contains. They do not say
+what it is _about_, meaning which stored contexts its parts point to together.
 
 ## 4. Attention, built on the structure
 
-The sites say what the question contains. They do not say what the question is
-_about_, meaning which stored contexts its parts point to together. That is
-attention's job, the consensus climb (`attention.ts`).
+That is attention's job, the consensus climb (`attention.ts`). It asks every
+part of the question which stored contexts it belongs to, and keeps those where
+independent parts agree.
 
-1. **Regions.** Every node of the question's tree is a region, save a wrapper of
-   most of it, and so is every stored form in it, those its cut split included.
+1. **Regions.** Every part speaks: each node of the question's tree, save a
+   wrapper of most of it, and each stored form in it, those its cut split
+   included.
 2. **Lookup.** A region that is a stored form looks itself up exactly. Any other
    is read by its rarest stored window, or searches by gist, and is weighed on
-   the bytes of what it finds, by how much each explains of the other. It votes
-   only where what that form leads to holds more of the region than any other
-   conclusion does, by more than the one gram two contents may share by chance
-   (`gramShare`).
+   the bytes of what it finds. Such a region has to be decided to be heard: it
+   votes only where what it found leads to a conclusion that holds more of it
+   than any other does, by more than the one gram two contents may share by
+   chance.
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
-   stored contexts it reaches. The climb stops at a named saturation when a node
-   reaches more than `√N` of the `N` contexts learnt, because past that point
-   reading further cannot discriminate (`saturation.md`).
+   stored contexts it reaches, and abstains where they are more than `√N`.
 4. **Weigh by rarity.** A region that reaches `c` of `N` contexts weighs
-   `ln(N/c)`. This is inverse document frequency, read over structure.
+   `ln(N/c)`. This is inverse document frequency, read over structure, at every
+   scale and with no list of words.
 5. **Agree.** Independent regions add, each part of the question counted once,
-   by the vote that weighs it most. They are pooled by the same deduction engine
-   the search uses: where the search keeps the lightest of alternative
-   derivations, this rule sums them.
+   by the vote that weighs it most. Overlapping regions are not several
+   witnesses.
 6. **Join.** When two regions point to different contexts, the stored whole that
    contains both is sought, by exact junction first, then through halo synonyms,
-   then by an imagined whole. Exact joint evidence explains the separate votes
-   away.
+   then by an imagined whole. Only exact joint evidence explains the separate
+   votes away.
 
 The output is a set of points of attention: stored contexts where independent
-parts of the question agree, ranked.
+parts of the question agree, ranked. In the example the climb elects
+`Beat Girl`. Had only Peter Jackson's question been taught, `Where was · born?`
+would be rarer, and `Where was Peter Jackson born?` would come first. That is a
+sound proposal and would be a false answer, which is why a proposal is all
+attention makes.
 
-In the example the climb elects `Beat Girl`. Had only Peter Jackson's question
-been taught, `Where was · born?` would be rarer, and the climb would put
-`Where was Peter Jackson born?` first. That is a sound proposal and would be a
-false answer, which is why a proposal is all attention makes.
-
-Compared with a transformer's attention (Vaswani et al. 2017), which is soft
-content addressing over a context window:
+Compared with a transformer's attention, which is soft content addressing over a
+context window:
 
 - **The keys are stored contexts,** reached by containment across the whole
   memory, not tokens in a window. This is cross-attention, from the question
   into memory.
 - **The weights are rarity,** derived and not learned.
 - **The votes are absolute.** A softmax must attend somewhere, because its
-  weights sum to one. Sema's strongest anchor is only proposed, for the licence
+  weights sum to one. Sema's strongest point is only proposed, for the licence
   to judge; any further one counts by what it alone says, above a floor derived
-  from `N`, whatever else was asked.
+  from `N`.
 - **Nothing is blended.** Mixing would produce bytes nobody deposited. Attention
   selects, and does not mix.
-- **Exact evidence outranks resemblance.** Only exact evidence may explain a
-  vote away.
-
-Attention is also spent, not assumed. The climb is the shared analysis the
-market defers until no cheaper bound can rule it out (`mechanism-market.md`).
 
 **Why this is the right notion of relevance.** Every judgement of relevance in
-Sema divides a population into what it shares (frame) and what varies (filler).
-Commonality and discrimination are the two sides of that one cut, and the answer
-depends on the population. Sema reads three populations and never confuses them:
-the corpus, the cohort of structures aligned to this question, and the
-containers of a window (`commonality.md`). The rarity weighting is the graded
-form of the cut over the corpus. Attention's deeper role is to _choose the
-population_: its points are the cohort the next steps cut.
+Sema divides a population into what it shares, the _frame_, and what varies in
+it, the _filler_. Commonality and discrimination are the two sides of that one
+cut, and the cut has no answer until the population is named:
+`the importance of` is frame among the essay prompts that resemble a question,
+and filler in the memory at large. Sema reads three populations and never
+confuses them (`commonality.md`). Over the contexts learnt, rarity is the graded
+form of the cut. Over the places where a window stands, what stands everywhere
+is _scaffolding_, nobody's evidence. Over the structures aligned to this
+question, what they share is this question's own frame.
 
-## 5. From proposals to an answer
+Evidence therefore lives between two silences. Below lies chance: a likeness
+that small cannot be told from accident. Above lies ubiquity: what everyone
+holds tells nothing apart. The bars drawn from `D` and `W` guard the lower edge,
+and `√N` guards the upper.
+
+Attention's deeper role is to _choose the population_. Its points need not hold
+the answer. Set beside the question, they are the cohort that shows which of its
+bytes are the way of asking and which are the thing asked about, and everything
+that generalizes below is a reading of that cut.
+
+## 5. Many readings, one judge, one price
 
 What the question holds is now known, and what it may be about is proposed.
-Nothing has been said yet.
+Nothing has been said yet. How to go on depends on how the question stands to
+what is stored, and it may stand in several ways, none of which reduces to
+another. Each has its grounding mechanism:
 
-**Many ways of thinking.** Each grounding mechanism reads the same material
-differently:
+| The question…                                              | is read by                    | which voices                                                                                  |
+| ---------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------- |
+| is a stored form, or says what one says                    | `recall`                      | what that form leads to                                                                       |
+| is the opening of exactly one                              | `prefix-completion`           | that form, whole                                                                              |
+| contains stored forms                                      | `cover`                       | what they lead to, composed by graph search                                                   |
+| names two, each apart from the other                       | CAST, counterfactual transfer | the structure of one carried to the thing of the other: substitution, redirection, comparison |
+| states conditions, or two things, that meet in no one fact | `confluence`                  | the thing where they meet                                                                     |
+| repeats a frame around another filler                      | `reference`                   | the answer its instances agree on, with the asker's bytes where theirs carried their own      |
+| holds its answer where a learnt context held its own       | `extraction`                  | the span that stands there                                                                    |
+| asks for a computation                                     | the ALU                       | the result                                                                                    |
 
-- `cover` composes the question from its sites and follows their edges, by graph
-  search.
-- CAST takes two structures the question names, each apart from the other, and
-  carries one's structure to the other's thing by where the two stand:
-  substitution, redirection, comparison.
-- `confluence` intersects what independent anchors establish, or where two
-  things' derivations meet.
-- `extraction` reads out what stands in the question where a learnt answer stood
-  in its own.
-- `reference` voices a frame's slot with the asker's bytes, or the answer its
-  precedents carry.
-- `recall` answers as the stored question it was asked, or by the nearest stored
-  forms it asks.
-- `prefix-completion` completes a known beginning.
-- The ALU computes. Its code lives apart, to show that any mechanism can join.
+Under the differences there is one operation: match a learnt structure, move
+along a learnt relation, and let a gate say whether the outcome may be voiced
+(`match-project.md`). The mechanisms form a market. None knows another exists.
+Each returns candidates that declare what they read, which bytes of the question
+they explain and what they did, and from here on only the declaration is judged,
+never who made it. The ALU's code lives apart to show that any mechanism can
+join (`mechanism-market.md`).
 
-None knows another exists, and none is preferred beyond the fixed order that
-breaks a tie. Each returns candidates that declare what they read, which bytes
-of the question they explain and what they did, and what follows judges the
-declaration, never who made it.
+**One judge.** To be near is not to be asked for. Whatever an answer was read
+off, one law says whether the question asks that form (`licence.md`). The form
+is laid on the question, and of each of its parts three things are read: what
+the question says of it, what it leaves out, and what it puts in that place
+instead. Every byte weighs the rarity of the windows it stands in, the same
+measure attention listened by, so nobody has to say which words are grammar. The
+question asks a form when it says more of it than against it, and more of what
+sets it apart from each rival. The largest `planet` is no answer about the
+largest `ocean`: nearly everything is said, and what is put in place of the rest
+is what the form was about.
 
-**One judge.** Near is not asked. Whatever a mechanism read an answer off, one
-law says whether the question asks that form: it must say more of it than
-against it, beside each rival, or the answer is refused (`licence.md`). The
-largest `planet` is no answer about the largest `ocean`. A form the question
-asks past is a **premise**: true, wanted, and no place to stop.
+A form may be asked and still not be the answer, because the question goes on
+past it. It is then a **premise**: true, wanted, and no place to stop.
 
 **One price.** What is licensed weighs `moves + PASS·unaccounted`, and `PASS`,
 charged for each byte of the question left unexplained, outweighs any move
 (`cost-model.md`). The price is not confidence. It is how much of the question
-remains unaccounted for, so the winner is the reading that explains the most.
-When nothing accounts for the question, silence wins, and silence is a
-first-class answer. In the example `cover` and `recall` arrive at the same fact,
-the director's, by their own ways: one edge followed, and 27 bytes of the
-question unexplained, at 1000 each. Being a premise, it wins only the right to
-go on.
+remains unaccounted for, so the winner is the reading that explains the most,
+not the one most eager to speak. When nothing accounts for the question, silence
+wins, and silence is a first-class answer.
 
-**One law of motion.** The winner may be extended, step by step, along
-succession, and each stretch of the question it left unexplained is asked of the
-whole market in turn. A step is admitted only if it moves to structure not yet
-consumed, or carries what the question still owes (`closure.md`). Of several
-facts a node leads to, the one the question _names_ is taken: the question,
-together with the node the step stands on, witnesses one of the contexts that
-establish it, or another instance or a licensed use names it (`evidence.md`).
-Where it names none, the first hop takes what the most distinct contexts
-establish, then the weight of company, then what was taught first. Past it a
-step must earn its place: named, telling a part of the question nothing has told
-yet, or paying what is still owed. The question owns the inference, so a chain
-cannot wander off to a fact nobody asked for.
+The scale is the same at every level. A byte covered, an edge followed, a
+mechanism chosen: each is a step in one lightest derivation, and the engine that
+keeps the lightest of alternatives here is the one that, adding instead of
+choosing, pooled attention's votes. The price also decides what is worth
+computing. Every mechanism declares the least it could cost, and none runs that
+could no longer win, so attention itself is spent, not assumed.
 
-**Generalization, read and never stored.** When no context is named outright,
-what attention and resonance proposed may hold another instance of the question.
-Here the example is decided.
+In the example `cover` and `recall` arrive at the same fact by their own ways,
+`The director of Beat Girl is Edmond T. Gréville.`: one edge followed, and 27
+bytes of the question unexplained, at 1000 each. Being a premise, it wins only
+the right to go on.
 
-`Beat Girl` leads to its director, whom the question names, and that fact is
-licensed as a premise only, since the question goes on. The fact holds
-`Edmond T. Gréville`, whom two facts continue, a death and a birth, and `born`
-is in neither. But `Where was Peter Jackson born?` shares the question's frame
-around another thing, and its fact is also established by
-`Peter Jackson place of birth`. With the thing cut out, what remains is the
-relation as the corpus spells it, `· place of birth`, and Taika Waititi's
-question spells it alike. Gréville is put in that place, and
-`Edmond T. Gréville place of birth` is looked up by content. It exists, and
-leads to Nice. `Where was the` is still unexplained, so it is asked of the
-market on its own; it brings back the two questions it was taught in, and the
-licence refuses both, for they ask about someone else. Nothing more is owed that
-memory could pay, and the derivation closes.
+## 6. From a premise to an answer
 
-This is anti-unification (Plotkin 1970): keep what two instances share, put a
-variable where they differ. What generalizes is the derivation, from a thing to
-its answer, and it may be a path of any length (`· father → · father`), replayed
-under what every instance's entity on it holds. It is admitted only under three
-conditions:
+**What is owed.** What the question says and the derivation has not yet said is
+owed to the asker, save the scaffolding: a step that repeats `is the` has told
+nothing. A step is admitted only if it moves to structure the derivation has not
+consumed, or carries something of what is owed (`closure.md`). So a chain
+neither circles nor wanders off to a fact nobody asked for. It ends when nothing
+is left to follow or owed, never at a count.
 
-- two instances agree;
-- where a relation is read, the variable is a thing the store knows;
-- what the corpus files under one filler is not credited to the frame.
+**What names a step.** A node may lead to many facts, and the best supported
+need not be the one asked for. The question decides, and it need not have
+written the step to name it. Every fact is filed under the contexts that
+established it, and one of those is _witnessed_ when every byte of it lies in a
+window held either by the question or by the node the derivation stands on, in
+any order, the question supplying some of it (`evidence.md`). `director`, which
+the question wrote, and `Beat Girl`, which it reached, hold all of
+`Beat Girl director` between them. That is how the first step was named, and why
+a chain can be asked for in words no deposit ever put together. What named one
+step cannot name the next, so the question is spent as it is answered.
 
-Without the third, two people born in Wellington would give an unknown `Zorblax`
-the same birthplace (`test/76-reference-binding`): Goodman's (1955) accidental
-generalization. Without the first, a coincidence would pass for a rule.
+Where the question names none, the first step falls back on what the most
+distinct contexts support, then on the weight of company, then on what was
+taught first. Later steps get no such credit. Each is named, or tells some part
+of the question that nothing has told yet, or pays what is still owed, or is not
+taken. The question owns the inference.
+
+**When no word names it.** From `Edmond T. Gréville` two facts go on, a death
+and a birth, and `born` is in neither. But attention, and the search by gist,
+have brought `Where was Peter Jackson born?`. It is no answer, and it is worth
+more than one: it is **another instance of the question**. It shares the
+question's frame around another thing, and its fact is also established by
+`Peter Jackson place of birth`. Cut the thing out, and what is left is the
+relation as the corpus spells it, `· place of birth`. Taika Waititi's question
+leaves the same. Put Gréville in that place and look the result up by content:
+`Edmond T. Gréville place of birth` exists, and leads to Nice.
+
+Nothing here says that Gréville is _like_ Jackson. So far, one form could stand
+for another because it was the same, or because the record showed the two
+equivalent. Here a thing stands where another stood. That is a claim of
+**position**. It asserts the least of the three and reaches the furthest, and it
+is safe because content decides at the end whether there is anything in that
+place.
+
+What generalizes is the derivation, from a thing to its answer: keep what two
+instances share, put a variable where they differ. It may be a path of any
+length (`· father → · father`), replayed under whatever every instance's entity
+on it holds. It is admitted only under three conditions:
+
+- **two instances agree.** One case is a fact; it takes two to show what does
+  not depend on the case;
+- **the variable is a thing the store knows,** where a relation is read;
+- **what is filed under one filler is not credited to the frame.** Otherwise two
+  people born in Wellington would give an unknown `Zorblax` the same birthplace:
+  an accident would pass for a rule.
+
+**Closing.** `Where was the` is still unexplained, and each such stretch is
+asked of the whole market in its turn, which is how a question about two topics
+gets both. This one brings back the two questions it was taught in, and the
+licence refuses them, for they ask about someone else. Nothing more is owed that
+memory could pay. The answer is
+`The place of birth of Edmond T. Gréville is Nice.`
 
 **The same question to three memories** shows the whole judgement at work:
 
@@ -398,76 +460,67 @@ generalization. Without the first, a coincidence would pass for a rule.
 No setting changed between the rows, and no confidence was compared. What
 changed is the evidence, and each answer goes as far as its evidence goes.
 
-## 6. Information leaves
+## 7. Information leaves
 
 **In stored bytes, and the asker's.** An answer is voiced from what was kept,
 from what the asker wrote, put in a place the corpus shows open, or from what
-was computed. A form inside it may be said by the asker's own synonym, where the
-corpus licenses the swap. There is no other source of bytes. An answer built
-around the asker's words can say what no deposit says. It borrows no authority
+was computed. There is no other source of bytes. A form inside it may be said by
+the asker's own synonym, where the corpus licenses the swap. An answer built
+around the asker's words can say what no deposit says, and borrows no authority
 from any: it is declared as built, stands on what it explains of the question,
 and nothing extends it.
 
-**With its derivation.** An answer is a hyperpath in an AND/OR hypergraph whose
-axioms are stored nodes (`src/derive/`). Its trace replays byte for byte, and
-ties are broken by the order of teaching, never by chance (`determinism.md`). To
-contest an answer is to point at the deposit, or the step, one disagrees with.
+**With its derivation.** An answer is a path through a graph whose starting
+points are stored nodes and whose every step is a rule (`src/derive/`). Its
+trace replays byte for byte: all that is ever drawn at random comes from one
+seed, and ties are broken by the order of teaching, never by chance
+(`determinism.md`). To contest an answer is to point at the deposit, or the
+step, one disagrees with.
 
 **And does not come back.** The frame `· place of birth` is not stored when it
 is read, and neither is the answer. A conclusion kept as a deposit would be
-counted beside what established it, and become evidence for itself; memory would
-drift towards what it had already said. So experience is the only teacher. A
-correction is one more experience: it erases nothing, and prevails by evidence.
-The price is that what was reasoned once is reasoned again.
-
-## 7. Why a memory that keeps everything can still think
-
-Keeping everything has a cost that forgetting would hide: some things come to
-lie inside everything. A reader that followed them in full would think slower
-the more it knew, and a bar set once would come to mean something else as the
-memory grew. Two disciplines answer this.
-
-**Reading stops where it can no longer discriminate.** What reaches more than
-`√N` of `N` contexts tells one from another too little to be followed, so every
-read of the graph is bounded there, by the store, and every walk names the
-saturation that ended it (`bounded-reads.md`, `saturation.md`). The cost of an
-answer therefore follows the question; the memory enters it by `√N` at most,
-read by read. The same cut that makes thought affordable makes it relevant:
-ubiquity is at once what is expensive to read and what says nothing. A stop is
-an abstention, never a refutation: not found within the bound is not known to be
-false.
-
-**Every bar is measured against the medium itself** (`thresholds.md`). There are
-three sources of scale:
-
-- `D`, the dimension, fixes **chance**: random vectors meet at `1/√D`, so a
-  resemblance counts at `3/√D`, and two halos share a concept at `0.5 + 0.5/√D`;
-- `W`, the window, fixes the **quantum of perception**: below it, an overlap of
-  bytes is an accident;
-- `N`, the experience, fixes **commonness**: what is rare among ten contexts is
-  not what is rare among ten million.
-
-Beside them stand two bars with no scale at all: a majority is more than half,
-and a pattern takes two instances. The bars on `N` move with the memory, so none
-expires as it grows. And with nothing fitted, a wrong answer indicts a law,
-never a parameter.
+counted beside the very facts that established it and become evidence for
+itself, until memory leaned towards whatever it had already said. So experience
+is the only teacher. A correction is one more experience: it erases nothing, and
+prevails by evidence. The price is that what was reasoned once is reasoned
+again.
 
 ## 8. The path, seen whole
 
-| Step              | What it adds                                   | It may                        |
-| ----------------- | ---------------------------------------------- | ----------------------------- |
-| bytes, fold       | one tree per stream, cut by content            | decide identity               |
-| DAG, edges        | identity, parthood, succession, commonality    | decide                        |
-| gist              | nearness of form                               | propose                       |
-| halo              | nearness of use                                | propose; carry a hypothesis   |
-| recognition       | what of the question is known                  | decide what is there          |
-| attention         | where the question's parts agree; a population | propose                       |
-| mechanisms        | readings of the same material                  | offer candidates              |
-| licence           | whether the question asks what was read        | decide what may be said       |
-| price and closure | what remains unexplained; what may follow      | decide what is said, and when |
+Each step adds something, is allowed something, and leaves open what only the
+next can close:
 
-The six invariants (`AGENTS.md`) are the principle held at every step. None is a
-separate wish:
+| Step        | What it adds                                     | It may                           | What it leaves open                        |
+| ----------- | ------------------------------------------------ | -------------------------------- | ------------------------------------------ |
+| fold        | one tree per stream, cut by content              | decide identity                  | how the things it names belong together    |
+| DAG, edges  | parthood, succession, commonality                | decide                           | what is near                               |
+| gist        | nearness of form                                 | propose                          | what is used alike                         |
+| halo        | nearness of use                                  | propose; carry a hypothesis      | what any of this has to do with a question |
+| recognition | what of the question is known                    | decide what is there             | what the question is about                 |
+| attention   | where its parts agree; a population              | propose                          | whether the question asks that             |
+| mechanisms  | readings of the same material, each declared     | offer candidates                 | which of them answer                       |
+| licence     | what the question says of a form, and against it | decide what may be said          | which explains the most                    |
+| price       | what remains unexplained                         | decide what is said              | whether to stop there                      |
+| closure     | what is still owed, and what may pay it          | decide what follows, and the end | only what memory was never told            |
+
+**Five sentences hold at every step.** All weighing of evidence in Sema comes
+down to them:
+
+- **What is said twice counts once.** One node, one edge, one vote for each
+  piece of the question, one consumption of each structure; and a conclusion is
+  never a second witness to its own premises. Only the halo counts repetitions,
+  which is why it may only propose.
+- **What everyone holds says nothing.** Rarity weighs attention's votes and the
+  licence's bytes alike, and scaffolding neither pays nor is owed.
+- **One case is a fact, two are a pattern.** No relation is credited to a frame
+  on the strength of a single instance.
+- **The exact goes first.** Resemblance is asked only where identity is silent,
+  and never overrules it.
+- **Not found is not false.** A search that stops abstains. Only what is stored
+  refutes.
+
+**The six invariants** (`AGENTS.md`) are the opening principle, held at every
+step. None is a separate wish:
 
 - **Exact decides, approximate proposes.** To decide on a resemblance is to
   decide on what was not kept.
@@ -477,58 +530,20 @@ separate wish:
   was given.
 - **One cost currency.** With two, some rate between them would have to be
   invented, and it would decide.
-- **Bounded reads.** Keeping everything is only possible if not everything is
-  paid for each time.
+- **Bounded reads.** Everything can be kept only if not everything is paid for
+  each time.
 - **Inference isonomy.** Evidence answers the question. If who found it
   mattered, something other than evidence would.
 
 Representation, search and reasoning are separate modules, but not separate
 ideas. One fold serves deposit and question. One identity serves every lookup.
 One judge and one price serve every mechanism. One law admits every step. What
-finds never establishes, and what establishes was given.
+finds never establishes, and what establishes was given. That is the wager of
+the whole path: **a memory that keeps everything exactly, finds approximately
+and decides exactly can answer, generalize and stay silent without fitting a
+single parameter.**
 
-## 9. Where the ideas come from, and where Sema departs
-
-Most parts of the path have a known ancestor. The departures are mostly
-consequences of the one principle. The table places the parts; it does not
-establish priority, which a paper has to check for itself.
-
-| Known idea                                                                                  | Here                  | Departure                                                                                                 |
-| ------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------- |
-| content-defined chunking (Muthitacharoen et al. 2001), hash trees (Merkle 1987)             | the fold, the DAG     | one hash cuts every level, and shared subtrees serve as the units of meaning, not only of storage         |
-| vector-symbolic architectures (Plate 1995; Kanerva 2009)                                    | gist, halo            | the vector proposes and holds no content; it does not depend on the tree it was folded in                 |
-| distributional semantics (Harris 1954), min-wise sketches (Broder 1997)                     | halo                  | company is counted by identity of constituents, in one pass, with no objective to fit; it never testifies |
-| quantized vector search (Gao & Long 2024)                                                   | the indexes           | an estimate puts forms forward; bytes order and judge them                                                |
-| term rarity (Spärck Jones 1972)                                                             | the climb's weights   | read over contexts reached through structure, at every scale, with no list of words                       |
-| attention (Vaswani et al. 2017)                                                             | the climb             | absolute votes over the whole memory; selects, never blends                                               |
-| retrieval-augmented generation (Lewis et al. 2020)                                          | proposal, then answer | what is retrieved is judged by a law and voiced as stored; no generator writes over it                    |
-| lightest derivation (Knuth 1977; Felzenszwalb & McAllester 2007)                            | search, market, votes | the weight is the question left unexplained, not a probability; the same engine pools evidence            |
-| anti-unification (Plotkin 1970), structure mapping (Gentner 1983)                           | instances, CAST       | the abstraction is made at question time, checked by content, and discarded                               |
-| episodic and semantic memory (Tulving 1972), complementary systems (McClelland et al. 1995) | record and halos      | no transfer from one to the other: the statistic never replaces the record                                |
-
-## 10. What it claims, and what would refute it
-
-The thesis behind the whole path is this: **a memory that keeps everything
-exactly, finds approximately and decides exactly can answer, generalize and stay
-silent without learning a single parameter.** It divides into claims that can be
-tested apart, and a study of Sema can start from any row.
-
-| Claim                                                                                                                                  | Refuted by                                                               | Seen in                                 |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------- |
-| Identity needs no position: a content is cut alike wherever it stands (99% of cuts against 14.3%)                                      | cuts that drift with what stands before them                             | `test/59`, `test/63`                    |
-| A vector can be a function of the bytes alone, whatever tree composed it                                                               | two groupings of the same bytes with different vectors                   | `test/191`                              |
-| Kinship of use needs no training objective, only company read by type (by token, the best sibling meets at 0.146 under a bar of 0.516) | synonyms sharing constituents that meet no better than strangers         | `test/76-type-level-company`, `test/77` |
-| The work of an answer follows the question, not the memory; only the ranking of index clusters grows                                   | reads or search steps that grow in proportion to `N` for the same answer | `test/14`, `test/119`                   |
-| Relevance needs no learned weight: rarity over structure, counted once per part, elects the subject                                    | subjects elected by frame rather than by what discriminates              | `test/17`, `test/87`                    |
-| The unexplained question is enough of a price: no confidence is needed to choose                                                       | licensed answers that explain more and are wrong more often              | `test/04`, `test/33`                    |
-| A relation can be read from two instances when it is asked, and never stored                                                           | the same accuracy when the instances' answers are scrambled              | `test/155`–`158` (control: `157.9`)     |
-| Whether a fact answers can be judged by one law, blind to who proposed it                                                              | a mechanism whose candidates need a judge of their own                   | `test/160`, `test/190`                  |
-
-The pins show that the laws hold where they were tried, on small worlds built to
-isolate them. How far each holds over a large and natural corpus is an empirical
-question, and the one that matters most.
-
-## 11. Where the path ends, and what it invites
+## 9. Where the path ends, and what it invites
 
 **What it cannot do,** as things stand:
 
@@ -556,9 +571,9 @@ and none is a plan.
   commonality measures, `frameSlots` and `coInstanceFrame`. Is it one operation
   read over different populations, or several, as `commonality.md` holds?
 - **Form, use and identity together.** Two forms with near halos that can stand
-  for each other in every stored frame — Leibniz's substitution _salva veritate_
-  — would be one referent. The licence reads that standing for a transfer; as
-  identity it would be aliases (`Clara Novello`, `Clara Anastasia Novello`).
+  for each other in every stored frame would be one referent. The licence reads
+  that standing for a transfer; as identity it would be aliases
+  (`Clara Novello`, `Clara Anastasia Novello`).
 - **Imagination as hypothesis.** Binding stored parts proposes wholes never
   seen, and today it only joins regions. Proposals made this way, then checked
   by content, are abduction with a guaranteed verifier.
@@ -566,24 +581,5 @@ and none is a plan.
   it_. A role (`role.ts`) reads a third at question time, where a span stands
   among its windows; it only refuses canonical twins so far. What else would it
   let attention see?
-- **Derived abstraction.** A relation read off its instances is found again for
-  each question. Could it be kept as an index is, rebuilt from the base and
-  never counted as evidence, so that thinking left a trace without testifying?
 - **Other streams.** Whatever has a reading order that preserves locality can
   enter by the same path.
-
-## References
-
-Broder (1997), "On the resemblance and containment of documents", _SEQUENCES_ ·
-Felzenszwalb & McAllester (2007), _JAIR_ 29 · Gao & Long (2024), "RaBitQ",
-_Proc. ACM Manag. Data_ 2(3) · Gentner (1983), _Cognitive Science_ 7(2) ·
-Goodman (1955), _Fact, Fiction, and Forecast_ · Harris (1954), "Distributional
-structure", _Word_ 10 · Kanerva (2009), _Cognitive Computation_ 1(2) · Knuth
-(1977), _Information Processing Letters_ 6(1) · Lewis et al. (2020),
-"Retrieval-augmented generation", _NeurIPS_ · McClelland, McNaughton & O'Reilly
-(1995), _Psychological Review_ 102(3) · Merkle (1987), _CRYPTO_ ·
-Muthitacharoen, Chen & Mazières (2001), "A low-bandwidth network file system",
-_SOSP_ · Plate (1995), _IEEE TNN_ 6(3) · Plotkin (1970), _Machine Intelligence_
-5 · Spärck Jones (1972), _Journal of Documentation_ 28(1) · Tulving (1972),
-"Episodic and semantic memory", in _Organization of Memory_ · Vaswani et al.
-(2017), "Attention is all you need", _NeurIPS_.
