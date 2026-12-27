@@ -9,7 +9,7 @@
 // traversal order.
 //
 // Every check below reads the diagnostics companyProfile reports through
-// ingest's inspectRationale — if the instrumentation were decorative, T8 fails.
+// ingest's inspectRationale — if the instrumentation were decorative, T7 fails.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -53,31 +53,8 @@ const longText = (n, tail = "") =>
     " ",
   ) + tail;
 
-// ── 1. deep type-level company still works ───────────────────────────────
-// The motivating case: the shared unit sits BELOW the top of the fold, so a
-// depth-1 profile would miss it entirely (test/76-type-level-company T1 is the
-// full fixture).
-test("T1: a unit shared below depth 1 still enters both profiles", async () => {
-  const { store, mind } = mk();
-  await mind.ingest([
-    ["The Eiffel Tower is in Paris", "Tour Eiffel dia any Paris"],
-    [
-      "A completely unrelated control sentence",
-      "Another unrelated control string",
-    ],
-  ]);
-  // Both partners must have found constituents at all — an empty sketch on a
-  // full sentence is the depth-1 failure this design exists to prevent.
-  const ids = [];
-  for (let i = 0; i < store.nodeCount(); i++) {
-    const s = store.sketchGet?.(i);
-    if (s && s.length > 0) ids.push(i);
-  }
-  assert.ok(ids.length > 0, "no node acquired a non-empty constituent sketch");
-});
-
-// ── 2. training order ────────────────────────────────────────────────────
-test("T2: forward and reverse training order give identical sketches", async () => {
+// ── 1. training order ────────────────────────────────────────────────────
+test("T1: forward and reverse training order give identical sketches", async () => {
   const pairs = [
     ["The Eiffel Tower is in Paris", "Tour Eiffel dia any Paris"],
     ["Water freezes at zero degrees", "El agua se congela a cero grados"],
@@ -116,8 +93,8 @@ test("T2: forward and reverse training order give identical sketches", async () 
   assert.ok(compared > 0, "no partner was comparable across orders");
 });
 
-// ── 3. long partners stop by SATURATION, not by a budget ─────────────────
-test("T3: a long partner reports capacity as the stop reason", async () => {
+// ── 2. long partners stop by SATURATION, not by a budget ─────────────────
+test("T2: a long partner reports capacity as the stop reason", async () => {
   const { mind } = mk();
   const diag = await ingestTraced(mind, [[
     longText(40),
@@ -141,8 +118,8 @@ test("T3: a long partner reports capacity as the stop reason", async () => {
   }
 });
 
-// ── 4. a unit shared at DIFFERENT depths must not be systematically lost ──
-test("T4: a unit shared at different fold depths enters both sketches", async () => {
+// ── 3. a unit shared at DIFFERENT depths must not be systematically lost ──
+test("T3: a unit shared at different fold depths enters both sketches", async () => {
   // The motivating fixture. Content-defined cuts put " Paris" at a different
   // depth in each sentence — "The Eiffel Tower is in Paris" folds to
   // "The Eiffel " + "Tower is in Paris", "Tour Eiffel dia any Paris" to
@@ -185,8 +162,8 @@ test("T4: a unit shared at different fold depths enters both sketches", async ()
   );
 });
 
-// ── 5. an irrelevant tail must not buy unbounded work ────────────────────
-test("T5: work per profile does not grow with an irrelevant structural tail", async () => {
+// ── 4. an irrelevant tail must not buy unbounded work ────────────────────
+test("T4: work per profile does not grow with an irrelevant structural tail", async () => {
   const work = [];
   for (const n of [10, 40, 160]) {
     const { store, counts } = countingStore({ path: ":memory:", D: 1024 });
@@ -212,8 +189,8 @@ test("T5: work per profile does not grow with an irrelevant structural tail", as
   );
 });
 
-// ── 6. corpus growth must not explode the stopping cost ──────────────────
-test("T6: the same partner costs the same to profile as the corpus grows", async () => {
+// ── 5. corpus growth must not explode the stopping cost ──────────────────
+test("T5: the same partner costs the same to profile as the corpus grows", async () => {
   const probe = async (extra) => {
     const { store, counts } = countingStore({ path: ":memory:", D: 1024 });
     const mind = new Mind({ seed: 7, store });
@@ -235,8 +212,8 @@ test("T6: the same partner costs the same to profile as the corpus grows", async
   );
 });
 
-// ── 7. stopping happened only once evidence was insignificant ────────────
-test("T7: saturated profiles report a marginal at or below the noise floor", async () => {
+// ── 6. stopping happened only once evidence was insignificant ────────────
+test("T6: saturated profiles report a marginal at or below the noise floor", async () => {
   const { mind } = mk();
   const diag = await ingestTraced(mind, [[
     longText(40),
@@ -258,8 +235,8 @@ test("T7: saturated profiles report a marginal at or below the noise floor", asy
   }
 });
 
-// ── 8. the instrumentation is not decorative ─────────────────────────────
-test("T8: perturbing capacity measurably moves the diagnostics", async () => {
+// ── 7. the instrumentation is not decorative ─────────────────────────────
+test("T7: perturbing capacity measurably moves the diagnostics", async () => {
   // profileCapacity is √D, so changing D perturbs the saturation point. If the
   // reported numbers did not follow, the diagnostics would be describing
   // something other than the rule that actually stops the walk.

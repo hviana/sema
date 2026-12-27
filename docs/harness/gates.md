@@ -6,12 +6,11 @@ by these and by the pins each law lists.
 ## 1. Correctness — every suite
 
 ```bash
-npm test          # tsc, then node --test over test/**/*.test.mjs against dist/
-node --test dist/src/alu/test/alu.test.js dist/src/derive/test/derive.test.js
+npm test   # tsc, then node --test against dist/
 ```
 
-The second line is the sublibraries' own tests, which `npm test` builds and does
-not run.
+It runs `test/**/*.test.mjs` and the sublibraries' own tests, `src/alu/test/`
+and `src/derive/test/`.
 
 This gate guards every pinned contract, and two in particular:
 

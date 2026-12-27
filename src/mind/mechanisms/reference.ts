@@ -236,11 +236,13 @@ async function bindFrame(
     // referent is no stored form's.
     reads: voiced.length === 0 ? frame.map((i) => i.id) : [],
     // WHAT THE ANSWER EXPLAINS: the frame it matched and the referents it
-    // carries — one STEP per carried referent plus the edges followed from
-    // the frame.  A slot the answer does not carry is not explained.
+    // carries.  A slot the answer does not carry is not explained.
     accounted: [...frame[0].matched.filter(([s, e]) => e > s), ...voiced]
       .sort((a, b) => a[0] - b[0]),
-    moves: STEP * voiced.length + followed,
+    // One STEP per carried referent, or one for the frame taken for the
+    // question where it carries none, as a precedent is; plus the edges
+    // followed.
+    moves: STEP * Math.max(1, voiced.length) + followed,
     // A CONSTRUCTED answer is complete: the walk must not take bytes the corpus
     // never said for a trained fact (`Run gcc main.c` leads nowhere).  The asker's own referent read back is not
     // constructed, and reasoning may go on from it (`Rome` → its fact); nor is

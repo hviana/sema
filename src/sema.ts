@@ -26,7 +26,6 @@ export const isChunk = (n: Sema): n is Sema & { kids: Sema[] } =>
 export interface Space {
   D: number;
   seats: Permutation[];
-  rand: () => number;
   maxGroup: number;
 }
 

@@ -18,7 +18,7 @@
   "scripts": {
     "build": "tsc",
     "demo": "tsc && node dist/example/demo.js",
-    "test": "tsc && node --test test/**/*.test.mjs",
+    "test": "tsc && node --test test/**/*.test.mjs dist/src/alu/test/alu.test.js dist/src/derive/test/derive.test.js",
     "prepublishOnly": "npm test"
   },
   "license": "PolyForm-Noncommercial-1.0.0",

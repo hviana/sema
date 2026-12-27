@@ -118,6 +118,7 @@ the first outweighed is asked again.
 - `test/93` — the regime is read off the response: composition exactly when the
   market ran the climb.
 - `test/153` — the run-ahead bound skips, the decision is the declared order's,
-  and a result read before the climb is read again when instances name its pick.
+  a result read before the climb is read again when instances name its pick, and
+  no result costs less than its mechanism's floor.
 - `test/18`, `test/160` — no mechanism privileged; pieces compose; a caller's
   candidate is judged as Sema's.

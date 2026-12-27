@@ -14,7 +14,7 @@
 // is what its claim is worth: extraction READS a span out of the query,
 // reference voices one through a learnt slot, and recall's tiers degrade
 // toward echo and silence.  It does not prune recall (its floor is two
-// projections, recall's one STEP): both run, share one resonance read, and the
+// STEPs, recall's one): both run, share one resonance read, and the
 // ladder decides.
 
 import type { MechanismFactory } from "./mind/pipeline-mechanism.js";

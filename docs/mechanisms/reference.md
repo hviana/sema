@@ -49,12 +49,12 @@ answer alone (France says nothing about Peru).
 
 ## Cost
 
-One `STEP` per referent carried, or one for the precedents, plus the moves of
-the edge followed. `accounted` is the matched frame and the referents carried,
-or what the winning precedents matched. An answer that carries a referent is
-built, so it is `complete` and names no form; any other is a stored
-continuation, read off the forms that lead to it (`reads`, `licence.md`), and
-the walk may go on from it, as from the referent itself.
+One `STEP` per referent carried, or one for the frame or the precedents where
+none is, plus the moves of the edge followed. `accounted` is the matched frame
+and the referents carried, or what the winning precedents matched. An answer
+that carries a referent is built, so it is `complete` and names no form; any
+other is a stored continuation, read off the forms that lead to it (`reads`,
+`licence.md`), and the walk may go on from it, as from the referent itself.
 
 The floor is `2·STEP`, and the inventory is touched only when that can still win
 (`mechanism-market.md`). There is none for a question under `2W` or stored

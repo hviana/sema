@@ -24,6 +24,8 @@
 //         declared turn when the climb shows other instances that name its
 //         pick: its reading ahead of the climb is priced as if the question
 //         had not named it, and the declared order would not have priced it so.
+//   153.6 what a mechanism proposes never costs less than the floor it declares:
+//         a bound above a cost skips an answer that could still win.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -217,4 +219,61 @@ test("153.5 a mechanism run ahead of the climb is run again when the climb shows
   );
   assert.equal(plain.lastCost.counters.mechanismReruns ?? 0, 0);
   await bare.close();
+});
+
+test("153.6 no result costs less than its mechanism's floor", async () => {
+  const instances = (fact) =>
+    ["alpha", "beta", "delta"].map((x) => [`What is the type of ${x}?`, fact]);
+  const painted = [
+    ["The Mona Lisa was painted by Leonardo da Vinci.", "Leonardo da Vinci"],
+    ["The Starry Night was painted by Vincent van Gogh.", "Vincent van Gogh"],
+    [
+      "The Night Watch was painted by Rembrandt van Rijn.",
+      "Rembrandt van Rijn",
+    ],
+    ["Pablo Picasso", "Pablo Picasso co-founded the Cubist movement"],
+  ];
+  // Each is the cheapest shape its mechanism has: a frame whose answer carries
+  // nothing, a substitution no edge follows, a redirection.
+  const shapes = [
+    ["reference", instances("It is a variable."), "What is the type of gamma?"],
+    ["cast", [
+      ["Ice is cold", "cold"],
+      ["Fire is hot", "hot"],
+      ["Steel is hard", "hard"],
+      ["If ice were hot, it would melt", "melt"],
+    ], "What if steel were hot?"],
+    ["cast", painted, "The Weeping Woman was painted by Pablo Picaso."],
+  ];
+  for (const [name, corpus, query] of shapes) {
+    const mind = new Mind({
+      seed: 7,
+      store: new SQliteStore({ path: ":memory:" }),
+    });
+    await mind.ingest(corpus);
+    const costs = new Map();
+    for (const [i, m] of mind.mechanisms.entries()) {
+      mind.mechanisms[i] = {
+        ...m,
+        // Every mechanism that applies runs, whatever stands.
+        floor: async (ctx, q, pre) =>
+          await m.floor(ctx, q, pre, () => true) === null ? null : 0,
+        run: async (ctx, q, pre) => {
+          const floor = await m.floor(ctx, q, pre, () => true);
+          const results = await m.run(ctx, q, pre);
+          for (const { moves } of results) {
+            assert.ok(
+              moves >= floor,
+              `${m.name} proposes at ${moves}, under its floor ${floor}`,
+            );
+            costs.set(m.name, Math.min(moves, costs.get(m.name) ?? Infinity));
+          }
+          return results;
+        },
+      };
+    }
+    await mind.respondText(query);
+    assert.equal(costs.get(name), 2, `${name}'s cheapest shape on "${query}"`);
+    await mind.store.close();
+  }
 });

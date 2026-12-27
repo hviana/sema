@@ -22,7 +22,7 @@ the only runtime dependency.
 ```bash
 npm install        # dev tooling + parquet reader for one example
 npm run build      # tsc → dist/
-npm test           # tsc && node --test test/**/*.test.mjs
+npm test           # tsc, then every suite, the sublibraries' own included
 npm run demo       # example/demo.ts — the four-note README demo
 ```
 
@@ -159,10 +159,8 @@ recognition idempotence, honest silence). A simplification that fails an
 existing test is wrong until the test is proven wrong; read
 `docs/failures/tempting-but-wrong.md` before trying one. `src/alu/` and
 `src/derive/` test themselves in their own `test/` with zero Sema dependency,
-which `npm test` builds and does not run
-(`node --test dist/src/alu/test/alu.test.js dist/src/derive/test/derive.test.js`);
-`rabitq-ivf` is pinned by `test/35-ivf`. `test/137` refuses an export nothing in
-`src/` consumes, whoever describes or tests it.
+which `npm test` runs too; `rabitq-ivf` is pinned by `test/35-ivf`. `test/137`
+refuses an export nothing in `src/` consumes, whoever describes or tests it.
 
 ## 6. Instrumentation — the meter and the rationale ARE the dev surface
 

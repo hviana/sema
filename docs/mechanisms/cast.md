@@ -65,11 +65,12 @@ answer.** `What if the capital of France were Lyon?` follows Lyon's own fact.
 
 ## Cost
 
-A substitution costs `STEP` and the moves of the edge it follows, a redirection
-the moves of its projection, a comparison `CONCEPT + 2·STEP`. `accounted` covers
-only the two structures the transfer read. The floor is `2·STEP`; the climb and
-the weave, which only say whether a transfer is possible, are touched when that
-bound can still win (`mechanism-market.md`).
+A substitution costs `2·STEP`, the form taken and what is put in its seat, plus
+the moves of any edge it follows; a redirection, `STEP` for the substitute taken
+and the moves of its projection; a comparison, `CONCEPT + 2·STEP`. `accounted`
+covers only the two structures the transfer read. The floor is `2·STEP`; the
+climb and the weave, which only say whether a transfer is possible, are touched
+when that bound can still win (`mechanism-market.md`).
 
 ## Pins
 

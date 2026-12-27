@@ -60,7 +60,7 @@ Provenance: `extract`.
 
 - `test/00` — a skill read across unseen values and relations, and into a hop.
 - `test/24` — a skill of several pieces.
-- `test/68` — an answer under a window teaches no skill (1); gibberish reads
+- `test/68` — an answer under a window is bound, not read (1); gibberish reads
   nothing (3); a border placed by role (4); a skill every form shows (5); the
-  whole frame explained (6).
+  whole frame explained (6); each gate, and a read to the question's end (7).
 - `test/29` C1 — a read to the question's end is not explained.

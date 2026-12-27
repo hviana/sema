@@ -225,7 +225,8 @@ export async function counterfactualTransfer(
       record(
         pair,
         answer,
-        STEP + (goesOn ? next.moves : 0),
+        // The form taken, and what is put in its seat.
+        STEP + STEP + (goesOn ? next.moves : 0),
         { names: [naming(pair.second), naming(pair.first)] },
         "counterfactual substitution — one structure's thing opens the other",
       );
@@ -273,7 +274,8 @@ export async function counterfactualTransfer(
       record(
         redirected,
         own.bytes,
-        own.moves,
+        // The substitute taken, and the edges followed from it.
+        STEP + own.moves,
         { names: [naming(second)] },
         "counterfactual redirection — the named substitute's fact is followed",
       );
@@ -361,8 +363,10 @@ export const castMechanism: PipelineMechanism = {
       query.length < twoQuanta(ctx.space.maxGroup) ||
       ctx.store.edgeSourceCount() === 0
     ) return null;
-    // The climb and the weave only say whether a transfer is possible, never at
-    // what bound: where the bound cannot win, neither is touched for it.
+    // No transfer is under two acts: a structure taken, and what is put in a
+    // seat of it or followed from it.  The climb and the weave only say whether
+    // one is possible, never at what bound: where the bound cannot win, neither
+    // is touched for it.
     if (!worthRunning(2 * STEP)) return 2 * STEP;
     if ((await pre.attention()).ranked.length < 2) return null;
     return (await pre.weave()).points.length < 2 ? null : 2 * STEP;

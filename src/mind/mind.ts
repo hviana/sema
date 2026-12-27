@@ -463,12 +463,12 @@ export class Mind implements MindContext {
     this.cfg.geometry.maxGroup = this.store.maxGroup;
     // THE ARTIFACT'S SEED GOVERNS.  `train.seed` is recovered by the store at
     // open, exactly like `train.D` and `geometry.maxGroup`.  The seed feeds
-    // `makeKeyring`, `Space.rand` and the `Alphabet` below, so folding a
-    // query under config.ts's default (42) against a store trained with
-    // another seed (e.g. 7) lands in a DIFFERENT vector space than the one
-    // the artifact's nodes were folded into: recognition and resonance read
-    // the wrong space, and answers silently diverge — pinned by test/97,
-    // where only adoption reproduces the artifact's own answer.  An explicit
+    // `makeKeyring` and the `Alphabet` below, so folding a query under
+    // config.ts's default (42) against a store trained with another seed
+    // (e.g. 7) lands in a DIFFERENT vector space than the one the artifact's
+    // nodes were folded into: recognition and resonance read the wrong space,
+    // and answers silently diverge — pinned by test/97, where only adoption
+    // reproduces the artifact's own answer.  An explicit
     // caller seed still wins — this only replaces the unconfigured default.
     if (rest.seed === undefined && this.store.trainSeed !== null) {
       this.cfg.seed = this.store.trainSeed;
@@ -485,7 +485,6 @@ export class Mind implements MindContext {
     this.space = {
       D: this.store.D,
       seats,
-      rand: rng((this.cfg.seed ^ 0x51f15e) >>> 0),
       maxGroup: this.cfg.geometry.maxGroup,
     };
     this.alphabet = new Alphabet(
