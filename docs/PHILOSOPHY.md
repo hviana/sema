@@ -424,13 +424,14 @@ taken. The question owns the inference.
 
 **When no word names it.** From `Edmond T. Gréville` two facts go on, a death
 and a birth, and `born` is in neither. But attention, and the search by gist,
-have brought `Where was Peter Jackson born?`. It is no answer, and it is worth
-more than one: it is **another instance of the question**. It shares the
-question's frame around another thing, and its fact is also established by
-`Peter Jackson place of birth`. Cut the thing out, and what is left is the
-relation as the corpus spells it, `· place of birth`. Taika Waititi's question
-leaves the same. Put Gréville in that place and look the result up by content:
-`Edmond T. Gréville place of birth` exists, and leads to Nice.
+have brought `Where was Peter Jackson born?`. It does not answer the question,
+but it is worth more than an answer: it is **another instance of the question**.
+It shares the question's frame around another thing, and its fact is also
+established by `Peter Jackson place of birth`. Cut the thing out, and what is
+left is the relation as the corpus spells it, `· place of birth`. Taika
+Waititi's question leaves the same. Put Gréville in that place and look the
+result up by content: `Edmond T. Gréville place of birth` exists, and leads to
+Nice.
 
 Nothing here says that Gréville is _like_ Jackson. So far, one form could stand
 for another because it was the same, or because the record showed the two
@@ -520,7 +521,7 @@ next can close:
   is never a second witness to its own premises. Only the halo counts
   repetitions, and it only proposes.
 - **What everyone holds says nothing.** It is not followed, casts no vote, and
-  is owed to nobody.
+  pays no debt.
 - **One case is a fact, two are a pattern.** No relation is credited to a frame
   on the strength of a single instance.
 
