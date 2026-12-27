@@ -1,18 +1,17 @@
 // 147-the-witness-ladder.test.mjs — consumed ⊆ carried ⊆ accounted, non-vacuously.
 //
-// WHY THIS FILE EXISTS.  The audit's point 5 (E, partial) asks whether the accounting ever exceeds
-// the window: the consumed window is where the remainder drains, the accounting registers the
-// span, and `span != window` is the established reading.  Measured on the real corpus, the three
-// counter families are ZERO on every roteiro question — the answers there come from grounding and
-// derive-through, not from the reasoner's own extensions — and a ladder of zeroes proves nothing.
-// So the ladder is pinned where the values cannot be zero: on a state built for the purpose.
+// The consumed window is where the remainder drains, the accounting registers the
+// span, and the two are different readings.  On most questions both are zero, and a
+// ladder of zeroes proves nothing, so it is pinned on a state built for the purpose:
+// a step whose product carries a window of what is still owed.
 //
-// WHAT IS PINNED.  Given a step whose product carries a window of what is still owed:
-//   • the law admits it and the witness carries a SPAN and a WINDOW (the two readings);
-//   • the remainder shrinks by AT MOST the window — the consumed set is a subset of the carried one;
-//   • and the accounting grows by AT LEAST the window — nothing consumed goes unaccounted.
-// The sanity assertion is part of the pin: the window must be non-zero, or the two inequalities
-// above hold for the wrong reason.
+//   • the law admits it and the witness carries a SPAN and a WINDOW;
+//   • the remainder shrinks by AT MOST the window: the consumed set is a subset of
+//     the carried one;
+//   • and the accounting grows by AT LEAST the window: nothing consumed goes
+//     unaccounted.
+//
+// The window must be non-zero, or the two inequalities hold for the wrong reason.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

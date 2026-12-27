@@ -1,22 +1,13 @@
 // 107-the-join-is-counted.test.mjs — the join's outcome is observable WITHOUT a
 // rationale.
 //
-// WHY THIS EXISTS.  Everything known about the fact join's refusals came from
-// the rationale, and the rationale PERTURBS the search: appending text to a
-// refusal note changed the answer of a traced response (measured, 386293e), and
-// the "key leads nowhere" refusal chased for four rounds turned out to be a
-// trace artifact — untraced, every refusal is a missing KEY, never a key whose
-// continuation is missing: a key that leads nowhere is not the relation at all,
-// so the scan moves on and there is no counter for it (the branch that reported
-// it was unreachable, and an adversarial review said so).
-// A work counter is the untraced view, and `meter.ts` is its one home
-// (AGENTS §6: a counter name exists in exactly one place).
+// Every refusal of the fact join is a missing KEY: a key that leads nowhere is not
+// the relation at all, so the scan moves on.  The outcomes are counted in
+// `meter.ts`, the one home of a counter name (AGENTS §6), and published in the
+// cost report with no rationale attached.
 //
-// WHAT IS PINNED.  The four outcomes are published in the cost report with no
-// rationale attached.  The assertions stay TRUE when the join is fixed — they
-// check that the counters exist, that a join that fires is counted as fired, and
-// that a query whose join does not fire reports WHY in the counters — never that
-// a particular refusal still happens.
+// Pinned: the counters exist, a join that fires is counted as fired, and a query
+// whose join does not fire says WHY in them.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

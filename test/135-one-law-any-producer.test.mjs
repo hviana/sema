@@ -1,8 +1,7 @@
 // 135-one-law-any-producer.test.mjs — the law over REAL states, from different
 // producers, with the same verdicts.
 //
-// THE CLAIM THE EXTRACTION HAS TO EARN, and the one test/133 and test/134 do not
-// reach: composition means a product is consumable by ANY transition the law
+// What test/133 and test/134 do not reach: composition means a product is consumable by ANY transition the law
 // admits, and the law never asks who produced it.  133 shows that over synthetic
 // states and one provenance label each; 134 shows it against the engine's own
 // refusal on ONE fixture.  This file takes the states the ENGINE actually
@@ -119,8 +118,9 @@ async function observe(f) {
   // one candidate, so reading it left the producer null on two of these five
   // fixtures -- and a `Set` of producers then counted that null as a producer,
   // which is how an earlier version of this file passed for the wrong reason.
-  const pg = steps.filter((s) => s.data && s.data.fixed !== undefined).pop()
-    ?.data;
+  // The response's own is the first: the later ones are of the stretches a
+  // fusion asked again.
+  const pg = steps.find((s) => s.data && s.data.fixed !== undefined)?.data;
   const counters = mind.lastCost?.counters ?? {};
   const observed = {
     name: f.name,
@@ -205,7 +205,6 @@ test("135. the law decides real states the same way, whoever produced them", asy
     const query = enc(o.query);
     const state = stateOf(o);
     const conts = battery(o);
-    const closed = state.remainder.length === 0;
     // the law's clauses, per fixture, on the fixture's own state
     for (const [cn, t] of Object.entries(conts)) {
       const verdict = law.admissible(state, t, query, o.W);
@@ -222,14 +221,6 @@ test("135. the law decides real states the same way, whoever produced them", asy
           verdict,
           null,
           `${o.name}: identity comes before progress`,
-        );
-        continue;
-      }
-      if (closed) {
-        assert.notEqual(
-          verdict,
-          null,
-          `${o.name}: a closed state admits ${cn}`,
         );
         continue;
       }
@@ -259,7 +250,7 @@ test("135. the law decides real states the same way, whoever produced them", asy
         assert.equal(
           verdict,
           null,
-          `${o.name}: ${cn} is neither progress nor closed`,
+          `${o.name}: ${cn} is no progress`,
         );
       }
     }

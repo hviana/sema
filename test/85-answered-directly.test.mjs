@@ -1,35 +1,18 @@
-// 85-answered-directly.test.mjs — a question that was answered DIRECTLY must not
-// run on to a further hop.
+// 85-answered-directly.test.mjs — a question that was answered DIRECTLY must not run
+// on to a further hop.
 //
-// THE DEFECT THIS PINS. `reason()` loops to a fixpoint, extending while the
-// current answer offers anywhere to go. Every stopping condition it had was
-// about the ANSWER — `consumed`, `restatesQuery`, `bytesEqual` — and none asked
-// whether the QUESTION had already been satisfied. So a single-hop question
-// whose answer happens to name another learnt context stepped past a correct
-// answer and replaced it with the next hop's:
+// A single-hop question's answer may name another learnt context, and any store
+// holding a bare-entity context beside a relation fact has that shape:
 //
 //   asked : "<subject> father"
-//   hop 1 : "The father of <subject> is Ernest I of Anhalt-Dessau."   <- correct
+//   hop 1 : "The father of <subject> is Ernest I of Anhalt-Dessau."   <- the answer
 //   pivot : "Ernest I of Anhalt-Dessau"                <- a learnt context too
-//   got   : "The date of death of Ernest I of Anhalt-Dessau is 12 June 1516."
 //
-// Any store holding a bare-entity context beside a relation fact has that shape.
-//
-// THE FIX is the echo guard's other half, and the same principle: the QUERY's
-// own position in the graph says the read-out is complete. The echo guard
-// handles a query that is itself a learnt CONTINUATION; this handles a query
-// that is a learnt CONTEXT whose grounded answer is one of its own
-// continuations. A genuine multi-hop query is not a deposited context at all —
-// "What is the capital of the country of Eiffel Tower?" resolves to nothing —
-// so the guard can never gate a real chain, which the last test asserts,
-// because a fix that bought single-hop correctness by killing composition would
-// be no fix at all.
-//
-// A REFUTED ALTERNATIVE, recorded so it is not retried: gating the pivot on
-// "the QUERY still contains an unconsumed learnt context" (symmetric to
-// `pivotInto` on the answer) looks natural and BREAKS composition — a two-hop
-// query does not literally contain a learnt context, so the gate fires on every
-// real chain.
+// Stepping on would replace a right answer with "The date of death of Ernest I…".
+// The QUESTION says when it is satisfied: a hop must carry what it still asks
+// (closure.md).  A genuine two-hop question still composes, which the last test
+// asserts.  Requiring the QUERY to literally contain a further learnt context would
+// not do instead: a two-hop query contains none.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

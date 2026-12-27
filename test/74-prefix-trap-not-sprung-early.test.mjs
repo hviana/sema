@@ -1,32 +1,15 @@
 // 74-prefix-trap-not-sprung-early.test.mjs — a query that is the OPENING of
-// many trained forms must stay silent, at BOTH points where that decision can
-// be made wrongly.
+// many trained forms must stay silent.
 //
-// THE SHAPE.  A corpus of templated facts ("what is the value of <i>?") holds
-// thousands of forms sharing one long opening.  Asked the opening alone, the
-// corpus does not say which one is meant, so the only honest answer is none.
-// Two independent defects each voiced one anyway, and each is pinned here by a
-// fixture the OTHER fix cannot rescue.
+// A corpus of templated facts ("what is the value of <i>?") holds thousands of
+// forms sharing one long opening.  Asked the opening alone, the corpus does not
+// say which one is meant, so the only honest answer is none.
 //
-// 1. THE IDENTITY BRIDGE SPRANG THE PREFIX TRAP ITSELF.  With zero
-//    substitutions the bridge claims "a trained context IS this query, up to
-//    filler".  When the query is a strict byte PREFIX of that context, the
-//    dismissed tail is exactly the discriminating part, and grounding through
-//    it asserts a specification the asker never made.  It also PREEMPTED
-//    prefixCompletion, which runs later and owns this decision.  Fixture 1
-//    keeps every continuation at or above one grouping window, so guard 2b
-//    below cannot fire and only the deferral can produce silence.
-//
-// 2. A SUB-QUANTUM CONTINUATION WAS DROPPED FROM THE UNIQUENESS TALLY.
-//    prefixCompletion refuses to VOICE a below-window continuation, but it
-//    also removed those candidates before counting, turning "many readings,
-//    most unvoiceable" into "exactly one" — guard 3 then passed vacuously.
-//    Fixture 2 makes the competing continuations sub-quantum and the survivor
-//    voiceable, so ONLY guard 2b can produce silence.
-//
-// Both fixtures were measured before the fixes: fixture 1 answered "the value
-// of 0 is 0", fixture 2 answered "the value of 10 is 20" — each an arbitrary
-// pick from thousands of equally-good readings.
+// A sub-quantum continuation is not voiced, but it still COUNTS: leaving it out
+// of the uniqueness tally would turn "many readings, most unvoiceable" into
+// "exactly one", and the uniqueness guard would pass vacuously.  The fixtures
+// make the competing continuations sub-quantum and the survivor voiceable.
+
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
@@ -67,19 +50,8 @@ test("sub-quantum continuations still count as competing readings", async () => 
   await m.store.close();
 });
 
-// GUARD 2b IN ISOLATION.  The end-to-end test above needs BOTH fixes (with the
-// identity-bridge deferral disabled it fabricates before prefixCompletion is
-// ever consulted), so it cannot attribute the silence to guard 2b alone.  This
-// one calls the mechanism directly with a candidate list of exactly the shape
-// that fooled it: several forms continuing below one grouping window and ONE
-// continuing above it.  Dropping the short ones leaves a lone survivor and
-// guard 3 passes vacuously — the defect — so a mechanism that answers here is
-// counting evidence it discarded.
-//
-// Isolating the DEFERRAL the same way was attempted and is not achievable
-// end-to-end: in every fixture whose continuations are all voiceable the
-// bridge does not ground at all, so the deferral is unreachable and such a
-// test asserts nothing.  It is pinned by the test above instead.
+// THE GUARD IN ISOLATION: the mechanism called directly with several forms
+// continuing below one grouping window and ONE continuing above it.
 test("prefixCompletion refuses when dropped candidates were the disagreement", async () => {
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
 

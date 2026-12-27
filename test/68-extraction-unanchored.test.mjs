@@ -10,36 +10,19 @@
 // exemplar whose relation to the query is coincidental gap-matching; requiring
 // at least one located frame is the structural evidence it leaves out.
 //
-// THE CASE (analyze_training.ts F, the battery's ONLY wrong non-silent answer,
-// on the 15.7M-node store): "Which city is France's seat of government?"
-// answered "Which ci" — a fragment of the query itself — from the exemplar
-// "What is dll", with accounted=[] and pieces=1.  A/B verified: without the gate
-// the answer is "Which ci"; with it, silence.  The battery went from
-// 31✓/1 weak/10 empty to 31✓/0 weak/11 empty, and `extract` left the provenance
-// census entirely — no wrong answers remain anywhere in it.
-//
-// WHY THE GATE LIVES HERE AND NOT IN THE PIPELINE.  The same test at the
-// pipeline's post-grounding density check was tried and REVERTED: `accounted` is
-// passed empty BY CONVENTION on recall's own tiers (recall.ts ground(…, [], …)),
-// so a density veto there refused six legitimate reverse-recall groundings
-// (seat symmetry, bidirectional chain, E9 turn parity, C1 reverse-recall …).
-// Inside extraction the field is this mechanism's own output and carries its
-// documented meaning, so the test is sound exactly where the convention cannot
-// reach it.
-//
-// NOT REPRODUCIBLE IN A FIXTURE: a miniature corpus yields ANCHORED extractions
-// (a frame IS located, accounted non-empty), which this gate correctly permits —
-// verified across seeds 1/7/42.  So what this file pins is the other side: the
-// gate must not block a located-frame extraction.  The wrong-answer fix itself is
-// evidenced by the real-store A/B above.
+// The other refusals are pinned beside it: a read under one window, an exemplar
+// whose answer is cut under one, and an answer that is no part of its context.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
+import { Precomputed } from "../dist/src/mind/pipeline-mechanism.js";
+import { recognise } from "../dist/src/mind/recognition.js";
+import { extractBySkill } from "../dist/src/mind/mechanisms/extraction.js";
+import { contentOf } from "../dist/src/kernel.js";
 
-/** Span-shaped exemplars: the answer is a subsequence of its context, so the
- *  learnt skill is "read the thing the frame wraps". */
+/** Answers of three bytes: under a window, what they embed in is chance. */
 const TRAIN = [
   ["What is dll?", "dll"],
   ["What is api?", "api"],
@@ -49,15 +32,20 @@ const TRAIN = [
   ["What is ssd?", "ssd"],
 ];
 
-test("1. an extraction whose frame IS located still answers (gate must not over-block)", async () => {
+test("1. an answer under one window is bound by its frame, not read as a span", async () => {
   for (const seed of [1, 7, 42]) {
     const m = new Mind({ seed, store: new SQliteStore({ path: ":memory:" }) });
     await m.ingest(TRAIN);
-    const a = await m.respondText("Which colour is the deepest ocean?");
-    assert.ok(
-      a.length > 0,
-      `seed ${seed}: a located-frame extraction must survive the unanchored gate`,
-    );
+    // The binding form (reference.md) proposes it; what such an exemplar would
+    // teach extraction is refused (7).
+    let bound = false;
+    const answer = await m.respondText("What is nvme?", (s) => {
+      if (s.mechanism.at(-1) === "bindReferent") bound = true;
+    });
+    assert.equal(answer, "nvme", `seed ${seed}`);
+    assert.ok(bound, "the frame's instances bind it");
+    // No frame of the store's is asked, only two words of one.
+    assert.equal(await m.respondText("Which colour is the deepest ocean?"), "");
     await m.store.close();
   }
 });
@@ -81,11 +69,8 @@ test("3. gibberish stays silent — the gate adds refusal, never licence", async
 // THE SPAN FOUND, NOT THE NEEDLE'S LENGTH.  A relaxed tier finds a query span
 // that PLAYS the frame's part — here `é o autor de`, whose company is the
 // exemplar frame `escreveu`'s — not the frame's bytes, so the border is that
-// span's end.  The ladder once returned only a start, and extraction read the
-// needle's length from it (`é o aut`, mid-word); it also handed the later
-// frames a sliced haystack while the halo tier answered in the whole query's
-// positions.  And what made the span correspond travels with it: an
-// equivalence, priced as one (`exact: false`).
+// span's end, in the whole query's positions.  And what made the span correspond
+// travels with it: an equivalence, priced as one (`exact: false`).
 test("4. locate returns the span it found and whether its bytes are the needle's", async () => {
   const { locate } = await import("../dist/src/mind/match.js");
   const { recognise } = await import("../dist/src/mind/recognition.js");
@@ -112,5 +97,108 @@ test("4. locate returns the span it found and whether its bytes are the needle's
   const at = dec(hay).indexOf("Dom ") + 1; // one 2-byte letter before it
   const lit = locate(m, hay, enc("Dom "), 0, sites);
   assert.deepEqual(lit, { start: at, end: at + 4, exact: true });
+  await m.store.close();
+});
+
+test("5. a skill every learnt form shows is read off any of them", async () => {
+  // Every form shares the frame, so none is what the question is about: the
+  // skill is theirs all the same, and the question writes its frame in full.
+  for (const seed of [1, 7, 42]) {
+    const m = new Mind({ seed, store: new SQliteStore({ path: ":memory:" }) });
+    await m.ingest([
+      ["The painter of Night Watch is Rembrandt.", "Rembrandt"],
+      ["The painter of Guernica is Picasso.", "Picasso"],
+      ["The painter of Sunflowers is Vincent.", "Vincent"],
+    ]);
+    const weighed = [];
+    const r = await m.respond(
+      "The painter of The Scream is Edvard Munch.",
+      (s) => {
+        if (s.mechanism.at(-1) === "decideGrounding") weighed.push(...s.inputs);
+      },
+    );
+    assert.equal(new TextDecoder().decode(r.bytes), "Edvard Munch");
+    assert.ok(
+      weighed.some((c) =>
+        c.role.startsWith("extract") && c.text === "Edvard Munch"
+      ),
+    );
+    await m.store.close();
+  }
+});
+
+test("6. an extraction accounts for all of the frame it aligned", async () => {
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  await m.ingest([
+    ["The painter of Guernica is Pablo Picasso.", "Pablo Picasso"],
+    ["The painter of Mona Lisa is Leonardo da Vinci.", "Leonardo da Vinci"],
+    ["The painter of Sunflowers is Vincent van Gogh.", "Vincent van Gogh"],
+  ]);
+  // The frame stands on both sides of what no exemplar holds.
+  assert.equal(
+    await m.respondText("The painter of The Scream is Edvard Munch."),
+    "Edvard Munch",
+  );
+  await m.store.close();
+});
+
+test("7. each gate refuses the read it is for, and the next exemplar is tried", async () => {
+  const enc = (s) => new TextEncoder().encode(s);
+  const dec = (b) => new TextDecoder().decode(b);
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  await m.ingest(TRAIN);
+  /** What the skill reads of `question` off these exemplars, in this order. */
+  const read = async (question, exemplars) => {
+    const q = enc(question);
+    m.beginResponse(undefined, null);
+    try {
+      m._edgeGuide = contentOf(q);
+      const pre = new Precomputed(m, q, recognise(m, q), m._edgeGuide);
+      pre.attention = async () => ({
+        ranked: exemplars.map((_, anchor) => ({ anchor })),
+      });
+      pre.proposed = async () => [];
+      pre.spanShapedOf = async (i) =>
+        exemplars[i] && {
+          contextBytes: enc(exemplars[i][0]),
+          answerBytes: enc(exemplars[i][1]),
+        };
+      const r = await extractBySkill(m, q, pre);
+      return r && {
+        text: dec(r.bytes),
+        explains: r.accounted.map(([s, e]) => dec(q.subarray(s, e))),
+      };
+    } finally {
+      m.endResponse(q.length);
+    }
+  };
+  const ASKED = "The Scream was painted by Edvard Munch.";
+  const PAINTED = [
+    "The Mona Lisa was painted by Leonardo da Vinci.",
+    "Leonardo da Vinci",
+  ];
+  const bounded = await read(ASKED, [PAINTED]);
+  assert.equal(bounded.text, "Edvard Munch");
+  assert.ok(bounded.explains.includes("Edvard Munch"));
+
+  for (
+    const [gate, exemplar] of [
+      // Its two pieces embed in order; the question writes no border of either.
+      ["no frame located", ["Blue-gray sky-high", "Blue sky-high"]],
+      ["a piece under a window", ["The Mona Lisa was painted by Leo.", "Leo"]],
+      ["no exemplar", null],
+    ]
+  ) {
+    assert.equal(await read(ASKED, [exemplar]), null, gate);
+    assert.deepEqual(await read(ASKED, [exemplar, PAINTED]), bounded, gate);
+  }
+  // The read itself is under a window.
+  assert.equal(await read("The Scream was painted by Ana.", [PAINTED]), null);
+
+  // Read to the question's end, the span is said and not explained.
+  const open = await read(ASKED, [[PAINTED[0].slice(0, -1), PAINTED[1]]]);
+  assert.equal(open.text, "Edvard Munch.");
+  assert.ok(open.explains.length > 0);
+  assert.ok(!open.explains.some((s) => s.includes("Munch")));
   await m.store.close();
 });

@@ -3,34 +3,20 @@
 // fact is reachable.
 //
 // canon.ts's contract: "a span's leading or trailing separator belongs BETWEEN
-// forms, not to the form".  canon itself PRESERVES edge whitespace, and must,
-// because the hazard it cites is a recognised SUB-span swallowing the boundary
-// byte that separates it from its neighbour ("ice " matching the stored "ice").
-// At the outer edges of a WHOLE input there is no neighbour, so that hazard
-// cannot arise — which is why respond() may trim there and canon may not.
-// test/44 already relies on the same reading for recognise()'s miss path.
+// forms, not to the form".  canon itself PRESERVES edge whitespace, and must: a
+// recognised SUB-span would swallow the boundary byte that separates it from its
+// neighbour ("ice " matching the stored "ice").  At the outer edges of a WHOLE
+// input there is no neighbour, which is why respond() may trim there and canon may
+// not.
 //
-// THE GAP THIS CLOSES (measured on the 15.7M-node trained store): ONE leading
-// space took `Who wrote Romeo and Juliet?` and `What is the chemical symbol for
-// water?` from answered to silent, because a shift re-seats every fold boundary
-// (cos(query, query shifted 1 byte) = 0.68 against a 0.875 reach bar).  That was
-// the whole of analyze_training.ts's K2 phase-robustness gap: 15/18 → 18/18.
+// WHY A RETRY AND NOT A PRE-FILTER.  Trimming the query up front is ASYMMETRIC: it
+// normalises the query but not the stored forms, so it breaks byte-exact identity
+// for a form trained WITH edge whitespace (test/04's ["  ice  ", "cold"]).  The
+// exact bytes are therefore tried FIRST and the trim is reached only when they
+// grounded nothing, so the retry costs nothing on any answering path.
 //
-// WHY A RETRY AND NOT A PRE-FILTER — the regression this file pins.  Trimming
-// the query up front is ASYMMETRIC: it normalises the query but not the stored
-// forms, so it breaks byte-exact identity for a form trained WITH edge
-// whitespace.  Verified: pre-filtering broke test/04's ["  ice  ", "cold"] case.
-// The exact bytes are therefore tried FIRST and the trim is reached only when
-// they grounded nothing — which also means the retry costs nothing on any
-// answering path.
-//
-// NOTE ON WHAT IS AND IS NOT TESTABLE HERE.  The padded-query WIN cannot be
-// reproduced in a miniature fixture: a small store answers a padded query on the
-// first pass anyway (an earlier tier catches it), so the retry never fires and
-// an end-to-end assertion passes with or without the fix — verified, an earlier
-// version of this file did exactly that and guarded nothing.  What a fixture CAN
-// pin is the trim's own contract and the asymmetry regression, which is what
-// these tests do; the win itself is evidenced on the real store.
+// A small store answers a padded query on the first pass (an earlier tier catches
+// it), so what these tests pin is the trim's own contract and the asymmetry.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

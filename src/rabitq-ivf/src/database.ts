@@ -21,8 +21,9 @@ export interface DatabaseOptions {
   seed?: number;
   /** Optional centroid the vectors are centered by before quantisation. */
   centroid?: ArrayLike<number>;
-  /** SQLite page-cache budget in MiB.  Purely a latency knob: correctness and
-   *  the per-operation storage-read count are identical with it at 0. */
+  /** Memory budget in MiB of the SQLite page cache, and again of the chunks kept
+   *  decoded.  Purely a latency knob: correctness and the per-operation
+   *  storage-read count are identical with it at 0. */
   cacheSizeMb?: number;
 }
 
@@ -46,9 +47,8 @@ export interface StorageStats {
  * retained — only the sign codes — so a 1024-d vector costs 128 bytes.
  *
  * Inserting is route-and-append: cost is essentially FLAT in collection size
- * (one RAM scan of the pivot table + one chunk append — no per-insert graph
- * walk).  Query cost is bounded by nprobe × cluster size — constant in N
- * once the collection is past its first splits.
+ * (a RAM scan of pivots + one chunk append — no per-insert graph walk).  Query cost is bounded by nprobe × cluster size, whatever the
+ * collection's: how nprobe follows it is the caller's to say.
  */
 export class VectorDatabase {
   private readonly index: IvfIndex;
@@ -94,7 +94,7 @@ export class VectorDatabase {
     return this.index.lastQueryDistComps;
   }
 
-  /** Storage row reads issued by the most recent query — the honest,
+  /** Chunks the most recent query asked for, cached or not — the
    *  cache-independent scalability metric. */
   get lastQueryStorageReads(): number {
     return this.index.lastQueryStorageReads;

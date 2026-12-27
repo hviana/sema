@@ -33,6 +33,10 @@ export class LifeMemo<T> {
   }
 }
 
+/** A small record of byte views, as a memo charges it, and a list of `n`. */
+export const RECORD_BYTES = 64;
+export const recordBytes = (n: number): number => RECORD_BYTES * (n + 1);
+
 /** A map whose entries vary in size, charged in BYTES to a shared account
  *  when set — so a hit costs what a plain Map's does, and the memo holding it
  *  is dropped whole at its budget ({@link LifeMemo}'s `spent`). */

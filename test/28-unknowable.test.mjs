@@ -1,10 +1,8 @@
-// 28-unknowable.test.mjs — the reach threshold: silence for an unrelated query.
+// 28-unknowable.test.mjs — silence for an unrelated query.
 //
-// When a query is structurally unrelated to everything in the store — its gist
-// sits below the reach threshold (1 − 1/(2·maxGroup), half a river quantum) —
-// the system returns null rather than fabricate an answer from spurious
-// byte-level overlaps.  The validation is applied at every grounding site:
-// consensus-climb anchors and last-resort whole-query hits alike.
+// When a query asks no form the store holds, the system answers nothing rather
+// than fabricate an answer from spurious byte-level overlaps, whatever the climb
+// or the nearest hit proposes (licence.md).
 //
 // The assertions describe BEHAVIOUR only.
 
@@ -40,7 +38,7 @@ test("A2: a paraphrased question still grounds", async () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════
-// Section B — an unrelated query returns null (the reach threshold)
+// Section B — an unrelated query returns null
 // ═══════════════════════════════════════════════════════════════════════
 
 test("B1: animal facts are silent on quantum physics", async () => {

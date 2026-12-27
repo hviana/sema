@@ -4,21 +4,11 @@
 // THE LAW.  bounded-reads.md forbids per-query work that grows with N: a bigger
 // store may answer differently (a better derivation can exist), but it must not
 // buy arbitrary COMPUTATION for the same answer.  test/89 measures this for the
-// completion recursion against real prose, test/14 for recall reads; this closes
-// the loop for the derivation as a whole after the F3/F4 migrations, where the
-// hop allowance stopped deciding depth and the pivot's probe sweep got its own
-// capacity.
+// completion recursion against real prose, test/14 for recall reads; this one
+// for the derivation as a whole.
 //
-// THE BARS ARE THE REPO'S OWN, not new numbers (trap 4).  test/89 asserts
-// `k < 0.6` for its `searches` (nested solve() calls — the recursion, which its
-// fix governs end to end; measured 1.28 unfixed → 0.38 fixed) and `k < 1` for
-// agenda pops — "only outright linear growth is the forbidden case … so this
-// asserts the law itself", measured 1.40 unfixed → 0.54 fixed.  Same helper as
-// test/14 (`logLogSlope`), copied because suites here are standalone.
-//
-// MEASURED BEFORE THIS TEST EXISTED, on the fixture below, one call per size:
-// pops 338 / 338 / 338 / 338 (k = 0.000), searches 2 everywhere, one pivot, and
-// a byte-identical answer — flat, and flat by a wide margin.
+// THE BARS are test/89's: `k < 0.6` for `searches` (nested solve() calls) and
+// `k < 1`, outright linear growth being the forbidden case, for agenda pops.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

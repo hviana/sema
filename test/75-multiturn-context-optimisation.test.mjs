@@ -1,39 +1,28 @@
 // 75-multiturn-context-optimisation.test.mjs — the multi-turn context
-// machinery: the incremental PLAIN fold, the perceive-memo key, and the
-// agreement between what the deposit path folds and what inference reads.
+// machinery: the incremental fold, and the agreement between what the deposit
+// path folds and what inference reads.
 //
 // WHAT THIS FILE IS FOR.  test/63 pins the FOLD's contract and test/13 pins the
 // conversation API's BEHAVIOUR.  Neither covers the layer between them: that a
 // conversation's context is folded ONCE per turn instead of from scratch, that
-// the tree it produces is the same tree a cold fold produces, and that the
-// deposit path records the same turn boundaries inference reads.  Every bug
-// this file guards against was live in the code and invisible to the other 480
-// tests, so each one is asserted here as a property rather than left to be
-// caught by an accuracy number somewhere downstream.
+// the tree it produces is the same tree a cold fold produces.  An accuracy
+// number downstream sees none of it, so each is asserted here as a property.
 //
-// THE FOUR BUGS THIS FILE EXISTS TO PREVENT RECURRING:
+// WHAT CAN GO WRONG:
 //
-//   1. TRAIN/INFER FOLD DISAGREEMENT.  Inference imposed a turn-boundary set
-//      on the fold while the deposit path folded plainly, so the trained and
-//      inferred roots for identical bytes sat at cosine 0.02-0.21 and the
-//      alignment family went quadratic (5.2M cells on a 476-byte context,
-//      against 0 when the two agree).  NEITHER SIDE IMPOSES BOUNDARIES NOW:
-//      both fold a stream over its own content cuts, so agreement is
-//      structural rather than something a heuristic has to keep re-deriving.
-//      Section D.
+//   1. TRAIN/INFER FOLD DISAGREEMENT.  If one side imposed a turn-boundary set
+//      on the fold and the other did not, the roots for identical bytes would
+//      differ and the alignment family go quadratic (5.2M cells on a 476-byte
+//      context, against 0 when the two agree).  Neither side imposes
+//      boundaries: both fold a stream over its own content cuts, so agreement
+//      is structural.  Section D.
 //
-//   2. A BOUNDARY-BLIND MEMO KEY.  `perceive` memoised by content alone though
-//      its tree depends on the boundary set too, so the first shape computed
-//      for a byte string was served to every later caller.  Section C.
+//   2. THE OPTIMISATION SILENTLY NOT HAPPENING.  `_resolvedSubtrees` is a
+//      WeakMap keyed by NODE IDENTITY, so a tree rebuilt every turn could not
+//      hit it even once.  That is invisible to every accuracy test, because
+//      rebuilding is SLOWER but just as CORRECT.  Section B.
 //
-//   3. THE OPTIMISATION SILENTLY NOT HAPPENING.  `_growContext` rebuilt the
-//      whole tree with `bytesToTree` every turn.  `_resolvedSubtrees` is a
-//      WeakMap keyed by NODE IDENTITY, so a rebuilt tree meant it could not
-//      hit even once — the documented O(suffix) recognition was an intention,
-//      not the code.  A regression here is invisible to every accuracy test,
-//      because rebuilding is SLOWER but just as CORRECT.  Section B.
-//
-//   4. A CACHE THAT CHANGES THE ANSWER.  The incremental fold reuses already-
+//   3. A CACHE THAT CHANGES THE ANSWER.  The incremental fold reuses already-
 //      folded segments.  If reuse ever produced a different tree from a cold
 //      fold, the store would depend on cache residency and eviction order.
 //      Sections A and D.
@@ -54,14 +43,10 @@ import {
   contentBoundaries,
   contentFoldIncremental,
   Mind,
-  stablePrefixFoldIncremental,
 } from "../dist/src/index.js";
-// White-box: the memo key is internal, but its soundness is exactly what
-// section C is about, so it is imported directly rather than inferred from
-// downstream accuracy.
-import { foldTree, perceiveKey } from "../dist/src/mind/primitives.js";
 // White-box for section G: the visit-completeness invariant is a property of
 // these two functions directly, not of any number they eventually move.
+import { foldTree } from "../dist/src/mind/primitives.js";
 import { recognise } from "../dist/src/mind/recognition.js";
 
 const enc = (s) => new TextEncoder().encode(s);
@@ -118,167 +103,12 @@ function streams(seed = 12345) {
 // ═══════════════════════════════════════════════════════════════════════
 // A. THE INCREMENTAL FOLD IS THE FOLD
 //
-// `stablePrefixFoldIncremental` and `bytesToTree` are documented as producing
-// the same cuts and the same tree.  If that ever stops being true, a
-// conversation's perception silently diverges from every other entry point —
-// and, because the incremental one carries a CACHE, the divergence could
-// depend on what was folded before, which is unreproducible by construction.
+// A conversation's perception carries a cache; a tree that depended on it would
+// make the store depend on what was folded before.
 // ═══════════════════════════════════════════════════════════════════════
 
-test("A1: incremental fold ≡ bytesToTree, over random byte streams", () => {
-  const mind = newMind();
-  const { rnd } = streams();
-  for (let trial = 0; trial < 250; trial++) {
-    const len = 1 + Math.floor(rnd() * 400);
-    const b = new Uint8Array(len);
-    // full byte range — not text; a text-only corpus has hidden this class
-    // of bug before (see test/63's header).
-    for (let i = 0; i < len; i++) b[i] = Math.floor(rnd() * 256);
-    const nb = Math.floor(rnd() * 6);
-    const bs = [
-      ...new Set(Array.from({ length: nb }, () => 1 + Math.floor(rnd() * len))),
-    ]
-      .sort((x, y) => x - y);
-    const ref = bytesToTree(
-      mind.space,
-      mind.alphabet,
-      b,
-      undefined,
-      undefined,
-      bs.length ? bs : undefined,
-    );
-    const inc =
-      stablePrefixFoldIncremental(mind.space, mind.alphabet, b, bs).tree;
-    assert.ok(
-      sameTree(ref, inc),
-      `trial ${trial}: len=${len} boundaries=[${bs}]`,
-    );
-  }
-});
-
-test("A2: SEGMENT REUSE IS TRANSPARENT — a warm fold equals a cold one", () => {
-  // The cache exists only to skip work.  A tree that depends on cache state
-  // would make the store depend on eviction order.
-  const mind = newMind();
-  const { rnd } = streams(777);
-  for (let trial = 0; trial < 150; trial++) {
-    const len = 40 + Math.floor(rnd() * 300);
-    const b = new Uint8Array(len);
-    for (let i = 0; i < len; i++) b[i] = Math.floor(rnd() * 256);
-    const nb = 1 + Math.floor(rnd() * 4);
-    const bs = [
-      ...new Set(
-        Array.from({ length: nb }, () => 1 + Math.floor(rnd() * (len - 1))),
-      ),
-    ]
-      .sort((x, y) => x - y);
-    const cut = bs[bs.length - 1];
-    const warm = stablePrefixFoldIncremental(
-      mind.space,
-      mind.alphabet,
-      b.subarray(0, cut),
-      bs.slice(0, -1),
-    );
-    const grown =
-      stablePrefixFoldIncremental(mind.space, mind.alphabet, b, bs, warm.fold)
-        .tree;
-    const cold =
-      stablePrefixFoldIncremental(mind.space, mind.alphabet, b, bs).tree;
-    assert.ok(sameTree(cold, grown), `trial ${trial}: boundaries=[${bs}]`);
-  }
-});
-
-test("A3: degenerate boundary sets fold identically through both entry points", () => {
-  // Out-of-order is the one that bit: the cut filter is sequential (`b > prev`),
-  // so an unsorted entry is DROPPED rather than rejected.  bytesToTree sorted
-  // on the way in and absorbed it; its twin must too, or the same set yields
-  // two different trees depending on which door it came through.
-  const mind = newMind();
-  const b = enc("abcdefghijklmnop");
-  const sets = [[], [0], [16], [0, 16], [5, 5], [3, 1], [9, 2, 14], [40], [
-    -1,
-    4,
-  ], [4, 4, 4]];
-  for (const bs of sets) {
-    const ref = bytesToTree(
-      mind.space,
-      mind.alphabet,
-      b,
-      undefined,
-      undefined,
-      bs.length ? bs : undefined,
-    );
-    const inc =
-      stablePrefixFoldIncremental(mind.space, mind.alphabet, b, bs).tree;
-    assert.ok(sameTree(ref, inc), `boundaries=[${bs}]`);
-  }
-});
-
-test("A4: the stable-prefix property itself — a prefix folds free of what follows", () => {
-  // The property the whole multi-turn design rests on. Asserted against the
-  // PLAIN fold as a control, because without a control "cosine 1.0" only says
-  // the fold is deterministic.
-  const mind = newMind();
-  const turns = [
-    "the weeping woman was painted by picasso",
-    "picasso co-founded the cubist movement",
-    "cubism began in paris around 1907",
-    "braque worked alongside him there",
-  ];
-  let ctx = "", bounds = [];
-  const snaps = [];
-  for (const t of turns) {
-    if (ctx.length > 0) bounds.push(ctx.length);
-    ctx += t;
-    snaps.push({
-      ctx,
-      tree: bytesToTree(
-        mind.space,
-        mind.alphabet,
-        enc(ctx),
-        undefined,
-        undefined,
-        bounds.length ? [...bounds] : undefined,
-      ),
-    });
-  }
-  const spine = (root, down) => {
-    let n = root;
-    for (let i = 0; i < down; i++) n = n.kids[0];
-    return n;
-  };
-  const K = snaps.length;
-  for (let j = 1; j < K; j++) {
-    const inside = spine(snaps[K - 1].tree, K - j);
-    const alone = snaps[j - 1].tree;
-    assert.ok(
-      sameTree(inside, alone),
-      `prefix of ${j} turn(s) must fold identically inside the grown context`,
-    );
-  }
-  // Control: under a plain fold the previous root does not survive anywhere.
-  for (let i = 1; i < K; i++) {
-    const prevPlain = bytesToTree(
-      mind.space,
-      mind.alphabet,
-      enc(snaps[i - 1].ctx),
-    );
-    const nowPlain = bytesToTree(mind.space, mind.alphabet, enc(snaps[i].ctx));
-    let best = -1;
-    const walk = (n) => {
-      best = Math.max(best, cos(n.v, prevPlain.v));
-      if (n.kids) n.kids.forEach(walk);
-    };
-    walk(nowPlain);
-    assert.ok(
-      best < 0.95,
-      `plain fold should NOT preserve the prefix root (got ${best.toFixed(3)})`,
-    );
-  }
-});
-
 test("A5: contentFoldIncremental ≡ the plain fold, cold and warm", () => {
-  // The fold the conversation and deposit paths now share. It must equal
+  // The fold the conversation and deposit paths share. It must equal
   // bytesToTree with NO boundary set — that equality IS the train/infer
   // agreement — both from cold and when reusing a prefix's segments.
   const mind = newMind();
@@ -430,8 +260,7 @@ test("B2: per-turn perception cost does not grow with the accumulated context", 
   const finalCtx = perTurn[perTurn.length - 1].ctx;
 
   // ALIGNMENT IS THE LOUD ONE.  When the cumulative context resolves exactly,
-  // the quadratic alignment family never has to run.  Before the boundary
-  // agreement was fixed this reached 3.1e7 cells on a 579-byte context, so a
+  // the quadratic alignment family never has to run, so a
   // ceiling here is the single most sensitive regression signal in the file.
   const worstAlign = Math.max(...perTurn.map((p) => p.align));
   assert.ok(
@@ -480,73 +309,6 @@ test("B3: a restored conversation reuses subtrees too", () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════
-// C. THE MEMO KEY CARRIES THE BOUNDARIES
-// ═══════════════════════════════════════════════════════════════════════
-
-test("C1: the same bytes under different boundary sets are different memo keys", () => {
-  const b = enc("one two three four five six");
-  assert.notEqual(
-    perceiveKey(b, [7]),
-    perceiveKey(b),
-    "boundaries must change the key",
-  );
-  assert.notEqual(
-    perceiveKey(b, [7]),
-    perceiveKey(b, [11]),
-    "different cuts, different keys",
-  );
-  assert.equal(
-    perceiveKey(b, []),
-    perceiveKey(b),
-    "an empty set is the plain fold",
-  );
-  assert.equal(
-    perceiveKey(b, undefined),
-    perceiveKey(b),
-    "undefined is the plain fold",
-  );
-  assert.equal(
-    perceiveKey(b, [7]),
-    perceiveKey(b, [7]),
-    "the key is a function of its inputs",
-  );
-});
-
-test("C2: no content can forge the key's boundary separator", () => {
-  // The key is content + separator + rendered boundaries.  Two DIFFERENT
-  // (bytes, boundaries) pairs must never collide, including when the content
-  // itself contains digits, commas, or the separator byte.
-  const seen = new Map();
-  const cases = [
-    [enc("abc"), [1, 2]],
-    [enc("abc"), [12]],
-    [enc("abc1,2"), undefined],
-    [enc("abc1"), [2]],
-    [enc("a b"), [1]],
-    [enc("a b"), undefined],
-    [enc("a"), [1, 2]],
-    [enc("a"), [12]],
-    [enc("1,2"), [3]],
-    [enc(""), [1]],
-    [enc(""), undefined],
-  ];
-  for (const [b, bs] of cases) {
-    const k = perceiveKey(b, bs);
-    const label = `${JSON.stringify(new TextDecoder().decode(b))}/${
-      bs ?? "none"
-    }`;
-    if (seen.has(k)) {
-      const other = seen.get(k);
-      // A collision is only legal when the two really are the same perception.
-      const sameInput = other.b === l1(b) &&
-        JSON.stringify(other.bs ?? []) === JSON.stringify(bs ?? []);
-      assert.ok(sameInput, `key collision between ${other.label} and ${label}`);
-    }
-    seen.set(k, { b: l1(b), bs, label });
-  }
-});
-
-// ═══════════════════════════════════════════════════════════════════════
 // D. THE DEPOSIT PATH RECORDS THE BOUNDARIES INFERENCE READS
 //
 // The guard must be PRECISE (never chain unrelated deposits — most of a real
@@ -554,15 +316,13 @@ test("C2: no content can forge the key's boundary separator", () => {
 // ═══════════════════════════════════════════════════════════════════════
 
 test("D1: TRAIN/INFER AGREEMENT — deposit and inference fold identically", () => {
-  // THE headline invariant, and the one the whole review turned on. Neither
+  // THE headline invariant. Neither
   // side imposes a boundary set: the deposit path and the conversation path
   // both fold a stream over its OWN content cuts, so the trained context node
   // and the node inference resolves are the same node by construction.
   //
-  // When they disagreed, the trained and inferred roots for identical bytes
-  // sat at cosine 0.02-0.21, multi-turn recall collapsed, and the alignment
-  // family went quadratic (5.2M cells on a 476-byte context, against 0 when
-  // they agree).
+  // Where they disagree, a context does not resolve to what it was trained as,
+  // and the alignment family goes quadratic.
   const mind = newMind();
   const conv = mind.beginConversation();
   const turns = [
@@ -680,9 +440,8 @@ test("D3: a deposited context resolves through the plain path", async () => {
 });
 
 test("D4: an unrelated deposit sharing a byte prefix is harmless", async () => {
-  // This used to need a continuation-bytes proof, because a wrong guess
-  // changed the TREE. Nothing is imposed now, so a coincidental prefix simply
-  // reuses identical segments and both deposits keep their own correct trees.
+  // Nothing is imposed on the fold, so a coincidental prefix simply reuses
+  // identical segments and both deposits keep their own correct trees.
   const mind = newMind();
   await mind.ingest("what is two plus two", "four");
   await mind.ingest("what is two plus two hundred", "two hundred and two");
@@ -953,9 +712,8 @@ test("F1: every turn of a trained conversation is answered exactly", async () =>
     const got = (await mind.respondTurnText(conv, u)).response.trim();
     if (got !== want) wrong.push({ u, want, got });
   }
-  // Before the boundary agreement was fixed this scored 3/10, and the failures
-  // were not silence but CONFIDENT WRONG ANSWERS from later turns — so a floor
-  // here guards meaning, not just recall.
+  // A turn that does not resolve is answered with a later turn's answer, so this
+  // guards meaning, not just recall.
   assert.deepEqual(
     wrong,
     [],
@@ -1087,37 +845,22 @@ test("F3: the conversation API is never WORSE than respond() on the same bytes",
 // ═══════════════════════════════════════════════════════════════════════
 // G. A CACHE MAY ELIDE WORK, NEVER OBSERVATION
 //
-// THE FIFTH BUG THIS FILE EXISTS TO PREVENT RECURRING.  `_resolvedSubtrees`
-// records a subtree's {id, len} and NOTHING about its descendants' spans.
-// foldTree's fast path returned on a hit without recursing, so it fired
-// `visit` ONCE for the subtree root where a cold walk fires once per node.
+// `_resolvedSubtrees` records a subtree's {id, len} and NOTHING about its
+// descendants' spans.  `visit` is not instrumentation: recognise() emits its SITES
+// from it and attention's collectRegions votes over what it yields.  So foldTree
+// takes its fast path only when NOBODY IS WATCHING: with a visitor present it still
+// walks, and the cache is what it soundly is, an elision of the store probes, not
+// of the traversal.  Otherwise an answer would depend on what was computed BEFORE.
 //
-// `visit` is not instrumentation.  recognise() emits its SITES from it and
-// attention's collectRegions votes over what it yields, so a warm cache
-// silently shrank the evidence those mechanisms saw — the answer could change
-// because of what had been computed BEFORE, which is unreproducible by
-// construction and is the same hazard as bug 4, one level up.
-//
-// It was not an edge case.  The incremental fold deliberately shares prefix
-// segment OBJECTS across turns (~99% reuse, section B), so a conversation's
-// prefix is warm from its second turn on; meanwhile recogniseMemo/climbMemo
-// are keyed on exact query BYTES, which a GROWING context never repeats.
-// Warm subtrees + missed memos is the unprotected quadrant, and it is where
-// every real conversation lives.  Measured before the fix: recognising an
-// identical context with a warm prefix lost 67-92% of its leaves (772->204,
-// 589->47, 872->291, 377->37) while `sites` stayed EQUAL — invisible to any
-// coarse count, and invisible to F1/F3, which passed throughout.
-//
-// The fix: take the fast path only when NOBODY IS WATCHING.  With a visitor
-// present foldTree still walks, and the cache degrades to what it soundly is —
-// an elision of the store probes, not of the traversal.  G1-G3 pin the
-// observation; G4 pins that the elision itself survives, so a future
-// optimisation cannot "fix" the cost by quietly deleting the cache, and G5
-// pins the behaviour the whole machine exists for.
+// The quadrant is where every real conversation lives: the incremental fold shares
+// prefix segment OBJECTS across turns, so a conversation's prefix is warm from its
+// second turn on, while recogniseMemo and climbMemo are keyed on exact query BYTES,
+// which a GROWING context never repeats.  G1-G3 pin the observation; G4 pins that
+// the elision itself survives, and G5 the behaviour the whole machine exists for.
 // ═══════════════════════════════════════════════════════════════════════
 
 /** Every node reachable from a root that carries a subtree-cache entry AND has
- *  children — a branch entry is exactly what the old fast path skipped INTO,
+ *  children — a branch entry is exactly what a fast path skips INTO,
  *  so a test with none of these proves nothing. */
 const cachedBranches = (mind, n) => {
   let c = 0;
@@ -1203,13 +946,13 @@ test("G2: a warm PREFIX cannot change recognition of a GROWN context", async () 
   // COLD: nothing seen before.
   mind._resolvedSubtrees = new WeakMap();
   mind.recogniseMemo = new Map();
-  mind.perceiveMemo = new Map([[perceiveKey(full), f2.tree]]);
+  mind.perceiveMemo = new Map([[l1(full), f2.tree]]);
   const cold = shape(recognise(mind, full));
 
   // WARM: an earlier turn already recognised the prefix.
   mind._resolvedSubtrees = new WeakMap();
   mind.recogniseMemo = new Map();
-  mind.perceiveMemo = new Map([[perceiveKey(prefix), f1.tree]]);
+  mind.perceiveMemo = new Map([[l1(prefix), f1.tree]]);
   recognise(mind, prefix);
   const warmedBranches = cachedBranches(mind, f2.tree);
   assert.ok(
@@ -1218,7 +961,7 @@ test("G2: a warm PREFIX cannot change recognition of a GROWN context", async () 
       `tree — the two folds are not sharing objects and this test is vacuous`,
   );
   mind.recogniseMemo = new Map(); // the query GREW: the byte-keyed memo misses
-  mind.perceiveMemo.set(perceiveKey(full), f2.tree);
+  mind.perceiveMemo.set(l1(full), f2.tree);
   const warm = shape(recognise(mind, full));
 
   assert.deepEqual(
@@ -1229,16 +972,15 @@ test("G2: a warm PREFIX cannot change recognition of a GROWN context", async () 
 });
 
 test("G3: recognise() is idempotent under a warm cache, memo bypassed", async () => {
-  // The memo used to be load-bearing for CORRECTNESS: with it bypassed, a
-  // second call on the SAME bytes found fewer sites than the first (observed
-  // live: 31 -> 5).  The memo is an accelerator again only while this holds.
+  // The memo is an accelerator only while a second call on the SAME bytes, with it
+  // bypassed, finds the same sites as the first.
   const mind = newMind();
   await teach(mind, CONV, "");
   const bytes = enc(CONV.join(""));
   const tree = contentFoldIncremental(mind.space, mind.alphabet, bytes).tree;
   mind._resolvedSubtrees = new WeakMap();
   mind.recogniseMemo = null; // bypassed: nothing is hiding the walk
-  mind.perceiveMemo = new Map([[perceiveKey(bytes), tree]]);
+  mind.perceiveMemo = new Map([[l1(bytes), tree]]);
 
   const shape = (r) =>
     `${r.sites.map((s) => `${s.start}:${s.end}`).join(",")}|${r.leaves.length}`;

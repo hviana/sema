@@ -9,20 +9,24 @@ Reproducibility is a property of the architecture, not a flag.
 
 ## Forbidden on a behavioural path
 
-- `Math.random` and `Date.now`.
+- `Math.random` and any clock. The one clock read in `src/` is the meter's,
+  which only reports.
 - Iteration over an unordered collection whose order can reach output.
 
-If a test becomes flaky, the contract was broken, not the test. Uses inside
-`example/` are outside the library contract.
+If a test becomes flaky, the contract was broken, not the test. `example/` is
+outside the library contract.
 
 ## All randomness flows from `seed`
 
-`MindConfig.seed` (`config.ts`) is the only entropy root:
+`MindConfig.seed` (`config.ts`) is the only entropy root, and a trained store
+keeps the seed it was folded under: a mind given none adopts the store's
+(`test/97`).
 
-- the **alphabet** (`alphabet.ts`) is drawn from `rng(seed ^ seedMask)`;
+- the **alphabet** (`alphabet.ts`), and the maps the fold reads its atoms
+  through, are drawn from `rng(seed ^ seedMask)`;
 - the **keyring of seats** (`makeKeyring`) is drawn from the seed in `Mind`;
-- the **vector indexes** (`rabitq-ivf`) are seeded from config, and insertion
-  order is their stored order;
+- the **vector indexes** (`rabitq-ivf`) are seeded by a constant of the store,
+  and what they hold follows the order of insertion;
 - **company signatures** are seeded by node id (`companySignature`), not by the
   seed or by observation order. That is why halo comparisons survive a change of
   seed while gist comparisons do not (`halo-sketch.md`).
@@ -35,13 +39,14 @@ last-inserted, because that would make an answer depend on recency instead of
 evidence. The order of teaching is part of what was taught, and a correction
 prevails only by evidence.
 
-- **`chooseNext` / `guidedFirst`** (`traverse.ts`) try three things in turn: a
+- **`chooseNext` / `guidedFirst`** (`choice.ts`) try three things in turn: a
   continuation the question names (`evidence.md`); then distributional support,
   `prevCount` and then halo mass; then first-inserted.
-- **`chooseAmong`** takes `argmaxCosine` over `candidateGist`, capped at
-  `hubCap`, and resolves ties by stable scan.
-- **Ties in the junction bridge** go to the shortest interior, then the lowest
-  node id.
+- **`chooseAmong`** takes what the candidate and the question explain of one
+  another (`mutual`), over at most `hubCap`, and resolves ties by stable scan.
+- **The junction bridge** takes the container the question explains best, then
+  the shortest interior, then the lowest node id.
+- **A vector index** ranks by distance, then by the lowest id.
 
 When you add a choice among equals, name its tie-break explicitly and make it
 corpus-determined.
@@ -55,8 +60,8 @@ why the pick memo is cleared when the climb publishes its points, is
 ## Pins
 
 - `test/20`, `test/03`, `test/04`, `test/08` — the same seed and the same
-  training give byte-identical answers and stores.
-- `test/42` — recognition is idempotent under trace.
-- `test/155.4` — traced and untraced responses agree after the climb publishes.
+  training give the same answers and row-for-row the same store.
+- `test/42`, `test/75` (F1b), `test/155.4` — a trace changes neither what is
+  recognised nor what is answered; `test/55` — nor does the meter.
 - `test/30` — equal evidence goes to the first inserted, and corroboration
   outranks insertion order.

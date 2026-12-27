@@ -22,19 +22,19 @@
 //     traverses. Both are keyed by node id, so both deduplicate for free.
 //
 // AbstractStore is the template-method base class that contains ALL domain
-// logic — caching, dedup/merge decisions, geometric
-// halo scheduling, buffer management — and calls down to a handful of
+// logic — caching, dedup, indexing, geometric halo
+// scheduling, buffer management — and calls down to a handful of
 // protected abstract methods that a concrete persistence adapter implements.
 // SQliteStore (in store-sqlite.ts) extends it and provides only the bare
 // essentials required for SQLite + VectorDatabase communication.
 
-import { addInto, copy, dot, normalize, Vec } from "./vec.js";
+import { copy, normalize, Vec } from "./vec.js";
 import type { StoreConfig } from "./config.js";
-import { boundFor, chainReach, identityBar } from "./geometry.js";
 import type { Meter } from "./meter.js";
-import { concatBytes, latin1, oneSpanApart } from "./bytes.js";
+import { concatBytes, hashOf, latin1, SpanHashes } from "./bytes.js";
 
-/** A node id: a dense, non-negative integer assigned in creation order. */
+/** A node id: a dense, non-negative integer assigned in creation order, or a
+ *  byte leaf's negative one. */
 export type NodeId = number;
 
 /** A node in the graph. Exactly one of `leaf` / `kids` is set. */
@@ -63,11 +63,6 @@ export interface Hit {
    *  never an exact rerank.  Identity decisions must use content-addressed
    *  resolve(), never `score >= 1`. */
   score: number;
-  /** This node's halo, when a producer chooses to attach it.  NOT populated
-   *  by {@link Store.resonate}/{@link Store.resonateHalo}: no consumer read
-   *  it there, and eagerly fetching k halo rows per query was pure waste.
-   *  Call {@link Store.halo} on the hits that actually need it. */
-  halo?: Vec;
 }
 
 /** The content key of a Float32Array — one latin1 char per byte, an exact
@@ -119,7 +114,7 @@ export class BoundedMap<K, V> {
   // appended — and eviction only ever runs right after an append.  A second
   // chance leaves a kept entry BEHIND the cursor, so each one brings the
   // cursor a step nearer the tail; once there, with no end to the lap, it
-  // evicted every key as it arrived and the cache held what it had forever.
+  // would evict every key as it arrives and hold what it has forever.
   private _lapEnd: K | undefined = undefined;
   private _hasLapEnd = false;
   constructor(
@@ -149,7 +144,7 @@ export class BoundedMap<K, V> {
     // victim — the bit is CLEARED and the sweep moves on, so it survives this
     // pass but not the next unless `get` touches it again.  Each skip spends
     // one bit and bits are only set by hits, so a sweep skips at most `size`
-    // times before finding a victim: amortised O(1), as before.
+    // times before finding a victim: amortised O(1).
     let skips = this.m.size;
     for (let wrapped = false;;) {
       if (this._cursor === null) this._cursor = this.m.keys();
@@ -182,25 +177,15 @@ export class BoundedMap<K, V> {
   }
   /** RECENCY WITHOUT MUTATING THE MAP (clock policy only).
    *
-   *  The default `"reorder"` policy below is the textbook JS LRU
-   *  (`m.delete(k); m.set(k, v)`), and on the read path that idiom was
-   *  measured as the single largest CPU consumer in inference: 55% of
-   *  profiled self time, 14.6s of a 26.4s battery, over 6.4M gets — 5.3M of
-   *  them on `_bytesCache` alone at an 83% hit rate.  Every hit deletes and
-   *  reinserts a live key, and each delete leaves a hole in V8's ordered
-   *  backing store that is compacted only on rehash — the same O(size) cliff
-   *  the eviction cursor above already documents, paid here on the path taken
-   *  orders of magnitude more often.
+   *  Reordering on a hit deletes and reinserts a live key, and each delete
+   *  leaves a hole in V8's ordered backing store that is compacted only on
+   *  rehash: on the read path, taken orders of magnitude more often than
+   *  eviction, that is the largest CPU cost of inference (55% of profiled self
+   *  time).  Under `"clock"` a hit sets a BIT that the eviction sweep spends:
+   *  `Set.add` of a key already present neither inserts nor rehashes, so a hot
+   *  key costs one hash probe.
    *
-   *  Under `"clock"`, a hit sets a BIT that the eviction sweep spends.
-   *  `Set.add` of a key already present neither inserts nor rehashes, so hot
-   *  keys — the 83% — cost one hash probe and nothing else.  Measured on the
-   *  two transparent store caches, with every counter byte-identical
-   *  (nodeRecords 488,468 / byteReads 62,959 in both arms — the SAME entries
-   *  stayed cached): multi-turn think 11,399ms -> 2,022ms, its crossRegion
-   *  8,833ms -> 771ms; single-turn think 12,977ms -> 6,779ms.
-   *
-   *  It is NOT the default, because it is only sound where eviction costs a
+   *  It is not the default because it is sound only where eviction costs a
    *  re-read.  See the `recency` parameter. */
   get(k: K): V | undefined {
     const v = this.m.get(k);
@@ -310,6 +295,11 @@ export interface Store {
    *  caller explicitly overrides it — the same discipline that recovers
    *  `train.D` and `geometry.maxGroup` from the metadata. */
   readonly trainSeed: number | null;
+  /** The perception window W the store's nodes were folded under: written at
+   *  the first opening, recovered at every other. */
+  readonly maxGroup: number;
+  /** Record the seed the first deposit was folded under, and `D` with it. */
+  stampSeed(seed: number): Promise<void>;
 
   /** The work accumulator for the inference call in flight, or null.  The
    *  Mind attaches one per profiled response and detaches it after (see
@@ -333,21 +323,12 @@ export interface Store {
   /** First `maxLen` bytes of a node, stopping early — far cheaper than
    *  `bytes()` for large branches when only a prefix is needed. */
   bytesPrefix(id: NodeId, maxLen: number): Uint8Array;
-  /** The CONTENT LENGTH of a node in bytes — under the linear river fold
-   *  this IS the node's gist magnitude, squared: seat permutations
-   *  decorrelate siblings, so ‖gist‖ = √(content bytes) up to decorrelation
-   *  noise.  The magnitude is therefore never persisted beside the vector
-   *  (that would duplicate what the content already determines; the ANN
-   *  index keeps unit directions), it is READ here in O(1) amortized — the
-   *  store-side half of angle+magnitude semantics.  Mechanisms use it to
-   *  convert a scale-free cosine into the absolute quantities the linear
-   *  geometry carries: shared bytes ≈ cos·√(lenA·lenB), fraction of A
-   *  explained ≈ cos·√(lenB/lenA).  `cap`, when given, SATURATES the walk:
-   *  the return value is exact below the cap and merely ≥ cap otherwise —
-   *  for decisions that stop caring past a bound (a fraction that caps at 1,
-   *  a weight that is sub-noise beyond a ratio), so one huge conversation
-   *  root never costs a full subtree walk.  Only complete walks are
-   *  memoized. */
+  /** The CONTENT LENGTH of a node in bytes: its extent, read in O(1) amortized,
+   *  never a magnitude (what the bytes say that is new is kernel.ts's).  `cap`,
+   *  when given, SATURATES the walk: the return value is exact below the cap and
+   *  merely ≥ cap otherwise — for decisions that stop caring past a bound, so
+   *  one huge conversation root never costs a full subtree walk.  Only complete
+   *  walks are memoized. */
   contentLen(id: NodeId, cap?: number): number;
   findLeaf(bytes: Uint8Array): NodeId | null;
   findBranch(kids: NodeId[]): NodeId | null;
@@ -355,19 +336,11 @@ export interface Store {
    *  bytes — the allocation-free probe span scanners use.  Optional: a store
    *  without it is simply probed through `findBranch`. */
   findFlatBranch?(bytes: Uint8Array): NodeId | null;
-  /** Whether a flat branch with these bytes MAY exist.  `false` is EXACT — no
-   *  such node exists, and a {@link findFlatBranch} would return null; `true`
-   *  means only that a lookup is needed.  The existence half of the probe,
-   *  without its verification: a caller that will resolve the bytes anyway
-   *  (and so verify them) asks this to refuse a miss without paying for the
-   *  lookup a hit would repeat.  Optional, like the probe it answers for. */
-  flatBranchMayExist?(bytes: Uint8Array): boolean;
   /** A {@link findFlatBranch} over spans of ONE buffer: `probe(start, end)`
-   *  answers exactly `findFlatBranch(bytes.subarray(start, end))`, but a span's
-   *  content hash extends the one its start was last probed at, so a scanner
-   *  that sweeps ends upward per start pays O(1) per probe instead of
-   *  O(span).  The buffer must not change while the prober is used.
-   *  Optional, like the probe it accelerates. */
+   *  answers exactly `findFlatBranch(bytes.subarray(start, end))`, with the
+   *  span's content hash read off the buffer's own sums: O(1) per probe, in
+   *  any order, instead of O(span).  The buffer must not change while the
+   *  prober is used.  Optional, like the probe it accelerates. */
   flatSpans?(bytes: Uint8Array): (start: number, end: number) => NodeId | null;
   /** The branch nodes that list `id` among their children — the reverse of
    *  `get(id).kids`. Lets the structural DAG be climbed upward, from a
@@ -407,12 +380,10 @@ export interface Store {
    *  window's NEIGHBOURHOOD, every context holding such a chunk, not only the
    *  contexts holding the window (saturation.md).  Kept apart from
    *  {@link parents} — the
-   *  structural climb is untouched; {@link containers} serves the climbing
+   *  structural climb is untouched; {@link containersSlice} serves the climbing
    *  surface of orphan flat branches durably, where a session-local side
    *  table would be lost on restart.  Idempotent. */
   addContainer(child: NodeId, parent: NodeId): void;
-  /** The chunks recorded by {@link addContainer} as overlapped by `child`. */
-  containers(child: NodeId): NodeId[];
   /** Whether `child` has ANY containment parent — an EXISTS probe that never
    *  unpacks the (occurrence-proportional) packed parents blob. */
   hasContainers(child: NodeId): boolean;
@@ -424,17 +395,8 @@ export interface Store {
   nodeCount(): number;
 
   // ── soft resonance over node gists ─────────────────────────────────────
-  /** The k nodes whose gist resonates most with v.  `exhaustive` widens the
-   *  IVF probe to every cluster (see {@link AbstractStore.efFor}'s doc) —
-   *  for refusal-path-only callers where an approximate top-√C-clusters
-   *  search is not the same discriminator as the caller's own byte-exact
-   *  verification (the substitution bridge's proposal channel): a rarer
-   *  paraphrase can score lower than hundreds of unrelated hits by pure
-   *  fold-geometry structural distance (a middle-of-string mismatch
-   *  perturbs the tree hash far more than a tail mismatch of the same
-   *  byte length) and so never even reach a probed cluster, no matter how
-   *  large k is — k only reorders WITHIN the clusters already probed. */
-  resonate(v: Vec, k: number, exhaustive?: boolean): Promise<Hit[]>;
+  /** The k nodes whose gist resonates most with v. */
+  resonate(v: Vec, k: number): Promise<Hit[]>;
   /** Mark a node as a RESONANCE TARGET — promote its gist into the content
    *  index so {@link resonate} can find it.  A node's gist is captured at intern
    *  but indexed LAZILY (only targets are indexed; the ~99.5% intermediate DAG
@@ -442,7 +404,7 @@ export interface Store {
    *  implicitly via {@link link}/{@link pourHalo}; this is the EXPLICIT hook for
    *  the one target those do not cover — a DEPOSIT ROOT, the node `express`,
    *  `bridge`, and whole-query recall resonate the input to.  Idempotent; a
-   *  no-op once a node is indexed or if its captured gist has been evicted. */
+   *  no-op once a node is indexed. */
   indexTarget(id: NodeId): void;
   /** Where a node's gist is re-derived when the pending capture is gone — the
    *  caller's perception over the node's stored structure (the store holds no
@@ -452,12 +414,13 @@ export interface Store {
 
   /** Remove content-index entries for nodes that are structurally isolated
    *  (fewer than `minParents` structural parents) and are not roots of any
-   *  experience (no edges, no halo).  These nodes are unique to one tree and
-   *  bridge nothing between experiences — their index slots are wasted.
+   *  experience (no edges, no halo).
    *
-   *  This is a POST-HOC batch operation, not on the training hot path.  Run it
-   *  at checkpoints or after training to reclaim index space.  The underlying
-   *  vector DB is compacted after deletion to physically free the space.
+   *  IT TRADES RECALL FOR SPACE: such a node is what a question naming a piece
+   *  of ONE experience resonates to, and without it that question may find
+   *  nothing.  For an archived store, never a step of training;
+   *  `Mind.rebuildDerived` puts them back.  The underlying vector DB is
+   *  compacted after deletion to physically free the space.
    *
    *  INCREMENTAL: keep decisions are monotone (parents, edges and halos only
    *  ever grow), so entries examined by a previous pass are settled; each
@@ -470,9 +433,9 @@ export interface Store {
    *  @returns number of entries removed */
   compactContentIndex(minParents?: number): Promise<number>;
 
-  /** Re-index structurally-important nodes whose gists were evicted from the
-   *  pending cache before they could be indexed — the inverse of {@link
-   *  compactContentIndex}.  Walks the edge/halo-bearing id set (a repairable
+  /** Index the resonance targets the content index lacks: what a gist nobody
+   *  could re-derive ({@link setGistSource}) left out.  Walks the
+   *  edge/halo-bearing id set (a repairable
    *  node must carry edges or a halo, so that set IS the candidate set —
    *  corpus-of-experiences-sized, not node-count-sized); for each candidate
    *  that (a) has ≥ `minParents` structural parents and (b) is NOT already
@@ -505,7 +468,7 @@ export interface Store {
    *  count-instead-of-materialise principle {@link prevCount} serves for the
    *  reverse relation.  One indexed point probe. */
   hasNext(id: NodeId): boolean;
-  /** What `id` follows (for reverse recall). */
+  /** What `id` follows (for reverse recall), in insertion order. */
   prev(id: NodeId): NodeId[];
   /** The first `limit` continuations of `id`, in the SAME order {@link next}
    *  returns (insertion order) — the CAPPED read for consumers bounded by the
@@ -513,15 +476,15 @@ export interface Store {
    *  read through this may grow with the corpus. */
   nextFirst(id: NodeId, limit: number): NodeId[];
   /** The first `limit` predecessors of `id`, in the SAME order {@link prev}
-   *  returns (NEWEST-first — prev is seq-descending; see the adapter) — the
-   *  capped read for reverse fan-ins, which are corpus-sized on a common
-   *  continuation. */
+   *  returns — the capped read for reverse fan-ins, which are corpus-sized on a
+   *  common continuation. */
   prevFirst(id: NodeId, limit: number): NodeId[];
-  /** How many nodes `id` follows — the reverse-edge SUPPORT count.  Decision
-   *  points that only weigh evidence (chooseNext) must use this instead of
-   *  materialising {@link prev}, whose list is corpus-sized for a common
-   *  continuation ("Yes.").  One indexed COUNT, never a row materialisation. */
-  prevCount(id: NodeId): number;
+  /** How many nodes `id` follows, up to `limit` — the reverse-edge SUPPORT
+   *  count.  Decision points that only weigh evidence (chooseNext) must use this
+   *  instead of materialising {@link prev}, whose list is corpus-sized for a
+   *  common continuation ("Yes.").  A LIMITed indexed count: it steps no more
+   *  than `limit` entries. */
+  prevCount(id: NodeId, limit: number): number;
   /** How many DISTINCT nodes bear a continuation edge — the number of learnt
    *  contexts (the document count for inverse-document-frequency weighting in
    *  the consensus climb).  O(1) from an index; a coarse count is fine. */
@@ -535,7 +498,7 @@ export interface Store {
   /** A node's halo, or null if it has none / too little mass. */
   halo(id: NodeId): Vec | null;
   /** Whether {@link halo} would return non-null — the EXISTENCE probe.
-   *  {@link halo} decodes and normalizes the full D-element quantized row on
+   *  {@link halo} decodes and normalizes the full D-element row on
    *  every call; existence-only consumers (recognition's admission predicate,
    *  the search's fuse guard) must ask this instead: one row read, a mass
    *  compare, no decode. */
@@ -575,9 +538,9 @@ export interface Store {
 
   /** Record that node `id`'s canonical key hashes to `h`.  Idempotent. */
   canonAdd?(h: number, id: NodeId): void;
-  /** All candidate node ids whose canonical key hashes to `h` (collisions
-   *  included — the caller verifies). */
-  canonFind?(h: number): NodeId[];
+  /** The first `limit` candidate node ids whose canonical key hashes to `h`,
+   *  lowest first (collisions included — the caller verifies). */
+  canonFind?(h: number, limit: number): NodeId[];
   /** Number of (h, id) rows in the canon index — 0 means never built. */
   canonCount?(): number;
   /** Visit every content-bearing node (flat branch: `leaf` present, no
@@ -595,16 +558,12 @@ export interface Store {
   // selected by identity hash so the choice is a property of each constituent
   // and never of where it sits in the fold.
   //
-  // DURABLE DERIVED STATE, NOT A CACHE. caches.md permits a cache to cost only
-  // speed; this decides which terms enter a halo — a learned relation — so an
-  // eviction would change the geometry rather than slow it down. It is
-  // therefore written like the canon index: computed once, kept, never
-  // budgeted. Soundness rests on the set being INTRINSIC — minimality, `len ≥
-  // W` and non-domination are properties of the node's own subtree and do not
-  // move as the corpus grows. The one corpus-dependent reading, the hub
+  // DURABLE DERIVED STATE: computed once, kept, never budgeted. Soundness rests
+  // on the set being INTRINSIC — minimality, `len ≥ W` and non-domination are
+  // properties of the node's own subtree and do not move as the corpus grows, so
+  // a missing sketch is recomputed the same. The one corpus-dependent reading, the hub
   // exclusion, is deliberately NOT stored: it is applied by the caller at pour
-  // time over the ≤ k candidates, which is the drift companyProfile already
-  // documents as benign and one-directional.
+  // time over the ≤ k candidates.
   //
   // Backends that do not implement the pair leave both absent; companyProfile
   // then recomputes the sketch per pour and simply loses the amortisation.
@@ -637,7 +596,7 @@ export interface Store {
   eachBridge(cb: (id: NodeId) => void): void;
   /** Put `id` into the content index under `gist`, once — the base holds no
    *  gist, so the rebuilder supplies it. */
-  reindexGist(id: NodeId, gist: Vec): void;
+  reindexGist(id: NodeId, gist: () => Vec): boolean;
   /** Put every halo into the halo index, from the base's accumulators. */
   reindexHalos(): Promise<void>;
   /** Where the derived layer stands behind the base: null when it is current,
@@ -671,12 +630,13 @@ const _ZERO = new Uint8Array(0);
 
 /** The metadata keys that belong to the DERIVED layer — its own cursors, kept
  *  with it and dropped with it: the canonical index's build cursor, the
- *  content index's compaction watermark, and `derived.base`, the base's next
- *  node id when the derived layer last caught up with it. */
+ *  content index's compaction watermark, and `derived.base`, the base's last
+ *  commit the derived layer holds and the node id that followed it. */
 export const DERIVED_META_KEYS: ReadonlySet<string> = new Set([
   "canon.upto",
   "contentCompact.watermark",
   "derived.base",
+  "derived.sources",
 ]);
 
 /** Hand control back to the event loop for exactly one turn.
@@ -688,9 +648,9 @@ export const DERIVED_META_KEYS: ReadonlySet<string> = new Set([
  *  it parks the continuation behind the loop's next iteration, after pending I/O.
  *
  *  Deliberately NOT unref'd: a caller is awaiting this promise, so the one
- *  scheduling turn is real pending work.  An unref'd wake-up let the process
- *  exit mid-`ingest` whenever the event loop had nothing else alive (a bare
- *  top-level deposit loop) — the await simply never resolved. */
+ *  scheduling turn is real pending work.  Under an unref'd wake-up the process
+ *  exits mid-`ingest` whenever the event loop has nothing else alive (a bare
+ *  top-level deposit loop). */
 function yieldToEventLoop(): Promise<void> {
   return new Promise<void>((resolve) => {
     const g = globalThis as unknown as {
@@ -743,94 +703,76 @@ export function unpackKids(blob: Uint8Array): NodeId[] {
   return Array.from(i32);
 }
 
-/** 32-bit FNV-1a of a byte blob — the integer content hash `idx_node_h` keys
- *  on. Collisions are resolved by verifying the stored blob, never trusted. */
-const FNV_OFFSET = 0x811c9dc5 >>> 0;
-const FNV_PRIME = 0x01000193;
-
-function hashOf(bytes: Uint8Array): number {
-  let h = FNV_OFFSET;
-  for (let i = 0; i < bytes.length; i++) {
-    h ^= bytes[i];
-    h = Math.imul(h, FNV_PRIME) >>> 0;
-  }
-  return h >>> 0;
-}
-
 /** Re-index a halo only when its mass is small or a power of two — O(log mass)
  *  writes per node instead of O(mass). */
 function geometricMass(mass: number): boolean {
   return mass <= 4 || (mass & (mass - 1)) === 0;
 }
 
-// Halo accumulators are stored 2-bit quantized: the exact float32 L2 norm
-// followed by D two-bit codes (sign + magnitude class) — 4 + D/4 bytes, 16×
-// smaller than float32 and 4× smaller than int8, which made halo rows the
-// single largest table in an episodically-trained store.
-//
-// Two bits is the COARSEST grain that preserves what halos are read for. A
-// halo is a superposition of high-dimensional random signatures, so its
-// elements are Gaussian; the four levels below are the Lloyd-Max optimal
-// quantizer for a unit Gaussian (decision threshold ±0.9816σ, reconstruction
-// ±0.4528σ / ±1.5104σ), whose output keeps ≥0.88 correlation with the exact
-// accumulator. Every consumer is a thresholded resonance — direct cosines
-// against the concept midpoint, or queries into the halo VectorDatabase whose
-// stored codes are 1-bit RaBitQ anyway — and a 0.88-correlated direction moves
-// none of those comparisons across the midpoint. One bit is NOT enough: a pure
-// sign grid compresses cosine c to (2/π)·asin(c), which drags mid-band concept
-// resonance below the midpoint and severs legitimate cross-name transfer.
-// σ is derived from the stored norm (σ = norm/√D), so the codec carries no
-// per-corpus state; the decoded vector is rescaled to the exact norm, keeping
-// incremental pours magnitude-true.
-const HALO_Q_THRESHOLD = 0.9816; // Lloyd-Max decision point, unit Gaussian
-const HALO_Q_LO = 0.4528; //          reconstruction level, inner cell
-const HALO_Q_HI = 1.5104; //          reconstruction level, outer cell
-function haloEncode(v: Vec): Uint8Array {
-  const D = v.length;
-  const out = new Uint8Array(4 + ((D + 3) >> 2));
-  let n2 = 0;
-  for (let i = 0; i < D; i++) n2 += v[i] * v[i];
-  const norm = Math.sqrt(n2);
-  new DataView(out.buffer).setFloat32(0, norm, true);
-  const bar = HALO_Q_THRESHOLD * (norm / Math.sqrt(D));
+// A halo is the EXACT sum of its episodes.  Each signature is rounded once, to
+// the four levels ±1 and ±3 of half a component's own deviation (1/(2√D)) — two
+// bits, near the best four levels a Gaussian component has, which keep 0.94 of
+// its direction — and what accumulates are integers.  So nothing is rounded
+// again however many episodes a halo has, and their order leaves no trace in
+// it.  The row takes the fewest bits per component that hold its largest one,
+// read back from its length: two for the one episode most halos have.
+const HALO_BITS = [2, 4, 8, 16, 32] as const;
+
+/** The components of a row: `acc[i]` in units of 1/(2√D). */
+function haloUnits(row: Uint8Array, D: number): Int32Array {
+  const out = new Int32Array(D), bits = (row.length * 8) / D;
+  const view = new DataView(row.buffer, row.byteOffset, row.length);
   for (let i = 0; i < D; i++) {
-    const x = v[i];
-    // bit0: sign, bit1: |x| beyond the Gaussian decision threshold.
-    const code = (x > 0 ? 1 : 0) | ((x > bar || -x > bar) ? 2 : 0);
-    out[4 + (i >> 2)] |= code << ((i & 3) << 1);
+    out[i] = bits === 2
+      ? 2 * (row[i >> 2] >> 2 * (i & 3) & 3) - 3
+      : bits === 4
+      ? (row[i >> 1] << (i & 1 ? 24 : 28)) >> 28
+      : bits === 8
+      ? view.getInt8(i)
+      : bits === 16
+      ? view.getInt16(2 * i, true)
+      : view.getInt32(4 * i, true);
   }
   return out;
 }
-function haloDecode(blob: Uint8Array, D: number): Vec {
-  const norm = new DataView(blob.buffer, blob.byteOffset, 4).getFloat32(
-    0,
-    true,
-  );
-  const out = new Float32Array(D);
-  if (norm === 0) return out;
-  const sigma = norm / Math.sqrt(D);
-  let n2 = 0;
+
+/** The row holding `row`'s episodes and one more, `add`. */
+function haloPour(row: Uint8Array | null, add: Vec): Uint8Array {
+  const D = add.length, sigma = 1 / Math.sqrt(D);
+  const acc = row ? haloUnits(row, D) : new Int32Array(D);
+  let most = 0;
   for (let i = 0; i < D; i++) {
-    const code = (blob[4 + (i >> 2)] >> ((i & 3) << 1)) & 3;
-    const mag = (code & 2 ? HALO_Q_HI : HALO_Q_LO) * sigma;
-    const x = code & 1 ? mag : -mag;
-    out[i] = x;
-    n2 += x * x;
+    acc[i] += (add[i] < 0 ? -1 : 1) * (Math.abs(add[i]) > sigma ? 3 : 1);
+    most = Math.max(most, Math.abs(acc[i]));
   }
-  // Rescale to the exact stored norm so accumulation stays magnitude-true.
-  const s = norm / Math.sqrt(n2);
-  for (let i = 0; i < D; i++) out[i] *= s;
+  const bits = row === null
+    ? 2
+    : HALO_BITS.find((b) => b > 2 && most < 2 ** (b - 1))!;
+  const out = new Uint8Array(D * bits / 8);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < D; i++) {
+    if (bits === 2) out[i >> 2] |= (acc[i] + 3) / 2 << 2 * (i & 3);
+    else if (bits === 4) out[i >> 1] |= (acc[i] & 15) << (i & 1 ? 4 : 0);
+    else if (bits === 8) view.setInt8(i, acc[i]);
+    else if (bits === 16) view.setInt16(2 * i, acc[i], true);
+    else view.setInt32(4 * i, acc[i], true);
+  }
   return out;
+}
+
+/** The direction of a halo's row. */
+function haloDecode(row: Uint8Array, D: number): Vec {
+  return normalize(Float32Array.from(haloUnits(row, D)));
 }
 
 // ── AbstractStore: template-method base with all domain logic ────────────
 
 /**
  * Template-method base class that contains ALL domain logic for the content-
- * addressed DAG store — caching, dedup/merge decisions, structural-compaction
- * geometric halo scheduling, buffer management.  A concrete persistence adapter
- * (e.g. {@link SQliteStore}) extends it and implements only the ~35 one-liner
- * protected abstract methods that talk to the actual storage backend.
+ * addressed DAG store — caching, dedup, indexing, compaction, geometric halo
+ * scheduling, buffer management.  A concrete persistence adapter (e.g. {@link
+ * SQliteStore}) extends it and implements only the thin protected abstract
+ * methods that talk to the actual storage backend.
  */
 export abstract class AbstractStore implements Store {
   // ── Abstract methods — the persistence-adapter contract ────────────────
@@ -844,6 +786,8 @@ export abstract class AbstractStore implements Store {
   // -- Transaction --
   protected abstract _dbBeginTx(): void;
   protected abstract _dbCommitTx(): void;
+  /** Record that every derived layer holds what the base committed. */
+  protected _dbStampDerived(): void {}
 
   // -- Node CRUD --
   protected abstract _dbInsertNode(
@@ -868,19 +812,6 @@ export abstract class AbstractStore implements Store {
 
   // -- Kid (structural parent) edges --
   protected abstract _dbInsertKid(child: NodeId, parent: NodeId): void;
-  /** One kid row of a learnt whole of `len` bytes. */
-  protected abstract _dbInsertWholeKid(
-    child: NodeId,
-    len: number,
-    whole: NodeId,
-  ): void;
-  /** Every learnt whole holding `child` whose length lies in `[lo, hi]`: a
-   *  range read of that band, never of the child's other parents. */
-  protected abstract _dbGetWholesSized(
-    child: NodeId,
-    lo: number,
-    hi: number,
-  ): NodeId[];
   protected abstract _dbGetParents(id: NodeId): NodeId[];
   /** LIMITed variant of the parent read — same statement, `LIMIT ?`.  Must
    *  NOT be implemented by materialising and slicing. */
@@ -891,7 +822,6 @@ export abstract class AbstractStore implements Store {
   }
 
   // -- Containment --
-  protected abstract _dbGetContainParents(child: NodeId): NodeId[];
   /** Whether a containment row exists for `child` — no blob unpack. */
   protected abstract _dbContainExists(child: NodeId): boolean;
   /** A page of stored containment parents — partial blob unpack. */
@@ -926,14 +856,18 @@ export abstract class AbstractStore implements Store {
     id: NodeId,
     limit: number,
   ): NodeId[];
+  /** How many edges reach `id`, counted in the index up to `limit`. */
+  protected abstract _dbPrevCount(id: NodeId, limit: number): number;
   /** Whether ANY edge already leaves `src` — one indexed point probe, used to
    *  maintain the distinct-source count incrementally. */
   protected abstract _dbEdgeSrcExists(src: NodeId): boolean;
   protected abstract _dbEdgeDistinctSrcCount(): number;
 
-  // -- Halos (durable 2-bit quantized rows) --
+  // -- Halos (durable rows: exact integer sums) --
   protected abstract _dbMarkWhole(id: NodeId): void;
   protected abstract _dbIsWhole(id: NodeId): boolean;
+  /** What poured into `id`'s halo, 0 where it has none, without its vector. */
+  protected abstract _dbHaloMass(id: NodeId): number;
   protected abstract _dbGetHalo(
     id: NodeId,
   ): { vec: Uint8Array; mass: number } | null;
@@ -966,6 +900,10 @@ export abstract class AbstractStore implements Store {
   protected abstract _vecContentHas(id: NodeId): boolean;
   protected abstract _vecContentSize(): number;
   protected abstract _vecContentLastReads(): number;
+  /** Vectors the last content query scored, cluster pivots included. */
+  protected abstract _vecContentLastScored(): number;
+  /** The same, of the last halo query. */
+  protected abstract _vecHaloLastScored(): number;
   protected abstract _vecContentPhysicalSize(): number;
   protected abstract _vecContentClusterCount(): number;
   protected abstract _vecContentCompact(): void;
@@ -979,10 +917,9 @@ export abstract class AbstractStore implements Store {
   ): IterableIterator<{ ext: NodeId; internal: number }>;
   /** Every node id that carries a continuation edge (as source OR target) or
    *  a halo row — the RESONANCE-TARGET id set, sorted ascending and deduped.
-   *  This is the exact keep/repair criterion of index maintenance; driving
-   *  the maintenance loops from this (corpus-of-experiences-sized) set
-   *  instead of probing per node turned repair from an every-node walk into
-   *  a candidates-only walk. */
+   *  This is the exact keep/repair criterion of index maintenance, and driving
+   *  its loops from this (corpus-of-experiences-sized) set walks candidates
+   *  only, never every node. */
   protected abstract _dbEdgeOrHaloIds(): NodeId[];
   /** Remove a batch of entries from the content index by external id, under
    *  ONE storage transaction (a tombstone per implicit transaction is one WAL
@@ -1029,11 +966,10 @@ export abstract class AbstractStore implements Store {
   /** Derived query breadth for a partitioned index of C clusters: probe √C
    *  of them (the same √-of-the-population convention as the hub bound √N).
    *  The IVF maps ef → nprobe as ceil(ef/4), so ef = 4·⌈√C⌉ probes exactly
-   *  ⌈√C⌉ clusters.  A FIXED efSearch stops scaling the moment the
-   *  collection outgrows it: at 4,270 clusters the default 64 probed 16
-   *  clusters (0.4%), and an exact stored match of a query routinely sat in
-   *  an unprobed cluster — recall silently degraded as the store grew.  The
-   *  configured efSearch remains the floor for small collections. */
+   *  ⌈√C⌉ clusters.  A FIXED efSearch loses recall silently as the
+   *  store grows: at 4,270 clusters 64 probes 16 of them (0.4%), and an exact
+   *  stored match routinely sits in an unprobed one.  The configured efSearch
+   *  is the floor for small collections. */
   protected efFor(clusterCount: number): number {
     return Math.max(
       this.efSearch,
@@ -1050,8 +986,6 @@ export abstract class AbstractStore implements Store {
    *  the caller's configured seed in force. */
   protected _trainSeed: number | null = null;
   protected readonly efSearch: number;
-  protected readonly nearDedup: boolean;
-  protected readonly overfetch: number;
   protected readonly batchSize: number;
   protected readonly compactEveryNWrites: number;
 
@@ -1081,9 +1015,8 @@ export abstract class AbstractStore implements Store {
 
   /** Captured-but-not-yet-indexed gists. Sized in bytes (each is D·4); a deposit
    *  links/pours a node right after interning it, so the working set is one
-   *  deposit's nodes — a small budget captures ~all of it, and an eviction only
-   *  means that node is reached by the DAG climb instead of by direct
-   *  resonance. */
+   *  deposit's nodes — a small budget captures ~all of it, and an evicted gist
+   *  is folded again from the stored node ({@link gistOf}). */
   protected _pendingGist!: BoundedMap<NodeId, Vec>;
   /** Nodes whose whole subtree an {@link indexSubtree} walk has indexed: the
    *  walk prunes there.  Only a completed walk records a node, so a miss
@@ -1146,9 +1079,7 @@ export abstract class AbstractStore implements Store {
   constructor(config: StoreConfig, D: number, maxGroup: number) {
     this._D = D;
     this._maxGroup = maxGroup;
-    this.nearDedup = config.nearDedup;
     this.efSearch = config.efSearch;
-    this.overfetch = config.overfetch;
     this.batchSize = config.batchSize;
     this.compactEveryNWrites = config.compactEveryNWrites;
     this._bytesCache = new BoundedMap(
@@ -1195,6 +1126,19 @@ export abstract class AbstractStore implements Store {
    *  {@link Store.trainSeed} for why this must govern inference. */
   get trainSeed(): number | null {
     return this._trainSeed;
+  }
+
+  /** {@link Store.maxGroup} */
+  get maxGroup(): number {
+    return this._maxGroup;
+  }
+
+  /** {@link Store.stampSeed} */
+  async stampSeed(seed: number): Promise<void> {
+    if (this._trainSeed !== null) return;
+    await this.setMeta("train.seed", String(seed));
+    await this.setMeta("train.D", String(this.D));
+    this._trainSeed = seed;
   }
 
   /** Await the async initialisation performed by the concrete constructor. */
@@ -1256,19 +1200,12 @@ export abstract class AbstractStore implements Store {
    *
    *  TERMINATION.  The walk memoizes into a LOCAL map, and `_bytesCache` is
    *  consulted only as a warm hint whose hit is immediately promoted into that
-   *  map.  It used to use `_bytesCache` itself as the memo, which is not a
-   *  memo at all: it EVICTS, and its `"smallest"` policy prefers precisely the
-   *  freshly-resolved small children that the pending parents on the stack are
-   *  waiting for.  A parent then finds them uncached again, re-pushes them,
-   *  they are re-resolved, re-inserted, re-evicted — the loop makes no
-   *  progress and never exits.  Latent until the cache saturates, then
-   *  unconditional: observed in the wild at 19.9M nodes with the 20 MB cache
-   *  pinned at 19,999,962/20,000,000 bytes, spinning 8h45m on a node whose
-   *  whole content was 124 bytes (5 kids, 2 of them perpetually re-evicted).
-   *  Because the loop is synchronous, no timer could fire — the trainer's stall
-   *  watchdog never got a turn either.  A local map resolves each node at most
-   *  once per call, so the walk terminates by construction and `_bytesCache`
-   *  goes back to being a pure speed hint. */
+   *  map.  `_bytesCache` itself is no memo to walk by: it EVICTS, and its
+   *  `"smallest"` policy prefers precisely the freshly-resolved small children
+   *  that the pending parents on the stack are waiting for.  A parent would
+   *  then find them uncached again and re-push them, to be re-resolved,
+   *  re-inserted, re-evicted — a loop that makes no progress and never exits.  A local map resolves each
+   *  node at most once per call, so the walk terminates by construction. */
   bytes(id: NodeId): Uint8Array {
     if (this.meter) {
       this.meter.byteReads++;
@@ -1362,16 +1299,13 @@ export abstract class AbstractStore implements Store {
    *  as read-only.  Mutating one would corrupt every subsequent read. */
   bytesPrefix(id: NodeId, maxLen: number): Uint8Array {
     // A FULL read (the ALL sentinel) routes through bytes(), whose
-    // reconstruction enters the byte-budget cache.  Without this, the mind's
-    // read() — which always passes ALL — re-walked the DAG and re-concatenated
-    // on EVERY repeated read of an uncached branch, bypassing the cache that
-    // exists precisely for those reconstructions.
+    // reconstruction enters the byte-budget cache: the mind's read() always
+    // passes ALL.
     if (maxLen >= 0x7fffffff) return this.bytes(id);
     // METERING BOUNDARY: this public entry point is charged ONCE per logical
     // read; the walk below recurses through `_prefix`, which is not charged.
-    // Counting the recursion instead made a single read of an N-byte branch
-    // report as N reads (one per node descended), so `byteReads` measured
-    // tree size rather than read requests — it read as ~1 byte per read.
+    // Charging the recursion would make `byteReads` measure tree size, one per
+    // node descended, rather than read requests.
     if (this.meter) this.meter.byteReads++;
     const out = this._prefix(id, maxLen);
     if (this.meter) this.meter.bytesRead += out.length;
@@ -1416,13 +1350,9 @@ export abstract class AbstractStore implements Store {
     // — an eviction costs a re-walk and nothing else — which is exactly what
     // `_bytesCache`'s "smallest"/"clock" configuration is for.
     //
-    // Caching only leaves made every branch re-walk its whole subtree on every
-    // request, and the DAG is hash-consed, so the same children recur under many
-    // parents.  Measured on the 18.9M-node store, ONE 1,314-byte query:
-    // 20,021,474 `_prefix` calls over 469,083 distinct ids (42.7x reuse) to
-    // produce 87,789 results — 97.7% of the work re-derived bytes it had already
-    // built.  One single-byte leaf was reconstructed 2,599,984 times.  Measuring
-    // reuse at the TOP level only shows 1.1x and hides all of it.
+    // The DAG is hash-consed, so the same children recur under many parents:
+    // caching only leaves would walk every shared subtree again on every request
+    // (on an 18.9M-node store, 98% of one query's walk is bytes already built).
     //
     // Only a COMPLETE reconstruction may be cached: `_prefix` is also called
     // with a cap, and a truncated prefix stored under `id` would be served as
@@ -1474,9 +1404,8 @@ export abstract class AbstractStore implements Store {
    *  So for such a run the kid array and the byte span are the same object in
    *  two spellings, and `findBranch(leafIds.slice(i, j))` and this call are
    *  the same lookup — except that the array path allocates the slice, then
-   *  `kids.join(",")`, then the flat bytes, all O(span), for a probe whose
-   *  answer is usually "no".  The bloom filter behind `_dbFindBranchByLeaf`
-   *  answers most of those with no I/O at all, so the allocations dominated.
+   *  the flat bytes, both O(span), for a probe whose answer is usually "no"
+   *  and which a negative filter answers with no I/O at all.
    *
    *  Pass a subarray: it is a view, so a caller scanning spans of a query
    *  allocates nothing per probe. */
@@ -1484,41 +1413,11 @@ export abstract class AbstractStore implements Store {
     return this._findFlatHashed(hashOf(bytes), bytes);
   }
 
-  /** {@link Store.flatSpans}.  Each start keeps the hash of the span it was
-   *  last probed to, plus the hash one byte short of it; a probe ending at or
-   *  past that end extends it, one ending one byte short of it reuses the
-   *  second, and any other probe hashes from the start.  `hashOf` is FNV-1a,
-   *  a left fold over the bytes, so an extended hash IS the span's hash —
-   *  same key, same filter answer, same lookup. */
+  /** {@link Store.flatSpans} */
   flatSpans(bytes: Uint8Array): (start: number, end: number) => NodeId | null {
-    const n = bytes.length;
-    const runEnd = new Int32Array(n + 1).fill(-1);
-    const runH = new Uint32Array(n + 1);
-    const shortH = new Uint32Array(n + 1);
+    const hashes = new SpanHashes(bytes);
     return (start, end) => {
-      let h: number;
-      let from: number;
-      const e0 = runEnd[start];
-      if (e0 >= 0 && e0 <= end) {
-        h = runH[start];
-        from = e0;
-      } else if (e0 >= 0 && e0 - 1 === end && end > start) {
-        h = shortH[start];
-        from = end;
-      } else {
-        h = FNV_OFFSET;
-        from = start;
-      }
-      let prev = h;
-      for (let i = from; i < end; i++) {
-        prev = h;
-        h = Math.imul(h ^ bytes[i], FNV_PRIME) >>> 0;
-      }
-      if (from < end) {
-        runEnd[start] = end;
-        runH[start] = h;
-        shortH[start] = prev;
-      }
+      const h = hashes.of(start, end);
       // The negative filter answers on the hash alone, so a span that is not
       // stored costs no view of its bytes: a sweep of every span of a form
       // asks this tens of millions of times a question on a trained store.
@@ -1534,12 +1433,6 @@ export abstract class AbstractStore implements Store {
   private _findFlatHashed(h: number, bytes: Uint8Array): NodeId | null {
     if (this.meter) this.meter.branchLookups++;
     return this._dbFindBranchByLeaf(h, bytes);
-  }
-
-  /** {@link Store.flatBranchMayExist} — the backend's negative filter when it
-   *  keeps one ({@link _dbFlatMayExist}), else the lookup itself. */
-  flatBranchMayExist(bytes: Uint8Array): boolean {
-    return this._dbFlatMayExist(hashOf(bytes), bytes);
   }
 
   /** Default: no filter, so anything MAY exist and the lookup decides.  A
@@ -1597,7 +1490,7 @@ export abstract class AbstractStore implements Store {
     const run = [id];
     let n = id;
     while (run.length < cap) {
-      if (this.hasNext(n) || this.prevCount(n) > 0) break;
+      if (this.hasNext(n) || this.prevCount(n, 1) > 0) break;
       const ps = this._dbGetParentsFirst(n, 2);
       if (ps.length !== 1) break;
       n = ps[0];
@@ -1662,17 +1555,6 @@ export abstract class AbstractStore implements Store {
     return ids.slice(offset, want);
   }
 
-  containers(child: NodeId): NodeId[] {
-    if (this.meter) this.meter.containerReads++;
-    const stored = this._dbGetContainParents(child);
-    const buf = this._containBuf.get(child);
-    if (stored.length === 0) return buf ? [...buf] : [];
-    if (!buf) return stored;
-    const merged = new Set<NodeId>(stored);
-    for (const p of buf) merged.add(p);
-    return [...merged];
-  }
-
   // ── Walk kids to collect implicit per-byte leaf ids ────────────────────
 
   private flatLeafIds(kids: NodeId[]): NodeId[] | null {
@@ -1696,20 +1578,14 @@ export abstract class AbstractStore implements Store {
   }
 
   /** On a dedup HIT, keep the node's gist available for lazy indexing —
-   *  EXACTLY when it is not already indexed.  Replaces the old id-range
-   *  "recency" heuristic (id ≥ nextId − cacheWindow), which conflated an LRU
-   *  entry COUNT with an id RANGE and permanently refused to index any node
-   *  that first became a resonance target long after it was minted (an early
-   *  interior later reused as an edge/halo-bearing deposit root was silently
-   *  unreachable by resonance).  The durable index itself is the arbiter:
+   *  EXACTLY when it is not already indexed.  The durable index itself is the arbiter:
    *  one point query ({@link indexed}). */
   private captureIfUnindexed(id: NodeId, gist: Vec): void {
     if (this._pendingGist.has(id) || this.indexed(id)) return;
     this._pendingGist.set(id, normalize(copy(gist)));
-    // A node that ALREADY bridges experiences but was never indexed (its 1→2
-    // transition fired while its gist was evicted, or in a pre-transition
-    // store) is promoted on this re-encounter — the recapture above is
-    // exactly what makes its gist available again.  Byte leaves (negative
+    // A node that ALREADY bridges experiences but was never indexed (it had no
+    // gist to be had at its 1→2 transition) is promoted on this re-encounter:
+    // the recapture above makes its gist available.  Byte leaves (negative
     // ids) never have kid rows, so skip their parent probe.
     if (id >= 0) this.promoteBridge(id);
   }
@@ -1718,11 +1594,11 @@ export abstract class AbstractStore implements Store {
    *  criterion), promote its gist into the content index NOW — the exact
    *  moment it becomes useful for multi-experience recall.  The 1→2 parent
    *  transition fires on {@link _dbInsertKid} during mint, and nodes that
-   *  were already bridges but missed indexing (gist evicted, pre-transition
-   *  store) are recaptured in {@link captureIfUnindexed}.
+   *  were already bridges but missed indexing are recaptured in {@link
+   *  captureIfUnindexed}.
    *
-   *  A no-op when the node is already indexed or its gist is evicted from
-   *  the pending cache — a future re-encounter will retry. */
+   *  A no-op when the node is already indexed or has no gist to be had
+   *  ({@link gistOf}) — a future re-encounter will retry. */
   private promoteBridge(id: NodeId): void {
     // One point probe past the first parent: this runs once per kid insert
     // on the MINT hot path, and a shared child's parent set grows with the
@@ -1731,32 +1607,7 @@ export abstract class AbstractStore implements Store {
     this.indexGist(id);
   }
 
-  // ── Core interning: dedup → near-dedup → mint ──────────────────────────
-
-  /** Re-index a node under a DIFFERENT gist for the same content.
-   *
-   *  Normally a node's gist is a pure function of its id, so indexGist skips
-   *  anything already indexed.  Step 1b of {@link intern} breaks that: it
-   *  reuses an id for the same BYTES folded a different way, and the two
-   *  foldings have different gists.  The index holds one vector per id, so
-   *  the node must carry the gist a direct query of those bytes will present
-   *  — otherwise it is unreachable from exactly the query that names it.
-   *
-   *  A no-op when the gists agree, so the ordinary path pays one comparison
-   *  and nothing else. */
-  private recaptureGist(id: NodeId, gist: Vec): void {
-    const v = normalize(copy(gist));
-    const current = this._pendingGist.get(id);
-    // Same direction — the ordinary case, where the bytes folded identically.
-    if (current !== undefined && dot(current, v) >= 1 - 1e-6) return;
-    if (current === undefined && !this.indexed(id)) {
-      this.captureIfUnindexed(id, gist);
-      return;
-    }
-    this._pendingGist.set(id, v);
-    this._contentBuffer.push({ id, vector: v });
-    this._bufferedIds.add(id);
-  }
+  // ── Core interning: dedup → mint ───────────────────────────────────────
 
   private async intern(
     leaf: Uint8Array | null,
@@ -1785,37 +1636,16 @@ export abstract class AbstractStore implements Store {
       if (leafIds !== null) {
         const flatHit = this.findBranch(leafIds);
         if (flatHit !== null) {
-          // The id is reused — same bytes, same node, as documented above.
-          // But the GIST is not a pure function of the id here, which is the
-          // assumption indexGist makes: these bytes fold one way standing
-          // alone and another way embedded, because any bounded-memory cut
-          // rule sees no context before a stream's first bytes.  Whichever
-          // folding arrived first owned the index entry, and a query naming
-          // exactly these bytes — which perceives the STANDALONE folding —
-          // could not reach the node at all (test/02: express returned
-          // nothing for a node whose bytes were right there).  Re-index with
-          // the incoming gist, which is the standalone perception and so the
-          // one a direct query will present.
-          this.recaptureGist(flatHit, gist);
+          this.captureIfUnindexed(flatHit, gist);
           return flatHit;
         }
       }
     }
 
-    // 2. Near dedup — BRANCHES ONLY (a leaf is one byte: exact dedup already
-    //    collapses identical leaves, and near-merging distinct ones only
-    //    corrupts bytes), onto a form a deposit learnt WHOLE, decided the same
-    //    way whatever the batch size, flush schedule or session
-    //    (`nearDedupTarget`).
-    // A branch's length: the near dedup's band, and the length memo's entry.
     let blen = 0;
     if (kids) { for (const k of kids) blen += this.contentLen(k); }
-    if (leaf === null && this.nearDedup) {
-      const near = this.nearDedupTarget(kids!, gist, blen);
-      if (near !== null) return near;
-    }
 
-    // 3. Mint a fresh node. A FLAT branch (every kid an implicit single-byte
+    // 2. Mint a fresh node. A FLAT branch (every kid an implicit single-byte
     //    leaf) stores its BYTES in the leaf column with a zero-length kids blob
     //    as the marker — the kid list is derived on read.
     const id = this.mintId();
@@ -1863,78 +1693,10 @@ export abstract class AbstractStore implements Store {
     // Capture the gist; it is pushed into the content index lazily, the first
     // time this node becomes a resonance target (link / pourHalo). A node that
     // never does (a pure intermediate DAG node — ~99.5% of them) is never
-    // indexed: it costs one persistence row, no vector-index slot and no merge probe.
+    // indexed: it costs one persistence row and no vector-index slot.
     this._pendingGist.set(id, normalize(copy(gist)));
     await this.maybeFlush();
     return id;
-  }
-
-  /** THE NEAR-DEDUP TARGET of a fresh branch — one decision, the same whatever
-   *  the batch size, flush schedule or session.
-   *
-   *  PROPOSED BY STRUCTURE.  A near-duplicate differing in one window reuses
-   *  every chunk away from the difference (the fold cuts by content), so the
-   *  form it duplicates is a PARENT of this branch's first or last existing
-   *  kid — one of them is unchanged — and its length is within W of the
-   *  branch's.  An end shared by more parents than the hub bound is a
-   *  template's chunk — what holds it is a sibling, not a duplicate
-   *  (`filler-12` is not `filler-13`, test/71) — and is passed by ONE point
-   *  probe; any other end reads the wholes holding it in that length band
-   *  once (`whole_kid`), a range costing the band.  A branch of fresh kids —
-   *  nearly every one — reads nothing.  (Climbing ancestors W levels deep
-   *  grew with the corpus and decided no merge past the first level in 20k
-   *  rows; an end's `chainReach(W)` oldest parents lost one there, the 43rd
-   *  of 72; a probe of the content index per minted branch made training ten
-   *  times slower; scanning only the unflushed write buffer made the flush
-   *  schedule decide identity.)
-   *
-   *  DECIDED BY BYTES, THEN BY THE BAR.  A proposal must be a form a deposit
-   *  learnt WHOLE, identical but for one span of at most W bytes, and its gist
-   *  must clear the length-aware identity bar: bytes one window apart can
-   *  mean different things (`X date of birth` / `X date of death` merged
-   *  without it, and ten answers were lost).  The bar reads the two GISTS,
-   *  exactly ({@link gistOf}: a function of the content alone), never the
-   *  content index: reading the index meant flushing the write buffer into it
-   *  first, one vector-index transaction per proposal — on templated facts
-   *  (2Wiki: 18% of deposits) ~40 KB written and ~250 KB read per deposit,
-   *  where a batch writes nothing — and scoring by an estimator whose value
-   *  hung on the index's history. */
-  private nearDedupTarget(
-    kids: NodeId[],
-    gist: Vec,
-    blen: number,
-  ): NodeId | null {
-    const W = this._maxGroup;
-    const existing = kids.filter((k) => k >= 0 && this.get(k) !== null);
-    if (existing.length === 0) return null;
-    const fan = Math.max(boundFor(this.edgeSourceCount()), chainReach(W));
-    const found = new Set<NodeId>();
-    for (const end of new Set([existing[0], existing[existing.length - 1]])) {
-      if (this._dbParentsExceed(end, fan)) {
-        if (this.meter) this.meter.nearDedupHubs++;
-        continue;
-      }
-      if (this.meter) this.meter.nearDedupParentReads++;
-      const ps = this._dbGetWholesSized(end, blen - W, blen + W);
-      if (this.meter) this.meter.nearDedupParentRows += ps.length;
-      for (const p of ps) found.add(p);
-    }
-    if (this.meter) this.meter.nearDedupProposals += found.size;
-    const near = [...found].sort((a, b) => a - b).filter((id) =>
-      this.differsByOneWindow(kids, id, W)
-    );
-    if (near.length === 0) return null;
-    if (this.meter) this.meter.nearDedupNear += near.length;
-    const bar = identityBar(this.D, W, blen);
-    const v = normalize(copy(gist));
-    for (const id of near) {
-      const target = this.gistOf(id);
-      if (target !== null && dot(v, target) >= bar) {
-        if (this.meter) this.meter.nearDedupMerges++;
-        return id;
-      }
-    }
-    return null;
   }
 
   /** A node's unit gist: its pending capture, else re-derived from its stored
@@ -1947,45 +1709,6 @@ export abstract class AbstractStore implements Store {
     if (v !== undefined) return v;
     const g = this._gistSource?.(id) ?? null;
     return g === null ? null : normalize(copy(g));
-  }
-
-  /** Whether the byte content under `kids` and the byte content of `targetId`
-   *  are identical except for ONE local span of at most `W` bytes on each side
-   *  — the near dedup's byte-grain definition of a near-duplicate.  A
-   *  common-prefix / common-suffix trim: whatever remains after both trims is
-   *  the single differing span (substitution, insertion or deletion), and both
-   *  remainders must fit the budget.  Scattered differences leave a wide
-   *  middle and are rejected.
-   *
-   *  Every read here is CAPPED (bounded-reads.md). It used to open with
-   * `bytesPrefix(k, Number.MAX_SAFE_INTEGER)` — the ALL sentinel, i.e. the full
-   * materialising `bytes()` read — on the deposit hot path, and only then
-   * compare lengths. So a candidate the length test was about to reject had
-   * already been reconstructed byte for byte. The LENGTHS decide first instead,
-   * from the `contentLen` memo the interning order has already built bottom-up,
-   * and the target's length is itself read under a cap: a target longer than
-   * `la + W` is rejected without touching one of its bytes. Same semantics —
-   * the old capped `b` read would have produced `a.length + W + 1` here and
-   * failed the very same test — strictly fewer byte reads. The `+ 1` on each
-   * byte cap keeps `_prefix`'s "complete reconstruction" test true, so the
-   * results still cache. */
-  private differsByOneWindow(
-    kids: NodeId[],
-    targetId: NodeId,
-    W: number,
-  ): boolean {
-    const lens = kids.map((k) => this.contentLen(k));
-    let la = 0;
-    for (const n of lens) la += n;
-    const cap = la + W + 1;
-    // `contentLen` under a cap returns a clamped LOWER BOUND once the partial
-    // sum reaches it, so `>= cap` is exactly "longer than la + W".
-    const lb = this.contentLen(targetId, cap);
-    if (lb >= cap || Math.abs(la - lb) > W) return false;
-    const a = concatBytes(kids.map((k, i) => this.bytesPrefix(k, lens[i] + 1)));
-    const b = this.bytesPrefix(targetId, lb + 1);
-    if (Math.abs(a.length - b.length) > W) return false;
-    return oneSpanApart(a, b, W) !== null;
   }
 
   async putLeaf(bytes: Uint8Array, gist: Vec): Promise<NodeId> {
@@ -2015,9 +1738,8 @@ export abstract class AbstractStore implements Store {
   /** Promote a node's captured gist into the content (resonance) index, once.
    *  Called the first time a node becomes a target — i.e. from `link` (it bears
    *  or receives a continuation edge) or `pourHalo` (it gains distributional
-   *  company). Idempotent: a node already indexed, or whose gist has been evicted
-   *  from the bounded pending map, is a no-op.
-   */
+   *  company). Idempotent.  Returns whether the node is indexed: false only when
+   *  it has no gist to be had ({@link gistOf}). */
   protected indexGist(id: NodeId): boolean {
     // A node id names its content and the gist is a function of the content,
     // so an indexed node's vector can only be the same one: nothing to add.
@@ -2036,9 +1758,7 @@ export abstract class AbstractStore implements Store {
   }
 
   /** {@link Store.indexTarget} — the public hook for marking a deposit root a
-   *  resonance target, the one target `link`/`pourHalo` do not cover. A deposit
-   *  root is a genuine target (a whole experience), so it is a dedup target
-   *  too. */
+   *  resonance target, the one target `link`/`pourHalo` do not cover. */
   indexTarget(id: NodeId): void {
     this.indexGist(id);
   }
@@ -2049,20 +1769,14 @@ export abstract class AbstractStore implements Store {
    *  resonating its SUB-REGIONS — branch nodes within the experience — and
    *  climbing their parents back to it.
    *
-   *  EVERY interior branch is indexed unconditionally, and this is
-   *  LOAD-BEARING: indexing only structural bridges (nodes with ≥2 parents,
-   *  the post-hoc compaction criterion) was tried and REJECTED by the test
-   *  suite — partial recall of an experience's interior slices, multi-topic
-   *  attention, and counterfactual anchoring all resonate to SINGLE-parent
-   *  interiors (13 tests fail without them).  Post-hoc structural compaction
+   *  EVERY interior branch is indexed, not only the structural bridges (≥2
+   *  parents): a part nobody else shares is what a question that names only that
+   *  part resonates to, and it is what tells its experience from the others.
+   *  Post-hoc structural compaction
    *  ({@link compactContentIndex}) may still remove them, but that is a
    *  storage/recall trade-off for archived stores, not a free optimisation.
    *  The store's hash-cons bounds the index by the number of DISTINCT byte
    *  patterns in the corpus — not by the number of deposits.
-   *
-   *  A fresh branch never merges onto an interior node of another experience:
-   *  near dedup folds only onto a form a deposit learnt WHOLE
-   *  (`nearDedupTarget`); interior nodes are reach-only.
    *
    *  Iterative explicit-queue walk: the call stack never sees tree depth. */
   protected indexSubtree(root: NodeId): void {
@@ -2099,7 +1813,7 @@ export abstract class AbstractStore implements Store {
 
   // ── Soft resonance ─────────────────────────────────────────────────────
 
-  async resonate(v: Vec, k: number, exhaustive = false): Promise<Hit[]> {
+  async resonate(v: Vec, k: number): Promise<Hit[]> {
     await this._ensureReady();
     // Synchronous flush of any buffered index writes: the FIRST resonance
     // after a large ingest pays that flush here, so it shows up in respond
@@ -2112,7 +1826,7 @@ export abstract class AbstractStore implements Store {
     // same values still hits.  Lazy-init: null after any index write; the
     // first miss after a flush recreates it.  When voteRegions resonates
     // identical perceived sub-regions, only the first call descends the ANN.
-    const rk = vecKey(v) + ":" + k + (exhaustive ? ":x" : "");
+    const rk = vecKey(v) + ":" + k;
     const cache = this._resonateCache;
     if (cache) {
       const hit = cache.get(rk);
@@ -2126,23 +1840,20 @@ export abstract class AbstractStore implements Store {
     const clusters = this._vecContentClusterCount();
     const results = this._vecContentQuery(
       normalize(copy(v)),
-      k * this.overfetch,
-      // Exhaustive: probe every cluster (ef ≥ 4·clusters guarantees the
-      // IVF's own ef→nprobe=ceil(ef/4) mapping reaches all of them) — the
-      // natural ceiling for a search that is ALREADY refusal-path-only and
-      // must not miss a candidate hiding in an unprobed cluster.
-      exhaustive ? 4 * clusters : this.efFor(clusters),
+      k,
+      this.efFor(clusters),
     );
-    const out: Hit[] = [];
-    for (const r of results) {
-      const id = r.id as NodeId;
-      out.push({ id, score: 1 - r.distance });
-      if (out.length >= k) break;
-    }
+    const out = results.map((r): Hit => ({
+      id: r.id as NodeId,
+      score: 1 - r.distance,
+    }));
 
     // Vectors the index actually scored for THIS descent — the counter that
     // exposes a query whose ANN cost is growing with the corpus.
-    if (this.meter) this.meter.annVectorReads += this._vecContentLastReads();
+    if (this.meter) {
+      this.meter.annVectorReads += this._vecContentLastScored();
+      this.meter.annStorageReads += this._vecContentLastReads();
+    }
 
     const rc = this._resonateCache ??= new Map();
     if (rc.size >= RESONATE_CACHE_MAX) rc.clear();
@@ -2153,10 +1864,6 @@ export abstract class AbstractStore implements Store {
   indexedVectorCount(): number {
     this.flushContent();
     return this._vecContentSize();
-  }
-
-  lastResonateReads(): number {
-    return this._vecContentLastReads();
   }
 
   // ── Content index compaction ────────────────────────────────────────────
@@ -2171,10 +1878,8 @@ export abstract class AbstractStore implements Store {
    *  decisions are MONOTONE — parents, edges and halos only ever grow, so an
    *  entry once kept can never become removable — and removed entries are
    *  gone, so a pass only ever needs to examine entries indexed AFTER the
-   *  previous pass.  Internal ids are monotone and survive the index's
-   *  splice compaction; the watermark is reset whenever a PHYSICAL index
-   *  compaction runs (id reuse after a dropped top row would otherwise hide
-   *  new entries behind it). */
+   *  previous pass.  Internal ids are monotone, never reused, and survive
+   *  compaction. */
   protected static readonly COMPACT_WATERMARK_KEY = "contentCompact.watermark";
 
   /** {@link Store.compactContentIndex} */
@@ -2197,8 +1902,8 @@ export abstract class AbstractStore implements Store {
 
     // The keep criterion "has edges or a halo" as ONE sorted id set (edge
     // sources ∪ edge targets ∪ halo rows), materialised by a single C-side
-    // scan.  A binary-search membership probe replaces the three per-entry
-    // point queries that made this stage minutes long on a trained store.
+    // scan and probed by binary search: three point queries per entry would
+    // take minutes on a trained store.
     const targets = this._dbEdgeOrHaloIds();
     const isTarget = (id: NodeId): boolean => {
       let lo = 0, hi = targets.length - 1;
@@ -2213,10 +1918,8 @@ export abstract class AbstractStore implements Store {
     };
 
     // Collect ids to remove: nodes that are structurally isolated (few
-    // parents), not edge-bearing, and not halo-bearing.  These nodes are
-    // unique to one experience tree — they bridge nothing and their index
-    // slots are wasted.  Multi-parent nodes are the structural bridges
-    // that let a partial query climb from one experience to another.
+    // parents), not edge-bearing, and not halo-bearing — unique to one
+    // experience tree.
     const toRemove: NodeId[] = [];
     let scanned = 0;
     let watermark = after;
@@ -2251,15 +1954,12 @@ export abstract class AbstractStore implements Store {
     this._dbCommitTx();
 
     if (toRemove.length > 0) {
+      // What a walk indexed is no longer all there.
+      this._walkedIds.clear();
       // Compact to physically reclaim space from tombstones.
       try {
         if (this._vecContentPhysicalSize() > this._vecContentSize() * 1.5) {
           this._vecContentCompact();
-          // Physical compaction may free the top internal id for reuse —
-          // drop the watermark so the next pass rescans from the start.
-          this._dbBeginTx();
-          this._dbDeleteMeta(AbstractStore.COMPACT_WATERMARK_KEY);
-          this._dbCommitTx();
         }
       } catch (e) {
         // Best-effort, but never SILENT: a persistently failing compaction
@@ -2285,9 +1985,9 @@ export abstract class AbstractStore implements Store {
   // THE BASE is what only ingestion can write, because it records what
   // happened: the nodes (content), the edges in the order they were learnt
   // (deposited and suffix-inherited alike: both are the deposit law, and the
-  // order breaks ties), the wholes, the halos (one accumulator per episode, in
-  // arrival order and with repetition — nothing else in the store can replay
-  // them) and the training metadata.  EVERYTHING ELSE IS DERIVED: a function of
+  // order breaks ties), the wholes, the halos (one sum per node, of every
+  // episode with its repetitions — nothing else in the store can replay them),
+  // the training metadata and the snapshot.  EVERYTHING ELSE IS DERIVED: a function of
   // the base alone, kept to make reading cheap.  Dropping it loses speed, never
   // knowledge, and `Mind.rebuildDerived` rebuilds it.  The approximate vector
   // indexes rebuild the same vectors per id, not the same clusters.
@@ -2323,7 +2023,6 @@ export abstract class AbstractStore implements Store {
         this._dbInsertKid(c, id);
       }
     });
-    this._dbEachWhole((id) => this.recordWholeKids(id));
     this._dbCommitTx();
     this._dbRebuildFilter();
   }
@@ -2344,18 +2043,19 @@ export abstract class AbstractStore implements Store {
   }
 
   /** {@link Store.reindexGist} */
-  reindexGist(id: NodeId, gist: Vec): void {
-    if (this.indexed(id)) return;
-    this._contentBuffer.push({ id, vector: gist });
+  reindexGist(id: NodeId, gist: () => Vec): boolean {
+    if (this.indexed(id)) return false;
+    this._contentBuffer.push({ id, vector: gist() });
     this._bufferedIds.add(id);
     if (this.pending() >= this.batchSize) this.flush();
+    return true;
   }
 
   /** {@link Store.reindexHalos} */
   async reindexHalos(): Promise<void> {
     await this._ensureReady();
     this._dbEachHalo((id, vec) => {
-      this._haloBuffer.set(id, normalize(haloDecode(vec, this.D)));
+      this._haloBuffer.set(id, haloDecode(vec, this.D));
       if (this.pending() >= this.batchSize) this.flush();
     });
     this.flush();
@@ -2384,12 +2084,8 @@ export abstract class AbstractStore implements Store {
 
     // A repairable node MUST carry edges or a halo, so the candidate set IS
     // the edge/halo id set — corpus-of-experiences-sized (hundreds of
-    // thousands), not node-count-sized (tens of millions).  The old walk
-    // visited EVERY branch id ever minted with a parent probe each; driving
-    // from the target set visits only real candidates, in the same ascending
-    // id order (the set is sorted), so the result and its ordering are
-    // identical.  Byte leaves (negative ids) were never visited by the old
-    // walk and are skipped here too.
+    // thousands), not node-count-sized (tens of millions), visited in ascending
+    // id order (the set is sorted).  Byte leaves (negative ids) are skipped.
     const targets = this._dbEdgeOrHaloIds();
     let scanned = 0;
     for (const id of targets) {
@@ -2415,13 +2111,9 @@ export abstract class AbstractStore implements Store {
       const gist = await regenerateGist(id);
       if (!gist) continue;
 
-      // Index it — same code path as indexGist, but the vector is injected
-      // directly rather than read from the (empty) pending-gist cache.
+      // Index it — as indexGist does, under the vector the caller supplies.
       this._contentBuffer.push({ id, vector: gist });
       this._bufferedIds.add(id);
-      // Repaired nodes are reach-indexed, never dedup targets: their gist is
-      // regenerated (may differ numerically from the original) and they are
-      // interiors, not deposit roots.
       added++;
 
       // Flush periodically to bound the write-transaction size and yield to
@@ -2442,7 +2134,6 @@ export abstract class AbstractStore implements Store {
     // Both endpoints become learnt EXPERIENCES whose whole subtree is REACH-
     // indexed, because the seat is symmetric — a query may name only a PORTION of
     // either side and must still resonate to its interior and climb to the whole.
-    // Only each ROOT is a MERGE target; the interiors are reach-only.
     this.indexSubtree(from);
     this.indexSubtree(to);
     // Flush the vectors indexSubtree just added to the buffer.
@@ -2488,18 +2179,15 @@ export abstract class AbstractStore implements Store {
     return this._dbGetPrevEdgesFirst(id, limit);
   }
 
-  /** {@link Store.prevCount}.  Subclasses with an indexed reverse-edge count
-   *  should override; this default materialises (correct, not optimal). */
-  prevCount(id: NodeId): number {
+  prevCount(id: NodeId, limit: number): number {
     if (this.meter) this.meter.prevProbes++;
-    return this._dbGetPrevEdges(id).length;
+    return this._dbPrevCount(id, limit);
   }
 
   edgeSourceCount(): number {
     // Materialised once per session (edges written before this moment are
-    // covered by the full count), then kept exact incrementally by link().
-    // The old form re-ran a full COUNT(*) table scan on EVERY call just to
-    // detect staleness — O(edges) on the recall hot path, at every IDF read.
+    // covered by the full count), then kept exact incrementally by link(): it is
+    // read at every IDF, on the recall hot path.
     if (this._edgeSrcCount < 0) {
       this._edgeSrcCount = this._dbEdgeDistinctSrcCount();
     }
@@ -2510,8 +2198,7 @@ export abstract class AbstractStore implements Store {
 
   haloMass(id: NodeId): number {
     if (this.meter) this.meter.haloProbes++;
-    const r = this._dbGetHalo(id);
-    return r ? r.mass : 0;
+    return this._dbHaloMass(id);
   }
 
   learntWhole(id: NodeId): boolean {
@@ -2523,25 +2210,12 @@ export abstract class AbstractStore implements Store {
     await this._ensureReady();
     this._dbBeginTx();
     this._dbMarkWhole(id);
-    this.recordWholeKids(id);
-  }
-
-  /** A learnt whole's kid rows, keyed by its length (`whole_kid`): what the
-   *  near dedup proposes from.  Byte atoms never, as in `kid`. */
-  protected recordWholeKids(id: NodeId): void {
-    const kids = this.get(id)?.kids;
-    if (!kids) return;
-    const len = this.contentLen(id);
-    for (const c of kids) {
-      if (c < 0 && c >= -256) continue;
-      this._dbInsertWholeKid(c, len, id);
-    }
   }
 
   halo(id: NodeId): Vec | null {
     if (this.meter) this.meter.haloReads++;
     const r = this._dbGetHalo(id);
-    return r ? normalize(haloDecode(r.vec, this.D)) : null;
+    return r ? haloDecode(r.vec, this.D) : null;
   }
 
   /** {@link Store.hasHalo} — MUST mirror {@link halo}'s null condition
@@ -2549,9 +2223,7 @@ export abstract class AbstractStore implements Store {
    *  decode.  Admission is that fact, not a configurable mass — a threshold
    *  on evidence admission belongs to the derived bars, never to config. */
   hasHalo(id: NodeId): boolean {
-    if (this.meter) this.meter.haloProbes++;
-    const r = this._dbGetHalo(id);
-    return r !== null;
+    return this.haloMass(id) > 0;
   }
 
   /** {@link Store.leadsSomewhere} — edge first (the cheaper, commoner probe). */
@@ -2565,16 +2237,14 @@ export abstract class AbstractStore implements Store {
     // resonates a query region to it, and articulation reads its halo.
     this.indexGist(id);
     const r = this._dbGetHalo(id);
-    const acc = r ? haloDecode(r.vec, this.D) : new Float32Array(this.D);
-    addInto(acc, add);
     const mass = (r?.mass ?? 0) + 1;
-    const row = haloEncode(acc);
+    const row = haloPour(r?.vec ?? null, add);
     this._dbBeginTx();
     this._dbUpsertHalo(id, row, mass);
 
     // Re-index on a geometric schedule only.
     if (geometricMass(mass)) {
-      this._haloBuffer.set(id, normalize(haloDecode(row, this.D)));
+      this._haloBuffer.set(id, haloDecode(row, this.D));
       await this.maybeFlush();
     }
   }
@@ -2598,15 +2268,14 @@ export abstract class AbstractStore implements Store {
     if (this.meter) this.meter.haloQueries++;
     const results = this._vecHaloQuery(
       normalize(copy(v)),
-      k * this.overfetch,
+      k,
       this.efFor(this._vecHaloClusterCount()),
     );
-    const out: Hit[] = [];
-    for (const r of results) {
-      const id = r.id as NodeId;
-      out.push({ id, score: 1 - r.distance });
-      if (out.length >= k) break;
-    }
+    if (this.meter) this.meter.annVectorReads += this._vecHaloLastScored();
+    const out = results.map((r): Hit => ({
+      id: r.id as NodeId,
+      score: 1 - r.distance,
+    }));
 
     const rhc = this._resonateHaloCache ??= new Map();
     if (rhc.size >= RESONATE_CACHE_MAX) rhc.clear();
@@ -2620,31 +2289,40 @@ export abstract class AbstractStore implements Store {
     return this._contentBuffer.length + this._haloBuffer.size;
   }
 
+  /** The derived layer holds the base's last commit once no buffer waits. */
+  private stampDerived(): void {
+    if (this.pending() + this._containBuf.size === 0) this._dbStampDerived();
+  }
+
   protected flushContent(): number {
     if (this._contentBuffer.length === 0) return 0;
+    // The base first: an index never names a node the base may still lose.
+    this._dbCommitTx();
     const batch = this._contentBuffer.splice(0);
     this._bufferedIds.clear();
     this._vecContentUpsert(batch);
+    this.stampDerived();
     this._resonateCache = null;
     return batch.length;
   }
 
   protected flushHalos(): number {
     if (this._haloBuffer.size === 0) return 0;
+    this._dbCommitTx();
     const batch = [...this._haloBuffer.entries()];
     this._haloBuffer.clear();
     this._vecHaloUpsert(
       batch.map(([id, vector]) => ({ id, vector })),
     );
+    this.stampDerived();
     this._resonateHaloCache = null;
     return batch.length;
   }
 
   /** Append the buffered containment pairs, inside the deferred transaction.
    *  Pure appends: the adapter dedups when a page merge reaches the base, and
-   *  readers dedup the rest, so a flush never reads a child's stored list back — the old packed-blob
-   *  read-merge-rewrite was O(fan-in) per touched child per flush, quadratic
-   *  over a long training run on a hot window. */
+   *  readers dedup the rest, so a flush never reads a child's stored list back,
+   *  which would be quadratic over a long training run on a hot window. */
   protected flushContain(): void {
     if (this._containBuf.size === 0) return;
     this._dbBeginTx();
@@ -2657,10 +2335,11 @@ export abstract class AbstractStore implements Store {
   /** Flush all three buffers; compact vector indices on a write-volume cadence. */
   protected flush(): void {
     this.flushContain();
-    const written = this.flushContent() + this.flushHalos();
     // Commit the deferred write transaction on the same cadence as the vector
     // buffers, so node rows / edges / halos become durable in coalesced batches.
     this._dbCommitTx();
+    const written = this.flushContent() + this.flushHalos();
+    this.stampDerived();
     if (written === 0) return;
     this._writtenSinceCompact += written;
     if (this._writtenSinceCompact >= this.compactEveryNWrites) {
@@ -2668,11 +2347,6 @@ export abstract class AbstractStore implements Store {
       try {
         if (this._vecContentPhysicalSize() > this._vecContentSize() * 2) {
           this._vecContentCompact();
-          // Physical compaction may free the top internal id for reuse —
-          // invalidate the incremental maintenance watermark.
-          this._dbBeginTx();
-          this._dbDeleteMeta(AbstractStore.COMPACT_WATERMARK_KEY);
-          this._dbCommitTx();
         }
         if (this._vecHaloPhysicalSize() > this._vecHaloSize() * 2) {
           this._vecHaloCompact();

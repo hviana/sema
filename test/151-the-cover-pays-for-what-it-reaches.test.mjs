@@ -2,19 +2,14 @@
 // premises are resolved where the search REACHES them, and a span's cheapest
 // completion dominates the rest.
 //
-// THE TRAP, four times.  Each of these paid for every candidate the search
-// could have used, before (or regardless of whether) it used it:
-//   • connectors — every touching pair of recognised sites was bridged before
-//     the search ran (measured on the 31.7M-node store: a 262-byte query
-//     recognised whole paid 23 bridges, 143,520 junction pops, 7.3 s of 7.9 s);
-//   • concept hops — every edge-less site paid a halo lookup, though the hop is
+// What would otherwise be paid for every candidate the search could have used:
+//   • connectors — a bridge for every touching pair of recognised sites;
+//   • concept hops — a halo lookup for every edge-less site, though the hop is
 //     priced at CONCEPT and the whole's own edge closes the cover at one STEP;
-//   • fusion — the post-grounding fusion climbed for a second point of
-//     attention even when primary's evidence spans the whole query, where no
-//     root can stand a quantum apart from it (3.7 s for an exact dialogue turn);
-//   • alternatives — a greeting's thousands of replies were each a completion of
-//     the same span, each fused and canonically resolved with its neighbours
-//     (122,096 pops, 5.4 s of an 8.6 s cover, to stand in the end on two hops).
+//   • fusion — a climb for a second topic where primary's evidence spans the
+//     whole query;
+//   • alternatives — a greeting's thousands of replies, each a completion of the
+//     same span, each fused and canonically resolved with its neighbours.
 //
 // Pinned:
 //   151.1 a query recognised whole bridges no connector for its parts;
@@ -22,12 +17,14 @@
 //         closes the cover first;
 //   151.3 a grounding standing on the whole query pays no fusion climb;
 //   151.4 the work the cover generates does not grow with a hub's degree — a
-//         chain ends at a fork the question names nothing of, unexplored.
+//         chain ends at a fork the question names nothing of, unexplored;
+//   151.5 the search finds the lightest cover, however many bytes it crosses.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
+import { resolve } from "../dist/src/mind/primitives.js";
 
 async function fixture(pairs) {
   const mind = new Mind({
@@ -127,7 +124,7 @@ test("151.4 a hub's degree does not grow the work the cover generates", async ()
     answers.push(await mind.respondText("hello zqxv wbjk"));
     const c = mind.lastCost.counters;
     assert.ok(
-      c.chainsUndecided > 0,
+      c.chainsEnded > 0,
       "the chain ends at the fork, and no reply is explored",
     );
     generated.push(c.searchPops - (c.searchDominated ?? 0));
@@ -141,4 +138,38 @@ test("151.4 a hub's degree does not grow the work the cover generates", async ()
   assert.equal(answers[1], answers[0]);
   // What `hello` led to — not the first-deposited reply to it.
   assert.equal(answers[0], "hi there");
+});
+
+test("151.5 the lightest cover is found however long the span", async () => {
+  // Two halves a step each, or the whole by a concept at ten: a bridge costs the
+  // same over one byte and over twelve thousand, so no count of what is left to
+  // cross may stand for what crossing it costs.
+  const mind = await fixture([
+    ["left half", "one"],
+    ["right half", "two"],
+    ["leads", "whole"],
+  ]);
+  await mind.ingest("the whole of it");
+  const node = (text) => resolve(mind, new TextEncoder().encode(text));
+  const [left, right, whole] = ["left half", "right half", "the whole of it"]
+    .map(node);
+  const N = 24000;
+  const solved = mind.search.cover(
+    N,
+    [
+      { start: 0, end: N, payload: whole },
+      { start: 0, end: N / 2, payload: left },
+      { start: N / 2, end: N, payload: right },
+    ],
+    {
+      offered: new Set([whole]),
+      granted: new Map([[whole, node("leads")]]),
+      asked: new Set(),
+    },
+    [],
+    new Set(),
+  );
+  assert.equal(solved.segs.length, 2);
+  assert.ok(solved.cost < 3, `the two halves cost ${solved.cost}`);
+  await mind.store.close();
 });

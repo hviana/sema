@@ -1,11 +1,4 @@
-import {
-  normalize,
-  Permutation,
-  permute,
-  randomUnit,
-  rng,
-  Vec,
-} from "./vec.js";
+import { Permutation, permute, randomUnit, rng, Vec } from "./vec.js";
 import { LifeMemo } from "./memo.js";
 
 /** The one structure. A node's vector is the gist of its whole subtree; it also
@@ -33,7 +26,6 @@ export const isChunk = (n: Sema): n is Sema & { kids: Sema[] } =>
 export interface Space {
   D: number;
   seats: Permutation[];
-  rand: () => number;
   maxGroup: number;
 }
 
@@ -42,36 +34,16 @@ export interface Space {
 export const bindSeat = (space: Space, v: Vec, seat: number): Vec =>
   permute(v, space.seats[seat].fwd);
 
-/** The positional coordinate of child `index` inside a node of `size` items.
- *
- * Positions are anchored at BOTH ends of the full keyring: the left half uses
- * the lowest seats and the right half uses the highest seats.  Growing a node
- * at one edge therefore preserves the coordinates anchored at the other edge,
- * while every position remains injective as long as
- * `0 <= index < size <= seatCount`.  The helper is shared by perception and by
- * synthetic/canonical folds so there is exactly one structural algebra. */
-export function twoEndedSeat(
-  seatCount: number,
-  size: number,
-  index: number,
-): number {
-  const front = (size + 1) >> 1;
-  return index < front ? index : seatCount - size + index;
-}
-
 // ── Company signatures ──────────────────────────────────────────────────
 //
 // A halo is a superposition of EPISODE SIGNATURES: it answers "who does this
 // form keep company with", and two forms share a concept when they keep the
-// SAME company (the same partner nodes).  Pouring the partner's raw GIST was
-// an approximation of that: it worked while the hierarchical fold decorrelated
-// unrelated gists quickly, but any byte-overlap between partners leaks CONTENT
-// similarity into COMPANY similarity, silently shifting the halo null model
-// that conceptThreshold's derivation (unrelated halos ⇒ cosine 0 ± 1/√D)
-// depends on.  A signature makes the semantics exact and fold-independent:
-// a deterministic unit vector derived from the partner's IDENTITY, so two
-// halos correlate exactly as much as their company overlaps — never because
-// their partners merely contain similar bytes.
+// SAME company (the same partner nodes).  A signature is a deterministic unit
+// vector derived from the partner's IDENTITY, never its GIST: bytes that
+// partners share would leak CONTENT similarity into COMPANY similarity and shift
+// the null model conceptThreshold's derivation depends on (unrelated halos ⇒
+// cosine 0 ± 1/√D).  Two halos correlate exactly as much as their company
+// overlaps.
 //
 // Seeded by node id: ids are content-addressed mint order, stable for a given
 // corpus (including checkpoint/resume, which re-derives identical ids), and
@@ -92,35 +64,4 @@ export function companySignature(space: Space, id: number): Vec {
   if (cache.size * space.D * 4 >= SIG_CACHE_BYTES) cache.clear();
   cache.set(id, v);
   return v;
-}
-
-/** THE FOLD'S ONE BINDING: a row of vectors, each bound to its two-ended seat
- *  and superposed, unnormalized — `gist[d] += v[seat[d]]`, in row order, from
- *  zero.  Two-ended: the first half takes low seats and the second half high
- *  seats, inward from the tail of the FULL keyring, so interior items keep
- *  their seats when a leading or trailing item is perturbed.  A segment's gist
- *  is this over its bytes (geometry.ts `flatFold`), a group's over its items
- *  (`joinFlat`), a stored node's over its kids (`storedGist`), a window's
- *  ({@link fold}, normalized); one order of float32 additions, so equal rows
- *  give equal bits (geometry.ts `boundCoord` is its one-coordinate twin). */
-export function bindRow(space: Space, row: ArrayLike<Vec>): Vec {
-  const n = row.length;
-  const gist = new Float32Array(space.D);
-  for (let k = 0; k < n; k++) {
-    const v = row[k];
-    const seat = space.seats[twoEndedSeat(space.seats.length, n, k)].fwd;
-    for (let d = 0; d < space.D; d++) gist[d] += v[seat[d]];
-  }
-  return gist;
-}
-
-/** fold — combine ordered children into one gist: {@link bindRow}, then the
- *  root's one normalize. */
-export function fold(space: Space, kids: Vec[]): Vec {
-  if (kids.length > space.seats.length) {
-    throw new Error(
-      `fold: ${kids.length} children but the keyring has only ${space.seats.length} seats`,
-    );
-  }
-  return normalize(bindRow(space, kids));
 }

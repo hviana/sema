@@ -4,8 +4,7 @@
 // A leaf module by construction: everything it needs to cancel (the run's
 // AbortSignal) and everything it needs to report (a throttle notice) arrives
 // as a parameter. There is no module-level shutdown handle and no module-level
-// log hook — those were globals precisely because this code used to live in the
-// same file as the run that owned them.
+// log hook.
 
 import { DOWNLOAD_TRIES } from "./config.js";
 

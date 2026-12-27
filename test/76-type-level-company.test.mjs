@@ -17,36 +17,19 @@
 // general: the two partners' depth-1 constituent sets are DISJOINT, so a
 // profile reading only `rec.kids` has literally nothing in common to find.
 //
-// WHAT EACH TEST IS, STATED HONESTLY.  T1 and T2 are the CAPABILITY tests:
-// run against the previous depth-1 profile they fail, on the capability
-// assertion itself and not on a precondition — measured -0.0086 against the
-// 0.0938 bar, while the fixture's own preconditions still passed, so the
-// failure is the missing capability and nothing else.  T3, T4 and T5 pass
-// under BOTH implementations by construction: they are not evidence for the
-// capability, they are the invariants it must not buy itself with, and each
-// one pins a regression this work actually hit — the null model collapsing
-// when the descent superposed scaffolding, mass tracking constituents instead
-// of episodes, and the profile being read from the deposit's id map instead
-// of the store.  Claiming all five as proof of the capability would be false;
-// dropping the three would leave the two unfalsifiable.
+// T1 and T2 are the CAPABILITY tests: a profile reading only a partner's
+// depth-1 constituents fails them.  T3, T4 and T5 are the invariants the
+// capability must not buy itself with: the null model, mass that counts
+// episodes, and a profile read from the store.
 //
-// WHAT IS DELIBERATELY NOT TESTED HERE, AND WHY.  A sixth test asserting that
-// company GRADES with shared content (more shared units => more company) was
-// written and removed: it is false as stated.  Cosine normalizes by profile
-// size, so a pair sharing 3 constituents out of a larger profile scores BELOW
-// a pair sharing 1 out of a smaller one — measured at 0.085 against 0.111,
-// consistently across all four seeds.  The design's own `shared / (1 + k)`
-// reading is size-RELATIVE, and asserting the absolute form encodes a law the
-// system does not obey.  Testing the relative form from outside would require
-// re-deriving the profile's term-selection rules inside the test, which makes
-// the test a mirror of the implementation and worthless as a check on it.
+// More shared units do not mean more company: cosine normalizes by profile
+// size, so a pair sharing 3 constituents of a larger profile may score below a
+// pair sharing 1 of a smaller one.  Only the size-relative reading holds, and
+// no test here asserts the absolute one.
 //
-// Also untested, and a real limitation rather than an oversight: on a store
-// this small the hub bound √N is large enough that frame scaffolding is not
-// excluded, so short partners sharing only a frame do keep some company.  That
-// is the documented honest floor — a corpus that cannot yet say what
-// discriminates — but it means these fixtures must share genuine CONTENT
-// units, which T1 now asserts rather than assumes.
+// On a store this small the hub bound √N is large enough that frame scaffolding is not
+// excluded, so short partners sharing only a frame do keep some company: the
+// fixtures must share genuine CONTENT units, which T1 asserts.
 //
 // Each test pins a DIFFERENT rule.  Deleting any one of them lets a specific,
 // named regression back in; none of them subsumes another.
@@ -145,9 +128,8 @@ test("T1: partners sharing a unit BELOW the top of the fold keep company", async
     // And the units the descent is supposed to find must actually be there —
     // AND be eligible to become profile terms.  A fixture whose only shared
     // constituents are sub-window shards or frame scaffolding measures frame
-    // similarity while reading like a content test; one was written during this
-    // work and passed for exactly that wrong reason.  The shared unit must be
-    // at least the fold's own window wide.
+    // similarity while reading like a content test.  The shared unit must be at
+    // least the fold's own window wide.
     const W = m.space.maxGroup;
     const shared = intersect(
       deepConstituents(m, pEn),

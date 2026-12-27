@@ -8,18 +8,19 @@
 // bare concatenation — an object never learnt) could rank the true container
 // out of its top-k; the ascent cannot.
 //
-// Extracted from resonance.ts so BOTH the bridge (a connector between two
-// adjacent ANSWER pieces) and cross-region attention (the joint CONTEXT of two
-// non-adjacent QUERY regions) ascend by the same disciplined, bounded walk.
+// BOTH the bridge (a connector between two adjacent ANSWER pieces) and
+// cross-region attention (the joint CONTEXT of two non-adjacent QUERY regions)
+// ascend by this one bounded walk.
 
 import type { Hit } from "../store.js";
-import { LifeMemo } from "../memo.js";
 import type { MindContext } from "./types.js";
-import { read, resolve } from "./primitives.js";
-import { windowIds } from "./canonical.js";
-import { hubBound, readAllowance, substitutionGrade } from "./traverse.js";
 import { haloSiblings } from "./match.js";
+import { holdersFrom } from "./holders.js";
+import { hubBound, readAllowance } from "./scale.js";
 import { indexOf } from "../bytes.js";
+import { rarestWindow } from "./windows.js";
+import { read, resolve } from "./primitives.js";
+import { substitutionGrade } from "./substitution.js";
 
 export interface Junction {
   /** The node whose learnt bytes evidence this junction (a container form,
@@ -38,11 +39,13 @@ export interface SynonymJunction extends Junction {
   tier: SynonymJunctionTier;
   /** The substituted sibling's score. */
   confidence: number;
+  /** The two sides as the container spells them. */
+  sides: [Uint8Array, Uint8Array];
 }
 
 /** The exact node ids and halo siblings resolved for one junction call's two
  *  sides — computed ONCE and reused by every ladder rung that needs them
- *  (junctionSynonyms' two tiers, and the structural-resonance tier beyond
+ *  (junctionSynonyms' two rungs, and the structural-resonance tier beyond
  *  it).  A failed synonym junction means only "no common DAG container was
  *  proven" — it does NOT mean the loaded siblings stop being useful. */
 export interface JunctionSynonymSides {
@@ -124,7 +127,7 @@ export function pairVariants(
 }
 
 /** THE PAIR UP TO LICENSED EQUIVALENCES — {@link pairVariants} with every
- *  replaced side put to the corpus (`substitutes`, traverse.ts): a sibling's
+ *  replaced side put to the corpus (substitution.ts): a sibling's
  *  company proposes it, and a stored minimal pair that leads elsewhere refuses
  *  it, and of a side's licensed siblings only those of the strongest grade
  *  stand (`substitutionGrade`: shown in context before company alone).  A
@@ -163,210 +166,14 @@ export function licensedVariants(
 }
 
 /** Seed node ids to ascend from for one side of a junction: the side's own
- *  node when it is a stored form, plus — when the node has no structural
- *  parents — its canonical window ids.  A non-W-aligned node may have no
- *  parents, but its constituent W-grams typically do; the window ids
- *  provide alternative ascent paths.  The `parentsFirst(…, 1)` probe is a
- *  single indexed lookup, far cheaper than computing every window id, so
- *  the window-id path is only taken when the node alone cannot ascend.
- *  Exported for callers (synonym junctions) that hold one side FIXED across
- *  several calls and so compute its seeds once instead of per call. */
+ *  node when it is a stored form, and the window that singles the side out —
+ *  a holder that wrote the side under another cut is not above its node, and
+ *  holds every window of it.  Exported for callers (synonym junctions) that
+ *  hold one side FIXED across several calls and so compute its seeds once
+ *  instead of per call. */
 export function junctionSeeds(ctx: MindContext, b: Uint8Array): number[] {
-  const r = resolve(ctx, b);
-  if (r !== null) {
-    if (ctx.store.parentsFirst(r, 1).length > 0) return [r];
-    const wids = [...windowIds(ctx, b).values()];
-    return [r, ...wids];
-  }
-  const wids = [...windowIds(ctx, b).values()];
-  if (wids.length <= 2) return wids;
-  return [wids[0], wids[wids.length - 1]];
-}
-
-/** Session cache of the identity walks' pure reads (capped bytes,
- *  parent pages, container pages), keyed by the write-invalidated structural
- *  lifecycle object. One response issues many walks whose ancestries overlap
- *  heavily (pair sides repeat across combos, and synonym walks revisit the
- *  same neighbourhoods); the store is read-only while a response is in flight,
- *  so every one of these reads is a pure function of the id — repeats cost a
- *  Map hit instead of a SQL statement or a byte reconstruction. */
-export interface WalkCache {
-  /** id → prefix bytes read so far + whether they are the COMPLETE bytes
-   *  (shorter than the cap that read them). */
-  reads: Map<number, { b: Uint8Array; complete: boolean }>;
-  parents: Map<number, Page>;
-  containers: Map<number, Page>;
-}
-/** The first rows of a node's list and the limit they were read under. */
-interface Page {
-  ids: number[];
-  limit: number;
-}
-const WALK_CACHE_MAX = 100_000;
-const walkCaches = new LifeMemo<WalkCache>(
-  () => ({ reads: new Map(), parents: new Map(), containers: new Map() }),
-  (c) => c.reads.size + c.parents.size + c.containers.size >= WALK_CACHE_MAX,
-);
-export function walkCache(ctx: MindContext): WalkCache | null {
-  return ctx.climbMemo === null ? null : walkCaches.of(ctx._structMemoKey);
-}
-
-export function cachedRead(
-  ctx: MindContext,
-  cache: WalkCache | null,
-  id: number,
-  cap: number,
-): Uint8Array {
-  if (cache === null) return read(ctx, id, cap + 1);
-  const hit = cache.reads.get(id);
-  // A cached COMPLETE read serves any cap; a cached truncated read serves
-  // any cap it already covers (the caller only checks `length > cap`).
-  if (hit !== undefined && (hit.complete || hit.b.length > cap)) return hit.b;
-  const b = read(ctx, id, cap + 1);
-  cache.reads.set(id, { b, complete: b.length <= cap });
-  return b;
-}
-/** A node's first `limit` rows, from the cache when the page it holds answers
- *  that limit — a page shorter than the limit it was read under is the whole
- *  list, and one read under a larger limit holds this one's prefix (a LIMITed
- *  read keeps the full read's order).  Keyed by id alone, a page read under a
- *  small fan was handed, truncated, to a walk with a larger one. */
-function cachedPage(
-  pages: Map<number, Page> | undefined,
-  id: number,
-  limit: number,
-  readPage: (limit: number) => number[],
-): number[] {
-  if (pages === undefined) return readPage(limit);
-  const hit = pages.get(id);
-  if (hit !== undefined && (hit.ids.length < hit.limit || hit.limit >= limit)) {
-    return hit.ids.length > limit ? hit.ids.slice(0, limit) : hit.ids;
-  }
-  const ids = readPage(limit);
-  pages.set(id, { ids, limit });
-  return ids;
-}
-function cachedParents(
-  ctx: MindContext,
-  cache: WalkCache | null,
-  id: number,
-  limit: number,
-): number[] {
-  return cachedPage(
-    cache?.parents,
-    id,
-    limit,
-    (n) => ctx.store.parentsFirst(id, n),
-  );
-}
-function cachedContainers(
-  ctx: MindContext,
-  cache: WalkCache | null,
-  id: number,
-  limit: number,
-): number[] {
-  return cachedPage(
-    cache?.containers,
-    id,
-    limit,
-    (n) => ctx.store.containersSlice(id, 0, n),
-  );
-}
-
-/** How a holders walk climbs — the parameters in which the engine's readers
- *  legitimately differ, each named once. */
-export interface HolderWalk {
-  /** Surfaces climbed from each node: the chunks it IS (parents) and the
-   *  chunks it SPANS (containers). */
-  readonly containers: boolean;
-  /** Depth first (a stack) or breadth first (a queue). */
-  readonly order: "dfs" | "bfs";
-  /** Levels above the seeds a node may be expanded from. */
-  readonly maxDepth: number;
-  /** Bytes read per visited node; a node longer than this cannot be a holder
-   *  and, its ancestors being larger still, its branch is PRUNED.  Infinity
-   *  reads whole forms and prunes nothing. */
-  readonly maxBytes: number;
-  /** Rows read per node and surface.  With `hub`, a node whose surface holds
-   *  MORE than this many rows is a hub and is not expanded through it (read
-   *  one past the page to tell a full page from a saturated one, test/34). */
-  readonly fan: number;
-  readonly hub: boolean;
-  /** The net: pops shared by every walk of one tier.  Running out is an
-   *  abstention, reported as such — never read as "nothing is held". */
-  readonly budget: { n: number };
-  /** Holders that decide the walk. */
-  readonly limit: number;
-  /** Whether a node longer than `maxBytes` is pruned (else it is read up to
-   *  the cap and decided on that prefix). */
-  readonly prune?: boolean;
-  /** Nodes never visited (already read below the seeds). */
-  readonly skip?: Iterable<number>;
-  /** The meter's name for one visit. */
-  readonly visits?: "junctionPops" | "holderVisits";
-  /** Counts the pages that came back full: rows may lie unread past each, so
-   *  a walk that found nothing has not read every holder (role.ts). */
-  readonly cut?: { n: number };
-}
-
-/** THE HOLDERS of byte material — the one exploration of the content-addressed
- *  ascent.  No index says who holds a span: a window's containment rows are
- *  the chunks it OVERLAPS, so holders are PROPOSED by climbing from content-
- *  addressed seeds through parents and containers, and DECIDED by their own
- *  bytes (`decide`, which reads the node's bytes and returns a holder or
- *  null) — exact decides, the climb proposes.  Returns the holders found and
- *  whether the net ran out first. */
-export function holdersFrom<T>(
-  ctx: MindContext,
-  seeds: readonly number[],
-  decide: (bytes: () => Uint8Array, id: number) => T | null,
-  walk: HolderWalk,
-): { found: T[]; exhausted: boolean } {
-  const cache = walkCache(ctx);
-  const found: T[] = [];
-  const seen = new Set<number>([...seeds, ...(walk.skip ?? [])]);
-  const frontier: Array<{ id: number; d: number }> = seeds.map((id) => ({
-    id,
-    d: 0,
-  }));
-  let head = 0;
-  const pending = (): boolean =>
-    walk.order === "dfs" ? frontier.length > 0 : head < frontier.length;
-  const take = (): { id: number; d: number } =>
-    walk.order === "dfs" ? frontier.pop()! : frontier[head++];
-  // OLDEST FIRST: rows come back in insertion order, and a stack visits the
-  // first-listed first only when they are pushed in reverse — ties are the
-  // corpus's order (determinism.md), the same for every walk.
-  const push = (ids: readonly number[], d: number): void => {
-    if (walk.cut !== undefined && ids.length >= walk.fan) walk.cut.n++;
-    if (walk.hub && ids.length > walk.fan) return;
-    const fresh = ids.filter((p) => !seen.has(p));
-    for (const p of fresh) seen.add(p);
-    if (walk.order === "dfs") fresh.reverse();
-    for (const p of fresh) frontier.push({ id: p, d });
-  };
-  const rows = walk.hub ? walk.fan + 1 : walk.fan;
-  while (pending() && found.length < walk.limit) {
-    if (walk.budget.n-- <= 0) return { found, exhausted: true };
-    const { id: x, d } = take();
-    if (ctx.meter) ctx.meter[walk.visits ?? "junctionPops"]++;
-    // Bytes are read when the decision asks for them — or first, when a node
-    // past the cap prunes its branch before anything else is read above it.
-    let f: Uint8Array | undefined;
-    const bytesOf = (): Uint8Array =>
-      f ??= Number.isFinite(walk.maxBytes)
-        ? cachedRead(ctx, cache, x, walk.maxBytes)
-        : read(ctx, x);
-    if (walk.prune !== false && Number.isFinite(walk.maxBytes)) {
-      if (bytesOf().length > walk.maxBytes) continue; // prune the branch
-    }
-    const held = decide(bytesOf, x);
-    if (held !== null) found.push(held);
-    if (d >= walk.maxDepth) continue;
-    push(cachedParents(ctx, cache, x, rows), d + 1);
-    if (walk.containers) push(cachedContainers(ctx, cache, x, rows), d + 1);
-  }
-  return { found, exhausted: false };
+  const seeds = [resolve(ctx, b), rarestWindow(ctx, b, Infinity)];
+  return [...new Set(seeds.filter((x) => x !== null))];
 }
 
 /** Tier 1 body, parameterised on already-resolved seed lists so a caller
@@ -374,8 +181,7 @@ export function holdersFrom<T>(
  *  that side's seeds once, not once per call.  The byte-containment check
  *  below ensures only genuine containers are returned regardless of seeds.
  *
- *  BOUNDED at corpus scale by three disciplines (profiled on a 17.7M-node
- *  store, where the unbounded form spent >90% of a query's CPU here):
+ *  BOUNDED at corpus scale by three disciplines (saturation.md):
  *   • PHRASE-SCALE READS — a junction container is by contract a whole the
  *     pair nearly exhausts (glue from a period to a phrase), so every visit
  *     reads at most `maxContainer + 1` bytes (`bytesPrefix` stops early).
@@ -391,28 +197,16 @@ export function holdersFrom<T>(
  *     budget abstains here and falls through to the resonance tier (the
  *     climb's own saturation semantics).
  *
- *     REFUTED TIGHTENING (measured, 325K contexts): giving this walk
- *     edgeAncestors' cumulative LATERAL-CONE limit — abstain once the
- *     accumulated lateral entries pass √N — would cut most of the pops (47
- *     of 56 walks exceed √N lateral, and 47 exhaust the budget), but TWO OF
- *     THE FOUR walks that actually found a container had lateral spread of
- *     1425 and 1426, far past √N.  The cone limit is sound for
- *     edgeAncestors' question and wrong for this one: a junction container
- *     is legitimately reached across many containing structures.  Half the
- *     successful junctions would be lost.
+ *     NOT edgeAncestors' cumulative LATERAL-CONE limit: a junction container
+ *     is legitimately reached across many containing structures, its
+ *     lateral spread often past twice √N.
  *
- * REFUTED EARLY-STOP (side-cone exhaustion, saturation.md's "real saturation"):
- *     stopping the walk the moment ONE side's upward cone is emptied is wrong,
- *     in both a hub-guarded form and a hub-flagged form.  The junction test is
- *     a BYTE containment over the UNION of the two cones, and a junction can be
- *     structurally reachable from only ONE side — the side whose seed is a
- *     FOLD sub-node of the container (test/16: "cold or hot" is reached from
- *     the window "cold", but the 3-byte answer "hot" is not a 4-byte window of
- *     it, so "hot"'s cone is empty while the junction still lies ahead in
- *     "cold"'s cone; test/34's n-ary binding fails the hub-guarded form the
- *     same way).  "One cone exhausted" therefore never proves "no junction
- *     left", and the walk must keep the √N·W budget as its NET after the
- *     per-node saturations below.
+ *     NOR one side's upward cone EMPTIED: the junction test is a BYTE
+ *     containment over the UNION of the two cones, and a junction can be
+ *     reachable from only ONE side — the side whose seed is a FOLD sub-node of
+ *     the container (test/16: "cold or hot" is reached from the window "cold",
+ *     but the 3-byte answer "hot" is not a 4-byte window of it).  "One cone
+ *     exhausted" never proves "no junction left".
  *   • per-node hub guards — parent fan-outs beyond √N are hubs (not
  *     expanded); each node contributes at most one √N page of containers;
  *     √N collected candidates decide. */
@@ -510,19 +304,19 @@ export function junctionContainers(
   );
 }
 
-/** Tier 2.5: synonym junctions — the container ascent (tier 1) applied to
- *  halo siblings of left and right.  When a distributional synonym of one
- *  form participates in a learnt whole with the other form, the container
- *  between the synonym and the other side is valid evidence for the
- *  original pair.  The container evidence is exact (content-addressed DAG
+/** SYNONYM JUNCTIONS — the container ascent applied to halo siblings of left
+ *  and right: one side replaced first, both only where no single one is held.
+ *  When a distributional synonym of one form participates in a learnt whole
+ *  with the other form, the container between the synonym and the other side is
+ *  valid evidence for the original pair.  The container evidence is exact (content-addressed DAG
  *  ascent, with window-id-enhanced seeds so non-W-aligned siblings still
  *  ascend); the relaxation is only in which form occupies one side — a
  *  distributional sibling rather than the exact form.
  *
- *  ONE expansion budget is shared by every sibling walk in this call, so
- *  cost is bounded at √N·W pops total regardless of how many siblings are
- *  tried.  A sibling whose bytes exceed `maxInterior` is skipped (it
- *  cannot be junction-sized). */
+ *  ONE expansion budget is shared by every sibling walk of a rung, so its cost
+ *  is bounded (`readAllowance`·W pops) however many siblings are tried.  A
+ *  sibling whose bytes exceed `maxInterior` is skipped (it cannot be
+ *  junction-sized). */
 export async function junctionSynonyms(
   ctx: MindContext,
   left: Uint8Array,
@@ -535,7 +329,7 @@ export async function junctionSynonyms(
   const s = sides ?? await loadJunctionSynonymSides(ctx, left, right);
   if (s.leftId === null && s.rightId === null) return [];
 
-  // ── Tier 2.5a: single-synonym — one side replaced by a halo sibling ──────
+  // ── Single-synonym — one side replaced by a halo sibling ─────────────────
   // ONE shared expansion budget across BOTH directions.
   const singleBudget = sharedBudget ??
     { n: readAllowance(ctx) * ctx.space.maxGroup };
@@ -545,10 +339,11 @@ export async function junctionSynonyms(
     j: Junction,
     tier: SynonymJunctionTier,
     confidence: number,
+    sides: [Uint8Array, Uint8Array],
   ) => {
     const prev = map.get(j.id);
     if (prev === undefined || confidence > prev.confidence) {
-      map.set(j.id, { ...j, tier, confidence });
+      map.set(j.id, { ...j, tier, confidence, sides });
     }
   };
 
@@ -580,7 +375,7 @@ export async function junctionSynonyms(
       unordered,
     );
     for (const c of containers) {
-      keepBest(singleOut, c, "single-synonym", v.confidence);
+      keepBest(singleOut, c, "single-synonym", v.confidence, [l, r]);
     }
   }
 
@@ -610,7 +405,7 @@ export async function junctionSynonyms(
       unordered,
     );
     for (const c of containers) {
-      keepBest(doubleOut, c, "double-synonym", v.confidence);
+      keepBest(doubleOut, c, "double-synonym", v.confidence, [l, r]);
     }
   }
   return [...doubleOut.values()];

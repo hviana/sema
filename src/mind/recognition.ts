@@ -1,32 +1,26 @@
-// recognition.ts — Address + Read over byte streams — decompose a query into its known forms.
+// recognition.ts — decompose a byte stream into its known forms.
 //
 //   recognise — structural + canonical decomposition into every stored form
 //               that leads somewhere (has a continuation edge or a halo).
 //   segment   — leaf-parent segmentation using the geometry's own groupings.
 import { rItem } from "./trace.js";
-import { rolesAgree, spelledOtherwise } from "./role.js";
+import { writesForm } from "./role.js";
 
 import type { MindContext, Recognition, Segment } from "./types.js";
-import {
-  canonResolve,
-  foldTree,
-  gistOf,
-  perceive,
-  read,
-  resolve,
-} from "./primitives.js";
+import { canonResolve, foldTree, perceive, resolve } from "./primitives.js";
 import {
   bearsEdge,
-  corpusN,
   edgeAncestors,
   heldWithin,
   leadsSomewhere,
-  offsetCanon,
-  windowRarity,
+  sharedReachMemo,
 } from "./traverse.js";
-import { atomIsHub, boundFor, chainReach } from "../geometry.js";
-import { flatId, windowIds } from "./canonical.js";
-import { bytesEqual, indexOf, latin1 } from "../bytes.js";
+import { corpusN, hubBound } from "./scale.js";
+import { offsetCanon } from "./align.js";
+import { rarestWindow } from "./windows.js";
+import { atomIsHub } from "../geometry.js";
+import { flatId, sweepReach } from "./canonical.js";
+import { bytesEqual, indexOf, latin1, SpanHashes } from "../bytes.js";
 import { isChunk, type Sema } from "../sema.js";
 import { spansWithin } from "./derivation.js";
 import type { Leaf, Site } from "./graph-search.js";
@@ -46,15 +40,11 @@ import type { Leaf, Site } from "./graph-search.js";
  *     against the canon index.
  *
  *  Probes are content-addressed and filtered (bloom) — never a scan of the
- *  corpus.  This replaced ten tiers (edge trims at three reaches, chunk
- *  sub-runs, chains at two reaches, budgeted edge and interior probes, cut
- *  suffixes): each was a special case of the sweep, measured identical on
- *  every compositional and inference question of three fixtures, with CPU
- *  unchanged.
+ *  corpus.
  *
  *  ONE READING PER BYTE STREAM, deliberately: a per-caller variant would key
  *  the memo by the variant and break "computed at most once" (memoization.md):
- *  the pipeline recognises a grounded answer for `preConsumed`, and the pivot
+ *  the walk recognises a grounded answer for `spokenFor`, and the pivot
  *  then recognises the same bytes again. */
 export function recognise(
   ctx: MindContext,
@@ -65,39 +55,15 @@ export function recognise(
   // regardless of tracing — matching perceive()'s own memo, which carries no
   // trace gate at all.
   //
-  // This memo is an accelerator, and that is now the whole of it: repeated
-  // recognition of the same query is ordinary within one response (cover,
-  // reason and articulate all recognise it) and recogniseImpl is O(n ·
-  // maxGroup) probes each time.
+  // This memo is only an accelerator: recognising one query again is ordinary
+  // within a response (cover, reason and articulate all do), and each time is
+  // O(n · reach) probes.  recognise() is idempotent without it: foldTree takes
+  // its subtree fast path only when no `visit` is supplied, so a walk that emits
+  // sites walks in full.
   //
-  // IT USED TO BE LOAD-BEARING FOR CORRECTNESS, and the history is worth
-  // keeping because it explains why there is no trace gate here.  foldTree's
-  // subtree-resolution fast path (primitives.ts) once returned on a cache hit
-  // WITHOUT recursing, so it skipped invoking `visit` — and therefore skipped
-  // EMITTING SITES — for any subtree already in ctx._resolvedSubtrees.  A
-  // conversation's incremental fold deliberately shares node OBJECTS across
-  // turns, so by the second call on the same bytes large swaths of the tree
-  // were already cached and recogniseImpl silently found FEWER sites than the
-  // first call (observed live: 31 → 5).  Skipping this memo "only while
-  // tracing" therefore meant every traced turn re-ran recogniseImpl at each of
-  // those call sites, each result more incomplete than the last — changing
-  // which mechanism grounded the answer, not merely costing time.
-  //
-  // foldTree no longer does that: it takes the fast path only when no `visit`
-  // is supplied, so a walk that emits sites always walks in full and the id
-  // cache is reduced to eliding store probes (see primitives.ts).  recognise()
-  // is idempotent on its own now — verified with the memo bypassed, the
-  // subtree cache warm and the tree object shared: three consecutive calls on
-  // the same 544-byte context returned sites=2 leaves=544 splits=0 starts=88,
-  // identical every time.
-  //
-  // The unconditional consult STAYS regardless.  A memo whose absence can only
-  // cost time is still not something to gate on whether an audit happens to be
-  // attached: tracing must not change what the pipeline computes, and the
-  // cheapest way to guarantee that is for the trace flag to touch nothing but
-  // the trace.  The trace step must still fire on every call (a cache hit is
-  // not silent), so it is emitted here directly rather than only inside
-  // recogniseImpl.
+  // Tracing must not change what the pipeline computes, so the trace flag touches
+  // nothing but the trace: a cache hit is not silent, and its step is emitted
+  // here.
   if (ctx.recogniseMemo) {
     const key = latin1(bytes);
     const hit = ctx.recogniseMemo.get(key);
@@ -214,26 +180,11 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     start === 0 && end === bytes.length;
   const emit = (start: number, end: number, id: number) => {
     if (id < 0 && atomsAreHubs && !whole(start, end)) return;
-    // A SITE MUST SPAN ONE RIVER WINDOW.  Below W, byte overlap is chance,
-    // not evidence — the principle identityBar already states ("below one
-    // river window, byte overlap is chance") and the bridge's attestedQ
-    // already applies ("spans shorter than W carry no window of their own").
-    // No new constant.
+    // A SITE MUST SPAN ONE WINDOW.  Below W, byte overlap is chance, not
+    // evidence (evidence.ts).
     //
-    // This REPLACES the false premise it used to share with fuse() and
-    // tryChain: those gates asked "does this offset sit on a fold boundary?"
-    // and read the answer from `starts`, which is exactly {0, W, 2W, …}
-    // because riverFold groups fixed-arity — arithmetic, not evidence.
-    //
-    // Measured on the 17.9M-node store, over the sites of 7 probes (1 good, 11
-    // junk by hand-labelling, corrected for whole-query forms): len >= W
-    // rejects "hi"(2) "of"(2) "is"(2) "di"(2) "the"(3), admits "Eiffel
-    // Tower"(12) and both whole-query forms len >= W-1 admits "the" — W-1 is
-    // the write side's straddle neighbour for RETRIEVAL, never a claim about
-    // units commonality.md saturation admits 11/11 junk: edgeAncestors on a
-    // site node reaches 1..48 contexts, so dominates(ctx, N) needs ctx > 162805
-    // and never fires; every site reads DISC rarity does not separate: "hi" has
-    // 1 container, "the" 572
+    // A fold boundary is none either: it says the last bytes hashed to a cut,
+    // and nothing about what a word is.
     //
     // A span covering the WHOLE query is exempt: then it is not a fragment of
     // something longer, it is the question ("hi" asked on its own).
@@ -244,36 +195,7 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     if (seen.has(key)) return;
     seen.add(key);
     if (!leadsSomewhere(ctx, id)) return;
-    // A CANONICAL SITE IS A SUBSTITUTION, NOT AN IDENTITY: the stored member's
-    // bytes are not the span's, and the canonicalizer says the difference does
-    // not matter — whichever path named it (the fold, the exact sweep's flat
-    // entry resolving to its class, the canonical sweep).  Where the corpus
-    // never stands the member where the question stands the span, it does —
-    // `father` in `Who was the father of Ollanta Humala?` is no `Father`, a
-    // film stored before ` director`, and following the film's edge voiced
-    // `The director of Father is Wang Shuo.`  So the substitution is refused
-    // as every substitution is, below the proposal floor (role.ts); an exact
-    // site is never asked.
-    const canonical = id >= 0 &&
-      !bytesEqual(read(ctx, id, end - start + 1), bytes.subarray(start, end));
-    if (canonical && rolesAgree(ctx, bytes, start, end, id) === false) {
-      // …and a role refutes only where the class has another use to be: one
-      // the corpus writes in no spelling but the member's is the member, in
-      // a frame the corpus has not yet written around it.
-      const span = bytes.subarray(start, end);
-      const refused = spelledOtherwise(ctx, span, read(ctx, id)) !== "apart";
-      if (ctx.meter) ctx.meter[refused ? "roleRefusals" : "roleKept"]++;
-      ctx.trace?.step(
-        refused ? "roleRefused" : "roleKept",
-        [rItem(span, "span", undefined, [start, end])],
-        [rItem(read(ctx, id), "member", id)],
-        refused
-          ? "the span stands where the corpus never stands the member"
-          : "the corpus writes the span's class only as the member — its " +
-            "frame here refutes nothing",
-      );
-      if (refused) return;
-    }
+    if (!writesForm(ctx, bytes, [start, end], id)) return;
     sites.push({ start, end, payload: id });
   };
 
@@ -317,9 +239,8 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
   const reach = sweepReach(ctx);
   // Spans the exact probe did not name — what the canonical sweep asks.
   // One bit per span within the reach of its start (`p·(reach+1) + e−p`), so a
-  // question of n bytes keeps n·reach bits, not a hash set of every miss —
-  // past a few hundred thousand entries the set's own upkeep outgrew the
-  // probes it recorded; the longer edge spans keep a set.
+  // question of n bytes keeps n·reach bits, not a hash set of every miss; the
+  // longer edge spans keep a set.
   const near = new Uint8Array(Math.ceil((n * (reach + 1)) / 8));
   const far = new Set<number>();
   const missed = {
@@ -387,29 +308,22 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
   if (canon !== null && canonFind !== undefined) {
     const qc = canon(bytes);
     if (qc.length === n) {
-      const ask = (p: number, e: number, h: number): void => {
+      const hashes = new SpanHashes(qc);
+      const ask = (p: number, e: number): void => {
         if (e - p < 2 || !missed.has(p, e)) return;
         if (ctx.meter) ctx.meter.recogniseCanonSpans++;
-        if (canonFind(h).length === 0) return;
+        if (canonFind(hashes.of(p, e), 1).length === 0) return;
         const id = resolveSpan(p, e);
         if (id !== null) emit(p, e, id);
         else if (ctx.meter) ctx.meter.canonProbesDenied++;
       };
       for (let p = 0; p < n; p++) {
-        let h = 0x811c9dc5 >>> 0;
         const last = p === 0 ? n : Math.min(n, p + reach);
-        for (let e = p + 1; e <= last; e++) {
-          h = Math.imul(h ^ qc[e - 1], 0x01000193) >>> 0;
-          ask(p, e, h);
-        }
+        for (let e = p + 1; e <= last; e++) ask(p, e);
       }
       for (const s0 of startList) {
         if (s0 === 0 || n - s0 <= reach) continue;
-        let h = 0x811c9dc5 >>> 0;
-        for (let e = s0 + 1; e <= n; e++) {
-          h = Math.imul(h ^ qc[e - 1], 0x01000193) >>> 0;
-          if (e >= n - 1) ask(s0, e, h);
-        }
+        for (let e = Math.max(s0 + 1, n - 1); e <= n; e++) ask(s0, e);
       }
     }
   }
@@ -440,9 +354,7 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
 
 /** Segment bytes using the geometry's own groupings — leaf-parent
  *  nodes from the perceived tree, with consecutive bare leaves merged
- *  into one segment.  Each segment's gist is perceived from its bytes
- *  IN ISOLATION, so the same content has the same gist regardless of
- *  where it appears. */
+ *  into one segment. */
 export function segment(ctx: MindContext, bytes: Uint8Array): Segment[] {
   const tree = perceive(ctx, bytes);
   const out: Segment[] = [];
@@ -454,7 +366,6 @@ export function segment(ctx: MindContext, bytes: Uint8Array): Segment[] {
       out.push({
         start: pendingStart,
         end: pendingEnd,
-        v: gistOf(ctx, bytes.subarray(pendingStart, pendingEnd)),
       });
     }
     pendingStart = -1;
@@ -472,7 +383,7 @@ export function segment(ctx: MindContext, bytes: Uint8Array): Segment[] {
       flush();
       let end = start;
       for (const c of n.kids) end += c.leaf?.length ?? 0;
-      out.push({ start, end, v: gistOf(ctx, bytes.subarray(start, end)) });
+      out.push({ start, end });
       return end;
     }
     flush();
@@ -485,21 +396,13 @@ export function segment(ctx: MindContext, bytes: Uint8Array): Segment[] {
   return out;
 }
 
-/** How far recognition's exact sweep reaches from every start: `W⁴ + 2r`.
- *  A stored form longer than this is read only at the stream's edges. */
-export function sweepReach(ctx: MindContext): number {
-  const W = ctx.space.maxGroup;
-  return chainReach(W) * W * W + 2 * ctx.space.seats.length;
-}
-
 /** THE THINGS a span of bytes holds — the one entity reader of the walk's
- *  pivot (`pivotInto`) and the engine's derive-through (`entityProposals`):
+ *  pivot (`pivotsOf`) and the engine's derive-through (`entityProposals`):
  *  every stored form recognition reads in the bytes, and in their canonical
  *  spelling, that a deposit learnt WHOLE and that leads on.  The canonical
  *  spelling is the canonical class read WITHOUT an index — a deposit spelled
  *  `gustaf molander` is found in `Gustaf Molander` — at the cost of one more
- *  memoised recognition (a `canonResolve` scan of every span found the same
- *  forms at O(L²) probes).  Each thing with its span in the bytes and whether
+ *  memoised recognition.  Each thing with its span in the bytes and whether
  *  the canonical spelling held it; first occurrence per node, exact spelling
  *  first, in recognition's order. */
 export function thingsIn(
@@ -531,22 +434,12 @@ export function thingsIn(
   const reach = sweepReach(ctx);
   const n = bytes.length;
   if (n > reach) {
-    const W = ctx.space.maxGroup;
     const half = Math.ceil(reach / 2);
-    const windows = windowIds(ctx, bytes);
     const N = corpusN(ctx);
-    const cap = boundFor(N) + 1;
     for (let p = 0; p + half <= n; p += half) {
-      let best: number | null = null, rarest = Infinity;
-      for (let o = p; o + W <= p + half; o++) {
-        const id = windows.get(o);
-        if (id === undefined) continue;
-        const r = windowRarity(ctx, id, cap);
-        if (r > 0 && r < rarest) [best, rarest] = [id, r];
-      }
+      const best = rarestWindow(ctx, bytes, hubBound(ctx), [[p, p + half]]);
       if (best === null) continue;
-      const climb = edgeAncestors(ctx, best, N, undefined, true);
-      if (climb.saturated) continue;
+      const climb = edgeAncestors(ctx, best, N, sharedReachMemo(ctx));
       for (const root of climb.roots) {
         if (seen.has(root)) continue;
         // The thing's first `reach + 1` bytes decide most roots: shorter, it

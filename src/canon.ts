@@ -96,18 +96,6 @@ function asciiCanon(bytes: Uint8Array): Uint8Array {
   return o === n ? out : out.slice(0, o);
 }
 
-/** 32-bit FNV-1a over a canonical key — the integer the store's canon index
- *  is keyed on.  Same construction as the node table's content hash; a
- *  collision is resolved by verifying canon(stored) === key, never trusted. */
-export function canonHash(key: Uint8Array): number {
-  let h = 0x811c9dc5 >>> 0;
-  for (let i = 0; i < key.length; i++) {
-    h ^= key[i];
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h >>> 0;
-}
-
 /** The span of `bytes` between its first and last non-whitespace byte — the
  *  QUESTION, with the caller's edge spacing dropped.  Returns a subarray (no
  *  copy), and the original when there is nothing to trim.

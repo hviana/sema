@@ -1,80 +1,82 @@
 # Factored Machinery — One Definition, Many Consumers
 
 > **Law:** every operation that more than one layer relies on is defined once
-> and imported everywhere. A second copy is a write/read drift waiting to
-> happen. A copy moved into a consumer hides who owns the gate.
+> and imported everywhere. A second copy drifts from the first, and the write
+> side stops meaning what the read side asks. A copy moved into a consumer hides
+> who owns the gate.
 
-Each row is a contract that broke at least once when it existed twice:
+Before writing a reading, look for it here. A row says what the definition
+settles; its own document says why.
 
-- `contentBoundaries` carried its own hash loop;
-- the ingest cache re-implemented deposit, then the pair law;
-- recall spelled its own fragment test.
+## Bytes and the fold
 
-## Single-definition contracts
+- `contentLevels`, `contentTree` (`geometry.ts`): where a stream is cut, and the
+  one shape it folds to, for vectors and for identity (`fold-contract.md`).
+- `hashOf`, `SpanHashes` (`bytes.ts`): the hash of a span's content: node keys,
+  canonical keys, the fold's split.
+- `latin1`, `bytesKey` (`bytes.ts`): the injective key of a byte string, and of
+  a sequence of them.
+- `foldTree`, `exactNode` (`mind/primitives.ts`): a stream's exact node, each
+  branch named as `intern` names it (`branchNaming`).
+- `canonicalWindows`, `flatId`, `windowIds` (`mind/canonical.ts`): deposits
+  intern windows of `W−1` and `W`; reads probe any span as one flat branch.
+- `sharedStretches`, `orderedRuns` (`mind/align.ts`): the runs two byte strings
+  share; `offsetCanon`: a canonical reading that keeps the offsets.
 
-- `contentLevels` (`geometry.ts`): the boundary rule: cuts and levels from one
-  rolling hash (`fold-contract.md`).
-- `groupByLevel` / `foldSlice` (`geometry.ts`): the tree's shape, written once
-  over two algebras (vector and identity).
-- `twoEndedSeat` (`sema.ts`): the seat algebra: low seats for the first half,
-  high seats for the second.
-- `isChunk` (`sema.ts`): the smallest grouped unit, a node whose children are
-  all leaves.
-- `exactNode` / `branchNaming` (`mind/primitives.ts`): exact lookup: the
-  identity fold, naming a branch exactly as `intern` does.
-- `canonicalWindows` / `flatId` / `windowIds` (`mind/canonical.ts`): the window
-  contract: deposits intern windows of `W−1` and `W`, and reads probe spans as
-  flat branches.
-- `leadsSomewhere` / `learntWhole` (`store.ts`, memoized in `traverse.ts`):
-  admission: `hasNext || hasHalo`; what a deposit learnt whole (`store.md`), a
-  thing when it leads on.
-- `boundFor` / `corpusN` / `hubBound` / `hubCap` (`geometry.ts`,
-  `mind/traverse.ts`): the scale and its cap (`bounded-reads.md`).
-- `sharedReachMemo` (`mind/traverse.ts`): one `AncestorReach` memo for every
-  `reachOf`/`edgeAncestors` voter.
-- `answersOtherQuestions` (`mind/traverse.ts`): the fragment predicate: inside
-  other forms, several or only inherited continuations, the question partly
-  outside (`evidence.md`).
-- `otherInstance` (`mind/traverse.ts`): another instance of the question,
-  refused by recall's anchor and bridge, fusion, CAST and the join
-  (`evidence.md`).
-- `heldWithin` (`mind/traverse.ts`): the piece: a node a larger form holds
-  (parents or containers); its negation is a deposited top.
-- `thingsIn` (`mind/recognition.ts`): the things a span holds, exact or
-  canonical, learnt whole and leading on (the walk's pivot, derive-through).
-- `instanceCap` (`geometry.ts`): the instance scale `2·len`: the cap on reading
-  a form as another instance of the question.
-- `spanHalo` (`mind/traverse.ts`): a span's company: halos of the oldest
-  contexts its windows reach that hold it (a use, synonym tier).
-- `licensedSubstitution` / `substitutionGrade` (`mind/traverse.ts`): the licence
-  of a transfer, every substitution's one grade (`exact-vs-approximate.md`).
-- `pairVariants` (`mind/junction.ts`): a pair up to synonyms: each side or both
-  a halo sibling; `licensedVariants` keeps each side's best grade.
-- `junctionContainersFrom` + `WalkCache` (`mind/junction.ts`): the
-  content-addressed ascent of the bridge and attention.
-- `joinWithBridge` (`mind/resonance.ts`): joining two results outside the
-  search: `bridge(left, right)`, or a bare join traced as `bridgeMiss`.
-- `bytesKey` (`bytes.ts`): the content key of a sequence of byte strings,
-  length-prefixed, so injective for arbitrary bytes (`test/02`).
-- `dismissedKnownContent` (`mind/bridge.ts`): the gap guard shared by
-  substitution and CAST: no dismissed window may resolve as known content.
-- `locate` / `alignGraded` / `frameSlots` / `project` (`mind/match.ts`): the
-  matcher family; gates belong to the consumers (`match-project.md`).
-- `witness` / `windowIndex` (`mind/evidence.ts`): order-free W-window coverage,
-  the evidence reading (`evidence.md`).
-- `closed` / `admissible` / `advance` / `closeOver` / `unexplainedSpans`
-  (`mind/derivation.ts`): the closure law, its span algebra and its engine
+## The graph
+
+- `leadsSomewhere`, `learntWhole` (`store.ts`): an edge or a halo; what a
+  deposit learnt whole. `thingsIn` (`mind/recognition.ts`): the things a span
+  holds, learnt whole and leading on, exact or canonical.
+- `heldWithin` (`mind/traverse.ts`): a piece, a node some larger form holds. Its
+  negation is a deposited top.
+- `corpusN` and the caps read off it (`mind/scale.ts`, `geometry.ts`)
+  (`bounded-reads.md`).
+- `edgeAncestors` over `sharedReachMemo` (`mind/traverse.ts`): the climb from a
+  node to the contexts above it.
+- `holdersFrom` (`mind/holders.ts`): the ascent that says who holds a span, for
+  the junction, the windows and the roles.
+- `rarestWindow` (`mind/windows.ts`): the window that singles a span out, where
+  a climb from one window of it starts.
+
+## Which continuation, and what stands for what
+
+- `chooseNext`, `chainNext`, `answersOtherQuestions` (`mind/choice.ts`): the
+  continuation the evidence prefers, the next link the question names, and the
+  fragment whose continuations answer other questions (`evidence.md`).
+- `substitutionGrade` (`mind/substitution.ts`): how far one span stands for
+  another (`exact-vs-approximate.md`); `licensedVariants` (`mind/junction.ts`):
+  a pair up to such synonyms.
+- `locate`, `alignGraded`, `project` (`mind/match.ts`): the matcher family; the
+  gates belong to the consumers (`match-project.md`).
+- `joinWithBridge` (`mind/resonance.ts`): two results joined outside the search,
+  by a learnt connector or bare, traced as `bridgeMiss`.
+
+## Evidence, judgement and price
+
+- `witness`, `saysIn`, `evidenceOf`, `survives` (`mind/evidence.ts`): what
+  covers a form, what a span says, what several readings add up to, and what a
+  form may lose (`evidence.md`).
+- `Held` (`mind/held.ts`) and `judge` (`mind/licence.ts`): whether the question
+  asks a stored form, and whether that answers it (`licence.md`).
+- `closed`, `admissible`, `advance`, `closeOver`, `unexplainedSpans`
+  (`mind/derivation.ts`): the closure law, its engine and its span algebra
   (`closure.md`).
-- `Precomputed` (`mind/pipeline-mechanism.ts`): the per-response shared analyses
-  (`memoization.md`).
-- `weigh` (`mind/pipeline.ts`): the price, `moves + PASS·unaccounted`
-  (`cost-model.md`).
+- `lightestDerivation` (`derive/`) and the ladder of `mind/graph-search.ts`: the
+  search and its one currency (`cost-model.md`).
+
+## What is kept and counted
+
+- `Precomputed` (`mind/pipeline-mechanism.ts`): what the mechanisms of one
+  response share (`memoization.md`).
+- `LifeMemo` (`memo.ts`): how a memo kept for a lifetime is made, budgeted and
+  dropped (`caches.md`).
 - `Meter` (`meter.ts`): every counter name (`meter.md`).
 
 ## Pins
 
-- `test/137` — the law lives once and below: no hand-built transition outside
-  `advance`, no inline re-spelling of a law reading, and no dead export.
-- `test/47` — the frame reading split into matcher, inventory and gate.
-- `test/50` — CAST's shared guards: dismissed content, the frame from
-  `AGREEMENT` and `dominates`.
+- `test/137` — the law is defined once and below every layer, no transition is
+  built outside `advance`, no export is dead, and a lifetime memo is a
+  `LifeMemo`.
+- `test/02` — `bytesKey` is injective.
+- `test/148` — `exactNode` names what the full fold names.

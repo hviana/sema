@@ -1,9 +1,8 @@
 /**
  * Small deterministic pseudo-random number generator (mulberry32).
  *
- * Pure ECMAScript. It is used so that the random orthogonal rotation of the
- * RaBitQ quantizer rotation is reproducible and can be
- * regenerated after (de)serialization without storing large matrices.
+ * Pure ECMAScript. It makes the random orthogonal rotation of the RaBitQ
+ * quantizer reproducible, so it is regenerated from its seed instead of stored.
  */
 export class Prng {
   private state: number;

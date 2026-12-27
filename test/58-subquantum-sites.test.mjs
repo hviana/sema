@@ -1,12 +1,9 @@
 // 58-subquantum-sites.test.mjs — at hub scale, a recognised form shorter
-// than one river window (W) is CHANCE, not evidence.
+// than one window (W) is CHANCE, not evidence.
 //
-// recognition.emit is the single choke point every pass emits sites through
-// (structural subtree, chunk sub-runs, canonical leaf-id chains, edge trims).
-// Below W, byte overlap carries no identity information — the SAME quantum
-// floor identityBar prices ("below one river window, byte overlap is chance")
-// and the bridge's attestedQ applies ("spans shorter than W carry no window of
-// their own and can never substitute"). No new constant.
+// recognition.emit is the single choke point every pass emits sites through.
+// Below W, byte overlap carries no identity information, the same floor
+// substitution applies.
 //
 // Scoped to hub scale by the same `atomsAreHubs` switch that already guards
 // byte atoms, and for the same reason: on a SMALL store a two-byte fact is
@@ -15,15 +12,8 @@
 // edge off. A span covering the WHOLE query is exempt — then it is not a
 // coincidental fragment of something longer, it is the question.
 //
-// THE LIVE SHAPE (17.9M-node trained store): "In which country is the Eiffel
-// Tower?" recognised the form "hi" — the i=0 sub-run of the fold chunk "hich"
-// in "In w[hi]ch" — alongside "the" and "Eiffel Tower". The canonical pass's
-// own comment already names this coincidence ('"hi" resolving out of
-// "W[hi]ch"'). After this rule only "Eiffel Tower" survives.
-//
-// NOT claimed here: that removing those sites fixes that query. It does not:
-// cover still grounds a greeting there through a 2-byte span that does NOT
-// come from `sites`. This test pins the site rule only.
+// THE SHAPE: "In which country is the Eiffel Tower?" holds the form "hi" inside
+// "In w[hi]ch", beside "Eiffel Tower".
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -44,7 +34,7 @@ test("1. a sub-quantum coincidental substring is not a recognised site", async (
     ["What is the capital of Italy?", " The capital of Italy is Rome."],
   ]);
   const { recognise } = await import("../dist/src/mind/recognition.js");
-  const { corpusN } = await import("../dist/src/mind/traverse.js");
+  const { corpusN } = await import("../dist/src/mind/scale.js");
   const { atomIsHub } = await import("../dist/src/geometry.js");
   const N = corpusN(mind);
   const W = mind.space.maxGroup;

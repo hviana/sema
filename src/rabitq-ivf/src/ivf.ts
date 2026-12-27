@@ -3,17 +3,15 @@
 //
 // The collection is a flat set of CLUSTERS.  Each cluster has a binary PIVOT
 // code and holds its member codes in fixed-size CHUNK blobs.  Inserting is
-// "route + append": Hamming-scan the pivot table (RAM-resident, tiny) for the
-// nearest cluster, then append the code to that cluster's tail chunk — no
-// graph walk, no neighbour rewiring, so insert cost is essentially FLAT in
-// collection size (the pivot scan is K = N/⌀cluster comparisons of a few
-// dozen machine words; at 10M vectors that is ~0.1 ms of pure arithmetic).
-// A graph-based index pays a beam search of dozens of random storage reads
-// per insert here — route + append pays none.
+// "route + append": Hamming-scan the pivot table (RAM-resident, tiny; in two
+// levels once it is large, see "routing") for a nearest cluster, then append the
+// code to that cluster's tail chunk — no graph walk, no neighbour rewiring, so
+// insert cost is essentially FLAT in collection size.
 //
 // Querying ranks every pivot with the accurate RaBitQ estimator (one LUT pass
 // per pivot), then linearly scans the NPROBE nearest clusters' chunks with
-// the same estimator, keeping the top k in a bounded heap.  Per-query storage
+// the same estimator, keeping the top k in a bounded heap (a query that is
+// itself a code is compared by Hamming distance).  Per-query storage
 // reads are bounded by nprobe × (chunks per cluster) — a CONSTANT once the
 // collection is large enough to split, independent of N.
 //
@@ -22,7 +20,8 @@
 // from the first), members are MEDIAN-split on the two-seed margin (two exact
 // halves — nearer-seed assignment degenerates on tie-heavy distributions and
 // cascades cluster count), and both halves get fresh majority-bit pivots.
-// No RNG anywhere — the index is a pure function of the insertion sequence.
+// No RNG but the rotation's, which is seeded — the index is a pure function of
+// the seed and the sequence of writes.
 //
 // Durability follows the store discipline used across Sema: WAL journal,
 // batched caller-owned transactions (upsertMany), 1 KiB pages, and a 64 MiB
@@ -129,7 +128,8 @@ class Chunk {
   }
 }
 
-/** Bounded max-heap of (distance, ext) — keeps the k SMALLEST distances. */
+/** Bounded max-heap of (distance, ext) — keeps the k SMALLEST distances, and of
+ *  equal ones the lowest ids: what is kept is the hits', not their storage's. */
 class TopK {
   readonly ds: Float64Array;
   readonly ids: Float64Array;
@@ -141,6 +141,11 @@ class TopK {
   get worst(): number {
     return this.size < this.k ? Infinity : this.ds[0];
   }
+  /** Whether slot `i` ranks after slot `j`. */
+  private after(i: number, j: number): boolean {
+    const { ds, ids } = this;
+    return ds[i] > ds[j] || (ds[i] === ds[j] && ids[i] > ids[j]);
+  }
   push(d: number, id: number): void {
     const { ds, ids } = this;
     if (this.size < this.k) {
@@ -150,7 +155,7 @@ class TopK {
       for (;;) { // sift up
         if (i === 0) break;
         const p = (i - 1) >> 1;
-        if (ds[p] >= ds[i]) break;
+        if (!this.after(i, p)) break;
         const td = ds[p], ti = ids[p];
         ds[p] = ds[i];
         ids[p] = ids[i];
@@ -160,15 +165,15 @@ class TopK {
       }
       return;
     }
-    if (d >= ds[0]) return;
+    if (d > ds[0] || (d === ds[0] && id > ids[0])) return;
     ds[0] = d;
     ids[0] = id;
     let i = 0;
     for (;;) { // sift down
       const l = 2 * i + 1, r = l + 1;
       let m = i;
-      if (l < this.size && ds[l] > ds[m]) m = l;
-      if (r < this.size && ds[r] > ds[m]) m = r;
+      if (l < this.size && this.after(l, m)) m = l;
+      if (r < this.size && this.after(r, m)) m = r;
       if (m === i) break;
       const td = ds[m], ti = ids[m];
       ds[m] = ds[i];
@@ -181,9 +186,11 @@ class TopK {
   drain(): IvfHit[] {
     const out: IvfHit[] = new Array(this.size);
     for (let i = 0; i < this.size; i++) {
-      out[i] = { id: this.ids[i], distance: this.ds[i] < 0 ? 0 : this.ds[i] };
+      out[i] = { id: this.ids[i], distance: this.ds[i] };
     }
-    out.sort((a, b) => a.distance - b.distance);
+    out.sort((a, b) => a.distance - b.distance || a.id - b.id);
+    // an estimate may fall under 0: a distance may not, once the order is told
+    for (const hit of out) hit.distance = Math.max(0, hit.distance);
     return out;
   }
 }
@@ -213,18 +220,16 @@ export class IvfIndex {
   private totalSlots = 0;
   private nextId = 1;
 
-  /** Storage row reads (chunk blob fetches) — the cache-independent
-   *  scalability witness, same discipline as the graph index it replaces. */
+  /** Chunks asked for, cached or not — the cache-independent
+   *  scalability witness. */
   reads = 0;
   lastQueryDistComps = 0;
   lastQueryStorageReads = 0;
 
   // Per-transaction write-back buffer of dirty chunks, doubling as a CLEAN
-  // read cache when a memory budget was granted.  The `reads` counter counts
-  // SQLite fall-throughs only, so with `cacheSizeMb: 0` clean retention is
-  // DISABLED (dirty chunks must still buffer within a transaction — that is
-  // write coalescing, not read caching) and every re-fetch is an honest
-  // storage read.  Budget-derived cap; flushed entries stay readable from
+  // read cache when a memory budget was granted.  With `cacheSizeMb: 0` clean
+  // retention is DISABLED (dirty chunks must still buffer within a transaction —
+  // that is write coalescing, not read caching).  Budget-derived cap; flushed entries stay readable from
   // SQLite, so eviction is safe anywhere outside the dirty set.
   private readonly chunkCache = new Map<number, Chunk>();
   private readonly dirtyChunks = new Set<number>();
@@ -510,13 +515,13 @@ export class IvfIndex {
 
   /** Fetch a chunk, serving dirty/cached copies first.  `retain` controls
    *  whether a clean fetch enters the cache — read-only consumers pass the
-   *  cacheEnabled flag so the `cacheSizeMb: 0` mode stays honestly uncached;
+   *  cacheEnabled flag so the `cacheSizeMb: 0` mode stays uncached;
    *  writers always retain (the copy is about to become dirty). */
   private chunkAt(cid: number, seq: number, retain = true): Chunk {
+    this.reads++;
     const key = cid * SEQ_SPAN + seq;
     const hit = this.chunkCache.get(key);
     if (hit !== undefined) return hit;
-    this.reads++;
     const row = this.sSelChunk.get(key) as [Uint8Array] | undefined;
     const c = new Chunk(row ? row[0] : new Uint8Array(this.chunkBytes));
     if (retain) this.cacheChunk(key, c);
@@ -577,8 +582,8 @@ export class IvfIndex {
   // ── routing ─────────────────────────────────────────────────────────────
   //
   // TWO-LEVEL: a flat pivot scan is O(K) per insert with K growing as N/2048,
-  // which quietly becomes the dominant insert cost at millions of vectors
-  // (profiled: 33% of a 400k bulk load, and rising).  Pivots are therefore
+  // which becomes the dominant insert cost at millions of vectors.  Pivots are
+  // therefore
   // grouped into SUPER-GROUPS of SUPER_G consecutive cids; each group carries
   // a majority-bit super-pivot (pure RAM, derived — rebuilt from centCodes on
   // open, marked stale when any member pivot changes).  Routing scans the
@@ -718,6 +723,7 @@ export class IvfIndex {
     for (let cid = 0; cid < this.K; cid++) {
       // Empty clusters can exist transiently after a compact; skip.
       if (this.centEntries[cid] === 0) continue;
+      this.lastQueryDistComps++;
       const d = this.quantizer.estimate(this.centCodes, cid * cb, q);
       top.push(d, cid);
     }
@@ -730,6 +736,7 @@ export class IvfIndex {
     const cc = this.centCodes;
     for (let cid = 0; cid < this.K; cid++) {
       if (this.centEntries[cid] === 0) continue;
+      this.lastQueryDistComps++;
       top.push(
         this.quantizer.codeDistanceBytes(
           code,
@@ -769,9 +776,8 @@ export class IvfIndex {
   }
 
   /** Insert-or-update with ONE vmap probe.  The point probe is a real cost
-   *  at bulk-load rates (statement dispatch + a B-tree descent per row —
-   *  profiled as the single largest insert-path term), so the presence check
-   *  and the update lookup share it. */
+   *  at bulk-load rates (statement dispatch + a B-tree descent per row), so the
+   *  presence check and the update lookup share it. */
   upsert(ext: number, code: Uint8Array): void {
     const row = this.sSelVmap.get(ext) as
       | [number, number, number, number]
@@ -980,8 +986,7 @@ export class IvfIndex {
   /** Bit-majority sample size per split side.  A pivot is a routing aid, not
    *  a stored value: the majority bit of a 512-member deterministic sample
    *  agrees with the full-population majority except on near-tied bits,
-   *  where either choice routes equally well — and counting every member of
-   *  a 4096-entry cluster was 25% of bulk-load CPU (profiled). */
+   *  where either choice routes equally well. */
   private static readonly MAJORITY_SAMPLE = 512;
 
   /** Majority-bit code of the side's members (the binary centroid), or null
@@ -1055,9 +1060,9 @@ export class IvfIndex {
       c.exts[slot] = exts[i];
       c.buf.set(codes[i], c.codeAt(slot, cb));
       c.n = slot + 1;
-      // (ext, id, cid, seq, slot) — flushed below as multi-row replaces; one
-      // statement dispatch per member made vmap rewriting the dominant split
-      // cost (an entry is rewritten at every split it lives through).
+      // (ext, id, cid, seq, slot) — flushed below as multi-row replaces: an entry
+      // is rewritten at every split it lives through, and one statement dispatch
+      // per member would dominate the split.
       vrows.push(exts[i], ids[i], cid, seq, slot);
       slot++;
       entries++;
@@ -1083,8 +1088,7 @@ export class IvfIndex {
    *  batch width) — REPLACE semantics on the ext primary key. */
   private readonly vmapBatchStmts = new Map<number, StatementSync>();
   // 5 params/row → 320 params per dispatch.  Wider batches lose more to the
-  // per-argument spread/bind overhead than they save in dispatches (measured
-  // at 256 rows: the spread itself became 15% of a bulk load).
+  // per-argument spread/bind overhead than they save in dispatches.
   private static readonly VMAP_BATCH = 64;
 
   private vmapBatchStmt(rows: number): StatementSync {
@@ -1185,13 +1189,13 @@ export class IvfIndex {
         if (anyDead === 0) {
           for (let s = 0; s < n; s++, off += cb) {
             const d = distAt(c.buf, off);
-            if (d < top.worst) top.push(d, c.exts[s]);
+            if (d <= top.worst) top.push(d, c.exts[s]);
           }
         } else {
           for (let s = 0; s < n; s++, off += cb) {
             if (c.isDead(s)) continue;
             const d = distAt(c.buf, off);
-            if (d < top.worst) top.push(d, c.exts[s]);
+            if (d <= top.worst) top.push(d, c.exts[s]);
           }
         }
       }

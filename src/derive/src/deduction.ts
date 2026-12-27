@@ -55,8 +55,8 @@ export interface Rule<I> {
    *     the CHEAPEST of any rule that reaches it, every other route discarded.
    *     The shortest-path monoid (min, +) that makes the search admissible and
    *     output-sensitive.
-   *   • `"sum"` — evidence pooling: EVERY firing of a sum rule contributes its
-   *     cost to the SAME conclusion (accumulated in {@link
+   *   • `"sum"` — evidence pooling: EVERY sum rule contributes its cost, once,
+   *     when the last of its premises is finalised, to the SAME conclusion (accumulated in {@link
    *     DeductionSystem.pool}), instead of competing to be the one cheapest
    *     route.  The (+, +) monoid a consensus vote needs — several
    *     independent premises corroborating one conclusion — kept deliberately
@@ -93,8 +93,8 @@ export interface DeductionSystem<I> {
 
   /**
    * Lazily generate the demanded rules that have `item` among their premises.
-   * Called once, when `item` is finalised. `costOf` returns the finalised cost
-   * of any item (Infinity if not yet known) — use it for backward-demand /
+   * Called once, when `item` is finalised. `costOf` returns the best cost any
+   * item is known to have so far (Infinity if none) — use it for backward-demand /
    * boundary filtering, e.g. drop a rule whose other premises are still open or
    * whose conclusion can no longer beat the best goal.
    */
@@ -171,18 +171,23 @@ export function lightestDerivation<I>(
     const key = system.key(item);
     if (rule?.combine === "sum" && system.pool) {
       // Evidence pooling: accumulate this firing rather than compete for the
-      // cheapest — see {@link Rule.combine}.  The premises are already
-      // finalised (the caller only relaxes a rule once every premise's cost
-      // is known), so their derivations can be read back immediately.
+      // cheapest — see {@link Rule.combine}.  The premises are all finalised
+      // (a sum rule fires at the last of them), so their derivations can be
+      // read back immediately.
       const premises = rule.premises.map((p) =>
         reconstruct(p, system, g, proof)
       );
       const prior = system.pool.get(key);
-      system.pool.set(key, {
-        item,
-        cost: (prior?.cost ?? 0) + cost,
-        contributions: [...(prior?.contributions ?? []), { rule, premises }],
-      });
+      if (prior === undefined) {
+        system.pool.set(key, {
+          item,
+          cost,
+          contributions: [{ rule, premises }],
+        });
+      } else {
+        prior.cost += cost;
+        prior.contributions.push({ rule, premises });
+      }
       return;
     }
     const current = g.get(key);
@@ -197,6 +202,10 @@ export function lightestDerivation<I>(
 
   for (const { item, cost } of system.axioms()) relax(item, cost, null);
 
+  // The finalised items.  A min rule may fire on a premise still open (a
+  // cheaper one fires it again); a sum rule counts once, on final costs.
+  const closed = new Set<string>();
+
   while (agenda.size > 0) {
     const { value } = agenda.pop() as { value: { key: string; g: number } };
     if (stats) stats.pops++;
@@ -205,6 +214,7 @@ export function lightestDerivation<I>(
     // recorded for the same item.
     if (value.g !== g.get(key)) continue;
 
+    closed.add(key);
     const item = items.get(key) as I;
     if (system.isGoal(item)) {
       return reconstruct(item, system, g, proof);
@@ -213,9 +223,11 @@ export function lightestDerivation<I>(
     for (const rule of system.rules(item, costOf)) {
       let sum = rule.cost;
       let ready = true;
+      const pools = rule.combine === "sum" && system.pool !== undefined;
       for (const p of rule.premises) {
-        const pc = g.get(system.key(p));
-        if (pc === undefined) {
+        const pk = system.key(p);
+        const pc = g.get(pk);
+        if (pc === undefined || (pools && !closed.has(pk))) {
           ready = false;
           break;
         }
@@ -233,11 +245,9 @@ function reconstruct<I>(
   g: Map<string, number>,
   proof: Map<string, Rule<I> | null>,
 ): Derivation<I> {
-  // Iterative post-order over the derivation hypergraph.  In the rewrite
-  // search every rule has one premise, so the derivation is a chain whose
-  // length equals the number of frontier edges — which, with long inputs,
-  // can exceed the call stack.  Multi-premise rules (the test-suite bridge
-  // case) are handled by the same explicit stack.
+  // Iterative post-order over the derivation hypergraph: a chain of
+  // one-premise rules is as long as the input it covers, which can exceed the
+  // call stack.
   const done = new Map<string, Derivation<I>>();
   const stack: I[] = [item];
 

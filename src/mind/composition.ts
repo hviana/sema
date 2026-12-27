@@ -19,22 +19,21 @@ import type {
   Site,
 } from "./graph-search.js";
 import { canonResolve, read, resolve } from "./primitives.js";
-import { twoQuanta } from "../geometry.js";
-import { indexOf } from "../bytes.js";
-import {
-  answersOtherQuestions,
-  askedEvidence,
-  guidedFirst,
-  heldPoints,
-  hubBound,
-  offsetCanon,
-  scaffoldSpans,
-} from "./traverse.js";
+import { dominates, twoQuanta } from "../geometry.js";
+import { bytesEqual, concatBytes, indexOf } from "../bytes.js";
+import { answersOtherQuestions, guidedFirst } from "./choice.js";
+import { heldPoints } from "./points.js";
+import { hubBound } from "./scale.js";
+import { offsetCanon } from "./align.js";
 import { conceptHop } from "./match.js";
 import { bridge } from "./resonance.js";
-import { liftAnswer, liftedScaffolding, segRestatesQuery } from "./types.js";
 import { decodeText } from "./rationale.js";
-import { insideAnsweredTurn, restates } from "./derivation.js";
+import {
+  insideAnsweredTurn,
+  restates,
+  type Span,
+  unionSpans,
+} from "./derivation.js";
 import type { RationaleItem } from "./rationale.js";
 import { rItem, rNode, traceDerivation } from "./trace.js";
 import type { MechanismResult, Precomputed } from "./pipeline-mechanism.js";
@@ -100,10 +99,10 @@ export function offerConnectors(
   const answerOf = (n: number) => guidedFirst(ctx, n) ?? n;
   // A site's continuation already present elsewhere in the query is stale
   // transcript evidence: cover still needs the site for structural context,
-  // but liftAnswer will trim that continuation as already answered. Offering
+  // but the answer leaves that continuation out as already said. Offering
   // pairwise/n-ary bridges for it can only create connectors that are later
   // discarded — a semantically neutral gate (it removes work whose product
-  // liftAnswer throws away), and a cumulative (multi-turn) query is exactly
+  // `voicedParts` leaves out), and a cumulative (multi-turn) query is exactly
   // where such already-answered continuations recur.
   const answered = { at: 0 };
   const ordered = [...sites]
@@ -121,23 +120,18 @@ export function offerConnectors(
         // rest. The `+ 1` is what makes the test exact rather than a
         // truncation: a result of exactly `query.length + 1` bytes is known to
         // be too long, and anything shorter is the candidate's COMPLETE
-        // content, so the substring test below is the same test as before. (The
-        // same overflow probe bridge.ts:256 already uses.)
+        // content, so the substring test below reads all of it.
         //
         // This loop runs up to hubBound(ctx) = √N reads PER SITE, and only on a
         // multi-turn response — `answeredSpans` is empty for a plain respond(),
-        // so the probe does not execute there. The cap cannot reduce the read
-        // COUNT — only a semantic change to the "already answered" test could —
-        // but it bounds each read by the query instead of by the corpus, which
-        // is what bounded-reads.md asks for and what rescues a SHORT query: at
-        // 3 bytes this reads 4 bytes per candidate instead of the ~231 it
-        // averaged before.
+        // so the probe does not execute there. The cap bounds the size of each
+        // read by the query, not their count.
         const bytes = read(ctx, answer, query.length + 1);
         // THE CONTENT READING of the same exclusion: the site's own
         // continuation already occurs in the query, so voicing it back adds
         // nothing.  It is the restatement law with no `proper` flag — the
         // containment reading that also admits the whole query.
-        return restates(query, bytes, 0);
+        return restates(query, bytes, 0, { equate: ctx.canon });
       });
     });
   const pairwise = new Set<string>();
@@ -228,8 +222,8 @@ export function offerConnectors(
 }
 
 /** The sites the cover stands on before the climb's points: recognition's,
- *  rid of fragments that answer other questions.  One reading for the run and for `readsPoints`; only the run
- *  traces and meters it. */
+ *  rid of fragments that answer other questions.  One reading for the run and for
+ *  `readsPoints`; only the run traces and meters it. */
 export function coverSites(
   ctx: MindContext,
   query: Uint8Array,
@@ -242,22 +236,18 @@ export function coverSites(
   // THE QUESTION ITSELF, HELD WHOLE, IS THE COVER.  A site that is all of the
   // question is one move with nothing left unaccounted: no cover over its
   // pieces can weigh less (each further piece is a further move, each byte
-  // left out a PASS).  So its pieces are not read at all — judging each of
-  // them (`answersOtherQuestions`) was four fifths of a verbatim question's
-  // cover on the 900 MB store.
+  // left out a PASS).  So its pieces are not read at all.
   const whole = sites.find((s) => s.start === 0 && s.end === query.length);
   if (
     whole !== undefined &&
-    !answersOtherQuestions(ctx, whole.payload, query.length, query.length)
+    !answersOtherQuestions(ctx, whole.payload, query.length)
   ) return [whole];
 
-  // A FRAGMENT ANSWERS OTHER QUESTIONS (traverse.ts) — and the cover used to
-  // account the fragment's bytes as explained by the stranger's answer.  So
-  // does a piece of such a site: the question's subject is the whole it was
-  // refused as, and `Robert` inside `When did Robert Constantin die?` is
-  // another entity, whose father the cover voiced.
+  // A FRAGMENT ANSWERS OTHER QUESTIONS (choice.ts).  So does a piece of such a
+  // site: the question's subject is the whole it was refused as, and `Robert`
+  // inside `When did Robert Constantin die?` is another entity.
   const refused = sites.filter((s) =>
-    answersOtherQuestions(ctx, s.payload, query.length, s.end - s.start)
+    answersOtherQuestions(ctx, s.payload, s.end - s.start)
   );
   const leading = sites.filter((s) =>
     !refused.some((r) => r.start <= s.start && s.end <= r.end)
@@ -283,11 +273,11 @@ export function coverSites(
 }
 
 /** A FORM THE QUESTION HOLDS UNDER ITS EQUIVALENCE IS A SITE TOO
- *  (traverse.ts, `heldPoints`): the climb proposed it, the canonical
+ *  (points.ts, `heldPoints`): the climb proposed it, the canonical
  *  question's bytes decided it — `Man At Bath` holds the stored `Man at Bath`.
  *  Read once the climb has run (the pipeline reads the cover again then, when
- *  this admits one: `readsPoints`); where recognition already read bytes, its
- *  site stands.  The same bar an argument clears (two quanta), leading
+ *  this admits one: `readsPoints`); a recognised site that covers it stands in its
+ *  place.  The same bar an argument clears (two quanta), leading
  *  somewhere, and not a piece that answers other questions. */
 export function heldSites(
   ctx: MindContext,
@@ -297,17 +287,13 @@ export function heldSites(
   const out: Array<{ start: number; end: number; payload: number }> = [];
   for (const p of heldPoints(ctx, twoQuanta(ctx.space.maxGroup))) {
     if (!ctx.store.hasNext(p.payload)) continue;
-    // A form held with a span left out is a longer reading than the pieces
+    // The whole the question holds is a longer reading than the pieces
     // recognition read inside it: only a site that covers it stands instead.
     if (
-      [...sites, ...out].some((s) =>
-        p.leftOut === true
-          ? s.start <= p.start && s.end >= p.end
-          : s.start < p.end && p.start < s.end
-      )
+      [...sites, ...out].some((s) => s.start <= p.start && s.end >= p.end)
     ) continue;
     if (
-      answersOtherQuestions(ctx, p.payload, query.length, p.end - p.start)
+      answersOtherQuestions(ctx, p.payload, p.end - p.start)
     ) continue;
     out.push(p);
   }
@@ -325,6 +311,109 @@ export interface GroundedPiece {
   moves: number;
 }
 
+/** WHAT A COVER VOICES of the spans it chose, and those it leaves out because
+ *  they only restate the question.  The one selection: the answer is these parts
+ *  joined, and what it is said to carry of the asker's own words
+ *  ({@link scaffoldingOf}) is read off the same ones.
+ *
+ *  What is left out is stale or a step, never evidence against the rest: the
+ *  other spans a derivation chose stand on their own. */
+function voicedParts(
+  ctx: MindContext,
+  query: Uint8Array,
+  segs: readonly Seg[],
+): { restated: Seg[]; parts: Seg[] } {
+  const W = ctx.space.maxGroup;
+  // A substitution (an edge followed from a site, never the site's own text read
+  // back) the question already holds elsewhere is no answer: a recognised PRIOR
+  // TURN carries a genuine continuation, said moments later in the same query.
+  // Under a window bytes agree by chance.
+  const restated = segs.filter((s) =>
+    s.rec &&
+    !restates(query.subarray(s.i, s.j), s.bytes, 0, {
+      equate: ctx.canon,
+      whole: true,
+    }) &&
+    restates(query, s.bytes, W, { equate: ctx.canon, proper: true })
+  );
+  const facts = segs.filter((x) => x.rec && x.node !== undefined);
+  // A subject is a THING — a form a deposit learnt whole — never a fragment
+  // the question's bytes happen to hold (`ountry`, inside `country`, whose
+  // inherited continuation is somebody's fact).
+  const subjectAt = (y: Seg): boolean => {
+    const asked = query.subarray(y.i, y.j);
+    const site = resolve(ctx, asked) ?? canonResolve(ctx, asked);
+    return site !== null && ctx.store.learntWhole(site);
+  };
+  // A CHAIN'S INTERMEDIATE IS NOT VOICED.  A composed fact that voices the
+  // subject of another composed fact — the question span that fact stood on —
+  // is a step toward it, not a second answer (`The performer of Heaven is
+  // Namie Amuro.` before `The place of birth of Namie Amuro is …`).  A
+  // comparison's two facts hold neither one the other's subject, and both stay.
+  const intermediate = (x: Seg): boolean =>
+    facts.some((y) =>
+      y !== x && y.node !== x.node && !(x.i <= y.i && y.j <= x.j) &&
+      subjectAt(y) &&
+      indexOf(
+          offsetCanon(ctx, x.bytes),
+          offsetCanon(ctx, query.subarray(y.i, y.j)),
+          0,
+        ) >= 0
+    );
+  // Two that voice each other's subject are no chain.
+  const steps = facts.filter(intermediate);
+  const ends = segs.some((x) => x.rec && !steps.includes(x));
+  const told = segs.filter((x) =>
+    !restated.includes(x) && !(ends && steps.includes(x))
+  );
+  // WHAT ONE PART ALREADY SAYS IS NOT SAID AGAIN: a fact an earlier one is, or
+  // a part of a window or more that a longer one holds.
+  const voiced = told.filter((y) => y.rec);
+  const again = (x: Seg): boolean =>
+    voiced.some((y) =>
+      restates(y.bytes, x.bytes, W, { proper: true }) ||
+      y.i < x.i && bytesEqual(y.bytes, x.bytes) &&
+        (x.bytes.length >= W || x.node !== undefined)
+    );
+  const said = told.filter((x) => !x.rec || !again(x));
+  const recognised = said.filter((s) => s.rec);
+  if (recognised.length === 0) return { restated, parts: [] };
+  const first = said.indexOf(recognised[0]);
+  const last = said.lastIndexOf(recognised[recognised.length - 1]);
+  if (first < last) return { restated, parts: said.slice(first, last + 1) };
+  // THE PRODUCT DOES NOT VOICE THE ASK.  Around a dominating form, an edge run
+  // of scaffolding a window long is the question's ASK (`Why did … 's wife
+  // die?`): the answer is the form's replacement alone — voicing the ask would
+  // also make the walk read it as said.  Shorter runs are glue (`2+2.` → `4.`),
+  // and the question's own punctuation is the rewrite's.
+  const [form] = recognised;
+  const long = (run: readonly Seg[]): boolean =>
+    run.reduce((n, s) => n + s.bytes.length, 0) >= W;
+  const at = segs.indexOf(form);
+  return {
+    restated,
+    parts: !dominates(form.j - form.i, query.length) ||
+        long(segs.slice(0, at)) || long(segs.slice(at + 1))
+      ? [form]
+      : said,
+  };
+}
+
+/** The SCAFFOLDING an answer carries: the runs of the question nothing
+ *  recognised among its `parts`, passed through as the asker wrote them.
+ *
+ *  ONLY RUNS OF AT LEAST ONE WINDOW COUNT, and a run is measured whole, an
+ *  unrecognised byte being a span of its own.  A period, a question mark, the
+ *  space between two fused topics are GLUE: they belong to the answer's surface,
+ *  and dropping them to look better-derived would be a worse answer.  A phrase
+ *  the derivation never explained (`famous for`) is another claim entirely. */
+function scaffoldingOf(parts: readonly Seg[], W: number): Span[] {
+  return unionSpans(
+    parts.filter((s) => !s.rec).map((s): Span => [s.i, s.j]),
+    0,
+  ).filter(([a, b]) => b - a >= W);
+}
+
 /** Compose the question: its recognised sites, and `pieces` — stretches other
  *  inferences grounded — in one lightest derivation.  With no pieces this is
  *  the cover mechanism's run. */
@@ -340,6 +429,16 @@ export async function compose(
     let sites = coverSites(ctx, query, pre, true);
 
     sites = [...sites, ...heldSites(ctx, query, sites)];
+    // A composition stands only on what may answer the question (licence.ts).
+    // A form that leads nowhere asks no licence.
+    const licensed: typeof sites = [];
+    for (const s of sites) {
+      if (
+        s.payload < 0 || !ctx.store.hasNext(s.payload) ||
+        await pre.licence(s.payload) !== null
+      ) licensed.push(s);
+    }
+    sites = licensed;
 
     if (sites.length === 0 && pieces.length === 0) return [];
 
@@ -430,19 +529,7 @@ export async function compose(
 
     if (segs === null) return [];
 
-    const W = ctx.space.maxGroup;
-    // A chosen span's SUBSTITUTED bytes (an edge followed from a recognised
-    // site, not the site's own literal text read back) that equal a byte
-    // span the query ALREADY CONTAINS elsewhere restates part of the
-    // question — never an answer (see {@link segRestatesQuery}).  A
-    // recognised site that is itself an entire PRIOR TURN of a multi-turn
-    // query is exactly this shape: it carries a genuine learnt
-    // continuation, but that continuation is something the asker already
-    // said moments later in the SAME query.  liftAnswer TRIMS such spans
-    // out of both the framing decision and the final concatenation — the
-    // OTHER spans a derivation chose are independent evidence and must not
-    // be discarded along with the stale one.
-    const restated = segs.filter((s) => segRestatesQuery(s, query, W));
+    const { restated, parts } = voicedParts(ctx, query, segs);
     if (restated.length > 0) {
       ctx.trace?.step(
         "restatedSpan",
@@ -451,41 +538,8 @@ export async function compose(
         "the chosen span's substitution already occurs elsewhere in the query — trimmed from the answer, not an answer itself",
       );
     }
-
-    // A CHAIN'S INTERMEDIATE IS NOT VOICED.  A composed fact that voices the
-    // subject of another composed fact — the question span that fact stood on —
-    // is a step toward it, not a second answer (`The performer of Heaven is
-    // Namie Amuro.` before `The place of birth of Namie Amuro is …`); and a fact
-    // the composition already voices is not voiced again.  A comparison's two
-    // facts hold neither one the other's subject, and both stay.
-    const recs = segs.filter((x) => x.rec && x.node !== undefined);
-    // A subject is a THING — a form a deposit learnt whole — never a fragment
-    // the question's bytes happen to hold (`ountry`, inside `country`, whose
-    // inherited continuation is somebody's fact).
-    const subjectAt = (y: Seg): boolean => {
-      const site = resolve(ctx, query.subarray(y.i, y.j)) ??
-        canonResolve(ctx, query.subarray(y.i, y.j));
-      return site !== null && ctx.store.learntWhole(site);
-    };
-    const intermediate = (x: Seg): boolean =>
-      recs.some((y) =>
-        y !== x && y.node !== x.node && !(x.i <= y.i && y.j <= x.j) &&
-        subjectAt(y) &&
-        indexOf(
-            offsetCanon(ctx, x.bytes),
-            offsetCanon(ctx, query.subarray(y.i, y.j)),
-            0,
-          ) >= 0
-      );
-    const again = (x: Seg): boolean =>
-      recs.some((y) =>
-        y !== x && y.i < x.i && y.bytes.length === x.bytes.length &&
-        indexOf(y.bytes, x.bytes, 0) === 0
-      );
-    const kept = segs.filter((x) => !(x.rec && (intermediate(x) || again(x))));
-    const voicedSegs = kept.some((x) => x.rec) ? kept : segs;
-    const composed = liftAnswer(voicedSegs, query.length, query, W);
-    if (composed === null) return [];
+    if (parts.length === 0) return [];
+    const composed = concatBytes(parts.map((s) => s.bytes));
 
     ctx.trace?.step(
       "liftAnswer",
@@ -501,39 +555,26 @@ export async function compose(
     // restated span contributes nothing to the composed answer, so it must
     // not be priced as if it did (PASS-carried bytes are priced already;
     // the diagnostic label reflects the same distinction).
-    //
-    // …and a span made of nothing but corpus-global scaffolding names nothing:
-    // every window of it is a piece of more than √N stored forms, so the form
-    // recognised there — the song `What`, in the trained store — is one of
-    // thousands it could be.  Voicing that form's fact explains no byte the
-    // asker owes: measured, `What country is Jerry Bock a citizen of?` was won
-    // by `The performer of What is Melinda Marx.` glued onto the right fact.
-    const scaffold = scaffoldSpans(ctx, query);
     const accounted: Array<[number, number]> = segs
-      .filter((s) =>
-        s.rec && !segRestatesQuery(s, query, W) &&
-        !scaffold.some(([a, b]) => a <= s.i && s.j <= b)
-      )
+      .filter((s) => s.rec && !restated.includes(s))
       .map((s) => [s.i, s.j]);
-    // EVIDENCE TRAVELS: the question spans that NAMED each followed site's step
-    // are explained too, as recall's argument binding accounted them
-    // (mechanism-market.md).  The site is read as the question spells it, or
-    // under the response's equivalence.
-    for (const [i, j] of [...accounted]) {
-      const site = resolve(ctx, query.subarray(i, j)) ??
-        canonResolve(ctx, query.subarray(i, j));
-      if (site === null) continue;
-      const hop = guidedFirst(ctx, site);
-      if (hop !== undefined) accounted.push(...askedEvidence(ctx, site, hop));
-    }
-
+    const reads = segs.flatMap((x) => {
+      if (!x.rec || x.node === undefined) return [];
+      const at = sites.find((s) => s.start === x.i && s.end === x.j);
+      // A form written anew stands on those it was written from.
+      return (at !== undefined
+        ? [at]
+        : sites.filter((s) =>
+          x.i <= s.start && s.end <= x.j && ctx.store.hasNext(s.payload)
+        )).map((s) => s.payload);
+    });
     return [{
       bytes: composed,
+      reads,
       accounted,
-      // WHAT THE ANSWER SPEAKS FOR, declared: the facts it composed.  Inferred
-      // instead (every form of the answer the question witnesses), an
-      // order-free window witness took `John II` for the question's `John III`
-      // and consumed the walk's pivot.
+      // WHAT THE ANSWER SPEAKS FOR, declared: the facts it composed.  Never
+      // inferred from the forms of the answer the question witnesses: an
+      // order-free window witness takes `John II` for the question's `John III`.
       used: new Set<number>(
         segs.flatMap((s) => s.rec && s.node !== undefined ? [s.node] : []),
       ),
@@ -543,11 +584,7 @@ export async function compose(
       // the same formula that prices every other mechanism's candidate.  No
       // mechanism spells a cost of its own.
       moves: solved!.moves,
-      // How much of the composed answer is the asker's own unexplained words
-      // (the spans the liftAnswer trace above labels "scaffolding").  Cover is
-      // the mechanism that can carry them, because a PASS span still lands in
-      // the cover it returns.
-      scaffolding: liftedScaffolding(segs, query.length, query, W),
+      scaffolding: scaffoldingOf(parts, ctx.space.maxGroup),
     }];
   }
 }

@@ -2,7 +2,7 @@
 // agree on the derivation each thing takes to their answer is met where those
 // derivations, replayed from the question's own things, end on one answer.
 //
-// THE READING (traverse.ts, `convergenceOf`, `instanceConvergence`,
+// THE READING (convergence.ts, `convergenceOf`, `instanceConvergence`,
 // `convergenceMeets`; confluence.ts).  `Who is the shared grandfather of A and
 // B?` answered `The answer is G.` is read as the question's frame around two
 // things, parted where the two forms share a run (` and `), each a thing
@@ -12,12 +12,6 @@
 // fact's answer frame.  Two instances spelling the same pair agree.  At the
 // question, each derivation is replayed from its own thing, each last fact's
 // answer read off its frame, and the two compared byte for byte.
-//
-// MEASURED on the constructed world gen6: with instances answered `The answer
-// is E.`, every same-phrasing two-thing question (mother∧spouse, shared
-// birthplace, shared grandfather) answered by the meet, the grandfather 0 → 3
-// of 3, in both deposit orders; with the answers scrambled nothing changes; the
-// 2Wiki fixtures change no answer and pay at most 0.5% more branch lookups.
 //
 // Pinned:
 //   159.1 a two-step convergence meets at the shared grandfather, in either
@@ -30,9 +24,7 @@
 //         response, and the read the bound cut is metered;
 //   159.5 instances answered with a fact holding two things teach the part of
 //         it both sides reach, in either deposit order;
-//   159.6 a frame word is not a thing: each side's thing is LEARNT WHOLE (on
-//         the 2Wiki fixtures, without it, one-thing instances parted on `t's `
-//         were read for about 0.5% more branch lookups and no answer);
+//   159.6 a frame word is not a thing: each side's thing is LEARNT WHOLE;
 //   159.7 the meet explains the frame the instances share, the parting and
 //         the two things, and no more;
 //   159.8 the entity met at holds what every instance's meeting entity holds:
@@ -55,7 +47,9 @@
 //   159.14 …and through a thing that states a hop only as the instances'
 //         things restate it, under the cohort's contest: a coincident
 //         spelling a counterexample refutes is not read, and two standing
-//         spellings meet nothing.
+//         spellings meet nothing;
+//   159.15 what the instances' answers are is what the facts write of them,
+//         however they were told to close.
 // Control: with the instances' answers scrambled, nothing meets.
 
 import { test } from "node:test";
@@ -584,4 +578,19 @@ test("159.14 a derivation replays through the spelling its instances restate a h
     );
   }
   assert.ok(!(await run("tie")).met, "two standing spellings meet nothing");
+});
+
+test("159.15 however the instances' answers close, the facts say where each ends", async () => {
+  // Their closings share bytes the names end with by chance too (`k`), and
+  // bytes no fact writes: neither belongs to what is met.
+  for (const close of ["", ". ", " .", ".\n", ". Yes.", ". That is it"]) {
+    const { items, c } = world();
+    const told = items.map(([q, a]) => [
+      q,
+      a.startsWith("The answer is ") ? a.slice(0, -1) + close : a,
+    ]);
+    const { a, met } = await respond(told, ask(c));
+    assert.ok(met, `${JSON.stringify(close)}: no meet`);
+    assert.equal(a.replace(/\.$/, ""), c.g, JSON.stringify(close));
+  }
 });

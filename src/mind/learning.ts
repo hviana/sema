@@ -4,7 +4,7 @@
 //   node.  A fact is an EDGE between node ids; recall traverses edges.
 
 import { addInto, normalize, Vec, zeros } from "../vec.js";
-import { bindSeat, companySignature, isChunk, Sema } from "../sema.js";
+import { bindSeat, companySignature, Sema } from "../sema.js";
 import type { Input, MindContext } from "./types.js";
 import {
   foldTree,
@@ -12,27 +12,26 @@ import {
   perceiveDeposit,
   resolve,
 } from "./primitives.js";
-import { canonicalWindows, flatId } from "./canonical.js";
+import { canonicalWindows } from "./canonical.js";
 import { flatBytesKids } from "../store.js";
 import { rItem, rNode } from "./trace.js";
-import { hubBound } from "./traverse.js";
+import { hubBound } from "./scale.js";
 import {
   dominates,
   estimatorNoise,
   profileCapacity,
   twoQuanta,
 } from "../geometry.js";
-import { fold as foldVecs } from "../sema.js";
+import { bindRow } from "../position.js";
 
 /** Intern a perceived tree into node ids, bottom-up, sharing equal subtrees.
  *  Returns the root node id and a map from tree nodes to their ids.
  *
- *  Memoized by NODE IDENTITY (ctx._internIds): the pyramid fold shares a
- *  prefix's subtree OBJECTS across an accumulated context's deposits, and a
- *  node already interned needs nothing again — its id is permanent
- *  (content-addressed) and its intern-time side effects (gist capture, kid
- *  rows) fired at first mint; re-interning was pure lookups.  A memo hit
- *  therefore skips the WHOLE shared subtree, making the intern walk
+ *  Memoized by NODE IDENTITY (ctx._internIds): an accumulated context's
+ *  deposits share their prefix's subtree OBJECTS, and a node already interned
+ *  needs nothing again — its id is permanent (content-addressed) and its
+ *  intern-time side effects (gist capture, kid rows) fired at first mint.  A
+ *  memo hit therefore skips the WHOLE shared subtree, making the intern walk
  *  O(new nodes) per deposit instead of O(context).  Only the hit node
  *  itself enters `ids`; descendants stay reachable via the memo (see
  *  idOf in indexSubSpans). */
@@ -59,10 +58,10 @@ export async function internTreeIds(
   return id;
 }
 
-/** A deposit's byte stream as the containment index reads it: the leaf id of
- *  every byte that lies in a chunk, its leaf vector (null when the stream is
- *  read back from the store), and the chunk that holds it.  A leaf outside
- *  every chunk is not part of it. */
+/** A deposit's byte stream as the containment index reads it: every byte's leaf
+ *  id, its leaf vector (null when the stream is read back from the store), and
+ *  the node that holds it — its chunk, or the branch above a segment of one
+ *  byte, which folds to a bare leaf. */
 interface ChunkStream {
   leafIds: number[];
   vecs: Vec[] | null;
@@ -78,22 +77,19 @@ function perceivedStream(
 ): ChunkStream | null {
   const st: ChunkStream = { leafIds: [], vecs: [], chunkOf: [] };
   const collect = (n: Sema): boolean => {
-    if (isChunk(n)) {
-      // A chunk inside a memo-skipped shared subtree is absent from `ids`;
-      // the intern memo still knows it (same object).  A miss on both (the
-      // WeakMap entry was collected) only forfeits the seenBefore skip.
-      const chunkId = ids.get(n) ?? ctx._internIds.get(n);
-      for (const k of n.kids) {
-        const lid = k.leaf ? ctx.store.findLeaf(k.leaf) : null;
-        if (lid === null) return false;
-        st.leafIds.push(lid);
-        st.vecs!.push(k.v);
-        st.chunkOf.push(chunkId);
+    for (const k of n.kids ?? []) {
+      if (k.kids) {
+        if (!collect(k)) return false;
+        continue;
       }
-      return true;
-    }
-    if (n.kids) {
-      for (const k of n.kids) if (!collect(k)) return false;
+      const lid = k.leaf ? ctx.store.findLeaf(k.leaf) : null;
+      if (lid === null) return false;
+      st.leafIds.push(lid);
+      st.vecs!.push(k.v);
+      // A node inside a memo-skipped shared subtree is absent from `ids`; the
+      // intern memo still knows it (same object).  A miss on both (the WeakMap
+      // entry was collected) only forfeits the seenBefore skip.
+      st.chunkOf.push(ids.get(n) ?? ctx._internIds.get(n));
     }
     return true;
   };
@@ -120,7 +116,7 @@ async function indexWindows(
       const flatId = ctx.store.findBranch(winIds) ??
         (st.vecs === null ? null : await ctx.store.putBranch(
           winIds,
-          foldVecs(ctx.space, st.vecs.slice(off, off + len)),
+          normalize(bindRow(st.vecs.slice(off, off + len))),
         ));
       if (flatId === null) continue;
       for (let i = off; i < off + len; i++) {
@@ -183,17 +179,11 @@ export async function deposit(
   { tree: Sema; rootId: number; ids: Map<Sema, number> }
 > {
   const bytes = inputBytes(ctx, input);
-  // Deposit-shaped perception (perceiveDeposit): the plain content fold, the
-  // same tree inference computes for these bytes.  An accumulated context
-  // reuses the already-folded segments of its cached prefix
-  // (contentFoldIncremental), so it re-folds only its new suffix — O(turn)
-  // instead of O(context) per conversation turn.  The reuse is transparent:
-  // a hit saves time and never changes the tree.  Cache-only here (no
-  // store-probe fallback): conversation replays are always warm, because
-  // re-deposition replays from the first turn and rebuilds the cache as it
-  // goes.  `conversational` only decides which deposits WRITE the cache —
-  // ingestPair's growing context, not every unrelated fact — a budget
-  // choice, not a correctness one (fold-contract.md).
+  // An accumulated context reuses its prefix's folded segments, so it folds
+  // only its new suffix; the tree is the one inference computes for these
+  // bytes, cache or no cache.  `conversational` says which deposits WRITE that
+  // cache — a pair's growing context, not every unrelated fact: a budget
+  // choice (fold-contract.md).
   const tree = perceiveDeposit(ctx, bytes, conversational);
 
   const ids = new Map<Sema, number>();
@@ -217,30 +207,19 @@ export async function ingestOne(
   const { tree, rootId, ids } = await deposit(ctx, input, true);
   ctx.store.indexTarget(rootId);
   await ctx.store.markWhole(rootId);
-  const parts: number[] = tree.kids
-    ? tree.kids.map((k) => ids.get(k)!)
-    : [rootId];
-  const stride = ctx.space.maxGroup;
-  if (parts.length > stride) {
-    for (let i = 0; i + stride < parts.length; i += stride) {
-      await ctx.store.link(parts[i], parts[i + stride]);
-    }
-    if ((parts.length - 1) % stride !== 0) {
-      const lastStart = Math.floor((parts.length - 1) / stride) * stride;
-      if (lastStart < parts.length - 1) {
-        await ctx.store.link(parts[lastStart], parts[parts.length - 1]);
-      }
-    }
-  } else {
-    for (const id of parts) ctx.store.indexTarget(id);
+  // The parts are chained in the order they were lived.  A byte is no
+  // experience: a text of one segment has no parts.
+  const parts = (tree.kids ?? []).map((k) => ids.get(k)!)
+    .filter((id) => id >= 0);
+  for (let i = 1; i < parts.length; i++) {
+    await ctx.store.link(parts[i - 1], parts[i]);
   }
   return Object.assign(tree, { id: rootId });
 }
 
-/** For each right-edge suffix of the context bytes, resolve it against the
- *  store.  A suffix whose resolved node is already a known form inherits the
- *  continuation edge.  Gate: ≥ 2 structural parents (reused across deposits),
- *  or (halo > 0 ∧ already an edge source).  Pure answers do not qualify. */
+/** A form the context ENDS with leads where the context leads, where it is a form
+ *  in its own right: several wholes hold it (two parents), or a deposit learnt
+ *  it whole and it already leads somewhere. */
 async function propagateSuffixes(
   ctx: MindContext,
   src: number,
@@ -250,17 +229,12 @@ async function propagateSuffixes(
   const bytes = ctx.store.bytes(src);
   const n = bytes.length;
   if (n < twoQuanta(W)) return;
-  // Existence prefilter — the write side of the canonical contract: every
-  // deposit interns its WHOLE byte stream as a flat branch of per-byte leaf
-  // ids (deposit(), canonical.ts).  A suffix is a stored form exactly when
-  // that flat twin exists, so one content-hash probe per offset decides;
-  // only a hit pays for resolve()'s deposit-shaped perception.  This keeps
-  // the scan free of river folds — O(1) probes over cheap byte hashes
-  // instead of O(suffix) vector folds per offset.  The probe is addressed by
-  // the bytes, so the store's negative filter refuses most offsets before any
-  // id list is built.
+  // Every deposit interns its WHOLE byte stream as a flat branch (canonical.ts),
+  // so a suffix is a stored form exactly when that flat twin exists: one O(1)
+  // probe per offset decides, and only a hit pays for `resolve`.
+  const probe = ctx.store.flatSpans?.(bytes);
   for (let i = 1; i <= n - W; i++) {
-    if (flatId(ctx, bytes.subarray(i)) === null) continue;
+    if (probe && probe(i, n) === null) continue;
     const id = resolve(ctx, bytes.subarray(i));
     if (id === null || id === src) continue;
     const known = ctx.store.parentsExceed(id, 1) ||
@@ -293,13 +267,13 @@ export interface DepositReport {
  *
  *  Seed-independence is the point: the sketch is a property of the STORE, so
  *  two Minds over one store must agree on it, and a rebuilt sketch must match
- *  a stored one.  (Contrast {@link companySignature}, which is seeded — that is
- *  the VECTOR, this is only the CHOICE of which vectors to superpose.)
+ *  a stored one.  ({@link companySignature} is the VECTOR of a node; this is
+ *  only the CHOICE of which vectors to superpose.)
  *
  *  Selecting the k smallest priorities makes the sketch a bottom-k sample keyed
  *  on each constituent's own identity, so a unit shared by two partners is kept
- *  by BOTH or neither, whatever its depth or position in either fold.  That is
- *  what removes the traversal-order dependence a visit budget necessarily had. */
+ *  by BOTH or neither, whatever its depth or position in either fold.  A
+ *  visit budget would keep whichever the traversal met first. */
 function unitPriority(id: number): number {
   let h = (id ^ 0x9e3779b9) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
@@ -332,12 +306,10 @@ function isMinimalUnit(ctx: MindContext, n: number, W: number): boolean {
  *  from its kids' sketches and each recursive result is stored on the way out.
  *  A partner met again reads O(k); an accumulated conversation, where turn k's
  *  context is a prefix of turn k+1's, reuses every unchanged child and pays
- *  O(changed) instead of O(context) — the quadratic that made a visit budget
- *  look necessary in the first place.
+ *  O(changed) instead of O(context).
  *
- *  It is DURABLE DERIVED STATE, not a cache (see Store.sketchGet): a miss must
- *  cost time only, and this decides which terms enter a halo.  A backend
- *  without the capability recomputes per pour and loses only the amortisation.
+ *  It is DURABLE DERIVED STATE (see Store.sketchGet): a backend without the
+ *  capability recomputes per pour and loses only the amortisation.
  *
  *  Recursion depth is the fold's, O(log_W len), and each level does O(k·arity)
  *  work, so construction is one pass over the subtree — the same pass the
@@ -375,100 +347,52 @@ function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
 }
 
 /** The COMPANY PROFILE of a partner: its own identity signature superposed
- *  with the signatures of its RECURRING content-defined constituents.
+ *  with the signatures of its content-defined constituents.
  *
- *  WHY THE WHOLE-PARTNER SIGNATURE ALONE IS NOT ENOUGH.  The distributional
- *  hypothesis is a claim about TYPES ("occurs near a city name"), but a
- *  signature keyed on the whole partner's node id records a TOKEN ("occurred
- *  near node #4711992").  Two nodes are then distributional siblings only when
- *  their partners are the very same node — and a content-addressed store of
- *  natural language almost never repeats a whole deposit (measured on the
- *  trained store: whole-span dedup 0.98×, i.e. effectively none).  So the
- *  halos of genuine synonyms came out quasi-orthogonal BY CONSTRUCTION: the
- *  best distributional sibling of "Eiffel Tower" scored 0.146 against a
- *  concept threshold of 0.516, with its own attested translations absent
- *  entirely, and the whole concept-hop / articulation / analogy layer was
- *  inert at corpus scale.  (Re-verified under the store's OWN training seed:
- *  company signatures key on NODE ID, not the alphabet, so this reading is
- *  seed-independent and the figures are identical either way.  Worth stating
- *  because a Mind built with a seed other than the store's makes every GIST
- *  comparison meaningless while leaving halo comparisons untouched.)
+ *  THE WHOLE PARTNER'S SIGNATURE ALONE IS NOT ENOUGH.  The distributional
+ *  hypothesis is a claim about TYPES ("occurs near a city name"); a signature
+ *  keyed on the whole partner's node id records a TOKEN ("occurred near node
+ *  #4711992"), and natural language almost never repeats a whole deposit.  By it alone the halos of genuine
+ *  synonyms are quasi-orthogonal: 0.146 for the best sibling of a name whose
+ *  translations the corpus attests, against a concept threshold of 0.516.
  *
- *  WHY THE DESCENT MUST NOT STOP AT DEPTH 1.  Reading only `rec.kids` does
- *  NOT deliver this.  Cuts are content-defined over a rolling window, so a
- *  chunk boundary depends on the bytes AROUND a unit: "The Eiffel Tower is in
- *  Paris" folds to "The Eiffel " + "Tower is in Paris", and "Tour Eiffel dia
- *  any Paris" to "Tour Eiffel " + "dia any Paris".  The shared unit "Paris"
- *  is a node in NEITHER — depth-1 profiles of that pair intersect in the
- *  EMPTY SET, and their halos measured 0.0319 against 0.0416 for an unrelated
- *  control: no signal at all.  A depth-1 read merely moves the token problem
- *  from whole-partner identity down to top-level-chunk identity, which for
- *  full sentences is nearly as rare.  Descending, the same pair shares
- *  " Paris" and "ffel " while the control still shares nothing — the units
- *  the distributional hypothesis is actually about.
+ *  EVERY DEPTH CONTRIBUTES.  A cut depends on the bytes AROUND a unit: "The
+ *  Eiffel Tower is in Paris" folds to "The Eiffel " + "Tower is in Paris", and
+ *  "Tour Eiffel dia any Paris" to "Tour Eiffel " + "dia any Paris", so what the
+ *  two share (" Paris", "ffel ") is a top-level node of neither.  Nor may the
+ *  descent stop at the first unit already attested twice: recurrence is a
+ *  property of the corpus SO FAR, the first of a pair would run past the unit
+ *  the second stops at, and whether two synonyms ever meet would depend on which
+ *  was trained first.  A partner's own unique chunks dilute but never mislead;
+ *  the shared units are the signal.
  *
- *  EVERY DEPTH CONTRIBUTES, AND THE RULE MUST NOT DEPEND ON ARRIVAL ORDER.
- *  The tempting stop rule — descend only while a constituent is corpus-unique,
- *  stop at the first unit attested in ≥ 2 forms — is wrong, and measurably so.
- *  Recurrence is a property of the corpus SO FAR: when the first of a pair is
- *  deposited its shared unit has fan-in 1, so the descent runs past it, and
- *  only the second partner ever profiles it.  The pair then never meets
- *  (measured on the fixture above: 0.0165 against a 0.0375 control — still
- *  nothing).  Whether two synonyms become distributional siblings cannot be
- *  allowed to depend on which was trained first.  So the walk descends through
- *  EVERY constituent within its budget and superposes each one that is not a
- *  hub, at whatever depth it sits.  A partner's own unique chunks contribute
- *  terms unique to that partner, which dilute but never mislead; the shared
- *  units contribute the signal.
+ *  HUBS ARE THE ONE EXCLUSION, read as `parentsExceed(n, bound)`: a constituent
+ *  with more than √N structural parents (" is ", "the ") is scaffolding
+ *  (bounded-reads.md).  Superposed, it would put a term shared by every deposit
+ *  into every profile and collapse the concept threshold's null model (unrelated
+ *  halos at 0 ± 1/√D, halo-sketch.md).  The sketch keeps it: which unit is a hub
+ *  moves with the corpus.
  *
- *  HUBS ARE THE ONE EXCLUSION, read LIMITed as `parentsFirst(n, bound+1)` — the
- * store's own exact hub-or-not probe (a result longer than the bound means MORE
- * than the bound), never a fan-in-sized read. A constituent with more than √N
- * structural parents is scaffolding by bounded-reads.md's bound: " is ", "the
- * ". Superposing it would put a term shared by every deposit into every
- * profile, ALL halos would correlate, and the concept threshold's null model
- * (unrelated halos at 0 ± 1/√D) that halo-sketch.md's hygiene note protects
- * would collapse. It is still DESCENDED into — a hub chunk can contain a rare
- * unit — but contributes nothing itself.
+ *  Byte atoms are skipped: an atom's fan-in is the alphabet's, so it can only
+ *  read as a hub.
  *
- *  Byte atoms are skipped in BOTH representations (a negative id and a stored
- *  kid-less node): an atom's fan-in is the alphabet's, so it can only ever
- *  read as a hub, and a short partner folding FLAT would otherwise put a
- *  handful of alphabet signatures into every profile — which is what silenced
- *  CAST's analogy gate in the first version of this function (measured:
- *  analogy strength 0.3636 -> 0.2004, "no halo-tier company evidence",
- *  test/29 C1).
+ *  A FUNCTION OF THE NODE AND THE CORPUS STATE.  The constituents are read from
+ *  the STORE, never from the depositing tree's id map, which holds only what
+ *  THIS deposit newly interned.  The hub test reads fan-in against √N, and both
+ *  grow with training, so a partner poured early and again late can profile
+ *  differently: in which terms are dropped as scaffolding, never in which units
+ *  are found.  Replay of a fixed training
+ *  order is bit-identical (determinism.md).
  *
- *  A FUNCTION OF THE NODE AND THE CORPUS STATE — stated precisely, because the
- * weaker claim is the true one. The constituents are read from the STORE, never
- * from the depositing tree's id map: that map holds only the nodes THIS deposit
- * newly interned, so a partner met a second time yielded a profile missing
- * exactly those constituents, the exact-partner case fell from cosine 1 to
- * 1/√(1+k), and the geometry stopped meaning anything. Reading the store fixes
- * that. It does NOT make the profile permanent: the hub test reads fan-in
- * against √N and both grow with training, so a partner poured early and again
- * late can profile differently. That residue is confined to the hub EXCLUSION —
- * which terms are dropped as scaffolding — and never to which units are found,
- * because the descent itself is now order-independent. The drift is
- * one-directional and benign: a term can only ever go from contributing to
- * being excluded as scaffolding. Replay of a fixed training order is
- * bit-identical, so determinism.md holds. What must not be claimed is that a
- * node's profile is fixed for all time; it is fixed given the corpus that has
- * been seen.
+ *  Every term is a seeded function of a NODE IDENTITY, never a gist, so no
+ *  byte-similarity between partners leaks into distributional similarity.  The
+ *  result is normalized, so one episode pours one unit of mass and {@link
+ *  Store.haloMass} counts episodes.  Two partners sharing j of k discriminating
+ *  constituents meet at j/(1+k): above the noise floor, and below
+ *  conceptThreshold until the overlap is most of the content.
  *
- * THE NULL MODEL IS OTHERWISE UNTOUCHED (halo-sketch.md). Every term is still a
- * seeded function of a NODE IDENTITY, never a gist, so no byte-similarity
- * between partners can leak content similarity into distributional similarity.
- * The result is normalized, so ONE episode still pours ONE unit of mass: {@link
- * Store.haloMass} keeps counting episodes and every mass-based reading is
- * unchanged. Two partners sharing j of k discriminating constituents meet at
- * j/(1+k) — graded evidence, above the 1/√D noise floor and below
- * conceptThreshold until the overlap is most of the content, which is the
- * semantics "same company" should have.
- *
- *  Bounded: at most {@link PROFILE_VISITS} constituents are classified, each
- *  by ONE LIMITed structural-parent read, so a pour costs O(1) reads in the
- *  partner's size and performs no scan. */
+ *  Bounded: the sketch's √D constituents are classified, each by ONE LIMITed
+ *  structural-parent read, so a pour costs O(1) reads in the partner's size. */
 function companyProfile(ctx: MindContext, id: number): Vec {
   const acc = zeros(ctx.space.D);
   addInto(acc, companySignature(ctx.space, id));
@@ -478,8 +402,8 @@ function companyProfile(ctx: MindContext, id: number): Vec {
   const sketch = constituentSketch(ctx, id, k);
 
   // The two CORPUS-RELATIVE readings, applied here and never stored: which
-  // terms count as scaffolding moves as N grows, which is the drift documented
-  // above, while the sketch itself must stay intrinsic to remain valid.
+  // terms count as scaffolding moves as N grows, while the sketch itself must
+  // stay intrinsic to remain valid.
   let accepted = 0, hubDropped = 0, dominating = 0;
   for (const n of sketch) {
     const len = ctx.store.contentLen(n, whole);
@@ -497,12 +421,11 @@ function companyProfile(ctx: MindContext, id: number): Vec {
 
   // FALSIFIABILITY.  The claim this function makes is that it stops because the
   // representation is FULL, never because a budget ran out — so the diagnostics
-  // report the capacity, the mass actually reached, and what the frontier still
-  // held.  `residual` is the evidence NOT superposed; `marginal` is what one
-  // more term would have contributed to a downstream cosine (1/mass), and
-  // `saturated` says whether that had fallen to or below `noiseFloor`.  A run
-  // that reports `saturated: false` with `residual > 0` is this design being
-  // WRONG, not tuning: it would mean readable evidence was dropped.
+  // report the capacity and the mass actually reached.  `saturated` says the
+  // sketch filled the capacity; `marginal` is what one term contributes to a
+  // downstream cosine (1/mass), against `noiseFloor`; `residual` is what was
+  // sketched and not superposed.  A `residual` other than `hubDropped +
+  // dominating` would mean readable evidence was dropped.
   const mass = accepted + 1; // the node's own signature counts
   const marginal = 1 / mass;
   const noiseFloor = estimatorNoise(ctx.space.D);
@@ -533,10 +456,8 @@ function companyProfile(ctx: MindContext, id: number): Vec {
 }
 
 /** Ingest a pair (context, continuation) — learn an edge and pour halos.
- *  Returns the deposited root ids (context, continuation) — a pure
- *  read-out; callers that ignore it behave exactly as before.  `rootOf`
- *  deposits the continuation (untracked: it must not break the tracked
- *  deposit chain); the ingest cache passes its memo of the same deposit, so
+ *  Returns the deposited root ids (context, continuation).  `rootOf` deposits the
+ *  continuation (untracked: it must not break the tracked deposit chain); the ingest cache passes its memo of the same deposit, so
  *  the one pair law serves both paths. */
 export async function ingestPair(
   ctx: MindContext,
@@ -547,12 +468,6 @@ export async function ingestPair(
 ): Promise<{ ctxId: number; contId: number }> {
   const c = await deposit(ctx, ctxInput, true, true);
   const ctxId = c.rootId, contId = await rootOf(cont);
-
-  // NO CONTINUATION STAMP.  A longer ctxInput reusing this one's folded
-  // segments needs no proof that it is "really" the next turn: the deposit
-  // fold imposes no boundaries, so reuse is bit-identical to refolding and a
-  // coincidental byte prefix gets the tree it would have got anyway.  The
-  // stamp existed only to gate a boundary guess that no longer happens.
 
   await ctx.store.link(ctxId, contId);
   await ctx.store.markWhole(ctxId);

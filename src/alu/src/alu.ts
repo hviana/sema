@@ -37,9 +37,9 @@ import {
   asReal,
   decimalCodec,
   isFiniteValue,
+  isNd,
   nd,
   parseValue,
-  real,
   type Value,
   type ValueCodec,
 } from "./value.js";
@@ -102,12 +102,15 @@ export interface AluOptions {
   /** Numerical convergence tolerance and iteration ceiling. */
   tol?: number;
   maxIter?: number;
+  /** Kernel steps one computation may take before it has no answer. */
+  maxSteps?: number;
 }
 
 export class Alu {
   readonly registry = new OperationRegistry();
   readonly codec: ValueCodec;
-  private readonly rt: OpRuntime;
+  private readonly rt: OpRuntime & { steps: number };
+  private readonly maxSteps: number;
   /** Symbolic operator forms (no ASCII letter/digit), as byte patterns, sorted
    *  longest-first so the scanner matches "<=" before "<". */
   private readonly symbolicForms: Array<
@@ -128,10 +131,18 @@ export class Alu {
    *  through {@link parse} and {@link compute}. */
   private readonly parser: QueryParser;
 
-  constructor(opts: AluOptions = {}, host: AluHost = STRUCTURAL_HOST) {
+  constructor(
+    opts: AluOptions = {},
+    private readonly host: AluHost = STRUCTURAL_HOST,
+  ) {
     const precision = opts.precision ?? 6;
     this.codec = decimalCodec(precision);
-    this.rt = { tol: opts.tol ?? 1e-10, maxIter: opts.maxIter ?? 1000 };
+    this.maxSteps = opts.maxSteps ?? 1 << 18;
+    this.rt = {
+      tol: opts.tol ?? 1e-10,
+      maxIter: opts.maxIter ?? 1000,
+      steps: this.maxSteps,
+    };
 
     registerLogic(this.registry);
     registerBits(this.registry);
@@ -212,9 +223,9 @@ export class Alu {
   }
 
   /** The operation CONCEPT anchors: the (canonical name, form bytes) pairs a
-   *  span's MEANING is resonated against, so an operation the bytes do not
+   *  span's MEANING is read against, so an operation the bytes do not
    *  literally spell (an integral, a derivative, a limit, …, in any modality)
-   *  is recognised by gist nearness to one of these forms.  This is what makes
+   *  is recognised as a writing of one of these forms.  This is what makes
    *  operation recognition generic and modality-agnostic rather than a fixed
    *  symbol table — and the ALU, not the host, decides which of its surface
    *  forms are anchors, using its own machinery:
@@ -222,18 +233,17 @@ export class Alu {
    *   • a form the SCANNER already reads in full (a pure operator symbol like
    *     "<=", a numeral like "0") is excluded — the literal path owns it, and
    *     its meaning-space image would only add noise;
-   *   • a form must be COMPOUND (≥ 2 runes): a single atom's gist is a
-   *     coordinate of the alphabet, not a distributional meaning, so there is
-   *     nothing for resonance to read.
+   *   • a form must be COMPOUND (≥ 2 runes): a single atom is a coordinate of
+   *     the alphabet and names nothing.
    *
-   *  Cached once; the stable array identity lets the host memoise whatever
-   *  representation (gists, indices) it derives from it. */
+   *  Cached once; the stable array identity lets the host memoise whatever it
+   *  derives from it. */
   conceptAnchors(): ReadonlyArray<ConceptAnchor> {
     if (this._anchors) return this._anchors;
     const enc = new TextEncoder();
     const out: ConceptAnchor[] = [];
     for (const { form, name } of this.registry.formEntries()) {
-      if ([...form].length < 2) continue; // a lone atom carries no gist
+      if ([...form].length < 2) continue; // a lone atom names nothing
       const bytes = enc.encode(form);
       // Fully claimed by the literal scanner → the literal path owns it.
       const { operands, operators } = this.scan(bytes);
@@ -254,7 +264,8 @@ export class Alu {
       const scalarCtx = this.registry.context(NO_RESONANCE, this.rt);
       this._grammar = new ExprGrammar(
         this.registry,
-        (name, args) => asReal(scalarCtx.apply(name, args.map(real))),
+        (name, args) => scalarCtx.apply(name, args),
+        (bytes) => this.recogniseValue(bytes),
       );
     }
     return this._grammar;
@@ -267,7 +278,48 @@ export class Alu {
     variable: string,
     at: number,
   ): number | null {
+    const v = this.budgeted(() => this.evalWhole(bytes, variable, at));
+    return v === null ? null : asReal(v);
+  }
+
+  /** The canonical bytes of a closed expression's value, or null. */
+  evaluate(bytes: Uint8Array): Uint8Array | null {
+    const v = this.budgeted(() => this.evalWhole(bytes, "", 0));
+    return v === null ? null : this.codec.encode(v);
+  }
+
+  private evalWhole(
+    bytes: Uint8Array,
+    variable: string,
+    at: number,
+  ): Value | null {
     return this.grammar.eval(this.decoder.decode(bytes), variable, at);
+  }
+
+  /** Run one computation under its budget of steps, and tell the host what it
+   *  took. */
+  private budgeted<T>(compute: () => T): T {
+    this.rt.steps = this.maxSteps;
+    try {
+      return compute();
+    } finally {
+      this.host.spent?.(this.maxSteps - Math.max(0, this.rt.steps));
+    }
+  }
+
+  /** Whether a surface form binds two operands in infix notation. */
+  isInfix(form: Uint8Array): boolean {
+    return this.lookupOperator(this.decoder.decode(form)).some((name) =>
+      this.registry.get(name)!.infix !== undefined
+    );
+  }
+
+  /** Whether a sign stands before its operands and names its operation there. */
+  isPrefix(form: Uint8Array): boolean {
+    return this.lookupOperator(this.decoder.decode(form)).some((name) => {
+      const op = this.registry.get(name)!;
+      return op.prefix === true || op.expression === true;
+    });
   }
 
   /** Whether a name is a registered operation. */
@@ -279,6 +331,36 @@ export class Alu {
   arityOf(name: string): number {
     const op = this.registry.get(name);
     return op ? this.infixArity(op) : 0;
+  }
+
+  /** Whether an op takes as many operands as it is given. */
+  isVariadic(name: string): boolean {
+    return this.registry.get(name)?.arity === "variadic";
+  }
+
+  /** Whether an op folds what it is given into one: a list is many operands. */
+  isFold(name: string): boolean {
+    return this.isVariadic(name) && !this.registry.get(name)!.structural;
+  }
+
+  /** The explicit lists of quantities in `bytes`, outermost first: each is one
+   *  operand.  A bracket around anything else is no list. */
+  lists(bytes: Uint8Array): Array<{ i: number; j: number }> {
+    const counts = (v: Value): boolean =>
+      isNd(v)
+        ? v.items.length > 0 && v.items.every(counts)
+        : v.domain !== "symbol";
+    const out: Array<{ i: number; j: number }> = [];
+    for (let i = 0; i < bytes.length; i++) {
+      if (bytes[i] !== OPEN) continue;
+      const j = matchBracket((k) => bytes[k], bytes.length, i) + 1;
+      if (j <= i || !counts(this.recogniseValue(bytes.subarray(i, j)))) {
+        continue;
+      }
+      out.push({ i, j });
+      i = j - 1;
+    }
+    return out;
   }
 
   /** Whether an op acts on an EXPRESSION (a function) rather than plain numbers
@@ -383,7 +465,10 @@ export class Alu {
   recogniseValue(bytes: Uint8Array): Value {
     const s = bytes.subarray(trimStart(bytes), trimEnd(bytes));
     // CONTAINER: a balanced [ … ] group spanning the whole (trimmed) span.
-    if (s.length >= 2 && s[0] === OPEN && matchBracket(s, 0) === s.length - 1) {
+    if (
+      s.length >= 2 && s[0] === OPEN &&
+      matchBracket((k) => s[k], s.length, 0) === s.length - 1
+    ) {
       return nd(this.recogniseContainer(s.subarray(1, s.length - 1)));
     }
     // SEQUENCE: ≥2 numeric operands with a consistent connective between them.
@@ -461,7 +546,7 @@ export class Alu {
         this.rt,
         this.makeEvalExpr(),
       );
-      const out = ctx.apply(name, operands);
+      const out = this.budgeted(() => ctx.apply(name, operands));
       return isFiniteValue(out) ? out : null;
     } catch (err) {
       // The "rule does not fire" contract — but never invisibly: the counter
@@ -477,8 +562,10 @@ export class Alu {
    *  grammar}: the numerical layer's integrand is evaluated by a recursive
    *  application of the same derived-from-nand arithmetic. */
   private makeEvalExpr(): EvalExpr {
-    return (bytes, variable, at) =>
-      this.grammar.eval(this.decoder.decode(bytes), variable, at);
+    return (bytes, variable, at) => {
+      const v = this.evalWhole(bytes, variable, at);
+      return v === null ? null : asReal(v);
+    };
   }
 
   /** Decode operand byte spans, apply `name`, and encode the result — the pure

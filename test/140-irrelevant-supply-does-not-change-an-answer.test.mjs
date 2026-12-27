@@ -1,7 +1,6 @@
 // 140 — irrelevant supply does not change an answer already given.
 //
-// The sixth acceptance criterion of the derivation audit: adding facts that have
-// nothing to do with the question must not move the answer, merely by enlarging
+// Adding facts that have nothing to do with the question must not move the answer, merely by enlarging
 // what the market has to offer.  Measured relationally against the fixture's own
 // link, not against a string copied into the test.
 

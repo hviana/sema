@@ -98,7 +98,7 @@ test("seat symmetry: an episode completes from either seat (whole-level)", async
 });
 
 test("a stored question written differently is answered by its own continuation", async () => {
-  // One part apart, and that part the same thing (`identicalAt`): the hit IS
+  // One part apart, and that part the same thing: the hit IS
   // the question.  Recognition reads bytes, so no cover site holds the typo;
   // recall's self-match does, the bytes deciding what the vector proposed.
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });

@@ -6,7 +6,7 @@
 // bound no answer of the ALU's can undercut (`floor`), and the answers
 // (`run`).  Each answer is a computed span: the result bytes, the query span
 // they explain, and one move.  The shape is spelled here, structurally — the
-// ALU imports nothing from its host, and its answers compete with every other
+// ALU imports nothing of a mind or store, and its answers compete with every other
 // mechanism's on the host's own terms: no precedence, no reading of what
 // another mechanism found.
 
@@ -26,6 +26,8 @@ export interface MechanismAnswer {
   accounted: Array<[number, number]>;
   moves: number;
   piece: true;
+  /** Computed: read off no stored form. */
+  reads: readonly number[];
 }
 
 /** A factory for the ALU's mechanism under a host.  The mechanism keeps its
@@ -73,6 +75,7 @@ export function aluMechanism(opts: AluOptions = {}) {
           accounted: [[u.i, u.j]],
           moves: host.step,
           piece: true as const,
+          reads: [],
         }));
       },
     };

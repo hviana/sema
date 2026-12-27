@@ -14,11 +14,10 @@
 //   instrumentation (`inspectRationale` for the products and the refusal, the
 //   meter for the remainder's own counts).
 //
-// It also pins the two invariants a reader of the extraction relies on: the law
-// is TOTAL over states x continuations and every clause holds, and `advance` is
-// the transition it says it is — including that the remainder TRAVELS UNCHANGED,
-// the reading that was implemented and refuted (draining it let test/110's chain
-// drift one hop past its satisfying answer).
+// It also pins two invariants: the law is TOTAL over states x continuations and
+// every clause holds, and `advance` is the transition it says it is — a step
+// that only carries leaves the remainder UNCHANGED (draining it would let
+// test/110's chain go one hop past its satisfying answer).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -113,11 +112,14 @@ test("134.1 the law is total, and every clause holds over the matrix", async () 
       `identity comes before progress: an alien structure (state ${sn})`,
     );
   }
-  for (const cn of ["carries", "moves", "plain"]) {
-    assert.notEqual(
+  // Nothing is owed there that a step could carry: what is answered is extended
+  // by a move alone.
+  assert.notEqual(law.admissible(states.closed, conts.moves, query, W), null);
+  for (const cn of ["carries", "plain"]) {
+    assert.equal(
       law.admissible(states.closed, conts[cn], query, W),
       null,
-      `a closed derivation admits every contained continuation (${cn})`,
+      `a closed derivation is not extended by what only stands near (${cn})`,
     );
   }
   assert.equal(law.closed(states.closed), true);

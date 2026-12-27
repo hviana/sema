@@ -1,24 +1,11 @@
-// 46-recognise-multibyte-edge.test.mjs — recognise()'s canon-miss fallback
-// must recover a trained form whose edge misalignment is MORE than one byte
-// (the shipped ±1 fix only covers a single stray edge byte).
+// 46-recognise-multibyte-edge.test.mjs — recognise() recovers a trained form whose
+// edges fall more than one byte from any cut of the query.
 //
-// bytesToTree's fold is CONTENT-DEFINED: a chunk's own boundary is a cut the
-// bytes chose (see geometry.ts's contentBoundaries), so it moves with the
-// content rather than with an absolute offset.  A query whose
-// recognised span sits at a different local offset than the trained deposit
-// did — e.g. extra leading whitespace, which canon deliberately preserves
-// verbatim at the edges, only collapsing INTERIOR whitespace — shifts every
-// chunk boundary inside it by that many bytes, which can exceed 1.
-//
-// Fix: widen the miss-fallback with bounded W-quantum edge trims, each
-// gated by the SAME cheap store.findBranch(leafIds) pre-filter the
-// canonical pass (tryChain) already uses — so the (rare) miss path pays for
-// a real resolve() fold only when a branch could plausibly exist there —
-// and capped to nodes no larger than chainReach(W) = W² (a chunk-scale
-// bound, not a whole-query one): widening at ROOT scale can rediscover
-// content the structural walk's own finer recursion already owns as a
-// SEPARATE, duplicate site, and downstream derivation can then stitch a
-// wrong answer out of the two overlapping sites (see the second test here).
+// Cuts are CONTENT-DEFINED (geometry.ts's contentBoundaries), so a form inside
+// another context may start and end inside its chunks.  The sweep finds it: at the
+// question's edges, in its interior, and longer than chainReach.  What it adds must
+// not change what the structural walk already reads: overlapping duplicates of one
+// form would let the derivation stitch a wrong answer out of them.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -30,12 +17,7 @@ const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) => new TextDecoder().decode(b).replace(/\0+$/, "");
 
 test("recognise(): a >1-byte edge misalignment still finds the trained form", async () => {
-  // A whole-query-scale offset (the entire query is nothing but the trained
-  // fact plus a swallowed prefix) is a DIFFERENT, still-open problem — see
-  // the "does not corrupt" test below for why widening this fix to root
-  // scale is exactly what must NOT happen.  What this fix targets is a
-  // canon-miss node bounded to chunk scale (<= W², chainReach's own bound)
-  // whose trim offset is more than the shipped ±1 fallback reaches.
+  // The query is the trained form behind a swallowed prefix.
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([["cats meow", "yes they do"]]);
 
@@ -61,11 +43,9 @@ test("recognise(): a >1-byte edge misalignment still finds the trained form", as
 });
 
 test("recognise(): a wide edge trim does not corrupt an unrelated short-form answer", async () => {
-  // Regression guard for the root-scale false positive: widening the
-  // fallback's reach must not let it re-derive a smaller subtree's own
-  // content as a SEPARATE site at the whole-query node, which previously
-  // let cover's derivation stitch two overlapping sites into a wrong
-  // answer ("4+15" instead of "4").
+  // A smaller subtree's own content, read again as a SEPARATE site at the
+  // whole-query node, would let cover's derivation stitch two overlapping sites
+  // into a wrong answer ("4+15" instead of "4").
   const TABLE = [
     ["1+2", "3"],
     ["2+2", "4"],
@@ -85,16 +65,9 @@ test("recognise(): a wide edge trim does not corrupt an unrelated short-form ans
 });
 
 test("recognise(): an INTERIOR form at a non-cut offset is recovered, not only an edge one", async () => {
-  // The edge tier used to probe only prefixes of 0 and suffixes to bytes.length,
-  // and the flat-leaf chain cannot rebuild a write-side-chunked form (its
-  // `findBranch(ids)` pre-check misses at every prefix, so `resolveSpan` is
-  // never reached) while its interior reach is one chunk plus W.  A form that
-  // neither starts on a fold cut nor ends on a node edge therefore fell in a
-  // dead zone — exactly the object inside a produced fact ("…is Gustaf
-  // Molander."), which is the site the pivot would need to chain on.
-  // MEASURED on the pre-change tree: no site for the entity.  With the bounded
-  // interior pass (spans W..chainReach(W), linear in the query), it is found at
-  // its true span.
+  // A form that neither starts on a fold cut nor ends on a node edge: the object
+  // inside a produced fact ("…is Gustaf Molander."), which is the site the pivot
+  // chains on.
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
   await m.ingest([
     ["x", "The director of Eva is Gustaf Molander."],

@@ -28,10 +28,9 @@ import type { TaskmasterTurn } from "./taskmaster.js";
 //
 // BOTH STAGES ARE BUDGETED, and that is a curriculum decision rather than an
 // algorithmic cap. SODA's train split holds 1,191,582 dialogues which the
-// cumulative walk would turn into ~8 MILLION episodes — against the 662,221
-// deposits of the entire current corpus. Trained whole it would not join the
-// mix, it would BE the mix, and corpus size is the quantity every scale problem
-// in this engine is measured against. The default takes the first
+// cumulative walk would turn into ~7.5 MILLION episodes. Trained whole it would
+// not join the mix, it would BE the mix, and corpus size is the quantity every
+// scale problem in this engine is measured against. The default takes the first
 // SODA_MAX_DIALOGS of them; set it to 0 to lift the budget.
 const SODA = env("SODA", "1") !== "0";
 const SODA_DATASET = env("SODA_DATASET", "allenai/soda");
@@ -60,8 +59,7 @@ const MAX_SODA_TURN_CHARS = Math.max(
 // `narrative`, `literal` and the ATOMIC-style `head`/`relation`/`tail` columns
 // are NOT deposited: they are the generation scaffolding SODA was distilled
 // from, they restate the dialogue in the third person, and depositing both a
-// dialogue and its paraphrased summary gives one meaning two shapes — which is
-// measured to SUPPRESS composition rather than help it.
+// dialogue and its paraphrased summary gives one meaning two shapes.
 // ═══════════════════════════════════════════════════════════════════════
 
 /** Normalize a SODA row into its turns, or null when it carries no usable
@@ -107,7 +105,7 @@ export const soda: Corpus = {
   enabled: SODA,
   maxRows: SODA_MAX_DIALOGS,
   // Two of sixteen columns. The `narrative`/`literal`/`head`/`relation`/`tail`
-  // scaffolding the note above declines to deposit is now also never decoded:
+  // scaffolding the note above declines to deposit is never decoded either:
   // measured on the converted train shard, 449 MB uncompressed across all
   // sixteen against 306 MB for these two (68.1%).
   read: parquet({ columns: ["dialogue", "speakers"] }),

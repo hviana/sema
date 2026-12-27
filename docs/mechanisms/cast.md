@@ -1,90 +1,88 @@
 # CAST — Carry Structure Between Woven Forms
 
-When independently learnt structures align to different spans of the question,
-CAST (counterfactual transfer) carries structure from one to another
-(`src/mind/mechanisms/cast.ts`). One weave serves three schemas. Each schema
-that fires yields its own candidate, and the market's single comparison picks.
+A question that names two learnt structures, each apart from the other, may ask
+for what neither says alone. CAST (counterfactual transfer,
+`src/mind/mechanisms/cast.ts`) carries structure from one to the other. Each
+transfer the question allows is its own candidate, and the market picks.
 
 ## Matcher — the weave
 
-`pre.weave()` is `alignGraded` over the question: literal `W`-gram runs, then
-halo-matched sites and the climb's proposals. It produces `points[]`, each with
-graded `runs[]`, and `depth[]`, the number of distinct structures that cover
-each byte. A second point counts only if it adds at least one perception quantum
-of coverage that the widest point lacks.
+`pre.weave()` (`src/mind/weave.ts`) aligns the climb's best `k` forms to what
+the asker wrote (prior replies left out), none longer than `W` times that: the
+runs of `alignGraded`, literal or by company, then, where no run is, the span
+the climb elected the form from, if the form holds most of it and the weave does
+not share it as frame. A structure keeps its place only if, against each
+better-voted one, it explains a window more. One of them at least is a point the
+climb committed to.
 
-## Gate — the cohort's frame
+## Gate — two things named apart
 
-Frame is what the cohort of aligned structures shares (`commonality.md`):
+The question names a structure apart from another (`Held.apart`,
+`src/mind/held.ts`) where it **quotes** it (`Held.quotes`, `licence.md`) in
+windows that neither the other nor its fact holds. Two that form a chain, one
+leading to what the other is told of (`Held.chained`), transfer nothing: the
+walk joins them (`closure.md`).
 
-```
-frame(i)  ⇔ depth[i] > AGREEMENT ∧ dominates(depth[i], aligned)     AGREEMENT = 2
-usable(r) ⇔ ¬dominates(framedCount(qs, qe), runLen)
-```
+Whether the answer is one the question asks is judged as for every mechanism
+(`licence.md`).
 
-- **More than a pair must agree.** A pair is ambiguous when insertions are
-  possible, so with only two points no byte is frame.
-- **`depth` counts distinct structures, never weight.** Weight lets a shared
-  frame (`describe it`) survive as content, and substitution fire on reordered
-  single-fact questions (29/42 against 6/42).
-- **Corpus reach cannot replace the cohort reading.** A phrase common to the
-  aligned exemplars is frame here even when rare in the corpus (`test/17`).
+## Transfers
 
-Further competence checks:
+**Substitution: the second's thing, in the place the first opens with.** Of
+`water is frigid so water is freezing` and `steel is hard so steel is strong`,
+`steel is frigid` puts `steel` where `water` stood, throughout the form.
 
-- the question is at least two quanta long;
-- there are at least two ranked anchors;
-- the weave touches a committed point of attention;
-- no schema transfers through a co-instance of the question (`evidence.md`):
-  what it shares is frame, its seat another filler's answer.
+- The seat is the first stretch of the form the question does not write, less
+  what the two forms share, and the question goes on to write what stands past
+  it (`Held.opening`).
+- Nothing is displaced where the question asks both forms, or where both tell
+  the same of their own things (`Held.alike`).
+- The answer is the form so written, joined by what follows it, left out where
+  it names what was displaced or the question already says it. The form must go
+  on a window past the question's words; else what follows is news only where
+  the question supposes, a window of it outside the form (`What if …`).
+- A form that only asks, and whose fact names what was displaced, transfers
+  nothing.
 
-## Schemas
+**Redirection: the second, past all the first writes, in the place of its
+answer.** `What if the capital of France were Lyon?` follows Lyon's own fact.
 
-- **Substitution.** A subject the question supplies takes the seat of a
-  displaced structure. The filler is what the subject contributes before the
-  seat, clipped at the seat, so the result does not depend on the weave's
-  elimination order. It must displace something, the subject is no fragment
-  answering other questions (`director`), and the question names the displaced
-  structure and the subject apart (`namesApart`, below), or a stranger's
-  question is displaced (`test/29`).
-- **Redirection.** The question names a substitute by quoting its opening bytes,
-  beyond scaffolding (`…were Lyon?` for `Lyon is a city in France`, never
-  `The`), after what it displaces. A substitute that is a fragment answering
-  other questions (`ong)?`, of every `… (… Song)?` question) is refused, and so
-  is a redirection of a dominant the question does not displace: a question
-  restating one of its continuations keeps that answer (`test/29` D2).
-- **Comparison.** The dominant is seated against one analog (`seatOfNode`),
-  corroborated by `analogyStrength`: halo company at `conceptThreshold`, else
-  the frame tier (`test/47`). The question names each with a run it holds apart
-  from the other's (its runs, its form, the fact it voices), not scaffolding,
-  held by no other context (`heldElsewhere`), or a stranger's fact is glued to
-  the answer. A frame-tier analog dismisses no stored content
-  (`dismissedKnownContent`), the largest gap is smaller than the dominant's
-  context, and the climb committed one root: several roots are several things
-  asked (`test/32` C1). Past the similarity gates, the analog is the candidate
-  holding the most question bytes (`namedBytes`), none on a tie (`test/29` C5).
-  A seat echoing the question gives way to its continuation, as a conjunction
-  holds its parts (`test/47`).
+- The first is the structure the question says most of. It only leaves the
+  place, so it need not be named. Written in full, it asks for its own answer.
+- The second is named (`Held.names`), from its opening. It is no substitute
+  where the question asks it in full, writes both forms out, or both tell the
+  same: then each is asked of.
+
+**Comparison: anywhere.** Each structure is voiced by what establishes it
+(`seatOf`): the context that names it, else what it says itself.
+
+- What the question already says seats nothing, nor does a form that only asks.
+  Of two seats, neither holds the other.
+- The question's naming is the warrant; `analogyStrength` only ranks several
+  analogs: company at `conceptThreshold`, else the frame the two seats share,
+  then what the question says of each.
+- The two are voiced in the order the question names them.
 
 ## Cost
 
-Each transfer act costs `STEP + STEP`, plus `CONCEPT` for a halo-mediated
-analogy. `accounted` covers only the points that schema transferred between. The
-floor, `2·STEP`, asks `worthRunning` before first touching the climb or the
-weave (`mechanism-market.md`).
-
-## Provenance
-
-`cast`.
+A substitution costs `2·STEP`, the form taken and what is put in its seat, plus
+the moves of any edge it follows; a redirection, `STEP` for the substitute taken
+and the moves of its projection; a comparison, `CONCEPT + 2·STEP`. `accounted`
+covers only the two structures the transfer read. The floor is `2·STEP`; the
+climb and the weave, which only say whether a transfer is possible, are touched
+when that bound can still win (`mechanism-market.md`).
 
 ## Pins
 
-- `test/17` — a reordered single fact does not trigger substitution; it pins the
-  cohort frame.
-- `test/29` — substitution, redirection and comparison, and the displacement of
-  their seats. C3: a further hop inside a comparison's seat waits to be asked.
-- `test/43` — the direction of `seatOfNode`.
-- `test/47`, `test/50` — comparison coverage, the junk analog refused by the
-  ignored-known principle, and the shared guards.
-- `test/154.7`, `test/154.11`, `test/154.18`, `test/155.9`, `test/155.12` — a
-  comparison names two things apart; no schema transfers through a co-instance.
+- `test/29` — the three transfers, and what names no structure.
+- `test/33` — each transfer is its own candidate, on its own spans.
+- `test/37` — two topics written out are both asked of, and displace neither
+  (`37.1`, `37.10`).
+- `test/39` — a substitution does not append what the question says.
+- `test/41` — what a comparison voices for each structure.
+- `test/47`, `test/50` — a comparison is of two things the question names, and
+  company stands alone only at its bar.
+- `test/86` — what the climb did not commit to, and the question does not name,
+  answers nothing.
+- `test/154.7`, `test/154.11`, `test/155.12` — two things named apart, and no
+  transfer through another instance of the question.

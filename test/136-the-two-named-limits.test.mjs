@@ -1,32 +1,13 @@
-// 136-the-two-named-limits.test.mjs — the two sites the extraction LEAVES ALONE,
-// pinned so that changing them requires the measurement the report says is
-// missing.
+// 136-the-two-named-limits.test.mjs — where the law's reading stops, pinned so
+// that a change to it is measured.
 //
-// The investigation found two places where the architecture's own reading and
-// the code's reading differ, and the plan's rule is: register, prove, decide
-// whether it is a bug, decide whether it is a consequence, and ONLY THEN propose
-// a change.  Neither has been proven a bug, so neither was changed -- and these
-// two assertions exist so that the next person cannot change them by accident,
-// believing they are tidying up:
-//
-//   136.1 THE FUSE GATE KEEPS ITS OWN READING.  It decides with the TOTAL
-//   unaccounted bytes against one quantum, while the state's `remainder` is
-//   per-span by construction.  The two readings AGREE unless every gap is below
-//   one quantum and their sum is at or above it -- and that construction is what
-//   nobody has built, so switching the gate to the state's own `closed` would
-//   change an answer no one has measured.  The assertion therefore pins both
-//   halves: that the two readings DO differ on that construction (so the reason
-//   lives in the test and not only in a comment), and that the gate still uses
-//   the total.
-//
-//   136.2 THE EXTENSION IS NOT PRICED.  The reasoner reports what its steps cost
-//   and what they accounted for, and the caller never folds that into the
-//   decided candidate: the candidate's weight is the ladder formula alone.  This
-//   is a DIVERGENCE between the documented intent and the implementation, on
-//   purpose un-fixed: pricing it would change which grounding wins, and that
-//   comparison has not been measured.  The assertion pins the current arithmetic
-//   on a fixture where the walk really takes a step (guarded), so folding the
-//   cost in breaks it and forces the measurement.
+//   136.1 the fusion engages while the state is not `closed`: one condition, the
+//         law's, and no second sum of what is unaccounted;
+//   136.2 THE EXTENSION IS NOT PRICED: the walk's steps are reported and never
+//         folded into the decided candidate, whose weight is the ladder formula
+//         alone.  Folding them in would change which grounding wins;
+//   136.3 the total of what is unaccounted and the per-span remainder agree on
+//         when a response is closed.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -3,35 +3,15 @@
 //
 // `bytes()` is an iterative post-order walk: it peeks the top of an explicit
 // stack, pushes any child that is not yet resolved, and concatenates once every
-// child is.  Its termination argument needs a memo that only ever GROWS.  It
-// used `_bytesCache` — a byte-accounted BoundedMap that EVICTS, and whose
-// `"smallest"` policy deliberately prefers the cheapest-to-rebuild entries,
-// i.e. exactly the small, freshly-resolved children the parents still sitting
-// on the stack are waiting for.  The parent finds them unresolved again,
-// re-pushes them, they are re-resolved, re-inserted and re-evicted.  No
-// progress.  The loop never exits.
+// child is.  It terminates only over a memo that GROWS.  `_bytesCache` is not
+// one: it EVICTS, and its `"smallest"` policy prefers the cheapest-to-rebuild
+// entries, exactly the small, freshly-resolved children the parents still on
+// the stack are waiting for, which would then be re-pushed without end.  So the
+// walk memoizes into a LOCAL map, and each node resolves at most once per call.
 //
-// It stayed hidden because it needs the cache to be SATURATED, which only a
-// long run reaches.  OBSERVED IN THE FIELD: a training run at 19.9M nodes with
-// the 20 MB cache pinned at 19,999,962 bytes spun for 8h45m of 100% CPU on one
-// node — whose entire content was 124 bytes, with 5 kids, 2 of them
-// perpetually re-evicted.  Sampled 45s apart through the V8 inspector, the
-// walk's root id, the node's length and the cache's byte count were all
-// identical; only the stack depth oscillated between 1 and 2.
-//
-// And the loop is SYNCHRONOUS, so nothing could observe it: the trainer's
-// 15-minute stall watchdog is a timer, and a timer cannot fire while the
-// microtask/JS stack is occupied.  The run looked alive for 9 hours.
-//
-// The fix makes the walk memoize into a LOCAL map (`_bytesCache` demoted to a
-// warm hint whose hit is promoted into that map immediately), so each node
-// resolves at most once per call and termination is structural.
-//
-// This test does NOT depend on the eviction cursor's position — the field case
-// reached the defect stochastically, via the cursor sweeping the map's
-// recently-inserted tail.  Here the subtree's children simply sum to more bytes
-// than the ceiling, so no cursor position can save it: pre-fix this file hangs
-// forever, and `node --test` reports it only as a timeout.
+// Here the subtree's children sum to more bytes than the ceiling, so no cursor
+// position can save a walk that trusts the cache: it would hang, and
+// `node --test` would report a timeout.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
@@ -81,7 +61,6 @@ test("bytes() terminates when its memo cannot hold the working set", async () =>
     `fixture must exceed the memo ceiling (${KIDS * WIDTH} vs ${CEILING})`,
   );
 
-  // Pre-fix this call never returns.  Post-fix it is sub-millisecond.
   const out = store.bytes(root);
   assert.equal(out.length, expected);
   for (let b = 0; b < KIDS; b++) {
@@ -89,27 +68,4 @@ test("bytes() terminates when its memo cannot hold the working set", async () =>
       assert.equal(out[b * WIDTH + i], (b * 131 + i * 17) & 0xff);
     }
   }
-});
-
-test("differsByOneWindow's reads are capped — no ALL-sentinel read on deposit", async () => {
-  // bounded-reads.md: the near-dedup byte check used to open with
-  // `bytesPrefix(k, Number.MAX_SAFE_INTEGER)` — the ALL sentinel, which routes
-  // to the full materialising `bytes()` — and only THEN compare lengths. A
-  // candidate the length test was about to reject had already been rebuilt byte
-  // for byte, and that read is what dragged the deposit path into the walk
-  // above. Lengths now decide first, from the `contentLen` memo.
-  const src = await import("node:fs").then((fs) =>
-    fs.readFileSync(new URL("../src/store.ts", import.meta.url), "utf8")
-  );
-  const body = src.slice(src.indexOf("private differsByOneWindow"));
-  const end = body.indexOf("\n  }\n");
-  const fn = body.slice(0, end);
-  assert.ok(
-    !fn.includes("MAX_SAFE_INTEGER"),
-    "differsByOneWindow must not read with the ALL sentinel",
-  );
-  assert.ok(
-    fn.includes("this.contentLen("),
-    "differsByOneWindow must decide on lengths before reading bytes",
-  );
 });

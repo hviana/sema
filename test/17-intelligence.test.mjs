@@ -242,15 +242,12 @@ test("a distinctive paraphrase resolves to its own record, not a frame neighbour
 test("a shared opening is nobody's evidence — no other fact is fused into the answer", async () => {
   // Every deposit and every probe carries SYS.  A point of attention whose
   // focus starts inside it is an anchor the preamble reached, not one the
-  // question asked about; committing it fused an unrelated stored answer (the
-  // guitar advice) into the Dream Team summary once the gate on the shared
-  // opening was withdrawn.
+  // question asked about.
   //
-  // The `photosynthesis` distractor fused the time-management advice in every
-  // version measured: its point's strongest evidence is a 3-byte scrap of `I
-  // was chatting with a friend and…` (`h a`), and a point whose strongest
-  // evidence is under a window names no further topic, however many places it
-  // is read in (fusion read that only for a point confined to one place).
+  // Nor does the `photosynthesis` distractor name the time-management advice: a
+  // point whose strongest evidence is under a window (`h a`, of `I was chatting
+  // with a friend and…`) names no further topic, however many places it is read
+  // in.
   const { store, mind } = await build();
   for (
     const q of [

@@ -5,122 +5,86 @@ fact, only where the conditions intersect. Each condition reaches its own stored
 contexts, and the thing that satisfies all of them sits at their meeting point
 (`src/mind/mechanisms/confluence.ts`, `confluenceJoin`).
 
-## Matcher — streams from the climb
+There are two ways to the meet. Where instances of the question show how its two
+things lead to one answer, the meet is theirs. Where none do, the conditions'
+evidence is intersected.
 
-The streams are the consensus climb's ranked anchors (`pre.attention()`,
-`crossRegionVotes`), each bound by identity to a discriminating span of the
-question. Two streams are independent when their spans are disjoint. The meet is
-a set intersection by content-addressed window identity (`windowsOf`): a window
-present in both constraints' evidence and absent from the question. The windows
-propose a run and the bytes decide it: a meet is a run one text of each holds
-whole (`heldRuns`), else windows held apart weave `oln is Thomas Li`. Another
-instance of the question is no stream (`otherInstance`, `evidence.md`).
+## Conditions the question states
 
-**A constraint says what its anchor establishes.** An anchor binds the question
-by its own bytes, but what it says of the open seat may be in its continuation.
-`Porcelain is translucent` holds its entity itself. Under facts deposited by
-subject (`wiki2.ts`), `Richard Fox mother` establishes
-`The mother of Richard Fox is Mary Dudley.`, and only there is `Mary Dudley`. A
-stream's evidence is therefore the anchor plus each continuation that still
-speaks of what the anchor bound: one holding a constituent of it, by the rule
-the anchor binds by (`bindsAConstituent`, a run of at least `2W`). Another
-instance of the question binds its frame. Its answer (`The answer is Ashgrove.`,
-or `The place of birth of Liu Yuan is Ashgrove.`) holds none of that frame, at
-most a shard (`birt` of `birthplace`). A hub's continuations, read at the bound,
-add nothing.
+**A stream is an anchor bound to a part of the question.** Of the climb's best
+`k` anchors (`pre.attention()`), each binds the windows it shares with the
+question by identity (`windowsOf`), prior replies left out, scaffolding (a
+window `reachOf` finds in most contexts, `commonality.md`) never binding. It is
+a condition only if they run at least `2W` somewhere: a long document holds a
+few of any question's windows by accident. Another instance of the question is
+no stream (`Held.isAnother`, `evidence.md`): it binds the frame, and constrains
+nothing the question asks about.
 
-## Gate — corpus-global commonality
+**It says what its anchor establishes.** `Porcelain is translucent` holds its
+entity itself; `Richard Fox mother` leads to
+`The mother of Richard Fox is Mary Dudley.`, and only there is `Mary Dudley`. So
+a stream's evidence is the anchor and each continuation that still speaks of
+what the anchor bound, a run of at least `2W` of it. A hub's continuations, cut
+at the bound, add nothing.
 
-A window's `reachOf` is gated by `dominates(reach, N)` (`commonality.md`). A
-window reached by a majority of contexts is scaffolding: it never binds a
-condition and never survives the meet. A minority reach is a filler, an entity.
-A meet on a single window, or a span shorter than `2W`, is refused.
+**The meet.** Two streams are independent when what they bind is disjoint. The
+windows both hold and the question does not propose a run; the bytes decide it:
+a meet is a run one text of each side holds whole (`heldRuns`), `2W` at least.
+The rarest wins, then the longest.
 
-**The seat is a thing.** Where the question names a thing of its own, learnt
-whole (`heldEntity` with `entitiesIn`'s law: continuations and company of its
-own, read under the equivalence), what it asks for is a thing too: a meet voices
-the thing it holds (`thingIn`), and holding none is no answer. What two facts of
-one relation share is its frame (`The date of birth of`), whose windows can read
-rarer than an entity. Where the question names nothing learnt whole
-(`Which material is translucent and featherlight?`), bytes are the evidence. One
-exception: where the question spelled part of a thing a fact learnt whole, the
-run (what the facts share minus the windows the question wrote) voices that
-whole thing (`entitiesIn`): the thing that holds the run or, where none does,
-the one thing a window of it lies in. In
-`Which country Thomas Lyon-Bowes, Lord Glamis's father is from?` the meet
-`s, 11th Earl of Strathmore and Kinghorne` voices the father, and the walk goes
-on to his citizenship.
+**The seat is a thing.** Where the question names a thing learnt whole
+(`heldEntity`, `evidence.md`), what it asks for is one too: the meet is the
+thing the run holds (`thingIn`), and a run holding none is the frame two facts
+of one relation share (`The date of birth of`), no answer. Where the question
+names none (`Which material is translucent and featherlight?`), the run answers,
+or the thing it is cut from where the question spelled part of that thing, or
+the one thing a window of it lies in (`entitiesIn`).
 
-Read off the anchors alone, the meet of two subject-deposited facts is the
-relation they share, voiced as the answer (`date of birth` for
-`Who was born later, X or Y?`). Reading what the anchors establish answers 9
-such 2Wiki questions with the fact that decides them, and names a shared
-birthplace asked in words no stored context spells
-(`In which city were both X and Y born?`).
+## Two things whose instances show the meet
 
-## Where instances show how the constraints meet
+`Who is the shared grandfather of A and B?`, answered `The answer is G.`, is
+read off its instances as a one-thing question is (`evidence.md`), by
+`convergenceOf` (`src/mind/convergence.ts`):
 
-A question about two things (`Who is the shared grandfather of A and B?`) is
-read off its instances the way a one-thing question is (`evidence.md`), the slot
-parted where its cohort shares the question (`and`, `cohortFrame`), each side a
-thing learnt whole (`convergenceOf`). An instance answered `The answer is G.`
-shows a CONVERGENCE: each of its things reaches a fact holding the answer, by a
-derivation of its own (`· father → · father` from A, `· mother → · father` from
-B), the shortest the cohort does not refute: an instance whose own thing takes
-it, with what every meeting entity holds, to no fact holding its answer. The
-answer is what the instance's continuation holds beyond the frame every
-instance's continuation shares (`The answer is`, `.`); a shared part under one
-window is not frame. An answer that is itself a fact
-(`The father of Konrad Fenwick is Ignatius Fenwick.`) holds more than one thing:
-the run every other instance's answer holds inside it (`is`) parts it into
-pieces, as a shared run parts the slot. Where both things reach the whole
-answer, it is the instance's; else each piece both reach is a reading, and
-agreement between instances decides. The bytes around the entity stood on and
-the answer are that last fact's ANSWER FRAME. Two instances spelling the same
-pair of derivations and frames agree.
+- **The slot is parted** at the longest run its cohort shares with the question
+  (`and`, `cohortFrame`), each side a thing learnt whole.
+- **Each thing takes a path** to a fact holding the instance's answer
+  (`· father → · father` from A, `· mother → · father` from B), the shortest the
+  cohort does not refute: an instance refutes a path that takes its own thing to
+  facts none of which holds its answer.
+- **The answer** is what the instance's continuation says beyond the frame all
+  of them share. One that is itself a fact
+  (`The father of Konrad Fenwick is Ignatius Fenwick.`) says more than one
+  thing: where the two do not both reach the whole, each piece both reach is a
+  reading.
+- **`AGREEMENT` instances** must spell the same pair of paths, with the same
+  bytes around the answer in each last fact.
 
-At the question, each derivation is replayed from its own thing, the answer is
-read off each last fact by its frame, and the two are compared byte for byte
-(`convergenceMeets`). A meet is the join's answer, the two facts its evidence;
-two grandfathers that share a first name do not meet. The entity met at holds
-what every instance's meeting entity holds, as a path's entities do
-(`evidence.md`), whichever route each instance took. The instances' things and
-derivations do not depend on the question and are read once per session.
+Each path is then replayed from the question's own thing (`convergenceMeets`),
+and the two answers read are compared byte for byte: two grandfathers sharing a
+first name do not meet. The entity met at must hold what every instance's holds,
+as a path's entities must.
 
-On the constructed world, every same-phrasing two-thing question (mother∧spouse,
-shared birthplace, shared grandfather) is answered in either deposit order, the
-grandfather (3 of 3) only by the meet; scrambled or absent instances leave it
-unanswered. A phrasing no instance spells has no reading.
-
-The meet explains to the market what its evidence explains, and no more: the
-frame every agreeing instance shares with the question, the run that parts the
-two things, and the two things. A condition the instances never asked
-(`…, the one who is a surgeon?`) is left unexplained and is priced like any
-unexplained byte.
-
-Where the two derivations meet nowhere, nothing is concluded. The meet may lie
-on a route no instance showed, past the read bound, or behind a missing premise.
-An empty meet is the absence of a proof, not a refutation, and other mechanisms
-answer as they would without it (`failures/tempting-but-wrong.md`, trap 14).
+An empty meet refutes nothing: the two may meet by a route no instance showed,
+or past the read bound. The streams and the other mechanisms answer as they
+would without it (`failures/tempting-but-wrong.md`, trap 14).
 
 ## Cost
 
-`3·STEP`: two conditions and the meet. A convergence pays a `STEP` per step of
-each derivation, plus the meet. `3·STEP` is the floor, so the climb is never
-touched unless `worthRunning(3·STEP)` holds (`mechanism-market.md`).
+`3·STEP`: two conditions and the meet; for a convergence, a `STEP` per step of
+each path, plus the meet. The floor is `3·STEP`, and the climb is touched only
+when that can still win (`mechanism-market.md`).
 
-## Provenance
-
-`join`, which belongs to this mechanism alone.
+`accounted` is what the two anchors hold of the question; for a convergence, the
+frame all its instances share with the question, the parting and the two things.
+A condition no instance asked (`…, the one who is a surgeon?`) is left
+unexplained and priced like any other byte. Provenance: `join`.
 
 ## Pins
 
-- `test/32` — two-condition intersection, invariance to the order of the
-  conditions, honest silence on an empty intersection, and relational joins
-  across domains. Section G: under facts deposited by subject, the meet is read
-  off what the anchors establish; the relation two facts share is no seat; a
-  continuation is evidence only of what its anchor bound.
-- `test/159` — a question about two things: the convergence meets in either
-  deposit order, whole; partings agree; an empty meet refutes nothing; a fact
-  answer teaches the part both sides reach; a frame word is no thing; what the
-  meet explains; the meeting entity's condition; scrambled answers meet nothing.
+- `test/32` — two conditions met in either order, silence where nothing meets;
+  under facts deposited by subject, what the anchors establish (`G1`–`G3`); a
+  meet voices a thing; another instance is no stream; a meet is a run both hold.
+- `test/159` — two things: met whole, in either deposit order; what parts the
+  slot; a fact as answer; what refutes a path, and that an empty meet does not;
+  what the meet explains; what the entity met at must hold.

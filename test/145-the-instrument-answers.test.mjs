@@ -1,16 +1,11 @@
-// 145-the-instrument-answers.test.mjs — a measurement must move what it claims to measure.
+// 145-the-instrument-answers.test.mjs — a measurement must move what it claims to
+// measure.
 //
-// WHY THIS FILE EXISTS.  During the derivation audit four probes were run and four times the
-// instrument, not the engine, was wrong: a local import map that could not resolve the engine's
-// types; a call I believed deposited text and deposited nothing; a trace note that never fired
-// because the corpus did not reach it; and a two-hop question that grounded on one hop.  Every
-// time the output looked like a result.  The guards that caught them lived inside the probes,
-// and a probe is thrown away — so the two quantities this suite measures with are pinned here,
-// where the next person will find them (AGENTS 6: close the gap in the instrumentation, once).
-//
-// WHAT IS PINNED.  `edgeSourceCount()` must MOVE when a deposit adds structure, and must NOT
-// move when the same text is deposited again.  Positive and negative together are what make it
-// an instrument: the first says it is alive, the second says it discriminates.
+// Several suites measure structure with `edgeSourceCount()`.  An instrument that
+// answers without being alive looks exactly like a result, so the instrument
+// itself is pinned here: it must MOVE when a deposit adds structure, and must NOT
+// move when the same text is deposited again.  The first says it is alive, the
+// second that it discriminates.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -33,7 +28,7 @@ async function withStore(fn) {
 test("145.1 the instrument is alive: a deposit moves the edge-source count", async () => {
   await withStore(async (mind, store) => {
     const before = store.edgeSourceCount();
-    await mind.ingest("a b c");
+    await mind.ingest("a b c d e f g h i");
     const after = store.edgeSourceCount();
     assert.ok(
       after > before,
@@ -45,9 +40,9 @@ test("145.1 the instrument is alive: a deposit moves the edge-source count", asy
 
 test("145.2 the instrument discriminates: the same text moves nothing", async () => {
   await withStore(async (mind, store) => {
-    await mind.ingest("a b c");
+    await mind.ingest("a b c d e f g h i");
     const once = store.edgeSourceCount();
-    await mind.ingest("a b c");
+    await mind.ingest("a b c d e f g h i");
     assert.equal(
       store.edgeSourceCount(),
       once,

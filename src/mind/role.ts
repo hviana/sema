@@ -10,20 +10,16 @@
 // A ROLE PROFILE is the second-order reading of that: every stored W-window
 // around a span, bound to the seat of WHERE it stands from the span — left or
 // right, by distance in windows — and superposed.  A window alone is a frame
-// word; bound to its side it is a role.  The unit is the WHOLE span: measured
-// on 100K replayed deposits (80 films, 80 people from the 2Wiki facts), the
-// span's role tells the two kinds apart at AUC 0.96, against 0.67–0.70 for
-// roles kept per window or per fold node, which only see their own spelling.
+// word; bound to its side it is a role.  The unit is the WHOLE span: a role kept
+// per window or per fold node only sees its own spelling.
 //
 // THE FRAME WORDS ARE THE ROLE, SO NO WINDOW IS DROPPED AS A HUB.  The common
 // windows around a span (` of `, ` director`) are what say what it is; dropping
-// them, as a halo drops its hubs, leaves the entity's own neighbours and takes
-// the same measurement to AUC 0.51 — chance.  The price is the null model:
-// unrelated roles share those common windows and meet ABOVE chance (film
-// against person: mean 0.11, 55% past `significanceBar`), while roles of one
-// kind meet at 0.52, all past it.  So a role is read one way only: two roles
-// below `significanceBar` share no frame — evidence of different use — and
-// anything above proves nothing (see {@link rolesAgree}).
+// them, as a halo drops its hubs, leaves the entity's own neighbours, which say
+// nothing of its kind.  The price is the null model: unrelated roles share those
+// common windows and often meet ABOVE chance.  So a role is read one way only:
+// two roles below `significanceBar` share no frame — evidence of different use —
+// and anything above proves nothing (see {@link rolesAgree}).
 //
 // Every term is a company signature keyed on a window's IDENTITY, so spelling
 // cannot leak into role.  The profile is read from the structure at question
@@ -36,9 +32,16 @@ import { bindSeat, companySignature } from "../sema.js";
 import { chainReach, phraseCap, significanceBar } from "../geometry.js";
 import { bytesEqual, indexOf } from "../bytes.js";
 import { windowIds } from "./canonical.js";
-import { holdersFrom } from "./junction.js";
+import { holdersFrom } from "./holders.js";
 import { read } from "./primitives.js";
-import { offsetCanon, oldestContexts, windowRarity } from "./traverse.js";
+import { offsetCanon } from "./align.js";
+import {
+  oldestContexts,
+  rarestWindow,
+  rarestWindows,
+  windowRarity,
+} from "./windows.js";
+import { rItem } from "./trace.js";
 import type { MindContext } from "./types.js";
 
 /** A role, side by side: what frames a span on its left and on its right,
@@ -104,12 +107,7 @@ function roleOf(ctx: MindContext, id: number): Role {
   const W = ctx.space.maxGroup;
   const allowance = chainReach(W);
   const form = read(ctx, id);
-  const windows = [...windowIds(ctx, form).values()]
-    .map((wid) => ({ wid, rarity: windowRarity(ctx, wid, allowance + 1) }))
-    .filter((w) => w.rarity > 0)
-    .sort((a, b) => a.rarity - b.rarity)
-    .slice(0, W)
-    .map((w) => w.wid);
+  const windows = rarestWindows(ctx, form, Infinity).slice(0, W);
   const reach = roleReach(ctx, form.length);
   const role: Role = [null, null];
   const seen = new Set<number>();
@@ -155,8 +153,9 @@ function roleReach(ctx: MindContext, len: number): number {
  *  by their bytes (`holdersFrom`).  THREE ANSWERS: `held`; `apart`, every
  *  holder the climb reaches read and none writing another spelling;
  *  `saturated`, a spelling too common to enumerate, a page left unread, or a
- *  holder longer than a role reads — on which the caller abstains. */
-export function spelledOtherwise(
+ *  holder longer than a role reads — which shows no exemption, so the role's
+ *  own reading stands. */
+function spelledOtherwise(
   ctx: MindContext,
   span: Uint8Array,
   member: Uint8Array,
@@ -167,15 +166,11 @@ export function spelledOtherwise(
   const seeds: number[] = [];
   for (const bytes of bytesEqual(sp, span) ? [span] : [span, sp]) {
     if (bytes.length < W) return "saturated";
-    const ids = windowIds(ctx, bytes);
     // A spelling with a window no deposit wrote is written nowhere.
-    if (ids.size < bytes.length - W + 1) continue;
-    let seed = -1, few = Infinity;
-    for (const wid of ids.values()) {
-      const r = windowRarity(ctx, wid, allowance + 1);
-      if (r < few) [seed, few] = [wid, r];
-    }
-    if (few > allowance) return "saturated";
+    if (windowIds(ctx, bytes).size < bytes.length - W + 1) continue;
+    const seed = rarestWindow(ctx, bytes, Infinity);
+    if (seed === null) continue;
+    if (windowRarity(ctx, seed, allowance + 1) > allowance) return "saturated";
     if (!seeds.includes(seed)) seeds.push(seed);
   }
   const reach = roleReach(ctx, span.length);
@@ -220,12 +215,10 @@ export function spelledOtherwise(
  *  used differently — true when every shared side meets above it, null when
  *  they share no side.  One side is not enough to agree: a generic frame
  *  (`the ·`) is shared by a relation and a film alike, and only the other side
- *  tells them apart (measured on the 100K replay: refusing on any side refuses
- *  53% of film/person pairs and none of one kind; requiring both, 44%).  Only
- *  `false` is evidence — unrelated roles share the corpus's common frame
+ *  tells them apart.  Only `false` is evidence — unrelated roles share the corpus's common frame
  *  windows and often meet above the bar (see the module note).  It reads,
  *  never decides: the caller says what a disagreement refutes. */
-export function rolesAgree(
+function rolesAgree(
   ctx: MindContext,
   query: Uint8Array,
   from: number,
@@ -244,4 +237,39 @@ export function rolesAgree(
     framed = true;
   }
   return framed ? true : null;
+}
+
+/** WHETHER A SPAN OF THE QUESTION WRITES THE STORED FORM `id`.  Under the
+ *  response's equivalence it is a substitution, not an identity: the member's
+ *  bytes are not the span's, and the canonicalizer says the difference does not
+ *  matter.  Where the corpus never stands the member where the question stands
+ *  the span, it does — `father` in `Who was the father of Ollanta Humala?` is
+ *  no `Father`, a film stored before ` director` — so it is refused as every
+ *  substitution is, below the proposal floor.  A role refutes only where the
+ *  class has another use to be: one the corpus writes in no spelling but the
+ *  member's is the member, in a frame the corpus has not yet written around it.
+ *  The same bytes are never asked. */
+export function writesForm(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  [start, end]: readonly [number, number],
+  id: number,
+): boolean {
+  const span = bytes.subarray(start, end);
+  if (
+    id < 0 || bytesEqual(read(ctx, id, end - start + 1), span) ||
+    rolesAgree(ctx, bytes, start, end, id) !== false
+  ) return true;
+  const refused = spelledOtherwise(ctx, span, read(ctx, id)) !== "apart";
+  if (ctx.meter) ctx.meter[refused ? "roleRefusals" : "roleKept"]++;
+  ctx.trace?.step(
+    refused ? "roleRefused" : "roleKept",
+    [rItem(span, "span", undefined, [start, end])],
+    [rItem(read(ctx, id), "member", id)],
+    refused
+      ? "the span stands where the corpus never stands the member"
+      : "the corpus writes the span's class only as the member — its " +
+        "frame here refutes nothing",
+  );
+  return !refused;
 }

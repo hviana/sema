@@ -1,35 +1,15 @@
 // 70-prefix-completion.test.mjs — a query that IS the opening of one trained
-// form is completed by that form's remainder; anything less is refused.
+// form is answered with that form, voiced whole; anything less is refused.
 //
-// WHAT THE MECHANISM DOES (src/mind/mechanisms/prefix-completion.ts): when
-// every other tier has declined, scan the candidate list recall's refusal path
-// has ALREADY fetched and look for a trained form whose bytes literally BEGIN
-// with the whole
-// query.  The answer is that form's own remainder — never an invention.
+// The mechanism (src/mind/mechanisms/prefix-completion.ts) looks, among the forms
+// proposed, for a trained one whose bytes literally BEGIN with the whole query.
 //
-// WHY IT IS NEEDED, measured on the 15.7M-node trained store:
-// `The capital of France is` grounded nothing, while
-// `The capital of France is Paris.` is trained and reads back byte-exact.  Two
-// independent reasons the earlier tiers cannot reach it:
-//   * `resolve(prefix)` is null — a proper prefix has no branch of its own.
-//   * the form is absent from `resonate(k)` at k = 24, 256 AND 2048, while forms
-//     scoring LOWER are returned (cos 0.5752 for the target against Germany
-//     0.5670, Yemen 0.5591).  `k` only reorders within the IVF clusters already
-//     probed, so no k recovers it; with `exhaustive` it ranks 8.
+// WHY IT IS NEEDED.  A proper prefix has no branch of its own, so `resolve(prefix)`
+// is null; and its gist does not rank its own continuation first, whatever `k`.
 // It is a RETRIEVABILITY gap, not a semantic one.
 //
-// COST — A/B on the trained store, counting resonate calls directly: the tier
-// adds ZERO exhaustive calls.  F-prefix already made exactly one (for the
-// substitution bridge) and returned silence; with the tier it makes the same one
-// and answers.  Battery: F 0% → 25%, overall 76.2% → 78.6%, `0 weak`, all three
-// honest-silence probes still silent, median latency 0.63s → 0.57s.
-//
-// Unlike test/69, a POSITIVE fixture IS constructible here: the mechanism keys
-// on literal byte containment, not on corpus rarity, and rarity is the signal
-// that collapses at fixture scale.
-//
 // The mechanism has NO notion of text: no separator, no character class, no
-// "word".  Its only structural quantity is W, the river's grouping window.  So
+// "word".  Its only structural quantity is W, the window.  So
 // these fixtures are readable prose only for the reader's benefit -- every
 // assertion below is about bytes and geometry.
 
@@ -50,7 +30,7 @@ async function fixture(train) {
   await mind.ingest(train);
   return mind;
 }
-/** Call the tier the way recall does: the query plus a ranked hit list. */
+/** Call the mechanism with the query and a ranked hit list. */
 async function tier(mind, q, k = 64) {
   const hits = await mind.store.resonate(mind.perceive(q).v, k);
   return prefixCompletion(mind, enc(q), hits.map((h) => h.id));
@@ -96,10 +76,9 @@ test("3. the same completion via two forms is ONE answer, not an ambiguity", asy
 });
 
 test("4. a SUB-QUANTUM continuation is refused", async () => {
-  // Observed on the trained store: `What is the capital of France?` opens a
-  // trained `What is the capital of France??`, which continues by ONE byte.
-  // Below W the continuation is sub-quantum -- the fold groups nothing from it
-  // -- and voicing it is the degenerate reply of the battery's section M.
+  // `What is the capital of France?` opens a trained `What is the capital of
+  // France??`, which continues by ONE byte.  Below W the continuation is
+  // sub-quantum -- the fold groups nothing from it -- and is not voiced.
   // The bar is the grouping window, not a punctuation class.
   const m = await fixture(["What is the capital of France??"]);
   assert.equal(await tier(m, "What is the capital of France?"), null);
@@ -160,7 +139,7 @@ test("9. a form that continues past the read bound vetoes", async () => {
 });
 
 test("8. end to end, the fixture's own trained forms still answer", async () => {
-  // The tier sits on the refusal path; it must not disturb normal grounding.
+  // It must not disturb normal grounding.
   const m = await fixture([
     "What is the capital of France?",
     "The capital of France is Paris.",

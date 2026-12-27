@@ -20,8 +20,7 @@
 //                  questions are deliberately NOT read.
 //   6. SODA        social/commonsense DIALOGUE, budgeted.
 //   7. MASSIVE     short intent utterances → ONE bare experience each.
-//                  DISABLED BY DEFAULT — edge-less content was measured to
-//                  manufacture answers where the store should stay silent.
+//                  DISABLED BY DEFAULT: content with no edge, no relation.
 //   8. GenKnow     ~37.6k {Question, Answer} pairs → one FACT each. DISABLED
 //                  BY DEFAULT on licence grounds; see DATASETS.md §3.2.
 
@@ -46,22 +45,17 @@ export const CURRICULUM: Corpus[] = [
   genknow,
 ];
 
-/** The corpora this RUN will train, for the panel header — derived, so it can
- *  never go stale the way the hand-written string it replaces had. */
+/** The corpora this RUN will train, for the panel header. */
 export const enabledLabels = (): string =>
   CURRICULUM.filter((c) => c.enabled).map((c) => c.label).join("+");
 
 /** The corpora a STORE contains: everything this run will train PLUS everything
  *  an earlier run already did, in curriculum order.
  *
- *  Not the same question as `enabledLabels`, and conflating them wrote a false
- *  statement into every store that was ever resumed with a different set of
- *  stages enabled. Observed on a real store: `train.dataset` read
- *  "SmolSent+Aya+oasst2" while the tally recorded 37,623 General-Knowledge
- *  deposits sitting in it. That is not cosmetic — a Sema store retains its
+ *  Not the same question as `enabledLabels`: a store resumed with another set of
+ *  stages still holds what the earlier runs deposited. A Sema store retains its
  *  training text VERBATIM, so `train.dataset` is the record of whose licence
- *  terms travel with the artifact, and General-Knowledge is precisely the
- *  corpus DATASETS.md §3.2 disables on NonCommercial grounds.
+ *  terms travel with the artifact (DATASETS.md).
  *
  *  `trainedIds` are the corpus ids an earlier run deposited under (the keys of
  *  the per-corpus tally). An id no longer in the curriculum cannot be named and
@@ -74,10 +68,7 @@ export const storedLabels = (trainedIds: Iterable<string>): string => {
     .join("+");
 };
 
-// One re-export per corpus, carrying the descriptor AND its adapters. The
-// explicit `export { aya, genknow, … }` list that used to sit here named the
-// eight descriptors a second time; the star exports below already provide them,
-// and a hand-kept list of everything is exactly the thing that goes stale.
+// One re-export per corpus, carrying the descriptor AND its adapters.
 export * from "./smolsent.js";
 export * from "./aya.js";
 export * from "./oasst2.js";

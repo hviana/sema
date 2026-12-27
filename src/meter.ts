@@ -5,7 +5,7 @@
 // counterpart of the rationale: the rationale says WHY an answer was chosen,
 // the meter says WHAT IT COST to choose it.
 //
-// Four contracts, all load-bearing:
+// Four contracts, all load-bearing (meter.md):
 //
 //   1. NEVER READ BY INFERENCE.  No counter may reach a decision, a threshold,
 //      or an ordering.  Determinism (determinism.md) survives
@@ -19,9 +19,9 @@
 //      only non-deterministic fields and are reported separately.
 //   4. ONE DEFINITION.  This file is the only place a counter name exists.
 //      A layer that wants to be visible bumps a field here; it does not grow
-//      a private counter (the pattern `danglingReads`/`compactFailures` in
-//      store.ts predates this file and stays — those are HEALTH counters,
-//      session-lifetime and error-shaped, not per-response work).
+//      a private counter (`danglingReads`/`compactFailures` in store.ts are
+//      HEALTH counters, session-lifetime and error-shaped, not per-response
+//      work).
 //
 // Layering: this module imports nothing.  store.ts, the mind, and the graph
 // search all reference it, and it references none of them.
@@ -31,17 +31,14 @@
  *
  *  PHASES NEST, AND ARE NOT DISJOINT.  `think` contains every mechanism
  *  phase; a mechanism's `floor` contains whatever shared analysis it
- *  first-touched (`attention`, `weave`); `recall.run` contains
- *  `substitutionBridge`.  Read a
- *  phase as "wall-clock spent inside this, inclusive" — never sum them and
- *  expect the total.  `CostReport.elapsedMs` is the only whole.
+ *  first-touched (`attention`, `weave`).  Read a phase as "wall-clock
+ *  spent inside this, inclusive" — never sum them and expect the total.
+ *  `CostReport.elapsedMs` is the only whole.
  *
  *  Shared analyses are charged to THEMSELVES, not to the mechanism that
  *  first-touched them: the first toucher pays the wall clock, but every
  *  later consumer gets the result free, so blaming it would misread which
- *  work is expensive.  (Before this, the profile read "cast.floor costs
- *  2.9 s"; what actually cost 2.7 s of that was the consensus climb, which
- *  cast merely paid for on everyone's behalf.) */
+ *  work is expensive. */
 export interface PhaseCost {
   /** How many times the phase ran. */
   calls: number;
@@ -79,7 +76,7 @@ export class Meter {
   nodeRecords = 0;
   /** `store.bytes` / `store.bytesPrefix` — one reconstruction request. */
   byteReads = 0;
-  /* * Bytes actually handed back by those reads — the real I/O volume, and the
+  /** Bytes actually handed back by those reads — the real I/O volume, and the
    *  number that exposes an unbounded read (bounded-reads.md) that a call count
    * alone hides. */
   bytesRead = 0;
@@ -97,25 +94,11 @@ export class Meter {
   // ── Store: structure (parents / containment) ────────────────────────────
   /** `parents` + `parentsFirst` — materialising parent reads. */
   parentReads = 0;
-  /** Reads the near dedup issued to PROPOSE a target by shared structure
-   *  (store.ts `nearDedupTarget`): one range read per end kid. */
-  nearDedupParentReads = 0;
-  /** The wholes those reads returned, already in the length band. */
-  nearDedupParentRows = 0;
-  /** End kids passed as hubs (more parents than the hub bound). */
-  nearDedupHubs = 0;
-  /** Whole forms the climb proposed (length window + learnt whole). */
-  nearDedupProposals = 0;
-  /** Proposals that passed the byte test — each scored by its exact gist
-   *  cosine against the identity bar. */
-  nearDedupNear = 0;
-  /** Branches the near dedup merged onto an existing whole form. */
-  nearDedupMerges = 0;
-  /** `hasParents` — indexed existence probe. */
+  /** `hasParents` + `parentsExceed` — indexed existence probes. */
   parentProbes = 0;
   /** `chainRun` — one bounded transparent-chain climb. */
   chainRuns = 0;
-  /** `containers` + `containersSlice`. */
+  /** `containersSlice`. */
   containerReads = 0;
   /** `hasContainers` — indexed existence probe. */
   containerProbes = 0;
@@ -137,19 +120,28 @@ export class Meter {
   haloProbes = 0;
   /** `learntWhole` — the point probe of the whole record. */
   wholeProbes = 0;
-  /** Steps the question named by the USE of a span (traverse.ts `byUse`). */
+  /** `Held.at` — stored forms read against the question on their bytes. */
+  formsHeld = 0;
+  /** Steps the question named by the USE of a span (asked.ts `byUse`). */
   useNamings = 0;
+
+  // ── Extensions ──────────────────────────────────────────────────────────
+  /** Steps the mechanisms' own computations took (`ExtensionHost.spent`). */
+  computeSteps = 0;
 
   // ── Store: approximate search (the ANN indexes) ─────────────────────────
   /** `resonate` calls that descended the content index. */
   annQueries = 0;
-  /** `resonate` calls served from the per-flush read cache. */
+  /** `resonate` and `resonateHalo` calls served from the per-flush read
+   *  caches. */
   annCacheHits = 0;
-  /** Stored vectors the content index actually scored — the dominant cost of
+  /** Vectors an index scored, its cluster pivots included — the dominant cost of
    *  a query on a large store, and the one counter that grows with N when a
    *  budget is missing. */
   annVectorReads = 0;
-  /** `resonateHalo` calls. */
+  /** Rows of the content index those descents read from storage. */
+  annStorageReads = 0;
+  /** `resonateHalo` calls that descended the halo index. */
   haloQueries = 0;
 
   // ── Mind: perception & recognition ──────────────────────────────────────
@@ -162,8 +154,7 @@ export class Meter {
   /** `perceive` calls served from the per-response / conversation memo. */
   perceiveHits = 0;
   /** Bytes walked by the IDENTITY fold (`exactNode` — the fold's shape read
-   *  for its node id, no vectors).  Perception's content-addressed half: what
-   *  used to show up in `perceivedBytes` when every resolve folded vectors. */
+   *  for its node id, no vectors): perception's content-addressed half. */
   identityBytes = 0;
   /** Branches the read side named by their BYTES — the flat node the write
    *  side reused when the children named none (primitives.ts `branchNaming`). */
@@ -263,11 +254,8 @@ export class Meter {
 
   // ── Graph search: the fact join (DIRECTION) ─────────────────────────────
   //
-  // The join's outcome was observable ONLY through the rationale, and the
-  // rationale PERTURBS the search (measured: appending text to a refusal note
-  // changed a traced answer).  These five counters are the untraced view — the
-  // same surface every other work counter uses, incremented where the decision
-  // is made, never behind a trace guard.
+  // The untraced view of the join, incremented where the decision is made,
+  // never behind a trace guard.
   /** `deriveThrough` yielded — a fact was reached through the subject the query
    *  never named. */
   joinFired = 0;
@@ -284,29 +272,22 @@ export class Meter {
    *  exploration reached (`test/150`). */
   joinFacts = 0;
   /** `recompleteNode` re-covered a produced form — the descent that decomposes
-   *  a completion by ITS OWN kids.  Without this the descent is invisible: a
-   *  caller could see the chain's result but not whether the recomposition
-   *  happened, so "the recursion stopped" and "the recursion never ran" were
-   *  indistinguishable from the counters alone. */
+   *  a completion by ITS OWN kids.  It tells "the recursion stopped" from "the
+   *  recursion never ran". */
   recompletes = 0;
 
   // ── Mind: the multi-hop pivot (EXTENSION) ───────────────────────────────
-  //
-  // `pivotStep` was observable only through the rationale, and the rationale
-  // perturbs the search (measured).  How far the reasoner hopped is a
-  // BEHAVIOUR, so it needs an untraced view: one counter, incremented where the
-  // step is emitted.
   /** Times the reasoner pivoted on a span its answer contains and stepped
    *  across that fact. */
   pivotSteps = 0;
   /** `chooseNext` picks the question NAMED — a continuation one of whose own
    *  establishing contexts the question (plus the node) wholly witnesses
-   *  (traverse.ts, the exact tier). */
+   *  (asked.ts, `witnessedEntry`). */
   askedContinuations = 0;
   /** Predecessor rows that exact tier read, against its shared √N budget. */
   askedPredecessorReads = 0;
   /** Points the question holds with one span left out, admitted as held
-   *  (traverse.ts, `heldPoints`). */
+   *  (points.ts, `heldPoints`). */
   heldLeftOut = 0;
   /** Establishing contexts whose opening that tier read: each once per
    *  question, however many nodes were asked about (`contextHeads`). */
@@ -317,49 +298,50 @@ export class Meter {
   askedReadsSaturated = 0;
   /** Picks named by a CO-INSTANCE of the question — another instance of its
    *  frame whose continuation carries the relation over to this node by an
-   *  exact substitution (traverse.ts, `byCoInstance`). */
+   *  exact substitution (instances.ts, `byCoInstance`). */
   coInstanceNamings = 0;
   /** Proposed co-instances that tier read and witnessed. */
   coInstanceReads = 0;
   /** Picks named by a co-instance's DERIVATION — two hops from its filler to
    *  its continuation, meeting at an entity, carried over in order
-   *  (traverse.ts, `byCoInstance`). */
+   *  (instances.ts, `byCoInstance`). */
   chainNamings = 0;
   /** Entities a derivation's path search expanded — one read of their facts
-   *  each, out of the exact tier's allowance (traverse.ts, `pathSteps`). */
+   *  each, out of the exact tier's allowance (paths.ts, `pathSteps`). */
   pathExpansions = 0;
   /** Derivation searches not run: the fact they would end at shows, from its
-   *  own predecessors, that no entity can arrive (traverse.ts `arrivesAt`). */
+   *  own predecessors, that no entity can arrive (paths.ts `arrivesAt`). */
   pathsUnarrivable = 0;
   /** Searches run without that reading: pairing the fact's predecessors
    *  would have cost more than the allowance. */
   pathArrivalsUnread = 0;
   /** Path searches that spent an allowance — entities and ways, or the
    *  establishing contexts read (`searchReads`) — without reaching the
-   *  instance's answer, and so read no derivation (traverse.ts, `pathSteps`). */
+   *  instance's answer, and replays that would have read more facts: neither
+   *  reads a derivation (paths.ts, `pathSteps`, `replayOf`). */
   pathReadsSaturated = 0;
   /** Ways a derivation's path search carried into the entities it stood on —
    *  each further way into one entity charged to the search's allowance
-   *  (traverse.ts, `searchWays`). */
+   *  (paths.ts, `searchWays`). */
   pathWays = 0;
   /** A derivation's exact lookups whose continuations came back at the
    *  allowance: the oldest were read, any beyond them unseen
    *  (bounded-reads.md) — a step's naming or its replay — and facts whose
-   *  establishing contexts did, which name no step (traverse.ts). */
+   *  establishing contexts did, which name no step (instances.ts). */
   derivationReadsSaturated = 0;
   /** Continuations a derivation's step did not name because they hold no
-   *  entity that is what every instance's was there (traverse.ts,
+   *  entity that is what every instance's was there (instances.ts,
    *  `byCoInstance`, `factFrames`). */
   conditionWithheld = 0;
   /** Instances read into a one-thing reading's cohort: each one's answer cut
    *  and its filler's facts read once, for the arrival by the answer, the
-   *  contest and the restated spelling (traverse.ts, `relationFrames`). */
+   *  contest and the restated spelling (instances.ts, `relationFrames`). */
   answerArrivals = 0;
   /** Forms read as instances of a question about two things, their things
-   *  parted around a shared run (traverse.ts, `convergenceOf`). */
+   *  parted around a shared run (convergence.ts, `convergenceOf`). */
   convergenceReads = 0;
   /** Co-instances read off the reach of the question's rarest frame window,
-   *  beside the climb's own points (traverse.ts, `relationFrames`,
+   *  beside the climb's own points (instances.ts, `relationFrames`,
    *  `readConvergence`). */
   coInstanceSiblings = 0;
   /** Role profiles read: one span's windows bound to where they stand
@@ -368,18 +350,18 @@ export class Meter {
   /** Canonical sites recognition refused because the span stands where the
    *  stored member never stands (role.ts, `rolesAgree`). */
   roleRefusals = 0;
-  /** Chains ended at a node with several continuations the question names none
-   *  of (traverse.ts, `chainNext`). */
-  chainsUndecided = 0;
+  /** Chains ended at a node that leads on, where the question names no step
+   *  (choice.ts, `chainNext`). */
+  chainsEnded = 0;
   /** Canonical sites kept though their role disagreed: the corpus writes the
    *  span's class in no spelling but the member's (role.ts,
    *  `spelledOtherwise`). */
   roleKept = 0;
   /** Frames whose window was a hub, read as a sample of the oldest contexts
-   *  holding their narrowest window (traverse.ts, `siblingInstances`). */
+   *  holding their narrowest window (windows.ts, `siblingInstances`). */
   siblingsSampled = 0;
   /** Nodes read to tell whether another context holds a span of the question
-   *  (traverse.ts, `heldElsewhere`). */
+   *  (windows.ts, `heldElsewhere`). */
   holderVisits = 0;
   /** Cover sites dropped as FRAGMENTS whose several continuations the question
    *  names none of (mechanisms/cover.ts). */
@@ -388,32 +370,27 @@ export class Meter {
    *  those that won (pipeline.ts, `compose`). */
   compositions = 0;
   composedGroundings = 0;
-  /** Canon probes REFUSED because the canon budget ran out — the one thing the
-   *  budget does that nothing could see.  The budget itself is derived
+  /** Canon probes REFUSED because the canon budget ran out.  The budget is derived
    *  (`bytes.length · chainReach(W)²`, recognition.ts), and the cheap exact route
    *  is deliberately unbudgeted, so this counter says exactly when the expensive
    *  route was priced out.  Counted where the fact happens (the `!canonBudget`
    *  refusal), not where the probe is called. */
   canonProbesDenied = 0;
-  /** Spans the BLOOM claimed and the exact identity then refused — so `probe` used to
-   *  drop the span AND skip the decider.  `findFlatBranch` is bloom-gated on purpose (a
-   *  miss costs no database read), but a non-null answer means MAYBE; treating it as YES
-   *  is what made the canon route run only `if (flatProbe === null)`.  Counted where the
-   *  fact happens (a non-null bloom whose `resolveSpan` is null), so the price of letting
-   *  the canon route see those spans again is a measurement rather than a guess. */
+  /** Spans the BLOOM claimed and the exact identity then refused: the filter's
+   *  answer means MAYBE, so the canon route still sees them.  Counted where the
+   *  fact happens (a non-null probe whose `resolveSpan` is null). */
   bloomFalsePositives = 0;
   /** The pipeline's remainder AT THE DECISION POINT, in bytes: what the grounded
    *  answer plus the pre-computed spans left unexplained, after the same W floor
-   *  the fuse gate uses.  This is the quantity that licenses (or refuses) the
-   *  post-grounding extension and the fusion — it was computed, used, and never
-   *  published, so nothing could measure what a search had LEFT when it decided.
+   *  the fuse gate uses: the quantity that licenses (or refuses) the
+   *  post-grounding extension and the fusion.
    *  Read with {@link postGroundingRemainderSpans}. */
   postGroundingRemainderBytes = 0;
   /** How many spans that remainder consists of (each at least one W window). */
   postGroundingRemainderSpans = 0;
-  /** Times `fuseAttention` produced a FUSED answer — not times it was called.
+  /** Times the fusion produced a FUSED answer — not times it was called.
    *  It is entered whenever the query has a remainder ≥ W and returns early when
-   *  there is nothing to bridge (`containsSpan`, a lone root, an empty pass), so
+   *  there is nothing to bridge (the question says the answer, a lone root, an empty pass), so
    *  the call and the fact are different things and only the fact is counted.
    *  Its own rationale step reports the fusion; this is the untraced view, and
    *  its cost is one bridging edge: `fuseRuns · STEP`. */
@@ -422,8 +399,7 @@ export class Meter {
    *  (reasoning.ts, `groundStretch`): each costs the mechanisms' work on it. */
   topicGroundings = 0;
   /** Steps the post-grounding EXTENSION took — pivots plus forward-absorbs.
-   *  `pivotSteps` counts only the former, so before this the extension's COST was
-   *  not computable at all.  With it, the price of extending the answer is
+   *  `pivotSteps` counts only the former.  The price of extending the answer is
    *  `reasonSteps · STEP`, the ladder's own value for following an edge. */
   reasonSteps = 0;
   /** Bytes the admitted steps ACCOUNTED for — the witnesses' spans, summed by the
@@ -450,8 +426,7 @@ export class Meter {
   /** Bytes of the question's REMAINDER a step CONSUMED — the drop the law's own
    *  `advance` makes when a declared move carries the material it accounts for.
    *  Read with {@link reasonSteps} and {@link reasonAccountedBytes}: carrying is
-   *  the engagement, this is the consumption, and before it the second was
-   *  invisible. */
+   *  the engagement, this is the consumption. */
   closureDrainedBytes = 0;
   /** Bytes of the question the grounding PRICED but whose material its answer does
    *  NOT carry, at or above one quantum — the debt the construction leaves for the
@@ -461,17 +436,10 @@ export class Meter {
 
   // ── Mind: the cover's connector assembly (LIMIT) ────────────────────────
   //
-  // The cover's `run` is 91% of a hub query's time (`"Hello."`: 2.7 s of 3.0 s)
-  // and holds its ~270 MB peak, and none of it was countable: `searchPushes`
-  // and `candidates` do not see the connector assembly.  These two counters are
-  // the untraced view of it.
+  // Most of a hub query's time and peak memory is the cover's `run`, and
+  // `searchPushes` and `candidates` do not see its connector assembly.
   /** `bridge` calls the cover makes assembling connectors (pairwise + n-ary). */
   coverBridges = 0;
-  /** Continuations a CHAIN hop offered the search.  Bounded by the question
-   *  (`ceil(queryLen / W)`) rather than by the corpus's fan-out — measured on a
-   *  hub of degree 1083, offering every continuation grew the chart to 3113 outs
-   *  and cost a 270 MB peak / 256 MB OOM for a two-word question. */
-  chainOffers = 0;
   /** Σ byte-allowance the n-ary interior passes those bridges.  The allowance
    *  is `middleBytes + (m + 1) * W` — every intermediate answer's bytes plus
    *  one window of glue per joint — so it is the quantity that grows with a hub
@@ -510,7 +478,7 @@ export class Meter {
     }
   }
 
-  /* * Time one SYNCHRONOUS phase.  The sync/async seam is a real contract
+  /** Time one SYNCHRONOUS phase.  The sync/async seam is a real contract
    * (meter.md) — perception, recognition and the graph search are synchronous —
    * so a synchronous layer must not be wrapped in `time`'s promise just to be
    * measured: that would make the profiled path await where the unprofiled one

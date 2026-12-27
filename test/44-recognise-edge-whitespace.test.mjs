@@ -1,25 +1,11 @@
-// 44-recognise-edge-whitespace.test.mjs — recognise() must still find a
-// stored form when the query's own fold chunk swallows a leading/trailing
-// separator byte the trained form never had.
+// 44-recognise-edge-whitespace.test.mjs — recognise() finds a stored form when the
+// query's own chunk swallows a leading or trailing separator byte the trained form
+// never had.
 //
-// Traced live (analyze_training.ts, dialogue D geography thread): the
-// accumulated query "...And what is the capital of Spain?" recognises
-// nothing near "what is the capital of Spain?" even though the exact fact
-// is trained and well-formed ("What is the capital of Spain?", resolves
-// cleanly in isolation).  Root-caused directly: the query's OWN fold draws
-// a chunk boundary at " what is the capital of Spain?" (WITH the leading
-// space folded in from the preceding "And "), and canon.ts's own
-// documented contract says edge whitespace belongs between forms, never to
-// one — so canonResolve correctly refuses that padded span.  The one-byte
-// trimmed span DOES canon-resolve to the trained fact (verified directly:
-// canonResolve on bytes[65,94) returns the same id as resolving "What is
-// the capital of Spain?" standalone) — but nothing tried the trimmed span.
-// Fix: when a chunk's canon fallback misses, retry the two one-byte-
-// shorter edge variants via resolve() (self-verifying, like every
-// content-addressed lookup here) before giving up — mind/recognition.ts
-// has no notion of "whitespace" at all, it just trusts the store's own
-// hash-then-verify discipline.  Two extra probes, only on the
-// already-failed miss path.
+// In `…And what is the capital of Spain?` the fold may cut before the space, and
+// edge whitespace belongs BETWEEN forms, never to one (canon.ts), so the padded
+// chunk names nothing.  The sweep asks every span from every offset, so the form
+// inside it is found whatever the cuts are.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -58,6 +44,19 @@ test("recognise(): a chunk that swallows a leading separator still finds the tra
       JSON.stringify(
         rec.sites.map((s) => [s.start, s.end, s.payload]),
       ),
+  );
+  await m.store.close();
+});
+
+test("among the forms one spelling names, the one that leads somewhere is read", async () => {
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  // The canonical spelling is stored and leads nowhere, and is older.
+  await m.ingest("man at bath house");
+  await m.ingest([["Man at Bath House", "directed by Christophe Honoré"]]);
+  await m.buildCanonIndex(textCanon);
+  assert.equal(
+    await m.respondText("MAN AT BATH HOUSE"),
+    "directed by Christophe Honoré",
   );
   await m.store.close();
 });

@@ -148,7 +148,7 @@ test("same result with different seeds", async () => {
 
 // ── §7  Multi-hop chain with a conflicting intermediate node ────────────────
 
-test("multi-hop chain with resolved conflict at intermediate node", async () => {
+test("a conflict at the middle of a chain is resolved by corroboration", async () => {
   const m = new Mind({ seed: 7 });
 
   // Wrong chain: A → wrong_intermediate
@@ -160,7 +160,7 @@ test("multi-hop chain with resolved conflict at intermediate node", async () => 
   await m.ingest([["begin here", "correct middle"]]);
   await m.ingest([["the starting point is", "correct middle"]]);
 
-  // Should follow the more corroborated intermediate to the final answer.
-  const r = await m.respondText("start");
-  assert.equal(r, "final answer");
+  // The more corroborated middle answers, and leads on when it is asked itself.
+  assert.equal(await m.respondText("start"), "correct middle");
+  assert.equal(await m.respondText("correct middle"), "final answer");
 });

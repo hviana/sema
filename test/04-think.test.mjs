@@ -23,28 +23,34 @@ test("single chain: A→B", async () => {
   assert.equal(await m.respondText("fire"), "hot");
 });
 
-test("two-step chain: A→B, B→C", async () => {
+test("a chain ends at what was asked: A→B, B→C", async () => {
   const m = new Mind({
     seed: 7,
   });
   await m.ingest([["a", "b"], ["b", "c"]]);
-  assert.equal(await m.respondText("a"), "c");
+  assert.equal(await m.respondText("a"), "b");
 });
 
-test("three-step chain: A→B, B→C, C→D", async () => {
+test("each link of a chain answers its own question: A→B→C→D", async () => {
   const m = new Mind({
     seed: 7,
   });
-  await m.ingest([["a", "b"], ["b", "c"], ["c", "d"]]);
-  assert.equal(await m.respondText("a"), "d");
+  const facts = [["a", "b"], ["b", "c"], ["c", "d"]];
+  await m.ingest(facts);
+  for (const [asked, answer] of facts) {
+    assert.equal(await m.respondText(asked), answer);
+  }
 });
 
-test("four-step chain: A→B→C→D→E", async () => {
+test("each link of a chain answers its own question: A→B→C→D→E", async () => {
   const m = new Mind({
     seed: 7,
   });
-  await m.ingest([["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"]]);
-  assert.equal(await m.respondText("a"), "e");
+  const facts = [["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"]];
+  await m.ingest(facts);
+  for (const [asked, answer] of facts) {
+    assert.equal(await m.respondText(asked), answer);
+  }
 });
 
 // =========================================================================
@@ -202,19 +208,22 @@ test("two independent chains in one query", async () => {
   });
   await m.ingest([["a", "b"], ["b", "c"], ["x", "y"], ["y", "z"]]);
   const r = await m.respondText("a x");
-  assert.ok(r.includes("c") && r.includes("z"));
+  assert.equal(r, "b y");
 });
 
 // =========================================================================
-// 7 — Recursive rewriting to fixpoint
+// 7 — Rewriting, as far as the question asks
 // =========================================================================
 
-test("rewrite chains converge to fixpoint", async () => {
+test("a rewrite goes no further than the question asks", async () => {
   const m = new Mind({
     seed: 7,
   });
-  await m.ingest([["a", "b"], ["b", "c"], ["c", "d"]]);
-  assert.equal(await m.respondText("a"), "d");
+  const facts = [["a", "b"], ["b", "c"], ["c", "d"]];
+  await m.ingest(facts);
+  for (const [asked, answer] of facts) {
+    assert.equal(await m.respondText(asked), answer);
+  }
 });
 
 test("bidirectional chain: reverse completion works", async () => {
@@ -255,12 +264,12 @@ test("definition lookup mid-sentence", async () => {
   assert.equal(await m.respondText("tell me about ice please"), "frozen water");
 });
 
-test("definition chain through two levels", async () => {
+test("a definition is the term's own, not its meaning's", async () => {
   const m = new Mind({
     seed: 7,
   });
   await m.ingest([["x", "y"], ["y", "z"]]);
-  assert.equal(await m.respondText("x"), "z");
+  assert.equal(await m.respondText("x"), "y");
 });
 
 test("synonym expansion via concept merge", async () => {
@@ -471,7 +480,7 @@ test("chain works after save/load", async () => {
   await m.ingest([["a", "b"], ["b", "c"]]);
   await m.save();
   const m2 = await Mind.loadFromStore(store);
-  assert.equal(await m2.respondText("a"), "c");
+  assert.equal(await m2.respondText("a"), "b");
   await store.close();
 });
 
@@ -539,25 +548,27 @@ test("known part at very end of stream", async () => {
 // 19 — Very long chains
 // =========================================================================
 
-test("5-step chain", async () => {
+test("each link of a five-step chain answers its own question", async () => {
   const m = new Mind({
     seed: 7,
   });
-  await m.ingest([["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"], ["e", "f"]]);
-  assert.equal(await m.respondText("a"), "f");
+  const facts = [["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"], ["e", "f"]];
+  await m.ingest(facts);
+  for (const [asked, answer] of facts) {
+    assert.equal(await m.respondText(asked), answer);
+  }
 });
 
 // =========================================================================
-// 20 — Multiple rewrites of the same part across iterations
+// 20 — One rewrite of a part
 // =========================================================================
 
-test("same position rewritten multiple times as chain progresses", async () => {
+test("a part is rewritten once, to what it was taught", async () => {
   const m = new Mind({
     seed: 7,
   });
   await m.ingest([["x", "y"], ["y", "z"], ["z", "w"]]);
-  // "x" at position 0 gets rewritten y→z→w across 3 iterations
-  assert.equal(await m.respondText("x"), "w");
+  assert.equal(await m.respondText("x"), "y");
 });
 
 // =========================================================================

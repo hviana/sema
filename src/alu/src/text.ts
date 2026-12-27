@@ -90,12 +90,17 @@ export function trimEnd(b: Uint8Array): number {
 
 /** The index of the `]` matching the `[` at `open`, bracket-depth aware, or -1
  *  when it is unbalanced — used to test whether a span is one explicit list
- *  CONTAINER (its opening bracket closing exactly at its end). */
-export function matchBracket(b: Uint8Array, open: number): number {
+ *  CONTAINER (its opening bracket closing exactly at its end).  `at(k)` as in
+ *  {@link numeralEnd}. */
+export function matchBracket(
+  at: (k: number) => number,
+  n: number,
+  open: number,
+): number {
   let depth = 0;
-  for (let i = open; i < b.length; i++) {
-    if (b[i] === OPEN) depth++;
-    else if (b[i] === CLOSE && --depth === 0) return i;
+  for (let i = open; i < n; i++) {
+    if (at(i) === OPEN) depth++;
+    else if (at(i) === CLOSE && --depth === 0) return i;
   }
   return -1;
 }

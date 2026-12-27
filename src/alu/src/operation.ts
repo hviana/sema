@@ -27,15 +27,14 @@ export type Arity = number | "variadic";
  *  This is the only path by which a computation reads MEANING from a symbol's
  *  opaque bytes; numbers never touch it. */
 export interface ResonanceSync {
-  /** The resonant opposite of a symbol's bytes — its antonym / inverse in the
-   *  resonance space, of whatever modality — or null if none is known.  Found
-   *  by the host's halo resonance and handed in pre-resolved (see
-   *  resonance.ts). */
+  /** The opposite of a symbol's bytes, of whatever modality — what the host's
+   *  memory continues it to — or null if none is known.  Handed in pre-resolved
+   *  (see resonance.ts). */
   opposite(bytes: Uint8Array): Uint8Array | null;
-  /** The canonical operation a symbol's bytes MEAN, found by resonance over the
-   *  operation concepts — the GENERIC, modality-agnostic recognition path, the
-   *  same one the host uses to recognise an operator a query does not literally
-   *  spell.  Pre-resolved by the host; null when nothing resonates.  This is how
+  /** The canonical operation a symbol's bytes MEAN: the one of the operations'
+   *  forms the host reads them as, the same path by which an operator a query
+   *  does not literally spell is recognised.  Pre-resolved; null when they write
+   *  none.  This is how
    *  the FUNCTION ARGUMENT of a higher-order nd op (the "+" of a reduce, the
    *  predicate of a filter) is resolved when it is not a literal surface form —
    *  see {@link OpContext.resolveOp}. */
@@ -51,6 +50,17 @@ export interface OpRuntime {
   tol: number;
   /** Hard iteration ceiling, so a non-converging step still terminates. */
   maxIter: number;
+  /** The kernel steps this computation may still take, counted down; a bare
+   *  registry bounds none.  A
+   *  question of a few bytes can ask for unbounded work (`range 0 300000000`),
+   *  and what is not finished within it has no answer. */
+  steps?: number;
+}
+
+/** Take `n` steps of a computation's budget; it ends where none are left. */
+export function spend(rt: OpRuntime, n = 1): void {
+  if (rt.steps === undefined) return;
+  if ((rt.steps -= n) < 0) throw new Error("ALU: out of steps");
 }
 
 /** Evaluate a symbolic EXPRESSION at a binding of its free variable, returning a
@@ -125,6 +135,9 @@ export interface OpTraits {
   structural?: boolean;
   /** Usable as an infix operator, with the given binding. */
   infix?: InfixSyntax;
+  /** Its sign is written before its operands, as its name is (`√16`).  Declared
+   *  where the sign is notation and no prose mark: `~5 km` negates nothing. */
+  prefix?: boolean;
   /** The FIRST operand is an EXPRESSION (a function's bytes) rather than a
    *  value; the remaining `arity − 1` operands are its points/bounds.  The
    *  numerical layer's diff/integrate/solve/limit/optimize declare this. */
@@ -250,6 +263,7 @@ export class OperationRegistry {
       resolveOp: (op: Value, arity?: number) =>
         self.resolveOp(op, resonance, arity),
       apply(name: string, args: Value[]): Value {
+        spend(rt);
         const op = self.ops.get(name);
         if (!op) throw new Error(`ALU: unknown operation "${name}"`);
         // ── ELEMENT-WISE BROADCAST ────────────────────────────────────────

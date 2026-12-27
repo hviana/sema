@@ -3,7 +3,7 @@
 // `pipeline-mechanism.ts` promises, in its header: "it never imports a
 // mechanism-specific type and never has a special-case branch for any
 // mechanism".  Post-grounding broke that: it decided on a provenance NAME
-// (cast/join/recall/recall-echo) rather than on what the mechanism
+// (cast/join/recall) rather than on what the mechanism
 // DECLARES in its result.  The contract already has the right mould:
 // `MechanismResult.complete`, whose doc says "the decider honours the
 // property and never asks which mechanism set it".  This test pins the
@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const NOMES =
-  /[=!]==?\s*"(cast|join|recall|recall-echo|cover|extract|prefix|reference|alu)"/;
+  /[=!]==?\s*"(cast|join|recall|cover|extract|prefix|reference|alu)"/;
 
 test("126. the pipeline branches on what a mechanism DECLARES, not on its name", () => {
   const src = readFileSync(

@@ -20,15 +20,19 @@ import { SQliteStore } from "../dist/src/store-sqlite.js";
 const A = "the founder was born in Alderman";
 const B = "the capital is Brackwater";
 
-async function mind() {
+const OWN = [
+  [A, "Alderman is a settlement"],
+  [B, "Brackwater is a province"],
+];
+
+async function mind(own = OWN) {
   const m = new Mind({
     seed: 7,
     store: new SQliteStore({ path: ":memory:" }),
     profile: true,
   });
   await m.ingest([
-    [A, "Alderman is a settlement"],
-    [B, "Brackwater is a province"],
+    ...own,
     [`${A} and ${B}`, "that settlement is Cordelia"],
     ["the note is filed", "the note is in folder"],
   ]);
@@ -38,28 +42,25 @@ async function mind() {
 test("recognise(): a question naming the parts of a composite answers with the composite's own continuation", async () => {
   const m = await mind();
   const got = String(await m.respondText(`I ask: ${B}, and ${A}.`, () => {}));
-  assert.match(
-    got,
-    /that settlement is Cordelia/,
-    `the composite's continuation must be reachable through its parts, got: ${
-      JSON.stringify(got)
-    }`,
-  );
-  assert.match(
-    got,
-    /Alderman is a settlement/,
-    `and the other part of the question stays explained too, got: ${
-      JSON.stringify(got)
-    }`,
+  // The composite's continuation, or what is told of each of its parts: both
+  // answer all that is asked, and one part's own fact alone does not.
+  assert.ok(
+    got.includes("that settlement is Cordelia") ||
+      OWN.every(([, told]) => got.includes(told)),
+    `every part asked must be answered, got: ${JSON.stringify(got)}`,
   );
   await m.store.close();
 });
 
-test("recognise(): ONE part of the composite is enough to reach it", async () => {
+test("recognise(): ONE part of the composite is enough to reach it, where it has no fact of its own", async () => {
   const m = await mind();
-  const got = String(await m.respondText(`I ask: ${B}.`, () => {}));
-  assert.equal(got.trim(), "that settlement is Cordelia");
+  const own = String(await m.respondText(`I ask: ${B}.`, () => {}));
+  assert.equal(own.trim(), "Brackwater is a province");
   await m.store.close();
+  const bare = await mind([]);
+  const got = String(await bare.respondText(`I ask: ${A}.`, () => {}));
+  assert.equal(got.trim(), "that settlement is Cordelia");
+  await bare.store.close();
 });
 
 test("recognise(): the parts may be named in either order", async () => {

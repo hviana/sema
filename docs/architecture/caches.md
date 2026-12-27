@@ -1,8 +1,8 @@
 # Caches — Every Acceleration Is a Budget
 
 > **Law:** a cache holds only a copy of what durable state already says, under a
-> byte budget, and a miss reads it from there again. Hit or miss, warm or cold,
-> at any budget, every answer is the same: only time changes.
+> budget, and a miss reads it from there again. Hit or miss, warm or cold, at
+> any budget, every answer is the same: only time changes.
 
 **Why.** Resident memory is capped by configuration, not by how much was learnt,
 so a large store does not need a large machine. That holds only if every cache
@@ -22,10 +22,10 @@ O(1) over a persistent cursor. It has two settings:
 **`recency`, how use is recorded:**
 
 - `"reorder"`, the default — exact LRU.
-- `"clock"` — a use bit, a fraction of the hot-path time (the table's "clock"
-  rows); a worse victim only costs a re-read. A sweep covers the entries present
-  when it began: the first key appended since ends it, so what is new is never
-  the victim of the sweep it arrived in (`test/189`).
+- `"clock"` — a use bit, which costs a hit one probe (the table's "clock" rows);
+  a worse victim only costs a re-read. A sweep covers the entries present when
+  it began: the first key appended since ends it, so what is new is never the
+  victim of the sweep it arrived in (`test/189`).
 
 ## Store caches — budgets in `StoreConfig` (`src/config.ts`)
 
@@ -46,9 +46,12 @@ O(1) over a persistent cursor. It has two settings:
 
 ## Mind caches — the session
 
-- **`_gistCache`** (32 MB): node gists, kept for the session, never invalidated
-  (perception is pure). Company signatures (64 MB, `sema.ts`): re-drawn from the
-  id on a miss. The store's re-derived gists (16 MB): folded from stored kids.
+- **`_contentCache`** (32 MB): what a node's bytes say to the kernel
+  (`contentOf`), kept for the session, never invalidated: a node's bytes do not
+  change. Company signatures (64 MB, `sema.ts`): re-drawn from the id on a miss.
+  The store's re-derived gists (16 MB): folded from stored kids. The fold's
+  turns, extents and gram names (`position.ts`, `kernel.ts`) are functions of
+  their key or scratch emptied by stamp.
 - **`_depositTrees` / `_depositLens`**: up to 8 folds, keyed by their bytes,
   written only by conversational deposits, so a growing context re-folds only
   its suffix (`fold-contract.md`). Both reset past 64 lengths.
@@ -57,15 +60,17 @@ O(1) over a persistent cursor. It has two settings:
 - **Lifetime memos** are one structure, `LifeMemo` (`src/memo.ts`): kept for a
   response, a store state or a question, made on the first ask, dropped whole
   past the budget (`test/137.8`). The climb's reach (32 MB; a saturated climb
-  keeps its verdict, not its roots, `test/27`) and what is read off instances
-  (16 MB) charge an entry when set (`MemoMap`); probe entries and the junction
-  walk's reads (`walkCache`) drop at 100K entries.
+  keeps its verdict, not its roots, `test/27`) and what is read off the store
+  alone, whatever the question (`derivedTable`, 16 MB), charge an entry when set
+  (`MemoMap`); probe entries and the junction walk's reads (`walkCache`) drop at
+  100K entries.
 
 Per-response memos are in `memoization.md`.
 
 ## Pins
 
 - `test/91` — a branch's bytes are cached, so rebuilding it twice does not
-  re-walk its subtree.
+  re-walk its subtree; no answer depends on a cache budget or on what the
+  session asked before, and no memo outlives a write.
 - `test/96` — `bytes()` terminates even when `_bytesCache` evicts its working
   set: a miss re-derives.

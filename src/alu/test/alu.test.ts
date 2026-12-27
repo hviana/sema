@@ -11,13 +11,13 @@ import {
   Alu,
   type AluHost,
   aluMechanism,
-  type AluResonance,
   asReal,
   compareBits,
   converge,
   decimalCodec,
   diff,
   dot,
+  expSeries,
   freeVariables,
   int,
   integrate,
@@ -36,7 +36,6 @@ import {
   parseValue,
   polyEval,
   powerEig,
-  prefetchRecognisedOps,
   real,
   registerArith,
   registerBits,
@@ -62,8 +61,8 @@ const close = (a: number, b: number, eps = 1e-6) =>
   assert.ok(Math.abs(a - b) <= eps, `${a} !~ ${b} (eps ${eps})`);
 
 /** Build an ALU Value from a JS literal — a TEST fixture, NOT a parser: the
- *  kernel no longer reads list structure from bytes (that is the host's
- *  meaning-level job — see src/mind/mind.ts recogniseValue), so the kernel's own tests
+ *  kernel reads no list structure from bytes (that is the facade's
+ *  job — see alu.ts, `recogniseValue`), so the kernel's own tests
  *  construct Values directly.  An array → nd, an integer → int, a fractional
  *  number → real, a string → an opaque symbol (its bytes verbatim). */
 const V = (x: number | string | unknown[]): Value =>
@@ -267,6 +266,26 @@ test("an integer power is by squaring: 2^(2^20) is twenty multiplies, not a mill
   const p = ctx.apply("power", [int(2n), int(1n << 20n)]);
   assert.equal(N(p), 1n << 1048576n);
   assert.equal(N(ctx.apply("power", [int(-3n), int(5n)])), -243n);
+});
+
+test("a power past its exact capacity declines instead of never returning", () => {
+  const u = new Alu();
+  const at = (name: string, ...xs: string[]) => {
+    const r = u.applyBytes(name, xs.map((x) => new TextEncoder().encode(x)));
+    return r === null ? null : new TextDecoder().decode(r);
+  };
+  assert.equal(at("power", "9", "387420489"), null); // 1.2e9 bits
+  assert.equal(at("power", "-9", "387420489"), null);
+  assert.equal(at("power", "1", "387420489"), "1"); // these do not grow
+  assert.equal(at("power", "-1", "387420489"), "-1");
+  assert.equal(at("power", "0", "387420489"), "0");
+  assert.equal(at("power", "2", "100"), String(2n ** 100n));
+  assert.equal(expSeries(Infinity, 1e-12, 200), Infinity);
+  assert.equal(expSeries(-Infinity, 1e-12, 200), 0);
+  assert.equal(
+    u.evalExpression(new TextEncoder().encode("9^9^9^9"), "", 0),
+    null,
+  );
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -637,6 +656,30 @@ test("optimize: a minimiser of an expression", () => {
   );
 });
 
+test("optimize: a maximum is no minimum", () => {
+  const u = new Alu();
+  assert.equal(u.apply("optimize", [symbol(enc("-x^2")), real(0)]), null);
+  assert.equal(u.apply("optimize", [symbol(enc("x^3")), real(0)]), null);
+});
+
+test("divide: an exact quotient of exact numbers is exact", () => {
+  const u = new Alu();
+  const over = (s: string) => dec(u.evaluate(enc(s))!);
+  assert.equal(over("9007199254740993 / 1"), "9007199254740993");
+  assert.equal(over("9007199254740993 / 3"), "3002399751580331");
+  assert.equal(over("7 / 2"), "3.5");
+});
+
+test("a sign is read as its bytes spell it, whatever the script", async () => {
+  const u = new Alu();
+  const read = async (s: string) =>
+    (await u.parse(enc(s))).map((r) => dec(r.bytes));
+  assert.deepEqual(await read("√16"), ["4"]);
+  assert.deepEqual(await read("derivative of θ^2 at 3"), ["6"]);
+  assert.deepEqual(await read("∫ x^2 0 3"), ["9"]);
+  assert.deepEqual(await read("it is ~5 km away!"), []);
+});
+
 test("an expression op declines (null) when no evaluator can read the operand", () => {
   const u = new Alu();
   // a non-expression symbol → the evaluator fails → apply returns null
@@ -710,20 +753,6 @@ test("a symbol's opposite is asked of the host only when the operation reads it"
   assert.deepEqual(asked, ["large"]);
 });
 
-test("prefetchRecognisedOps bridges async recognition to a sync map", async () => {
-  // A stub host resonance: "the rate of change of" means a derivative.
-  const stub: AluResonance = {
-    recogniseOp: async (b) => dec(b).includes("rate of change") ? "diff" : null,
-    opposite: async () => null,
-  };
-  const map = await prefetchRecognisedOps(stub, [
-    enc("the rate of change of"),
-    enc("nonsense"),
-  ]);
-  assert.equal(map.get("the rate of change of"), "diff");
-  assert.equal(map.has("nonsense"), false);
-});
-
 // ─────────────────────────────────────────────────────────────────────────────
 // 11 — N-dimensional values: the recursive container.  Representation + codec.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -774,8 +803,7 @@ test("decimalCodec encodes an nd to its canonical bracket spelling (nested, mixe
 });
 
 test("parseValue reads only SCALARS — a bracket literal decodes to an opaque symbol", () => {
-  // The kernel no longer parses list STRUCTURE from bytes (that is the host's
-  // meaning-level job — src/mind/mind.ts recogniseValue).  So decode is scalar-only: a
+  // The kernel parses no list STRUCTURE from bytes (that is the facade's job — alu.ts, `recogniseValue`).  So decode is scalar-only: a
   // bracket literal is not a list to the kernel, it is an opaque symbol, exactly
   // like any other form that merely contains a bracket.
   assert.equal(parseValue(enc("[1,2,3]")).domain, "symbol");
@@ -1033,8 +1061,8 @@ test("a higher-order op declines (throws) when its operation argument is unrecog
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 16 — The Alu facade over nd: applyValues (Values in, canonical bytes out).
-//      The kernel computes on Values the HOST built — it does NOT parse list
-//      structure from bytes (src/mind/mind.ts recogniseValue does), so a list reaches the
+//      The kernel computes on Values already built — it does NOT parse list
+//      structure from bytes (alu.ts, `recogniseValue` does), so a list reaches the
 //      facade as an already-assembled Value, never as a bracket byte string.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1132,4 +1160,38 @@ test("recogniseValue does NOT over-read: inconsistent or wordy spans stay scalar
   assert.equal(u.recogniseValue(enc("large tall")).domain, "symbol");
   // a stray unbalanced bracket is not a container → opaque symbol
   assert.equal(u.recogniseValue(enc("[1,2")).domain, "symbol");
+});
+
+test("an operation takes every operand it governs, or computes nothing", async () => {
+  const u = new Alu();
+  const all = async (q: string) =>
+    (await u.parse(enc(q))).map((c) => [q.slice(c.i, c.j), dec(c.bytes)]);
+  for (
+    const [q, said] of [
+      ["sum 1, 2 and 3", "6"],
+      ["max 2 4 9", "9"],
+      ["gcd 12 18 27", "3"],
+      ["sum [1,2,3]", "6"],
+      ["reverse [1,2,3]", "[3,2,1]"],
+      ["rank [1,2]", "1"],
+      ["[1,2,3]+[4,5,6]", "[5,7,9]"],
+      ["[1,2]*2+1", "[3,5]"],
+      ["at [5,6,7] 1", "6"],
+      ["1 and 0", "0"],
+    ]
+  ) assert.deepEqual(await all(q), [[q, said]], q);
+  // One it does not take, and a quantity that is no truth value.
+  for (
+    const q of [
+      "sqrt 9 16",
+      "subtract 9 2 1",
+      "7 minus 2 3",
+      "range 1 2 3",
+      "derivative of x^2 at 3 5",
+      "pages 10 and 20",
+      "2 or 3",
+      "room 2 not 3",
+      "see [1] and [2]",
+    ]
+  ) assert.deepEqual(await all(q), [], q);
 });

@@ -1,24 +1,25 @@
 // 08-storage.test.mjs — the storage layer (SQliteStore), end to end.
 //
-// SQliteStore is the whole persistence system. It is THREE independent SQLite
+// SQliteStore is the whole persistence system. It is FOUR independent SQLite
 // databases working as one store, plus the write discipline that keeps them
 // consistent:
 //
-//   • <path>.sqlite       — the content-addressed DAG: node rows (leaf|kids),
-//                           the reverse child→parent index, continuation edges,
-//                           halo accumulators, metadata, the snapshot blob.
-//   • <path>.content.vec  — the STORAGE vector index over node gists (the
-//                           resonant lookup that finds a node by meaning).
-//   • <path>.halo.vec     — the CACHE vector index over halos (concept siblings).
+//   • <path>.sqlite         — the base: node rows (leaf|kids), continuation
+//                             edges, wholes, halo sums, metadata, the snapshot.
+//   • <path>.derived.sqlite — what the base rebuilds: the reverse child→parent
+//                             index, containment, the canonical index, sketches.
+//   • <path>.content.vec    — the vector index over node gists (the resonant
+//                             lookup that finds a node by meaning).
+//   • <path>.halo.vec       — the vector index over halos (concept siblings).
 //
-// This file verifies EACH responsibility the store owns, and that the three
+// This file verifies EACH responsibility the store owns, and that the four
 // pieces are wired together consistently:
 //
-//   1. Construction      — the three databases are created and set up.
+//   1. Construction      — the four databases are created and set up.
 //   2. The DAG           — hash-consed leaves/branches, dense ids, reverse
 //                          parents, byte reconstruction.
-//   3. Identity rules    — exact dedup (everywhere), near dedup (branches
-//                          ONLY), leaves never near-merge.
+//   3. Identity rules    — exact dedup (everywhere); different bytes are
+//                          different nodes.
 //   4. Gist index        — a node is findable by its own meaning (resonate).
 //   5. Continuation edges— link / next / prev / edgeSourceCount, order & dedup.
 //   6. Halos             — pour accumulates, mass gates visibility, the halo
@@ -37,10 +38,7 @@
 //                          halos, meta) is dropped and rebuilt from the base
 //                          alone, and the store answers byte for byte.
 //
-// (This file is the single home for storage correctness; it absorbs the old
-// 06-sleep and 12-compression suites, whose concerns are the store's.)
-//
-// Tests that touch disk use a unique temp stem and clean up all three files.
+// Tests that touch disk use a unique temp stem and clean up every file.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -54,8 +52,8 @@ const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) => new TextDecoder().decode(b);
 
 // A fresh in-memory store — D flows through the constructor (single source of truth).
-function memStore() {
-  return new SQliteStore({ path: ":memory:", D });
+function memStore(opts = {}) {
+  return new SQliteStore({ path: ":memory:", D, ...opts });
 }
 
 // Deterministic unit-vector source, so gists are reproducible per test.
@@ -82,7 +80,7 @@ function foldToId(mind, store, text) {
   return fold(mind.perceive(text));
 }
 
-// A unique on-disk stem + a cleanup that removes all three files.
+// A unique on-disk stem + a cleanup that removes every file.
 function tmpStem(tag) {
   return `/tmp/sema-storage-${tag}-${process.pid}-${
     Math.floor(performance.now())
@@ -106,7 +104,7 @@ function cleanup(stem) {
 }
 
 // =========================================================================
-// 1 — CONSTRUCTION: the three databases are created and set up
+// 1 — CONSTRUCTION: the four databases are created and set up
 // =========================================================================
 
 test("store opens with dimension from constructor", async () => {
@@ -116,14 +114,15 @@ test("store opens with dimension from constructor", async () => {
   assert.ok(s.get(id) !== null);
 });
 
-test("an on-disk store creates all three SQLite files", async () => {
+test("an on-disk store creates all four SQLite files", async () => {
   const stem = tmpStem("files");
   try {
     const s = new SQliteStore({ path: stem, D });
     const next = vecs(1);
     await s.putLeaf(enc("ab"), next());
     s.commit(); // make node + vector writes durable
-    assert.ok(existsSync(`${stem}.sqlite`), "main DAG file exists");
+    assert.ok(existsSync(`${stem}.sqlite`), "base file exists");
+    assert.ok(existsSync(`${stem}.derived.sqlite`), "derived file exists");
     assert.ok(
       existsSync(`${stem}.content.vec`),
       "content (gist) vector file exists",
@@ -210,7 +209,7 @@ test("reverse parents index points each child at the branch that contains it", a
 });
 
 // =========================================================================
-// 3 — IDENTITY RULES: exact dedup everywhere; near dedup for BRANCHES only
+// 3 — IDENTITY RULES: the same bytes one node, different bytes two
 // =========================================================================
 
 test("exact content is interned once (hash-consing)", async () => {
@@ -231,252 +230,45 @@ test("exact content is interned once (hash-consing)", async () => {
   await s.close();
 });
 
-test("near dedup folds a branch onto a form learnt WHOLE that it near-duplicates; leaves NEVER merge", async () => {
-  const s = memStore();
-  const next = vecs(5);
-  const L = async (c) => s.putLeaf(enc(c), next());
-  const [p, q, r, t, u, v, x] = await Promise.all(
-    ["p", "q", "r", "t", "u", "v", "x"].map(L),
-  );
-  // A WHOLE form of three chunks — `pq` `rt` `uv` — that a deposit learnt.
-  const k1 = await s.putBranch([p, q], next());
-  const k2 = await s.putBranch([r, t], next());
-  const k3 = await s.putBranch([u, v], next());
-  const g = normalize(next());
-  const whole = await s.putBranch([k1, k2, k3], g);
-  await s.markWhole(whole);
-  s.indexTarget(whole);
-
-  // A fresh branch reusing its first and last chunks, one byte apart in the
-  // middle (`rx` for `rt`), with a near gist: the same form, folded onto it.
-  const gNear = normalize(g.map((y, i) => y + (i === 0 ? 1e-4 : 0)));
-  const k2x = await s.putBranch([r, x], next());
-  const near = await s.putBranch([k1, k2x, k3], gNear);
-  assert.equal(near, whole, "one window apart, near gist: the same node");
-
-  // The same bytes with a FAR gist — one window apart can mean something
-  // else (`date of birth` / `date of death`): kept distinct.
-  const k2y = await s.putBranch([x, t], next());
-  const far = await s.putBranch([k1, k2y, k3], normalize(next()));
-  assert.notEqual(far, whole, "far gist: never folded, whatever the bytes");
-
-  // A near form of something NO deposit learnt whole is not a target.
-  const m1 = await s.putBranch([q, p], next());
-  const m2 = await s.putBranch([t, r], next());
-  const gi = normalize(next());
-  const interior = await s.putBranch([m1, m2, k3], gi);
-  const m2x = await s.putBranch([t, x], next());
-  const ontoInterior = await s.putBranch(
-    [m1, m2x, k3],
-    normalize(gi.map((y, i) => y + (i === 0 ? 1e-4 : 0))),
-  );
-  assert.notEqual(
-    ontoInterior,
-    interior,
-    "no merge onto a form not learnt whole",
-  );
-
-  // Leaves never near-merge: distinct bytes stay distinct even with an
-  // identical gist — near-merging a leaf would corrupt its bytes.
-  const L1 = await s.putLeaf(enc("mm"), g);
-  const L2 = await s.putLeaf(enc("nn"), g); // different bytes, SAME gist
-  assert.notEqual(L2, L1, "distinct leaf bytes never merge, whatever the gist");
-  await s.close();
-});
-
-test("near dedup is the same whatever the batch size or session, and `nearDedup: false` keeps every byte", async () => {
-  // The identity of the knowledge cannot depend on an operational setting:
-  // it used to merge these two only when both sat in one write batch.
-  const { mkdtempSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const { Mind } = await import("../dist/src/index.js");
-  const a =
-    "Wire transfer of 1000 dollars to account 4417 approved by the manager.";
-  const b =
-    "Wire transfer of 9000 dollars to account 4417 approved by the manager.";
-  const run = async (opts, reopen = false) => {
-    const dir = mkdtempSync(join(tmpdir(), "nd-"));
-    let store = new SQliteStore({ path: join(dir, "s"), ...opts });
-    let mind = new Mind({ seed: 7, store });
-    await mind.ingest(a);
-    if (reopen) {
-      await store.close();
-      store = new SQliteStore({ path: join(dir, "s"), ...opts });
-      mind = new Mind({ seed: 7, store });
-    }
-    await mind.ingest(b);
-    const ids = [a, b].map((t) => mind.resolve(enc(t)));
+test("facts one window apart are two facts: different bytes never share a node", async () => {
+  // On one node the second fact is lost, and its exact question gets the first
+  // one's answer.  No count of bytes tells a repeat from another fact.
+  const facts = [
+    [
+      "Wire transfer of 1000 dollars to account 4417 was it approved by the manager?",
+      "Approved on Monday.",
+    ],
+    [
+      "Wire transfer of 9000 dollars to account 4417 was it approved by the manager?",
+      "Refused by the bank.",
+    ],
+    [
+      "Did Marina Voss sign the safety report for the northern warehouse last winter?",
+      "She signed it.",
+    ],
+    [
+      "Did Marina Moss sign the safety report for the northern warehouse last winter?",
+      "Nobody of that name.",
+    ],
+    [
+      "The old report says the bridge is safe for heavy trucks, what should drivers do?",
+      "Cross it.",
+    ],
+    [
+      "The old report says the bridge is not safe for heavy trucks, what should drivers do?",
+      "Turn back.",
+    ],
+  ];
+  for (const order of [facts, [...facts].reverse()]) {
+    const store = memStore();
+    const mind = new Mind({ seed: 7, store });
+    await mind.ingest(order);
+    const ids = order.map(([q]) => mind.resolve(enc(q)));
+    assert.ok(ids.every((id) => id !== null), "every question is a node");
+    assert.equal(new Set(ids).size, order.length, "each its own");
+    for (const [q, a] of order) assert.equal(await mind.respondText(q), a);
     await store.close();
-    rmSync(dir, { recursive: true, force: true });
-    return ids[0] === ids[1];
-  };
-  const merged = await run({});
-  assert.equal(await run({ batchSize: 1 }), merged, "batch size 1");
-  assert.equal(await run({ batchSize: 100000 }), merged, "one huge batch");
-  assert.equal(await run({}, true), merged, "across a reopen");
-  assert.equal(await run({ nearDedup: false }), false, "disabled: both kept");
-});
-
-test("near dedup decides on the gists alone: nothing reaches the vector index before the batch does", async () => {
-  // Reading the bar from the content index meant flushing the write buffer
-  // into it first — one vector-index transaction per proposal.  On templated
-  // facts (2Wiki: 18% of deposits propose) that wrote ~40 KB per ~77-byte
-  // deposit where a batch writes nothing, and training fell to ~1 KB/s.
-  // The decision must stand, and the index must see no row until the batch
-  // commits.
-  const { mkdtempSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const { DatabaseSync } = await import("node:sqlite");
-  const { Mind, Meter } = await import("../dist/src/index.js");
-  const a =
-    "Wire transfer of 1000 dollars to account 4417 approved by the manager.";
-  const b =
-    "Wire transfer of 9000 dollars to account 4417 approved by the manager.";
-  const dir = mkdtempSync(join(tmpdir(), "nd-"));
-  const store = new SQliteStore({ path: join(dir, "s"), batchSize: 1e6 });
-  const mind = new Mind({ seed: 7, store });
-  const rows = () => {
-    const db = new DatabaseSync(join(dir, "s.content.vec"), { readOnly: true });
-    const n = db.prepare("SELECT count(*) AS n FROM vmap").get().n;
-    db.close();
-    return n;
-  };
-  const first = await mind.ingest(a);
-  const before = rows();
-  const m = new Meter();
-  store.meter = m;
-  const twin = await mind.ingest(b);
-  store.meter = null;
-  assert.ok(m.nearDedupNear >= 1, "the bar was read");
-  assert.equal(m.nearDedupMerges, 1, "and the one-window twin merged");
-  assert.equal(rows(), before, "no vector-index write inside the batch");
-  assert.equal(twin.id, first.id, "the twin was deposited onto the first");
-  store.commit();
-  assert.ok(rows() > before, "the batch writes them when it commits");
-  await store.close();
-  rmSync(dir, { recursive: true, force: true });
-});
-
-test("near dedup reads each end kid's wholes once — nothing above them", async () => {
-  // A near-duplicate is a PARENT of the branch's first or last kid.  The
-  // proposal used to climb ancestors W levels deep, each node up to the hub
-  // bound: here 1 + 15 reads and 240 rows, growing with the corpus.  Two ends,
-  // one range read each, keep it to the wholes in the length band.
-  const { Meter } = await import("../dist/src/index.js");
-  const s = memStore();
-  const next = vecs(21);
-  const X = await s.putLeaf(enc("shared"), next());
-  for (let i = 0; i < 15; i++) {
-    const P = await s.putBranch(
-      [X, await s.putLeaf(enc(`p${i}`), next())],
-      next(),
-    );
-    await s.markWhole(P);
-    for (let j = 0; j < 15; j++) {
-      const Q = await s.putBranch(
-        [P, await s.putLeaf(enc(`q${j}`), next())],
-        next(),
-      );
-      await s.markWhole(Q);
-    }
   }
-  const m = new Meter();
-  s.meter = m;
-  await s.putBranch([X, await s.putLeaf(enc("z1"), next())], next());
-  s.meter = null;
-  assert.equal(m.nearDedupParentReads, 2, "two end kids: two reads");
-  assert.equal(m.nearDedupParentRows, 15, "the 15 wholes in the band only");
-  await s.close();
-});
-
-test("near dedup finds its target however many parents an end kid has", async () => {
-  // Reading an end kid's 16 oldest parents lost a merge on a real corpus: the
-  // target was the 43rd of 72, under a hub bound of 131.  The proposal reads
-  // by length, not by age.  A thousand contexts set the bound at 32.
-  const s = memStore();
-  const next = vecs(24);
-  const L = async (c) => s.putLeaf(enc(c), next());
-  for (let i = 0; i < 1000; i++) {
-    await s.link(await L(`c${i}`), await L(`d${i}`));
-  }
-  const [p, q, r, t, u, v, x] = await Promise.all(
-    ["p", "q", "r", "t", "u", "v", "x"].map(L),
-  );
-  const k1 = await s.putBranch([p, q], next());
-  for (let i = 0; i < 30; i++) {
-    await s.putBranch([k1, await L(`older-${i}-xxxxxxxxxx`)], next());
-  }
-  const k2 = await s.putBranch([r, t], next());
-  const k3 = await s.putBranch([u, v], next());
-  const g = normalize(next());
-  const whole = await s.putBranch([k1, k2, k3], g);
-  await s.markWhole(whole);
-  s.indexTarget(whole);
-  // One byte apart in its LAST chunk: only the crowded first kid leads to it.
-  const k3x = await s.putBranch([u, x], next());
-  const gNear = normalize(g.map((y, i) => y + (i === 0 ? 1e-4 : 0)));
-  const near = await s.putBranch([k1, k2, k3x], gNear);
-  assert.equal(near, whole, "the 31st parent is still proposed, and merged");
-  await s.close();
-});
-
-test("near dedup passes a template's shared chunk: its wholes are siblings, not duplicates", async () => {
-  // `filler-12` and `filler-13` are one window apart, and a short form's
-  // identity bar is low: through their shared `filler-` they merged, and the
-  // two facts became one.  An end held by more parents than the hub bound is
-  // a template's chunk, passed by one probe.
-  const { Meter } = await import("../dist/src/index.js");
-  const s = memStore();
-  const next = vecs(25);
-  const X = await s.putLeaf(enc("filler-"), next());
-  const gists = [];
-  for (let i = 10; i < 30; i++) {
-    const g = normalize(next());
-    gists.push(g);
-    const w = await s.putBranch([X, await s.putLeaf(enc(`${i}`), next())], g);
-    await s.markWhole(w);
-    s.indexTarget(w);
-  }
-  const m = new Meter();
-  s.meter = m;
-  const near = normalize(gists[0].map((y, i) => y + (i === 0 ? 1e-4 : 0)));
-  const sibling = await s.putBranch(
-    [X, await s.putLeaf(enc("31"), next())],
-    near,
-  );
-  s.meter = null;
-  assert.equal(m.nearDedupHubs, 1, "the shared chunk is a hub");
-  assert.equal(m.nearDedupMerges, 0, "filler-31 stays its own form");
-  assert.ok(sibling >= 0);
-  await s.close();
-});
-
-test("near dedup keeps only wholes within its length budget", async () => {
-  // A whole longer than the branch + W is not its near-duplicate: the range
-  // read returns none of them.
-  const { Meter } = await import("../dist/src/index.js");
-  const s = memStore();
-  const next = vecs(22);
-  const X = await s.putLeaf(enc("chunk"), next());
-  for (let i = 0; i < 10; i++) {
-    const long = await s.putLeaf(
-      enc(`a long tail of forty bytes, number ${i}..`),
-      next(),
-    );
-    await s.markWhole(await s.putBranch([X, long], next()));
-  }
-  const m = new Meter();
-  s.meter = m;
-  await s.putBranch([X, await s.putLeaf(enc("zz"), next())], next());
-  s.meter = null;
-  assert.equal(
-    m.nearDedupParentRows,
-    0,
-    "every whole is too long: none is read",
-  );
-  await s.close();
 });
 
 // =========================================================================
@@ -592,10 +384,9 @@ test("a halo accumulates poured signatures and gates on mass", async () => {
 // turn) into a halo again and again — once per later turn of every conversation
 // that quotes it. That shared prefix is a recurring node, so its halo mass piles
 // up without bound as the corpus grows, swamping the genuine company it kept and
-// polluting concept/synonym recall. That is the "edges and halos are reinforced
-// on every call" behaviour applied where it must NOT be.
+// polluting concept/synonym recall.
 //
-// The fix reinforces the halo on the CHANGED part — what THIS deposit added over
+// So a deposit pours the halo on the CHANGED part — what THIS deposit added over
 // the previous one (found by diffing the perceived trees through interned ids, so
 // it is modality-agnostic and separator-free) — not the whole accumulated blob.
 //
@@ -620,15 +411,10 @@ test("multi-turn accumulated context does not pile halo mass on a recurring shar
   //
   // The conversations are about DIFFERENT subjects, each with its own distinctive
   // vocabulary, on purpose: this isolates the property under test — that a
-  // recurring shared PREFIX does not accumulate halo mass — from the orthogonal
-  // near-dedup behaviour. If the conversations were near-identical (e.g. only
-  // an index swapped: "conversation 1", "conversation 2", …) their gists would
-  // resonate above the merge threshold and fold into ONE shared node, which would
-  // then legitimately keep company with every conversation it now represents —
-  // mass growing with the merged count is correct compression, NOT prefix
-  // re-pouring, but it would confound this test. Distinct subjects keep the
-  // conversations un-merged, so any mass beyond a small constant could ONLY come
-  // from re-pouring the shared prefix — exactly the regression guarded here.
+  // recurring shared PREFIX does not accumulate halo mass.
+  // Distinct subjects keep the conversations apart, so any mass beyond a small
+  // constant could ONLY come from re-pouring the shared prefix — exactly the
+  // regression guarded here.
   const SYS =
     "you are a careful assistant and you never use any external tools";
   const TOPICS = [
@@ -678,10 +464,9 @@ test("multi-turn accumulated context does not pile halo mass on a recurring shar
     } episodes): ` +
       `${maxMass} on "${maxBytes.replace(/\n/g, "|")}"`,
   );
-  // The conversations are distinct (no near dedup concentrates company), so
+  // The conversations are distinct, so
   // the changed-part pour gives every node mass ≈ 1 — each distinct context is a
-  // resonance target poured once. A tight bound of 2 absorbs at most one
-  // incidental near-merge while still being far below the O(CONVOS×3) a re-poured
+  // resonance target poured once. A tight bound of 2 is far below the O(CONVOS×3) a re-poured
   // shared prefix would reach: it catches the "reinforced on every call"
   // regression squarely.
   assert.ok(
@@ -881,8 +666,8 @@ test("in-memory store: exact recall through the gist index", async () => {
 // 11 — COMPRESSION: the store stays O(distinct chunks), not O(deposits)
 // =========================================================================
 //
-// Sema's only compression is INTERN-TIME hash-consing (plus branch near
-// dedup, exercised in §3) — identical content reuses an id, so the node count
+// Sema's only compression is INTERN-TIME hash-consing —
+// identical content reuses an id, so the node count
 // is the number of DISTINCT subtrees ever seen, independent of how many times
 // they are deposited. There is no post-hoc "merge that deletes loser rows": ids
 // are dense and never deleted; relearning is simply idempotent. These tests pin
@@ -983,10 +768,10 @@ test("compression: unique content scales linearly, with a bounded per-deposit co
   );
 });
 
-// On disk the store materialises into exactly its three files; their combined
+// On disk the store materialises into exactly its four files; their combined
 // size is a bounded multiple of the logical input (it is a vector index, so it
 // is larger than the text by design — but bounded, not runaway).
-test("compression: on-disk footprint is the three files, bounded in input", async () => {
+test("compression: on-disk footprint is the four files, bounded in input", async () => {
   const stem = tmpStem("disk");
   try {
     const store = new SQliteStore({ path: stem, D });
@@ -1002,19 +787,20 @@ test("compression: on-disk footprint is the three files, bounded in input", asyn
     await store.close();
 
     const main = statSync(`${stem}.sqlite`).size;
+    const derived = statSync(`${stem}.derived.sqlite`).size;
     const content = statSync(`${stem}.content.vec`).size;
     const halo = statSync(`${stem}.halo.vec`).size;
-    const total = main + content + halo;
+    const total = main + derived + content + halo;
     console.log(
-      `    on-disk: input ${inputBytes}B → sqlite ${main}B + content.vec ${content}B + halo.vec ${halo}B = ${total}B (${
+      `    on-disk: input ${inputBytes}B → sqlite ${main}B + derived ${derived}B + content.vec ${content}B + halo.vec ${halo}B = ${total}B (${
         (total / inputBytes).toFixed(1)
       }×)`,
     );
     // Every file is real and non-empty, and the whole store is a sane multiple
     // of the input — a vector index expands the text but does not run away.
     assert.ok(
-      main > 0 && content > 0 && halo > 0,
-      "all three files materialised",
+      main > 0 && derived > 0 && content > 0 && halo > 0,
+      "all four files materialised",
     );
     assert.ok(
       total < inputBytes * 200,
@@ -1025,18 +811,12 @@ test("compression: on-disk footprint is the three files, bounded in input", asyn
   }
 });
 
-// STORAGE-AMPLIFICATION GUARD (the regression this whole change fixes). Folding
-// text into a Merkle DAG explodes it into ~0.2 nodes/byte, most of which are
-// intermediate branches that recall reaches by CLIMBING the structural graph,
-// never by direct resonance. Indexing every one into the content index made the
-// on-disk store ~50× the learned content and training crawl at a few KB/s. The
-// fix indexes a form's gist only when it becomes a resonance target AND it is
-// not already covered by the content index — the index adds a
-// form only if it cannot already resonate to a stored gist within ε = 1 − 1/√D,
-// so near-duplicate and frame forms collapse to one anchor and the kept set
-// tracks the diversity of MEANING, not the size of the DAG. This guard pins both
-// halves on disk so the regression cannot return silently: total footprint per
-// learned byte, AND content-index selectivity (indexed vectors ≪ total nodes).
+// STORAGE-AMPLIFICATION GUARD.  Folding text into a Merkle DAG makes many more
+// nodes than experiences, most of them interior branches that recall reaches by
+// climbing the structure.  Compaction is what keeps an archived store small: it
+// leaves in the content index the targets and the nodes several experiences
+// share.  Both halves are pinned on disk: the footprint per learned byte, and
+// the index's selectivity (indexed vectors against total nodes).
 test("compression: post-hoc compaction bounds content-index footprint", async () => {
   const stem = tmpStem("ampl");
   try {
@@ -1053,9 +833,6 @@ test("compression: post-hoc compaction bounds content-index footprint", async ()
     await m.save();
 
     // Post-hoc compaction: remove structurally-isolated interior nodes.
-    // Vector-similarity gating was removed from the training hot path — it was rigid,
-    // dimensionally fragile, and a no-op at typical D.  Structural
-    // compaction (parent-count-based) replaces it as a batch step.
     const nodes = await store.size();
     const rawIndexed = store.indexedVectorCount();
     const rawRatio = (statSync(`${stem}.sqlite`).size +
@@ -1083,22 +860,13 @@ test("compression: post-hoc compaction bounds content-index footprint", async ()
         }×)`,
     );
 
-    // After structural compaction (minParents=2), the content index holds
-    // only nodes that bridge multiple experiences (2+ parents) or are
-    // experience roots (1 parent + edges).  This is a small minority of
-    // the exploded DAG.  Vector-similarity gating previously tried to achieve this during
-    // training via expensive index probes, but was rigid, dimensionally
-    // fragile, and a no-op at typical D.  Post-hoc structural compaction
-    // is adaptive (the data decides what's shared) and doesn't slow training.
+    // What is left holds two parents or more, an edge, or a halo.
     assert.ok(
       selectivity < 0.55,
       `content index holds ${(selectivity * 100).toFixed(1)}% of nodes — ` +
         `expected a minority after structural compaction`,
     );
     // Footprint: a bounded multiple of the learned content after compaction.
-    // Before the fix this was ~50×; after structural compaction it drops
-    // well below 45×.  On larger corpora the ratio drops further as shared
-    // scaffoldings dominate the index.
     assert.ok(
       ratio < 45,
       `on-disk footprint is ${ratio.toFixed(1)}× the learned content — ` +
@@ -1113,11 +881,8 @@ test("compression: post-hoc compaction bounds content-index footprint", async ()
 // 12 — CONCEPT FORMATION: incremental halos, idempotency, conflict
 // =========================================================================
 //
-// Concepts form continuously during deposition — there is no separate "sleep"
-// pass. These are the store-level guarantees the old 06-sleep suite covered,
-// now where they belong: the halo machinery is the store's.
-
-// Cross-name transfer works the moment the company is poured — no sleep call.
+// Concepts form during deposition, with no pass of their own: cross-name
+// transfer works the moment the company is poured.
 test("concepts: cross-name transfer forms incrementally during training", async () => {
   const img = (n) => {
     const g = { width: 4, height: 4, channels: 1, data: new Uint8Array(16) };
@@ -1371,6 +1136,7 @@ test("a derived layer behind the base, or lost, catches up and answers the same"
     await mind.ingest(first);
     await mind.store.close();
     copyFileSync(`${stem}.derived.sqlite`, `${stem}.behind`);
+    copyFileSync(`${stem}.sqlite`, `${stem}.base`);
     mind = new Mind({ seed: 7, store: new SQliteStore({ path: stem, D }) });
     await mind.ingest(second);
     const truth = await answers(mind);
@@ -1397,8 +1163,19 @@ test("a derived layer behind the base, or lost, catches up and answers the same"
     await mind.repairDerived();
     assert.deepEqual(await answers(mind), truth);
     await mind.store.close();
+
+    // A derived layer AHEAD of its base names nodes the base does not hold.
+    copyFileSync(`${stem}.base`, `${stem}.sqlite`);
+    mind = new Mind({ seed: 7, store: new SQliteStore({ path: stem, D }) });
+    assert.equal(mind.store.derivedLag(), 0, "it is no layer of this base");
+    await mind.repairDerived();
+    await mind.ingest(second);
+    assert.deepEqual(await answers(mind), truth);
+    await mind.store.close();
+    assert.equal(parents(), kids);
   } finally {
     cleanup(stem);
+    rmSync(`${stem}.base`, { force: true });
     rmSync(`${stem}.behind`, { force: true });
   }
 });
@@ -1443,7 +1220,7 @@ test("a WAL thread consolidates beside the writer: same store, no log left", asy
     for (
       const [f, tables] of [
         [".sqlite", ["node", "edge", "halo", "whole"]],
-        [".derived.sqlite", ["kid", "whole_kid", "contain", "sketch"]],
+        [".derived.sqlite", ["kid", "contain", "sketch"]],
         [".content.vec", ["vmap"]],
         [".halo.vec", ["vmap"]],
       ]
@@ -1468,4 +1245,160 @@ test("a WAL thread consolidates beside the writer: same store, no log left", asy
   assert.deepEqual(beside.rows, inside.rows, "the same rows, node for node");
   assert.equal(beside.answer, inside.answer);
   assert.ok(beside.answer.length > 0, "and it answers");
+});
+
+test("rebuilding the derived layer awaits the WAL thread, answering or ended", async () => {
+  // The vector files are replaced under the thread, so it is asked to let go of
+  // them.  One that ended while the writer was busy never answers, and a blocking
+  // wait would also keep its end from being heard.
+  const { mkdtempSync, rmSync, existsSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  for (const ends of [false, true]) {
+    const dir = mkdtempSync(join(tmpdir(), "wal-")), stem = join(dir, "s");
+    const store = new SQliteStore({ path: stem, D: 256, walThread: true });
+    const mind = new Mind({ seed: 7, store });
+    await mind.ingest([
+      ["What is the capital of France?", "Paris"],
+      ["Who wrote Hamlet?", "Shakespeare"],
+    ]);
+    const { worker, flag } = store._wal;
+    if (ends) {
+      worker.terminate();
+      const busy = new Int32Array(new SharedArrayBuffer(4));
+      Atomics.wait(busy, 0, 0, 500);
+    }
+    const from = performance.now();
+    await mind.rebuildDerived();
+    assert.ok(performance.now() - from < 20_000, "it waited for no one");
+    assert.equal(store._wal === null, ends);
+    if (ends) {
+      // the commits consolidate again
+      for (const db of [store.sqlite, store.derived]) {
+        const [every] = Object.values(
+          db.prepare("PRAGMA wal_autocheckpoint").get(),
+        );
+        assert.ok(every > 0);
+      }
+    } else assert.equal(Atomics.load(flag, 0), 0, "the thread runs again");
+    assert.equal(await mind.respondText("Who wrote Hamlet?"), "Shakespeare");
+    await mind.ingest([["Who painted Guernica?", "Picasso"]]);
+    assert.equal(await mind.respondText("Who painted Guernica?"), "Picasso");
+    await store.close();
+    for (
+      const f of [".sqlite", ".derived.sqlite", ".content.vec", ".halo.vec"]
+    ) {
+      assert.equal(existsSync(`${stem}${f}-wal`), false, `${f}: a log is left`);
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("every window of a deposit is found again, those of a one-byte segment too", async () => {
+  // A segment of one byte folds to a bare leaf, in no chunk.  Dropped from the
+  // stream, its windows are lost and one that was never written is minted.
+  const { windowIds } = await import("../dist/src/mind/canonical.js");
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  const texts = [
+    "My laptop overheats",
+    "Where is the red book",
+    "My phone has no signal",
+  ];
+  await m.ingest(texts.map((t) => [t, "Noted."]));
+  for (const t of texts) {
+    const bytes = new TextEncoder().encode(t);
+    assert.equal(
+      windowIds(m, bytes).size,
+      bytes.length - m.space.maxGroup + 1,
+      t,
+    );
+  }
+  assert.equal(
+    windowIds(m, new TextEncoder().encode("ered")).size,
+    0,
+    "never written",
+  );
+  await m.store.close();
+});
+
+test("what leads to a node, and what a bare text leads through, is read in the order taught", async () => {
+  const m = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:", D }),
+  });
+  const node = (mind, text) => foldToId(mind, mind.store, text);
+  const asks = ["Who wrote Hamlet?", "Name its author", "The playwright"];
+  await m.ingest(asks.map((q) => [q, "William Shakespeare"]));
+  const said = m.store.prevFirst(node(m, "William Shakespeare"), 9);
+  assert.deepEqual(said, asks.map((q) => node(m, q)));
+
+  // The parts of a bare experience, each leading to the one lived next.
+  const text = "the crystal river rose two feet by noon and the gate held";
+  await m.ingest(text);
+  const parts = m.store.get(node(m, text)).kids.filter((k) => k >= 0);
+  assert.ok(parts.length > 1);
+  for (let i = 1; i < parts.length; i++) {
+    assert.ok(m.store.nextFirst(parts[i - 1], 9).includes(parts[i]));
+  }
+  await m.store.close();
+});
+
+test("a commit that adds no node still leaves an older derived layer behind", async () => {
+  const { copyFileSync } = await import("node:fs");
+  const stem = tmpStem("edge");
+  const open = () =>
+    new Mind({ seed: 7, store: new SQliteStore({ path: stem, D }) });
+  try {
+    let mind = open();
+    await mind.ingest([["The Paw", "Hans Steinhoff"], [
+      "Marienberg",
+      "a town",
+    ]]);
+    await mind.store.close();
+    copyFileSync(`${stem}.derived.sqlite`, `${stem}.behind`);
+    mind = open();
+    const nodes = mind.store.nodeCount();
+    await mind.ingest([["Hans Steinhoff", "Marienberg"]]);
+    assert.equal(mind.store.nodeCount(), nodes, "an edge and no node");
+    await mind.store.close();
+    copyFileSync(`${stem}.behind`, `${stem}.derived.sqlite`);
+    mind = open();
+    assert.ok(mind.store.derivedLag() !== null, "the lag is seen on open");
+    await mind.repairDerived();
+    assert.equal(mind.store.derivedLag(), null);
+    await mind.store.close();
+  } finally {
+    cleanup(stem);
+    rmSync(`${stem}.behind`, { force: true });
+  }
+});
+
+test("the first of a fan-out are read in learnt order, never sorted", async () => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { DatabaseSync } = await import("node:sqlite");
+  const dir = mkdtempSync(join(tmpdir(), "sema-08-"));
+  try {
+    const stem = join(dir, "s");
+    let mind = new Mind({ seed: 7, store: new SQliteStore({ path: stem }) });
+    await mind.ingest([["ask", "one"], ["ask", "two"], ["other", "one"]]);
+    const n = mind.store.edgeSourceCount();
+    await mind.store.close();
+    const db = new DatabaseSync(`${stem}.sqlite`, { readOnly: true });
+    for (const [out, by] of [["dst", "src"], ["src", "dst"]]) {
+      const plan = db.prepare(
+        `EXPLAIN QUERY PLAN SELECT ${out} FROM edge WHERE ${by} = ? ` +
+          "ORDER BY seq ASC LIMIT ?",
+      ).all(1, 1).map((r) => r.detail).join(" ");
+      assert.doesNotMatch(plan, /TEMP B-TREE/, plan);
+    }
+    db.close();
+    // How many contexts were learnt is kept with the derived layer.
+    mind = new Mind({ seed: 7, store: new SQliteStore({ path: stem }) });
+    assert.equal(mind.store.edgeSourceCount(), n);
+    await mind.store.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

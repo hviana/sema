@@ -41,5 +41,5 @@ counters in each phase.
 
 ## Pins
 
-- `test/55` — `Meter`, `CostReport`, `searchPops`/`searchPushes`, and phase
-  nesting.
+- `test/55` — off by default, no effect on an answer, deterministic counters,
+  every layer reporting, nested phases, and the two read-outs.

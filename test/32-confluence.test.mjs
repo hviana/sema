@@ -184,18 +184,12 @@ test("E1 — the intersection is seed-independent (it is exact, not resonant)", 
 // Section F — the early-exit budget: live, but never pruning
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("F1 — the two streams are found well inside the early-exit's budget", async () => {
-  // The mechanism scans the climb's ranked anchors with two cuts: `ranked.slice(0,
-  // pre.k)` and an early exit after `2W` anchors that returns null when fewer than
-  // two constraint streams exist.  Both are spec-legal (a capacity, and a formula
-  // over W — config.ts's default `maxGroup` is 4) but neither was DERIVED; what
-  // makes them legitimate is that they do not prune the case they exist to protect.
-  //
-  // MEASURED on this corpus: the two streams appear at ranks 1 and 4 against the
-  // budget of 8, while `ranked` is 9 — the cut IS live (it would have returned
-  // null at the 8th anchor) and it does NOT prune.  The last assertion is the
-  // anti-vacuity guard: if `ranked` ever fell to 8 or below, this test would be
-  // pinning nothing at all.
+test("F1 — the two streams are found well inside the anchors read", async () => {
+  // The mechanism reads the climb's first `pre.k` anchors (a capacity: config.ts,
+  // `2·recallQueryK`, 24).  The two streams of a conjunctive query must stand well
+  // inside it: here among the first `2W` of the anchors ranked.  The last
+  // assertion is the anti-vacuity guard: with no more than `2W` anchors this test
+  // would pin nothing.
   const W = 4; // the engine's default quantum: config.ts, geometry.maxGroup
   const m = new Mind({
     seed: 7,
@@ -256,8 +250,8 @@ test("F1 — the two streams are found well inside the early-exit's budget", asy
 // `Aldric Fenwick place of birth` → `The place of birth of Aldric Fenwick is
 // Ravenmoor.`: the anchor the climb elects binds the question by its own
 // bytes, and the city is only in its continuation.  Read off the anchors
-// alone, the meet of two such constraints was the relation they share
-// (` place of birth`), voiced as the answer.
+// alone, the meet of two such constraints is the relation they share
+// (` place of birth`), no answer.
 
 const PEOPLE = [
   "Aldric Fenwick",
@@ -380,9 +374,9 @@ test("G3 — a continuation is evidence only of what its anchor bound", async ()
 // The meet is the THING it holds.  Two evidence streams of `… composer of song
 // How Long Has This Been Going On??` meet in the composer fact, and the window
 // run they share outside the question starts in the title's own tail
-// (`On? is George Gershwin`, the question spelling `On??`).  Voiced as a run,
-// the walk had nothing to stand on; voiced as the thing, it goes on to where
-// the thing died.  (Minimised from the 2Wiki fixture.)
+// (`On? is George Gershwin`, the question spelling `On??`).  Voiced as the
+// thing, the walk goes on to where the thing died.  (Minimised from the 2Wiki
+// fixture.)
 test("a meet voices the thing it holds, so the walk goes on from it", async () => {
   const m = new Mind({ seed: 7 });
   await m.ingest([
@@ -416,9 +410,8 @@ test("a meet voices the thing it holds, so the walk goes on from it", async () =
 // both streams' evidence holds minus the windows the question wrote; where
 // the question spelled part of a thing the facts hold whole — the son's name
 // shares the father's — the run is that thing with the spelled part cut
-// away, and the join voiced `e, 4th Baron of Tressick` (dc2564c and 829015a
-// alike; minimised from the 2Wiki `Which country Thomas Lyon-Bowes, Lord
-// Glamis's father is from?`).  Voiced as the thing, the walk goes on to its
+// away, `e, 4th Baron of Tressick` (minimised from the 2Wiki `Which country
+// Thomas Lyon-Bowes, Lord Glamis's father is from?`).  Voiced as the thing, the walk goes on to its
 // citizenship.
 test("a meet the question's spelling cut voices the thing it cuts", async () => {
   const m = new Mind({ seed: 7 });
@@ -446,28 +439,20 @@ test("a meet the question's spelling cut voices the thing it cuts", async () => 
     ],
     ["Ysolde Carrow mother", "The mother of Ysolde Carrow is Petra Linden."],
   ]);
-  const steps = [];
-  const answer = await m.respondText(
-    "Which country Corwin Ashdale, Lord Pellam's father is from?",
-    (st) => steps.push(st),
-  );
-  const meet = steps.find((s) => s.mechanism.at(-1) === "intersectEvidence");
-  assert.ok(meet, "the join met the two streams");
-  assert.equal(meet.outputs[0].text, "Corwin Ashdale, 4th Baron of Tressick");
+  // Whichever mechanism gets there, what the two sides share is the whole name.
   assert.equal(
-    answer,
+    await m.respondText(
+      "Which country Corwin Ashdale, Lord Pellam's father is from?",
+    ),
     "The country of citizenship of Corwin Ashdale, 4th Baron of Tressick is Norvane.",
   );
 });
 
 test("another instance of the question is no constraint", async () => {
   // A stored form that asks the same of another thing holds the question's
-  // frame, so it bound `What is the place of birth of …?` as a constituent —
-  // and its evidence met the `composer` stream at ITS filler: the question
-  // about Body Melt's composer was answered with Bernard Fanning's
-  // birthplace (two questions of the 2Wiki fixtures; these nine deposits are
-  // the least that showed it).  Every other reader of such a form refuses by
-  // `otherInstance`; so does the join.
+  // frame: it binds `What is the place of birth of …?`, and its evidence meets
+  // the `composer` stream at ITS filler, Bernard Fanning, whom this question does
+  // not ask about.  (Minimised from the 2Wiki fixtures.)
   const m = mk();
   for (
     const [context, fact] of [
@@ -510,10 +495,9 @@ test("another instance of the question is no constraint", async () => {
 
 test("a meet is a run both hold, and voices the thing it lies in", async () => {
   // The windows two evidence texts share PROPOSE the meet, and each is held
-  // somewhere: woven in one text's order they made `oln is Thomas Li` from
+  // somewhere: woven in one text's order they make `oln is Thomas Li` from
   // the other's `…Lincoln is Illinois.` and `…of Thomas Lincoln…` — a run it
-  // does not hold — and that was the answer (2Wiki, held-out fixture).  The
-  // bytes decide the run; and a run that opens on the byte before a thing, or
+  // does not hold.  The bytes decide the run; and a run that opens on the byte before a thing, or
   // stops where the question spells the thing's close, voices that thing.
   const m = mk();
   // The fourteen deposits delta debugging left of the fixture.

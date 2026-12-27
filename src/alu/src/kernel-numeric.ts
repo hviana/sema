@@ -26,13 +26,14 @@
 // auto-fired from an arbitrary query span.
 
 import { asReal, real, type Value } from "./value.js";
-import type { OpContext, OperationRegistry } from "./operation.js";
+import type { OpContext, OperationRegistry, OpTraits } from "./operation.js";
 import { linsolve } from "./kernel-arith.js";
 
 /** The convergence primitive: iterate `step` from `x0` until successive iterates
- *  agree within `tol` (absolute, or relative for large magnitudes), or until
- *  `maxIter` is reached.  Returns the last iterate — the refinement's fixed
- *  point.  This is the single irreducible operator of the numerical layer. */
+ *  agree within `tol` (absolute, or relative for large magnitudes).  Returns
+ *  the refinement's fixed point, or NaN — no value — where `maxIter` steps
+ *  reach none.  This is the single irreducible operator of the numerical
+ *  layer. */
 export function converge(
   step: (x: number) => number,
   x0: number,
@@ -44,9 +45,33 @@ export function converge(
     const next = step(x);
     const scale = Math.max(1, Math.abs(next), Math.abs(x));
     if (Math.abs(next - x) <= tol * scale) return next;
+    if (!Number.isFinite(next)) break;
     x = next;
   }
-  return x;
+  return NaN;
+}
+
+/** The value `estimate(h)` settles on as h halves from `h0`: where two in a row
+ *  agree within `tol`; else, since below some step round-off outgrows what a
+ *  finer one gains, the pair that agrees best, if within √tol; else NaN. */
+function refine(
+  estimate: (h: number) => number,
+  h0: number,
+  tol: number,
+  maxIter: number,
+): number {
+  let h = h0, prev = estimate(h);
+  let best = NaN, off = Math.sqrt(tol);
+  for (let i = 0; i < maxIter && h >= 1e-13; i++) {
+    h /= 2;
+    const cur = estimate(h);
+    const by = Math.abs(cur - prev) /
+      Math.max(1, Math.abs(cur), Math.abs(prev));
+    if (by <= tol) return cur;
+    if (by <= off) [best, off] = [cur, by];
+    prev = cur;
+  }
+  return best;
 }
 
 /** Numerical derivative f′(a) by a central difference refined as h → 0 — a
@@ -57,17 +82,12 @@ export function diff(
   tol: number,
   maxIter: number,
 ): number {
-  let h = Math.max(1e-2, Math.abs(a) * 1e-2) || 1e-2;
-  let prev = (f(a + h) - f(a - h)) / (2 * h);
-  for (let i = 0; i < maxIter; i++) {
-    h /= 2;
-    const cur = (f(a + h) - f(a - h)) / (2 * h);
-    const scale = Math.max(1, Math.abs(cur), Math.abs(prev));
-    if (Math.abs(cur - prev) <= tol * scale) return cur;
-    prev = cur;
-    if (h < 1e-13) break; // floor: finer steps amplify round-off
-  }
-  return prev;
+  return refine(
+    (h) => (f(a + h) - f(a - h)) / (2 * h),
+    Math.max(1e-2, Math.abs(a) * 1e-2),
+    tol,
+    maxIter,
+  );
 }
 
 /** A root of f near x0, by Newton's method: converge x − f(x)/f′(x), with f′
@@ -86,7 +106,8 @@ export function solve(
         // Derivative ~0: nudge with a secant over a small offset.
         const h = 1e-6 * (Math.abs(x) + 1);
         d = (f(x + h) - fx) / h;
-        if (Math.abs(d) < 1e-14) return x;
+        // Flat: a root where it stands, or none this way.
+        if (Math.abs(d) < 1e-14) return Math.abs(fx) <= tol ? x : NaN;
       }
       return x - fx / d;
     },
@@ -113,14 +134,14 @@ export function integrate(
   };
   let n = 2;
   let prev = simpson(n);
-  for (let i = 0; i < maxIter; i++) {
+  while (n < maxIter * maxIter) {
     n *= 2;
     const cur = simpson(n);
     const scale = Math.max(1, Math.abs(cur), Math.abs(prev));
     if (Math.abs(cur - prev) <= tol * scale) return cur;
     prev = cur;
   }
-  return prev;
+  return NaN;
 }
 
 /** e^x by its Taylor series, summed until a term is below tolerance — a
@@ -131,6 +152,7 @@ export function integrate(
  *  24.37 for 5.5e-19). */
 export function expSeries(x: number, tol: number, maxIter: number): number {
   if (x < 0) return 1 / expSeries(-x, tol, maxIter);
+  if (x === Infinity) return x; // halving never brings it to one
   let halvings = 0;
   while (x > 1) {
     x /= 2;
@@ -203,14 +225,17 @@ export function sqrtNewton(x: number, tol: number, maxIter: number): number {
   return solve((t) => t * t - x, Math.max(x, 1), tol, maxIter);
 }
 
-/** A local minimum of f near x0: a root of f′ = 0 (optimize = solve(diff f)). */
+/** A local minimum of f near x0: a root of f′ = 0 (optimize = solve(diff f)) that
+ *  f rises from on both sides.  A maximum or a saddle is none: NaN. */
 export function optimize(
   f: (x: number) => number,
   x0: number,
   tol: number,
   maxIter: number,
 ): number {
-  return solve((x) => diff(f, x, tol, maxIter), x0, tol, maxIter);
+  const x = solve((x) => diff(f, x, tol, maxIter), x0, tol, maxIter);
+  const h = Math.cbrt(tol) * Math.max(1, Math.abs(x));
+  return f(x - h) > f(x) && f(x + h) > f(x) ? x : NaN;
 }
 
 /** Integrate an ODE y′ = f(t, y) from (t0, y0) to t1 by classical RK4 stepping
@@ -337,12 +362,14 @@ export function registerNumeric(r: OperationRegistry): void {
     name: string,
     forms: string[],
     f: (x: number, tol: number, maxIter: number) => number,
+    traits?: OpTraits,
   ): void => {
     r.derive(
       name,
       1,
       forms,
       (args, ctx) => real(f(asReal(args[0]), ctx.rt.tol, ctx.rt.maxIter)),
+      traits,
     );
   };
   one("exp", ["exp", "e^"], expSeries);
@@ -357,17 +384,14 @@ export function registerNumeric(r: OperationRegistry): void {
   one("log", ["log", "ln"], logNewton);
   one("sin", ["sin"], sinSeries);
   one("cos", ["cos"], cosSeries);
-  one("sqrt", ["sqrt", "√"], sqrtNewton);
+  one("sqrt", ["sqrt", "√"], sqrtNewton, { prefix: true });
 
   // ── operations over an EXPRESSION (the recursive-call case) ───────────────
   // A derivative, an integral, a limit, an optimisation — these act on a
   // FUNCTION, given as a symbol (the expression's bytes) plus point/bounds.  The
   // function is sampled by ctx.evalExpr, which evaluates the expression by a
-  // RECURSIVE application of the same ALU (see expr.ts).  Their surface `forms`
-  // are CONCEPT forms — words a query might literally carry ("derivative",
-  // "integral", "limit") — but the GENERIC, modality-agnostic recognition is by
-  // resonance over these same concepts (pipeline.ts's recogniseOp), so an operation
-  // the bytes do not spell at all is still recognised by meaning.  These ops
+  // RECURSIVE application of the same ALU (see expr.ts).  They are named by the
+  // words a query carries ("derivative", "integral", "limit").  These ops
   // decline (return their first operand unchanged is wrong; instead they throw,
   // which the Alu facade maps to "rule does not fire") when no evaluator is
   // wired or the expression is unparseable — synthesis stays evidence-based.
@@ -434,23 +458,21 @@ export function registerNumeric(r: OperationRegistry): void {
   r.derive("limit", 2, ["limit", "lim"], (args, ctx) => {
     const expr = exprOf(args[0]);
     const a = asReal(args[1]);
-    const sample = (h: number): number => {
-      // average of the two one-sided samples, skirting the point itself
-      const left = evalAt(ctx, expr, "", a - h);
-      const right = evalAt(ctx, expr, "", a + h);
-      return (left + right) / 2;
-    };
-    let h = 0.1;
-    let prev = sample(h);
-    for (let i = 0; i < ctx.rt.maxIter; i++) {
-      h /= 2;
-      const cur = sample(h);
-      const scale = Math.max(1, Math.abs(cur), Math.abs(prev));
-      if (Math.abs(cur - prev) <= ctx.rt.tol * scale) return real(cur);
-      prev = cur;
-      if (h < 1e-13) break;
-    }
-    return real(prev);
+    // The mean of the two sides, skirting the point itself, where their
+    // distance goes to nothing: where it does not, there is no limit.
+    const settle = (of: (left: number, right: number) => number): number =>
+      refine(
+        (h) => of(evalAt(ctx, expr, "", a - h), evalAt(ctx, expr, "", a + h)),
+        0.1,
+        ctx.rt.tol,
+        ctx.rt.maxIter,
+      );
+    const apart = settle((left, right) => right - left);
+    return real(
+      Math.abs(apart) <= Math.sqrt(ctx.rt.tol)
+        ? settle((left, right) => (left + right) / 2)
+        : NaN,
+    );
   }, { expression: true });
 
   // optimize: a local minimiser of f near a guess (= solve(diff f)).  args =

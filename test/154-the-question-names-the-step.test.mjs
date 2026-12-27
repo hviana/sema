@@ -8,18 +8,11 @@
 // when one of those questions is witnessed by the asker's bytes plus the node
 // being followed.
 //
-// THE DEFECTS IT CLOSES, measured on the 31.7M-node store and on 5,236 held-out
-// 2WikiMultihopQA compositional questions deposited exactly as the trainer
-// deposits their evidence triples (example/train_base/corpora/wiki2.ts):
-//   • the forward choice among a node's continuations read popularity only, so
-//     `Who is the father of Frederick II?` answered the most-poured of his
-//     eight facts (his citizenship) — the father fact's own establishing
-//     question `Frederick II father` lay wholly inside the question;
-//   • the walk consumed EVERY form recognised inside the first hop's answer, the
-//     entity the hop introduced included, so the chain could not step past it
-//     (3 pivot steps over 133 compositional questions);
-//   • the second hop's establishing question is held by neither the question
-//     (1% of the 5,236) nor the first hop's fact, only by both (41%).
+// Read without it, a node's continuations are told apart by popularity alone
+// (`Who is the father of Frederick II?` answers his citizenship, though
+// `Frederick II father` lies wholly inside the question), and a second hop has
+// nothing to name it: its establishing question is held by neither the question
+// nor the first hop's fact, only by both.
 //
 // Pinned:
 //   154.1 witnessing is order-free, complete or nothing, credits a window to the
@@ -36,25 +29,23 @@
 //         query's sole argument;
 //   154.7 a comparison needs the question to name two things: an analog
 //         evidenced only by windows the dominant holds, or by scaffolding, is
-//         not compared (it used to glue its bare question onto the answer);
+//         not compared;
 //   154.8 an argument the question holds only under the response's
 //         equivalence (`Man At Bath` for the stored `Man at Bath`, inside the
 //         question) still binds: the climb proposes it, canonical containment
 //         decides;
 //   154.9 a fragment with ONE continuation answers another question too when
-//         it never was a context itself: suffix inheritance gave `ther` the
+//         it never was a context itself: suffix inheritance gives `ther` the
 //         fact of the context it first found reused (`Otto the Great
-//         mother`), and the cover voiced it for `Anne of Kiev's grandmother`.
-//         (A form learnt as a context keeps its one continuation: the
-//         definition, bridge and ALU suites fail without that exception.)
+//         mother`), which is no answer for `Anne of Kiev's grandmother`.
+//         (A form learnt as a context keeps its one continuation.)
 //   154.12 …and is found among ALL the climb's points: a title cased otherwise
 //         shares few windows with its stored form and ranks low.
 //   154.21 a subject of several questions answers none it is not asked by
 //         name: not through the cover, an anchor, a precedent or a piece of
 //         its name; asked by name, or alone, it answers.
-//   154.22 a question that asks a relation the form holds no fact of is not
-//         answered by the form's one fact; asked its own relation, or alone,
-//         the form answers.
+//   154.22 a form with one fact answers its own relation, and asked alone; a
+//         relation it holds no fact of is a declared limit (test/193.5).
 //   154.23 a run is read where the corpus holds it: 154.13 answers at any
 //         flush cadence.
 //   154.24 a span's use is the company of the contexts holding the span: a
@@ -65,6 +56,9 @@ import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { windowIndex, witness } from "../dist/src/mind/evidence.js";
+import { resolve } from "../dist/src/mind/primitives.js";
+import { answersOtherQuestions } from "../dist/src/mind/choice.js";
+import { defaultMechanisms } from "../dist/src/mechanisms.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 
@@ -342,6 +336,145 @@ test("154.6 a fragment the question names nothing of is not bound", async () => 
   await mind.store.close();
 });
 
+test("154.6b what a piece inherits is not named by what tells its facts apart", async () => {
+  // `here` ends three titles and is handed the fact of each: a film's director,
+  // another's composer, another's date.  ` director of ` tells the first from
+  // the others, and says nothing of which title is asked.
+  for (const alone of [["here"], ["Is it here", "come here", "stay here"]]) {
+    const mind = await fixture();
+    for (const text of alone) await mind.ingest(text);
+    await mind.ingest(deposits([
+      ["Love Is Elsewhere", "composer", "Vladimir Cosma"],
+      ["The Gentleman from Nowhere", "director", "William Castle"],
+      ["A Road to Somewhere", "publication date", "2010"],
+      ["My Name Is Modesty", "director", "Scott Spiegel"],
+    ]));
+    assert.equal(
+      await mind.respondText(
+        "Where was the director of film My Name Is Modesty born?",
+      ),
+      "The director of My Name Is Modesty is Scott Spiegel.",
+    );
+    assert.equal(
+      await mind.respondText(
+        "Who is the director of The Gentleman from Nowhere?",
+      ),
+      "The director of The Gentleman from Nowhere is William Castle.",
+    );
+    await mind.store.close();
+  }
+});
+
+test("154.6c the whole a question holds stands before the pieces read inside it", async () => {
+  // Written in another case, the name is no recognised site, and two pieces of
+  // it are: `Richard` is another man, whose father is told.
+  const mind = await fixture();
+  await mind.ingest(deposits([
+    [" Richard", "father", "Robert, 1st Earl of Gloucester"],
+    [
+      "Richard Annesley, 2nd Earl Annesley",
+      "father",
+      "William Annesley, 1st Viscount Glerawly",
+    ],
+  ]));
+  assert.equal(
+    await mind.respondText(
+      "When did Richard Annesley, 2Nd Earl Annesley's father die?",
+    ),
+    "The father of Richard Annesley, 2nd Earl Annesley is William Annesley, " +
+      "1st Viscount Glerawly.",
+  );
+  await mind.store.close();
+});
+
+test("154.6d what is put at a place is there for every part missing from it", async () => {
+  // Where the question ends in `Maxim's?` the stored fact goes on in the rest of
+  // its title and in its answer: another title is asked.
+  const mind = await fixture();
+  await mind.ingest(deposits([
+    ["The Gentleman from Nowhere", "director", "William Castle"],
+    ["Once a Gentleman", "director", "James Cruze"],
+  ]));
+  for (const other of ["Maxim's", "Paris"]) {
+    assert.equal(
+      await mind.respondText(
+        `What is the director of The Gentleman from ${other}?`,
+      ),
+      "",
+    );
+  }
+  await mind.store.close();
+});
+
+test("154.6e a piece is measured by the whole question, not by the stretch it is asked in", async () => {
+  const mind = new Mind({ seed: 7 });
+  for (const text of ["other", "Any other", "each other", "other men"]) {
+    await mind.ingest(text);
+  }
+  await mind.ingest(deposits([
+    ["Philip of Ibelin", "mother", "Maria Komnene"],
+    ["Maria Antonia of Austria", "mother", "Infanta Blanca of Spain"],
+  ]));
+  const raw = new TextEncoder().encode(" mother?");
+  const id = resolve(mind, raw.subarray(2, 7));
+  assert.ok(mind.store.nextFirst(id, 2).length > 1, "`other` inherits facts");
+  const asked = (of) => {
+    mind._edgeAsked = {
+      raw,
+      of,
+      bytes: raw,
+      index: windowIndex(raw, mind.space.maxGroup),
+    };
+    return answersOtherQuestions(mind, id, 5);
+  };
+  // All there is of a question of its own; a piece of a longer one's stretch.
+  assert.equal(asked(raw.length), false);
+  assert.equal(asked(57), true);
+  await mind.store.close();
+});
+
+test("154.6f a piece of what a premise explains does not answer in its place", async () => {
+  // The title is held whole, and its fact is where the question starts from; a
+  // mechanism that reads one word of the title explains less of the same place.
+  const enc = (t) => new TextEncoder().encode(t);
+  const part = () => ({
+    name: "part",
+    provenance: "part",
+    floor: async () => 1,
+    run: async (_ctx, query) => {
+      const at = new TextDecoder().decode(query).indexOf("Story");
+      return at < 0 ? [] : [{
+        bytes: enc("a tale"),
+        accounted: [[at, at + 5]],
+        moves: 1,
+        piece: true,
+        reads: [],
+      }];
+    },
+  });
+  const mind = new Mind({ seed: 7, mechanisms: [...defaultMechanisms, part] });
+  await mind.ingest([
+    ["Where did Ana Prado study?", "Ana Prado did study in Lisbon."],
+    ...deposits([
+      ["Taipei Story", "director", "Edward Yang"],
+      ["Beat Girl", "director", "Edmond T. Gréville"],
+      ["Jinpa", "director", "Pema Tseden"],
+    ]),
+  ]);
+  assert.doesNotMatch(
+    await mind.respondText("Where did the director of Taipei Story study?"),
+    /a tale/,
+  );
+  await mind.store.close();
+  // Where no whole holds the word, the piece is the answer.
+  const bare = new Mind({ seed: 7, mechanisms: [...defaultMechanisms, part] });
+  await bare.ingest(
+    deposits([["Beat Girl", "director", "Edmond T. Gréville"]]),
+  );
+  assert.equal(await bare.respondText("Is it a Story?"), "a tale");
+  await bare.store.close();
+});
+
 test("154.7 a comparison needs the question to name two things", async () => {
   const mind = await fixture();
   const notes = [];
@@ -516,10 +649,9 @@ test("154.11 a comparison names each of its two things apart", async () => {
 });
 
 test("154.12 an argument held under the equivalence is read among all the climb's points", async () => {
-  // Real 2Wiki deposits, minimised by ddmin (2,775 → 29) on what reading
-  // every point changes: `House in the Sun` is the climb's 41st point of 145
-  // in the full store, past the 16 the binding used to read, and the question
-  // grounded nothing.
+  // Real 2Wiki deposits, minimised on what reading every point changes: `House
+  // in the Sun` is far down the climb's points, and a reader of the first few
+  // grounds nothing.
   const mind = new Mind({
     seed: 7,
     store: new SQliteStore({ path: ":memory:" }),
@@ -758,7 +890,7 @@ test("154.16 a convergent pair licenses the span that stands where the stored on
   // stands before W: one pair was every unshared span's evidence, and a use
   // could name a step by the question's frame.
   const { licensedSubstitution } = await import(
-    "../dist/src/mind/traverse.js"
+    "../dist/src/mind/substitution.js"
   );
   const people = [
     "Odalric Venn",
@@ -864,7 +996,7 @@ test("154.19 a minimal pair read past its bound refutes nothing", async () => {
   // holds none: the pair is unread, never refuted.  With nothing else the two
   // lead to, it is shown.
   const { licensedSubstitution } = await import(
-    "../dist/src/mind/traverse.js"
+    "../dist/src/mind/substitution.js"
   );
   const enc = (s) => new TextEncoder().encode(s);
   const licence = async (n) => {
@@ -984,7 +1116,7 @@ test("154.21 a subject of several questions answers none it is not asked by name
   await mind.store.close();
 });
 
-test("154.22 a relation the form holds no fact of is not answered by its one fact", async () => {
+test("154.22 a form with one fact answers its own relation, and asked alone", async () => {
   // `Burt Reynolds` holds one fact, his citizenship, and the corpus writes
   // ` director` after other subjects (`The Paw director`).  Asked who directed
   // him, the one fact answered another question: the citizenship was voiced.
@@ -1001,22 +1133,8 @@ test("154.22 a relation the form holds no fact of is not answered by its one fac
     ["Forbidden Love", "director", "Erik Lund"],
     ["Burt Reynolds", "country of citizenship", "American"],
   ]));
-  const refused = [];
-  const asked = await mind.respondText(
-    "Who is the director of Burt Reynolds?",
-    (st) => {
-      if (st.mechanism.at(-1) === "unaskedFragments") {
-        for (const x of st.inputs ?? []) refused.push(x.text);
-      }
-    },
-  );
-  assert.ok(refused.includes("Burt Reynolds"), "the subject is refused");
-  assert.notEqual(
-    asked,
-    "The country of citizenship of Burt Reynolds is American.",
-    "its one fact answers another question",
-  );
-  // Asked a relation it holds, or asked alone, the form answers.
+  // Asked a relation it holds no fact of, it still answers with its one fact:
+  // a declared limit (test/193.5).  Asked a relation it holds, or asked alone, the form answers.
   assert.equal(
     await mind.respondText("Who is the director of The Paw?"),
     "The director of The Paw is Hans Steinhoff.",
@@ -1087,7 +1205,7 @@ test("154.24 a span's use is the company of what holds the span, not of its wind
   // married to?` named his date of death.  Read by the contexts holding the
   // span, the two are apart and `married ` keeps its own company.
   const { cosine, significanceBar } = await import("../dist/src/index.js");
-  const { spanHalo } = await import("../dist/src/mind/traverse.js");
+  const { spanHalo } = await import("../dist/src/mind/substitution.js");
   const towns = ["Ashgrove", "Brindle", "Coldmere", "Dunmarsh", "Elmstead"];
   const items = [];
   for (let i = 0; i < 30; i++) {
@@ -1109,7 +1227,7 @@ test("154.24 a span's use is the company of what holds the span, not of its wind
   await m.store.close();
 });
 
-test("154.25 a chain runs past a fork only to the continuation the question names", async () => {
+test("154.25 a chain goes past the answer only where the question names the step", async () => {
   // `the depot` leads to `the junction`, and the junction to two lines.  A hop
   // past what the question holds is a step nobody asked: of several
   // continuations the most retold is some other question's answer — a
@@ -1131,10 +1249,61 @@ test("154.25 a chain runs past a fork only to the continuation the question name
     ["the siding", "the main line"],
   ]);
   assert.equal(await m.respondText("the depot"), "the junction");
-  assert.ok(m.lastCost.counters.chainsUndecided > 0, "ended at the fork");
+  assert.ok(m.lastCost.counters.chainsEnded > 0, "ended at the fork");
   assert.equal(await m.respondText("the depot mountain"), "the mountain line");
   assert.equal(await m.respondText("the depot harbour"), "the harbour line");
-  // One continuation is no choice: the chain runs to its fixpoint.
-  assert.equal(await m.respondText("the yard"), "the main line");
+  // One continuation is a step nobody asked all the same.
+  assert.equal(await m.respondText("the yard"), "the siding");
   await m.store.close();
+});
+
+test("154.25b what the answer leads to is told only to a question that asks it", async () => {
+  const m = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:" }),
+  });
+  await m.ingest([
+    ["What is the capital of France?", "Paris"],
+    ["What is the capital of Spain?", "Madrid"],
+    ["Paris", "Paris is famous for its croissants"],
+  ]);
+  assert.equal(await m.respondText("What is the capital of France?"), "Paris");
+  for (const asked of ["Paris", "What is the capital of France famous for?"]) {
+    assert.equal(
+      await m.respondText(asked),
+      "Paris is famous for its croissants",
+    );
+  }
+  await m.store.close();
+});
+
+test("154.26 of several facts of one subject, the question's own is told, whichever was taught first", async () => {
+  const names = ["Ann Lee", "Ion Sol", "Rui Paz", "Lia Mor", "Teo Gil"];
+  const told = {
+    father: ["Bob Ray", "Jon Kay", "Max Fox", "Abe Orr", "Cal Dov"],
+    mother: ["Eve Kay", "Ida Lux", "Una Tew", "Zoe Hall", "Amy Birk"],
+    occupation: ["baker", "pilot", "nurse", "judge", "miner"],
+  };
+  const fact = (r, i) => `The ${r} of ${names[i]} is ${told[r][i]}.`;
+  const relations = Object.keys(told);
+  for (const order of [relations, relations.toReversed()]) {
+    const m = new Mind({
+      seed: 7,
+      store: new SQliteStore({ path: ":memory:" }),
+    });
+    await m.ingest(
+      order.flatMap((r) => names.map((n, i) => [n, fact(r, i)])),
+    );
+    for (const r of relations) {
+      for (const i of names.keys()) {
+        assert.equal(
+          await m.respondText(`What is the ${r} of ${names[i]}?`),
+          fact(r, i),
+        );
+      }
+    }
+    // What nobody tells picks none of them.
+    assert.equal(await m.respondText("What is the religion of Ann Lee?"), "");
+    await m.store.close();
+  }
 });

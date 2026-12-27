@@ -115,8 +115,7 @@ export function decodeText(bytes: Uint8Array): string {
 
 // THE SPAN ALGEBRA LIVES IN derivation.ts.  `spanBytes` and
 // `unexplainedSpans` are the closure law's vocabulary — gap arithmetic over the
-// asker's own bytes — and they moved to the layer that owns the law, so they
-// have ONE home and are no longer asked of the tracer.  This module keeps the
+// asker's own bytes — and live with the law.  This module keeps the
 // inference TOLD as it happens, and reads the gaps only to render a label.
 
 /** A human-readable label for the query bytes a mechanism's `accounted`

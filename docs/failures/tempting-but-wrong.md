@@ -1,6 +1,6 @@
-# Tempting but Wrong — 14 Traps
+# Tempting but Wrong — 15 Traps
 
-Fourteen shortcuts that look plausible and break an invariant. Each states what
+Fifteen shortcuts that look plausible and break an invariant. Each states what
 not to do, why it fails, and what to do instead. **Some things are universal:
 discovering bugs:**
 
@@ -43,20 +43,20 @@ shortcuts that pass review and fail the evidence.
 - **Refuted:** it was the dominant training cost, and the 1-bit code ranked a
   byte-distinct branch as nearest, so two different subtrees collapsed onto one
   id.
-- **Instead:** exact dedup, then same-bytes reuse, then a near merge onto a
-  whole form, proposed by structure and decided by bytes (`store.md`;
-  `test/08`).
+- **Instead:** exact dedup, then same-bytes reuse. No merge of near twins
+  either, however proposed: bytes count what differs, not whether it is another
+  fact (`store.md`; `test/08`).
 
 ### 3. Reading one population's cut with another population's measure
 
-- **Tempting:** "common" is common, so corpus reach can decide CAST's frame,
+- **Tempting:** "common" is common, so corpus reach can decide a cohort's frame,
   weight can stand for distinct structures, and a window's containers, or its
   holders, for the contexts it reaches.
 - **Refuted:**
   - corpus reach for the cohort's frame failed the reorder probe (`test/17`);
   - counting weight instead of distinct structures gave 29/42 against 6/42;
   - container fan-out read as a hub called `fran` saturated (4 containers, 2
-    contexts, `test/49`); reach over holders lost answers, held-out rows too.
+    contexts); reach over holders lost answers, held-out rows too.
 - **Instead:** name the population; three measures, never substituted
   (`commonality.md`, `saturation.md`).
 
@@ -125,7 +125,7 @@ shortcuts that pass review and fail the evidence.
 - **Refuted:** the shared reading became shaped like `reference` and hid three
   of four real pairings from every other consumer.
 - **Instead:** the matcher reports, the consumer judges (`match-project.md`;
-  `test/47`).
+  `test/76-reference-binding`).
 
 ### 11. Dropping weak evidence, or crediting it as strong
 
@@ -134,7 +134,7 @@ shortcuts that pass review and fail the evidence.
 - **Refuted:** dropping them took the suite from 441 to 406. Crediting them as
   exact let the 3-byte `of` lift a junk root past `consensusFloor`.
 - **Instead:** they vote on their gist and pay the margin that approximate
-  evidence pays, scaled by how much of them is not stored (`attention.ts`).
+  evidence pays (`attention.ts`, `electByMargin`).
 
 ### 12. Trying the exact supply first, then the approximate
 
@@ -179,3 +179,16 @@ shortcuts that pass review and fail the evidence.
   meet is no conclusion, and the market decides as it would without it. A
   refusal needs evidence that the answer is incompatible, which a bounded search
   over stored facts cannot give.
+
+### 15. Electing and contrasting forms by one measure
+
+- **Tempting:** let what a form and the span explain of one another both pick
+  the winner and set its margin; or, the margin being on what each form holds,
+  count every form of other roots as a rival.
+- **Refuted:** on one measure the length of a form passes for evidence, so of
+  several forms sharing a frame with the span the shortest always wins and the
+  margin refuses nothing. On plain holding, every long form that contains the
+  winner vetoes it: `planet.` could not speak through `plan` because the very
+  facts `plan` leads to hold more of it.
+- **Instead:** the two measures answer two questions, and the second is asked of
+  conclusions, not of forms (`electByMargin`, `attention.ts`; `test/51`).

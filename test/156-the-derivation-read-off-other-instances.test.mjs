@@ -1,7 +1,7 @@
 // 156-the-derivation-read-off-other-instances.test.mjs — a question whose
 // relation is a DERIVATION, read off other instances of the same question.
 //
-// THE READING (traverse.ts, `relationFrames`, `derivationSteps`; evidence.md).
+// THE READING (instances.ts, `relationFrames`; paths.ts; evidence.md).
 // `Who is the paternal grandmother of Z?` answered `The mother of Y is W.` is a
 // co-instance whose continuation no context holding `Z` establishes: it is the
 // end of a derivation from `Z`.  Read as two hops meeting at an entity — `Z
@@ -11,11 +11,6 @@
 // question's own entity: the first step from the thing the question names, the
 // second only from an entity the first step's fact holds.  Nothing is stored,
 // and every step is an exact lookup.
-//
-// MEASURED on 2WikiMultihopQA: inference questions (`paternal grandmother`,
-// `maternal grandfather`, `father-in-law`) over the evidence of 300 held-out
-// rows plus inference questions about OTHER entities went 6 → 21 of 37; no
-// test entity had a question of its own.
 //
 // Pinned:
 //   156.1 the derivation read off other instances answers a new entity's

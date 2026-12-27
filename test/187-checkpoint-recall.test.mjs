@@ -1,13 +1,11 @@
 // 187-checkpoint-recall.test.mjs — the trainer's checkpoint recall is bounded
 // for real, and reads without writing.
 //
-// The recall used to run `mind.respond` in the training thread under a
-// setTimeout.  A respond holds the event loop for its whole run (its awaits
-// resolve as microtasks, which drain before any timer), so the timeout could
-// not fire and the deposit loop stood still until the answer came: on the
-// 900 MB store a 26.7 s recall "returned in time" under the 15 s bound.  It now
-// runs in a worker (example/train_base/recall.ts): its deadline terminates it,
-// and the worker must answer as the training Mind would without writing.
+// A respond holds the event loop for its whole run (its awaits resolve as
+// microtasks, which drain before any timer), so no timeout of the training thread
+// can end one.  The recall therefore runs in a worker
+// (example/train_base/recall.ts): its deadline terminates it, and the worker must
+// answer as the training Mind would, without writing.
 
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";

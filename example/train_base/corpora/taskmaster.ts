@@ -27,9 +27,8 @@ import { basename, join } from "node:path";
 // directory (self-dialogs, woz-dialogs); TM-2/3/4 ship theirs under `<set>/data`.
 // They are the best-scoring corpora on the fold-unit recurrence benchmark that
 // selects for halo health (TM-3 85.1%, TM-4 78.8%, TM-2 68.7%, TM-1 51.8%,
-// against 23.2% for the incumbent SmolSent), and they are genuinely multi-turn
-// where the incumbent multi-turn stage is not (TM-3 median 20 turns of ~43 B,
-// against oasst2's median turn of 529 B).
+// against SmolSent's 23.2%), and their turns are many and short (TM-3 median 20
+// turns of ~43 B, against oasst2's median turn of 529 B).
 //
 // Served from GitHub raw, not Hugging Face: the HF mirrors are loading-script
 // repos with no data files, and the official copies carry the CC BY 4.0 notice.
@@ -97,7 +96,7 @@ const MAX_TASKMASTER_TURN_CHARS = Math.max(
 // ═══════════════════════════════════════════════════════════════════════
 
 /** One utterance of a Taskmaster conversation — the shared dialogue-turn shape,
- *  under the name this corpus's adapters have always used. */
+ *  under the name this corpus's adapters use. */
 export type TaskmasterTurn = SpeakerTurn;
 
 /** Normalize ONE element of a Taskmaster data file into its turns, or null when

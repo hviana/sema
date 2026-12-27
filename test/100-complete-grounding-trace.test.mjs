@@ -3,12 +3,12 @@
 //
 // THE GAP THIS CLOSES.  `pipeline.ts` ends the derivation when the winning
 // grounding carries `MechanismResult.complete` — the mechanism's own claim that
-// the query IS a stored context, so its continuation is the whole read-out and
-// a further pivot could only chain PAST the fact that produced the answer.  The
-// decision was correct and SILENT: no step, no note.  A reader of the rationale
-// therefore could not tell
+// it BUILT the answer, which no deposit says, so a further step would go on from
+// the engine's construction as though it were a fact.  The decision was correct
+// and SILENT: no step, no note.  A reader of the rationale therefore could not
+// tell
 //
-//     "the chain stopped because the query WAS the context"   (complete)
+//     "the chain stopped because the answer was built"        (complete)
 //
 // apart from
 //

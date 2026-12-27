@@ -26,25 +26,10 @@ import { convertedParquetUnits } from "./converted-parquet.js";
 // So the stage contributes recurring fold units and lexical coverage (65.1%
 // recurring unit mass, median 29 B) and nothing relational. `annot_utt` carries
 // slot markup ("[date : tavdahad] ...") and is never read.
-// DISABLED BY DEFAULT, on evidence gathered after the stage was written. A bare
-// experience deposits content with NO EDGE, and that cuts both ways. Measured on
-// a three-pair dialogue store with and without six MASSIVE-style utterances:
-//
-//   "set an alarm"            without: "Sure, what size would you like?"  (wrong)
-//                             with:    "set an alarm for seven"           (better)
-//   "play music"              without: ""                                 (correct silence)
-//                             with:    "Yes, sweetened or unsweetened?"   (wrong)
-//
-// So it displaces some wrong answers and manufactures others, INCLUDING turning
-// a correct silence into a wrong answer — and honest silence is a stated
-// property of this engine (INVARIANTS.md). On the mixed-curriculum store the
-// same shape produced the fragment "nus" for "wake me up at nine am".
-//
-// That evidence is four probes on toy stores and is NOT conclusive; it is,
-// however, the only evidence there is, and it points the wrong way. The stage
-// stays implemented and one env var away. Turn it on (MASSIVE=1) once there is
-// a real measurement showing the recurring fold units it contributes (72.3% of
-// deposited unit mass) buy more than the spurious answers cost.
+// DISABLED BY DEFAULT. A bare experience deposits content with NO EDGE: the
+// stage adds recurring fold units (72.3% of its deposited unit mass) and no
+// relation, and no measurement shows that they are worth what they add to the
+// corpus. MASSIVE=1 turns it on.
 const MASSIVE = env("MASSIVE", "0") !== "0";
 const MASSIVE_DATASET = env("MASSIVE_DATASET", "AmazonScience/massive");
 // "all" is the config covering every locale in one set of shards.

@@ -4,108 +4,54 @@
 //   Read     — node → bytes   (read)
 
 import { Vec } from "../vec.js";
-import { bindRow, Sema } from "../sema.js";
+import type { Sema } from "../sema.js";
+import { bindRow } from "../position.js";
 import {
   bytesToTree,
   contentFoldIncremental,
   contentIdentity,
+  FOLD_ARITY,
   Grid,
   gridToTree,
   hilbertBytes,
   stackGrids,
 } from "../geometry.js";
-import { canonHash } from "../canon.js";
-import { bytesEqual, concatBytes, latin1 } from "../bytes.js";
+import { bytesEqual, concatBytes, hashOf, latin1 } from "../bytes.js";
 import { ALL } from "./types.js";
 import { flatId } from "./canonical.js";
+import { hubBound } from "./scale.js";
 import type { Input, MindContext } from "./types.js";
 import type { ContentFold } from "../geometry.js";
 
 // ── Address: bytes → node ──────────────────────────────────────────────
 
-/** The {@link perceive} memo key: the span's content PLUS the boundary set it
- *  was folded under.  The tree is a function of BOTH — the same bytes fold
- *  plainly with no boundaries and into a left-nested stable-prefix shape with
- *  them — so a content-only key returns whichever shape was computed first.
- *  That is exactly what happened: a conversation seeded its cumulative context
- *  under the content key, and every later plain `perceive` of those bytes was
- *  served the boundary tree instead (measured: respondTurn answered where
- *  respond() on byte-identical input did not).  NUL separates the two parts —
- *  the boundary rendering is digits and commas, so no content byte can forge
- *  the split. */
-export function perceiveKey(
-  bytes: Uint8Array,
-  boundaries?: readonly number[],
-): string {
-  // Tagged so the two shapes never meet: a bare key opens with `-`, a
-  // boundaried one with its digit list, closed by the first `:`.
-  const k = latin1(bytes);
-  return boundaries === undefined || boundaries.length === 0
-    ? "-" + k
-    : boundaries.join(",") + ":" + k;
-}
-
-/** Perceive input into a content-defined tree (the river fold).
- *  Deterministic — identical bytes always produce an identical tree.
- *
- * `boundaries` is an optional sorted list of proper byte offsets where the fold
- * must split so that each prefix segment folds identically to how it folded
- * when it was learned (fold-contract.md stable-prefix contract). Only the
- * CALLER — who assembled the multi-turn context — knows where those boundaries
- * are; the geometry never guesses them from the bytes. */
+/** Perceive input into a content-defined tree.
+ *  Deterministic — identical bytes always produce an identical tree. */
 export function perceive(
   ctx: MindContext,
   input: Input,
-  leafAt?: (i: number) => number | null,
-  lookup?: (ids: number[]) => number | null,
-  boundaries?: readonly number[],
 ): Sema {
   if (typeof input === "string" || input instanceof Uint8Array) {
     const bytes = typeof input === "string"
       ? new TextEncoder().encode(input)
       : input;
-    if (leafAt === undefined && lookup === undefined) {
-      // Per-response memo (see MindContext.perceiveMemo): only the plain
-      // inference shape — raw bytes, no store capabilities — is memoised,
-      // keyed by CONTENT so byte-identical spans in fresh arrays still hit.
-      // The tree is shared by reference; Sema nodes are never mutated.
-      const memo = ctx.perceiveMemo;
-      if (memo) {
-        const key = perceiveKey(bytes, boundaries);
-        const hit = memo.get(key);
-        if (hit !== undefined) {
-          if (ctx.meter) ctx.meter.perceiveHits++;
-          return hit;
-        }
-        if (ctx.meter) {
-          ctx.meter.perceptions++;
-          ctx.meter.perceivedBytes += bytes.length;
-        }
-        const tree = bytesToTree(
-          ctx.space,
-          ctx.alphabet,
-          bytes,
-          undefined,
-          undefined,
-          boundaries,
-        );
-        memo.set(key, tree);
-        return tree;
-      }
-      if (ctx.meter) {
-        ctx.meter.perceptions++;
-        ctx.meter.perceivedBytes += bytes.length;
-      }
-      return bytesToTree(
-        ctx.space,
-        ctx.alphabet,
-        bytes,
-        undefined,
-        undefined,
-        boundaries,
-      );
+    // Per-response memo (see MindContext.perceiveMemo), keyed by CONTENT so
+    // byte-identical spans in fresh arrays still hit.  The tree is shared by
+    // reference; Sema nodes are never mutated.
+    const memo = ctx.perceiveMemo;
+    const key = memo ? latin1(bytes) : "";
+    const hit = memo?.get(key);
+    if (hit !== undefined) {
+      if (ctx.meter) ctx.meter.perceiveHits++;
+      return hit;
     }
-    return bytesToTree(ctx.space, ctx.alphabet, bytes, leafAt, lookup);
+    if (ctx.meter) {
+      ctx.meter.perceptions++;
+      ctx.meter.perceivedBytes += bytes.length;
+    }
+    const tree = bytesToTree(ctx.space, ctx.alphabet, bytes);
+    memo?.set(key, tree);
+    return tree;
   }
   if (Array.isArray(input)) {
     return gridToTree(ctx.space, ctx.alphabet, stackGrids(input));
@@ -113,25 +59,15 @@ export function perceive(
   return gridToTree(ctx.space, ctx.alphabet, input as Grid);
 }
 
-/** The DEPOSIT-shaped perceive.  Folds over the stream's own content cuts —
- *  bit-identical to what inference computes for the same bytes.  That
- *  train/inference agreement is the whole contract: the trained context node
- *  and the node `resolve(query)` reaches must be the SAME node, and the only
- *  way to guarantee it is to give this function nothing extra to say.  It
- *  imposes no boundaries, knows nothing about turns, and reads no convention
- *  out of the bytes.
+/** The DEPOSIT-shaped perceive: bit-identical to what inference computes for the
+ *  same bytes.  That train/inference agreement is the whole contract: the trained
+ *  context node and the node `resolve(query)` reaches must be the SAME node.
  *
  *  An input that EXTENDS a previously deposited one — a conversation context
  *  grown by a turn, or a resumed replay — reuses that deposit's already-folded
- *  content segments ({@link contentFoldIncremental}), so it costs O(new bytes)
- *  instead of O(context).  The reuse is TRANSPARENT by construction: a segment
- *  is a pure function of its own bytes, so a reused one is bit-identical to a
- *  refolded one.  Nothing has to prove that the extending deposit is "really"
- *  a next turn — a coincidental byte prefix reuses the same segments and gets
- *  the same tree it would have got anyway.  (It used to matter: while this
- *  path imposed turn BOUNDARIES, a wrong guess changed the tree, so the cache
- *  needed a continuation-bytes proof to gate it.  Nothing is imposed now, so
- *  there is nothing to gate.) */
+ *  segments ({@link contentFoldIncremental}), so it folds the new bytes and not
+ *  the context.  A segment is a pure function of its own bytes, so nothing has to
+ *  prove that the extending deposit is "really" a next turn. */
 export function perceiveDeposit(
   ctx: MindContext,
   bytes: Uint8Array,
@@ -145,15 +81,14 @@ export function perceiveDeposit(
   for (const L of lens) {
     const hit = ctx._depositTrees.get(latin1(bytes.subarray(0, L)));
     if (hit !== undefined) {
-      prev = hit.content;
+      prev = hit;
       break;
     }
   }
   const folded = contentFoldIncremental(ctx.space, ctx.alphabet, bytes, prev);
   // Only a CONVERSATIONAL deposit writes the cache: reuse is sound for any
   // deposit, but the budget is 8 entries and a corpus of unrelated facts would
-  // evict the live chains for nothing.  Purely a cost decision now, not a
-  // correctness one.
+  // evict the live chains for nothing.
   if (conversational && bytes.length >= 2) {
     // The lengths set drifts as the map evicts; past the probe budget the
     // drift itself becomes the cost (each stale length is an O(len) key
@@ -162,7 +97,7 @@ export function perceiveDeposit(
       ctx._depositLens.clear();
       ctx._depositTrees.clear();
     }
-    ctx._depositTrees.set(latin1(bytes), { content: folded.fold });
+    ctx._depositTrees.set(latin1(bytes), folded.fold);
     ctx._depositLens.add(bytes.length);
   }
   return folded.tree;
@@ -184,9 +119,10 @@ export function gistOf(ctx: MindContext, bytes: Uint8Array): Vec {
 /** THE GIST OF A STORED NODE, from the node alone — what the derived layer
  *  regenerates its content index from (`Mind.rebuildDerived`; the base keeps no
  *  gist).  The algebra the fold wrote it with: a byte atom is its alphabet
- *  vector, any other node `bindRow` over its children's gists.  A node wider than the keyring is no single fold
- *  — a whole stream's flat twin — and carries its stream's perceived root, as
- *  the deposit gave it.  `memo` keeps shared subtrees folded once. */
+ *  vector, any other node `bindRow` over its children's gists.  A node wider than
+ *  {@link FOLD_ARITY} is no single fold — a whole stream's flat twin — and
+ *  carries its stream's perceived root, as the deposit gave it.  `memo` keeps
+ *  shared subtrees folded once. */
 export function storedGist(
   ctx: MindContext,
   id: number,
@@ -196,16 +132,16 @@ export function storedGist(
   const hit = memo.get(id);
   if (hit !== undefined) return hit;
   const kids = ctx.store.get(id)?.kids ?? null;
-  const v = kids === null || kids.length > ctx.space.seats.length
+  const v = kids === null || kids.length > FOLD_ARITY
     ? perceive(ctx, ctx.store.bytes(id)).v
-    : bindRow(ctx.space, kids.map((k) => storedGist(ctx, k, memo)));
+    : bindRow(kids.map((k) => storedGist(ctx, k, memo)));
   memo.set(id, v);
   return v;
 }
 
 /** Fold a perceived tree bottom-up against the store's content-addressed maps:
- *  every leaf is named by findLeaf, every branch by findBranch over its kids'
- *  ids (null the moment any child is unknown).  `visit`, when given, sees each
+ *  every leaf is named by findLeaf, every branch by {@link branchNaming}: its
+ *  kids' ids first, its bytes when they name nothing.  `visit`, when given, sees each
  *  node with its byte span and resolved id.  Returns the node's byte end and
  *  resolved id. */
 export function foldTree(
@@ -214,39 +150,16 @@ export function foldTree(
   start: number,
   visit?: (n: Sema, start: number, end: number, node: number | null) => void,
 ): { end: number; node: number | null } {
-  // Subtree already resolved (from a previous conversation turn or an earlier
-  // recognition pass).  The pyramid reuses prefix subtrees as identical Sema
-  // objects, so a conversation's prefix is warm from its second turn on.
-  // Without a visitor that makes foldTree O(suffix) instead of O(context);
-  // with one it stays O(context) and saves the per-node store probes instead
-  // (see below for why the distinction is not negotiable).
+  // Subtree already resolved, by an earlier turn or recognition pass: turns of
+  // one conversation share their prefix's segment objects.
   //
-  // WHAT THE CACHE KNOWS, AND WHAT IT DOES NOT.  An entry records this
-  // subtree's id and byte length — nothing about its DESCENDANTS' spans.
-  // Returning here therefore emits ONE visit() where a cold walk emits one per
-  // node, and `visit` is not instrumentation: recognise() emits its sites from
-  // it (recognition.ts) and attention's collectRegions votes over what it
-  // yields (attention.ts).  Skipping the descent silently shrinks the evidence
-  // those mechanisms see, purely because the cache happened to be warm.
-  //
-  // That is not hypothetical and not an edge case — it is every conversation
-  // turn after the first.  `contentFoldIncremental` deliberately shares prefix
-  // segment OBJECTS across turns (~99% reuse), so by turn 2 the prefix is
-  // warm; meanwhile recogniseMemo/climbMemo are keyed on exact query BYTES,
-  // which a growing context never repeats.  Warm subtrees + missed memos is
-  // the unprotected quadrant.  Measured over real trained conversations,
-  // recognising the same context with a warm prefix lost 67-92% of its leaves
-  // (772->204, 589->47, 872->291, 377->37) with `sites` unchanged, so the loss
-  // is invisible to the coarse counts; a direct foldTree probe on identical
-  // bytes and an identical tree object fired visit() 661 times cold and 37
-  // warm.  respond() is immune only because it never sets _resolvedSubtrees
-  // (mind.ts) — the degradation was unique to the multi-turn API.
-  //
-  // So the fast path is taken only when NOBODY IS WATCHING.  With a visitor
-  // present we still walk, and the cache degrades to the thing it soundly is:
-  // an elision of the store probes (findLeaf/findBranch) at each node, not an
-  // elision of the traversal.  Ids still come from the cache, so a warm walk
-  // is cheaper than a cold one; it is no longer *different* from one.
+  // An entry records this subtree's id and byte length, and nothing of its
+  // DESCENDANTS' spans.  `visit` is not instrumentation: recognition emits its
+  // sites from it and attention votes over what it yields, so a skipped descent
+  // would shrink their evidence because a cache was warm (on trained
+  // conversations, by 67-92% of the leaves).  The descent is skipped only when
+  // nobody watches; with a visitor the cache spares the store probes at each
+  // node, so a warm walk is cheaper than a cold one, never different from it.
   const cached = ctx._resolvedSubtrees?.get(n);
   if (cached !== undefined && visit === undefined) {
     return { end: start + cached.len, node: cached.id };
@@ -299,8 +212,8 @@ function treeBytes(n: Sema): Uint8Array {
 /** The EXACT content-addressed node of a byte stream — `foldTree(perceive)`,
  *  read for identity alone.
  *
- *  A fold names a branch only when every child is named, so identity needs the
- *  fold's SHAPE and the store's answer per node, never its vectors:
+ *  Identity needs the fold's SHAPE and the store's answer per node, never its
+ *  vectors:
  *  {@link contentIdentity} walks the same shape (geometry.ts — one grouping
  *  rule, two algebras) and asks the store bottom-up, building no D-dimensional
  *  gist and leaving nothing in the perception memo.  Each node is named the
@@ -312,14 +225,10 @@ export function exactNode(ctx: MindContext, bytes: Uint8Array): number | null {
 
 /** {@link exactNode}, with whether the span's own name was found only through
  *  its BYTES — its children named no branch, and the flat node over the same
- *  bytes did ({@link branchNaming}).  That is where the exact lookup used to
- *  MISS, so it is where {@link resolve} still asks the canonical class: the
- *  class may hold the learnt member that leads somewhere, which a flat index
- *  entry need not (measured: `tonight` named an edge-less window and
- *  pre-empted the case-folded `Tonight` whose edge a composition stood on).
- *  Recognition's probes reach it through `resolve`; asking it again for the
- *  perceived tree's own byte-named groups changed none of 116 real queries and
- *  no test, so it is not asked there. */
+ *  bytes did ({@link branchNaming}).  There {@link resolve} asks the canonical
+ *  class too: the class may hold the learnt member that leads somewhere, which a
+ *  flat index entry need not (`tonight` names an edge-less window, the
+ *  case-folded `Tonight` leads on). */
 export function exactNaming(
   ctx: MindContext,
   bytes: Uint8Array,
@@ -331,7 +240,6 @@ export function exactNaming(
   let byBytes = false;
   const id = contentIdentity(
     ctx.space,
-    ctx.alphabet,
     bytes,
     (from, to) =>
       to - from === 1
@@ -349,12 +257,9 @@ export function exactNaming(
 /** THE READ SIDE NAMES A BRANCH EXACTLY AS THE WRITE SIDE DID.  `intern`
  *  (store.ts) names a branch by its children; when they name none, it looks up
  *  the flat node over the same bytes and REUSES it (step 1b, "same bytes, same
- *  node") — so a deposit whose fold grouped `ver` + `!` was stored with the
- *  window `ver!` as that child.  Reading by the children alone could never
- *  name such a deposit again: measured on the 31.7M-node store, 8 of 80 stored
- *  dialogue turns asked verbatim resolved to nothing (a 25-byte turn, a final
- *  `?` or `!`, …) and fell to the composition path.  Same order as the write
- *  side: the children first, the bytes when they name nothing — and an unnamed
+ *  node") — so a deposit whose fold grouped `ver` + `!` may be stored with the
+ *  window `ver!` as that child, and reading by the children alone could not name
+ *  it again.  Same order as the write side: the children first, the bytes when they name nothing — and an unnamed
  *  child does not settle it, since the write side minted that child and still
  *  reached step 1b. */
 function branchNaming(
@@ -413,16 +318,19 @@ export function canonResolve(
   if (key.length === 0) return set(null);
   // A stored form that IS canonical is not in the index (buildCanonIndex
   // skips identity rows) — the exact content-addressed lookup of the
-  // canonical bytes finds it directly.
-  if (key.length !== bytes.length || !bytesEqual(key, bytes)) {
-    const direct = exactNode(ctx, key);
-    if (direct !== null) return set(direct);
-  }
-  if (ctx.meter) ctx.meter.canonLookups++;
-  const candidates = store.canonFind(canonHash(key));
-  if (candidates.length === 0) return set(null);
+  // canonical bytes finds it directly, and it is a member like the others.
   let best: number | null = null;
   let bestLeads = false;
+  if (key.length !== bytes.length || !bytesEqual(key, bytes)) {
+    best = exactNode(ctx, key);
+    bestLeads = best !== null && store.leadsSomewhere(best);
+    if (bestLeads) return set(best);
+  }
+  if (ctx.meter) ctx.meter.canonLookups++;
+  const candidates = store.canonFind(
+    hashOf(key),
+    hubBound(ctx),
+  );
   for (const id of candidates) {
     const bytesOf = read(ctx, id);
     const stored = canon(bytesOf);

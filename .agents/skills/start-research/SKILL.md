@@ -113,8 +113,8 @@ Three rules keep the counters comparable; break one and the gate lies:
 - **Compare counters, not milliseconds** (`meter.md`: counters are exact, ms are
   hints).
 - **The determinism case asserts bytes only.** Re-asking in the same process
-  returns the same bytes on far fewer counters (measured: `edgeProbes` 13,186 →
-  111). A counter assertion there would pin the cache, not the law.
+  returns the same bytes on far fewer counters. A counter assertion there would
+  pin the cache, not the law.
 
 A case is `{ id, mechanism, ask, expect }` of one of two kinds: a **pin**
 (`expect` = what this build already answers — it catches regression) or a
@@ -126,7 +126,7 @@ capability failure, never an expectation this corpus cannot support.
 winning provenance, the runner-up margin, and the counters. `fast.mjs` reads
 that file and runs the failing ids only (override with `FAST_IDS=a,b`). The
 winning tag is not the file name: `confluence`→`join`, `extraction`→`extract`,
-`prefix-completion`→`prefix`, `recall`→`recall`/`recall-echo`.
+`prefix-completion`→`prefix`.
 
 ```js
 import {
@@ -205,23 +205,28 @@ A cycle that produces only 3 when 1 or 2 was reachable has failed.
 Attack the diff against every criterion. State the evidence per row; a row
 without evidence is a failure, not a pass. Any failure ⇒ revert and return to 4.
 
-| #  | Criterion                                                                                                                                                                                |
-| -- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1  | Official instrumentation only (`inspectRationale`, `meter.ts`). Any further need improves **those** instruments — no parallel channel, no ad-hoc logging.                                |
-| 2  | Sema's principles, foundations and the six invariants hold (`docs/INVARIANTS.md`), universal inference isonomy among them.                                                               |
-| 3  | No behavioural regression. Not the same as keeping all behaviour identical — see `docs/failures/tempting-but-wrong.md`.                                                                  |
-| 4  | No prohibitive cost increase. Prefer better complexity (superlinear → linear → sublinear). Nothing may depend on corpus size (`test/14-scaling`).                                        |
-| 5  | Every fix carries one test that proves the need irrefutably — quality over count, no accidental pass (`tempting-but-wrong.md`), in the matching numbered `test/` suite (`AGENTS.md` §5). |
-| 6  | Clean code: OO practice, conventions and design patterns, sitting in — or spread across — the right layers, with no logical, semantic or conceptual duplication.                         |
-| 7  | No store change and no new index, unless exceptionally justified.                                                                                                                        |
-| 8  | Every code change is reflected in the `.md` files (excluding the root README and the licences) — see below.                                                                              |
-| 9  | Machinery is byte-oriented and text-agnostic: no rule may assume words, whitespace, case, script or any other property of text — only bytes.                                             |
-| 10 | Improve the system, not the harness: a gain must hold on cases the change never saw (a fresh draw of the same class), or it fits the gate, not the capability.                           |
+| #  | Criterion                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | Official instrumentation only (`inspectRationale`, `meter.ts`). Any further need improves **those** instruments — no parallel channel, no ad-hoc logging.                                                                                                                                                                                                                                                                   |
+| 2  | Sema's principles, foundations and the six invariants hold (`docs/INVARIANTS.md`), universal inference isonomy among them. Any improvement or new cognitive capability must prioritise using the geometry of the fold, but not be limited to it.                                                                                                                                                                            |
+| 3  | No behavioural regression. Not the same as keeping all behaviour identical — see `docs/failures/tempting-but-wrong.md`.                                                                                                                                                                                                                                                                                                     |
+| 4  | No prohibitive cost increase. Prefer better complexity (superlinear → linear → sublinear). Nothing may depend on corpus size (`test/14-scaling`).                                                                                                                                                                                                                                                                           |
+| 5  | Every fix carries one test that proves the need irrefutably — quality over count, no accidental pass (`tempting-but-wrong.md`), in the matching numbered `test/` suite (`AGENTS.md` §5). A test is always about a class of problems or a cognitive capability, never about one specific situation, and never favours a small corpus at the expense of a large one, which is where the AI's real operation must be measured. |
+| 6  | Clean code: OO practice, conventions and design patterns, sitting in — or spread across — the right layers, with no logical, semantic or conceptual duplication. No monoliths: each piece of logic lives inside the machinery responsible for it, and the division of responsibilities between machineries is preserved.                                                                                                    |
+| 7  | No store change and no new index, unless exceptionally justified.                                                                                                                                                                                                                                                                                                                                                           |
+| 8  | Every code change is reflected in the `.md` files (excluding the root README and the licences) — see below.                                                                                                                                                                                                                                                                                                                 |
+| 9  | Machinery is byte-oriented and text-agnostic: no rule may assume words, whitespace, case, script or any other property of text — only bytes.                                                                                                                                                                                                                                                                                |
+| 10 | Improve the system, not the harness: a gain must hold on cases the change never saw (a fresh draw of the same class), or it fits the gate, not the capability.                                                                                                                                                                                                                                                              |
+| 11 | Good sense, not proof in itself, is the measure of an improvement: a good path, even incomplete or wholly unproven, is better than a bad one full of proofs and measurements. Hence horizontal exploration: search exhaustively for the best hypothesis before starting to refine one.                                                                                                                                      |
 
 **Criterion 8, how.** Those files hold the minimum text needed to understand the
 whole. They must describe current behaviour. Do not rewrite them: they contain
 human-written passages. Replace the pertinent passage, in place, and keep the
 file's size from growing.
+
+**Criterion 11, how.** Good sense is what guides the research, so the evidence
+for this row is the reasoning: which paths were considered, and why this one is
+the best. Lack of proof or measurement alone never fails a good path.
 
 A cycle that passes: keep the diff, record the result in Arbor's tree, and
 return to 4 with the next gap. Stop when no gap remains, or when the user says

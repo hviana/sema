@@ -2,18 +2,14 @@
 // probe do the same work for less.
 //
 // THE MARKET.  Mechanisms run in declared order and are pruned by the
-// incumbent — but a mechanism floored LOWER than one about to invest, declared
-// after it, could not prune it.  Measured on the 31.7M-node store: a query that
-// opens a trained form (#114 of the battery) was won by prefix-completion at
-// grade 1 after CAST (floor grade 2) had paid the consensus climb and the weave,
-// and confluence, extraction and reference their reads.  The grounding loop now
-// runs such a mechanism AHEAD (pipeline.ts, "a cheaper bound is looked at before
-// a dearer one is paid for") and skips what cannot beat the grade it reaches.
+// incumbent.  One floored LOWER than one about to invest, declared after it,
+// could not prune it, so the grounding loop runs such a mechanism AHEAD
+// (pipeline.ts, "a cheaper bound is looked at before a dearer one is paid for")
+// and skips what cannot beat the grade it reaches.
 //
 // THE SPAN PROBE.  Recognition's interior pass probes every span of up to
-// `reach` bytes past each endpoint, and each probe hashed its span from the
-// start — O(n·reach²) bytes (251,660,406 for one response on that store).
-// `Store.flatSpans` extends the hash a start was last probed at instead.
+// `reach` bytes past each endpoint.  `Store.flatSpans` extends the hash a start
+// was last probed at, instead of hashing each span from its start.
 //
 // Pinned:
 //   153.1 a mechanism floored below CAST's, run ahead, skips CAST and the rest
@@ -28,6 +24,8 @@
 //         declared turn when the climb shows other instances that name its
 //         pick: its reading ahead of the climb is priced as if the question
 //         had not named it, and the declared order would not have priced it so.
+//   153.6 what a mechanism proposes never costs less than the floor it declares:
+//         a bound above a cost skips an answer that could still win.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -103,11 +101,12 @@ test("153.2 the decision is the declared order's", async () => {
   assert.equal(a.answer, p.answer);
   assert.equal(a.winner.provenance, p.winner.provenance);
   assert.equal(a.winner.weight, p.winner.weight);
-  // …and the oracle really is the dearer market: there, CAST paid for the
-  // weave, and confluence ran.
-  assert.ok(plain.lastCost.phases["weave"] !== undefined);
-  assert.ok(plain.lastCost.phases["confluence.run"] !== undefined);
-  assert.equal(ahead.lastCost.phases["confluence.run"], undefined);
+  // …and the oracle really is the dearer market: there, two mechanisms ran that
+  // the bound spares.
+  for (const phase of ["extraction.run", "reference.run"]) {
+    assert.ok(plain.lastCost.phases[phase] !== undefined, `${phase} is paid`);
+    assert.equal(ahead.lastCost.phases[phase], undefined, `${phase} is spared`);
+  }
   await ahead.store.close();
   await plain.store.close();
 });
@@ -220,4 +219,61 @@ test("153.5 a mechanism run ahead of the climb is run again when the climb shows
   );
   assert.equal(plain.lastCost.counters.mechanismReruns ?? 0, 0);
   await bare.close();
+});
+
+test("153.6 no result costs less than its mechanism's floor", async () => {
+  const instances = (fact) =>
+    ["alpha", "beta", "delta"].map((x) => [`What is the type of ${x}?`, fact]);
+  const painted = [
+    ["The Mona Lisa was painted by Leonardo da Vinci.", "Leonardo da Vinci"],
+    ["The Starry Night was painted by Vincent van Gogh.", "Vincent van Gogh"],
+    [
+      "The Night Watch was painted by Rembrandt van Rijn.",
+      "Rembrandt van Rijn",
+    ],
+    ["Pablo Picasso", "Pablo Picasso co-founded the Cubist movement"],
+  ];
+  // Each is the cheapest shape its mechanism has: a frame whose answer carries
+  // nothing, a substitution no edge follows, a redirection.
+  const shapes = [
+    ["reference", instances("It is a variable."), "What is the type of gamma?"],
+    ["cast", [
+      ["Ice is cold", "cold"],
+      ["Fire is hot", "hot"],
+      ["Steel is hard", "hard"],
+      ["If ice were hot, it would melt", "melt"],
+    ], "What if steel were hot?"],
+    ["cast", painted, "The Weeping Woman was painted by Pablo Picaso."],
+  ];
+  for (const [name, corpus, query] of shapes) {
+    const mind = new Mind({
+      seed: 7,
+      store: new SQliteStore({ path: ":memory:" }),
+    });
+    await mind.ingest(corpus);
+    const costs = new Map();
+    for (const [i, m] of mind.mechanisms.entries()) {
+      mind.mechanisms[i] = {
+        ...m,
+        // Every mechanism that applies runs, whatever stands.
+        floor: async (ctx, q, pre) =>
+          await m.floor(ctx, q, pre, () => true) === null ? null : 0,
+        run: async (ctx, q, pre) => {
+          const floor = await m.floor(ctx, q, pre, () => true);
+          const results = await m.run(ctx, q, pre);
+          for (const { moves } of results) {
+            assert.ok(
+              moves >= floor,
+              `${m.name} proposes at ${moves}, under its floor ${floor}`,
+            );
+            costs.set(m.name, Math.min(moves, costs.get(m.name) ?? Infinity));
+          }
+          return results;
+        },
+      };
+    }
+    await mind.respondText(query);
+    assert.equal(costs.get(name), 2, `${name}'s cheapest shape on "${query}"`);
+    await mind.store.close();
+  }
 });

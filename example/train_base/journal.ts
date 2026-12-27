@@ -1,10 +1,8 @@
 // train_base/journal.ts — the run's own record of WHEN.
 //
 // A store keeps no clock. After a run that was slow, nothing in it says which
-// hour was slow, how long a checkpoint took, or whether the process was
-// running at all: the 2026-11 run spent sixteen hours on a stage a fresh
-// process trains in minutes, three and a half of them with the machine
-// suspended, and only the system journal — not the run — could say so.
+// hour was slow, how long a checkpoint took, or whether the process was running
+// at all: a suspended machine and a slow stage look the same.
 //
 // The journal appends one JSON line per interval and per event to
 // `{DB_PATH}.train.jsonl`: the wall time, the deposits and bytes so far, the

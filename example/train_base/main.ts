@@ -128,15 +128,13 @@ import { bytes, DIM, dur, num, R, RED, SHOW, YEL } from "./ui.js";
 import { freeBytes } from "./journal.js";
 import { statSync } from "node:fs";
 
-// The parser/representation surface this module used to define itself. Kept
-// exported from here so importing `example/train_base/main.js` still reaches every
-// row adapter (toSmolSentRow, wikiTriplesToItems, …) and the shapes they build.
+// The parser/representation surface, so that importing
+// `example/train_base/main.js` reaches every row adapter (toSmolSentRow,
+// wikiTriplesToItems, …) and the shapes they build.
 export * from "./items.js";
 export * from "./corpora/index.js";
 export { parquetBatchRows } from "./readers.js";
-// The name this helper had while it lived here. It is `mergeSpeakerTurns` now,
-// because SODA merges by the same rule and the Taskmaster-specific name was a
-// lie — but the old name stays reachable so nothing importing it breaks.
+// `mergeSpeakerTurns`, under the name of the corpus it is oftenest used for.
 export { mergeSpeakerTurns as mergeTaskmasterTurns } from "./items.js";
 
 async function main(): Promise<void> {
@@ -186,10 +184,7 @@ async function main(): Promise<void> {
   await store.setMeta("train.D", String(D));
   await store.setMeta("train.seed", String(SEED));
   // createdAt is when this STORE was first trained into, so a resume must not
-  // overwrite it — the previous behaviour left every store claiming it was
-  // created at its most recent resume. When the current run started is a
-  // separate, also-useful fact, so it gets its own key rather than displacing
-  // this one.
+  // overwrite it. When the current run started has its own key.
   if ((await store.getMeta("train.createdAt")) === null) {
     await store.setMeta("train.createdAt", new Date().toISOString());
   }

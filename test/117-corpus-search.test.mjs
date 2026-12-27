@@ -68,6 +68,27 @@ test("the text helper is the SAME search, converted", async () => {
   await mind.store.close();
 });
 
+test("what tells the query comes before the frame it is written in", async () => {
+  const mind = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:" }),
+  });
+  await mind.ingest([
+    ["What is the capital of France?", "Paris"],
+    ["What is the capital of Oman?", "Muscat"],
+    ["What is the capital of Chad?", "N'Djamena"],
+    ["What is the capital of Cuba?", "Havana"],
+    ["Peru exports copper", "and zinc"],
+    ["What is the capital of Peru?", "Lima"],
+  ]);
+  const { pairs } = mind.searchCorpusText("the capital of Peru");
+  assert.deepEqual(
+    pairs.slice(0, 2).map((p) => p.continuation),
+    ["Lima", "and zinc"],
+  );
+  await mind.store.close();
+});
+
 test("both are deterministic across identical calls", async () => {
   const mind = await fixture();
   const a = mind.searchCorpus(enc.encode("the capital of France"));

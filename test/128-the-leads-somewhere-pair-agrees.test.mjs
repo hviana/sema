@@ -3,9 +3,7 @@
 // "Does this node lead somewhere?" has ONE raw definition — the store's
 // `leadsSomewhere` (`hasNext || hasHalo`) — and ONE memoised reading of it,
 // `traverse.ts`'s `leadsSomewhere` (`cachedHasNext || hasHalo`), which the Mind
-// lends to the search.  The callers that used to spell the pair out by hand
-// (`primitives.ts`, the search's bare-host fallback) now ask the store.  This
-// pins the AGREEMENT, node by node, through the observable surface only:
+// lends to the search.  This pins the AGREEMENT, node by node, through the observable surface only:
 // `mind.leadsSomewhere(id)` against `store.leadsSomewhere(id)`, and both against
 // the two probes the definition is made of.
 //
@@ -14,14 +12,11 @@
 // reading agree — what would break first if `cachedHasNext` ever outlived a
 // store write.
 //
-// THE REACH OF THIS PIN, said as it is: halos are poured on the WRITE side, so
-// a synthetic corpus of this shape carries NONE (measured: 0 nodes with a halo
-// on a 6-fact and on a 10-fact corpus).  The halo clause of the pair therefore
-// cannot be exercised here at all — the pin's last guard asserts that measured
-// zero, so that a future corpus which DOES carry halos turns this into a
-// signal to extend the pin.  What IS exercised: the agreement itself, node by
-// node, over every node the corpus mints, with guards so an all-false walk
-// cannot pass.
+// THE REACH OF THIS PIN: this small corpus carries no halo, so the halo clause of
+// the pair is not exercised here, and the last guard asserts that zero, so that a
+// corpus which does carry halos says that the pin should cover them.  What IS
+// exercised is the agreement itself, node by node, over every node the corpus
+// mints, with guards so an all-false walk cannot pass.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

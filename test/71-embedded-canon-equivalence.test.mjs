@@ -2,32 +2,21 @@
 // recognised under the response's canonical equivalence, not only byte-exactly.
 //
 // The contract: `recognise` decomposes a query into stored forms that lead
-// somewhere.  A trained form sitting at an interior offset of a larger query is
-// found by the scale-gated "exact query-edge forms" tier in recognition.ts.
-// That tier admits candidates with a BYTE-EXACT `store.findBranch` probe over
-// the query's leaf-id run, then calls the canon-capable `resolveSpan`.  The
-// prefilter is therefore strictly narrower than its own resolver: a form whose
-// deposit differs from the query only by the response canonicalizer's
-// equivalence (case, width) can never reach `resolveSpan`, because a
-// differently-cased deposit's branch kid-ids are not the query's leaf-id run
-// under ANY canonicalization of the query.  Measured on a 15.7M-node store:
-// "Hey, What is the process of photosynthesis?" recognises the trained form,
-// "Hey, what is …" recognises nothing, though the lowercased form resolves
-// exactly at offset 0.
+// somewhere.  One whose deposit differs from the query only by the response
+// canonicalizer's equivalence (case, width) is no byte-exact site: the canonical
+// sweep proposes it and `resolve` decides, at any interior offset.
 //
-// WHY THE 4.3k-FACT FIXTURE IS NOT OPTIONAL: the tier runs only when
-// `atomIsHub(corpusN, W)` is true, i.e. N > ~4096 contexts at maxGroup=4.
-// Every small-store suite exercises the OTHER branch of recognition, so a
-// conventional fixture would pass while the defect is fully present.  The
-// atomIsHub assertion below fails loudly if that crossover ever moves, so this
-// test can never silently stop covering the branch it exists for.
+// WHY THE 4.3k-FACT FIXTURE IS NOT OPTIONAL: recognition reads a stored run
+// differently once `atomIsHub(corpusN, W)` is true, i.e. N > ~4096 contexts at
+// maxGroup=4.  The atomIsHub assertion below fails loudly if that crossover ever
+// moves, so this test can never silently stop covering that side of it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { recognise } from "../dist/src/mind/recognition.js";
 import { resolve } from "../dist/src/mind/primitives.js";
-import { corpusN } from "../dist/src/mind/traverse.js";
+import { corpusN } from "../dist/src/mind/scale.js";
 import { atomIsHub } from "../dist/src/geometry.js";
 import { textCanon } from "../dist/src/canon.js";
 
@@ -143,17 +132,17 @@ test("a form held only under the response's equivalence is the cover's site", as
   await m.ingest(pairs);
   const exact = await m.respond("Who is the director of Man at Bath?");
   const steps = [];
-  const held = await m.respond(
-    "Who is the director of Man At Bath?",
-    (s) => steps.push(s),
-  );
+  const held = await m.respond("Who is the director of Man At Bath?");
   const dec = (b) => new TextDecoder().decode(b);
-  assert.equal(held.provenance, "cover");
+  // Both spellings are grounded alike, by whichever mechanism is lightest.
+  assert.equal(held.provenance, exact.provenance);
   assert.equal(dec(held.bytes), dec(exact.bytes));
+  assert.match(dec(exact.bytes), /^The director of/);
   assert.ok(!dec(held.bytes).includes("Barbizon"));
+  await m.respond("Tell me about Man At Bath", (s) => steps.push(s));
   const cover = steps.find((s) => s.mechanism.at(-1) === "cover");
   assert.ok(
-    cover.inputs.some((i) => i.role === "form" && i.span?.[0] === 23),
+    cover.inputs.some((i) => i.role === "form" && i.span?.[0] === 14),
     "the held form enters the cover as a site at its own span",
   );
   await m.store.close();

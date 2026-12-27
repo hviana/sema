@@ -14,14 +14,13 @@
 //         it, and it CANNOT reach the store, the corpus or a mechanism, so
 //         nothing it decides can grow with the corpus.
 //
-//   137.2 ONE DEFINITION EACH.  Every reading the extraction unified has exactly
-//         one definition in `src/`, and the coverage scan exists once — the
-//         check that the five restatement spellings have not crept back, and
-//         that the label has one home and one call site.
+//   137.2 ONE DEFINITION EACH.  Every reading of the law has exactly one
+//         definition in `src/`, the coverage scan and the restatement included,
+//         and the label has one home and one call site.
 //
 //   137.3 IT IS A FUNCTION.  The same state and continuation give the same
 //         verdict, every time; and the same response run twice gives byte-equal
-//         meter counters, so the extraction is deterministic end to end.
+//         meter counters.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -131,7 +130,7 @@ test("137.2 every unified reading has exactly one definition", async () => {
         `that will drift`,
     );
   }
-  // the coverage scan (the law's measure) — the one the brake used to duplicate
+  // the coverage scan (the law's measure)
   assert.equal(
     count(/i \+ W <= b/g),
     1,
@@ -150,12 +149,12 @@ test("137.2 every unified reading has exactly one definition", async () => {
     `the label must be rendered in exactly one place outside its definition, ` +
       `found ${calls}`,
   );
-  // and the old spellings are gone by name
+  // and no second name for the restatement
   const stale = all.filter(([, s]) => /(?<!seg)restatesQuery/.test(s));
   assert.deepEqual(
     stale.map(([f]) => f),
     [],
-    "the old restatement spelling is still in the tree",
+    "the restatement is spelled under a second name",
   );
 });
 
@@ -320,57 +319,27 @@ test("137.5 the positional reading is the law's, and the offset caller asks it",
   );
   assert.match(
     reasoning,
-    /restates\(query, cont, 0, \{ from: root\.end \}\)/,
+    /restates\(query, g, 0, \{[^}]*from,? ?\}\)/,
     "the alreadyAnswered guard must ask the law's positional reading",
   );
   assert.ok(
-    !/indexOf\(query, cont, root\.end\)/.test(reasoning),
-    "the containment is spelled inline again: the offset reading belongs to the law",
+    !/indexOf\(query, g\b/.test(reasoning),
+    "the containment is spelled inline: the offset reading belongs to the law",
   );
 });
 
 test("137.6 no export is genuinely dead — the triage, as a guard", async () => {
-  // The scan that once reported "35 exports with no consumer" was fooled by TYPES used
-  // as declared shapes inside their own file.  Asked as three questions — used in its
-  // own file, by other modules, by tests — exactly ONE export was genuinely dead, and
-  // it was removed.  This pins that state, so a future dead export must be noticed
-  // rather than accumulate: a declaration appearing ONCE in its own file and nowhere
-  // in `src/` or in `test/` is dead by definition.
+  // An export nothing in `src/` consumes is dead, whoever describes or tests it:
+  // a mention in the docs or a test of it would keep dead code alive.
   const { text } = await graph();
   const entries = [...text.entries()];
-  // TWO EXEMPTIONS, both "deliberately offered" rather than forgotten:
-  //   * PUBLIC SURFACE — a module `src/index.ts` re-exports by wildcard ships every
-  //     one of its exports to callers, so an export nothing inside this repo calls
-  //     (a library class, a derived bar) is API, not dead.  `coverageBar` is exactly
-  //     that: `docs/architecture/thresholds.md` lists it as "currently unused
-  //     hot-path; batch compaction replaces it".
-  //   * DOCUMENTED — a name the architecture docs describe is part of the contract
-  //     even when only prose references it.
+  // A module `src/index.ts` re-exports by wildcard ships its exports to callers.
   const indexSrc = text.get("src/index.ts") ?? "";
   const publicModules = new Set(
     [...indexSrc.matchAll(/export \* from "\.\/([^"]+)\.js"/g)].map((m) =>
       `src/${m[1]}.ts`
     ),
   );
-  const docsDir = join(here, "..", "docs");
-  const docsText = [];
-  const walkDocs = async (d) => {
-    for (const e of await readdir(d, { withFileTypes: true })) {
-      const q = join(d, e.name);
-      if (e.isDirectory()) await walkDocs(q);
-      else if (e.name.endsWith(".md")) docsText.push(await readFile(q, "utf8"));
-    }
-  };
-  await walkDocs(docsDir);
-  const docs = docsText.join("\n");
-  const testDir = join(here, "..", "test");
-  const testText = [];
-  for (const f of await readdir(testDir)) {
-    if (f.endsWith(".mjs")) {
-      testText.push(await readFile(join(testDir, f), "utf8"));
-    }
-  }
-  const tests = testText.join("\n");
   const dead = [];
   for (const [file, src] of entries) {
     const others = entries.filter(([f]) => f !== file).map(([, t]) => t).join(
@@ -386,9 +355,7 @@ test("137.6 no export is genuinely dead — the triage, as a guard", async () =>
         (hay.match(new RegExp(`\\b${name}\\b`, "g")) ?? []).length;
       if (count(src) > 1) continue;
       if (count(others) > 0) continue;
-      if (count(tests) > 0) continue;
       if (publicModules.has(file)) continue; // shipped to callers
-      if (count(docs) > 0) continue; // described by the architecture docs
       dead.push(`${file}: ${name}`);
     }
   }
@@ -402,8 +369,7 @@ test("137.6 no export is genuinely dead — the triage, as a guard", async () =>
 test("137.7 no transition of the derivation is built by hand outside the law", async () => {
   // `advance` is the ONLY transition (derivation.ts).  A state spread with a new
   // product — `{ ...state, product: … }` — is a transition the law never saw:
-  // the fusion used to hand-build one when the law refused it, which is exactly
-  // the bypass a fixed point exists to forbid.  Comments are stripped, so prose
+  // exactly the bypass a fixed point exists to forbid.  Comments are stripped, so prose
   // that DESCRIBES the shape cannot satisfy or break this.
   const { text } = await graph();
   const offenders = [...text.entries()]
@@ -421,10 +387,8 @@ test("137.7 no transition of the derivation is built by hand outside the law", a
 });
 
 test("137.8 a memo kept for a lifetime is a LifeMemo, and there is one", async () => {
-  // A memo that lives as long as a response, a store state or a question was
-  // spelled by hand in six modules — a `WeakMap` and the same "make it on the
-  // first ask" lines, twenty times, three of them with a budget rule of their
-  // own.  `src/memo.ts` says it once.  What stays a bare `WeakMap` is identity,
+  // How a memo that lives as long as a response, a store state or a question is
+  // made, budgeted and dropped, `src/memo.ts` says once.  What stays a bare `WeakMap` is identity,
   // not lifetime: the tree-node → id maps a Mind and a conversation hold, the
   // search's own licences, and the per-byte-array tables INSIDE a LifeMemo.
   const { text } = await graph();
@@ -437,7 +401,7 @@ test("137.8 a memo kept for a lifetime is a LifeMemo, and there is one", async (
   assert.deepEqual(bare, {
     "src/memo.ts": 1, // the structure itself
     "src/mind/canonical.ts": 1, // per byte array, inside a LifeMemo
-    "src/mind/traverse.ts": 1, // per byte array, inside a LifeMemo
+    "src/mind/windows.ts": 1, // per byte array, inside a LifeMemo
     "src/mind/graph-search.ts": 1, // a search's own licences
     "src/mind/mind.ts": 2, // tree node → id: a Mind's, a conversation's
   }, "a lifetime-keyed memo spelled by hand — declare a LifeMemo instead");

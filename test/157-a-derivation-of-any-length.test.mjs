@@ -2,7 +2,7 @@
 // instances is a PATH of whatever length the corpus shows, replayed in order
 // from what the question's slot names.
 //
-// THE READING (traverse.ts, `pathSteps`, `replayOf`, `slotSteps`,
+// THE READING (paths.ts, `pathSteps`, `replayOf`; instances.ts, `slotSteps`,
 // `describedSteps`; evidence.md).  An instance `Who is the paternal
 // great-grandmother of Z?` answered `The mother of Y2 is W.` is reached from
 // `Z` through facts that each hold the entity the next one stands on: `Z
@@ -15,12 +15,6 @@
 // its entity — a description other forms hold, or one fact it witnesses — is
 // applied first: stripped from an instance's derivation, prefixed to the
 // question's.
-//
-// MEASURED on a constructed genealogical world (version 3: 2,276 people, 66
-// instances, 172 questions): 59 → 138 correct; depth 3–5 from 0 to 42 of 42; a
-// frame composed with a description no instance asks, 0 → 9 of 12; wrong
-// first hops 52 → 9.  With the instances' answers scrambled, so that no path
-// joins filler and answer, the reading transfers nothing.
 //
 // Pinned:
 //   157.1 three steps: a paternal great-grandmother is read off three instances;
@@ -65,7 +59,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { coInstanceFiller } from "../dist/src/mind/traverse.js";
 import { resolve } from "../dist/src/mind/primitives.js";
 import { windowIndex } from "../dist/src/mind/evidence.js";
 
@@ -578,36 +571,28 @@ test("157.15 the slot's entity is the longest any reading spells", async () => {
 
 test("157.16 an instance whose slot opens with a description is read as one by every consumer", async () => {
   // `In which country was the paternal grandmother of Y born?` is another
-  // instance of `In which country was · born?`, its entity at the slot's
-  // close.  The reading the refusals consult (`coInstanceFiller`: a co-instance
-  // is never voiced, never compared) finds the entity where the derivation's
-  // own reading does.  Measured: CAST compared a question with such an
-  // instance, and gluing its fact onto the answer.
+  // instance of `In which country was · born?`, its entity at the slot's close:
+  // never voiced and never compared, whoever proposes it.  Two of them, for a
+  // frame that one form alone writes cannot be told from what it is about.
   const w = world();
-  const y = w.subject(2).name;
-  const form = `In which country was the paternal grandmother of ${y} born?`;
-  const store = new SQliteStore({ path: ":memory:" });
-  const mind = new Mind({ seed: 7, store });
-  await mind.ingest([
+  const [a, b, z] = [w.subject(1), w.subject(1), w.subject(2)].map((p) =>
+    p.name
+  );
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  await m.ingest([
     ...deposits(w.triples),
-    [form, `The country of Marrowby is Chile.`],
+    ...[[a, "Marrowby", "Chile"], [b, "Tessenholt", "Peru"]].map((
+      [y, town, country],
+    ) => [
+      `In which country was the paternal grandmother of ${y} born?`,
+      `The country of ${town} is ${country}.`,
+    ]),
   ]);
-  await mind.buildCanonIndex();
-  const canon = (b) => (mind.canon ? mind.canon(b) : b);
-  const question = canon(
-    enc(
-      "In which country was the maternal grandfather of Ottoline Varnsworth born?",
-    ),
+  const said = await m.respondText(
+    `In which country was the maternal grandfather of ${z} born?`,
   );
-  const co = coInstanceFiller(
-    mind,
-    enc(form),
-    [windowIndex(question, 4)],
-    question,
-  );
-  assert.notEqual(co, null, "a co-instance of the question");
-  assert.equal(co.filler, resolve(mind, enc(y)), "its entity, at the close");
-  await store.close();
+  assert.doesNotMatch(said, /Marrowby|Tessenholt/, `answered "${said}"`);
+  await m.store.close();
 });
 
 test("157.17 a description's forms are found on both surfaces of its rarest window", async () => {
@@ -697,7 +682,7 @@ test("157.19 a search no entity can end is not run, and a frame is read where an
   // close (`entitiesBetween`).  On the 900 MB store: the slowest question
   // 12.4 s → 3.9 s, two draws 308 s → 250 s, every answer the same.
   const { entitiesIn, entitiesBetween } = await import(
-    "../dist/src/mind/traverse.js"
+    "../dist/src/mind/entities.js"
   );
   const mind = new Mind({ seed: 7, profile: true });
   const people = [
