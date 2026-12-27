@@ -24,13 +24,28 @@
 **A reasoning engine grounded in a _vector-symbolic architecture_ and
 _instance-based memory_ — not in billions of trained parameters.**
 
-No weights. No gradients. No training loop. No neural network. No GPU.
+<table align="center">
+<tr>
+<td>
 
-`Deterministic` · `Auditable` · `CPU-only`
+```diff
+- No weights.
+- No gradients.
+- No training loop.
+- No neural network.
+- No GPU.
++ Deterministic
++ Auditable
++ CPU-only
+```
+
+</td>
+</tr>
+</table>
 
 [![npm version](https://img.shields.io/npm/v/@hviana/sema.svg)](https://www.npmjs.com/package/@hviana/sema)
 
-— ⬡ — ⬡ — ⬡ —
+<sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub>
 
 <a href="#-it-chooses-how-to-think"><kbd>It&nbsp;chooses&nbsp;how&nbsp;to&nbsp;think</kbd></a>
 <a href="#-why-sema"><kbd>Why&nbsp;Sema</kbd></a>
@@ -95,11 +110,7 @@ holds, you can list what taught it, and in what role.
 
 <br>
 
-<div align="center">
-
-— ⬡ — ⬡ — ⬡ —
-
-</div>
+<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
 
 <h2 align="center">✦ It chooses how to think</h2>
 
@@ -111,14 +122,14 @@ holds, you can list what taught it, and in what role.
 
 |     | What Sema claims about your question                                               |
 | :-: | :--------------------------------------------------------------------------------- |
-|  ⬢  | _"I can build this answer out of pieces I already know."_                          |
-|  ⬢  | _"You've woven two things I know — let me carry structure between them."_          |
-|  ⬢  | _"You gave me two conditions; the answer is where they meet."_                     |
-|  ⬢  | _"I've seen this shape of question before — let me read yours the same way."_      |
-|  ⬢  | _"You've begun something I know the whole of."_                                    |
-|  ⬢  | _"Part of this answer is **your** words, in a place my memory keeps open."_        |
-|  ⬢  | _"The nearest thing I hold is this — and I'm telling you it's near, not derived."_ |
-|  ⬡  | **_"Nothing I hold bears on this."_**                                              |
+| 🟦  | _"I can build this answer out of pieces I already know."_                          |
+| 🟪  | _"You've woven two things I know — let me carry structure between them."_          |
+| 🟨  | _"You gave me two conditions; the answer is where they meet."_                     |
+| 🟩  | _"I've seen this shape of question before — let me read yours the same way."_      |
+| 🟦  | _"You've begun something I know the whole of."_                                    |
+| 🟪  | _"Part of this answer is **your** words, in a place my memory keeps open."_        |
+| 🟨  | _"The nearest thing I hold is this — and I'm telling you it's near, not derived."_ |
+| ⬜  | **_"Nothing I hold bears on this."_**                                              |
 
 </div>
 
@@ -181,11 +192,7 @@ something will always, eventually, produce fiction.
 
 <br>
 
-<div align="center">
-
-— ⬡ — ⬡ — ⬡ —
-
-</div>
+<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
 
 <h2 align="center">✦ Why Sema</h2>
 
@@ -283,11 +290,7 @@ leak. Everything a trained mind knows lives in a few files on your disk.
 
 <br>
 
-<div align="center">
-
-— ⬡ — ⬡ — ⬡ —
-
-</div>
+<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
 
 <h2 align="center">✦ See it think</h2>
 
@@ -332,9 +335,6 @@ flowchart TB
   class S,Y price
   class A win
 ```
-
-<details open>
-<summary><b>📜 <code>demo.ts</code></b></summary>
 
 ```ts
 // demo.ts — one short session that drives the WHOLE pipeline from one memory.
@@ -385,8 +385,6 @@ async function main(): Promise<void> {
 main();
 ```
 
-</details>
-
 ```text
 Pablo Picasso co-founded the Cubist movement
 48
@@ -412,11 +410,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<div align="center">
-
-— ⬡ — ⬡ — ⬡ —
-
-</div>
+<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
 
 <h2 align="center">✦ Learn it in one pass</h2>
 
@@ -463,11 +457,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<div align="center">
-
-— ⬡ — ⬡ — ⬡ —
-
-</div>
+<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
 
 <h2 align="center">✦ Where it matters</h2>
 
@@ -477,8 +467,8 @@ Pablo Picasso co-founded the Cubist movement
 
 <table>
 <tr>
-<th width="50%">⬡ The blocker</th>
-<th width="50%">⬢ What Sema puts on the table</th>
+<th width="50%">🟥&nbsp; The blocker</th>
+<th width="50%">🟩&nbsp; What Sema puts on the table</th>
 </tr>
 <tr>
 <th colspan="2">🏥 Healthcare</th>
@@ -546,11 +536,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<div align="center">
-
-— ⬡ — ⬡ — ⬡ —
-
-</div>
+<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
 
 <h2 align="center">✦ Try it — one file, zero setup</h2>
 
@@ -601,11 +587,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<div align="center">
-
-— ⬡ — ⬡ — ⬡ —
-
-</div>
+<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
 
 <h2 align="center">✦ Research it — one skill</h2>
 
@@ -635,11 +617,7 @@ mkdir -p .claude/skills &&
 
 <br>
 
-<div align="center">
-
-— ⬡ — ⬡ — ⬡ —
-
-</div>
+<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
 
 <h2 align="center">✦ Learn more</h2>
 
@@ -684,9 +662,9 @@ mkdir -p .claude/skills &&
 
 <br>
 
-<div align="center">
+<p align="center"><sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub></p>
 
-— ⬡ — ⬡ — ⬡ —
+<div align="center">
 
 ## ⚖️ Licensing & compliance — please read
 
@@ -766,6 +744,6 @@ independent, weight-free AI research alive.
 
 **© Sema Supporters** — Marcelo Oliveira dos Reis
 
-— ⬡ — ⬡ — ⬡ —
+<sub>🟦🟦🟦🟪🟪🟪🟨🟨🟨🟩🟩🟩</sub>
 
 </div>
