@@ -649,10 +649,9 @@ test("154.11 a comparison names each of its two things apart", async () => {
 });
 
 test("154.12 an argument held under the equivalence is read among all the climb's points", async () => {
-  // Real 2Wiki deposits, minimised by ddmin (2,775 → 29) on what reading
-  // every point changes: `House in the Sun` is the climb's 41st point of 145
-  // in the full store, past the 16 the binding used to read, and the question
-  // grounded nothing.
+  // Real 2Wiki deposits, minimised on what reading every point changes: `House
+  // in the Sun` is far down the climb's points, and a reader of the first few
+  // grounds nothing.
   const mind = new Mind({
     seed: 7,
     store: new SQliteStore({ path: ":memory:" }),

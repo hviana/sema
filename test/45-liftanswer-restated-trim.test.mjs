@@ -3,22 +3,11 @@
 // query already contains; the composition should TRIM the restating segment and
 // keep the rest.
 //
-// Traced live (analyze_training.ts, dialogue D geography thread) and
-// reproduced minimally here: in a multi-turn conversation, turn 1's own
-// reply ("The capital of France is Paris.") becomes part of turn 2's
-// accumulated query verbatim.  cover's search correctly answers turn 1's
-// embedded question by FOLLOWING its edge to that same reply text — which
-// now duplicates content already sitting later in the query (the prior
-// turn's own answer, echoed back).  The OLD behaviour (cover.ts's
-// `restatedSpan` check) detected this correctly but responded by discarding
-// the ENTIRE candidate — throwing away the genuinely NEW answer (turn 2's
-// own question) along with the stale restated one.  Root cause: node
-// "The capital of France is Paris." has no forward edge and no concept
-// sibling (a plain declarative answer, not itself a question), so cover's
-// search also has to fall back to a very expensive byte-by-byte cover for
-// its own re-occurrence — but that is a SEPARATE, already-documented
-// concern; this test's fix is specifically about not discarding good
-// content alongside restated content once a derivation IS found.
+// In a multi-turn conversation, turn 1's own reply ("The capital of France is
+// Paris.") is part of turn 2's accumulated query verbatim.  Cover answers turn
+// 1's embedded question by FOLLOWING its edge to that same reply, which now
+// restates content sitting later in the query, beside the genuinely NEW answer
+// to turn 2's own question.
 //
 // The rule: `voicedParts` (composition.ts) leaves out any recognised segment
 // whose SUBSTITUTED bytes (not the segment's own literal text) already occur

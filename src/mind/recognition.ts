@@ -1,4 +1,4 @@
-// recognition.ts — Address + Read over byte streams — decompose a query into its known forms.
+// recognition.ts — decompose a byte stream into its known forms.
 //
 //   recognise — structural + canonical decomposition into every stored form
 //               that leads somewhere (has a continuation edge or a halo).
@@ -40,11 +40,7 @@ import type { Leaf, Site } from "./graph-search.js";
  *     against the canon index.
  *
  *  Probes are content-addressed and filtered (bloom) — never a scan of the
- *  corpus.  This replaced ten tiers (edge trims at three reaches, chunk
- *  sub-runs, chains at two reaches, budgeted edge and interior probes, cut
- *  suffixes): each was a special case of the sweep, measured identical on
- *  every compositional and inference question of three fixtures, with CPU
- *  unchanged.
+ *  corpus.
  *
  *  ONE READING PER BYTE STREAM, deliberately: a per-caller variant would key
  *  the memo by the variant and break "computed at most once" (memoization.md):
@@ -59,21 +55,15 @@ export function recognise(
   // regardless of tracing — matching perceive()'s own memo, which carries no
   // trace gate at all.
   //
-  // This memo is an accelerator, and that is now the whole of it: repeated
-  // recognition of the same query is ordinary within one response (cover,
-  // reason and articulate all recognise it) and recogniseImpl is O(n ·
-  // maxGroup) probes each time.
+  // This memo is only an accelerator: recognising one query again is ordinary
+  // within a response (cover, reason and articulate all do), and each time is
+  // O(n · reach) probes.  recognise() is idempotent without it: foldTree takes
+  // its subtree fast path only when no `visit` is supplied, so a walk that emits
+  // sites walks in full.
   //
-  // recognise() is idempotent without it: foldTree takes its subtree fast path
-  // only when no `visit` is supplied, so a walk that emits sites walks in full.
-  //
-  // No trace gate: a memo whose absence can only
-  // cost time is still not something to gate on whether an audit happens to be
-  // attached: tracing must not change what the pipeline computes, and the
-  // cheapest way to guarantee that is for the trace flag to touch nothing but
-  // the trace.  The trace step must still fire on every call (a cache hit is
-  // not silent), so it is emitted here directly rather than only inside
-  // recogniseImpl.
+  // Tracing must not change what the pipeline computes, so the trace flag touches
+  // nothing but the trace: a cache hit is not silent, and its step is emitted
+  // here.
   if (ctx.recogniseMemo) {
     const key = latin1(bytes);
     const hit = ctx.recogniseMemo.get(key);
@@ -190,10 +180,8 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     start === 0 && end === bytes.length;
   const emit = (start: number, end: number, id: number) => {
     if (id < 0 && atomsAreHubs && !whole(start, end)) return;
-    // A SITE MUST SPAN ONE WINDOW.  Below W, byte overlap is chance,
-    // not evidence — the principle evidence.ts states and the store's attestation
-    // already applies ("spans shorter than W carry no window of their own").
-    // No new constant.
+    // A SITE MUST SPAN ONE WINDOW.  Below W, byte overlap is chance, not
+    // evidence (evidence.ts).
     //
     // A fold boundary is none either: it says the last bytes hashed to a cut,
     // and nothing about what a word is.
@@ -251,9 +239,8 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
   const reach = sweepReach(ctx);
   // Spans the exact probe did not name — what the canonical sweep asks.
   // One bit per span within the reach of its start (`p·(reach+1) + e−p`), so a
-  // question of n bytes keeps n·reach bits, not a hash set of every miss —
-  // past a few hundred thousand entries the set's own upkeep outgrew the
-  // probes it recorded; the longer edge spans keep a set.
+  // question of n bytes keeps n·reach bits, not a hash set of every miss; the
+  // longer edge spans keep a set.
   const near = new Uint8Array(Math.ceil((n * (reach + 1)) / 8));
   const far = new Set<number>();
   const missed = {
@@ -415,8 +402,7 @@ export function segment(ctx: MindContext, bytes: Uint8Array): Segment[] {
  *  spelling, that a deposit learnt WHOLE and that leads on.  The canonical
  *  spelling is the canonical class read WITHOUT an index — a deposit spelled
  *  `gustaf molander` is found in `Gustaf Molander` — at the cost of one more
- *  memoised recognition (a `canonResolve` scan of every span found the same
- *  forms at O(L²) probes).  Each thing with its span in the bytes and whether
+ *  memoised recognition.  Each thing with its span in the bytes and whether
  *  the canonical spelling held it; first occurrence per node, exact spelling
  *  first, in recognition's order. */
 export function thingsIn(

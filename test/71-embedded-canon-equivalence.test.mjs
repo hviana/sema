@@ -2,25 +2,14 @@
 // recognised under the response's canonical equivalence, not only byte-exactly.
 //
 // The contract: `recognise` decomposes a query into stored forms that lead
-// somewhere.  A trained form sitting at an interior offset of a larger query is
-// found by the scale-gated "exact query-edge forms" tier in recognition.ts.
-// That tier admits candidates with a BYTE-EXACT `store.findBranch` probe over
-// the query's leaf-id run, then calls the canon-capable `resolveSpan`.  The
-// prefilter is therefore strictly narrower than its own resolver: a form whose
-// deposit differs from the query only by the response canonicalizer's
-// equivalence (case, width) can never reach `resolveSpan`, because a
-// differently-cased deposit's branch kid-ids are not the query's leaf-id run
-// under ANY canonicalization of the query.  Measured on a 15.7M-node store:
-// "Hey, What is the process of photosynthesis?" recognises the trained form,
-// "Hey, what is …" recognises nothing, though the lowercased form resolves
-// exactly at offset 0.
+// somewhere.  One whose deposit differs from the query only by the response
+// canonicalizer's equivalence (case, width) is no byte-exact site: the canonical
+// sweep proposes it and `resolve` decides, at any interior offset.
 //
-// WHY THE 4.3k-FACT FIXTURE IS NOT OPTIONAL: the tier runs only when
-// `atomIsHub(corpusN, W)` is true, i.e. N > ~4096 contexts at maxGroup=4.
-// Every small-store suite exercises the OTHER branch of recognition, so a
-// conventional fixture would pass while the defect is fully present.  The
-// atomIsHub assertion below fails loudly if that crossover ever moves, so this
-// test can never silently stop covering the branch it exists for.
+// WHY THE 4.3k-FACT FIXTURE IS NOT OPTIONAL: recognition reads a stored run
+// differently once `atomIsHub(corpusN, W)` is true, i.e. N > ~4096 contexts at
+// maxGroup=4.  The atomIsHub assertion below fails loudly if that crossover ever
+// moves, so this test can never silently stop covering that side of it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";

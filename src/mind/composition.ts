@@ -222,8 +222,8 @@ export function offerConnectors(
 }
 
 /** The sites the cover stands on before the climb's points: recognition's,
- *  rid of fragments that answer other questions.  One reading for the run and for `readsPoints`; only the run
- *  traces and meters it. */
+ *  rid of fragments that answer other questions.  One reading for the run and for
+ *  `readsPoints`; only the run traces and meters it. */
 export function coverSites(
   ctx: MindContext,
   query: Uint8Array,
@@ -236,20 +236,16 @@ export function coverSites(
   // THE QUESTION ITSELF, HELD WHOLE, IS THE COVER.  A site that is all of the
   // question is one move with nothing left unaccounted: no cover over its
   // pieces can weigh less (each further piece is a further move, each byte
-  // left out a PASS).  So its pieces are not read at all — judging each of
-  // them (`answersOtherQuestions`) was four fifths of a verbatim question's
-  // cover on the 900 MB store.
+  // left out a PASS).  So its pieces are not read at all.
   const whole = sites.find((s) => s.start === 0 && s.end === query.length);
   if (
     whole !== undefined &&
     !answersOtherQuestions(ctx, whole.payload, query.length)
   ) return [whole];
 
-  // A FRAGMENT ANSWERS OTHER QUESTIONS (choice.ts) — and the cover used to
-  // account the fragment's bytes as explained by the stranger's answer.  So
-  // does a piece of such a site: the question's subject is the whole it was
-  // refused as, and `Robert` inside `When did Robert Constantin die?` is
-  // another entity, whose father the cover voiced.
+  // A FRAGMENT ANSWERS OTHER QUESTIONS (choice.ts).  So does a piece of such a
+  // site: the question's subject is the whole it was refused as, and `Robert`
+  // inside `When did Robert Constantin die?` is another entity.
   const refused = sites.filter((s) =>
     answersOtherQuestions(ctx, s.payload, s.end - s.start)
   );
@@ -576,10 +572,9 @@ export async function compose(
       bytes: composed,
       reads,
       accounted,
-      // WHAT THE ANSWER SPEAKS FOR, declared: the facts it composed.  Inferred
-      // instead (every form of the answer the question witnesses), an
-      // order-free window witness took `John II` for the question's `John III`
-      // and consumed the walk's pivot.
+      // WHAT THE ANSWER SPEAKS FOR, declared: the facts it composed.  Never
+      // inferred from the forms of the answer the question witnesses: an
+      // order-free window witness takes `John II` for the question's `John III`.
       used: new Set<number>(
         segs.flatMap((s) => s.rec && s.node !== undefined ? [s.node] : []),
       ),

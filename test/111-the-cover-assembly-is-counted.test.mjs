@@ -1,20 +1,12 @@
 // 111-the-cover-assembly-is-counted.test.mjs — the connector assembly is
 // countable without a rationale.
 //
-// WHY THIS EXISTS.  LIMIT (the study's gap 4): a hub query's `cover.run` is 91%
-// of its time (`"Hello."`: 2.7 s of 3.0 s) and holds its ~270 MB peak, and none
-// of it was countable — `searchPushes` (3130) and `candidates` (2) do not see
-// the connector assembly, and the rationale perturbs the search.  `meter.ts` is
-// the untraced view and the one home for a counter name (AGENTS §6).
-//
-// WHAT THE COUNTERS IMMEDIATELY SETTLED, and it is why they exist: `"Hello."`
-// makes TWO bridge calls with 59 bytes of allowance — three orders of magnitude
-// below its ~270 MB peak — so the connector assembly is NOT that peak.  A
-// hypothesis dies to a counter instead of to an afternoon of profiling.
+// `searchPushes` and `candidates` do not see the connector assembly, and the
+// rationale perturbs the search.  `meter.ts` is the untraced view.
 //
 // WHAT IS PINNED.  Both counters are published, exercised by a fixture small
 // enough to be a fixture (two touching contexts), and deterministic across
-// identical calls.  They stay true whatever the LIMIT fix turns out to be.
+// identical calls.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
