@@ -312,7 +312,7 @@ test("a stretch read in other words is still of the question it is cut from", as
       within.proposed = [id];
       const held = new Held(ctx, stretch, null, within);
       told = licence(ctx, stretch, { held, within }, id, [id]);
-      assert.notEqual(told?.held, held, "the reading is another");
+      assert.ok(told !== null && told.held !== held, "read in other words");
       return [];
     },
   });
@@ -326,7 +326,7 @@ test("a stretch read in other words is still of the question it is cut from", as
     ["What is the biggest country by area?", "The largest country is Russia."],
   ]);
   await m.respond(stretch);
-  assert.equal(told.held.within, within);
+  assert.ok(told.held.within === within, "it is still cut from it");
   await m.store.close();
 });
 
