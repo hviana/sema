@@ -56,7 +56,7 @@ shortcuts that pass review and fail the evidence.
   - corpus reach for the cohort's frame failed the reorder probe (`test/17`);
   - counting weight instead of distinct structures gave 29/42 against 6/42;
   - container fan-out read as a hub called `fran` saturated (4 containers, 2
-    contexts, `test/49`); reach over holders lost answers, held-out rows too.
+    contexts); reach over holders lost answers, held-out rows too.
 - **Instead:** name the population; three measures, never substituted
   (`commonality.md`, `saturation.md`).
 
@@ -125,7 +125,7 @@ shortcuts that pass review and fail the evidence.
 - **Refuted:** the shared reading became shaped like `reference` and hid three
   of four real pairings from every other consumer.
 - **Instead:** the matcher reports, the consumer judges (`match-project.md`;
-  `test/47`).
+  `test/76-reference-binding`).
 
 ### 11. Dropping weak evidence, or crediting it as strong
 
@@ -134,7 +134,7 @@ shortcuts that pass review and fail the evidence.
 - **Refuted:** dropping them took the suite from 441 to 406. Crediting them as
   exact let the 3-byte `of` lift a junk root past `consensusFloor`.
 - **Instead:** they vote on their gist and pay the margin that approximate
-  evidence pays, scaled by how much of them is not stored (`attention.ts`).
+  evidence pays (`attention.ts`, `electByMargin`).
 
 ### 12. Trying the exact supply first, then the approximate
 
