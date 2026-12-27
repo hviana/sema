@@ -124,12 +124,8 @@ export function offerConnectors(
         //
         // This loop runs up to hubBound(ctx) = √N reads PER SITE, and only on a
         // multi-turn response — `answeredSpans` is empty for a plain respond(),
-        // so the probe does not execute there. The cap cannot reduce the read
-        // COUNT — only a semantic change to the "already answered" test could —
-        // but it bounds each read by the query instead of by the corpus, which
-        // is what bounded-reads.md asks for and what rescues a SHORT query: at
-        // 3 bytes this reads 4 bytes per candidate instead of the ~231 it
-        // averaged before.
+        // so the probe does not execute there. The cap bounds the size of each
+        // read by the query, not their count.
         const bytes = read(ctx, answer, query.length + 1);
         // THE CONTENT READING of the same exclusion: the site's own
         // continuation already occurs in the query, so voicing it back adds

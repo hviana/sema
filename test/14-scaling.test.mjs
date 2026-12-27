@@ -1,8 +1,7 @@
 // 14-scaling.test.mjs — TRAINING and INFERENCE must scale.
 //
-// This file is the single home for sema's scaling contracts (it absorbs the old
-// 10-scale.test.mjs). It measures the two lifecycle halves separately and states,
-// for each, the law it must obey:
+// This file is the home of sema's scaling contracts. It measures the two
+// lifecycle halves separately and states, for each, the law it must obey:
 //
 //   TRAINING (ingestion)
 //     • Constant rate: depositing data runs at a steady KB/s that does NOT
@@ -161,9 +160,7 @@ test("training: recall work does NOT grow with the store (storage reads, not tim
     for (let i = from; i < to; i++) await mind.ingest(novelExperience(i, "g"));
   };
 
-  // 6x in RATIO is the signal; the absolute size is the cost.  100 -> 600
-  // keeps the same 6x step (and a SMALLER N makes the log-N growth relatively
-  // LARGER, so the 3x band below is not loosened by shrinking it).
+  // 6x in RATIO is the signal; the absolute size is only the test's cost.
   await grow(0, 100);
   const small = await readsNow();
   await grow(100, 600); // 6x the corpus
@@ -174,8 +171,8 @@ test("training: recall work does NOT grow with the store (storage reads, not tim
     `    content-index reads for one recall: N=100 → ${small}, N=600 → ${large}`,
   );
 
-  // 6x the corpus must not cost anywhere near 6x the reads. A genuinely
-  // sublinear (~log N) lookup barely moves; a per-recall cost that tracked the
+  // 6x the corpus must not cost anywhere near 6x the reads. A lookup
+  // that probes ⌈√C⌉ clusters moves by the root; a per-recall cost that tracked the
   // corpus would roughly 6x. Allow a generous 3x band for estimator noise
   // and graph-shape variation, far below the ~6x a true O(N) regression shows.
   assert.ok(
@@ -574,9 +571,8 @@ test("inference: many abutted learned forms stay polynomial, not exponential", a
     }ms (${ratio.toFixed(1)}×)`,
   );
 
-  // The old O(N²)-potential gate let 3× the parts blow up the chart; with the
-  // actual-branch-evidence gate growth stays near-linear (roughly proportional
-  // to parts).  The ratio is the precise, load-independent guard.
+  // The ratio is the load-independent guard: 3× the parts may cost a
+  // polynomial of them, never an exponential.
   assert.ok(
     ratio < 25,
     `cost grew ${

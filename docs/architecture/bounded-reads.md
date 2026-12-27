@@ -2,7 +2,8 @@
 
 > **Law:** a query's cost is proportional to the query, not to how much was
 > learned. Every fan-out, walk and disambiguation reads at most the oldest
-> `hubBound = ⌈√N⌉` entries, and the store enforces it.
+> `hubBound = ⌈√N⌉` entries, floored where a small store needs it by a constant
+> of the window, and the store enforces it.
 
 **Why.** Keeping everything means some nodes sit inside everything. A read that
 follows them in full makes a bigger memory a slower thinker. The cap is a trade:
@@ -11,10 +12,10 @@ convention for this trade, and no second one. The same holds of length: to the
 licence a form longer than `W²` questions is not read against one, neither as
 what it holds nor as a rival (`Held`), and of one past `√D` times a span of the
 climb, only the stretch of its first `D` times that shares most with it (`said`,
-`test/51`); a context, a fact or a description's form that is evidence and no
-voice is read to `D·W²` bytes (`contextCap`). The few forms a mechanism has
-elected to voice or to lay on the question (at most `k`) are read whole: their
-bytes are the answer. Deciding _when to stop_ inside the cap is the walk's own
+`test/51`); a context or a description's form that is evidence and no voice is
+read to `D·W²` bytes (`contextCap`). The few forms a mechanism has elected to
+voice, and the facts a step leads to, are read whole: their bytes are the
+answer, or hold it. Deciding _when to stop_ inside the cap is the walk's own
 saturation (`saturation.md`).
 
 ## Scale — defined once (`mind/scale.ts`)
@@ -26,6 +27,7 @@ hubCap(ctx, ids) = ids.slice(0, hubBound(ctx))       // the list-side reading
 boundFor(n)      = ⌈√max(2, n)⌉                      // geometry.ts, any n
 readAllowance    = max(hubBound, chainReach(W))      // hub bar and read allowance
 searchReads      = max(hubBound, chainReach(W)²)     // contexts one derivation search reads
+contextCap       = D·chainReach(W)                   // bytes of a form that is only evidence
 ```
 
 Import these, and never re-derive them inline: no cap built from
@@ -36,8 +38,8 @@ limit.
 
 | Kind                | Methods                                                                  | Contract                                                                                                                                             |
 | ------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LIMITed reads       | `nextFirst`, `prevFirst`, `prevCount`, `parentsFirst`, `containersSlice` | A real `LIMIT ?`, with the same `ORDER BY` as the full read, never a materialise-then-slice. Reading `bound + 1` decides "hub or not" exactly.       |
-| existence probes    | `hasNext`, `hasParents`, `parentsExceed`, `hasContainers`, `hasHalo`     | One indexed `EXISTS`/`COUNT`, no vector decode or blob unpack. Never `next(id).length > 0`.                                                          |
+| LIMITed reads       | `nextFirst`, `prevFirst`, `prevCount`, `parentsFirst`, `containersSlice` | A real `LIMIT ?`, in the order of the full read, never a materialise-then-slice. Reading `bound + 1` decides "hub or not" exactly.                   |
+| existence probes    | `hasNext`, `hasParents`, `parentsExceed`, `hasContainers`, `hasHalo`     | One indexed point probe, no vector decode or blob unpack. Never `next(id).length > 0`.                                                               |
 | prefix-capped reads | `bytesPrefix(id, cap)`, `contentLen(id, cap)`                            | They stop at the cap: `contentLen` is exact below it, `≥ cap` otherwise, so an oversized candidate is rejected on its length alone.                  |
 | transparent runs    | `chainRun(id)`                                                           | Point probes climb a run of single-parent, edge-less nodes. It is cached under a budget (`caches.md`) and dropped on writes that break transparency. |
 

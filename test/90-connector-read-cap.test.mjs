@@ -4,43 +4,19 @@
 // `offerConnectors` (src/mind/composition.ts) drops a site whose
 // continuation already appears elsewhere in the query — stale transcript
 // evidence, whose bridges would only be discarded later.  The test is a
-// substring search, so it needs the candidate's bytes; it used to reconstruct
-// them in FULL via `read(ctx, answer)`, whose maxLen defaults to ALL.
+// substring search over the candidate's bytes, run up to hubBound(ctx) = √N
+// times PER SITE, on a multi-turn `respondTurn` response alone
+// (`answeredSpans` is empty elsewhere).
 //
-// bounded-reads.md, prefix-capped reads: "a candidate that exceeds the cap is
-// rejected without reconstructing it — the weave, the junction walks and the
-// bridge all read this way, and uncapped reads there cost seconds per query on
-// a large store." This probe was the exception: it runs hubBound(ctx) = √N
-// times PER SITE.
-//
-// The probe's corpus-scale cost was once claimed from a trained-store
-// measurement — "88,581 byte reconstructions / 20.5 MB for one 1,314-byte
-// prompt" — but that number was measured on a `respond()` query, where the
-// probe does NOT execute (`answeredSpans` is empty there, so the enclosing
-// guard returns first).  It is therefore not attributable to the probe and is
-// not repeated here (a comment asserting a measurement inherits Gate 1).
-// The probe runs only on a multi-turn `respondTurn` response; its benefit there
-// is still unmeasured.
-//
-// WHAT THIS PINS. The cap cannot reduce the read COUNT — only a semantic change
-// could (see below). It bounds each read by the QUERY, which is what
-// bounded-reads.md asks and what rescues a SHORT query: candidates averaged 231
-// B reconstructed against a 3-byte prompt. So the invariant here is per-read
-// SIZE.
+// WHAT THIS PINS.  A candidate longer than the query cannot be inside it, so it
+// is read no further than the query's length (bounded-reads.md, prefix-capped
+// reads).  The invariant is per-read SIZE; the COUNT stays O(sites × √N):
+// membership in the query's recognised sites would be cheaper and not
+// equivalent, for recognition does not enumerate every learnt form.
 //
 // It is measured by calling `offerConnectors` DIRECTLY and diffing the meter
-// across it.  A whole-response counter cannot express this: `bytesRead` sums
-// every reader in the pipeline, and the answer itself is a long continuation
-// that is legitimately read in full — an earlier draft of this file asserted on
-// the response total and failed even with the fix applied, for that reason.
-//
-// NOT fixed here, deliberately: the READ COUNT is still O(sites × √N).  Removing
-// it means replacing the byte-substring test with membership in the query's
-// already-computed recognised sites — an O(1) id-set test.  That is NOT
-// equivalent: recognition is a "longest-known-leaf re-segmentation"
-// (src/mind/recognition.ts), so it does not enumerate every learnt form; the set
-// test would filter fewer sites, change which connectors exist, and can change
-// answers.  A semantic decision, not a performance one.
+// across it: a whole-response counter sums every reader in the pipeline, and
+// the answer itself is a long continuation legitimately read in full.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
