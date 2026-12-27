@@ -896,8 +896,8 @@ export function sharedFrameStrengthOf(
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** FORWARD through a synonym: the continuation an edge-less node borrows from
- *  a concept (halo) sibling — resonate the node's halo, take the first
- *  sibling above the concept threshold that itself has a direct edge. */
+ *  a concept (halo) sibling: of those above the concept threshold that bear an
+ *  edge, one the corpus shows standing for the node, else the nearest. */
 export async function conceptHop(
   ctx: MindContext,
   id: number,

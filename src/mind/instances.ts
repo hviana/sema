@@ -293,10 +293,10 @@ function describedSteps(
  *  is no co-instance.
  *
  *  BOUNDED: the frames are a property of the question and are read once per
- *  question (`relationFrames`); co-instances are proposed by the edge-bearing
- *  ancestors of its windows (`edgeAncestors`, the climb's own memoised reach;
- *  a saturated window proposes nothing), rarest first, at most `allowance` of
- *  them, each read once.  A node pays one exact lookup per frame. */
+ *  question (`relationFrames`), off the forms proposed for it
+ *  (`instanceProposals`) and the contexts the frame's rarest window reaches
+ *  (`siblingInstances`), at most `allowance` of each, each read once.  A node
+ *  pays one exact lookup per frame. */
 export function byCoInstance(
   ctx: MindContext,
   id: number,
@@ -502,8 +502,7 @@ export function inTurn(
 
 /** The relation frames the question's co-instances carry — a property of the
  *  QUESTION, not of the node asked about, so it is read once per question
- *  (and once per walk material) and every node only pays the exact lookups.
- *  A question the corpus holds verbatim is its own instance and reads none. */
+ *  (and once per walk material) and every node only pays the exact lookups. */
 export function relationFrames(
   ctx: MindContext,
   asked: { bytes: Uint8Array; index: WindowIndex },

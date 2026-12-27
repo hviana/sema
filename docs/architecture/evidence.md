@@ -129,7 +129,8 @@ says around its own entity (`heldEntity`), a hypothesis. A frame shared past the
 hub bound is common because its instances are: a hub's vote discriminates
 nothing, but these readers check bytes, so they sample the `chainReach(W)`
 oldest contexts of each side, stop once two agree, and give up when as many show
-no instance. A question stored verbatim is its own instance and reads none.
+no instance. The form the question itself is reads none: it holds all the
+question says.
 
 **A co-instance is never the answer**: its continuation speaks of its own
 filler. The licence refuses it (`licence.md`), whichever mechanism brings it,

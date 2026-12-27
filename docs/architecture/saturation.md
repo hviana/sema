@@ -79,7 +79,7 @@ containers found:
 Two stops that are sound elsewhere are not here:
 
 - **The lateral cone**, since a junction's container is legitimately reached
-  across many structures (lateral 1425 of 1426 at `bound` ≈ 570).
+  across many structures.
 - **One side's cone exhausted**, since a seed that is a fold sub-node of the
   container reaches it alone (`cold or hot` from `cold`).
 
