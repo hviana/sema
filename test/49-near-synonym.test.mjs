@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import {
   conceptThreshold,
   cosine,
+  defaultMechanisms,
   Mind,
   significanceBar,
 } from "../dist/src/index.js";
@@ -326,5 +327,54 @@ test("a stretch read in other words is still of the question it is cut from", as
   ]);
   await m.respond(stretch);
   assert.equal(told.held.within, within);
+  await m.store.close();
+});
+
+test("where the question writes a form is a place of the question, however it is read", async () => {
+  // The question says the form twice: once in other words, once with a part left
+  // out, and it is there that the form is placed (`heldPoints`).  Past the other
+  // words, a place of the question is not the same place of the reading.
+  const form = "What is the one largest planet?";
+  const written = "What is the planet?";
+  const reworded = form.replace("largest", "most sizable");
+  const seen = [];
+  const reader = () => ({
+    name: "reader",
+    provenance: "reader",
+    floor: async () => 0,
+    run: async (ctx, query, pre) => {
+      await pre.attention();
+      const id = resolve(ctx, enc(form));
+      const as = licensedReading(ctx, enc(form));
+      const told = await pre.licence(id);
+      if (as === null || told === null) return [];
+      const [span] = told.accounted;
+      seen.push([
+        dec(query),
+        dec(query.subarray(...span)),
+        dec(as.bytes.subarray(...told.onto(span))),
+      ]);
+      return [];
+    },
+  });
+  const m = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:" }),
+    mechanisms: [...defaultMechanisms, reader],
+  });
+  await m.ingest([
+    [form, "Jupiter is the largest planet."],
+    ...["country", "city", "lake", "river", "desert", "island"].flatMap((
+      x,
+      i,
+    ) =>
+      ["largest", "most sizable"].map((
+        size,
+      ) => [`What is the one ${size} ${x}?`, `It is number ${i}.`])
+    ),
+  ]);
+  const questions = [`${reworded} ${written}`, `${written} ${reworded}`];
+  for (const question of questions) await m.respond(enc(question));
+  assert.deepEqual(seen, questions.map((q) => [q, written, written]));
   await m.store.close();
 });

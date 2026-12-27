@@ -149,16 +149,21 @@ export function licence(
     );
     return null;
   }
-  // Read backwards, it explains nothing.
-  const told = !ctx.store.hasNext(id) ? [] : site ? [site] : spans;
+  // Read backwards, it explains nothing.  `site` stands in the question already;
+  // what the reading holds is read back into it.
+  const told = !ctx.store.hasNext(id)
+    ? []
+    : site
+    ? [site]
+    : as === null
+    ? spans
+    : spans.map(as.back);
   return {
     id,
     held,
     ...(as === null ? {} : { onto: as.onto }),
     whole,
-    accounted: told.map((span): [number, number] =>
-      as === null ? [span[0], span[1]] : as.back(span)
-    ),
+    accounted: told.map(([s, e]): [number, number] => [s, e]),
     // A form written in full is read, not approximated.
     moves: as === null && held.full(id)
       ? 0
