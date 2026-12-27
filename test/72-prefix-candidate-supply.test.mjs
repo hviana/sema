@@ -2,16 +2,9 @@
 // trained form must be able to reach that form even when resonance cannot rank
 // it.
 //
-// THE GAP THIS PINS.  `prefixCompletion` consumes a ranked list the caller
-// already fetched, and that list comes from resonance.  Resonance cannot rank a
-// proper prefix: measured on a 15.7M-node store, cos(prefix, form) falls from
-// 0.9629 at a one-byte truncation to 0.6206 at three bytes, against a
-// reachThreshold of 0.8750.  The mechanism's guards were therefore never
-// reached — the trace read `candidates: 24, opened: 0` — and the query answered
-// nothing.  `formsOpenedBy` is the second SUPPLY that closes it, reading the
-// leaf-id WINDOW index `indexSubSpans` already writes at deposit time.  No
-// ingestion, storage or fold change is involved: this test would pass on a
-// store trained before the supply existed.
+// Resonance cannot rank a proper prefix: a form is as near as the share of it the
+// query writes.  `formsOpenedBy` is the SUPPLY that reaches it, reading the
+// leaf-id WINDOW index `indexSubSpans` writes at deposit time.
 //
 // WHY THE ASSERTIONS ARE SHAPED THIS WAY.  On a small fixture resonance may
 // well return the form by luck, and then an end-to-end "does it answer?" test
@@ -59,16 +52,11 @@ test("a proper prefix reaches its trained form through the window supply", async
     "a proper prefix must have no branch of its own, or the gap is not real",
   );
 
-  // Premise 2 — resonance does not supply the form, so anything that works
-  // below is the new supply and not the ranked list in disguise.
   // Premise 2 — the ranked list is NOT what is under test.  At fixture scale
   // resonance does rank the form (it is the only content among 4,300 fillers
-  // that resembles the query), and that is measured, not assumed: the
-  // assertion below records it, so if fixture geometry ever changes the reader
-  // is told rather than misled.  Resonance's real-world inability to rank a
-  // prefix is a LARGE-CORPUS property — cos falls to 0.6206 at a three-byte
-  // truncation against a 0.8750 bar, on a 15.7M-node store — and cannot be
-  // reproduced at this scale.  That is why the contract below is asserted on
+  // that resembles the query), and the assertion below records it.  Its
+  // inability to rank a prefix is a LARGE-CORPUS property that cannot be
+  // reproduced at this scale, which is why the contract below is asserted on
   // `formsOpenedBy` DIRECTLY: deleting or emptying the supply fails this
   // test regardless of what resonance happens to return.
   const ranked = (await m.store.resonate(gistOf(m, query), 64)).map((h) =>

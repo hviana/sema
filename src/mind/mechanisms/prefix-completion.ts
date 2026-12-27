@@ -4,8 +4,8 @@
 // A MECHANISM, NOT A TIER. Its claim is
 // maximal (every query byte literally matched, from offset zero, against a
 // trained form) at one STEP, so as a market candidate it competes honestly and
-// the decider weighs it like everything else. It is registered LAST: recall's
-// exact self-match makes an IDENTITY claim about the query while this makes a
+// the decider weighs it like everything else. It is registered after recall, whose
+// self-match makes an IDENTITY claim about the query while this makes a
 // CONTAINMENT one, and on an exact grade tie the identity claim is the stronger
 // evidence — the same ordering exact-vs-approximate.md's ladders use.
 //
@@ -25,9 +25,8 @@
 //
 // NO NOTION OF TEXT.  This mechanism reads bytes and geometry only.  It has no
 // separator, no character class, no "word": the only structural quantity it
-// uses is W, the perceptual window, which is the same capacity the
-// perception tree groups by and the same bar the argument-binding tier holds
-// its constituents to.  A completion shorter than one grouping window carries
+// uses is W, the perceptual window, the same capacity the
+// perception tree groups by.  A completion shorter than one grouping window carries
 // no structure the geometry can perceive, whatever the modality — that is a
 // statement about the fold, not about punctuation.  Presentation (what is
 // "spacing", what is "case") belongs to the injected canon and to the modality
@@ -127,8 +126,8 @@ export function prefixCompletion(
   }
 
   // Distinct continuations, each with the first form that offered it.  Held as
-  // a list, not a byte-keyed map: candidates that open with the query are few
-  // (measured: 1 on the trained store's winning query), and a linear byte
+  // a list, not a byte-keyed map: candidates that open with the query are few,
+  // and a linear byte
   // compare needs no string encoding of content.  Uniqueness (guard 3) is
   // decided over this list, so the scan cannot stop early — a second
   // continuation IS the refusal, and finding it is the point.
@@ -190,13 +189,9 @@ export function prefixCompletion(
   // the disagreement is what manufactures the answer — so it is answered the
   // same way, and for the same reason.
   //
-  // Measured on a 4,300-fact fixture of "what is the value of <i>?": the
-  // query "what is the value of" drew candidates continuing " 0?", " 4?",
-  // " 8?" (3 bytes, sub-quantum at W=4) and " 10?" (4 bytes).  The first
-  // three were dropped, leaving one survivor, and the mechanism reported
-  // "exactly one trained form" and voiced "the value of 10 is 20" — an
-  // arbitrary pick from thousands of equally-good readings, with the
-  // evidence of ambiguity discarded on the way.
+  // `what is the value of` opens forms going on ` 0?`, ` 4?`, ` 8?` (3 bytes,
+  // sub-quantum at W=4) and ` 10?` (4 bytes): without the first three, the last
+  // would pass as the only one.
   //
   // Note this can only ever cause SILENCE, never a different answer: it
   // withholds a completion the corpus does not uniquely license.
@@ -249,20 +244,12 @@ export const prefixMechanism: PipelineMechanism = {
     return STEP;
   },
   async run(ctx, query, pre) {
-    // ONE SUPPLY PASS, not a two-tier `??`. The window index (exact,
+    // ONE SUPPLY PASS, not a two-tier `??`.  The window index (exact,
     // content-addressed) and the response's memoised top-k (approximate) are
-    // concatenated and the three guards decide ONCE over the union. A
-    // first-then-fallback chain would let the APPROXIMATE tier override the
-    // EXACT one (exact-vs-approximate.md): when formsOpenedBy finds two
-    // continuations, guard 3 returns null and the fallback re-runs the guards
-    // on resonance's top-k alone — which, seeing only one of the two forms,
-    // would voice it. That is precisely the disagreement-suppression guard 3
-    // exists to prevent, and it is the exact tier's ambiguity being washed away
-    // by the approximate tier. Evaluating the union means a disagreement the
-    // window index saw can never be hidden by what the ANN happens to rank. The
-    // ANN read is the response's ONE memoised top-k (memoization.md), already
-    // paid by recall's refusal path on the queries where this mechanism fires,
-    // so reading it here is not a second index scan.
+    // concatenated and the three guards decide ONCE over the union: a
+    // first-then-fallback chain would re-run them on resonance alone where the
+    // exact supply found two continuations, and voice the one it happens to rank
+    // (exact-vs-approximate.md).
     const ids = [
       ...formsOpenedBy(ctx, query),
       ...(await pre.resonance()).map((h) => h.id),

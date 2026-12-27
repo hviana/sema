@@ -403,10 +403,9 @@ export function scaffoldExtents(
 // answers a question about the STORE, so any mechanism may ask it.
 
 /** Trained forms the query may OPEN, proposed from the write side's own
- *  leaf-id window index — the supply of last resort for prefix completion.
+ *  leaf-id window index.
  *
- *  WHY A SECOND SUPPLY EXISTS.  The ranked list prefix completion normally reads
- *  is a resonance list, and resonance cannot rank a proper prefix: a form is as
+ *  WHY RESONANCE IS NOT ENOUGH.  It cannot rank a proper prefix: a form is as
  *  near as the share of it the question writes, so the longer what it goes on
  *  to say, the further it stands, behind every short form that shares a piece
  *  of the opening — on GEOMETRY, so no k and no re-ranking recovers it.
@@ -415,9 +414,7 @@ export function scaffoldExtents(
  *  useless here: content addressing is not phrase-position-invariant, so a
  *  standalone prefix folds to a DIFFERENT node than the same bytes sitting
  *  inside a longer deposit, and neither the prefix's own node nor its
- *  ancestors lead to the deposit (measured: the 22-byte prefix of the
- *  photosynthesis form resolves, is shared by 6 contexts, and does not have
- *  the form among its ancestors).  Leaf ids ARE position-invariant — they are
+ *  ancestors lead to the deposit.  Leaf ids ARE position-invariant — they are
  *  content-addressed on single bytes — and `indexSubSpans` already interns a
  *  flat branch over every canonical WINDOW of a deposit's leaf-id stream, with
  *  containment edges to the chunks that window spans.  A query that is a
@@ -426,18 +423,15 @@ export function scaffoldExtents(
  *  this reads an index training already built.
  *
  *  BOUNDED (bounded-reads.md), AND WITH NO NEW THRESHOLD. The window whose
- * containment is SMALLEST carries the most evidence, and one saturated at
- * `hubBound` carries none — that is the same √N reading of "hub" the rest of
- * the mind uses, not a tuned knob. The upward walk spends a budget of
- * `hubBound` nodes and fans out by W, so a hub query enumerates nothing and the
- * caller stays silent rather than guessing (INVARIANTS.md). Measured on the
- * trained store: the photosynthesis form at a one-byte truncation picks a
- * window with 52 containers, visits 446 nodes, and yields exactly ONE candidate
- * that survives the caller's byte compare — the form itself.
+ *  containment is SMALLEST carries the most evidence, and one saturated at
+ *  `hubBound` carries none — that is the same √N reading of "hub" the rest of
+ *  the mind uses, not a tuned knob. The upward walk spends a budget of
+ *  `hubBound` nodes and fans out by W, so a hub query enumerates nothing and the
+ *  caller stays silent rather than guessing (INVARIANTS.md).
  *
- *  These are PROPOSALS only. Every candidate still faces the byte-exact prefix
- * compare and all three guards below, so a wrong proposal costs one bounded
- * read and can never be voiced (exact-vs-approximate.md). */
+ *  These are PROPOSALS only. Every candidate still faces the caller's byte-exact
+ *  prefix compare, so a wrong proposal costs one bounded read and can never be
+ *  voiced (exact-vs-approximate.md). */
 export function formsOpenedBy(
   ctx: MindContext,
   query: Uint8Array,

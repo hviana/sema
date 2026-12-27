@@ -6,9 +6,7 @@
 // (exact-vs-approximate.md), so doing without it is byte-identical wherever the
 // bounded sources supply the same candidate set — and the meter's phase map is
 // the only observable that says whether the exhaustive machinery still exists.
-// Red-on-revert: re-adding wideResonance re-creates the `wideResonance` phase
-// (and, when the query's top hit clears conceptThreshold, a full-index ANN scan
-// inside it), so the phase-absence assertion below fails.
+// An exhaustive scan would show there as a `wideResonance` phase.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -64,9 +62,8 @@ test("prefix completion proposes from the write-side window index, not the ANN",
   await m.ingest(CORPUS);
 
   // A strict byte-prefix of the trained answer form.  Its gist cannot rank its
-  // own continuation (cos falls below reachThreshold), so the content-addressed
-  // window walk is the correct proposal source — and the one prefix-completion
-  // now tries FIRST.
+  // own continuation, so the content-addressed window walk is the proposal
+  // source.
   const r = await m.respond("The capital of France is");
   assert.ok(
     dec(r.bytes).includes("Paris"),
