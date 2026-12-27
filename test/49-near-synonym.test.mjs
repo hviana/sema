@@ -19,7 +19,7 @@ import {
   significanceBar,
 } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { spanHalo } from "../dist/src/mind/substitution.js";
+import { licensedReading, spanHalo } from "../dist/src/mind/substitution.js";
 import { perceive, resolve } from "../dist/src/mind/primitives.js";
 
 const enc = (s) => new TextEncoder().encode(s);
@@ -242,5 +242,51 @@ test("one window of difference is identity only where the corpus never told the 
     ),
     "melting is not boiling where the corpus tells the position apart",
   );
+  await m.store.close();
+});
+
+test("a question read in other words keeps its places, both ways", async () => {
+  // `most sizable` is as long again as `largest`: past it, no place of the one
+  // is the same place of the other.
+  const question = "Name the most sizable planet of them all.";
+  const stored = "What is the largest planet in our solar system?";
+  let seen = 0;
+  const reader = () => ({
+    name: "reader",
+    provenance: "reader",
+    floor: async () => 0,
+    run: async (ctx) => {
+      const as = licensedReading(ctx, enc(stored));
+      if (as === null) return [];
+      seen++;
+      const said = dec(as.bytes);
+      assert.equal(said, question.replace("most sizable", "largest"));
+      for (const word of ["Name", "planet", "them all."]) {
+        const [there, here] = [said, question].map((s) => {
+          const at = s.indexOf(word);
+          return [at, at + word.length];
+        });
+        assert.deepEqual(as.back(there), here, word);
+        assert.deepEqual(as.onto(here), there, word);
+      }
+      return [];
+    },
+  });
+  const m = new Mind({
+    seed: 7,
+    store: new SQliteStore({ path: ":memory:" }),
+    mechanisms: [reader],
+  });
+  await m.ingest([
+    ...TRAIN.map((pair) =>
+      pair.map((s) => s.replace("biggest", "most sizable"))
+    ),
+    [
+      "What is the most sizable country by area?",
+      "The largest country is Russia.",
+    ],
+  ]);
+  await m.respond(question);
+  assert.ok(seen > 0, "the corpus shows the two stand for one another");
   await m.store.close();
 });

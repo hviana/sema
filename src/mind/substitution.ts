@@ -1,6 +1,7 @@
 // substitution.ts — when one form may stand for another: shown in context before company alone.
 
 import { LifeMemo, RECORD_BYTES } from "../memo.js";
+import type { Span } from "./derivation.js";
 import type { MindContext } from "./types.js";
 import { addInto, cosine, dot, normalize, Vec, zeros } from "../vec.js";
 import {
@@ -521,6 +522,7 @@ export function licensedReading(ctx: MindContext, raw: Uint8Array): {
   bytes: Uint8Array;
   parts: number;
   back: (span: readonly [number, number]) => [number, number];
+  onto: (span: readonly [number, number]) => [number, number];
 } | null {
   const q = ctx._edgeAsked;
   if (q === null) return null;
@@ -529,33 +531,45 @@ export function licensedReading(ctx: MindContext, raw: Uint8Array): {
   );
   if (parts.length === 0) return null;
   const pieces: Uint8Array[] = [];
-  /** Where each part starts in the reading, and how much longer it is there. */
-  const moved: Array<[number, number, number]> = [];
+  /** Each part, where it stands in the reading and in the question. */
+  const moved: Array<{ read: Span; asked: Span }> = [];
   let at = 0, length = 0;
   for (const { stored, asked } of parts) {
     const kept = q.raw.subarray(at, asked[0]);
     const said = raw.subarray(...stored);
     pieces.push(kept, said);
     length += kept.length;
-    moved.push([length, said.length, asked[1] - asked[0]]);
+    moved.push({ read: [length, length + said.length], asked });
     length += said.length;
     at = asked[1];
   }
   pieces.push(q.raw.subarray(at));
-  /** A place in the reading, in the question; inside a part, its near edge. */
-  const place = (o: number, end: boolean): number => {
+  /** A place in one of the two, in the other; inside a part, its near edge. */
+  const place = (
+    o: number,
+    end: 0 | 1,
+    from: "read" | "asked",
+    to: "read" | "asked",
+  ): number => {
     let shift = 0;
-    for (const [from, there, here] of moved) {
-      if (o <= from) break;
-      if (o < from + there) return from + shift + (end ? here : 0);
-      shift += here - there;
+    for (const part of moved) {
+      if (o <= part[from][0]) break;
+      if (o < part[from][1]) return part[to][end];
+      shift = part[to][1] - part[from][1];
     }
     return o + shift;
   };
   return {
     bytes: concatBytes(pieces),
     parts: parts.length,
-    back: ([s, e]) => [place(s, false), place(e, true)],
+    back: ([s, e]) => [
+      place(s, 0, "read", "asked"),
+      place(e, 1, "read", "asked"),
+    ],
+    onto: ([s, e]) => [
+      place(s, 0, "asked", "read"),
+      place(e, 1, "asked", "read"),
+    ],
   };
 }
 

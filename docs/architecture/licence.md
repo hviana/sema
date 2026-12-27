@@ -103,10 +103,11 @@ there. Hence a slip in a name, the question put the other way round, and a chain
 form, and what the question writes beside it is no evidence for a rival
 (`test/190.11`, `test/190.13`).
 
-**Owed.** A form that is asked is only a **premise** (`mechanism-market.md`)
-where the question asks on (`Held.owes`), past the forms read, what they answer,
-what other forms it asks explain, and what is written of another told alike,
-which is how this is asked too (`test/190.40`):
+**Owed.** What was read is only a **premise** (`mechanism-market.md`) where the
+question asks on (`Held.owes`): one question, whatever a candidate declares, and
+a premise is owed whole (`test/160.11`). It is what stands past the forms read,
+what they answer, what other forms it asks explain, and what is written of
+another told alike, which is how this is asked too (`test/190.40`):
 
 - of one form it only names, in less than two windows of what that is told of:
   there the question starts;

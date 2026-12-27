@@ -8,14 +8,9 @@
 
 import { indexOf } from "../bytes.js";
 import { AGREEMENT, phraseCap } from "../geometry.js";
-import {
-  clipped,
-  restates,
-  type Span,
-  unexplainedSpans,
-} from "./derivation.js";
+import { restates, type Span, unexplainedSpans } from "./derivation.js";
 import { CONCEPT } from "./graph-search.js";
-import { explainsMost, saysIn } from "./evidence.js";
+import { explainsMost } from "./evidence.js";
 import { Held } from "./held.js";
 import type { MechanismResult, Precomputed } from "./pipeline-mechanism.js";
 import { read, resolve } from "./primitives.js";
@@ -41,8 +36,10 @@ export interface Licence {
   accounted: Array<[number, number]>;
   moves: number;
   note: string;
-  /** The question as it was read: itself, or as an equivalence says it. */
+  /** The question as it was read: itself, or as an equivalence says it; and
+   *  where a span of the question stands in that reading, if it is another. */
   held: Held;
+  onto?: (span: Span) => Span;
   /** All of what is asked is this form: the question written differently, or a
    *  stretch whose question writes the rest of it.  Nothing is asked past it. */
   whole?: boolean;
@@ -124,13 +121,7 @@ export function licence(
   const { within } = pre;
   const isForm = as !== null || !held.full(id) || spans.length !== 1 ||
     writesForm(ctx, query, spans[0], id);
-  // A stretch says no more of a form than the question it is cut from: what that
-  // one writes in place of a part of it is no less there, unless the stretch is
-  // a piece of what this one alone tells.
-  const asked = rival === null && isForm &&
-    !(within !== undefined &&
-      (within.answered === null && within.replaces(id) ||
-        within.ofAnother(id, within.proposed)));
+  const asked = rival === null && isForm;
   // One that writes some of a form may leave to the question it is cut from what
   // that one says for both: `… of France and Germany?`; what a premise answered
   // is missing from it, whatever it writes there.  That one is read among what was proposed for it too: what another
@@ -163,6 +154,7 @@ export function licence(
   return {
     id,
     held,
+    ...(as === null ? {} : { onto: as.onto }),
     whole,
     accounted: told.map((span): [number, number] =>
       as === null ? [span[0], span[1]] : as.back(span)
@@ -172,41 +164,6 @@ export function licence(
       ? 0
       : CONCEPT * (1 + (as === null ? 0 : as.parts)),
     note: "the question asks this form",
-  };
-}
-
-/** The licence of form `id` on what the other forms a candidate used leave of
- *  the question: what it explained by one is no evidence against another. */
-async function licenceOfRest(
-  ctx: MindContext,
-  query: Uint8Array,
-  pre: Precomputed,
-  id: number,
-  used: ReadonlySet<number> = new Set(),
-): Promise<Licence | null> {
-  const proposed = await pre.proposed();
-  const others = [...used].filter((other) =>
-    other !== id && pre.held.asks(other, proposed)
-  );
-  if (others.length === 0) return null;
-  const says = saysIn(query);
-  const [rest] = unexplainedSpans(
-    query.length,
-    others.flatMap((other) => pre.held.spans(other)),
-  ).sort((a, b) => says([b]) - says([a]));
-  if (rest === undefined) return null;
-  const held = new Held(ctx, query.subarray(...rest));
-  // What the others explain may be what the question puts in the place of a piece
-  // of this one, which the rest then only seems to ask.
-  if (!held.asks(id, proposed) || pre.held.replaces(id)) return null;
-  return {
-    id,
-    held,
-    accounted: held.spans(id).map((
-      [s, e],
-    ) => [rest[0] + s, rest[0] + e]),
-    moves: CONCEPT,
-    note: "the question asks this form beside what its others explain",
   };
 }
 
@@ -273,7 +230,8 @@ function isCited(ctx: MindContext, id: number, most: number): boolean {
  *  answers another question, else the candidate, and whether it is where the
  *  question starts from rather than what it asks.  What it read off no stored
  *  form — computed, constructed, cut from the question — stands on its own
- *  accounting.
+ *  accounting.  Whatever it read, what the question still asks past it is one
+ *  question, put to {@link Held.owes}, and a premise is owed whole.
  *
  *  Each thing voiced is owed to a form the question asks.  Forms that lead to
  *  the whole answer are other ways to it, and one asked is enough; of forms that
@@ -338,30 +296,7 @@ export async function judge(
         !used.every((id) => pre.held.asks(id, proposed))) &&
       leavesMost(ctx, query, r.bytes, r.accounted)
     ) return null;
-    // Where one form tells what another is asked of, they are a chain, and what
-    // they share, voiced for nothing they lead to, is its middle: what the
-    // other says is owed.  Two asked of it alike meet there.
-    const asks = (held: Held) => (id: number) =>
-      ctx.store.hasNext(id) && held.asks(id, proposed);
-    const said = new Held(ctx, query, r.bytes);
-    const next = used.some(asks(pre.held))
-      ? used.filter((id) =>
-        !named.some(({ form }) => form === id) && !asks(pre.held)(id) &&
-        asks(said)(id)
-      )
-      : [];
-    if (next.length > 0) {
-      const owed = next.flatMap((id) => pre.held.spans(id));
-      return {
-        ...r,
-        premise: true,
-        accounted: clipped(r.accounted, unexplainedSpans(query.length, owed))
-          .map(([s, e]) => [s, e]),
-      };
-    }
-    return pre.held.owes(used, r.bytes, r.accounted, proposed)
-      ? { ...r, premise: true }
-      : r;
+    return settled(r, used, r.accounted, proposed, pre);
   }
   // The question itself leads to it, and nothing past it is asked.
   if (forms.every(leads)) {
@@ -377,8 +312,7 @@ export async function judge(
   ) return isUnasked(ctx, query, pre, r.bytes, forms) ? null : r;
   const told: Licence[] = [], cited: number[] = [];
   for (const id of forms) {
-    const l = await pre.licence(id) ??
-      await licenceOfRest(ctx, query, pre, id, r.used);
+    const l = await pre.licence(id);
     if (l !== null) told.push(l);
     else if (leads(id)) continue;
     else if (
@@ -393,7 +327,6 @@ export async function judge(
     return { ...r, premise: false, replaced: false };
   }
   if (isUnasked(ctx, query, pre, r.bytes, forms)) return null;
-  const held = told.length === 1 ? told[0].held : pre.held;
   // What names the step from a form to what it leads to is explained with it,
   // and a form whose step is named is what the question is asked of.  Less than
   // a window names none.
@@ -411,15 +344,34 @@ export async function judge(
     leavesMost(ctx, query, r.bytes, accounted)
   ) return null;
   const ids = [...told.map((l) => l.id), ...cited];
-  const proposed = await pre.proposed();
-  const premise = held.owes(ids, r.bytes, accounted, proposed);
-  return {
-    ...r,
+  return settled(
+    r,
+    ids,
     accounted,
-    premise,
-    replaced: premise ||
-      told.some((l) => !l.whole && l.held.replaces(l.id)),
-  };
+    await pre.proposed(),
+    told.length === 1 ? told[0] : pre,
+    told.some((l) => !l.whole && l.held.replaces(l.id)),
+  );
+}
+
+/** A candidate as what the question asks past the forms `ids` leaves it: an
+ *  answer, or a premise.  It is asked of the question as it was read, where what
+ *  is `accounted` for stands in that reading. */
+function settled(
+  r: MechanismResult,
+  ids: readonly number[],
+  accounted: MechanismResult["accounted"],
+  proposed: readonly number[],
+  { held, onto }: Pick<Licence, "held" | "onto">,
+  replaced = false,
+): Judged {
+  const premise = held.owes(
+    ids,
+    r.bytes,
+    onto === undefined ? accounted : accounted.map(onto),
+    proposed,
+  );
+  return { ...r, accounted, premise, replaced: premise || replaced };
 }
 
 /** Whether what is accounted for leaves most of what the question says, its

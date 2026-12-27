@@ -449,8 +449,21 @@ export class Held {
     let known = this.judged.get(proposed);
     if (known === undefined) this.judged.set(proposed, known = new Map());
     let by = known.get(id);
-    if (by === undefined) known.set(id, by = this.contested(id, proposed));
+    if (by === undefined) {
+      by = this.isDenied(id) ? id : this.contested(id, proposed);
+      known.set(id, by);
+    }
     return by;
+  }
+
+  /** A stretch says no more of a form than the question it is cut from: what that
+   *  one writes in place of a part of it is no less there, unless a premise
+   *  answered it, and one of another thing there is of another thing here. */
+  private isDenied(id: number): boolean {
+    const { within } = this;
+    return within !== undefined &&
+      (within.answered === null && within.replaces(id) ||
+        within.ofAnother(id, within.proposed));
   }
 
   private contested(id: number, proposed: readonly number[]): number | null {

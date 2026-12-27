@@ -317,3 +317,52 @@ test("160.10 a judged answer is not voiced in the words of the question it answe
   assert.equal(await m.respondText("Who wrote The Tin Orchard?"), fact);
   await m.store.close();
 });
+
+test("160.11 what a premise leaves is owed alike, whatever its candidate declares", async () => {
+  const question = "Where was the director of the film Halverin born?";
+  // Enough films for what every such question writes to be a frame, which alone
+  // nobody owes: of a premise it is what the next step is asked in.
+  const some = (n) =>
+    Array.from(
+      { length: 24 },
+      (_, i) =>
+        "BDFGKLMN"[i % 8] + "aeiou"[(i * n) % 5] + "rlst"[(i * n) % 4] +
+        "aeiou"[(i + n) % 5] + "bdgkmnpz"[(i >> 3) + n],
+    );
+  const [films, people, towns] = [1, 2, 3].map(some);
+  films[0] = "Halverin";
+  const owed = [];
+  for (const how of ["reads", "used"]) {
+    // What the first hop says, built by the candidate, which either read a form
+    // for it or only speaks for one.
+    const caller = () => ({
+      name: "caller",
+      provenance: "caller",
+      floor: async () => 0,
+      run: async (ctx) => {
+        const id = resolve(ctx, enc("Who directed the film Halverin?"));
+        return [{
+          bytes: enc(`the one is ${people[0]}`),
+          accounted: [[9, 40]],
+          moves: 0,
+          [how]: how === "used" ? new Set([id]) : [id],
+        }];
+      },
+    });
+    const m = new Mind({ seed: 7, mechanisms: [caller] });
+    await m.ingest([
+      ...films.flatMap((f, i) => [
+        [`Who directed the film ${f}?`, `${people[i]} directed ${f}.`],
+        [`Where was ${people[i]} born?`, `In ${towns[i]}.`],
+      ]),
+    ]);
+    const steps = [];
+    await m.respondText(question, (s) => steps.push(s));
+    const at = steps.find((s) => s.mechanism.at(-1) === "postGrounding");
+    assert.ok(at, `${how}: the candidate was grounded`);
+    owed.push(at.data.remainderBytes);
+    await m.store.close();
+  }
+  assert.ok(owed[0] > 0, "the fixture must owe something");
+  assert.equal(owed[1], owed[0], `owed ${owed}`);
+});
