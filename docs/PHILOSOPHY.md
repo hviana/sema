@@ -152,13 +152,12 @@ The gist exists at birth: it is a function of the bytes alone, whatever tree
 composed them. It puts `colour` near `colours`.
 
 **The halo: nearness of use.** What a thing is used for shows in the company it
-keeps, and the halo is that company added up. Each time a fact is deposited, two
-pours happen:
+keeps, and the halo is that company added up. It has two seats, one for what the
+thing _led to_ and one for what _led to it_, so each time a fact is deposited
+two pours happen:
 
-- the context receives the continuation's signature, in the seat for _what it
-  led to_;
-- the continuation receives the context's signature, in the seat for _what led
-  to it_.
+- the context receives the continuation's signature, in its first seat;
+- the continuation receives the context's signature, in its second.
 
 A signature is a random direction, fixed once for each node's identity. Two
 things are used alike when the same partners filled their halos. But whole
@@ -372,12 +371,17 @@ it leaves out, and what it puts in that place instead. Every byte weighs the
 rarity of the windows it stands in, the same measure by which attention counted
 votes, so nobody has to say which words are grammar. The question asks a form
 when it says more of it than against it, and more of what sets it apart from
-each rival. The largest `planet` is no answer about the largest `ocean`: nearly
-everything is said, and what is put in place of the rest is what the form was
-about.
+each rival. Here the question says the whole of `Beat Girl director`. Of
+`Where was Peter Jackson born?` it says everything but the person, and what it
+puts in that place is another thing, when the person is what that form was
+about. The first is asked, the second is not.
 
 A form may be asked and still not be the answer, because the question goes on
-past it. It is then a **premise**: true, wanted, and no place to stop.
+past it. It is then a **premise**: true, wanted, and no place to stop. What
+tells a premise from an answer is, again, the memory. `Where was · born?` is how
+other questions asked of a thing of their own, so here too it asks something, of
+the director. Were nothing like it ever learnt, there would be nothing more to
+hear in the question, and the same fact would be the answer.
 
 **One price.** An answer is reached by a _derivation_, a chain of steps that
 starts from what is stored. It weighs `moves + PASS·unaccounted`: its steps, and
@@ -397,8 +401,8 @@ what they make together is weighed as one more candidate.
 
 In the example `cover` and `recall` arrive at the same fact by their own ways,
 `The director of Beat Girl is Edmond T. Gréville.`: one edge followed, and 27
-bytes of the question unexplained, at 1000 each. Being a premise, it wins only
-the right to go on.
+bytes of the question unexplained, at 1000 each. It is the lightest, and being a
+premise, it wins only the right to go on.
 
 ## 6. From a premise to an answer
 
