@@ -93,8 +93,8 @@ export interface DeductionSystem<I> {
 
   /**
    * Lazily generate the demanded rules that have `item` among their premises.
-   * Called once, when `item` is finalised. `costOf` returns the finalised cost
-   * of any item (Infinity if not yet known) — use it for backward-demand /
+   * Called once, when `item` is finalised. `costOf` returns the best cost any
+   * item is known to have so far (Infinity if none) — use it for backward-demand /
    * boundary filtering, e.g. drop a rule whose other premises are still open or
    * whose conclusion can no longer beat the best goal.
    */
@@ -245,11 +245,9 @@ function reconstruct<I>(
   g: Map<string, number>,
   proof: Map<string, Rule<I> | null>,
 ): Derivation<I> {
-  // Iterative post-order over the derivation hypergraph.  In the rewrite
-  // search every rule has one premise, so the derivation is a chain whose
-  // length equals the number of frontier edges — which, with long inputs,
-  // can exceed the call stack.  Multi-premise rules (the test-suite bridge
-  // case) are handled by the same explicit stack.
+  // Iterative post-order over the derivation hypergraph: a chain of
+  // one-premise rules is as long as the input it covers, which can exceed the
+  // call stack.
   const done = new Map<string, Derivation<I>>();
   const stack: I[] = [item];
 
