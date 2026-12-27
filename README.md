@@ -1,6 +1,6 @@
-[![npm version](https://img.shields.io/npm/v/@hviana/sema.svg)](https://www.npmjs.com/package/@hviana/sema)
-
 <div align="center">
+
+<h6>
 
 ```
 ███████╗ ███████╗ ███╗   ███╗  █████╗
@@ -11,6 +11,8 @@
 ╚══════╝ ╚══════╝ ╚═╝     ╚═╝ ╚═╝  ╚═╝
 ```
 
+</h6>
+
 ### The mind without weights.
 
 **A reasoning engine grounded in a _vector-symbolic architecture_ and
@@ -20,9 +22,24 @@ No weights. No gradients. No training loop. No neural network. No GPU.
 
 `Deterministic` · `Auditable` · `CPU-only`
 
+[![npm version](https://img.shields.io/npm/v/@hviana/sema.svg)](https://www.npmjs.com/package/@hviana/sema)
+
 — ⬡ — ⬡ — ⬡ —
 
+<a href="#-it-chooses-how-to-think"><kbd>&nbsp;It&nbsp;chooses&nbsp;how&nbsp;to&nbsp;think&nbsp;</kbd></a>
+<a href="#-why-sema"><kbd>&nbsp;Why&nbsp;Sema&nbsp;</kbd></a>
+<a href="#-see-it-think"><kbd>&nbsp;See&nbsp;it&nbsp;think&nbsp;</kbd></a>
+<a href="#-learn-it-in-one-pass"><kbd>&nbsp;Learn&nbsp;it&nbsp;in&nbsp;one&nbsp;pass&nbsp;</kbd></a>
+<a href="#-where-it-matters"><kbd>&nbsp;Where&nbsp;it&nbsp;matters&nbsp;</kbd></a>
+<a href="#-try-it--one-file-zero-setup"><kbd>&nbsp;Try&nbsp;it&nbsp;</kbd></a>
+<a href="#-research-it--one-skill"><kbd>&nbsp;Research&nbsp;it&nbsp;</kbd></a>
+<a href="#-learn-more"><kbd>&nbsp;Learn&nbsp;more&nbsp;</kbd></a>
+
 </div>
+
+<table>
+<tr>
+<td>
 
 > [!IMPORTANT]
 > **© Sema is not a large language model.** Today's LLMs compress the world into
@@ -43,13 +60,25 @@ No weights. No gradients. No training loop. No neural network. No GPU.
 > (Knuth 1977; Felzenszwalb & McAllester 2007). Each term is grounded in
 > [docs/INDEX.md](docs/INDEX.md).
 
+</td>
+</tr>
+</table>
+
 ---
+
+<table>
+<tr>
+<td>
 
 > [!IMPORTANT]
 > This project has no ideological motivation. It is simply an expression of my
 > dedication to what I love doing and have studied throughout my life. Its
 > purpose is neither to benefit nor to harm any side. Should it ever become
 > viable, the purpose for which it is used will be up to those who use it.
+
+</td>
+</tr>
+</table>
 
 ---
 
@@ -61,36 +90,71 @@ leaves the least of your question unaccounted for.
 
 <div align="center">
 
-| What Sema claims about your question                                               |
-| :--------------------------------------------------------------------------------- |
-| _"I can build this answer out of pieces I already know."_                          |
-| _"You've woven two things I know — let me carry structure between them."_          |
-| _"You gave me two conditions; the answer is where they meet."_                     |
-| _"I've seen this shape of question before — let me read yours the same way."_      |
-| _"You've begun something I know the whole of."_                                    |
-| _"Part of this answer is **your** words, in a place my memory keeps open."_        |
-| _"The nearest thing I hold is this — and I'm telling you it's near, not derived."_ |
-| **_"Nothing I hold bears on this."_**                                              |
+|     | What Sema claims about your question                                               |
+| :-: | :--------------------------------------------------------------------------------- |
+|  ⬢  | _"I can build this answer out of pieces I already know."_                          |
+|  ⬢  | _"You've woven two things I know — let me carry structure between them."_          |
+|  ⬢  | _"You gave me two conditions; the answer is where they meet."_                     |
+|  ⬢  | _"I've seen this shape of question before — let me read yours the same way."_      |
+|  ⬢  | _"You've begun something I know the whole of."_                                    |
+|  ⬢  | _"Part of this answer is **your** words, in a place my memory keeps open."_        |
+|  ⬢  | _"The nearest thing I hold is this — and I'm telling you it's near, not derived."_ |
+|  ⬡  | **_"Nothing I hold bears on this."_**                                              |
 
 </div>
 
-```text
-                 ┌──────────────────────────────────────┐
- your question   │  every route prices its own answer   │
-       │         └──────────────────┬───────────────────┘
-       ▼                            ▼
-┌─────────────┐        one price, one question:
-│  route  ·   │        "how much of what you asked
-│  route  ·   │  ───▶   did this route fail to
-│  route  ·   │         account for?"
-│  route  ·   │                     │
-└─────────────┘                     ▼
-                         ┌─────────────────────────┐
-                         │  the lightest answer    │
-                         │  wins — and arrives     │
-                         │  tagged with the route  │
-                         │  that produced it       │
-                         └─────────────────────────┘
+```mermaid
+---
+config:
+  flowchart:
+    nodeSpacing: 18
+    rankSpacing: 38
+    diagramPadding: 8
+    wrappingWidth: 400
+---
+flowchart TB
+  Q(["your question"])
+  W("every route prices its own answer")
+  R1(("route"))
+  R2(("route"))
+  R3(("route"))
+  R4(("route"))
+  P("one price, one question:<br><i>#quot;how much of what you asked did<br>this route fail to account for?#quot;</i>")
+  A(["<b>the lightest answer wins</b><br>— and arrives tagged with<br>the route that produced it"])
+  Q q@--> W
+  W a1@--- R1
+  W a2@--- R2
+  W a3@--- R3
+  W a4@--- R4
+  R1 b1@--> P
+  R2 b2@--> P
+  R3 b3@--> P
+  R4 b4@--> P
+  P w@==> A
+  q@{ animation: slow }
+  a1@{ animation: slow }
+  a2@{ animation: slow }
+  a3@{ animation: slow }
+  a4@{ animation: slow }
+  b1@{ animation: slow }
+  b2@{ animation: slow }
+  b3@{ animation: slow }
+  b4@{ animation: slow }
+  w@{ animation: fast }
+  Z[" "]
+  A ~~~ Z
+  classDef ask fill:#0969da33,stroke:#0969da,stroke-width:2px
+  classDef way fill:#8250df33,stroke:#8250df,stroke-width:2px
+  classDef price fill:#bf870033,stroke:#bf8700,stroke-width:2px
+  classDef win fill:#1a7f3733,stroke:#1a7f37,stroke-width:3px
+  classDef none opacity:0
+  class Z none
+  linkStyle default stroke:#8b949e,stroke-width:2px
+  linkStyle 9 stroke:#1a7f37,stroke-width:4px
+  class Q ask
+  class W,R1,R2,R3,R4 way
+  class P price
+  class A win
 ```
 
 Because the price is _unexplained question_ — not speed, not confidence — the
@@ -169,12 +233,20 @@ leak. Everything a trained mind knows lives in a few files on your disk.
 </tr>
 </table>
 
+<table>
+<tr>
+<td>
+
 > [!TIP]
 > **No GPU. No cluster. No cloud bill.** Sema runs on an ordinary CPU, because
 > it never multiplies a weight matrix — it walks a graph. Its resident memory is
 > capped by configuration rather than by how much it has learned, so a large
 > store does not become a large machine. The economics of deploying intelligence
 > change completely.
+
+</td>
+</tr>
+</table>
 
 ---
 
@@ -186,6 +258,45 @@ painted by Y", lifts the painter out of a sentence it has **never seen**, and �
 in the same pass — reasons onward to a separate fact about that painter. The
 reply contains no word from the question: it is **retrieval, generalization, and
 reasoning composing as a single act**.
+
+```mermaid
+---
+config:
+  flowchart:
+    nodeSpacing: 18
+    rankSpacing: 38
+    diagramPadding: 8
+    wrappingWidth: 400
+---
+flowchart TB
+  E("The Mona Lisa was painted by <b>Leonardo da Vinci</b>.<br>The Starry Night was painted by <b>Vincent van Gogh</b>.<br>The Night Watch was painted by <b>Rembrandt van Rijn</b>.")
+  S("<i>learns the shape</i><br>X was painted by <b>Y</b>")
+  Q(["The Weeping Woman<br>was painted by<br><b>Pablo Picasso</b>."])
+  Y("<i>lifts the painter out</i><br><b>Pablo Picasso</b>")
+  A(["<i>reasons onward</i><br>Pablo Picasso co-founded<br>the Cubist movement"])
+  E e@--> S
+  S s@--> Y
+  Q q@--> Y
+  Y w@==> A
+  e@{ animation: slow }
+  s@{ animation: slow }
+  q@{ animation: slow }
+  w@{ animation: fast }
+  Z[" "]
+  A ~~~ Z
+  classDef ask fill:#0969da33,stroke:#0969da,stroke-width:2px
+  classDef way fill:#8250df33,stroke:#8250df,stroke-width:2px
+  classDef price fill:#bf870033,stroke:#bf8700,stroke-width:2px
+  classDef win fill:#1a7f3733,stroke:#1a7f37,stroke-width:3px
+  classDef none opacity:0
+  class Z none
+  linkStyle default stroke:#8b949e,stroke-width:2px
+  linkStyle 3 stroke:#1a7f37,stroke-width:4px
+  class Q ask
+  class E way
+  class S,Y price
+  class A win
+```
 
 ```ts
 // demo.ts — one short session that drives the WHOLE pipeline from one memory.
@@ -241,6 +352,10 @@ Pablo Picasso co-founded the Cubist movement
 48
 ```
 
+<table>
+<tr>
+<td>
+
 > [!NOTE]
 > This is **[example/demo.ts](example/demo.ts)**, verbatim — run it yourself
 > with `npm run demo`. Look closely at the first answer: the question names a
@@ -251,6 +366,10 @@ Pablo Picasso co-founded the Cubist movement
 > an analogy, and a reasoning hop, in one query. The second answer is exact, not
 > a plausible-looking guess. Every step traces back to the four notes above.
 
+</td>
+</tr>
+</table>
+
 ---
 
 ## ✦ Learn it in one pass
@@ -260,20 +379,40 @@ and a fact is available the instant it lands.
 
 <div align="center">
 
-|                      |                                                                                                     |
-| :------------------- | :-------------------------------------------------------------------------------------------------- |
-| 📥 **To teach it**   | Hand it the fact. One pass. No epochs, no GPU, no fine-tuning window.                               |
-| ✏️ **To correct it** | Deposit the correction — a write, not a retraining run. Nothing is erased; the evidence is weighed. |
-| 🔁 **To repeat it**  | Teaching the same thing twice creates nothing new — identity is content.                            |
-| 📦 **To scale it**   | Storage grows with _distinct_ content, never with volume.                                           |
+<table>
+<tr>
+<td nowrap>📥 <b>To teach it</b></td>
+<td>Hand it the fact. One pass. No epochs, no GPU, no fine-tuning window.</td>
+</tr>
+<tr>
+<td nowrap>✏️ <b>To correct it</b></td>
+<td>Deposit the correction — a write, not a retraining run. Nothing is erased; the evidence is weighed.</td>
+</tr>
+<tr>
+<td nowrap>🔁 <b>To repeat it</b></td>
+<td>Teaching the same thing twice creates nothing new — identity is content.</td>
+</tr>
+<tr>
+<td nowrap>📦 <b>To scale it</b></td>
+<td>Storage grows with <i>distinct</i> content, never with volume.</td>
+</tr>
+</table>
 
 </div>
+
+<table>
+<tr>
+<td>
 
 > [!TIP]
 > It does not learn by repetition and does not need an enormous corpus. What it
 > needs is **coverage of fundamental patterns** — conversation, logic,
 > relationships, quantities — not the same pattern ten thousand times. A small,
 > well-chosen curriculum teaches it more than a scraped ocean.
+
+</td>
+</tr>
+</table>
 
 ---
 
@@ -282,20 +421,74 @@ and a fact is available the instant it lands.
 Not "faster than an LLM" — **possible where an LLM is not.** Each of these
 sectors is blocked by a requirement no sampled model can meet.
 
-| Sector                        | The blocker                                                       | What Sema puts on the table                                                     |
-| :---------------------------- | :---------------------------------------------------------------- | :------------------------------------------------------------------------------ |
-| 🏥 **Healthcare**             | Patient data cannot leave; a recommendation must be explicable    | Runs in the building, cites the record behind every answer                      |
-| 🏦 **Finance & credit**       | An adverse decision must be justified, and reproduced on demand   | The same inputs give the same decision, with the reasoning attached             |
-| ⚖️ **Legal & compliance**     | A cited authority that does not exist is a career-ending event    | Nothing is invented: every answer is a derivation over what was deposited       |
-| 🛡️ **Defense & intelligence** | Air-gapped, no external inference, no telemetry                   | One binary, no network, no API key, no weights to exfiltrate                    |
-| 🏭 **Industrial & safety**    | Certification requires deterministic, auditable behaviour         | Determinism is architectural, and every answer is a replayable derivation       |
-| 🏛️ **Public sector**          | Decisions about citizens must be contestable                      | A citizen can be shown exactly which rules and records produced the outcome     |
-| 🛰️ **Edge & robotics**        | No datacenter, tight power budget, knowledge changes in the field | CPU-only, memory capped by configuration; new knowledge is a write, not a build |
+<table>
+<tr>
+<th width="50%">⬡ The blocker</th>
+<th width="50%">⬢ What Sema puts on the table</th>
+</tr>
+<tr>
+<th colspan="2">🏥 Healthcare</th>
+</tr>
+<tr>
+<td>Patient data cannot leave; a recommendation must be explicable</td>
+<td>Runs in the building, cites the record behind every answer</td>
+</tr>
+<tr>
+<th colspan="2">🏦 Finance & credit</th>
+</tr>
+<tr>
+<td>An adverse decision must be justified, and reproduced on demand</td>
+<td>The same inputs give the same decision, with the reasoning attached</td>
+</tr>
+<tr>
+<th colspan="2">⚖️ Legal & compliance</th>
+</tr>
+<tr>
+<td>A cited authority that does not exist is a career-ending event</td>
+<td>Nothing is invented: every answer is a derivation over what was deposited</td>
+</tr>
+<tr>
+<th colspan="2">🛡️ Defense & intelligence</th>
+</tr>
+<tr>
+<td>Air-gapped, no external inference, no telemetry</td>
+<td>One binary, no network, no API key, no weights to exfiltrate</td>
+</tr>
+<tr>
+<th colspan="2">🏭 Industrial & safety</th>
+</tr>
+<tr>
+<td>Certification requires deterministic, auditable behaviour</td>
+<td>Determinism is architectural, and every answer is a replayable derivation</td>
+</tr>
+<tr>
+<th colspan="2">🏛️ Public sector</th>
+</tr>
+<tr>
+<td>Decisions about citizens must be contestable</td>
+<td>A citizen can be shown exactly which rules and records produced the outcome</td>
+</tr>
+<tr>
+<th colspan="2">🛰️ Edge & robotics</th>
+</tr>
+<tr>
+<td>No datacenter, tight power budget, knowledge changes in the field</td>
+<td>CPU-only, memory capped by configuration; new knowledge is a write, not a build</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td>
 
 > [!NOTE]
 > The common thread: these are settings where **"I don't know" is worth more
 > than a confident guess** — and where a wrong answer is not an inconvenience
 > but a liability. Sema is built to say it.
+
+</td>
+</tr>
+</table>
 
 ---
 
@@ -306,15 +499,33 @@ start talking — no install, no runtime, no API key.
 
 <div align="center">
 
-| Your machine             | Download                                                                                                                       |
-| :----------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
-| 🪟 **Windows**           | [Download · 85 MB](https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-windows-x64.exe?download=true) |
-| 🍎 **Mac** — M1–M4       | [Download · 73 MB](https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-arm64?download=true)     |
-| 🍎 **Mac** — Intel       | [Download · 85 MB](https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-x64?download=true)       |
-| 🐧 **Linux** — Intel/AMD | [Download · 113 MB](https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-x64?download=true)      |
-| 🐧 **Linux** — ARM       | [Download · 114 MB](https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-arm64?download=true)    |
+<table>
+<tr>
+<th colspan="3">Your machine</th>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%">
+<h3>🪟<br>Windows</h3>
+<p><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-windows-x64.exe?download=true">Download · 85 MB</a></b></p>
+</td>
+<td align="center" valign="top" width="33%">
+<h3>🍎<br>Mac</h3>
+<p>M1–M4<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-arm64?download=true">Download · 73 MB</a></b></p>
+<p>Intel<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-x64?download=true">Download · 85 MB</a></b></p>
+</td>
+<td align="center" valign="top" width="33%">
+<h3>🐧<br>Linux</h3>
+<p>Intel/AMD<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-x64?download=true">Download · 113 MB</a></b></p>
+<p>ARM<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-arm64?download=true">Download · 114 MB</a></b></p>
+</td>
+</tr>
+</table>
 
 </div>
+
+<table>
+<tr>
+<td>
 
 > [!TIP]
 > Not sure which Mac you have? Anything sold from 2020 onward is almost
@@ -323,9 +534,17 @@ start talking — no install, no runtime, no API key.
 > instances. All builds are browsable at
 > [🤗 sema-binary-examples](https://huggingface.co/buckets/hviana/sema-binary-examples).
 
+</td>
+</tr>
+</table>
+
 ---
 
 ## ✦ Research it — one skill
+
+<table>
+<tr>
+<td>
 
 > [!TIP]
 > **[`start-research`](.agents/skills/start-research)** pulls the trained memory
@@ -333,11 +552,18 @@ start talking — no install, no runtime, no API key.
 > _brainstorm → hypothesis → Arbor → measure_ — admitting a change only when it
 > clears [every gate](docs/harness/gates.md) and Sema's quality criteria.
 
+</td>
+</tr>
+</table>
+
 The skills are versioned in `.agents/skills/`; your `.claude/` stays yours. Link
 them in, once:
 
 ```bash
-mkdir -p .claude/skills && for s in .agents/skills/*/; do ln -sfn "../../${s%/}" ".claude/skills/$(basename "$s")"; done
+mkdir -p .claude/skills &&
+  for s in .agents/skills/*/; do
+    ln -sfn "../../${s%/}" ".claude/skills/$(basename "$s")"
+  done
 ```
 
 ---
@@ -363,11 +589,23 @@ mkdir -p .claude/skills && for s in .agents/skills/*/; do ln -sfn "../../${s%/}"
 
 </div>
 
+<table>
+<tr>
+<td>
+
 > [!WARNING]
 > **Sema is the product of serious, sustained research — and it is protected.**
 > It is released under the **PolyForm Noncommercial License 1.0.0**. Personal
 > study, academic research, experimentation, and use by noncommercial
 > organizations are welcome and explicitly permitted.
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td>
 
 > [!CAUTION]
 > **Commercial use requires a separate paid license.** This includes — but is
@@ -381,6 +619,14 @@ mkdir -p .claude/skills && for s in .agents/skills/*/; do ln -sfn "../../${s%/}"
 > **[TRADEMARKS.md](TRADEMARKS.md)** — the **Sema** name, logos, and brand are
 > _not_ covered by the source license.
 
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td>
+
 > [!NOTE]
 > **Trained memory files are licensed in two layers.** Sema is non-parametric,
 > so a trained store retains its training text verbatim — it is a database that
@@ -391,6 +637,10 @@ mkdir -p .claude/skills && for s in .agents/skills/*/; do ln -sfn "../../${s%/}"
 > extended over it. If you distribute a store, ship
 > **[DATASETS.md](DATASETS.md)** with it — it carries the attribution and
 > modification statement those licenses require.
+
+</td>
+</tr>
+</table>
 
 <div align="center">
 
