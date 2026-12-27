@@ -1,9 +1,10 @@
-# Bounded Reads — No Per-Query Read Grows With the Corpus
+# Bounded Reads — No Graph Read Follows the Whole Corpus
 
-> **Law:** a query's cost is proportional to the query, not to how much was
-> learned. Every fan-out, walk and disambiguation reads at most the oldest
-> `hubBound = ⌈√N⌉` entries, floored where a small store needs it by a constant
-> of the window, and the store enforces it.
+> **Law:** no read of the graph follows all that was learned. Every fan-out,
+> walk and disambiguation reads at most the oldest `hubBound = ⌈√N⌉` entries,
+> floored where a small store needs it by a constant of the window, and the
+> store enforces it. The bound is on each read: what a whole query costs depends
+> also on how many it makes, and is measured (Pins).
 
 **Why.** Keeping everything means some nodes sit inside everything. A read that
 follows them in full makes a bigger memory a slower thinker. The cap is a trade:
@@ -43,12 +44,12 @@ limit.
 | prefix-capped reads | `bytesPrefix(id, cap)`, `contentLen(id, cap)`                            | They stop at the cap: `contentLen` is exact below it, `≥ cap` otherwise, so an oversized candidate is rejected on its length alone.                  |
 | transparent runs    | `chainRun(id)`                                                           | Point probes climb a run of single-parent, edge-less nodes. It is cached under a budget (`caches.md`) and dropped on writes that break transparency. |
 
-**The one read that grows** is the vector index's choice of clusters: a query
-ranks every cluster's pivot code, one estimate per about two thousand indexed
-forms, in memory and never on disk (`annVectorReads`). It is a constant share of
-the corpus, kept because a pivot not ranked is a neighbour lost. What it then
-reads from disk is `⌈√C⌉` of the `C` clusters (`efFor`, never under
-`efSearch / 4`), the same law as the hub's.
+**The one read that grows in proportion to the corpus** is the vector index's
+choice of clusters: a query ranks every cluster's pivot code, one estimate per
+about two thousand indexed forms, in memory and never on disk
+(`annVectorReads`). It is a constant share of the corpus, kept because a pivot
+not ranked is a neighbour lost. What it then reads from disk is `⌈√C⌉` of the
+`C` clusters (`efFor`, never under `efSearch / 4`), the same law as the hub's.
 
 The full reads (`next`, `prev`, `parents`) exist for inspection only: nothing in
 `src/` calls them.
