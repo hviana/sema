@@ -86,7 +86,7 @@ export function conceptThreshold(D: number): number {
 /** The HALF-DOMINANCE predicate: whether a part covering `partLen` of a
  *  whole of `wholeLen` covers STRICTLY more than half of it.  A span that
  *  dominates its whole can no longer discriminate the whole's own content —
- *  the one test behind liftAnswer's keep-the-frame rule, collectRegions'
+ *  the one test behind the cover's keep-the-frame rule, collectRegions'
  *  wrapper exclusion, and CAST's frame-depth majority (each cites this).
  *  CAST's frame-FRACTION gate is the deliberately CLOSED variant (≥ ½ is
  *  already unusable there) and stays inline where it is documented.
@@ -136,17 +136,13 @@ export function profileCapacity(D: number): number {
  *  unit above ONE region's ceiling — it demands corroboration BEYOND a single
  *  region, which is what makes it a consensus bar rather than a resonance bar.
  *
- *  PREMISE: that per-region ceiling is an IDF, `ln(N/c)` — attention.ts's
- *  `inverse` mode, the mode every non-test caller runs.  The other two modes
- *  weight a region by `ln(1+c)` (`direct`) or `ln(N/c) + ln(1+c)` (`combined`),
- *  i.e. `ln N + ln(1 + 1/c)`, so they exceed the premise's ceiling by at most
- *  `ln 2` — a DERIVED bound, not a hole: the floor stays within `ln 2` of its
- *  own premise in every mode, and exactly on it in `inverse`.
+ *  PREMISE: that per-region ceiling is an IDF, `ln(N/c)` (attention.ts,
+ *  `idfOf`).
  *
- *  MEASURED: the floor is read on the pooled vote (`commitVotes`, `recall`,
- *  `cast`).  Across 27 anchors on 6 queries, 11 cleared it by the sum and NONE
- *  by a single region's peak — gating on one region would refuse every elected
- *  root.
+ *  MEASURED: the floor is read on the pooled vote (attention.ts,
+ *  `commitVotes`).  Across 27 anchors on 6 queries, 11 cleared it by the sum and
+ *  NONE by a single region's peak — gating on one region would refuse every
+ *  elected root.
  */
 export function consensusFloor(N: number): number {
   return Math.log(N) + 1 / 2;

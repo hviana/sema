@@ -747,12 +747,8 @@ export async function think(
   // WHAT THIS BRANCH READ, published where it was read.  Post-grounding decides
   // by the DECLARATION (`decided.used`), by what the walk must not re-enter
   // (`preConsumed`, `voiced`) and by the derivation's own
-  // remainder — never by the provenance NAME, which is REPORTED throughout and
-  // compared nowhere (a stale comment here claimed otherwise; the register caught
-  // it, and this is the correction).  The operands were invisible in the trace, so
-  // a change to the branching could not be shown equivalent or otherwise from
-  // outside — three separate investigations failed on exactly that gap.  A gap in instrumentation is a defect IN the instrumentation
-  // (AGENTS.md §6): closed here, once, as counts only — never content.
+  // remainder — never by the provenance NAME, which is reported throughout and
+  // compared nowhere.  Counts only, never content.
   ctx.trace?.step(
     "postGrounding",
     [rItem(answer, provenance)],

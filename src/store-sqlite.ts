@@ -144,8 +144,8 @@ CREATE TABLE IF NOT EXISTS kid (
 -- CONTAINMENT: the chunks a sub-span flat branch OVERLAPS (inside one, or across
 -- a boundary), for children that are not among any parent's kids list.  The
 -- climb through them reads a window's neighbourhood.  Kept SEPARATE from kid so parents() — the structural climb — is
--- untouched; containers() serves the climbing surface of orphan flat branches
--- durably (a session-local map would be lost on restart).
+-- untouched; containersSlice() serves the climbing surface of orphan flat
+-- branches durably (a session-local map would be lost on restart).
 -- LOG-STRUCTURED PACKED PAGES: a child's parents are int32-packed blobs split
 -- across (child, seq) rows.  A flush APPENDS one page holding only the NEW
 -- parents (never reading the list back), then geometrically merges adjacent
@@ -156,7 +156,7 @@ CREATE TABLE IF NOT EXISTS kid (
 -- the single-blob row's flaw: merging new parents into ONE row re-wrote the
 -- child's WHOLE list per flush — quadratic in a hot window's corpus-sized
 -- fan-in.  Transient duplicates may exist across pages until a base merge;
--- the store's readers (containers(), containersSlice()) dedup.
+-- the store's reader (containersSlice()) dedups.
 -- The (child, seq) key is packed into the INTEGER PRIMARY KEY (rowid) as
 -- child·2^8 + seq — exact in a JS double for every valid id, and a child's
 -- pages are one contiguous rowid range.  The geometric merge bounds live page
@@ -323,7 +323,6 @@ export class SQliteStore extends AbstractStore implements Store {
 
   private _insertNode: any = null;
   private _insertKid: any = null;
-  private _selContain: any = null;
   private _selParents: any = null;
   private _selHalo: any = null;
   private _upHalo: any = null;
@@ -994,33 +993,6 @@ export class SQliteStore extends AbstractStore implements Store {
       if (row && row.page.length > 0) out.push(...unpackKids(row.page));
       skip = 0;
       if (out.length >= limit) break;
-    }
-    return out;
-  }
-
-  protected _dbGetContainParents(child: NodeId): NodeId[] {
-    if (!this._selContain) {
-      this._selContain = this.derived!.prepare(
-        "SELECT parents FROM contain WHERE id >= ? AND id < ? ORDER BY id",
-      );
-    }
-    const base = child * SQliteStore.SEQ_SPAN;
-    const rows = this._selContain.all(
-      base,
-      base + SQliteStore.SEQ_SPAN,
-    ) as Array<{ parents: Uint8Array }>;
-    if (rows.length === 0) return [];
-    // Dedup across pages (a pair re-added after its page merged into the base
-    // may repeat in the tail until the next base merge), preserving order.
-    const seen = new Set<NodeId>();
-    const out: NodeId[] = [];
-    for (const r of rows) {
-      for (const p of unpackKids(r.parents)) {
-        if (!seen.has(p)) {
-          seen.add(p);
-          out.push(p);
-        }
-      }
     }
     return out;
   }

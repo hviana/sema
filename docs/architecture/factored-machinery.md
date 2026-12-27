@@ -63,9 +63,9 @@ Each row is a contract that broke at least once when it existed twice:
   matcher family; gates belong to the consumers (`match-project.md`).
 - `witness` / `windowIndex` (`mind/evidence.ts`): order-free W-window coverage,
   the evidence reading (`evidence.md`).
-- `closed` / `admissible` / `advance` / `closeOver` / `unexplainedSpans`
-  (`mind/derivation.ts`): the closure law, its span algebra and its engine
-  (`closure.md`).
+- `born` / `closed` / `admissible` / `advance` / `closeOver` /
+  `unexplainedSpans` (`mind/derivation.ts`): the closure law, its span algebra
+  and its engine (`closure.md`).
 - `Precomputed` (`mind/pipeline-mechanism.ts`): the per-response shared analyses
   (`memoization.md`).
 - `weigh` (`mind/pipeline.ts`): the price, `moves + PASS·unaccounted`

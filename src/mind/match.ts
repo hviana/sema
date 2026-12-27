@@ -317,8 +317,8 @@ export interface AlignGap {
  *  runs of at least W bytes across mismatch gaps.  Each gap's LENGTH is the
  *  pair's own extent (a gap cannot be longer than the bytes it spans) and the
  *  sweep's WORK is proportional to the bytes a run spans (the context's windows
- *  are indexed once, then the query's are walked).  Returns the matched query spans and the
- *  mismatch pairs between consecutive runs.
+ *  are indexed once, then the query's are walked).  Returns the matched query
+ *  spans and the mismatch pairs between consecutive runs.
  *
  *  This is the SEEDED aligner, distinct from {@link alignRuns}: that one finds
  *  every run two structures share anywhere (a weave), this one reads two

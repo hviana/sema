@@ -100,7 +100,7 @@ export class Meter {
   parentProbes = 0;
   /** `chainRun` — one bounded transparent-chain climb. */
   chainRuns = 0;
-  /** `containers` + `containersSlice`. */
+  /** `containersSlice`. */
   containerReads = 0;
   /** `hasContainers` — indexed existence probe. */
   containerProbes = 0;

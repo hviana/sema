@@ -389,12 +389,10 @@ export interface Store {
    *  window's NEIGHBOURHOOD, every context holding such a chunk, not only the
    *  contexts holding the window (saturation.md).  Kept apart from
    *  {@link parents} — the
-   *  structural climb is untouched; {@link containers} serves the climbing
+   *  structural climb is untouched; {@link containersSlice} serves the climbing
    *  surface of orphan flat branches durably, where a session-local side
    *  table would be lost on restart.  Idempotent. */
   addContainer(child: NodeId, parent: NodeId): void;
-  /** The chunks recorded by {@link addContainer} as overlapped by `child`. */
-  containers(child: NodeId): NodeId[];
   /** Whether `child` has ANY containment parent — an EXISTS probe that never
    *  unpacks the (occurrence-proportional) packed parents blob. */
   hasContainers(child: NodeId): boolean;
@@ -837,7 +835,6 @@ export abstract class AbstractStore implements Store {
   }
 
   // -- Containment --
-  protected abstract _dbGetContainParents(child: NodeId): NodeId[];
   /** Whether a containment row exists for `child` — no blob unpack. */
   protected abstract _dbContainExists(child: NodeId): boolean;
   /** A page of stored containment parents — partial blob unpack. */
@@ -1580,17 +1577,6 @@ export abstract class AbstractStore implements Store {
       }
     }
     return ids.slice(offset, want);
-  }
-
-  containers(child: NodeId): NodeId[] {
-    if (this.meter) this.meter.containerReads++;
-    const stored = this._dbGetContainParents(child);
-    const buf = this._containBuf.get(child);
-    if (stored.length === 0) return buf ? [...buf] : [];
-    if (!buf) return stored;
-    const merged = new Set<NodeId>(stored);
-    for (const p of buf) merged.add(p);
-    return [...merged];
   }
 
   // ── Walk kids to collect implicit per-byte leaf ids ────────────────────
