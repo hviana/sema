@@ -26,7 +26,7 @@ _instance-based memory_ — not in billions of trained parameters.**
 
 <table align="center">
 <tr>
-<td align="center" colspan="3">No weights. No gradients. No training loop.<br>No neural network. No GPU.</td>
+<td align="center" colspan="3">No weights. No gradients. No training loop. No neural network. No GPU.</td>
 </tr>
 <tr>
 <td align="center" width="33%">♻️<br><kbd>Deterministic</kbd></td>
