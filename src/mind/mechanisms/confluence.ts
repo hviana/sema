@@ -27,12 +27,10 @@
 //     query: shared-with-query windows are the constraint being re-named
 //     (or its scaffolding), so subtracting the query's own window ids
 //     leaves exactly the content the question asks FOR — the open seat;
-//   • the filler/scaffolding separator — the same structural IDF the climb
-//     derives (edgeAncestors' contextsReached): shared content reaching a
-//     corpus minority of contexts is an entity, content reaching a majority
-//     is frame scaffolding.  No statistics, no learning — the same global-
-//     quantity-from-capped-local-probes reading that makes the climb's IDF
-//     work, pointed at a new question.
+//   • the scaffolding separator — the same structural IDF the climb derives
+//     (edgeAncestors' contextsReached): a window reaching a corpus minority of
+//     contexts binds, one reaching a majority is frame; and of several meets
+//     the rarest is taken.
 //
 // HONESTY: the meet can only ever name content that structurally exists in
 // two independently learnt exemplars — an empty intersection yields null and
@@ -181,10 +179,9 @@ export async function confluenceJoin(
   // precondition `query.length < 2W` and CAST's weave live under).  A long
   // stored document holds thousands of W-windows and will hold a FEW of any
   // query's by accident, but accidental sharing is one window (a merged
-  // span of W, at most ~W+overlap bytes: "ow ma", "ys a", "ías " —
-  // observed), never a run ("​ translucent", " featherlight" — the genuine
-  // constraints).  Shard-bound streams are no constraints, and their meets
-  // are connective debris (". Sure,", "ngul" — observed).
+  // span of W, at most ~W+overlap bytes: "ow ma", "ys a"), never a run
+  // (" translucent", " featherlight" — the genuine constraints).  Shard-bound
+  // streams are no constraints, and their meets are connective debris.
   const bindsAConstituent = (cover: Array<[number, number]>): boolean =>
     cover.some(([cs, ce]) => ce - cs >= twoQuanta(W));
 
@@ -203,11 +200,9 @@ export async function confluenceJoin(
     // `isAnother`) holds the question's windows because it asks the same
     // of something else: what it binds is the frame, and the entity its
     // evidence meets another stream at is ITS filler, never what this
-    // question asks about.  Measured on the 2Wiki fixtures: `What is the
-    // place of birth of the composer of film Body Melt?` met `composer` with
-    // `What is the place of birth of Bernard Fanning?` at `Bernard Fanning`,
-    // and his birthplace was voiced — the one reading every consumer of such
-    // a form already refuses by.
+    // question asks about: `What is the place of birth of the composer of film
+    // Body Melt?` would meet `composer` with `What is the place of birth of
+    // Bernard Fanning?` at `Bernard Fanning`.
     if (pre.held.isAnother(cand.anchor, proposed)) {
       ctx.trace?.step(
         "coInstanceStream",
@@ -331,8 +326,8 @@ export async function confluenceJoin(
         // span; each is held by B somewhere, but not in A's order: `The
         // spouse of Nancy Hanks Lincoln is Thomas Lincoln.` wove `oln is
         // Thomas Li` from B's `…Lincoln is Illinois.` and `…of Thomas
-        // Lincoln…`, a run no evidence of B holds, and it was voiced.  A meet
-        // is a run one of B's own texts holds whole (`heldRuns`).
+        // Lincoln…`, a run no evidence of B holds.  A meet is a run one of B's
+        // own texts holds whole (`heldRuns`).
         const bTexts = evidenceOf(b).map((t) => read(ctx, t));
         const spans = woven.flatMap(([s, e]) => heldRuns(aBytes, s, e, bTexts));
         for (const [s, e] of spans) {
@@ -365,7 +360,7 @@ export async function confluenceJoin(
           // country Thomas Lyon-Bowes, Lord Glamis's father is from?` met at
           // `s, 11th Earl of Strathmore and Kinghorne` — the father,
           // `Thomas Lyon-Bowes, 11th Earl of Strathmore and Kinghorne`, whose
-          // name the son's shares — and voiced the cut.  The meet is the
+          // name the son's shares.  The meet is the
           // thing the fact learnt whole around the run (`entitiesIn`).
           const raw = aBytes.subarray(s, e);
           let piece: Uint8Array;
