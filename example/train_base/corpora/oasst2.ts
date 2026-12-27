@@ -10,7 +10,7 @@ import { accumulate, refineItems, type TrainingItem } from "../items.js";
 import { lines } from "../readers.js";
 import { type Corpus, singleUnit } from "../corpus.js";
 
-// ── OpenAssistant/oasst2 (the fourth training stage, after Aya) ──
+// ── OpenAssistant/oasst2 (the third training stage, after Aya) ──
 // oasst2 is a corpus of human↔assistant conversation TREES. Its richest, most
 // stream-friendly artifact is "<date>_oasst2_ready.trees.jsonl.gz": one JSON
 // conversation tree PER LINE, gzip-compressed (a web standard — Decompression
@@ -99,11 +99,9 @@ export function bestOasstPath(root: OasstNode): OasstTurn[] {
  *  ("teachConversation"): each turn is the continuation of all prior turns,
  *  with BARE turn text — NO "User:/Assistant:" labels.  The SHAPE is identical
  *  (cumulative context → next turn); the join string is not, and does not need
- *  to be — that file joins with nothing and this corpus joins with "\n" (see
- *  `accumulate`).  Saying "byte-for-byte", as this comment used to, invites the
- *  reading that the two must agree on a separator.  They must not agree,
- *  because there is nothing to agree about: turn boundaries are offsets, and
- *  the join string is just corpus text. Roles already
+ *  to be: that file joins with nothing and this corpus joins with "\n" (see
+ *  `accumulate`).  Turn boundaries are offsets, and the join string is just
+ *  corpus text. Roles already
  *  alternate by position in an oasst2 best-path (the root is a prompter), so a
  *  label adds nothing the position does not, while a clean continuation matches
  *  the test's recall (predictNext queries bare prior turns) and lets a turn share

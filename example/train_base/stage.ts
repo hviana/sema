@@ -1,9 +1,9 @@
 // train_base/stage.ts — ONE loop, run once per corpus.
 //
-// Every stage in this trainer was the same seven steps — resume-check, build a
+// Every stage of this trainer is the same seven steps — resume-check, build a
 // work-list, acquire each unit, read it, tally it, mark it complete, persist —
 // differing only in where the work-list comes from, what container the bytes
-// are in, and how a row becomes deposits. Those three are now DATA (a
+// are in, and how a row becomes deposits. Those three are DATA (a
 // `Corpus`, declared in corpus.ts), and this file is the loop they are fed to.
 //
 // Nothing but the loop lives here, so no corpus file needs to import it.
@@ -16,7 +16,7 @@ import type { TrainCtx } from "./runtime.js";
 import { DIM, dur, GRN, int, R, RED, YEL } from "./ui.js";
 import { statSync, unlinkSync } from "node:fs";
 
-/** Rows a read could not use, as the log has always reported them: one number.
+/** Rows a read could not use, as the log reports them: one number.
  *  The reader keeps malformed records and adapter-declined rows apart (see
  *  FileResult) because they mean different things, but only a corpus that
  *  declines records BY DESIGN needs the distinction on screen. */
@@ -94,12 +94,10 @@ export async function runStage(ctx: TrainCtx, corpus: Corpus): Promise<void> {
   state.fileTotal = units.length;
   state.unitNoun = corpus.unitNoun ?? "unit(s)";
 
-  // Fix the corpus denominator BEFORE reading anything. It used to grow as each
-  // file was opened, so the bar ran to 100% at the end of every file and fell
-  // back when the next was added — 100%, 50%, 100%, 66%. Both listings report
-  // sizes, so the pending work is knowable up front. Units of unknown size
+  // Fix the corpus denominator BEFORE reading anything, so the bar never falls
+  // back as a file is opened. Both listings report sizes. Units of unknown size
   // (a single-file corpus, whose size arrives with its HEAD) contribute 0 here
-  // and are added when they are opened, as before.
+  // and are added when they are opened.
   const pendingBytes = units
     .filter((u) => !done.has(idOf(u)))
     .reduce((n, u) => n + (u.bytes ?? 0), 0);
@@ -217,7 +215,7 @@ export async function runStage(ctx: TrainCtx, corpus: Corpus): Promise<void> {
     // A shard cut short by the BUDGET is not "done" — leave it resumable so a
     // later run with a bigger budget continues instead of starting over.
     const hitBudget = spent();
-    // The tally is accrued per deposit by the runtime now (see onDeposit), so
+    // The tally is accrued per deposit by the runtime (see onDeposit), so
     // that a cursor taken mid-unit carries a true one. Adding res.examples here
     // as well would count this unit twice.
 

@@ -74,42 +74,45 @@ changes to be stated. The modification statement above satisfies the latter.
 | [google/smol](https://huggingface.co/datasets/google/smol) (SmolSent)                                    | CC BY 4.0                                             | Google LLC                         | Translation pairs                                                                                                                                                                                                                                                     |
 | [CohereLabs/aya_dataset](https://huggingface.co/datasets/CohereLabs/aya_dataset)                         | Apache-2.0                                            | Cohere For AI                      | Human-written prompt/completion                                                                                                                                                                                                                                       |
 | [OpenAssistant/oasst2](https://huggingface.co/datasets/OpenAssistant/oasst2)                             | Apache-2.0                                            | LAION / OpenAssistant contributors | Human-authored dialogue — see §5                                                                                                                                                                                                                                      |
-| [Taskmaster-1/2/3/4](https://github.com/google-research-datasets/Taskmaster)                             | CC BY 4.0                                             | Google LLC                         | Task-oriented dialogue. Only `utterances[].text` is ingested; the `instructions` / `scenario` / `vertical` fields are never read                                                                                                                                      |
+| [Taskmaster-1/2/3/4](https://github.com/google-research-datasets/Taskmaster)                             | CC BY 4.0                                             | Google LLC                         | Task-oriented dialogue. Only `utterances[].text` is ingested, `speaker` saying which turns merge; the `instructions` / `scenario` / `vertical` fields are never read                                                                                                  |
 | [2WikiMultihopQA](https://huggingface.co/datasets/xanhho/2WikiMultihopQA) — **`evidences` triples only** | Apache-2.0 (repo); triples originate in Wikidata, CC0 | Ho et al.; Wikidata contributors   | Only the `evidences` column is ingested. The `context` column (Wikipedia prose, CC BY-SA) is **never read** — see §4. The `question`/`answer` columns are also never deposited, for a capability reason rather than a licence one: they memorise instead of composing |
-| [allenai/soda](https://huggingface.co/datasets/allenai/soda)                                             | CC BY 4.0                                             | Allen Institute for AI             | Social dialogue. Only the `dialogue` column is ingested; `narrative` / `literal` / `head` / `relation` / `tail` are never read. Model-generated provenance — see §5                                                                                                   |
+| [allenai/soda](https://huggingface.co/datasets/allenai/soda)                                             | CC BY 4.0                                             | Allen Institute for AI             | Social dialogue. Only the `dialogue` column is ingested, `speakers` saying which turns merge; `narrative` / `literal` / `head` / `relation` / `tail` are never read. Model-generated provenance — see §5                                                              |
 | [AmazonScience/massive](https://huggingface.co/datasets/AmazonScience/massive)                           | CC BY 4.0                                             | Amazon Science                     | Short multilingual intents. Only the `utt` column is ingested; the slot-annotated `annot_utt` is never read. **Disabled by default** on capability grounds (not licence) — see `MASSIVE` in `example/train_base/corpora/massive.ts`                                   |
 
 ### 3.2 Excluded, and why
 
-| Corpus                                                            | Reason                                                                                                                                                                                                                                                                                                                                                            |
-| :---------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **MuskumPillerum/General-Knowledge**                              | **No licence at all.** The HF repo carries no licence tag and no licence in its card; an earlier header in `example/train_base.ts` (now `corpora/genknow.ts`) claimed MIT without support. Its own card states it "contains a subset of the alpaca dataset", and Alpaca is CC BY-NC 4.0 — **NonCommercial**, incompatible with Sema's commercial licence. See §6. |
-| **PAWS**                                                          | Google's own grant is maximally permissive ("may be freely used for any purpose"), but PAWS-Wiki sentences derive from Wikipedia (CC BY-**SA**) and PAWS-QQP from Quora question pairs under Quora's terms. Because Sema retains text verbatim, the upstream terms would attach to the distributed store. Excluded despite strong measured fit.                   |
-| **Schema-Guided Dialogue (SGD/dstc8)**, **HotpotQA**, **MuSiQue** | CC BY-SA 4.0 — ShareAlike conflicts with dual distribution.                                                                                                                                                                                                                                                                                                       |
-| **2WikiMultihopQA passages**                                      | Wikipedia prose, CC BY-SA. The repo's Apache-2.0 tag does not relicense the text it was built from. Only the Wikidata-derived `evidences` triples are ingested.                                                                                                                                                                                                   |
-| **Alpaca** and derivatives                                        | CC BY-NC 4.0, and generated from OpenAI model outputs.                                                                                                                                                                                                                                                                                                            |
+| Corpus                                                            | Reason                                                                                                                                                                                                                                                                                                                                          |
+| :---------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **MuskumPillerum/General-Knowledge**                              | **No licence at all.** The HF repo carries no licence tag and no licence in its card; its own card states it "contains a subset of the alpaca dataset", and Alpaca is CC BY-NC 4.0 — **NonCommercial**, incompatible with Sema's commercial licence. See §6.                                                                                    |
+| **PAWS**                                                          | Google's own grant is maximally permissive ("may be freely used for any purpose"), but PAWS-Wiki sentences derive from Wikipedia (CC BY-**SA**) and PAWS-QQP from Quora question pairs under Quora's terms. Because Sema retains text verbatim, the upstream terms would attach to the distributed store. Excluded despite strong measured fit. |
+| **Schema-Guided Dialogue (SGD/dstc8)**, **HotpotQA**, **MuSiQue** | CC BY-SA 4.0 — ShareAlike conflicts with dual distribution.                                                                                                                                                                                                                                                                                     |
+| **2WikiMultihopQA passages**                                      | Wikipedia prose, CC BY-SA. The repo's Apache-2.0 tag does not relicense the text it was built from. Only the Wikidata-derived `evidences` triples are ingested.                                                                                                                                                                                 |
+| **Alpaca** and derivatives                                        | CC BY-NC 4.0, and generated from OpenAI model outputs.                                                                                                                                                                                                                                                                                          |
 
 ---
 
 ### 3.3 What each stage actually deposits
 
 A corpus's licence applies to what is ingested, and every stage ingests a strict
-subset of its source. This is the authoritative list.
+subset of its source. This is the authoritative list, in curriculum order
+(`example/train_base/corpora/index.ts`). What a stage reads beside the text it
+deposits (a speaker, a reply's rank, a language code) only selects or merges.
 
-| Stage                    | Columns/fields read                       | Deposit shape                                             |
-| :----------------------- | :---------------------------------------- | :-------------------------------------------------------- |
-| SmolSent                 | `src`, `trg`                              | one `src → trg` (foreign → English) episode per row       |
-| Aya                      | `inputs`, `targets`                       | one question → answer episode                             |
-| oasst2                   | message `text` along the best-ranked path | cumulative-context walk                                   |
-| Taskmaster               | `utterances[].text`                       | cumulative-context walk over speaker-merged turns         |
-| 2Wiki                    | `evidences`                               | per triple: a relation fact and a bare-subject pivot fact |
-| SODA                     | `dialogue`, `speakers`                    | cumulative-context walk over speaker-merged turns         |
-| MASSIVE (off by default) | `utt`                                     | one bare experience                                       |
+| Stage                                    | Text deposited                                                            | Deposit shape                                             |
+| :--------------------------------------- | :------------------------------------------------------------------------ | :-------------------------------------------------------- |
+| SmolSent                                 | `src`, `trg`                                                              | one `src → trg` (foreign → English) episode per row       |
+| Aya                                      | `inputs`, `targets`                                                       | one question → answer episode                             |
+| oasst2                                   | message `text` along the best-ranked path, of trees of four turns or more | cumulative-context walk                                   |
+| Taskmaster                               | `utterances[].text`                                                       | cumulative-context walk over speaker-merged turns         |
+| 2Wiki                                    | `evidences`                                                               | per triple: a relation fact and a bare-subject pivot fact |
+| SODA                                     | `dialogue` (the first 120,000 rows by default)                            | cumulative-context walk over speaker-merged turns         |
+| MASSIVE (off by default)                 | `utt`                                                                     | one bare experience                                       |
+| General-Knowledge (off by default, §3.2) | `Question`, `Answer`                                                      | one question → answer episode                             |
 
 Everything else in those sources — Taskmaster's `instructions`/`scenario`,
 2Wiki's `context`/`question`/`answer`, SODA's `narrative`/`literal`/`head`/
-`relation`/`tail`, MASSIVE's `annot_utt` — is **not read** and therefore not
-distributed in a trained store.
+`relation`/`tail`, MASSIVE's `annot_utt` — is **never deposited** and therefore
+not distributed in a trained store.
 
 ---
 
@@ -154,7 +157,6 @@ Stores published before this file was written — including those under
 rows), whose licence status is described in §3.2. Those artifacts should be
 treated as **not redistributable** until retrained without that stage.
 
-The stage is now **disabled by default** in
-`example/train_base/corpora/genknow.ts` (`GENKNOW=0`). The adapter code remains
-so the stage can be re-enabled for local experiments; a store trained with
-`GENKNOW=1` must not be distributed.
+The stage is **disabled by default** in `example/train_base/corpora/genknow.ts`
+(`GENKNOW=0`). The adapter code remains so the stage can be re-enabled for local
+experiments; a store trained with `GENKNOW=1` must not be distributed.

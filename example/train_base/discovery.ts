@@ -21,12 +21,8 @@ export type Note = (msg: string) => void;
 
 /** One listed file: where it is, and how big it is.
  *
- *  The SIZE is carried because the panel is otherwise dishonest. Corpus
- *  progress used to be measured against a total that GREW as each file was
- *  opened, so the bar ran to 100% at the end of every file and then fell back
- *  when the next one was added — 100%, 50%, 100%, 66%… Both listing APIs
- *  already return the size, so the denominator can simply be known before the
- *  first byte is read. */
+ *  The SIZE is carried so that corpus progress is measured against a total known
+ *  before the first byte is read, not one that grows as each file is opened. */
 export interface Listed {
   path: string;
   /** Bytes, or 0 when the source did not say. */

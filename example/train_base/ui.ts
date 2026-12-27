@@ -76,17 +76,14 @@ export interface ProgState {
   bytesRate: number; // rolling source bytes/s (drives the corpus ETA)
   fileIndex: number; // 1-based
   fileTotal: number;
-  /** What this stage's units ARE ("translation file(s)", "shard(s)"). The panel
-   *  used to say "languages" for every corpus — true only of SmolSent, and
-   *  plainly wrong while reading Parquet shards or dialogue files. */
+  /** What this stage's units ARE ("translation file(s)", "shard(s)"). */
   unitNoun: string;
   filePath: string; // language display name
   fileSize: number; // bytes of current file
   fileExamples: number; // examples ingested from the current file
   /** "list" is the work-list call — an HF/GitHub tree fetch, which can wait
-   *  minutes behind a rate limit and had no way to say so: the panel simply
-   *  kept showing the PREVIOUS stage's file as though it were still being
-   *  processed. */
+   *  minutes behind a rate limit: the panel says so, rather than keep showing
+   *  the previous stage's file. */
   activity: "download" | "process" | "list" | "idle";
   dlSpeed: number; // bytes/s, or 0
   dlDone: number; // bytes downloaded so far for the current download (live)

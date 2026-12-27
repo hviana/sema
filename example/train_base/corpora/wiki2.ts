@@ -14,8 +14,8 @@ import { convertedParquetUnits } from "./converted-parquet.js";
 // ── 2WikiMultihopQA — the `evidences` TRIPLES only (the composition stage) ──
 // Each row carries `evidences`: a JSON string of (subject, relation, object)
 // triples that CHAIN — one triple's object is the next's subject. 72.5% of rows
-// carry such a chain (measured over 4,000 rows), and those triples are the only
-// representation measured to make Sema compose a two-hop answer at all.
+// carry such a chain (measured over 4,000 rows): a second hop has a learnt fact
+// to step to.
 //
 // TWO COLUMNS ARE DELIBERATELY NOT READ, one for licence reasons and one for
 // capability reasons:
@@ -60,38 +60,18 @@ const MAX_WIKI2_FIELD_CHARS = Math.max(
 // This is the only stage whose purpose is COMPOSITION: answering a question
 // whose answer no single deposited fact contains. Sema composes by grounding
 // hop 1, then pivoting on the longest unconsumed learnt context that the
-// grounded answer CONTAINS (`reason`/`pivotStep`), so the pivot target must
-// itself be a deposited context. Each triple therefore deposits TWO facts:
+// grounded answer CONTAINS (`pivotStep`, src/mind/reasoning.ts), so the pivot
+// target must itself be a deposited context. Each triple therefore deposits TWO
+// facts:
 //
 //     "<subject> <relation>"  →  "The <relation> of <subject> is <object>."
 //     "<subject>"             →  "The <relation> of <subject> is <object>."
 //
 // The second is the PIVOT FACT. Without it the bare entity naming hop 2's
-// subject is not a learnt context, so the chain is structurally unreachable no
-// matter what the rest of the pipeline does.
+// subject is not a learnt context, and nothing the first hop reaches leads on.
 //
-// MEASURED on 200 real chained dev rows, depositing triples only and asking the
-// dataset's own composed questions (D = 1024, seed 7):
-//
-//   relation fact only          240 deposits    5/120 ( 4%)   pivotStep  0
-//   relation + pivot fact       800 deposits   44/200 (22%)   pivotStep 31
-//
-// A 5x improvement, and the only variant where the second hop fires at all.
-//
-// REJECTED ALTERNATIVE, so it is not re-tried blind: depositing the pivot fact
-// only for subjects that also appear as an OBJECT within the same row's
-// evidences (a row-local "something can pivot into this" test) cut deposits 25%
-// (800 → 600) but cost composition — 41/200 (20.5%) with pivotStep down to 21,
-// because real chains also run BETWEEN rows. Composition is this stage's entire
-// justification, so the deposits are worth keeping.
-//
-// The residual ~78% is a KNOWN, previously-recorded limitation and not a defect
-// in this adapter: the climb elects a topic rather than a relation, so a
-// question phrased "When did X's father die?" does not align with the Wikidata
-// property label "date of death". Failure is dominated by hop 2 never firing,
-// not by a wrong hop 2. Answer-shape breakdown at N = 120: entity answers
-// 23/106, date answers 2/14 — dates are worse, but not the cliff an earlier
-// note suggested, which is why no object-shape filter is applied here.
+// It is deposited for EVERY subject, not only for those that are an object in the
+// same row's evidences: chains also run between rows.
 // ═══════════════════════════════════════════════════════════════════════
 
 /** One (subject, relation, object) triple from a 2Wiki `evidences` cell. */

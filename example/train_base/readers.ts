@@ -33,8 +33,7 @@ export type RowAdapter = (row: unknown) => TrainingItem[] | null;
 /** What a read produced. `skipped` and `unusable` are deliberately SEPARATE:
  *  a line that failed to parse is a defect in the file, while a row the adapter
  *  declined is a normal, expected outcome for a corpus being filtered (oasst2
- *  drops every single-turn tree by design). Collapsing them — as the two
- *  original line readers each did, in opposite directions — makes one of the
+ *  drops every single-turn tree by design). Collapsing them would make one of the
  *  two log lines a lie. */
 export interface FileResult {
   examples: number; // deposits made
@@ -60,18 +59,13 @@ export interface ReadContext {
    *  rows of one 86.7 MB SODA shard) and reports them as "unusable" when
    *  nothing was wrong with them, which is a lie in the run log.
    *
-   *  Measured honestly: on that shard the wall time did NOT improve (2m 35s ->
-   *  2m 37s), because a budgeted run is dominated by depositing the rows it DID
-   *  take, not by scanning past the ones it did not. The win here is a truthful
-   *  log and the CPU/allocation of ~143k skipped row decodes, not elapsed time.
-   *  A larger shard past a small budget is where the decode cost would show. */
+   *  The win is a truthful log and the decodes spared, not elapsed time: a
+   *  budgeted run is dominated by depositing the rows it DID take. */
   shouldStop?: () => boolean;
 
   /** Rows to SKIP before depositing anything — the position a previous run
-   *  reached, taken from the durable cursor (see runtime.ts). Resume used to
-   *  mean "re-read this unit from the top", which was safe but re-deposited
-   *  everything already stored and counted it a second time; the store then
-   *  reported up to 77% more examples than it held.
+   *  reached, taken from the durable cursor (see runtime.ts), so that a
+   *  resume neither re-deposits what is stored nor counts it a second time.
    *
    *  Skipping is only sound because the cursor is written in the SAME COMMIT
    *  that flushes the deposits it counts, so a row before the cursor is
@@ -150,8 +144,7 @@ const blank = (): FileResult => ({
  *
  *  ONE reader serves both the plain JSONL sources and the gzipped oasst2 tree
  *  dump: the only difference between them is a `DecompressionStream("gzip")` in
- *  the pipeline, and duplicating an 80-line splitter to express that was how
- *  the two copies drifted apart in the first place.
+ *  the pipeline.
  *
  *  Lines are split without buffering the whole file OR an unbounded line: a
  *  record longer than `maxLineChars` is dropped (counted `skipped`) and the
@@ -246,10 +239,7 @@ async (filePath, toItems, rc) => {
   } finally {
     // CANCEL, not releaseLock: a read that returns early (a budget, the MAX_MB
     // cap, a signal) leaves the file source open otherwise, to be closed
-    // whenever the collector gets to it. Measured, that is tidiness rather than
-    // a leak — 300 abandoned reads peaked at 42 open descriptors against 38
-    // with cancel — but "closed when we are done with it" is the cheaper thing
-    // to reason about, and cancel releases the lock too.
+    // whenever the collector gets to it; cancel releases the lock too.
     try {
       await reader.cancel();
     } catch { /* already closed */ }
@@ -314,9 +304,7 @@ export const jsonArray = (): Reader => async (filePath, toItems, rc) => {
  *  read loop could not advance.
  *
  *  A writer that omits `total_byte_size` yields `groupBytes <= 0`; the batch is
- *  then the whole group, which is exactly the behaviour this replaced. That
- *  fallback is safe for every file we read today (all three report it) and
- *  degrades to the old memory profile rather than to a wrong result. */
+ *  then the whole group: more memory, never a wrong result. */
 export function parquetBatchRows(
   rgRows: number,
   groupBytes: number,

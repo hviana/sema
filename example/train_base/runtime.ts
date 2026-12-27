@@ -129,7 +129,7 @@ export interface TrainCtx {
   ): Promise<AcquiredFile | null>;
   /** Persist the resume record: completed units, counters, per-corpus tally,
    *  and the in-flight unit's cursor. `unitDone` CLEARS the cursor — the unit
-   *  is recorded in `completedFiles` now, so a position inside it is meaningless
+   *  is recorded in `completedFiles`, so a position inside it is meaningless
    *  and must not be left behind for the next run to apply. */
   persist(completedFiles: string[], unitDone?: boolean): Promise<void>;
   /** Restore counters and the tally from the store, and announce the resume. */
@@ -141,11 +141,9 @@ export interface TrainCtx {
 /** A durable position inside a unit that is not finished, together with the
  *  counters that describe exactly the data behind it.
  *
- *  The counters travel WITH the position for one reason: they have to agree. A
- *  resume that restored the store's running totals but re-read the unit from the
- *  top counted the same deposits twice, and every interruption inflated the
- *  figures again — measured at +77% (16,000 examples reported as 28,283) after
- *  six interruptions of one corpus. Restoring the pair together makes the
+ *  The counters travel WITH the position because they have to agree: a resume
+ *  that restored the store's running totals but re-read the unit from the top
+ *  would count the same deposits twice. Restoring the pair together makes the
  *  reported numbers describe the store, however many times it was interrupted.
  *
  *  `rows` is what the reader counts, so its unit is reader-specific — non-blank
@@ -788,11 +786,10 @@ export function createRuntime(opts: RuntimeOptions): TrainCtx {
       shutdown.abort(); // unblock any straggling fetch/pipeTo
       tick(true);
       // An interrupted run is not a completed one, in the store or in the exit
-      // code. Both used to say otherwise: `completedAt` was stamped on every
-      // path, and Ctrl+C exited 0, so nothing downstream — a supervisor, a
-      // later inspection of the store — could tell a finished curriculum from
-      // one that was killed halfway. A MAX_MB cap DOES count as finished: the
-      // run stopped where it was asked to, which is why it reports "done".
+      // code, so a supervisor, or a later inspection of the store, can tell a
+      // finished curriculum from one that was killed halfway. A MAX_MB cap DOES
+      // count as finished: the run stopped where it was asked to, which is why it
+      // reports "done".
       const completed = !ctx.stopRequested;
       journal.event(completed ? "done" : "interrupted", counts(), { why });
       await store.setMeta(
@@ -861,8 +858,7 @@ export function createRuntime(opts: RuntimeOptions): TrainCtx {
         await store.close();
       } catch { /* best effort */ }
       // 130 is the conventional "killed by SIGINT" code, and it is what the
-      // second-signal and watchdog paths already exit with — so all three ways
-      // an interrupted run can end now agree.
+      // second-signal and watchdog paths exit with too.
       process.exit(completed ? 0 : 130);
     },
   };

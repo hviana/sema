@@ -34,9 +34,7 @@ const SMOLSENT_PAIRS = (process.env.SMOLSENT_PAIRS ?? "")
 // The resume id PREFIX for the SmolSent stage; one completed-files entry per
 // file (e.g. "smolsent::ha_en.jsonl").
 const SMOLSENT_ID = "smolsent";
-// Which direction(s) of a translation pair to deposit. Was effectively "both",
-// and that is now the default NO longer, for a reason measured rather than
-// assumed.
+// Which direction(s) of a translation pair to deposit.
 //
 // SmolSent's English side is a SHARED POOL translated into every language: row
 // id 0 of smolsent/ha_en.jsonl, zu_en.jsonl and am_en.jsonl all carry the SAME
@@ -53,16 +51,11 @@ const SMOLSENT_ID = "smolsent";
 //                                  sentence is deposited over and over with a
 //                                  different answer each time.
 //
-// So dropping trg2src is not merely a corpus-size economy (it halves the
-// largest stage, which was 60.9% of all examples in the last trained store); it
-// removes a genuine ambiguity pathology. Set SMOLSENT_DIRECTIONS=both to
-// restore the old behaviour, or trg2src for English->foreign only.
-//
-// WHAT THE CUT DOES NOT DO, measured on a three-pair store: asking the English
-// sentence still ANSWERS with a foreign rendering, because the engine can reach
-// a shared continuation's predecessors on its own. What is removed is the
-// DEPOSITED forward ambiguity — one context carrying ~100 competing
-// continuations — not every reverse association.
+// So only src2trg is deposited: trg2src would double the stage and give one
+// context ~100 competing continuations. SMOLSENT_DIRECTIONS=both deposits the
+// two, trg2src the English -> foreign one alone. Asking the English sentence can
+// still answer with a foreign rendering, reached from the shared continuation
+// back to what leads to it.
 const SMOLSENT_DIRECTIONS = env("SMOLSENT_DIRECTIONS", "src2trg")
   .trim().toLowerCase();
 const SMOLSENT_SRC2TRG = SMOLSENT_DIRECTIONS !== "trg2src";
@@ -82,9 +75,9 @@ const MAX_SMOLSENT_CHARS = Math.max(
 // translation into another language — "two names for one meaning". This is the
 // cross-language concept SEMA fuses (see test/05-concepts.test.mjs: "ice" and
 // "hielo" become one concept because they share company, so a fact about one
-// transfers to the other). So a pair is rendered as BIDIRECTIONAL translation
-// FACTS — (src → trg) and (trg → src) — binding the two phrasings as one
-// concept at recall time, in both directions. Two facts, no experiences and no
+// transfers to the other). So a pair is rendered as a translation FACT,
+// (src → trg) and, where SMOLSENT_DIRECTIONS asks for it, (trg → src): no
+// experiences and no
 // cumulative walk: a sentence pair is not multi-turn, and a bare sentence on its
 // own carries no relation to point at.
 // ═══════════════════════════════════════════════════════════════════════

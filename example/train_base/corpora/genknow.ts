@@ -10,17 +10,16 @@ import { refineItems, type TrainingItem } from "../items.js";
 import { jsonArray } from "../readers.js";
 import { type Corpus, singleUnit } from "../corpus.js";
 
-// ── MuskumPillerum/General-Knowledge (the fourth training stage, after oasst2) ──
+// ── MuskumPillerum/General-Knowledge (the last training stage) ──
 // A ~37.6k-row general-knowledge Q&A set: each row is a single {Question, Answer}
 // pair. A row is a pure RELATION (question → answer), so it becomes exactly ONE
 // FACT, identical in shape to the Aya stage. It ships as a single JSON array
 // file (output.json); we DOWNLOAD it and stream the array. GENKNOW_URL overrides
 // the source.
 //
-// DISABLED BY DEFAULT ON LICENCE GROUNDS (2026-08-13). The HF repo carries NO
-// licence tag and no licence in its card — an earlier header in this file
-// claimed MIT without support — and its own dataset card states it "contains a
-// subset of the alpaca dataset". Alpaca is CC BY-NC 4.0: NonCommercial, which
+// DISABLED BY DEFAULT ON LICENCE GROUNDS. The HF repo carries NO licence tag and
+// no licence in its card, and that card states it "contains a subset of the
+// alpaca dataset". Alpaca is CC BY-NC 4.0: NonCommercial, which
 // conflicts with Sema's commercial licence. Because a Sema store retains its
 // training text VERBATIM, an unlicensed corpus inside it makes the whole
 // artifact undistributable. See DATASETS.md §3.2. GENKNOW=1 re-enables the

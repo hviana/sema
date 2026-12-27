@@ -148,13 +148,11 @@ export async function downloadFile(
 
       // `content-length` describes the bytes ON THE WIRE. When the server
       // applied a content-coding, fetch hands us the DECODED body, so the
-      // header no longer describes what gets written to disk and the integrity
+      // header does not describe what gets written to disk and the integrity
       // guard below must not use it. Measured: raw.githubusercontent.com sends
       // `content-encoding: gzip` with content-length 110,928 for a file that
       // decodes to 1,607,931 bytes — a size check against that rejects every
-      // healthy download. (The bug stayed latent because Hugging Face sends
-      // `content-encoding: br` and NO content-length, leaving total = 0, which
-      // already disables the guard.)
+      // healthy download.
       const encoding = (res.headers.get("content-encoding") ?? "").trim()
         .toLowerCase();
       const decoded = encoding !== "" && encoding !== "identity";

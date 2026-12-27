@@ -1,14 +1,11 @@
 // train_base/watchdog.ts — the stall watchdog, watching from OUTSIDE the loop
 // it watches.
 //
-// A hang must become a resume, never a zombie (runtime.ts).  The check used to
-// be a timer in the training thread, and that thread is the thing that hangs:
-// ingestion holds the event loop for minutes at a time (83 s measured), a
-// blocked loop runs no timer, and so the one failure the watchdog exists for
-// was the one it could not see.  It also read the wall clock, so a machine
-// back from three hours of suspend looked like three hours without progress.
+// A hang must become a resume, never a zombie (runtime.ts).  The training thread
+// is the thing that hangs: ingestion holds the event loop for minutes at a time
+// (83 s measured), and a blocked loop runs no timer.
 //
-// Here the check runs in a worker.  The run's beats are a counter in shared
+// So the check runs in a worker.  The run's beats are a counter in shared
 // memory, written by a plain store — no message, no await, so a thread that
 // never yields still shows its progress; the worker reads it against the
 // MONOTONIC clock, which does not move while the machine sleeps.  On a stall

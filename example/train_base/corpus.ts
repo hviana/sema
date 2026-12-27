@@ -55,7 +55,7 @@ export interface LogStyle {
 }
 
 export interface Corpus {
-  /** Tally key AND resume-id prefix. Compatibility surface — see the header. */
+  /** Tally key AND resume-id prefix. Changing it orphans what a store recorded. */
   id: string;
   /** Human name: the panel, the skip notices, the listing-failure message. */
   label: string;
@@ -71,7 +71,7 @@ export interface Corpus {
    *  stage.ts. */
   maxRows?: number;
   /** Noun for the "N/M ___ to train" announcement. Absent ⇒ no announcement,
-   *  which is what a single-unit corpus has always done. */
+   *  which is what a single-unit corpus does. */
   unitNoun?: string;
   /** Keep a file that came from the CACHE after a complete read. Only oasst2
    *  does this: every other corpus deletes whatever acquire() handed it. */
@@ -80,7 +80,7 @@ export interface Corpus {
 }
 
 /** The string a store records once this unit is finished. ONE rule, no
- *  exceptions — see the file header for why there used to be two. */
+ *  exceptions. */
 export const unitIdOf = (corpus: Corpus, unit: Unit): string =>
   `${corpus.id}::${unit.key}`;
 
