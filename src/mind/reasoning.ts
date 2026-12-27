@@ -66,8 +66,7 @@ function meterTransition(
  *  that the ASKER already holds: an answer is the asker's material plus what the
  *  corpus added, the fact's own value, and only the former was spoken for —
  *  re-entering it walks back to the question.  The latter is what a chain
- *  continues THROUGH (measured on 133 held-out 2Wiki compositional questions: 3
- *  pivot steps in all while every recognised form was consumed).  Witnessed
+ *  continues THROUGH.  Witnessed
  *  exactly, as `chooseNext`'s exact tier reads the question; a form below one
  *  window cannot be witnessed, and is consumed.
  *
@@ -115,11 +114,12 @@ export function spokenFor(
  *  continuation — and the law admits.  The chain ends where it stops (no pivot, no
  *  forward step, no question material carried), never at a count: `spokenOf`,
  *  what the grounding spoke for, and every node passed are not revisited, and
- *  nothing `withheld` is entered ({@link spokenFor}).  Its preamble — the two guards that say the question
- *  was already answered by the query's own position in the graph, and the
- *  pre-consumption of what the grounding spoke for — runs on the FIRST offer,
- *  against the state the engine hands it; a guard that fires makes that first
- *  offer `null`, so the walk ends where it begins and reports nothing more. */
+ *  nothing `withheld` is entered ({@link spokenFor}).  Its preamble — the guard
+ *  that says the question was already answered by its own position in the graph,
+ *  and the pre-consumption of what the grounding spoke for — runs on the FIRST
+ *  offer, against the state the engine hands it; a guard that fires makes that
+ *  first offer `null`, so the walk ends where it begins and reports nothing
+ *  more. */
 export function walkLayer(
   ctx: MindContext,
   query: Uint8Array,
@@ -127,7 +127,7 @@ export function walkLayer(
   pre: Precomputed,
   withheld: readonly Uint8Array[] = [],
 ): ClosureLayer {
-  /** The preamble ran (on the first offer), and whether a guard stopped it. */
+  /** The preamble ran (on the first offer), and whether the guard stopped it. */
   let begun = false;
   let stopped = false;
   let groundedId: number | null = null;
@@ -138,8 +138,7 @@ export function walkLayer(
   // reverse fan-in (and a hub context's forward fan-out) is corpus-sized, and
   // no per-hop operation may grow with the corpus.  The cap follows the one
   // convention every fan-out decision uses (first √N in the relation's own
-  // read order); a pivot suppressed only by a beyond-cap neighbour may now
-  // fire — the same visibility trade chooseNext documents.
+  // read order).
   const bound = hubBound(ctx);
   const consumed = new Set<number>();
   /** The windows each product of this derivation holds — what of the question
@@ -154,8 +153,7 @@ export function walkLayer(
     spoken.push(windowIndex(offsetCanon(ctx, product), ctx.space.maxGroup));
     unsaid = null;
   };
-  /** `prev` lets a caller hand in an already-read reverse-edge list — hop 0
-   *  reuses the guard's, below, instead of re-reading it. */
+  /** `prev` lets a caller hand in an already-read reverse-edge list. */
   const consumeNode = (
     id: number | null,
     prev?: readonly number[],
@@ -182,12 +180,6 @@ export function walkLayer(
     // broad structural gate; pinned by test/31-audit.
     const qId = pre.queryResolved;
     if (qId !== null && ctx.store.prevCount(qId, 1) > 0) {
-      // THE ECHO GUARD, NAMED — the audit's point 1 could not attribute two real
-      // walks that stopped with no note at all, and this is where one of them went:
-      // the query IS a learnt continuation, so the reasoner returns the grounded
-      // read-out and never offers anything.  Without this note the walk looks like
-      // an unexplained stop; with it, "no note" can only mean the offer was never
-      // asked.  No decision changes: the guard returns exactly where it did.
       ctx.trace?.step(
         "echoGuard",
         [rItem(query, "query")],
@@ -197,18 +189,12 @@ export function walkLayer(
       return false;
     }
 
-    // Hop 0's resolve and reverse read, computed once and handed down to the
-    // loop (`groundedId`, `groundedPrev`).  (A guard that stopped here when the
-    // grounded answer is one of the query's own continuations — "answered
-    // directly" — was measured redundant with the walk's own stops over the
-    // suite and three 2Wiki fixtures, and removed.)
+    // Hop 0's resolve and reverse read, computed once for the loop.
     groundedId = resolve(ctx, answer);
     groundedPrev = groundedId === null
       ? null
       : ctx.store.prevFirst(groundedId, bound);
-    // Pre-consume whatever the grounding stage already spoke for.  (Widening
-    // each node to its halo siblings — one ANN query per node — was measured
-    // to change no answer, and removed.)
+    // Pre-consume whatever the grounding stage already spoke for.
     for (const id of spokenOf) consumeNode(id);
     return true;
   };
@@ -272,37 +258,23 @@ export function walkLayer(
     }
     if (ctx.meter) ctx.meter.offerRuns += 1;
     const cur = d.product;
-    // The first step's `cur` IS the grounding's product, so the guard above
-    // already resolved it and read its reverse edges — reuse both.
+    // The first step's `cur` IS the grounding's product, resolved and read by the
+    // preamble.
     const curId = hop === 0 ? groundedId : resolve(ctx, cur);
     consumeNode(curId, hop === 0 ? groundedPrev ?? undefined : undefined);
     hop++;
 
     // Forward-absorb: the answer is itself a learnt form, and what it leads to
     // is a step like any other: named by the question, or paid for by what it
-    // still owes.  What leads on and
-    // nothing leads to is a context, no answer yet: what follows it is the first
-    // the question is told.
-    // THE READ, KEPT — its LENGTH is free and it is the only instrument the
-    // bound has: a read that came back full may have been cut off, and a read
-    // that came back short did not.  No second read is paid for this.
+    // still owes.  What leads on and nothing leads to is a context, no answer
+    // yet: what follows it is the first the question is told.
+    //
+    // A read that came back full may have been cut off, one that came back short
+    // was not.
     const outs = curId !== null ? ctx.store.nextFirst(curId, bound) : [];
     const saturated = outs.length >= bound;
-    // THE RE-REACH, NAMED — the audit's structural-identity case (its test G), and
-    // the silent path it hid in.  MEASURED, and this is the point's closure: across
-    // thirteen real questions on the trained store — the roteiro's ten plus three —
-    // this note fires ZERO times.  The case, if it exists in this engine, is not on
-    // that material.  It is not unimplementable, it is unobserved, and the audit's
-    // own rule is that an unobserved claim stays declared as unobserved: a
-    // distinction between legitimate convergence and a cycle cannot be implemented
-    // responsibly before it is seen, and the brief's section 13 puts measurement
-    // before code.  What exists here is the instrument that will show it the moment
-    // it happens.  When every successor of the current product has already
-    // been spoken for, the absorb above is skipped WITHOUT a word and the walk
-    // falls to the pivot: the same structure reached again is indistinguishable
-    // from having none.  This note does not change the decision — it makes the
-    // state observable first, because the distinction between a legitimate
-    // convergence and a cycle cannot be implemented responsibly until it is seen.
+    // Every successor of the product was already spoken for: the same structure
+    // reached again, told apart in the rationale from having none.
     if (
       curId !== null && outs.length > 0 && !outs.some((n) => !consumed.has(n))
     ) {
@@ -352,11 +324,8 @@ export function walkLayer(
     }
 
     if (saturated) {
-      // THE BUDGET, NAMED — the audit's point 2.  `nextFirst` is read with a cap
-      // (`hubBound`), so a saturated read may have hidden a continuation, and the
-      // walk would end as if none existed.  The note says MAY, because the length
-      // cannot tell a full read from a truncated one; it can only tell that this
-      // is where a cut would have happened.
+      // The length cannot tell a full read from a truncated one, so the note says
+      // MAY.
       ctx.trace?.step(
         "readBoundSaturated",
         [rItem(cur, "answer")],
@@ -481,13 +450,8 @@ export function walkLayer(
     const p = pending;
     pending = null;
     if (p === null || p.kind !== "pivot") return;
-    // THE BRAKE, MADE VISIBLE — and it is now the LAW's refusal, reported
-    // where it happened.  The reasoner declines a step that carries none of
-    // the material the grounding left unaccounted.  A refusal that leaves no
-    // trace is the kind of silent cut AGENTS §6 forbids: the rationale is
-    // where a reader learns that an extension was declined for want of
-    // question material, and where the next person sees why the chain stopped
-    // here.  Measured with the check disabled, test/110 and test/116 fail.
+    // A refusal is reported where it happened: the step carries none of the
+    // material the grounding left unaccounted (test/110, test/116).
     const left = spanBytes(at.remainder);
     ctx.trace?.step(
       "pivotRefused",
@@ -498,16 +462,9 @@ export function walkLayer(
     );
   };
 
-  // THE WALK'S OWN ENDING, NAMED — the audit's point 1.  Every stop INSIDE the
-  // offer now has a note, but a walk can also end without the offer ever being
-  // asked, or after a step the law took and then found nothing to follow: those
-  // ended as "no note at all", indistinguishable from a mechanism that never ran.
-  // Two endings cover every remaining case, and together they make a silent stop
-  // impossible — which is what the `Offer` contract needs, because `null` is read
-  // as exhaustion and exhaustion must be a statement, not an absence.  A walk a
-  // guard stopped reports nothing here: the guard already said why (or, for the
-  // answered-directly guard, the answer IS the read-out), exactly as before the
-  // walk became a layer.
+  // Every stop INSIDE the offer has its own note; a walk that ends with nothing
+  // to follow is told here, so no stop is silent.  One the guard stopped already
+  // said why.
   const onEnd = (d0: DerivationState, closed_: DerivationState): void => {
     if (stopped) return;
     t ??= ctx.trace?.enter("reason", [rItem(startedFrom, "grounded")]);
@@ -531,18 +488,12 @@ export function walkLayer(
       );
     }
 
-    // INSTRUMENTATION ONLY — the extension's two facts, untraced (meter.ts
-    // contract 1: a counter never reaches a decision).  They are what a caller
-    // needs to PRICE the extension instead of taking it unconditionally, and both
-    // are now read off the state the law advanced rather than accumulated beside
-    // it: the work it did is the cost it accumulated, and the material it carried
-    // is the accounting the law's witnesses added.
+    // INSTRUMENTATION ONLY, untraced (meter.ts contract 1: a counter never
+    // reaches a decision): what the extension cost and what it accounted for,
+    // read off the state the law advanced.
     const steps = closed_.cost - d0.cost;
     if (ctx.meter) {
       ctx.meter.reasonSteps += steps;
-      // The accounting the law's witnesses added, summed by the law's own function
-      // over the tail of the state's list — and computed ONLY when a meter is
-      // attached.
       ctx.meter.reasonAccountedBytes += spanBytes(
         closed_.accounted.slice(d0.accounted.length),
       );
@@ -554,8 +505,7 @@ export function walkLayer(
         resolve(ctx, closed_.product) ?? undefined,
       )],
       // A FIXPOINT: no further step was offered, or the law refused the one that
-      // was.  There is no allowance to exhaust, so the note is true by
-      // construction.
+      // was.
       "the multi-hop chain's end",
     );
   };
@@ -623,10 +573,6 @@ export function fusionLayer(
   const offer: Offer = async (state) => {
     if (offered) return null;
     offered = true;
-    // THE STATE, NOT BARE BYTES: fusion is one more transition of the derivation
-    // the walk returned, so it reads that state's product and hands back a state.
-    // Its own structural gates stay here — this is the layer that can resolve
-    // those witnesses, and the law never re-derives one.
     const primary = state.product;
     // WHAT THE ANSWER LEAVES UNEXPLAINED IS A QUESTION OF ITS OWN.  Each stretch
     // the derivation did not price, of the least a composition stands on, is
@@ -775,19 +721,9 @@ export function fusionLayer(
     // THE FACT IS THE FUSED ANSWER, not the call: every early return above hands
     // back `primary` untouched.  Untraced on purpose (meter.ts contract 1).
     if (ctx.meter) ctx.meter.fuseRuns++;
-    // A FUSION IS A TRANSITION, and the only one in the engine that can splice the
-    // QUESTION'S OWN material into the product.  So it is OFFERED to the law rather
-    // than built by hand: the law reads the window the fused product holds — the
-    // same reading the carries admission uses, one definition — accounts for the
-    // span it carried, and lets the question's remainder drain on EVIDENCE.  A
-    // fusion that carries nothing consumes nothing, because the reading finds no
-    // window.
-    //
-    // THE LAW'S REFUSAL IS FINAL.  The only state it refuses a fusion against is a
-    // supplied fixed point (`reaches` is always declared here), and the engine
-    // enters no layer for one — so there is no hand-built fallback: a fusion the
-    // law refuses is not taken (measured: no response in the suite reaches the
-    // refusal).
+    // A FUSION IS A TRANSITION, offered to the law like any other: the question's
+    // remainder drains by the window the fused product holds, and one that carries
+    // nothing consumes nothing.
     const fusedT: Continuation = {
       product: out,
       contains: true,

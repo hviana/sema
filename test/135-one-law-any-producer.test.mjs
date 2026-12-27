@@ -1,8 +1,7 @@
 // 135-one-law-any-producer.test.mjs — the law over REAL states, from different
 // producers, with the same verdicts.
 //
-// THE CLAIM THE EXTRACTION HAS TO EARN, and the one test/133 and test/134 do not
-// reach: composition means a product is consumable by ANY transition the law
+// What test/133 and test/134 do not reach: composition means a product is consumable by ANY transition the law
 // admits, and the law never asks who produced it.  133 shows that over synthetic
 // states and one provenance label each; 134 shows it against the engine's own
 // refusal on ONE fixture.  This file takes the states the ENGINE actually

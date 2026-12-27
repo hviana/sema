@@ -1,35 +1,14 @@
 // 110-the-reasoner-stops-when-the-question-is-answered.test.mjs — EXTENSION: a
 // further chain link must not change the answer to a question already answered.
 //
-// THE GAP THIS CLOSES.  Every stopping condition in the pivot loop judged the
-// ANSWER; none asked whether the QUESTION was satisfied (reasoning.ts says so
-// in its own words).  Measured on a three-link chain, the reasoner took ONE hop
-// MORE than the question needed and REPLACED the satisfying answer:
+// THE INVARIANT, relational: adding a link to the corpus must NOT change the
+// answer to a question the shorter corpus already answered.  `Paris is famous for
+// the Eiffel Tower` satisfies its question; with one fact more about the tower,
+// the walk must still end there.
 //
-//   elos=2  pivots=1 → "Paris is famous for the Eiffel Tower"   (the answer)
-//   elos=3  pivots=2 → "the Eiffel Tower is in Paris"           (one hop past it)
-//
-// THE INVARIANT (and the acceptance test, relational — no magic string):
-//
-//   adding a link to the corpus must NOT change the answer to a question the
-//   shorter corpus already answered.
-//
-// WHAT MAKES IT PRINCIPLED, and what each candidate cost.  Eight formulations
-// were measured and refuted before this one — including a count of extensions,
-// which is not a reason.  This one uses two data the mind already has:
-//   • the cost ladder's own `unaccounted` spans (what the grounding left
-//     uncovered) — passed to the reasoner by the pipeline;
-//   • the mind's own line between chance and evidence — one W-byte window —
-//     so an extension counts as progress only if it carries a window of the
-//     uncovered material;
-//   • and the pipeline's EXISTING condition for who owns a shape: "only a
-//     mechanism carrying its own `used` set (cast/join) gets this" — which is
-//     exactly `voiced.length > 0`, since `voiced` is what the mechanism
-//     withheld.  A producer owns its answer (test/29 C3's hop inside the
-//     comparison's seat fires); the reasoner's own extensions do not.
-//
-// It terminates by a real argument — the uncovered material is finite and each
-// taken extension must carry some of it — never by a depth limit.
+// A step is progress when it moves to what the question names, or carries a
+// window of what the grounding left unaccounted (derivation.ts).  The walk ends
+// for want of material, never by a depth limit.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

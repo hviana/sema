@@ -1,28 +1,14 @@
-// 133-the-decision-point-renders-the-state.test.mjs — FAIL BEFORE, recorded first.
+// 133-the-decision-point-renders-the-state.test.mjs — the state the pipeline
+// decides on is visible, and the law reads nothing else.
 //
-// THE CLAIM the extraction has to earn, from the acceptance file written and
-// MEASURED BEFORE any line of the law existed (3 failures on a clean tree, each
-// for its own reason).  The two assertions that are now green live here; the
-// third — "the coverage scan exists exactly once in src/mind" — stays out of the
-// tree until `reasoning.ts`'s brake is migrated onto the law, because until then
-// it would be a red pin rather than a proof.
-//
-//   133.1 the state the pipeline decides on is RENDERED where it is decided —
-//         remainder spans, their bytes, and the supplied fixed point — through
-//         the official surface (inspectRationale's post-grounding step).  It
-//         must fail today on the ASSERTION, not at import: the payload exists,
-//         it simply does not carry the state.
+//   133.1 the state is RENDERED where it is decided — remainder spans, their
+//         bytes, and the supplied fixed point — through the official surface
+//         (inspectRationale's post-grounding step), and agrees with the meter;
 //   133.2 the closure law is PRODUCER-FREE as an invariant: two states equal in
 //         every field the law reads, differing only in a provenance label, get
-//         identical verdicts for every continuation.  Fails today at import —
-//         the law has no home yet.
-//
-// Nor does any accept `answer === expected` as proof: the first reads the
-// official instrumentation and its agreement with the meter's own reading of the
-// same remainder; the second is an invariant over states; the third reads the
-// source.  The existing suites remain the GUARDS that the extractions change no
-// answer — measured, before and after each step: answers, transition sequences
-// and every meter counter identical.
+//         identical verdicts for every continuation;
+//   133.3 the law has one home and one definition;
+//   133.4 it costs nothing the meter can see.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

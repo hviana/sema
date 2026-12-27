@@ -14,14 +14,13 @@
 //         it, and it CANNOT reach the store, the corpus or a mechanism, so
 //         nothing it decides can grow with the corpus.
 //
-//   137.2 ONE DEFINITION EACH.  Every reading the extraction unified has exactly
-//         one definition in `src/`, and the coverage scan exists once — the
-//         check that the five restatement spellings have not crept back, and
-//         that the label has one home and one call site.
+//   137.2 ONE DEFINITION EACH.  Every reading of the law has exactly one
+//         definition in `src/`, the coverage scan and the restatement included,
+//         and the label has one home and one call site.
 //
 //   137.3 IT IS A FUNCTION.  The same state and continuation give the same
 //         verdict, every time; and the same response run twice gives byte-equal
-//         meter counters, so the extraction is deterministic end to end.
+//         meter counters.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

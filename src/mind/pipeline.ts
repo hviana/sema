@@ -701,11 +701,9 @@ export async function think(
 
   // ── THE DERIVATION STATE ─────────────────────────────────────────────
   //
-  // THE REASONER JUDGES ITS OWN EXTENSIONS BY THE PIPELINE'S REMAINDER, not by
-  // the ladder's `accounted` — and by the SAME reading the fuse gate below uses,
-  // with the same W floor.  `accounted` is a COST quantity, and a remainder
-  // under one quantum is bridging punctuation, never a second topic
-  // — so it licenses no extension and blocks none.
+  // The extension is judged by the REMAINDER, not by the ladder's `accounted`, a
+  // cost quantity: what is under one quantum is bridging punctuation, never a
+  // second topic.
   //
   // The law says what a derivation is born owing (`born`); what the corpus holds
   // everywhere is nobody's debt (windows.ts, `scaffoldExtents`), but where the
@@ -744,10 +742,8 @@ export async function think(
   // ── Post-grounding, gated by the declaration and the remainder ────────
   // What the grounding spoke for is the walk's to say (reasoning.ts).
   const { consumed, withheld } = spokenFor(ctx, state);
-  // WHAT THIS BRANCH READ, published where it was read.  Post-grounding decides
-  // by the DECLARATION (`decided.used`), by what the walk must not re-enter
-  // (`preConsumed`, `voiced`) and by the derivation's own
-  // remainder — never by the provenance NAME, which is reported throughout and
+  // What post-grounding decides by: the DECLARATION (`decided.used`), what the
+  // walk must not re-enter, and the remainder; never the provenance NAME, which is
   // compared nowhere.  Counts only, never content.
   ctx.trace?.step(
     "postGrounding",
@@ -762,22 +758,14 @@ export async function think(
       usedDeclared: decided.used !== undefined,
       preConsumed: consumed.size,
       voiced: withheld.length,
-      // THE STATE THE LAW GOVERNS, rendered where it is decided: what the asker
-      // said that no step has accounted for, in spans at or above one quantum,
-      // and whether the producer supplied a fixed point.  Counts only, like
-      // every other operand here — and the spans are the state's, so a reader
-      // can check them against the meter's aggregate of the same remainder.
+      // The state the law governs, rendered where it is decided.
       remainderSpans: state.remainder.length,
       remainderBytes: spanBytes(state.remainder),
       fixed: state.fixed === true,
     },
   );
-  // REPORTABLE, NOT SILENT.  A declared-complete grounding ends the derivation
-  // here, and that decision is part of the derivation's shape: the reader of a
-  // rationale must be able to see that the chain stopped because the mechanism
-  // built the answer, not because nothing followed.  The step
-  // carries the claim, not a re-description of the answer — the extension is
-  // skipped, so there is no output item to show.
+  // The reader of a rationale must see that the chain stopped because the
+  // mechanism built the answer, not because nothing followed.
   if (decided.complete) {
     ctx.trace?.step(
       "completeGrounding",
@@ -787,9 +775,6 @@ export async function think(
         "construction, so post-grounding extension is skipped",
     );
   }
-  // PUBLISHED, NOT RECOMPUTED: the same `uncovered` the gates below read.  A
-  // write-only accounting (meter contract 1), so the number that licenses an
-  // extension or a fusion stops being invisible.
   if (meter) {
     meter.postGroundingRemainderSpans += uncovered.length;
     meter.postGroundingRemainderBytes += spanBytes(uncovered);

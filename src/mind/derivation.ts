@@ -6,81 +6,38 @@
 //   the query's REMAINDER under the engine's own identity and admission rules,
 //   and every step is priced on the one ladder.
 //
-// It is written ONCE, here, because that is where a rule has to live — in the
-// behaviour of the code and at the sites it governs (this repository's own
-// history records the same conclusion: a law written as a document was deleted,
-// and the reason given was that the rule belongs in the code).  The tiers that
-// can evaluate it ask it; the tiers that cannot say so and are named below.
-//
 // WHAT THE LAW READS, AND WHAT IT NEVER READS.  It reads the state and the
 // proposed continuation, and nothing else: no mechanism, no store, no context,
-// no producer.  Its whole purpose is that a product may be consumed by ANY
-// transition the law admits, so that composition is the next transition of the
-// same state rather than an operation with its own dispatch.
+// no producer.  So a product may be consumed by ANY transition the law admits,
+// and composition is the next transition of the same state.
 //
-// THE TWO WITNESSES ARE THE LAYER'S.  `contains` (does the transition's
-// structure hold the product?  a node in its tree, or one contiguous byte run)
-// and `moves` (does it reach structure this derivation has not consumed?) are
-// resolved by the layer that knows the structure, and handed in.  The law never
-// re-derives them, and never probes the store to ask: a predicate that would
-// scan the store for every candidate would raise the cost of a step, which is
-// why `traverse.ts`'s own admission predicate is LENT to the chart rather than
-// called through it.
+// THE TWO WITNESSES ARE THE LAYER'S.  `contains` (is the step a continuation of
+// this product?) and `reaches` (does it reach structure this derivation has not
+// consumed?) are resolved by the layer that knows the structure, and handed in:
+// a predicate that probed the store for every candidate would raise the cost of
+// a step.
 //
-// THE UNIT: product, accounted, remainder, cost, and what its grounding declares
-// of it (`fixed`, `premise`, `used`).  No identity field
-// (the product is content-addressed, so its identity is `resolve(product)` — a
-// pure function, and a cache is not a field); no structure field (that is what
-// identity is computed over); no frontier field (a continuation is computed by
-// the layer that can offer one); no producer field (docs/architecture's own
-// contract: `provenance` is observability and nothing compares it); and no
-// count of any kind — no depth, hop, visited, once or cap.
+// WHO ANSWERS WHAT:
 //
-// FIVE QUESTIONS, FIVE OWNERS — and no two of them may be answered by one fact:
-//
-//   ENGAGEMENT   does the step touch the question's material?   `carries`: admits,
+//   ENGAGEMENT   does the step touch what the question owes?   `carries`: admits,
 //                                                              consumes nothing
-//   PROGRESS     does it reach structure not yet consumed?      `reaches`: admits
-//                                                              AND consumes what the
-//                                                              step's window carries
-//   ACCOUNTING   what does the step price?                      the span, into
+//   PROGRESS     does it reach structure not yet consumed?     `reaches`: admits,
+//                                                              and consumes what
+//                                                              its window carries
+//   ACCOUNTING   what does the step price?                     the span, into
 //                                                              `accounted`
-//   CLOSURE      is the question's material all accounted for?  `closed` — the law
-//   TERMINATION  why does the walk stop at all?                 the LAYER: its offer
-//                                                              ends, or the law refuses
-//                                                              one; never a depth
-//   CYCLES       why is a loop not a walk?                      the LAYER's consumed
-//                                                              set; the law only sees
-//                                                              that a cycle never
-//                                                              closes it (test/138.1)
+//   CLOSURE      is the question's material accounted for?     `closed`
+//   TERMINATION  why does the walk stop?                       the LAYER: its offer
+//                                                              ends, or the law
+//                                                              refuses one
+//   CYCLES       why is a loop not a walk?                     the LAYER's consumed
+//                                                              set
 //
-// A step can progress without closing the derivation; a derivation can be closed
-// with no further transition (the grounding built it closed); and neither of those
-// is termination.
+// What the law does not cover, and why, is in docs/architecture/closure.md.
 //
-// A STEP ADMITTED BY CARRYING LEAVES THE REMAINDER AS IT WAS: it ENGAGES the
-// question's leftover, which any repetition does too, and consumes none of it;
-// only a move does.  Termination is therefore not the law's: it is the walker's
-// cycle protection over a finite graph.
-//
-// TWO LIMITS ARE PROVED AND LEFT OUT (test/136 pins both, with the measurements):
-//   1. the CHART cannot evaluate accounting — its interface has no parameter for
-//      it, and carrying it per chart item was measured and rejected.  The chart
-//      evaluates the same law read off an item: identity is the item's `key`,
-//      continuation is the rule's existence, progress is the frontier advancing,
-//      closure is the goal test, and `fix` is `fixed`.
-//   2. closure by the QUERY'S POSITION in the graph is not a term of the unit:
-//      the walk's echo guards stop a derivation although the remainder is not
-//      empty, and recall's reverse-recall tiers close it with an empty
-//      accounting.  That is a fact about the asker's material in the store,
-//      available only to the layer holding it — recorded as a limit, not patched
-//      into the unit as a foreign key.
-//
-// LAYERING: this module imports `../bytes.js` only.  It sits BELOW
-// `graph-search.ts`, `match.ts`, `rationale.ts` and `pipeline.ts`, so each may
-// ask it and none may be asked by it.  The span algebra lives here too: it is
-// the law's vocabulary — gap arithmetic over the asker's bytes — and not the
-// tracer's, which is why it moved out of `rationale.ts`.
+// LAYERING: this module imports `../bytes.js` only, so every tier may ask it and
+// none may be asked by it.  The span algebra lives here too: gap arithmetic over
+// the asker's bytes is the law's vocabulary.
 
 import { indexOf } from "../bytes.js";
 
@@ -249,10 +206,7 @@ function windowOf(
  *  `query`, the asker's own bytes, so the test is "this product restates a
  *  quantum of what was left unaccounted", never a similarity score.
  *
- *  One witness per step, deterministically the FIRST in remainder order: the
- *  measure stays a single member of a finite list, which is what makes the walk
- *  reviewable — and, because the remainder is not drained, it is the walker's
- *  cycle protection (not this) that terminates a chain. */
+ *  One witness per step, deterministically the FIRST in remainder order. */
 export function carries(
   remainder: ReadonlyArray<Span>,
   product: Uint8Array,
@@ -270,12 +224,9 @@ export function carries(
 
 /** Whether `bytes` RESTATES the question — says nothing the asker did not just
  *  say — and is therefore not an answer.  This is a closure condition: a
- *  derivation whose product is already the question has added nothing, and the
- *  engine asks it in five places.  ONE definition, asked everywhere, with the
- *  DIFFERENCES between those places supplied as WITNESSES by the caller — never
- *  as a mechanism or a producer.  If this function ever needs to know who
- *  produced the bytes to decide, the right conclusion is that a witness is
- *  missing, not that it should dispatch.
+ *  derivation whose product is already the question has added nothing.  ONE
+ *  definition, asked everywhere, with the DIFFERENCES between those places
+ *  supplied as WITNESSES by the caller — never as a mechanism or a producer.
  *
  *  `floor` is one quantum: below it, byte overlap is chance, not
  *  evidence — the same line recognition's site floor draws.  `0` disables the floor, which is the
@@ -336,7 +287,7 @@ export function restates(
  *  ONE definition of it.  `cursor` is the CALLER's own progress through `turns`
  *  (they are ascending and each caller scans its candidates in ascending order),
  *  so the amortised search is preserved exactly and a caller passes the same
- *  holder for a whole scan: extracting the reading must not cost the scan. */
+ *  holder for a whole scan. */
 export function insideAnsweredTurn(
   turns: ReadonlyArray<Span>,
   cursor: { at: number },
@@ -393,18 +344,8 @@ export interface Continuation {
   /** The structure the transition would make the derivation's product. */
   readonly product: Uint8Array;
   /** CONTAINS — the transition's structure holds the product: a node in its
-   *  tree, or one contiguous byte run of it.  Resolved by the reporter.
-   *
-   *  SUFFICIENT FOR EVERY DECISION THIS CORE MAKES, and a boolean is the minimum:
-   *  the law reads it ONCE, as the admission gate, and that decision is binary —
-   *  may this state be consumed by this transition at all?  Every other decision
-   *  is fed by other witnesses, never by this one: the product's identity is
-   *  `resolve(product)`, progress is the window a move carries or the
-   *  `reaches` declaration, accounting is the span.  Carrying the reporter's
-   *  structure here would therefore be a dump of mechanism internals bought for
-   *  nothing.  The producers make it true by construction — a continuation is
-   *  built from the CURRENT product's own structure, never from a different one
-   *  — and test/133 pins the refusal when a reporter declares false. */
+   *  tree, or one contiguous byte run of it.  Resolved by the reporter; false is
+   *  refused (test/133).  A layer with nothing to offer returns null instead. */
   readonly contains: boolean;
   /** REACHES — the transition MOVES: it reaches structure this derivation has
    *  not consumed
@@ -455,18 +396,15 @@ export function answers(d: DerivationState): boolean {
  *
  *  Returns the spans the transition accounts for — the witness that lets it be
  *  taken — or `null` when it is inadmissible.  Evaluating it once and advancing
- *  the state with {@link advance} is the whole of a transition; asking twice for
- *  the same pair would repeat the scan, which this module must not make anyone
- *  do.
+ *  the state with {@link advance} is the whole of a transition.
  *
  *      ¬FIXED  ∧  CONTAINS  ∧  ( CARRIES ∨ MOVES )
  *
  *  A CLOSED derivation owes nothing that could be carried, so only a move goes on
  *  from it: what is answered is not extended for being near.
  *
- *  Cost is not a term: it is the lattice order the market minimises over, and
- *  neither is any budget — a cap decides with a number of work, this decides
- *  with the remainder. */
+ *  Neither cost nor any budget is a term: cost is the order the market minimises
+ *  over. */
 export function admissible(
   d: DerivationState,
   t: Continuation,
@@ -474,23 +412,11 @@ export function admissible(
   W: number,
 ): ReadonlyArray<Witness> | null {
   if (d.fixed) return null;
-  // THE GATE THAT NEVER FIRES, AND WHY IT STAYS.  `contains` is the step's claim
-  // to BE a continuation of this product at all, and the formula is stated with
-  // it (see the doc above).  Every producer in the engine declares it true — the
-  // three literals in reasoning.ts are constants, measured — so this line cannot
-  // reject anything today.  It stays because the claim is what makes an `Offer`
-  // answerable: a layer that handed over something it does not call a
-  // continuation would be refused here rather than trusted.  What it must NOT be
-  // is a place where a producer says "false" to end a walk: the walk ends by
-  // offering nothing (`null`), which is the contract.
+  // Every producer in the engine declares it true: the claim is what makes an
+  // `Offer` answerable, never a way to end a walk (that is offering `null`).
   if (!t.contains) return null;
-  // MOVES BEFORE CARRIES, and that order is not arbitrary: a transition that
-  // DECLARES it moves (the walker's forward-absorb, and a pivot whose producing
-  // mechanism declared the anchors it speaks for) is admitted on that ground
-  // alone and records no coverage witness — which is exactly how the code it
-  // replaces behaved, where the brake was skipped whenever the producer owned
-  // the shape of its answer.  Reading coverage first would attribute to such a
-  // step material it was never asked to account for.
+  // MOVES BEFORE CARRIES: a transition that DECLARES it moves is admitted on that
+  // ground alone, and is not refused for the material it does not carry.
   if (t.reaches) {
     // A MOVE IS ITS OWN GROUND — it needs no question material to be admitted.
     // What it CARRIES is nonetheless the one thing the question's remainder may
@@ -503,11 +429,9 @@ export function admissible(
   }
   // WHAT THE DERIVATION ALREADY SAID IS NOT CARRIED AGAIN.  A step admitted
   // by carrying holds a window of the remainder its predecessor did not: the
-  // remainder never drains on carrying, so a window the product already held
-  // admitted every next fact that repeats it — ` of `, round a cycle of
-  // `The father of …` facts back to the asker's own entity (the drift
-  // test/110's brake exists for).  A declared move is its own ground and is
-  // read as before.
+  // remainder never drains on carrying, so a window the product already holds
+  // would admit every next fact that repeats it — ` of `, round a cycle of
+  // `The father of …` facts back to the asker's own entity (test/110).
   //
   // AND WHAT THE DERIVATION EXPLAINED IS ASKED NO MORE, whether or not its
   // product writes it: `What is the capital of France?`, answered `Paris`, owes
@@ -541,10 +465,10 @@ function said(d: DerivationState, query: Uint8Array, W: number): Span[] {
  *  with the witness {@link admissible} returned.  The product moves, the
  *  accounting accumulates what the step engaged, and the cost is added.
  *
- *  THE REMAINDER DRAINS ONLY ON A DECLARED MOVE, and that is measured, not
- *  assumed: a step admitted by CARRIES holds question material, which any
- *  repetition also holds — draining on it let a cycle empty the remainder and
- *  close a derivation whose product never changed.  A MOVE (structure this
+ *  THE REMAINDER DRAINS ONLY ON A DECLARED MOVE: a step admitted by CARRIES holds
+ *  question material, which any repetition also holds, and draining on it would
+ *  let a cycle empty the remainder and close a derivation whose product never
+ *  changed.  A MOVE (structure this
  *  derivation has not consumed) cannot be produced by repetition, so it is the
  *  one evidence on which the question's leftover may be consumed.  The result is
  *  neither a supplied fixed point nor a premise. */
@@ -588,9 +512,9 @@ export function advance(
  *
  *  ONE OFFER AT A TIME: {@link closure} asks again only while the law admits what
  *  was offered, so a refusal ends the walk.  A layer must not offer candidates
- *  one at a time and expect the walk to continue after a refusal — its own
- *  fallbacks belong inside this function, and the producers do exactly that:
- *  they choose between the forward absorb and the pivot before offering.
+ *  one at a time and expect the walk to continue after a refusal: its own
+ *  fallbacks belong inside this function (the walk chooses between the forward
+ *  absorb and the pivots before offering).
  *
  *  WHAT `null` DOES NOT SAY: it is not a claim of exhaustion.  A layer returns
  *  null for several distinct reasons — it exhausted its enumeration, it refused a
@@ -605,11 +529,9 @@ export type Offer = (d: DerivationState) => Promise<Continuation | null>;
  *  proposes, run until the layer has nothing further to offer or the law refuses
  *  the one it offered.
  *
- *  ADMISSION is entirely the law's; TERMINATION is the layer's, and deliberately
- *  so.  The remainder does not descend (draining it was implemented and refuted
- *  — see the module note), so a walk cannot run forever only because the layer
- *  offering continuations keeps its own cycle protection over a finite graph.
- *  Nothing here counts steps, and nothing here decides admissibility. */
+ *  ADMISSION is entirely the law's; TERMINATION is the layer's: a walk cannot run
+ *  forever because the layer keeps its own cycle protection over a finite graph.
+ *  Nothing here counts steps. */
 export async function closure(
   d: DerivationState,
   query: Uint8Array,
@@ -676,9 +598,7 @@ export interface ClosureLayer {
  *
  *  THE LAW'S FIRST CLAUSE IS APPLIED HERE, ONCE.  A FIXED state admits no
  *  transition (`admissible` refuses it before anything else), so no layer is
- *  entered at all — a complete grounding is neither walked nor fused, by the
- * law and not by the caller — and that is decided before any layer pays for an offer it could never have
- *  taken.
+ *  entered at all, and none pays for an offer it could never have taken.
  *
  *  `enter` wraps each entered layer's walk — the caller's instrumentation (a
  *  meter phase), which this module cannot import: it reads nothing but the

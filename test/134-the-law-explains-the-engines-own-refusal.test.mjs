@@ -14,11 +14,10 @@
 //   instrumentation (`inspectRationale` for the products and the refusal, the
 //   meter for the remainder's own counts).
 //
-// It also pins the two invariants a reader of the extraction relies on: the law
-// is TOTAL over states x continuations and every clause holds, and `advance` is
-// the transition it says it is — including that the remainder TRAVELS UNCHANGED,
-// the reading that was implemented and refuted (draining it let test/110's chain
-// drift one hop past its satisfying answer).
+// It also pins two invariants: the law is TOTAL over states x continuations and
+// every clause holds, and `advance` is the transition it says it is — a step
+// that only carries leaves the remainder UNCHANGED (draining it would let
+// test/110's chain go one hop past its satisfying answer).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

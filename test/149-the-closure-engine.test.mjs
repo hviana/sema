@@ -3,8 +3,8 @@
 // `closeOver` (derivation.ts) closes a derivation under the law, layer by layer:
 // each layer OFFERS, the law admits, and the state a layer reaches is the state
 // the next one is offered against.  The pipeline's post-grounding stage is that
-// engine with two layers (the walk, the fusion), so the gates it used to spell
-// by hand are now the law's or the layer's.  Pinned:
+// engine with two layers (the walk, the fusion), so its gates are the law's or the
+// layer's.  Pinned:
 //
 //   149.1 ¬FIXED is the engine's, applied before any layer pays: a fixed state
 //         enters no layer — no offer is asked, nothing is wrapped.
