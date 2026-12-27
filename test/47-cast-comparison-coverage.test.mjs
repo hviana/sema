@@ -86,14 +86,12 @@ test("a comparison does not seat the question itself", async () => {
   await m.store.close();
 });
 
-// THE HALO TIER STANDS ALONE ONLY AT THE BAR THAT CLAIMS COMPANY.  CAST
-// exempts halo-tier analogy evidence from the ignored-known principle, so the
-// tier is held to the concept threshold — the bar every other halo claim is
-// held to — not significanceBar, whose 3σ is the null of independent vectors
+// THE HALO TIER STANDS ALONE ONLY AT THE BAR THAT CLAIMS COMPANY: the concept
+// threshold, the bar every other halo claim is held to — not significanceBar, whose 3σ is the null of independent vectors
 // (halos share the corpus's common company: on two 300-question stores
 // unrelated node pairs cleared significanceBar on 2–5% of draws).  Company in
 // the band between the two is a proposal: the pair is read by the
-// shared-frame tier, under the comparison's own gates.
+// shared-frame tier.
 test("CAST analogy: halo company stands alone only at the concept threshold", async () => {
   const { significanceBar, conceptThreshold, cosine } = await import(
     "../dist/src/index.js"
@@ -141,9 +139,7 @@ test("CAST analogy: halo company stands alone only at the concept threshold", as
 // A SEAT THE QUESTION HOLDS WINDOW FOR WINDOW ECHOES IT.  A conjunction elides
 // what its parts share: `What is the capital of France and the largest
 // planet?` holds every window of the stored `What is the largest planet?`,
-// none of it in one run, so the contiguous echo test missed it and the
-// comparison voiced the stored question as the analog's role (every version
-// measured).  An echoing seat gives way to its continuation, the answer the
+// none of it in one run, which a contiguous echo test cannot see.  An echoing seat gives way to its continuation, the answer the
 // question asked for.
 test("a comparison seat the question holds window for window is not voiced", async () => {
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });

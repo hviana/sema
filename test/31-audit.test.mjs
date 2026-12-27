@@ -259,16 +259,16 @@ test("H2: the ALU meaning-memo does not change answers across repeat responds", 
 
 test("I1: restates rejects a sparse subsequence that isSpanShaped accepts", async () => {
   // The span-shape family lives in the shared match/project family
-  // (match.ts), not inside a mechanism: pipeline-mechanism.ts and
-  // reasoning.ts both consume it, so a mechanism may not own it.
+  // (match.ts), not inside a mechanism: pipeline-mechanism.ts consumes it, so a
+  // mechanism may not own it.
   const { isSpanShaped } = await import("../dist/src/mind/match.js");
   const { restates } = await import("../dist/src/mind/derivation.js");
   const m = newMind();
   await m.ingest([["what is ice?", "ice is frozen water"]]);
   const enc = (s) => new TextEncoder().encode(s);
   // "cold" is a gap-tolerant subsequence of this sentence (c…o…l…d in order)
-  // but NOT a contiguous run: the strict reading (restates) must reject it while extraction's multi-piece reading
-  // (isSpanShaped) still accepts it.
+  // but NOT a contiguous run: the strict reading (restates) must reject it
+  // while extraction's multi-piece reading (isSpanShaped) still accepts it.
   const query = enc("since october, less daylight");
   const short = enc("cold");
   assert.equal(isSpanShaped(m, query, short), true);

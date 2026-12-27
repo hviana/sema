@@ -2,7 +2,7 @@
 // MATCH a learned structure against bytes, then PROJECT along a learned
 // relation, gated by a derived threshold.
 //
-// Every grounding/generalisation mechanism in the mind is a configuration of
+// Every mechanism that generalises from a learnt form is a configuration of
 // this single (matcher, direction, gate) operation:
 //
 //   mechanism           matcher                        direction     gate
@@ -10,12 +10,12 @@
 //   cover follow-edge   exact (content-addressed)      forward       —
 //   concept hop         halo sibling                   forward       conceptThreshold
 //   recall tier 0–1     identity / the query's forms    fwd/reverse   bytes
-//   skill extraction    locate() ladder (exact→halo)   read-out      per-step gates
+//   skill extraction    orderedRuns, then locate()     read-out      per-step gates
 //                       on the exemplar's frames
 //   CAST substitution   alignGraded() (graded ladder:  insert        frame shapes
 //                       literal W-grams → halo sites)
-//   CAST comparison     analogyStrength() (halo,       juxtapose     conceptThreshold
-//                       direct or mutual-sibling)
+//   CAST comparison     what the question names,       juxtapose     its licence
+//                       ranked by analogyStrength()
 //   multi-hop pivot     byte containment               forward       —
 //   articulation        halo sibling                   substitute    conceptThreshold
 //   reference           frameSlots() (the shared       carry into    agreement on
@@ -174,7 +174,8 @@ export interface GradedRun {
  *  runs sorted by query position.
  *
  *  `querySites` are the pre-computed recognition sites for the query
- *  (optional — when absent, only literal alignment fires).  Context sites are recognised internally. */
+ *  (optional — when absent, only literal alignment fires).  Context sites are
+ *  recognised internally. */
 export function alignGraded(
   ctx: MindContext,
   query: Uint8Array,
@@ -357,13 +358,10 @@ export function alignAround(
   const gaps: AlignGap[] = [];
   // THE SWEEP IS STRUCTURAL, NOT ENUMERATIVE.
   //
-  // The criterion is unchanged: the next common run, MINIMUM TOTAL GAP, ties to
-  // the smaller query gap.  What changed is how it is found.  Enumerating
-  // (queryGap, contextGap) pairs by ascending total reaches a run at total t in
-  // about t²/2 pairs — and that quadratic shape, not the reach, was the cost
-  // problem: capping the pairs dropped reach (a legitimate 24-byte slot stopped
-  // being found), while leaving them uncapped cost 68 seconds on the corpus
-  // guard.  Neither is the answer, because the answer is the algorithm.
+  // The next common run is the one of MINIMUM TOTAL GAP, ties to the smaller
+  // query gap.  Enumerating (queryGap, contextGap) pairs by ascending total
+  // would reach a run at total t in about t²/2 pairs, so it could only be
+  // capped, and a cap loses a legitimate long slot.
   //
   // The context's windows are indexed ONCE, for lengths 1..W — W being the
   // geometry's own unit of composition, so nothing is chosen here.  Each step
@@ -435,7 +433,7 @@ export function alignAround(
       if (best !== null && gq > best.gq + best.gs) break;
       const left = qLim - gq;
       // A run of >= W bytes, or — when the query itself ends inside one window —
-      // the run that REACHES that end.  Exactly the acceptance the sweep had.
+      // the run that REACHES that end.
       const lens = left >= W ? [W] : [left];
       for (const len of lens) {
         const key = latin1(
@@ -565,23 +563,15 @@ export interface FrameInstance {
  *
  *  IT REPORTS; IT DOES NOT JUDGE.  This returns every gap the aligner found,
  *  contracted to its varying core and tagged with its kind, plus the shared
- *  coverage — and rejects nothing.  That is the whole point of the split, and
- *  it was got WRONG first: four VOICING gates (the frame must dominate the
- *  query, each slot must reach one window on both sides, an insertion or
- *  deletion disqualifies the pairing, fillers must be pairwise distinct) were
- *  applied here, and every one of them is a requirement for SUBSTITUTING AND
- *  SPEAKING, not for knowing where a pairing varies.  With them in place the
- *  shared reading was reference-shaped: measured over four real pairings, three
- *  were hidden from every consumer —
+ *  coverage — and rejects nothing.  What VOICING asks (a frame that says enough
+ *  of the query, a window on both sides of each slot, substitutions only,
+ *  fillers pairwise distinct) is asked by the mechanism that voices
+ *  (reference.ts): each of these varies somewhere, whoever may speak through it —
  *
  *    `What is the capital of the country where the Eiffel Tower is?`
- *        against `What is the capital of France?`                   HIDDEN
- *    `What is the capital of France, really?`      (an insertion)   HIDDEN
- *    `What is the capital of Fran?`                (sub-window)     HIDDEN
- *
- *  — including the case of the one consumer that most obviously needed it.  A
- *  shared layer with one usable consumer is private code at a public address.
- *  Each gate now lives with the mechanism that needs it (see reference.ts).
+ *        against `What is the capital of France?`     (a description)
+ *    `What is the capital of France, really?`         (an insertion)
+ *    `What is the capital of Fran?`                   (sub-window)
  *
  *  Seeded at the origin, because a frame is shared structure the query and its
  *  instances both OPEN with: the maximal run around (0,0) is the frame's head
@@ -753,6 +743,8 @@ export function bestHaloMate<T>(
   return onCompany;
 }
 
+const haloSiblingMemo = new LifeMemo<Map<number, Hit[]>>(() => new Map());
+
 /** The HALO-SIBLING matcher: the nodes that keep the same distributional
  *  company as `id`, nearest first — `resonateHalo` proposes, and each
  *  sibling's score is its exact company cosine, kept at `bar` (default: the
@@ -760,23 +752,19 @@ export function bestHaloMate<T>(
  *  `halo`, when the caller has already read the node's halo row, is reused
  *  instead of refetched (one read per relation).  Returns [] for a node with
  *  no halo.  The one sibling enumeration behind the concept hop, the
- *  reasoning stage's synonym expansion, and the analogy matcher below. */
-const haloSiblingMemo = new LifeMemo<Map<number, Hit[]>>(() => new Map());
-
+ *  junction's synonym tier, and the analogy matcher below. */
 export async function haloSiblings(
   ctx: MindContext,
   id: number,
   halo?: Vec | null,
   bar: number = conceptThreshold(ctx.store.D),
 ): Promise<Hit[]> {
-  // Per-response memo for the DEFAULT-ARGUMENT reading (the one the concept
-  // hop, the junction's synonym tier, and reasoning's synonym expansion all
-  // use): the same node's siblings are asked for repeatedly within one
+  // Per-response memo for the DEFAULT-ARGUMENT reading, the one every caller
+  // uses: the same node's siblings are asked for repeatedly within one
   // response (bridge pairs share sides), each a full halo-ANN query, and the
   // store is read-only while a response is in flight.  Keyed by the response
   // lifecycle object (ctx.climbMemo).
-  // Calls with an explicit halo or bar (analogyStrength's gated reading)
-  // bypass the memo — their filter differs.
+  // Calls with an explicit halo or bar bypass the memo — their filter differs.
   const memoable = halo === undefined &&
     bar === conceptThreshold(ctx.store.D) && ctx.climbMemo !== null;
   let memo: Map<number, Hit[]> | undefined;
@@ -804,17 +792,14 @@ export async function haloSiblings(
 /** The DISTRIBUTIONAL matcher between two nodes: mutual-nearest-neighbour
  *  strength, not a pick.  Returns the direct halo cosine, or failing that the
  *  highest mutual-halo-sibling min-score (second-order analogy), or failing
- *  that the SHARED-FRAME strength (below) — the gate CAST's comparison
- *  schema validates genuine analogs with (bar: conceptThreshold).
+ *  that the SHARED-FRAME strength (below).  CAST's comparison ranks by it the
+ *  analogs the question names.
  *
  *  The result names its TIER alongside the score: `halo: true` means the
  *  score cleared a conceptThreshold-gated HALO tier (direct company cosine
- *  or mutual-sibling) — genuine distributional evidence; `halo: false`
- *  means only the structural shared-frame fallback matched, a coverage
- *  fraction with no bar of its own.  CAST's comparison gate treats the two
- *  differently (see cast.ts): halo evidence stands alone, frame evidence
- *  needs the query to have named the analog or the climb root to be
- *  trusted. */
+ *  or mutual-sibling); `halo: false` means only the structural shared-frame
+ *  fallback matched, a coverage fraction with no bar of its own — which CAST
+ *  then reads over the seats that establish the two, not the nodes. */
 export interface AnalogyEvidence {
   score: number;
   halo: boolean;
@@ -829,8 +814,8 @@ export async function analogyStrength(
   const hb = ctx.store.halo(b);
   if (ha && hb) {
     // COMPANY STANDS ALONE AT THE BAR THAT CLAIMS IT.  The halo tier is
-    // evidence on its own (CAST exempts it from the ignored-known principle),
-    // so its bar is the one every other halo claim is held to — the concept
+    // evidence on its own, so its bar is the one every other halo claim is
+    // held to — the concept
     // threshold — not significanceBar, whose 3σ is the null of INDEPENDENT
     // vectors.  Halos are not independent: every one carries the corpus's
     // common company.  Measured on two 300-question stores, random node pairs
@@ -838,7 +823,7 @@ export async function analogyStrength(
     // of them (direct 1–1.3%, mutual-sibling — a best over two sibling lists
     // — 1–4%), 20–40× the 0.13% the bar claims; the concept threshold on
     // 0–0.2%.  Below it the company is a proposal, and the shared-frame tier
-    // reads the pair under the comparison's own gates.
+    // reads the pair.
     const bar = conceptThreshold(ctx.store.D);
     const direct = cosine(ha, hb);
     if (direct >= bar) return { score: direct, halo: true };
@@ -888,7 +873,7 @@ export function sharedFrameStrength(
  *  reads 0.000 while their establishing contexts ("The David was sculpted
  *  by…" against "The Iliad was written by…") read 0.452, and a context in a
  *  genuinely different frame ("Water boils at…") still reads 0.000 — the tier
- *  discriminates, it was simply being asked about the wrong bytes. */
+ *  discriminates, asked about the right bytes. */
 export function sharedFrameStrengthOf(
   ctx: MindContext,
   A: Uint8Array,
@@ -1013,11 +998,9 @@ export function reverseContext(
   // pair).  A bare predecessor is one episode's adjacency; guide-resonance
   // over bare predecessors favours whichever stored document merely
   // CONTAINS the query's bytes.  One capped
-  // forward read decides; when no reciprocal exists, behaviour is unchanged
-  // — bare predecessors ARE the honest answer for a shared deposited
-  // continuation (two questions → one answer; audited by 31-audit C1), and
-  // this arm serves every mechanism's reverse projection, so abstaining
-  // here starves far more than the one containment failure it would fix.
+  // forward read decides; when no reciprocal exists the bare predecessors
+  // stand — they ARE the honest answer for a shared deposited continuation
+  // (two questions → one answer; test/31 C1).
   let pool: readonly number[] = candidates;
   if (candidates.length > 1) {
     const fwd = new Set(ctx.store.nextFirst(id, hubBound(ctx)));
@@ -1070,16 +1053,11 @@ export async function project(
 // ── The span-shape family ───────────────────────────────────────────────────
 //
 // "Is this answer drawn from this context?" has TWO formally distinct readings,
-// and the pair plus the anchor classifier built on them are SHARED machinery —
-// extraction proposes span-shaped exemplars with them, the shared
-// `Precomputed.spanShapedOf` container computes them, and fusion (reasoning.ts)
-// gates on the strict one. They lived inside mechanisms/extraction.ts, so
-// `pipeline-mechanism.ts` and `reasoning.ts` both had to import back OUT of a
-// specific mechanism — an inversion the mechanism market forbids: the shared
-// contract may not depend on any one mechanism (mechanism-market.md), and a
-// shared matcher belongs to this family (match-project.md), never to a
-// mechanism's private helpers. Deleting extraction must not break the shared
-// container, so they live here.
+// and the pair plus the anchor classifier built on them are SHARED machinery:
+// extraction proposes span-shaped exemplars with them, and the shared
+// `Precomputed.spanShapedOf` container computes them.  They belong to this
+// family (match-project.md), never to a mechanism's private helpers: the
+// shared contract may not depend on any one mechanism (mechanism-market.md).
 //
 //   • isSpanShaped  — the OPEN reading (sparse in-order embedding).
 //   • skillExemplar — classify one anchor into (context, answer) using them.

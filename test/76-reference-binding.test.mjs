@@ -1,10 +1,9 @@
 // 76-reference-binding.test.mjs — REFERENCE: voicing a slot with the
 // context's own bytes.
 //
-// THE GAP THIS CLOSES.  Sema is otherwise a fully GROUND system: every item of
-// the deduction system, every matcher and every gate compares ground bytes.
-// Nothing represents a POSITION whose occupant comes from the context rather
-// than the corpus, so no mechanism can tell
+// WHAT A SLOT TELLS APART.  Every other matcher and gate compares ground bytes;
+// only a POSITION whose occupant comes from the context rather than the corpus
+// can tell
 //
 //     "the corpus does not explain these bytes"        (PASS — refuse)
 //
@@ -12,10 +11,9 @@
 //
 //     "these bytes occupy a place the corpus keeps open"   (bind).
 //
-// Both arrive as unaligned residue.  Asked `How do I compile main.c?` against a
-// corpus that knows hello.c / server.c / parser.c, the engine returned SILENCE
-// — while the corpus attests, three times over, exactly what to do with a name
-// in that slot.
+// Both arrive as unaligned residue.  Asked `How do I compile main.c?`, a corpus
+// that knows hello.c / server.c / parser.c attests, three times over, exactly
+// what to do with a name in that slot.
 //
 // WHY IT IS NOT A SUBSTITUTION.  A substitution asserts EQUIVALENCE, and
 // nothing can corroborate an equivalence claim about bytes the corpus has never
@@ -38,7 +36,7 @@
 //   ABSORBED   the continuation is constant         -> the same test, vacuously
 //   REFUSED    the continuation carries filler-DEPENDENT content
 //
-// THE MEASURED FABRICATION THIS FORBIDS.  On the trained 15.7M-node store,
+// THE FABRICATION THIS FORBIDS.  On the trained 15.7M-node store,
 // `What is the capital of Zamunda?` resonates to a PURE cohort — every one of
 // the top 14 hits an instance of `What is the capital of X?` — with an
 // unambiguous slot.  Every structural gate passes; only the licence refuses,
@@ -46,8 +44,8 @@
 // only thing between this mechanism and invented capitals, so the FABRICATION
 // tests here are not decoration.
 //
-// THE SLOT IS AN ALIGNMENT GAP, NOT "THE NOVEL PART".  Two readings of novelty
-// were measured and both fail as a delimiter:
+// THE SLOT IS AN ALIGNMENT GAP, NOT "THE NOVEL PART".  Novelty fails as a
+// delimiter, however it is read:
 //   * "positions covered by no stored W-window" only BRACKETS the slot — it is
 //     dilated by up to W-1 at each edge (measured: `main.c?` for `main.c`), so
 //     splicing it carries the query's punctuation into the answer;
@@ -116,11 +114,6 @@ test("the frame inventory REPORTS without judging", async () => {
   // code hides.  Four real pairings, only ONE of which reference can voice:
   // every one must come back, correctly typed, so another consumer can apply
   // its own reading.
-  //
-  // Measured before the gates were moved out of frameSlots: three of these
-  // four were reported as NOTHING, including a definite description standing
-  // where a proper noun stands — the shape the frame filler exists for.  A
-  // shared layer with one usable consumer is private code at a public address.
   const m = await mindWith([
     ["What is the capital of France?", "Paris is the capital of France."],
   ]);
@@ -132,8 +125,7 @@ test("the frame inventory REPORTS without judging", async () => {
   const cand = enc("What is the capital of France?");
 
   // 1. A SUBSTITUTION reference cannot voice: the varying part dwarfs the
-  //    frame (covered 23 of 61), so `voiceable` refuses it — but the matcher
-  //    must still report it.
+  //    frame, so reference refuses it — but the matcher must still report it.
   const inst = frameSlots(m, q, cand, 1);
   assert.ok(inst !== null, "the pairing was hidden");
   assert.equal(inst.slots.length, 1);
@@ -143,11 +135,8 @@ test("the frame inventory REPORTS without judging", async () => {
     "the country where the Eiffel Tower is",
   );
   assert.equal(clean(inst.slots[0].filler), "France");
-  // 24, not 23: the alignment's gap bound is the PAIR's extent now (budgeted),
-  // so the frame's constant run is no longer cut one byte short by
-  // chainReach(W).  The contract this test pins — REPORT without judging — is
-  // untouched: the substitution is still reported (and still refused by
-  // `voiceable` below).
+  // The frame is `What is the capital of ` and the closing `?`, whole: no gap
+  // bound cuts it short.
   assert.equal(
     inst.matched.reduce((n, [s, e]) => n + e - s, 0),
     24,
