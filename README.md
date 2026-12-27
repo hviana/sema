@@ -1,7 +1,5 @@
 <div align="center">
 
-<h6>
-
 ```
 ███████╗ ███████╗ ███╗   ███╗  █████╗
 ██╔════╝ ██╔════╝ ████╗ ████║ ██╔══██╗
@@ -10,8 +8,6 @@
 ███████║ ███████╗ ██║ ╚═╝ ██║ ██║  ██║
 ╚══════╝ ╚══════╝ ╚═╝     ╚═╝ ╚═╝  ╚═╝
 ```
-
-</h6>
 
 ### The mind without weights.
 
@@ -37,10 +33,6 @@ No weights. No gradients. No training loop. No neural network. No GPU.
 
 </div>
 
-<table>
-<tr>
-<td>
-
 > [!IMPORTANT]
 > **© Sema is not a large language model.** Today's LLMs compress the world into
 > opaque floating-point weights and answer by sampling from them. Sema does the
@@ -60,25 +52,13 @@ No weights. No gradients. No training loop. No neural network. No GPU.
 > (Knuth 1977; Felzenszwalb & McAllester 2007). Each term is grounded in
 > [docs/INDEX.md](docs/INDEX.md).
 
-</td>
-</tr>
-</table>
-
 ---
-
-<table>
-<tr>
-<td>
 
 > [!IMPORTANT]
 > This project has no ideological motivation. It is simply an expression of my
 > dedication to what I love doing and have studied throughout my life. Its
 > purpose is neither to benefit nor to harm any side. Should it ever become
 > viable, the purpose for which it is used will be up to those who use it.
-
-</td>
-</tr>
-</table>
 
 ---
 
@@ -141,14 +121,10 @@ flowchart TB
   b3@{ animation: slow }
   b4@{ animation: slow }
   w@{ animation: fast }
-  Z[" "]
-  A ~~~ Z
   classDef ask fill:#0969da33,stroke:#0969da,stroke-width:2px
   classDef way fill:#8250df33,stroke:#8250df,stroke-width:2px
   classDef price fill:#bf870033,stroke:#bf8700,stroke-width:2px
   classDef win fill:#1a7f3733,stroke:#1a7f37,stroke-width:3px
-  classDef none opacity:0
-  class Z none
   linkStyle default stroke:#8b949e,stroke-width:2px
   linkStyle 9 stroke:#1a7f37,stroke-width:4px
   class Q ask
@@ -233,20 +209,12 @@ leak. Everything a trained mind knows lives in a few files on your disk.
 </tr>
 </table>
 
-<table>
-<tr>
-<td>
-
 > [!TIP]
 > **No GPU. No cluster. No cloud bill.** Sema runs on an ordinary CPU, because
 > it never multiplies a weight matrix — it walks a graph. Its resident memory is
 > capped by configuration rather than by how much it has learned, so a large
 > store does not become a large machine. The economics of deploying intelligence
 > change completely.
-
-</td>
-</tr>
-</table>
 
 ---
 
@@ -282,14 +250,10 @@ flowchart TB
   s@{ animation: slow }
   q@{ animation: slow }
   w@{ animation: fast }
-  Z[" "]
-  A ~~~ Z
   classDef ask fill:#0969da33,stroke:#0969da,stroke-width:2px
   classDef way fill:#8250df33,stroke:#8250df,stroke-width:2px
   classDef price fill:#bf870033,stroke:#bf8700,stroke-width:2px
   classDef win fill:#1a7f3733,stroke:#1a7f37,stroke-width:3px
-  classDef none opacity:0
-  class Z none
   linkStyle default stroke:#8b949e,stroke-width:2px
   linkStyle 3 stroke:#1a7f37,stroke-width:4px
   class Q ask
@@ -352,10 +316,6 @@ Pablo Picasso co-founded the Cubist movement
 48
 ```
 
-<table>
-<tr>
-<td>
-
 > [!NOTE]
 > This is **[example/demo.ts](example/demo.ts)**, verbatim — run it yourself
 > with `npm run demo`. Look closely at the first answer: the question names a
@@ -365,10 +325,6 @@ Pablo Picasso co-founded the Cubist movement
 > slot, then followed that name to the one thing it knows about him — retrieval,
 > an analogy, and a reasoning hop, in one query. The second answer is exact, not
 > a plausible-looking guess. Every step traces back to the four notes above.
-
-</td>
-</tr>
-</table>
 
 ---
 
@@ -400,19 +356,11 @@ and a fact is available the instant it lands.
 
 </div>
 
-<table>
-<tr>
-<td>
-
 > [!TIP]
 > It does not learn by repetition and does not need an enormous corpus. What it
 > needs is **coverage of fundamental patterns** — conversation, logic,
 > relationships, quantities — not the same pattern ten thousand times. A small,
 > well-chosen curriculum teaches it more than a scraped ocean.
-
-</td>
-</tr>
-</table>
 
 ---
 
@@ -477,18 +425,10 @@ sectors is blocked by a requirement no sampled model can meet.
 </tr>
 </table>
 
-<table>
-<tr>
-<td>
-
 > [!NOTE]
 > The common thread: these are settings where **"I don't know" is worth more
 > than a confident guess** — and where a wrong answer is not an inconvenience
 > but a liability. Sema is built to say it.
-
-</td>
-</tr>
-</table>
 
 ---
 
@@ -499,33 +439,15 @@ start talking — no install, no runtime, no API key.
 
 <div align="center">
 
-<table>
-<tr>
-<th colspan="3">Your machine</th>
-</tr>
-<tr>
-<td align="center" valign="top" width="33%">
-<h3>🪟<br>Windows</h3>
-<p><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-windows-x64.exe?download=true">Download · 85 MB</a></b></p>
-</td>
-<td align="center" valign="top" width="33%">
-<h3>🍎<br>Mac</h3>
-<p>M1–M4<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-arm64?download=true">Download · 73 MB</a></b></p>
-<p>Intel<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-x64?download=true">Download · 85 MB</a></b></p>
-</td>
-<td align="center" valign="top" width="33%">
-<h3>🐧<br>Linux</h3>
-<p>Intel/AMD<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-x64?download=true">Download · 113 MB</a></b></p>
-<p>ARM<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-arm64?download=true">Download · 114 MB</a></b></p>
-</td>
-</tr>
-</table>
+| Your machine             | Download                                                                                                                       |
+| :----------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
+| 🪟 **Windows**           | [Download · 85 MB](https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-windows-x64.exe?download=true) |
+| 🍎 **Mac** — M1–M4       | [Download · 73 MB](https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-arm64?download=true)     |
+| 🍎 **Mac** — Intel       | [Download · 85 MB](https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-x64?download=true)       |
+| 🐧 **Linux** — Intel/AMD | [Download · 113 MB](https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-x64?download=true)      |
+| 🐧 **Linux** — ARM       | [Download · 114 MB](https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-arm64?download=true)    |
 
 </div>
-
-<table>
-<tr>
-<td>
 
 > [!TIP]
 > Not sure which Mac you have? Anything sold from 2020 onward is almost
@@ -534,27 +456,15 @@ start talking — no install, no runtime, no API key.
 > instances. All builds are browsable at
 > [🤗 sema-binary-examples](https://huggingface.co/buckets/hviana/sema-binary-examples).
 
-</td>
-</tr>
-</table>
-
 ---
 
 ## ✦ Research it — one skill
-
-<table>
-<tr>
-<td>
 
 > [!TIP]
 > **[`start-research`](.agents/skills/start-research)** pulls the trained memory
 > into `data/`, builds a fast harness and a gate harness over it, then loops
 > _brainstorm → hypothesis → Arbor → measure_ — admitting a change only when it
 > clears [every gate](docs/harness/gates.md) and Sema's quality criteria.
-
-</td>
-</tr>
-</table>
 
 The skills are versioned in `.agents/skills/`; your `.claude/` stays yours. Link
 them in, once:
@@ -589,23 +499,11 @@ mkdir -p .claude/skills &&
 
 </div>
 
-<table>
-<tr>
-<td>
-
 > [!WARNING]
 > **Sema is the product of serious, sustained research — and it is protected.**
 > It is released under the **PolyForm Noncommercial License 1.0.0**. Personal
 > study, academic research, experimentation, and use by noncommercial
 > organizations are welcome and explicitly permitted.
-
-</td>
-</tr>
-</table>
-
-<table>
-<tr>
-<td>
 
 > [!CAUTION]
 > **Commercial use requires a separate paid license.** This includes — but is
@@ -619,14 +517,6 @@ mkdir -p .claude/skills &&
 > **[TRADEMARKS.md](TRADEMARKS.md)** — the **Sema** name, logos, and brand are
 > _not_ covered by the source license.
 
-</td>
-</tr>
-</table>
-
-<table>
-<tr>
-<td>
-
 > [!NOTE]
 > **Trained memory files are licensed in two layers.** Sema is non-parametric,
 > so a trained store retains its training text verbatim — it is a database that
@@ -637,10 +527,6 @@ mkdir -p .claude/skills &&
 > extended over it. If you distribute a store, ship
 > **[DATASETS.md](DATASETS.md)** with it — it carries the attribution and
 > modification statement those licenses require.
-
-</td>
-</tr>
-</table>
 
 <div align="center">
 
