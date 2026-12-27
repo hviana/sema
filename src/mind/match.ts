@@ -774,7 +774,7 @@ export async function haloSiblings(
   // use): the same node's siblings are asked for repeatedly within one
   // response (bridge pairs share sides), each a full halo-ANN query, and the
   // store is read-only while a response is in flight.  Keyed by the response
-  // lifecycle object (ctx.climbMemo — fresh per respond, nulled after).
+  // lifecycle object (ctx.climbMemo).
   // Calls with an explicit halo or bar (analogyStrength's gated reading)
   // bypass the memo — their filter differs.
   const memoable = halo === undefined &&

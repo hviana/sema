@@ -161,7 +161,7 @@ export function licensedSubstitution(
 ): "shown" | "refuted" | "unread" {
   // One reading per pair per response: the store is read-only while a
   // response is in flight and the equivalence is the response's, and the
-  // readers ask the same pair again (four times a pair, on the 900).  Keyed by
+  // readers ask the same pair again.  Keyed by
   // the response's lifecycle object, as the sibling memo is.
   const life = ctx.climbMemo;
   let memo: Map<string, "shown" | "refuted" | "unread"> | undefined;

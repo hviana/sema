@@ -761,24 +761,16 @@ export class Mind implements MindContext {
     // through the generic entry point.  Raw bytes / grids carry only the
     // Mind-level canon option, if any.
     const canon = this._canonFor(typeof input === "string" ? textCanon : null);
-    // EDGE WHITESPACE IS NOT PART OF THE QUESTION — trim it once, here, so
-    // every mechanism downstream sees the same question regardless of how the
-    // caller spaced it.  See canon.ts's textEdgeTrim for why the outer edges of a
-    // whole input are exactly where canon.ts's no-trimming hazard cannot arise.
-    // Gated on the SAME modality test as the canonicalizer above: for bytes and
-    // grids 0x20 is content, and nothing is trimmed.
+    // EDGE WHITESPACE IS NOT PART OF THE QUESTION, and one leading space may
+    // re-seat the fold's cuts.  See canon.ts's textEdgeTrim for why the outer
+    // edges of a whole input are exactly where canon.ts's no-trimming hazard
+    // cannot arise.  Gated on the SAME modality test as the canonicalizer above:
+    // for bytes and grids 0x20 is content, and nothing is trimmed.
     //
-    // Measured on the 15.7M-node store: without this, one leading space took
-    // `Who wrote Romeo and Juliet?` and `What is the chemical symbol for
-    // water?` from answered to silent, because a shift re-seats every fold
-    // boundary — the whole of analyze_training.ts's K2 phase-robustness gap.
     // The caller's EXACT bytes are tried first and the trim is a RETRY, not a
-    // pre-filter.  Trimming up front is asymmetric — it normalises the query but
-    // not the stored forms — so it breaks byte-exact identity for a form trained
-    // WITH edge whitespace: test/04 deposits ["  ice  ", "cold"] and asks
-    // "  ice  ", which must keep answering.  Retrying preserves that (the raw
-    // query resolves on the first pass) while still reaching the padded case
-    // (the raw query grounds nothing, the trimmed one does).
+    // pre-filter.  Trimming up front would normalise the query but not the
+    // stored forms, and break byte-exact identity for a form trained WITH edge
+    // whitespace: test/04 deposits ["  ice  ", "cold"] and asks "  ice  ".
     //
     // COST: nothing on any answering path.  The retry needs BOTH silence AND
     // edge whitespace on the query, the same "only on the already-failed path"
@@ -961,9 +953,7 @@ export class Mind implements MindContext {
    *
    *  "Never a separator" above says what this method DOES — it appends the
    *  bytes you give it and records an OFFSET — not that separator bytes are
-   *  forbidden, unsupported, or something the engine must be taught about.
-   *  Sema is agnostic to them, and reviewers keep mistaking that agnosticism
-   *  for a constraint.  To be explicit, because the mistake is easy:
+   *  forbidden, unsupported, or something the engine must be taught about:
    *
    *  1. A turn boundary is an OFFSET, held here, in `boundaries`.  It is
    *     never a character the geometry scans for.  Nothing downstream asks

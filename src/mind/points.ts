@@ -44,7 +44,7 @@ export function heldPoints(
 
 /** One reading per climb: the points are an array the climb hands over once
  *  per response, and the cover, the instance reading and the pipeline ask the
- *  same question of it (3.5 times per question on the 900). */
+ *  same question of it. */
 const heldPointsMemo = new LifeMemo<
   Map<
     number,
