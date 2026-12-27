@@ -1,5 +1,10 @@
 <div align="center">
 
+<table align="center">
+<tr>
+<td>
+<h6>
+
 ```
 ███████╗ ███████╗ ███╗   ███╗  █████╗
 ██╔════╝ ██╔════╝ ████╗ ████║ ██╔══██╗
@@ -8,6 +13,11 @@
 ███████║ ███████╗ ██║ ╚═╝ ██║ ██║  ██║
 ╚══════╝ ╚══════╝ ╚═╝     ╚═╝ ╚═╝  ╚═╝
 ```
+
+</h6>
+</td>
+</tr>
+</table>
 
 # The mind without weights.
 
@@ -22,14 +32,14 @@ No weights. No gradients. No training loop. No neural network. No GPU.
 
 — ⬡ — ⬡ — ⬡ —
 
-<a href="#-it-chooses-how-to-think"><kbd>&nbsp;It&nbsp;chooses&nbsp;how&nbsp;to&nbsp;think&nbsp;</kbd></a>
-<a href="#-why-sema"><kbd>&nbsp;Why&nbsp;Sema&nbsp;</kbd></a>
-<a href="#-see-it-think"><kbd>&nbsp;See&nbsp;it&nbsp;think&nbsp;</kbd></a>
-<a href="#-learn-it-in-one-pass"><kbd>&nbsp;Learn&nbsp;it&nbsp;in&nbsp;one&nbsp;pass&nbsp;</kbd></a><br>
-<a href="#-where-it-matters"><kbd>&nbsp;Where&nbsp;it&nbsp;matters&nbsp;</kbd></a>
-<a href="#-try-it--one-file-zero-setup"><kbd>&nbsp;Try&nbsp;it&nbsp;</kbd></a>
-<a href="#-research-it--one-skill"><kbd>&nbsp;Research&nbsp;it&nbsp;</kbd></a>
-<a href="#-learn-more"><kbd>&nbsp;Learn&nbsp;more&nbsp;</kbd></a>
+<a href="#-it-chooses-how-to-think"><kbd>It&nbsp;chooses&nbsp;how&nbsp;to&nbsp;think</kbd></a>
+<a href="#-why-sema"><kbd>Why&nbsp;Sema</kbd></a>
+<a href="#-see-it-think"><kbd>See&nbsp;it&nbsp;think</kbd></a>
+<a href="#-learn-it-in-one-pass"><kbd>Learn&nbsp;it&nbsp;in&nbsp;one&nbsp;pass</kbd></a>
+<a href="#-where-it-matters"><kbd>Where&nbsp;it&nbsp;matters</kbd></a>
+<a href="#-try-it--one-file-zero-setup"><kbd>Try&nbsp;it</kbd></a>
+<a href="#-research-it--one-skill"><kbd>Research&nbsp;it</kbd></a>
+<a href="#-learn-more"><kbd>Learn&nbsp;more</kbd></a>
 
 </div>
 
@@ -93,10 +103,9 @@ holds, you can list what taught it, and in what role.
 
 <h2 align="center">✦ It chooses how to think</h2>
 
-<h3 align="center">A question can be answered in more than one way,<br>and the ways are not interchangeable.</h3>
+<h3 align="center">A question can be answered in more than one way, and the ways are not interchangeable.</h3>
 
-Sema holds several, lets them compete, and takes the one that leaves the least
-of your question unaccounted for.
+<p align="center">Sema holds several, lets them compete, and takes the one that leaves the least of your question unaccounted for.</p>
 
 <div align="center">
 
@@ -182,7 +191,7 @@ something will always, eventually, produce fiction.
 
 <table>
 <tr>
-<td align="center" valign="top"><h2>🧩</h2></td>
+<td align="center" valign="top"><h3>🧩</h3></td>
 <td valign="top">
 
 ### Symbolic, not statistical
@@ -196,7 +205,7 @@ and readable, not smeared across a weight matrix.
 </td>
 </tr>
 <tr>
-<td align="center" valign="top"><h2>🔍</h2></td>
+<td align="center" valign="top"><h3>🔍</h3></td>
 <td valign="top">
 
 ### Fully auditable
@@ -208,7 +217,7 @@ regulated, high-stakes, and safety-critical deployments.
 </td>
 </tr>
 <tr>
-<td align="center" valign="top"><h2>♻️</h2></td>
+<td align="center" valign="top"><h3>♻️</h3></td>
 <td valign="top">
 
 ### Deterministic & reproducible
@@ -220,7 +229,7 @@ architecture, not a flag you toggle.
 </td>
 </tr>
 <tr>
-<td align="center" valign="top"><h2>📐</h2></td>
+<td align="center" valign="top"><h3>📐</h3></td>
 <td valign="top">
 
 ### Nothing tuned
@@ -234,7 +243,7 @@ resembling someone else's.
 </td>
 </tr>
 <tr>
-<td align="center" valign="top"><h2>⚡</h2></td>
+<td align="center" valign="top"><h3>⚡</h3></td>
 <td valign="top">
 
 ### Instant training
@@ -245,7 +254,7 @@ fine-tuning jobs. Teach it a fact and it knows the fact. Now.
 </td>
 </tr>
 <tr>
-<td align="center" valign="top"><h2>🔒</h2></td>
+<td align="center" valign="top"><h3>🔒</h3></td>
 <td valign="top">
 
 ### Total data sovereignty
@@ -413,25 +422,25 @@ Pablo Picasso co-founded the Cubist movement
 
 <h3 align="center">There is no training phase distinct from using it.</h3>
 
-**Depositing _is_ learning**, and a fact is available the instant it lands.
+<p align="center"><b>Depositing <i>is</i> learning</b>, and a fact is available the instant it lands.</p>
 
 <div align="center">
 
 <table>
 <tr>
-<td align="center"><h3>📥</h3></td>
+<td align="center">📥</td>
 <td><b>To teach it</b><br>Hand it the fact. One pass. No epochs, no GPU, no fine-tuning window.</td>
 </tr>
 <tr>
-<td align="center"><h3>✏️</h3></td>
+<td align="center">✏️</td>
 <td><b>To correct it</b><br>Deposit the correction — a write, not a retraining run. Nothing is erased; the evidence is weighed.</td>
 </tr>
 <tr>
-<td align="center"><h3>🔁</h3></td>
+<td align="center">🔁</td>
 <td><b>To repeat it</b><br>Teaching the same thing twice creates nothing new — identity is content.</td>
 </tr>
 <tr>
-<td align="center"><h3>📦</h3></td>
+<td align="center">📦</td>
 <td><b>To scale it</b><br>Storage grows with <i>distinct</i> content, never with volume.</td>
 </tr>
 </table>
@@ -464,7 +473,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <h3 align="center">Not "faster than an LLM" —<br>possible where an LLM is not.</h3>
 
-Each of these sectors is blocked by a requirement no sampled model can meet.
+<p align="center">Each of these sectors is blocked by a requirement no sampled model can meet.</p>
 
 <table>
 <tr>
@@ -547,7 +556,7 @@ Each of these sectors is blocked by a requirement no sampled model can meet.
 
 <h3 align="center">A self-contained app that opens a web chat with Sema.</h3>
 
-Download, run, start talking — no install, no runtime, no API key.
+<p align="center">Download, run, start talking — no install, no runtime, no API key.</p>
 
 <div align="center">
 
@@ -640,35 +649,35 @@ mkdir -p .claude/skills &&
 <th align="left">Document · What's inside</th>
 </tr>
 <tr>
-<td align="center"><h3>📘</h3></td>
+<td align="center">📘</td>
 <td><b><a href="docs/INDEX.md">docs/INDEX.md</a></b><br>Architecture docs: single-system laws (docs/architecture/), mechanisms, invariants, and harness gates — the entry point for theory and implementation.</td>
 </tr>
 <tr>
-<td align="center"><h3>🛠️</h3></td>
+<td align="center">🛠️</td>
 <td><b><a href="AGENTS.md">AGENTS.md</a></b><br>The development manual: repo layout, build/test, internals, invariants, and recipes for extending the system.</td>
 </tr>
 <tr>
-<td align="center"><h3>🎓</h3></td>
+<td align="center">🎓</td>
 <td><b><a href="CITATION.cff">CITATION.cff</a></b><br>How to cite Sema in academic work.</td>
 </tr>
 <tr>
-<td align="center"><h3>⚖️</h3></td>
+<td align="center">⚖️</td>
 <td><b><a href="LICENSE.md">LICENSE.md</a></b><br>PolyForm Noncommercial License 1.0.0.</td>
 </tr>
 <tr>
-<td align="center"><h3>📚</h3></td>
+<td align="center">📚</td>
 <td><b><a href="DATASETS.md">DATASETS.md</a></b><br>Training corpora: provenance, per-corpus attribution, and how a trained memory file is licensed.</td>
 </tr>
 <tr>
-<td align="center"><h3>💼</h3></td>
+<td align="center">💼</td>
 <td><b><a href="COMMERCIAL-LICENSE.md">COMMERCIAL-LICENSE.md</a></b><br>Commercial licensing terms and contact.</td>
 </tr>
 <tr>
-<td align="center"><h3>🤗</h3></td>
+<td align="center">🤗</td>
 <td><b><a href="https://huggingface.co/buckets/hviana/sema-trained-v1">Trained examples</a></b><br>Pre-trained memory files you can download and use directly.</td>
 </tr>
 <tr>
-<td align="center"><h3>💿</h3></td>
+<td align="center">💿</td>
 <td><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples">Binary examples</a></b><br>Ready-to-run web chat apps for Windows, Mac, and Linux — one file, no install.</td>
 </tr>
 </table>
