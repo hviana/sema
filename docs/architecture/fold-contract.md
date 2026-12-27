@@ -10,11 +10,10 @@ Every modality is a stream of bytes: a grid is read along a Hilbert curve
 (`hilbertBytes`) and folded like any other.
 
 Identity is content (`store.md`), so a question finds what memory holds only if
-it is cut exactly as the deposit was. Where the two sides disagree, alignment is
-quadratic (5.2M cells on a 476-byte context, against 0 when they agree) and a
-cumulative context does not resolve to what it was trained as. Conversation
-state (`ConversationState`, `answeredSpans`, `currentTurnStart`) is API
-metadata: the fold takes the bytes and nothing else.
+it is cut exactly as the deposit was. Where the two sides disagree, a cumulative
+context does not resolve to what it was trained as, and must be aligned byte
+against byte instead. Conversation state (`ConversationState`, `answeredSpans`,
+`currentTurnStart`) is API metadata: the fold takes the bytes and nothing else.
 
 ## The boundary rule — `contentLevels`
 
@@ -94,8 +93,7 @@ bytes order what the index returns. The derivation and its measurements are in
 
 The shape reads the bytes alone, so the two cannot disagree about the tree, and
 `exactNode`, the identity fold, builds no `D`-dimensional gist to resolve a
-span. On the 31.7M-node store, one join query takes 40 s and retains 81 MB,
-against 185 s and 4.4 GB with gists built.
+span.
 
 ## The read side names as the write side names
 
@@ -105,8 +103,8 @@ node"). Deposits intern flat nodes, so a later deposit's branch is often stored
 as an earlier deposit's window: `ver` + `!` is stored as the window `ver!`.
 `branchNaming` (`mind/primitives.ts`) applies the same order on the read side,
 in `exactNode` and `foldTree`, and an unnamed child does not settle the
-question. By the children alone, on the 31.7M-node store, 7 of 80 dialogue turns
-asked verbatim resolve to nothing, costing 26–41 s each on the composition path.
+question: by the children alone, a dialogue turn asked verbatim could resolve to
+nothing.
 
 A name found only through the bytes is a flat entry, not a learnt structure. In
 that case `resolve` also asks the canonical class (`exactNaming`'s `byBytes`)
