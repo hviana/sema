@@ -26,18 +26,26 @@ _instance-based memory_ — not in billions of trained parameters.**
 
 <table align="center">
 <tr>
-<td align="center" colspan="3">No weights. No gradients. No training loop. No neural network. No GPU.</td>
-</tr>
-<tr>
-<td align="center" width="33%">♻️<br><kbd>Deterministic</kbd></td>
-<td align="center" width="33%">🔍<br><kbd>Auditable</kbd></td>
-<td align="center" width="33%">⚡<br><kbd>CPU-only</kbd></td>
+<td>
+
+```diff
+- No weights.
+- No gradients.
+- No training loop.
+- No neural network.
+- No GPU.
++ Deterministic
++ Auditable
++ CPU-only
+```
+
+</td>
 </tr>
 </table>
 
 [![npm version](https://img.shields.io/npm/v/@hviana/sema.svg)](https://www.npmjs.com/package/@hviana/sema)
 
-<sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub>
+🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹
 
 <a href="#-it-chooses-how-to-think"><kbd>It&nbsp;chooses&nbsp;how&nbsp;to&nbsp;think</kbd></a>
 <a href="#-why-sema"><kbd>Why&nbsp;Sema</kbd></a>
@@ -65,11 +73,13 @@ _instance-based memory_ — not in billions of trained parameters.**
 </tr>
 </table>
 
-The difference is not a matter of degree. A trained model's meanings are real,
-but nothing in it records where they came from — provenance is diffused across
-an entire training run rather than kept. Sema's meanings are assembled from
-**enumerable events**, and the record is the mechanism: for any concept it
-holds, you can list what taught it, and in what role.
+<h3 align="center">The difference is not a matter of degree.</h3>
+
+A trained model's meanings are real, but nothing in it records where they came
+from — provenance is diffused across an entire training run rather than kept.
+Sema's meanings are assembled from **enumerable events**, and the record is the
+mechanism: for any concept it holds, you can list what taught it, and in what
+role.
 
 <table>
 <tr>
@@ -102,7 +112,7 @@ holds, you can list what taught it, and in what role.
 
 <br>
 
-<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
+<p align="center">🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹</p>
 
 <h2 align="center">✦ It chooses how to think</h2>
 
@@ -114,14 +124,14 @@ holds, you can list what taught it, and in what role.
 
 |     | What Sema claims about your question                                               |
 | :-: | :--------------------------------------------------------------------------------- |
-| 🟪  | _"I can build this answer out of pieces I already know."_                          |
-| 🟪  | _"You've woven two things I know — let me carry structure between them."_          |
-| 🟪  | _"You gave me two conditions; the answer is where they meet."_                     |
-| 🟪  | _"I've seen this shape of question before — let me read yours the same way."_      |
-| 🟪  | _"You've begun something I know the whole of."_                                    |
-| 🟪  | _"Part of this answer is **your** words, in a place my memory keeps open."_        |
-| 🟪  | _"The nearest thing I hold is this — and I'm telling you it's near, not derived."_ |
-| ⬜  | **_"Nothing I hold bears on this."_**                                              |
+| 🔷  | _"I can build this answer out of pieces I already know."_                          |
+| 🔷  | _"You've woven two things I know — let me carry structure between them."_          |
+| 🔷  | _"You gave me two conditions; the answer is where they meet."_                     |
+| 🔷  | _"I've seen this shape of question before — let me read yours the same way."_      |
+| 🔷  | _"You've begun something I know the whole of."_                                    |
+| 🔷  | _"Part of this answer is **your** words, in a place my memory keeps open."_        |
+| 🔷  | _"The nearest thing I hold is this — and I'm telling you it's near, not derived."_ |
+|  ◇  | **_"Nothing I hold bears on this."_**                                              |
 
 </div>
 
@@ -193,7 +203,7 @@ asked, **silence is a first-class answer.**
 
 <br>
 
-<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
+<p align="center">🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹</p>
 
 <h2 align="center">✦ Why Sema</h2>
 
@@ -279,11 +289,17 @@ leak. Everything a trained mind knows lives in a few files on your disk.
 <td>
 
 > [!TIP]
-> **No GPU. No cluster. No cloud bill.** Sema runs on an ordinary CPU, because
-> it never multiplies a weight matrix — it walks a graph. Its resident memory is
-> capped by configuration rather than by how much it has learned, so a large
-> store does not become a large machine. The economics of deploying intelligence
-> change completely.
+>
+> ```diff
+> - No GPU.
+> - No cluster.
+> - No cloud bill.
+> ```
+>
+> Sema runs on an ordinary CPU, because it never multiplies a weight matrix — it
+> walks a graph. Its resident memory is capped by configuration rather than by
+> how much it has learned, so a large store does not become a large machine. The
+> economics of deploying intelligence change completely.
 
 </td>
 </tr>
@@ -291,7 +307,7 @@ leak. Everything a trained mind knows lives in a few files on your disk.
 
 <br>
 
-<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
+<p align="center">🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹</p>
 
 <h2 align="center">✦ See it think</h2>
 
@@ -395,7 +411,8 @@ async function main(): Promise<void> {
 main();
 ```
 
-```text
+```console
+$ npm run demo
 Pablo Picasso co-founded the Cubist movement
 48
 ```
@@ -420,7 +437,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
+<p align="center">🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹</p>
 
 <h2 align="center">✦ Learn it in one pass</h2>
 
@@ -467,7 +484,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
+<p align="center">🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹</p>
 
 <h2 align="center">✦ Where it matters</h2>
 
@@ -546,13 +563,26 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
+<p align="center">🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹</p>
 
 <h2 align="center">✦ Try it — one file, zero setup</h2>
 
 <h3 align="center">A self-contained app that opens a web chat with Sema.</h3>
 
-<p align="center">Download, run, start talking — no install, no runtime, no API key.</p>
+<table align="center">
+<tr>
+<td>
+
+```diff
++ Download, run, start talking
+- no install
+- no runtime
+- no API key
+```
+
+</td>
+</tr>
+</table>
 
 <div align="center">
 
@@ -563,17 +593,17 @@ Pablo Picasso co-founded the Cubist movement
 <tr>
 <td align="center" valign="top" width="33%">
 <h3>🪟<br>Windows</h3>
-<p><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-windows-x64.exe?download=true">Download · 85 MB</a></b></p>
+<p><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-windows-x64.exe?download=true">⬇️ Download · 85 MB</a></b></p>
 </td>
 <td align="center" valign="top" width="33%">
 <h3>🍎<br>Mac</h3>
-<p>M1–M4<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-arm64?download=true">Download · 73 MB</a></b></p>
-<p>Intel<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-x64?download=true">Download · 85 MB</a></b></p>
+<p>M1–M4<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-arm64?download=true">⬇️ Download · 73 MB</a></b></p>
+<p>Intel<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-macos-x64?download=true">⬇️ Download · 85 MB</a></b></p>
 </td>
 <td align="center" valign="top" width="33%">
 <h3>🐧<br>Linux</h3>
-<p>Intel/AMD<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-x64?download=true">Download · 113 MB</a></b></p>
-<p>ARM<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-arm64?download=true">Download · 114 MB</a></b></p>
+<p>Intel/AMD<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-x64?download=true">⬇️ Download · 113 MB</a></b></p>
+<p>ARM<br><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples/resolve/sema-demo-linux-arm64?download=true">⬇️ Download · 114 MB</a></b></p>
 </td>
 </tr>
 </table>
@@ -597,7 +627,7 @@ Pablo Picasso co-founded the Cubist movement
 
 <br>
 
-<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
+<p align="center">🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹</p>
 
 <h2 align="center">✦ Research it — one skill</h2>
 
@@ -628,7 +658,7 @@ mkdir -p .claude/skills &&
 
 <br>
 
-<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
+<p align="center">🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹</p>
 
 <h2 align="center">✦ Learn more</h2>
 
@@ -673,7 +703,7 @@ mkdir -p .claude/skills &&
 
 <br>
 
-<p align="center"><sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub></p>
+<p align="center">🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹</p>
 
 <div align="center">
 
@@ -765,6 +795,8 @@ mkdir -p .claude/skills &&
 </tr>
 </table>
 
-<sub>🟦🟦🟪🟪🟪🟪🟦🟦</sub>
+🔹&nbsp;🔹&nbsp;🔷&nbsp;🔹&nbsp;🔹
+
+<a href="#the-mind-without-weights">⬆️</a>
 
 </div>
