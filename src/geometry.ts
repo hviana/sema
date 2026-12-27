@@ -274,8 +274,8 @@ function contentLevels(
   let recent = 0; // the last GAP raw hits, one bit each
 
   // The SCALE of a segment, and no function of W: cuts fall GAP + 1 bytes apart
-  // or more, and one place in W hits, so a segment runs to 5-7 bytes, the flat
-  // unit the W-ary groups are built from and not a group of W itself.
+  // or more, and one place in W hits, so a segment runs to 5 bytes or so, the
+  // flat unit the groups are built from and not a group of W itself.
   const GAP = 2;
   const GAPMASK = (1 << GAP) - 1;
 
@@ -343,33 +343,26 @@ function contentLevels(
  *  root cosine, which moves when content is added — is what recognition, cover
  *  and resolve need.
  *
- *  Measured over 400 real deposits, shifts of 1..7 bytes, downstream cuts
- *  preserved / segments byte-identical:
+ *  Measured over shifts of 1..7 bytes, downstream cuts preserved / segments
+ *  byte-identical:
  *
- *      content-defined, deposit text        99.7% / 98.4%   mean seg 6.61 B
- *      content-defined, non-Latin scripts   99.6% / 98.3%   mean seg 6.43 B
- *      content-defined, random binary       99.9% / 99.2%   mean seg 6.92 B
- *      the arithmetic grid, same corpus     14.3%           (only the k≡0 mod W
- *                                                           shifts survive)
+ *      267 paragraphs of prose        99.9% / 99.6%   mean segment 5.4 B
+ *      400 streams of random bytes    99.8% / 99.2%   mean segment 5.4 B
+ *      the arithmetic grid            14.3%           (only k ≡ 0 mod W survives)
  *
- *  The three content-defined rows agreeing is the load-bearing part: this reads
+ *  The two content-defined rows agreeing is the load-bearing part: this reads
  *  BYTES, never text.  Mind is not a text engine — the same fold carries grids
  *  and any other modality — so a boundary rule justified by where words or
  *  sentences fall would be importing an assumption the architecture rejects.
  *  Random binary must, and does, behave exactly like prose.
  *
- *  The cut mask is W, so a cut is offered once per quantum of bytes, and one is
- * taken only where the previous GAP positions offered none — so content cuts
- * are at least GAP + 1 = 3 bytes apart, and the expected segment is 5-7 bytes:
- * the flat PHRASE-scale unit the W-ary groups are built from, not a group of W.
- * The maximum is {@link FOLD_ARITY}: a segment is ONE flat node, where splitting
- * it into W-groups plus a remainder would cost two or three and the remainders
- * barely share (measured: partial-arity nodes 504 → 3,590, and total distinct
- * nodes 8,142 → 9,712, when segments folded as [W][rest]). */
+ *  A cut is offered once per W places and taken only where the previous GAP
+ *  offered none, so content cuts are at least GAP + 1 = 3 bytes apart.  The
+ *  longest segment is {@link FOLD_ARITY}: a segment is ONE flat node, where
+ *  splitting it into W-groups plus a remainder would cost two or three, and the
+ *  remainders barely share. */
 export function contentBoundaries(space: Space, bytes: Uint8Array): number[] {
-  // ONE implementation of the rule, for the write side and the read side; the
-  // levels are computed from the hash the cut
-  // was accepted at, so asking for them costs nothing but an array.
+  // ONE implementation of the rule, for the write side and the read side.
   return contentLevels(space, bytes).cuts;
 }
 
@@ -382,8 +375,7 @@ export function contentBoundaries(space: Space, bytes: Uint8Array): number[] {
  *  parent, and a cut of level ≥ L ends it, level after level until one root
  *  remains.  Grouping segments by count from index 0 would tie the tree to offsets
  *  one level up: a form spanning segments
- *  12..17 straddles the [12-15] and [16-17] groups and is no node at all, so
- *  recognition could only reach it by an alignment accident (test/44).
+ *  12..17 straddles the [12-15] and [16-17] groups and is no node at all.
  *
  *  A row wider than {@link FOLD_ARITY} is split at its STRONGEST interior cut,
  *  and where the levels say nothing (inside an over-long row they are almost all
@@ -517,9 +509,8 @@ export function contentFoldIncremental(
 
 /** The node a byte stream's fold NAMES, without building a single vector.
  *
- *  A fold names a node only when every child is named, so identity needs the
- *  tree's shape ({@link contentTree}, the vector fold's own) and the store's
- *  answer for each node.  `segment(from, to)` names a level-0 segment (one flat
+ *  Identity needs the tree's shape ({@link contentTree}, the vector fold's own)
+ *  and the store's answer for each node.  `segment(from, to)` names a level-0 segment (one flat
  *  node over single-byte atoms, or the atom itself); `branch(kids, from, to)`
  *  names the group covering [from, to).  `kids` holds null for an unnamed child,
  *  because the store names a branch by its BYTES when its children do not name

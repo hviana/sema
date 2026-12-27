@@ -256,7 +256,7 @@ export const WINDOW_MASS = W * SCALES.length;
  *
  *  Novelty, 1/N a gram, counts GRAMS and not bytes: two parts of a span hold less
  *  than the span, which has besides them the grams that stand on where they meet
- *  (fold-contract.md, Δ), and more, where one repeats the other.  So what is held
+ *  (fold-contract.md), and more, where one repeats the other.  So what is held
  *  and what is lost are no two parts: the lost is what the whole adds to the
  *  held, and the held is as new as it is among what is held, whichever repeat of
  *  it that is.  The magnitude ‖g‖², whose repeats meet in pairs, weighs a whole

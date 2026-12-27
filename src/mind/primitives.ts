@@ -121,7 +121,8 @@ export function gistOf(ctx: MindContext, bytes: Uint8Array): Vec {
  *  gist).  The algebra the fold wrote it with: a byte atom is its alphabet
  *  vector, any other node `bindRow` over its children's gists.  A node wider than
  *  {@link FOLD_ARITY} is no single fold — a whole stream's flat twin — and
- *  carries its stream's perceived root, as the deposit gave it.  `memo` keeps shared subtrees folded once. */
+ *  carries its stream's perceived root, as the deposit gave it.  `memo` keeps
+ *  shared subtrees folded once. */
 export function storedGist(
   ctx: MindContext,
   id: number,
@@ -139,8 +140,8 @@ export function storedGist(
 }
 
 /** Fold a perceived tree bottom-up against the store's content-addressed maps:
- *  every leaf is named by findLeaf, every branch by findBranch over its kids'
- *  ids (null the moment any child is unknown).  `visit`, when given, sees each
+ *  every leaf is named by findLeaf, every branch by {@link branchNaming}: its
+ *  kids' ids first, its bytes when they name nothing.  `visit`, when given, sees each
  *  node with its byte span and resolved id.  Returns the node's byte end and
  *  resolved id. */
 export function foldTree(
@@ -211,8 +212,8 @@ function treeBytes(n: Sema): Uint8Array {
 /** The EXACT content-addressed node of a byte stream — `foldTree(perceive)`,
  *  read for identity alone.
  *
- *  A fold names a branch only when every child is named, so identity needs the
- *  fold's SHAPE and the store's answer per node, never its vectors:
+ *  Identity needs the fold's SHAPE and the store's answer per node, never its
+ *  vectors:
  *  {@link contentIdentity} walks the same shape (geometry.ts — one grouping
  *  rule, two algebras) and asks the store bottom-up, building no D-dimensional
  *  gist and leaving nothing in the perception memo.  Each node is named the

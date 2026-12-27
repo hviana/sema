@@ -6,6 +6,9 @@
 > interned. Nothing absent from the bytes may shape the tree: turn boundaries,
 > offsets and index-aligned grids are excluded.
 
+Every modality is a stream of bytes: a grid is read along a Hilbert curve
+(`hilbertBytes`) and folded like any other.
+
 Identity is content (`store.md`), so a question finds what memory holds only if
 it is cut exactly as the deposit was. Where the two sides disagree, alignment is
 quadratic (5.2M cells on a 476-byte context, against 0 when they agree) and a
@@ -18,9 +21,9 @@ metadata: the fold takes the bytes and nothing else.
 `contentLevels` is the one boundary rule; `contentBoundaries` projects it.
 
 - **Cuts.** A rolling hash runs over a bounded window of the bytes; a cut falls
-  where it vanishes. A cut is level `L` when the hash vanishes mod `W^(L+1)`, so
-  level-`L` cuts nest inside level-`(L−1)` cuts, and a level-`L` span holds
-  about `W^L` segments.
+  where it vanishes and the `GAP` places before did not. A cut is level `L` when
+  the hash vanishes mod `W^(L+1)`, so level-`L` cuts nest inside level-`(L−1)`
+  cuts, and a level-`L` span holds about `W^L` segments.
 - **Segments.** Content cuts fall 3+ bytes apart (`GAP + 1`, not from `W`); a
   segment is at most `FOLD_ARITY`, the longest gram a vector reads, one flat
   node, cut there by force.
@@ -30,9 +33,10 @@ metadata: the fold takes the bytes and nothing else.
   run of one byte folds in full groups and not into a spine.
 
 **Why content, not position.** A change moves only the cut it falls inside.
-After shifts of 1–7 bytes, 99.7% of cuts on real deposits survive, against 14.3%
-for a fixed grid. Grouping by index (a stride, a tile, a fixed-arity row) makes
-the same run a different subtree at a different offset.
+After shifts of 1–7 bytes over 99% of the cuts survive, in prose and in random
+bytes alike, against 14.3% for a fixed grid. Grouping by index (a stride, a
+tile, a fixed-arity row) makes the same run a different subtree at a different
+offset.
 
 **What the rule chooses is how far a change reaches,** the four bytes of the
 register and `GAP` more. A least length counted from the previous cut, a hash
@@ -65,11 +69,12 @@ g = Σᵢ R(i) · Σₘ Pₘ · Cₘ(the m−1 bytes before i) · v(bᵢ) / Nₘ
 - **A repeat counts for what it adds.** `Nₘ(i)` counts the gram's occurrences
   within the mean wavelength, so a template or a filler run does not make two
   spans alike, and `‖g‖²` is the amount of new content, not the length.
-- **Composed, never read again.** A node keeps its core, its length and a border
-  of about 190 bytes; a parent turns its children to their places and touches
-  only the units near a joint. Any tree over the same bytes gives the same
-  vector (`test/191`).
-- `src/kernel.ts` is the same inner product computed on the bytes.
+- **Composed, never read again.** A node keeps its core, its length and about
+  190 bytes of either border; a parent turns its children to their places and
+  touches only the units near a joint. Any tree over the same bytes gives the
+  same vector (`test/191`).
+- **The exact measure is `src/kernel.ts`:** the inner product these vectors
+  estimate, computed on the bytes.
 
 What it cannot do: tell a swapped word from damage (only the store's evidence
 can), or beat `1/√D` of noise. Streams that share their grams stand close
@@ -100,17 +105,13 @@ node"). Deposits intern flat nodes, so a later deposit's branch is often stored
 as an earlier deposit's window: `ver` + `!` is stored as the window `ver!`.
 `branchNaming` (`mind/primitives.ts`) applies the same order on the read side,
 in `exactNode` and `foldTree`, and an unnamed child does not settle the
-question. Otherwise, on the 31.7M-node store, 7 of 80 dialogue turns asked
-verbatim resolve to nothing, costing 26–41 s each on the composition path.
+question. By the children alone, on the 31.7M-node store, 7 of 80 dialogue turns
+asked verbatim resolve to nothing, costing 26–41 s each on the composition path.
 
 A name found only through the bytes is a flat entry, not a learnt structure. In
 that case `resolve` also asks the canonical class (`exactNaming`'s `byBytes`)
 for the member that leads somewhere. That class is an optional capability
 (`store.md`), and its candidates are hash-then-verified.
-
-Known limit: a context stored with cuts at the ends of earlier turns does not
-resolve. No current deposit path produces that shape, and reproducing it would
-mean guessing turn boundaries, which this contract forbids.
 
 ## Canonical windows — finding a span whatever the fold did
 
@@ -120,9 +121,9 @@ Besides its tree, every deposit interns flat nodes:
 - each window of `W−1` and `W` bytes, contained by the chunks it overlaps
   (`canonicalWindows`, `indexSubSpans`).
 
-Recognition's sweep probes every span within `W⁴ + 2r` of every start as a flat
-branch (`flatId`). This write/read pair finds a form embedded at an offset where
-the question's own cuts do not line up with it (`canonical.ts`).
+Recognition's sweep probes every span within `W⁴ + 2·FOLD_ARITY` of every start
+as a flat branch (`flatId`). This write/read pair finds a form embedded at an
+offset where the question's own cuts do not line up with it (`canonical.ts`).
 
 ## Incremental folds
 
@@ -132,18 +133,22 @@ prefix. The result is the cold fold's tree, so the reuse changes cost only.
 advances only by appending.
 
 `prev` must be a fold of a byte-identical prefix. Reuse is keyed on offsets, and
-offsets cannot witness that the bytes agree: a mismatched `prev` produced a
-wrong tree on 336 of 400 random streams. A caller that cannot prove its prefix
-must pass no `prev`.
+offsets cannot witness that the bytes agree: a mismatched `prev` gives a wrong
+tree on 336 of 400 random streams. A caller that cannot prove its prefix must
+pass no `prev`.
 
 ## Pins
 
 - `test/59` — shift invariance: content-defined cuts survive shifts in random
   binary and in prose.
 - `test/63` — the geometry law by law: what the vector is, what it does not
-  depend on, what can be read from it and what cannot; and the expected
-  `contentLevels` distribution.
+  depend on, what can be read from it and what cannot; how cuts re-align after
+  an insertion, and the scale of a segment.
+- `test/75` — the incremental fold is the plain fold, cold and warm; a
+  conversation and a deposit fold alike.
 - `test/148` — the identity fold names exactly what the vector fold names, and
   groups as it does over long low-entropy streams that force the split by hash.
 - `test/152` — a deposit stored through an earlier deposit's flat window
   resolves to its own context, and is answered on the exact path.
+- `test/191` — any grouping of the same bytes gives the same vector, and the
+  cosine estimates the kernel.

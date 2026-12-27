@@ -5,28 +5,22 @@
 // WHAT THIS FILE IS FOR.  test/63 pins the FOLD's contract and test/13 pins the
 // conversation API's BEHAVIOUR.  Neither covers the layer between them: that a
 // conversation's context is folded ONCE per turn instead of from scratch, that
-// the tree it produces is the same tree a cold fold produces.  Every bug
-// this file guards against was live in the code and invisible to the other 480
-// tests, so each one is asserted here as a property rather than left to be
-// caught by an accuracy number somewhere downstream.
+// the tree it produces is the same tree a cold fold produces.  An accuracy
+// number downstream sees none of it, so each is asserted here as a property.
 //
-// THE BUGS THIS FILE EXISTS TO PREVENT RECURRING:
+// WHAT CAN GO WRONG:
 //
-//   1. TRAIN/INFER FOLD DISAGREEMENT.  Inference imposed a turn-boundary set
-//      on the fold while the deposit path folded plainly, so the trained and
-//      inferred roots for identical bytes sat at cosine 0.02-0.21 and the
-//      alignment family went quadratic (5.2M cells on a 476-byte context,
-//      against 0 when the two agree).  NEITHER SIDE IMPOSES BOUNDARIES NOW:
-//      both fold a stream over its own content cuts, so agreement is
-//      structural rather than something a heuristic has to keep re-deriving.
-//      Section D.
+//   1. TRAIN/INFER FOLD DISAGREEMENT.  If one side imposed a turn-boundary set
+//      on the fold and the other did not, the roots for identical bytes would
+//      differ and the alignment family go quadratic (5.2M cells on a 476-byte
+//      context, against 0 when the two agree).  Neither side imposes
+//      boundaries: both fold a stream over its own content cuts, so agreement
+//      is structural.  Section D.
 //
-//   2. THE OPTIMISATION SILENTLY NOT HAPPENING.  `_growContext` rebuilt the
-//      whole tree with `bytesToTree` every turn.  `_resolvedSubtrees` is a
-//      WeakMap keyed by NODE IDENTITY, so a rebuilt tree meant it could not
-//      hit even once — the documented O(suffix) recognition was an intention,
-//      not the code.  A regression here is invisible to every accuracy test,
-//      because rebuilding is SLOWER but just as CORRECT.  Section B.
+//   2. THE OPTIMISATION SILENTLY NOT HAPPENING.  `_resolvedSubtrees` is a
+//      WeakMap keyed by NODE IDENTITY, so a tree rebuilt every turn could not
+//      hit it even once.  That is invisible to every accuracy test, because
+//      rebuilding is SLOWER but just as CORRECT.  Section B.
 //
 //   3. A CACHE THAT CHANGES THE ANSWER.  The incremental fold reuses already-
 //      folded segments.  If reuse ever produced a different tree from a cold
@@ -114,7 +108,7 @@ function streams(seed = 12345) {
 // ═══════════════════════════════════════════════════════════════════════
 
 test("A5: contentFoldIncremental ≡ the plain fold, cold and warm", () => {
-  // The fold the conversation and deposit paths now share. It must equal
+  // The fold the conversation and deposit paths share. It must equal
   // bytesToTree with NO boundary set — that equality IS the train/infer
   // agreement — both from cold and when reusing a prefix's segments.
   const mind = newMind();
@@ -323,15 +317,13 @@ test("B3: a restored conversation reuses subtrees too", () => {
 // ═══════════════════════════════════════════════════════════════════════
 
 test("D1: TRAIN/INFER AGREEMENT — deposit and inference fold identically", () => {
-  // THE headline invariant, and the one the whole review turned on. Neither
+  // THE headline invariant. Neither
   // side imposes a boundary set: the deposit path and the conversation path
   // both fold a stream over its OWN content cuts, so the trained context node
   // and the node inference resolves are the same node by construction.
   //
-  // When they disagreed, the trained and inferred roots for identical bytes
-  // sat at cosine 0.02-0.21, multi-turn recall collapsed, and the alignment
-  // family went quadratic (5.2M cells on a 476-byte context, against 0 when
-  // they agree).
+  // Where they disagree, a context does not resolve to what it was trained as,
+  // and the alignment family goes quadratic.
   const mind = newMind();
   const conv = mind.beginConversation();
   const turns = [

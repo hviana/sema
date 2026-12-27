@@ -4,29 +4,19 @@
 // Grouping by a fixed arity from byte 0 places item k by k mod W.  Under that
 // rule a byte's contribution — and therefore the
 // subtree its content sits in — is a function of where it happens to fall, so
-// the same content is a different node at a different offset.  Measured
-// consequences before this changed: recognition's site set moved with the
-// query's phase (period W); `What is the capital of France?` answered at pad
-// 0, 1, 4 and went silent at 2, 3, 5, 6, 7; and at pad 3 `In which country is
-// the Eiffel Tower?` answered with unrelated Malagasy text instead of
-// abstaining.  Semantic identity must not depend on W at all.
+// the same content is a different node at a different offset, and what a
+// question is answered moves with its phase.  Semantic identity must not depend
+// on W at all.
 //
 // `contentBoundaries` decides cuts with a rolling hash, so a change upstream
 // moves only the cut it falls inside.  These are the properties that buys, and
 // they are cheap to lose by accident — capping the segment length at W, for
-// instance, makes forced cuts dominate and silently restores the grid while
-// LEAVING EVERY OTHER TEST GREEN (it was measured at 14.3%, exactly the grid,
-// with the rest of the suite passing).  That is why invariance is asserted
-// here as a number rather than left implicit.
+// instance, makes forced cuts dominate and silently restores the grid.  That is
+// why invariance is asserted here as a number rather than left implicit.
 //
-// Floors are set well under the measured values so ordinary drift does not
-// fail the suite, and far above the grid's 14.3% so a regression to positional
-// segmentation cannot pass.  Measured at the time of writing:
-//
-//     deposit-like text     96.7% cuts held / 94.5% segments identical
-//     non-Latin scripts     97.4% / 95.8%
-//     random binary         98.6% / 97.4%
-//     the arithmetic grid   14.3%   (only shifts of k ≡ 0 mod W survive)
+// Floors are set well under the measured values (geometry.ts,
+// `contentBoundaries`) so ordinary drift does not fail the suite, and far above
+// the grid's, so a regression to positional segmentation cannot pass.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

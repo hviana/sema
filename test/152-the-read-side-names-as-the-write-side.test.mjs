@@ -1,27 +1,24 @@
 // 152-the-read-side-names-as-the-write-side.test.mjs — a stored deposit asked
 // verbatim resolves to itself, however the store named its branches.
 //
-// THE DEFECT.  `intern` (store.ts) names a branch by its children; when they
-// name none, it looks up the FLAT node over the same bytes and reuses it (step
-// 1b, "same bytes, same node").  Every deposit interns flat nodes — its whole
-// input and each canonical window — so a later deposit whose fold grouped
-// `ver` + `!` was stored with an earlier deposit's window `ver!` as that
-// child.  The read side (`exactNode`, `foldTree`) named branches by their
-// children alone, so it could never name such a deposit again: measured on the
-// 31.7M-node store, 7 of 80 dialogue turns asked verbatim resolved to nothing
-// and fell to the composition path (seconds instead of milliseconds).
+// `intern` (store.ts) names a branch by its children; when they name none, it
+// looks up the FLAT node over the same bytes and reuses it (step 1b, "same
+// bytes, same node").  Every deposit interns flat nodes — its whole input and
+// each canonical window — so a later deposit whose fold groups `ver` + `!` is
+// stored with an earlier deposit's window `ver!` as that child.  A read side
+// that named branches by their children alone could never name such a deposit
+// again: on the 31.7M-node store, 7 of 80 dialogue turns asked verbatim would
+// resolve to nothing and fall to the composition path.
 //
 // Pinned:
 //   152.1 the deposit resolves to its own context node, which leads to its
 //         continuation — through a branch named by its bytes;
 //   152.2 the identity fold and the vector fold name the same node;
 //   152.3 it is answered on the exact path — the cover alone, no consensus
-//         climb — not after the whole market (which reached the same reply
-//         through recall, 6 mechanism runs and a climb, before the fix).
+//         climb — not after the whole market;
 //   152.4 a name found ONLY through the bytes (a flat index entry, no learnt
-//         structure) is where the exact lookup used to miss, so `resolve`
-//         still asks the canonical class there — which holds the learnt
-//         member that continues;
+//         structure) leaves `resolve` to ask the canonical class too — which
+//         holds the learnt member that continues;
 //   152.5 recognition does the same, so a query named only by such an entry
 //         is answered through the equivalent form that continues.
 
@@ -98,9 +95,9 @@ test("152.3 the deposit asked verbatim is answered on the exact path", async () 
 });
 
 /** A flat index entry for `tonight` with NO learnt structure over those bytes —
- *  the state the 31.7M-node store holds for it (written by an earlier deposit
- *  path; today's deposits always intern the structure beside the flat copy, so
- *  the state is built through the store's own write API) — and the case-folded
+ *  the state the 31.7M-node store holds for it (a deposit interns the structure
+ *  beside the flat copy, so the state is built through the store's own write
+ *  API) — and the case-folded
  *  `Tonight`, learnt with a continuation. */
 async function byteOnly() {
   const mind = new Mind({

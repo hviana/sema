@@ -1,13 +1,11 @@
 // 148-exact-shortcuts-agree.test.mjs — two shortcuts that are EXACT, pinned
 // against the definitions they shortcut.
 //
-// 148.1 THE SEGMENT PROBE DECIDES A MISS EXACTLY.  `exactNode` (primitives.ts)
-//       answers "which stored node are these bytes?" without building the fold
-//       when a level-0 content segment is not a stored flat branch: a fold
-//       names a branch only when every child is named, and a segment is one
-//       flat node over single-byte atoms.  So the answer must equal
-//       `foldTree(perceive(bytes))` on EVERY span — hits, misses, edges — and
-//       this walks every sub-span of real deposits and of noise to show it.
+// 148.1 THE IDENTITY FOLD NAMES WHAT THE VECTOR FOLD NAMES.  `exactNode`
+//       (primitives.ts) answers "which stored node are these bytes?" without
+//       building a vector, so the answer must equal `foldTree(perceive(bytes))`
+//       on EVERY span — hits, misses, edges — and this walks every sub-span of
+//       real deposits and of noise to show it.
 //
 // 148.3 THE IDENTITY FOLD HAS THE VECTOR FOLD'S SHAPE.  `exactNode` names a
 //       stream through `contentIdentity` (geometry.ts), the one shape
