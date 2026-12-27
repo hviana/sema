@@ -308,9 +308,8 @@ function isMinimalUnit(ctx: MindContext, n: number, W: number): boolean {
  *  context is a prefix of turn k+1's, reuses every unchanged child and pays
  *  O(changed) instead of O(context).
  *
- *  It is DURABLE DERIVED STATE, not a cache (see Store.sketchGet): a miss must
- *  cost time only, and this decides which terms enter a halo.  A backend
- *  without the capability recomputes per pour and loses only the amortisation.
+ *  It is DURABLE DERIVED STATE (see Store.sketchGet): a backend without the
+ *  capability recomputes per pour and loses only the amortisation.
  *
  *  Recursion depth is the fold's, O(log_W len), and each level does O(k·arity)
  *  work, so construction is one pass over the subtree — the same pass the
@@ -383,7 +382,7 @@ function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
  *  THIS deposit newly interned.  The hub test reads fan-in against √N, and both
  *  grow with training, so a partner poured early and again late can profile
  *  differently: in which terms are dropped as scaffolding, never in which units
- *  are found, and only from contributing to dropped.  Replay of a fixed training
+ *  are found.  Replay of a fixed training
  *  order is bit-identical (determinism.md).
  *
  *  Every term is a seeded function of a NODE IDENTITY, never a gist, so no
@@ -459,8 +458,8 @@ function companyProfile(ctx: MindContext, id: number): Vec {
 }
 
 /** Ingest a pair (context, continuation) — learn an edge and pour halos.
- *  Returns the deposited root ids (context, continuation).  `rootOf` deposits the continuation (untracked: it must not break the tracked
- *  deposit chain); the ingest cache passes its memo of the same deposit, so
+ *  Returns the deposited root ids (context, continuation).  `rootOf` deposits the
+ *  continuation (untracked: it must not break the tracked deposit chain); the ingest cache passes its memo of the same deposit, so
  *  the one pair law serves both paths. */
 export async function ingestPair(
   ctx: MindContext,

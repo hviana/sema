@@ -19,9 +19,9 @@ Each deposited fact `(context → continuation)` makes two pours (`ingestPair`):
 
 Pours add. Each profile is normalized, so one episode pours one unit of mass
 (`haloMass` counts episodes). Addition forgets order and keeps proportion: a
-statistic, not a record. Parts keep company through the profile's sketch. Poured
-into parts, company measured collocation (parts of one context at 0.74) over use
-(0.19).
+statistic, not a record. The two wholes alone are poured, and parts keep company
+through the profile's sketch: poured into the parts, company would measure
+collocation (parts of one context at 0.74) over use (0.19).
 
 ## Company by type, not by token — the profile
 
@@ -37,12 +37,12 @@ minimal units of its subtree with the smallest identity-keyed priority.
 
 - **The sketch descends to every depth.** Content-defined cuts depend on the
   surrounding bytes, so a shared unit such as `Paris` is often not a top-level
-  chunk of either partner. A depth-1 read measured 0.0319 against 0.0416 for an
-  unrelated control: no signal.
+  chunk of either partner. A depth-1 read gives 0.0319 where an unrelated
+  control gives 0.0416: no signal.
 - **The sketch is independent of arrival order.** A stop rule like "descend
   until a unit is attested twice" depends on which partner was trained first,
-  and its pairs never met (0.0165 against 0.0375). The priority is a hash of the
-  unit's id, so a unit shared by two partners is kept by both or by neither.
+  and its pairs never meet (0.0165 against 0.0375). The priority is a hash of
+  the unit's id, so a unit shared by two partners is kept by both or by neither.
 - **Hubs are excluded, but still descended into.** A unit with more than `√N`
   parents (`is`, `the`) would put one shared term into every profile, all halos
   would correlate, and the concept bar's null model would collapse. Byte atoms
@@ -53,8 +53,8 @@ minimal units of its subtree with the smallest identity-keyed priority.
 
 Every term is a seeded function of a node identity, never of a gist, so spelling
 cannot leak into use. Two partners sharing `j` of `k` sketched constituents meet
-at `j/(1+k)`. As `N` grows, a term can move only from contributing to
-excluded-as-hub.
+at `j/(1+k)`. As `N` grows, which terms are excluded as hubs may change, never
+which units are sketched.
 
 `k = √D` is a correctness limit, not a budget. Beyond it, one more term
 contributes less than `1/√D`, the estimator's noise, and dilutes every accepted
