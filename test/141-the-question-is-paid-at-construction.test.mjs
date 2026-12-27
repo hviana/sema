@@ -9,8 +9,8 @@
 //   offered to the law as a transition — carried a window of it and consumed
 //   it.  Four bytes, one quantum.
 //
-//   the WALK does not: its step follows the answer's own learnt continuation,
-//   structure the question never wrote, so it carries nothing to consume.
+//   the WALK pays as well: its step moves past the answer to what the question
+//   still asks (` famous for`), and what of that it carries is consumed.
 //
 // So consumption is not the grounding's alone any more: it belongs to whichever
 // transition CARRIES the owed material, read by the one reading (windowOf), and
@@ -71,16 +71,15 @@ test("141.1 the fusion answers a query that was already paid for", async () => {
   assert.match(text, /Eiffel Tower/);
 });
 
-test("141.2 the walk extends over structure the question never wrote", async () => {
+test("141.2 the walk pays with what its step carries of the question", async () => {
   const { text, c } = await counters(
     CHAIN,
     "What is the capital of France famous for",
   );
   assert.ok((c.reasonSteps ?? 0) >= 1, "the walk took a step");
-  assert.equal(
-    c.closureDrainedBytes ?? 0,
-    0,
-    "the step carried no question material",
+  assert.ok(
+    (c.closureDrainedBytes ?? 0) > 0,
+    "a move that carries what the question still asks consumes it",
   );
   assert.equal(
     text,

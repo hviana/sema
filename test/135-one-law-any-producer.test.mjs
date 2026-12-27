@@ -206,7 +206,6 @@ test("135. the law decides real states the same way, whoever produced them", asy
     const query = enc(o.query);
     const state = stateOf(o);
     const conts = battery(o);
-    const closed = state.remainder.length === 0;
     // the law's clauses, per fixture, on the fixture's own state
     for (const [cn, t] of Object.entries(conts)) {
       const verdict = law.admissible(state, t, query, o.W);
@@ -223,14 +222,6 @@ test("135. the law decides real states the same way, whoever produced them", asy
           verdict,
           null,
           `${o.name}: identity comes before progress`,
-        );
-        continue;
-      }
-      if (closed) {
-        assert.notEqual(
-          verdict,
-          null,
-          `${o.name}: a closed state admits ${cn}`,
         );
         continue;
       }
@@ -260,7 +251,7 @@ test("135. the law decides real states the same way, whoever produced them", asy
         assert.equal(
           verdict,
           null,
-          `${o.name}: ${cn} is neither progress nor closed`,
+          `${o.name}: ${cn} is no progress`,
         );
       }
     }

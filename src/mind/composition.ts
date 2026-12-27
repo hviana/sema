@@ -20,7 +20,7 @@ import type {
 } from "./graph-search.js";
 import { canonResolve, read, resolve } from "./primitives.js";
 import { dominates, twoQuanta } from "../geometry.js";
-import { concatBytes, indexOf } from "../bytes.js";
+import { bytesEqual, concatBytes, indexOf } from "../bytes.js";
 import { answersOtherQuestions, guidedFirst } from "./choice.js";
 import { heldPoints } from "./points.js";
 import { hubBound } from "./scale.js";
@@ -379,12 +379,9 @@ function voicedParts(
   const voiced = told.filter((y) => y.rec);
   const again = (x: Seg): boolean =>
     voiced.some((y) =>
-      y !== x &&
-      (y.bytes.length > x.bytes.length
-        ? x.bytes.length >= W
-        : y.i < x.i && y.bytes.length === x.bytes.length &&
-          (x.bytes.length >= W || x.node !== undefined)) &&
-      restates(y.bytes, x.bytes)
+      restates(y.bytes, x.bytes, W, { proper: true }) ||
+      y.i < x.i && bytesEqual(y.bytes, x.bytes) &&
+        (x.bytes.length >= W || x.node !== undefined)
     );
   const said = told.filter((x) => !x.rec || !again(x));
   const recognised = said.filter((s) => s.rec);

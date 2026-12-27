@@ -113,11 +113,14 @@ test("134.1 the law is total, and every clause holds over the matrix", async () 
       `identity comes before progress: an alien structure (state ${sn})`,
     );
   }
-  for (const cn of ["carries", "moves", "plain"]) {
-    assert.notEqual(
+  // Nothing is owed there that a step could carry: what is answered is extended
+  // by a move alone.
+  assert.notEqual(law.admissible(states.closed, conts.moves, query, W), null);
+  for (const cn of ["carries", "plain"]) {
+    assert.equal(
       law.admissible(states.closed, conts[cn], query, W),
       null,
-      `a closed derivation admits every contained continuation (${cn})`,
+      `a closed derivation is not extended by what only stands near (${cn})`,
     );
   }
   assert.equal(law.closed(states.closed), true);

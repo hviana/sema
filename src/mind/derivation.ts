@@ -415,10 +415,8 @@ export interface Continuation {
    *  structure.  Resolved by the reporter, declared by the transition — never
    *  inferred from its producer. */
   readonly reaches?: boolean;
-  /** What the transition accounts for, when it declares it.  A transition
-   *  taken from a CLOSED state has nothing to progress on, so it is the one
-   *  case that must say what it accounts for; a transition that carries the
-   *  remainder declares nothing and the law's own witness is used. */
+  /** What a move that carries none of the remainder accounts for, when it
+   *  declares it; of one that carries, the law's own witness is used. */
   readonly explains?: ReadonlyArray<Span>;
   /** The transition's own moves, in ladder units. */
   readonly cost: number;
@@ -463,7 +461,10 @@ export function answers(d: DerivationState): boolean {
  *  the same pair would repeat the scan, which this module must not make anyone
  *  do.
  *
- *      ¬FIXED  ∧  CONTAINS  ∧  ( CLOSED ∨ CARRIES ∨ MOVES )
+ *      ¬FIXED  ∧  CONTAINS  ∧  ( CARRIES ∨ MOVES )
+ *
+ *  A CLOSED derivation owes nothing that could be carried, so only a move goes on
+ *  from it: what is answered is not extended for being near.
  *
  *  Cost is not a term: it is the lattice order the market minimises over, and
  *  neither is any budget — a cap decides with a number of work, this decides
@@ -485,7 +486,6 @@ export function admissible(
   // is a place where a producer says "false" to end a walk: the walk ends by
   // offering nothing (`null`), which is the contract.
   if (!t.contains) return null;
-  if (closed(d)) return (t.explains ?? []).map((span) => ({ span }));
   // MOVES BEFORE CARRIES, and that order is not arbitrary: a transition that
   // DECLARES it moves (the walker's forward-absorb, and a pivot whose producing
   // mechanism declared the anchors it speaks for) is admitted on that ground

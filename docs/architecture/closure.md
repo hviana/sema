@@ -1,8 +1,7 @@
 # Closure — One Law for Every Transition
 
-> **Law:** a step is admitted only when it **closes** the derivation, **moves**
-> to structure the derivation has not consumed, or **carries** material the
-> asker left unaccounted.
+> **Law:** a step is admitted only when it **moves** to structure the derivation
+> has not consumed, or **carries** material the asker left unaccounted.
 
 **Why.** Every tier that decides whether to continue (the chart's frontier, the
 market, the walk, fusion, the mechanisms' gates) asks this one law and re-spells
@@ -39,6 +38,10 @@ No state is built by hand anywhere else (`test/137.7`).
   `test/134`, `test/135`). Only a declared move consumes, and only the material
   its window proves. Both shortcuts fail: draining whole spans (`test/110`) and
   trusting the window alone (`test/138`).
+- **From a closed derivation only a move goes on.** Nothing is owed that could
+  be carried, so a fact that is merely near extends no answer (`test/134.1`). A
+  layer says that a step moves whenever it does, and may ask the law which of
+  several to offer; what that drains is the law's.
 - **A step the question did not name pays from what nothing has explained.**
   Naming is the evidence law (`evidence.md`). `What is the capital of France?`,
   answered `Paris`, owes nothing a further fact of Paris could pay, though

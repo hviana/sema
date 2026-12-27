@@ -249,15 +249,18 @@ export function walkLayer(
     return namedContinuations(ctx, id, unsaid);
   };
 
-  /** Whether a step the question does not name pays what it still owes. */
+  /** Whether the law admits a step the question does not name: which of several
+   *  to offer is chosen by it, and never decided here. */
   const pays = (d: DerivationState, product: Uint8Array): boolean =>
-    !closed(d) &&
     admissible(
-        d,
-        { product, contains: true, cost: STEP },
-        query,
-        ctx.space.maxGroup,
-      ) !== null;
+      d,
+      { product, contains: true, cost: STEP },
+      query,
+      ctx.space.maxGroup,
+    ) !== null;
+  /** Whether a continuation is a piece of the question handed back. */
+  const echoes = (product: Uint8Array): boolean =>
+    restates(query, product, 0, { equate: ctx.canon, proper: true });
 
   const offer: Offer = async (d) => {
     if (!begun) {
@@ -325,7 +328,7 @@ export function walkLayer(
         ? "the question tells none of its continuations from the rest"
         : fwd === null
         ? "its continuation had already been spoken for"
-        : restates(query, fwd, 0, { equate: ctx.canon, proper: true })
+        : echoes(fwd)
         ? "its continuation only restates the question"
         : names === null && !untold && !pays(d, fwd)
         ? "the question names no further step, and this one pays nothing owed"
@@ -370,8 +373,7 @@ export function walkLayer(
     // Aragon`, because `father` was restated by the hop that reached him.  A
     // named step MOVES to structure the question asked for, and so does one that
     // tells a part of the question nothing told yet (`Held.tellsPast`); any other
-    // pays from what is owed, by the law's own measure, and from a CLOSED
-    // derivation is not offered at all.
+    // pays from what is owed, by the law's own measure.
     consumeAll(curId);
     for (;;) {
       const pivots = pivotsOf(ctx, cur, consumed, withheld);
@@ -400,6 +402,8 @@ export function walkLayer(
         );
         return null;
       }
+      // Such a step could only carry, and nothing is owed: the law admits none
+      // of them, and none is read to be refused.
       if (asked === undefined && closed(d)) {
         ctx.trace?.step(
           "pivotUnasked",
@@ -416,7 +420,7 @@ export function walkLayer(
         ? "the pivot's context carried no continuation"
         : bytesEqual(fc, cur)
         ? "the continuation reached was the product already in hand"
-        : restates(query, fc, 0, { equate: ctx.canon, proper: true })
+        : echoes(fc)
         ? "this continuation only restates the question"
         : null;
       // Refused with others left to offer, a step is no end of the walk.
@@ -436,8 +440,7 @@ export function walkLayer(
       return {
         product: fc,
         contains: true,
-        // One that pays what is owed is admitted by that.
-        reaches: named !== undefined || asked !== undefined && !pays(d, fc),
+        reaches: asked !== undefined,
         cost: hop.moves,
       };
     }
@@ -731,8 +734,7 @@ export function fusionLayer(
     );
     // What one says in full, another does not say again.
     pieces = pieces.filter(({ bytes }) =>
-      bytes.length < W ||
-      !pieces.some((o) => restates(o.bytes, bytes, 0, { proper: true }))
+      !pieces.some((o) => restates(o.bytes, bytes, W, { proper: true }))
     );
     if (pieces.length === 1 && pieces[0].bytes === primary) {
       t?.done(
