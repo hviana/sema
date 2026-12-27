@@ -9,7 +9,8 @@ Sema is one system, stated four ways:
 | `AGENTS.md`          | the prescription: what to do, and where                                                   |
 | `test/`              | the proof: pins that fail when a law is broken                                            |
 
-`docs/INVARIANTS.md` routes every law to its code and pins.
+`docs/INVARIANTS.md` routes every law to its code and pins, and
+`docs/mechanisms/` says how each mechanism applies them.
 
 ## What to read for each task
 
@@ -21,7 +22,7 @@ Sema is one system, stated four ways:
 | Add or change a threshold      | `thresholds.md`                                                 |
 | Add a mechanism                | `mechanism-market.md`, `match-project.md`, `docs/mechanisms/`   |
 | Add a deduction rule           | `cost-model.md`, `closure.md`, `determinism.md`                 |
-| Change what counts as evidence | `evidence.md`, `commonality.md`                                 |
+| Change what answers a question | `licence.md`, `evidence.md`, `commonality.md`                   |
 | Change vector search           | `exact-vs-approximate.md`, `halo-sketch.md`, `bounded-reads.md` |
 | Add a walk or a fan-out        | `bounded-reads.md`, `saturation.md`                             |
 | Profile or bound work          | `meter.md`, `memoization.md`, `caches.md`                       |
@@ -45,12 +46,13 @@ Sema is one system, stated four ways:
 | 11 | `memoization.md`          | asking never writes; shared analyses are computed once per response, and tracing changes no answer                 |
 | 12 | `saturation.md`           | every walk names the stop that decides it; the cap is only a net                                                   |
 | 13 | `meter.md`                | the meter is write-only; counters are exact, milliseconds are hints                                                |
-| 14 | `closure.md`              | a step is admitted only when it closes, moves to unconsumed structure, or carries what is owed                     |
+| 14 | `closure.md`              | a step is admitted only when it moves to unconsumed structure or carries what is owed                              |
 | 15 | `evidence.md`             | the question names the step; another instance of its frame says what the relation is, never what it asks about     |
 
-Supporting docs: `licence.md` (whether a stored fact answers the question),
-`halo-sketch.md` (distributional memory), `caches.md` (every acceleration is a
-budget), `factored-machinery.md` (one definition, many consumers).
+Four more support them: `licence.md` (whether a stored fact answers the
+question, judged once for every mechanism), `halo-sketch.md` (distributional
+memory), `caches.md` (every acceleration is a budget), `factored-machinery.md`
+(one definition, many consumers: read it before writing a reading).
 
 ## Mechanisms (`docs/mechanisms/`)
 
@@ -58,11 +60,11 @@ budget), `factored-machinery.md` (one definition, many consumers).
 | ------------------- | ----------------------------------------------------------------------------- |
 | `cover`             | composing the question from its recognised sites, by graph search             |
 | `cast`              | carrying structure between woven forms: substitution, redirection, comparison |
-| `confluence`        | intersecting conditions or two things' derivations                            |
-| `extraction`        | reading a span between frames located in the question                         |
+| `confluence`        | the thing where independent conditions, or two things' derivations, meet      |
+| `extraction`        | the span that stands in the question where a learnt answer stood in its own   |
 | `reference`         | voicing a frame's slot in the asker's bytes, or its precedents' majority      |
-| `recall`            | the nearest stored form, or honest silence                                    |
-| `prefix-completion` | completing a known beginning of exactly one form                              |
+| `recall`            | what the stored form the question asks leads to                               |
+| `prefix-completion` | the one trained form the question is the opening of                           |
 | `alu`               | computation, by a mechanism whose code lives apart (`src/alu/`)               |
 
 ## Elsewhere
