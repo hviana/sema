@@ -1,4 +1,3 @@
-/// <reference lib="es2024.sharedmemory" />
 // store-sqlite.ts — SQLite + rabitq-ivf persistence adapter.
 //
 // SQliteStore extends AbstractStore and implements only the bare essentials
