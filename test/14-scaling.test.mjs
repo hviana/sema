@@ -323,7 +323,7 @@ test("inference: cost is sublinear in corpus size (independent corpora)", async 
     const store = new SQliteStore({ path: ":memory:" });
     const mind = new Mind({ seed: 7, store });
     await mind.ingest(corpus(n, `infcorp${n}`)); // disjoint corpus per point
-    await mind.respond(query); // warm the scan automaton
+    await mind.respond(query); // warm the caches
     const samples = [];
     for (let r = 0; r < 5; r++) {
       const t0 = performance.now();
@@ -345,7 +345,7 @@ test("inference: cost is sublinear in corpus size (independent corpora)", async 
     `      growth exponent k ≈ ${k.toFixed(2)} (corpus axis; ≪ 1 = sublinear)`,
   );
 
-  // 64× the corpus must not cost anywhere near 64× the time. Sublinear: exponent
+  // 16× the corpus must not cost anywhere near 16× the time. Sublinear: exponent
   // well under 1 (a flat-ish ~log curve), so the per-query cost is governed by
   // the query, not the store.
   assert.ok(
