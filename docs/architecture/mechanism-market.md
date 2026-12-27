@@ -80,8 +80,8 @@ then closed (`closure.md`).
 2. **Declared competence.** A mechanism abstains through binary structural gates
    (query length, anchor shape, whether a weave exists), never a learned score,
    and the rationale says why.
-3. **Visible budget.** Every loop at corpus scale is capped by a named bound:
-   `hubBound`, or `Precomputed.k = 2·recallQueryK` (`bounded-reads.md`).
+3. **Visible budget.** Every loop at corpus scale is capped by a named bound
+   (`bounded-reads.md`), or by `Precomputed.k = 2·recallQueryK`.
 4. **Evidence travels.** A candidate carries what it explains and what it did.
    Read backwards, to what leads to it, a form explains nothing forward
    (`accounted = []`), so it is the last resort by arithmetic, not by rule. What
@@ -108,7 +108,8 @@ points, so other instances of the question could not name its pick
 where the reading would differ: instances carry a relation
 (`readsOffInstances`), or the mechanism says so (`readsPoints`: the cover admits
 a site held under its equivalence, `Man At Bath`, or with a span left out, or a
-subject of several questions).
+subject of several questions). That reading replaces the first, and what only
+the first outweighed is asked again.
 
 ## Pins
 
