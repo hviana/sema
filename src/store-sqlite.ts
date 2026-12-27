@@ -379,13 +379,8 @@ export class SQliteStore extends AbstractStore implements Store {
       dbPath: this.vectorDbPath(name),
       dim: this.D,
       efSearch: this.efSearch,
-      // Query-side estimator precision.  8 bits: 4 bits measurably misranks
-      // tight gist clusters (mixture recall@10 37.5% vs 39.0%, self-recall
-      // 69% vs 76%; rabitq test 2a), and the codes on disk are independent of
-      // it.  The one
-      // decision that depends on it — a saturated hub winning a sub-noise rank tie
-      // and silencing its region — is attention.ts's tie-band fallback, derived
-      // from the estimator's own margin noise, not from a bit width.
+      // Query-side estimator precision: at 4 bits tight gist clusters misrank.
+      // The codes on disk are independent of it.
       queryBits: this.opts.queryBits ?? 8,
       seed: this.vectorSeed,
       cacheSizeMb: this.vectorCacheMb,

@@ -14,8 +14,7 @@
 //                      watermark) survive.
 //   7. Scaling       — per-query STORAGE READS are bounded once the
 //                      collection is past its first splits: 2x the corpus
-//                      must not move the reads (the honest witness the old
-//                      graph index also swore to).
+//                      must not move the reads.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -228,7 +227,7 @@ test("6: compaction — tombstones reclaimed, watermark ids preserved", () => {
 
 test("7: scaling — per-query storage reads are bounded past the first splits", () => {
   const dim = 32;
-  // cacheSizeMb 0: no page cache to hide behind; `reads` counts blob rows.
+  // `reads` counts the chunks asked for, cached or not.
   const db = new VectorDatabase({ dbPath: ":memory:", dim, cacheSizeMb: 0 });
   const r = rng(7);
   const probe = randVec(dim, r);

@@ -36,8 +36,8 @@ for (let i = 1; i < 256; i++) POPCOUNT8[i] = POPCOUNT8[i >> 1] + (i & 1);
 
 /**
  * 1-bit RaBitQ quantizer (cosine) -- the ONLY representation of a vector kept by
- * the index. A D-dimensional vector collapses to ceil(D/32) 32-bit words of sign
- * bits, e.g. a 256-d vector goes from 256*4 = 1024 bytes to 32 bytes of code.
+ * the index. A vector collapses to one sign bit per dimension, padded to a power
+ * of two and packed in 32-bit words, e.g. a 256-d vector goes from 256*4 = 1024 bytes to 32 bytes of code.
  *
  * Each vector is centered by an optional centroid, normalised, rotated by a
  * fast random orthogonal transform (random sign flips + Walsh-Hadamard,
@@ -249,23 +249,12 @@ export class RaBitQuantizer {
     const lut = q.qlut;
     let dot = 0;
     let popcount = 0;
-    // THE INNERMOST LOOP OF SEARCH.  Profiled on the trained store: 170 ANN
-    // queries scan 8,702,005 slots, and this estimate — inlined by V8 into
-    // IvfIndex.scanClusters, which is why it does not appear separately — was
-    // 21% of all inference CPU.
-    //
-    // The `dot` half is an irreducible data-dependent LUT probe per byte.  The
-    // `popcount` half is not: it is the same sign-bit count `codeDistanceBytes`
-    // below already folds into 32-bit words ("~4x fewer loop iterations"), and
-    // that reasoning applies verbatim here.  Four bytes are packed into one
-    // word and popcounted with the standard SWAR reduction, while the four LUT
-    // probes are issued together so their loads overlap instead of serialising
-    // behind the popcount.
-    //
-    // BIT-IDENTICAL, not an approximation: popcount over four bytes equals the
-    // sum of their individual popcounts, and the LUT terms are added in the
-    // same order at the same indices.  Verified by direct comparison, and the
-    // 445 suite plus the battery's answers are unchanged.
+    // THE INNERMOST LOOP OF SEARCH.  The `dot` half is an irreducible
+    // data-dependent LUT probe per byte.  The `popcount` half is not: four bytes
+    // are packed into one word and popcounted with the standard SWAR reduction
+    // (as in `codeDistanceBytes`), while the four LUT probes are issued together
+    // so their loads overlap.  Exact: popcount over four bytes is the sum of
+    // their individual popcounts.
     let p = 0;
     for (const n4 = nb & ~3; p < n4; p += 4) {
       const o = byteOffset + p;
@@ -302,8 +291,8 @@ export class RaBitQuantizer {
   codeDistanceBytes(a: Uint8Array, b: Uint8Array): number {
     const nb = this.nbytes;
     let ham = 0;
-    // 32-bit-word Hamming: this is the hot arithmetic of graph construction
-    // (every candidate/prune comparison), so fold 4 bytes into one word and
+    // 32-bit-word Hamming: this is the hot arithmetic of a split and of a query
+    // by code, so fold 4 bytes into one word and
     // popcount it — ~4× fewer loop iterations than a byte-LUT scan, with no
     // allocation and no dependence on the buffers' alignment or endianness
     // (both sides are composed identically, so XOR is order-agnostic).

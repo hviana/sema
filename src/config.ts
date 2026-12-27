@@ -50,7 +50,8 @@ export interface StoreConfig {
    *  budget costs time only. */
   pendingGistBytes: number;
   /** Size, in MiB, of each `rabitq-ivf` `VectorDatabase`'s memory budget
-   *  (forwarded as its `cacheSizeMb` — its SQLite page cache).  A PURE latency
+   *  (forwarded as its `cacheSizeMb`: its SQLite page cache, and again the
+   *  chunks it keeps decoded).  A PURE latency
    *  optimisation — the index reads chunk blobs from SQLite on demand, so its
    *  correctness and its per-operation storage-read count are identical with
    *  the budget at 0.  Exposed so a scaling test can set it to 0 and measure
