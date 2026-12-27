@@ -145,11 +145,11 @@ and by what they are used for.
 built by refinement (16 coarse directions, then 64, then 256), so neighbouring
 values resemble each other. A gist takes each short run of the content, turns it
 by an angle that depends on where it stands, and adds everything into one
-vector. A run already said counts only for what it adds. So the size of a gist
-grows with how much a content says, whatever its length, and the angle between
-two gists estimates how much of what each says they both say, in the same place.
-The gist exists at birth: it is a function of the bytes alone, whatever tree
-composed them. It puts `colour` near `colours`.
+vector. A run repeated close by counts only for what it adds. So the size of a
+gist grows with how much a content says, whatever its length, and the angle
+between two gists estimates how much of what each says they both say, in the
+same place. The gist exists at birth: it is a function of the bytes alone,
+whatever tree composed them. It puts `colour` near `colours`.
 
 **The halo: nearness of use.** What a thing is used for shows in the company it
 keeps, and the halo is that company added up. It has two seats, one for what the
@@ -165,7 +165,7 @@ deposits rarely repeat, so whole partners would almost never coincide. Each
 partner therefore brings its own signature together with those of a sample of
 its parts, `√D` of them, as many as one vector can hold before each is lost in
 the noise. Parts that everything contains are left out (`halo-sketch.md`). Two
-words that never meet can therefore still share the _kinds_ of things around
+forms that never meet can therefore still share the _kinds_ of things around
 them. The halo is earned by experience. It puts `colour` near `hue`.
 
 **Why two, and why kept apart.** Form and use are different axes of meaning, and
@@ -210,19 +210,19 @@ grows, and a wrong answer indicts a law, never a parameter.
 - **Likeness:** a question one byte off its stored twin is found by its gist,
   where its name finds nothing.
 - **Substitution:** one form may stand for another, and a form with no
-  continuation of its own may borrow the other's. The record can show the two
-  equivalent, by a stored pair that differs only in them and leads to one place,
-  or by contexts that converge; a pair that leads apart refutes it. Only where
-  the record is silent may a shared halo carry the swap, as a hypothesis. It has
-  to clear the higher bar, it costs more, and it yields to anything the record
-  shows.
-- **Imagination, bounded:** spelling stored parts together gives the gist of a
-  whole never seen, which can be searched for. That search is the most
-  approximate of all, and is gated hardest, because nothing about it is
-  contained in bytes.
+  continuation of its own may borrow the other's. Their halos propose it, and
+  the record judges: a stored pair that differs only in them and leads to one
+  place shows them equivalent, as contexts that converge do, and a pair that
+  leads apart refutes it. Where the record is silent the halos may carry the
+  swap alone, as a hypothesis. Then they have to clear the higher bar, and it
+  yields to anything the record shows.
+- **Imagination, bounded:** spelling two parts of the question together, or what
+  may stand for them, gives the gist of a whole never seen, which can be
+  searched for. That search is the most approximate of all, and is gated
+  hardest, because nothing about it is contained in bytes.
 
-Every search therefore goes down one ladder, exact first and approximate last,
-and no lower rung overrides a higher one.
+Every search that has both therefore goes down a ladder, exact first and
+approximate last, and no lower rung overrides a higher one.
 
 **What the memory is made of.** Everything the path will use is now in place,
 and two questions tell its parts from one another. _Was it given, or can it be
@@ -252,8 +252,8 @@ A conversation is no exception: its context is one growing stream, and who spoke
 which part is told beside the bytes, never inside the fold.
 
 Recognition returns the question's _sites_, with a bounded number of probes per
-byte: every stored form inside it that leads somewhere, at whatever offset it
-stands, byte for byte or under the equivalence the caller supplies (case and
+byte: the stored forms inside it that lead somewhere, at whatever offset they
+stand, byte for byte or under the equivalence the caller supplies (case and
 typography, for text), each with its exact identity. To _lead somewhere_ is to
 have a continuation or a halo, and only what leads somewhere can start an
 inference. A form that never did is stored all the same, and can be completed by
@@ -281,15 +281,15 @@ independent parts agree.
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
    stored contexts it reaches, and abstains where they are more than `√N`.
 4. **Weigh by rarity.** A region that reaches `c` of `N` contexts weighs
-   `ln(N/c)`. The fewer contexts a part belongs to, the more it says about which
-   one is meant. This is inverse document frequency, read over structure, at
-   every scale and with no list of words.
+   `ln(N/c)`, shared among those it votes for. The fewer contexts a part belongs
+   to, the more it says about which one is meant. This is inverse document
+   frequency, read over structure, at every scale and with no list of words.
 5. **Agree.** Independent regions add, each part of the question counted once,
    by the vote that weighs it most. Overlapping regions are not several
    witnesses. One deduction engine serves here and in the search below: here it
    adds the lines of evidence, there it keeps the lightest.
 6. **Join.** When two regions point to different contexts, the stored whole that
-   contains both is sought, by exact junction first, then with one of them
+   contains both is sought, by exact junction first, then with one or both
    replaced by a form used alike, then by an imagined whole. Only exact joint
    evidence explains the separate votes away.
 
@@ -465,10 +465,9 @@ only under three conditions:
 
 **Closing.** `Where was the` is still unexplained, and each such stretch is
 asked of the whole market in its turn, which is how a question about two topics
-gets both. This one brings back the two questions it was taught in, and the
-licence refuses them, for they ask about someone else. Nothing more is owed that
-memory could pay. The answer is
-`The place of birth of Edmond T. Gréville is Nice.`
+gets both. This one brings back the two questions it was taught in, but it asks
+neither of them, and their answers disagree. Nothing more is owed that memory
+could pay. The answer is `The place of birth of Edmond T. Gréville is Nice.`
 
 **The same question to three memories** shows the whole judgement at work:
 
@@ -494,10 +493,10 @@ start from it.
 
 **With its derivation.** An answer comes with the whole chain that led to it,
 from the stored nodes it started from, each step a rule applied (`src/derive/`).
-The chain replays byte for byte: all that is ever drawn at random comes from one
-seed, and ties are broken by the order of teaching, never by chance
-(`determinism.md`). To contest an answer is to point at the deposit, or the
-step, one disagrees with.
+The chain replays byte for byte: all that is ever drawn at random comes from a
+fixed seed or from a node's identity, and ties are broken by the order of
+teaching, never by chance (`determinism.md`). To contest an answer is to point
+at the deposit, or the step, one disagrees with.
 
 **And does not come back.** The frame `· place of birth` is not stored when it
 is read, and neither is the answer. A conclusion kept as a deposit would be
@@ -572,13 +571,13 @@ without fitting a single parameter.**
 
 Beyond what it can compute, the memory answers only from what it was told, and
 it hears a question only as far as it was told something like it. A paraphrase
-no deposit shows is crossed by use alone, approximately. A word it never met
+no deposit shows can only be supposed, from likeness of use. A word it never met
 asks nothing it can hear, so it may answer the part it knows: asked
 `Where was the director of film Beat Girl laid to rest?`, the memory of the
 example hears `Where was`, which it knows from two questions about birth, and
-answers Nice. A coincidence seen twice passes for a pattern. And what lies
-beyond the oldest `√N` is not seen at all. These are the edges of the path as it
-stands.
+answers Nice. A coincidence seen twice can pass for a pattern. And of what a
+thing leads to, past about `√N`, only the oldest are weighed. These are the
+edges of the path as it stands.
 
 **Hypotheses the path invites.** Each follows from a gap visible on the path,
 and none is a plan.
