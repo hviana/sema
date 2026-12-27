@@ -37,8 +37,8 @@ The rarest wins, then the longest.
 thing the run holds (`thingIn`), and a run holding none is the frame two facts
 of one relation share (`The date of birth of`), no answer. Where the question
 names none (`Which material is translucent and featherlight?`), the run answers,
-completed to the thing it is cut from where the question spelled part of that
-thing (`entitiesIn`).
+or the thing it is cut from where the question spelled part of that thing, or
+the one thing a window of it lies in (`entitiesIn`).
 
 ## Two things whose instances show the meet
 
