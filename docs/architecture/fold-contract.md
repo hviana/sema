@@ -80,8 +80,7 @@ can), or beat `1/√D` of noise. Streams that share their grams stand close
 whatever they say: smooth numeric runs (`ramp`, `test/63`) read up to 0.51
 unrelated against 0.78 and more for kin, and a corpus of alike texts packs its
 gists so that a raw index keeps 74% of the true ten nearest (`test/65`). The
-bytes order what the index returns. The derivation and its measurements are in
-`research/fold-factorization/SCALE.md`.
+bytes order what the index returns.
 
 ## One shape, two readings
 
