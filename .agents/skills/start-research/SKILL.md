@@ -113,8 +113,8 @@ Three rules keep the counters comparable; break one and the gate lies:
 - **Compare counters, not milliseconds** (`meter.md`: counters are exact, ms are
   hints).
 - **The determinism case asserts bytes only.** Re-asking in the same process
-  returns the same bytes on far fewer counters (measured: `edgeProbes` 13,186 →
-  111). A counter assertion there would pin the cache, not the law.
+  returns the same bytes on far fewer counters. A counter assertion there would
+  pin the cache, not the law.
 
 A case is `{ id, mechanism, ask, expect }` of one of two kinds: a **pin**
 (`expect` = what this build already answers — it catches regression) or a
@@ -126,7 +126,7 @@ capability failure, never an expectation this corpus cannot support.
 winning provenance, the runner-up margin, and the counters. `fast.mjs` reads
 that file and runs the failing ids only (override with `FAST_IDS=a,b`). The
 winning tag is not the file name: `confluence`→`join`, `extraction`→`extract`,
-`prefix-completion`→`prefix`, `recall`→`recall`/`recall-echo`.
+`prefix-completion`→`prefix`.
 
 ```js
 import {
