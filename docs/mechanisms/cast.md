@@ -8,11 +8,12 @@ transfer the question allows is its own candidate, and the market picks.
 ## Matcher — the weave
 
 `pre.weave()` (`src/mind/weave.ts`) aligns the climb's best `k` forms to what
-the asker wrote (prior replies left out): the literal `W`-gram runs of
-`alignGraded`, then, where no run is, the span the climb elected the form from,
-if the form holds most of it and the weave does not share it as frame. A
-structure keeps its place only if, against each better-voted one, it explains a
-window more. One of them at least is a point the climb committed to.
+the asker wrote (prior replies left out), none longer than `W` times that: the
+runs of `alignGraded`, literal or by company, then, where no run is, the span
+the climb elected the form from, if the form holds most of it and the weave does
+not share it as frame. A structure keeps its place only if, against each
+better-voted one, it explains a window more. One of them at least is a point the
+climb committed to.
 
 ## Gate — two things named apart
 
@@ -36,10 +37,10 @@ Whether the answer is one the question asks is judged as for every mechanism
   it (`Held.opening`).
 - Nothing is displaced where the question asks both forms, or where both tell
   the same of their own things (`Held.alike`).
-- The answer is what the form goes on to past the question's words, joined by
-  what follows it. What follows is left out where it names what was displaced or
-  the question already says it. It is enough alone only where the question
-  supposes (`What if …`).
+- The answer is the form so written, joined by what follows it, left out where
+  it names what was displaced or the question already says it. The form must go
+  on a window past the question's words; else what follows is news only where
+  the question supposes, a window of it outside the form (`What if …`).
 - A form that only asks, and whose fact names what was displaced, transfers
   nothing.
 
@@ -56,6 +57,7 @@ answer.** `What if the capital of France were Lyon?` follows Lyon's own fact.
 (`seatOf`): the context that names it, else what it says itself.
 
 - What the question already says seats nothing, nor does a form that only asks.
+  Of two seats, neither holds the other.
 - The question's naming is the warrant; `analogyStrength` only ranks several
   analogs: company at `conceptThreshold`, else the frame the two seats share,
   then what the question says of each.
