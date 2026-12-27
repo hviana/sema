@@ -35,9 +35,9 @@ Each step below exists because the one before it left something unsolved, so the
 order of the path is also its argument. The laws the steps obey are written in
 `docs/architecture/`, and `docs/INDEX.md` routes them.
 
-**One example** goes the whole way. The memory holds five facts, each deposited
-twice, after its subject alone and after the subject with the relation, and two
-questions already answered:
+**One example** goes the whole way. The memory holds five facts and two
+questions already answered. Each fact was taught twice, after the subject with
+its relation, as shown, and after the subject alone (`Peter Jackson`):
 
 ```
 Beat Girl director                 →  The director of Beat Girl is Edmond T. Gréville.
@@ -50,8 +50,9 @@ Where was Taika Waititi born?      →  The place of birth of Taika Waititi is R
 ```
 
 The question is `Where was the director of film Beat Girl born?`. No deposit
-answers it, none says that `born` asks for a place of birth, and the director's
-death was taught before his birth.
+answers it. The memory has to find out who the director is, discover that `born`
+asks for a place of birth, which no deposit says, and tell his birth from his
+death, which was taught first.
 
 ## 1. Information enters
 
@@ -60,7 +61,7 @@ experience. That is the only relation Sema assumes of the world: _this came
 after that_. It imposes no schema, no entities and no types. Everything else
 must be discovered from what follows what, and there is no training phase in
 which to discover it: to deposit is to learn, and what no deposit says outright
-is read off them when a question needs it.
+is read off the deposits when a question needs it.
 
 **As bytes.** There is no tokenizer, no vocabulary and no language. A modality
 is only a reading order: text is read as written, and a grid along a Hilbert
@@ -91,8 +92,8 @@ in a thousand deposits is one node with a thousand parents, so the store is not
 a forest of separate trees but one graph with shared parts (a DAG), and teaching
 the same thing twice creates no structure. A cut can still fall inside what a
 question will ask for, so every window of `W−1` and `W` bytes is a node of its
-own too, linked to the chunks it lies in or across, and a span can be found
-whatever the fold did around it.
+own too, linked to its _containers_, the pieces of the fold it lies in or
+across. So a span can be found whatever the fold did around it.
 
 **Linked by succession.** The context gets an edge to what followed it. If the
 end of the context is a form in its own right, it gets the same edge, so a
@@ -124,7 +125,7 @@ what reaches nearly everything tells nothing apart: ubiquity is at once what is
 expensive to read and what says nothing, so the cut that makes thought
 affordable is the same that makes it relevant. Every read of the graph is
 therefore bounded, at about `√N` of the `N` contexts learnt. The store enforces
-it, and every walk names the saturation that ended it (`bounded-reads.md`,
+it, and every walk that stops says by name why it stopped (`bounded-reads.md`,
 `saturation.md`). A stop is an abstention, never a refutation: what was not
 found within the bound is unknown, not false.
 
@@ -156,7 +157,9 @@ exists at birth. It is a function of the bytes alone, whatever tree composed
 them, and nothing need be learnt about them first. It puts `colour` near
 `colours`.
 
-**The halo: nearness of use.** Each time a fact is deposited, two pours happen:
+**The halo: nearness of use.** What a thing is used for shows in the company it
+keeps, and the halo is that company added up. Each time a fact is deposited, two
+pours happen:
 
 - the context receives the continuation's signature, in the seat for _what it
   led to_;
@@ -164,13 +167,13 @@ them, and nothing need be learnt about them first. It puts `colour` near
   to it_.
 
 A signature is a random direction drawn for a node's identity. Two things are
-used alike when their halos were filled by the same partners. But whole deposits
-rarely repeat, so whole partners would almost never coincide. Each partner
-therefore brings its own signature together with those of a sample of its parts,
-`√D` of them, as many as one vector can hold before each is lost in the noise.
-Parts that everything contains are left out (`halo-sketch.md`). Two words that
-never meet can therefore still share the _kinds_ of things around them. The halo
-is earned by experience. It puts `colour` near `hue`.
+used alike when the same partners filled their halos. But whole deposits rarely
+repeat, so whole partners would almost never coincide. Each partner therefore
+brings its own signature together with those of a sample of its parts, `√D` of
+them, as many as one vector can hold before each is lost in the noise. Parts
+that everything contains are left out (`halo-sketch.md`). Two words that never
+meet can therefore still share the _kinds_ of things around them. The halo is
+earned by experience. It puts `colour` near `hue`.
 
 **Why two, and why kept apart.** Form and use are different axes of meaning, and
 neither predicts the other. Signatures are keyed on identities and never on
@@ -229,8 +232,8 @@ one.
 **What the vectors add to reasoning.** They add three things:
 
 - **Paraphrase:** a question one byte off its stored twin is found by its gist.
-- **Substitution:** a form with no continuation of its own may borrow a halo
-  sibling's, at the price of a concept hop.
+- **Substitution:** a form with no continuation of its own may borrow that of
+  another form with a similar halo, at a higher price than an edge of its own.
 - **Imagination, bounded:** spelling stored parts together gives the gist of a
   whole never seen, which can be searched for. That search is the most
   approximate rung of all, and is gated hardest, because nothing about it is
@@ -268,7 +271,7 @@ which part is told beside the bytes, never inside the fold.
 Recognition returns the question's _sites_: every stored form inside it that
 leads somewhere, at whatever offset it stands, byte for byte or under the
 equivalence the caller supplies (case and typography, for text), each with its
-exact identity. To _lead somewhere_ is to have a continuation or a company, and
+exact identity. To _lead somewhere_ is to have a continuation or a halo, and
 only what leads somewhere can start an inference. A form that never did is
 stored all the same, and can be completed by a question that is its beginning.
 
@@ -283,9 +286,9 @@ That is attention's job, the consensus climb (`attention.ts`). It asks every
 part of the question which stored contexts it belongs to, and keeps those where
 independent parts agree.
 
-1. **Regions.** Every part speaks: each node of the question's tree, save a
-   wrapper of most of it, and each stored form in it, those its cut split
-   included.
+1. **Regions.** Every part of the question has a voice: each node of its tree,
+   except one that wraps most of it, and each stored form in it, even one its
+   cuts split.
 2. **Lookup.** A region that is a stored form looks itself up exactly. Any other
    is read by its rarest stored window, or searches by gist, and is weighed on
    the bytes of what it finds. What it finds is only alike, so it votes only
@@ -301,9 +304,9 @@ independent parts agree.
    by the vote that weighs it most. Overlapping regions are not several
    witnesses.
 6. **Join.** When two regions point to different contexts, the stored whole that
-   contains both is sought, by exact junction first, then through halo synonyms,
-   then by an imagined whole. Only exact joint evidence explains the separate
-   votes away.
+   contains both is sought, by exact junction first, then with one of them
+   replaced by a form used alike, then by an imagined whole. Only exact joint
+   evidence explains the separate votes away.
 
 The output is a set of points of attention: stored contexts where independent
 parts of the question agree, ranked. In the example the climb elects
@@ -356,16 +359,16 @@ Nothing has been said yet. How to go on depends on how the question stands to
 what is stored, and it may stand in several ways, none of which reduces to
 another. Each has its grounding mechanism:
 
-| The question…                                              | is read by                    | which voices                                                                                  |
-| ---------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------- |
-| is a stored form, or says what one says                    | `recall`                      | what that form leads to                                                                       |
-| is the opening of exactly one                              | `prefix-completion`           | that form, whole                                                                              |
-| contains stored forms                                      | `cover`                       | what they lead to, composed by graph search                                                   |
-| names two, each apart from the other                       | CAST, counterfactual transfer | the structure of one carried to the thing of the other: substitution, redirection, comparison |
-| states conditions, or two things, that meet in no one fact | `confluence`                  | the thing where they meet                                                                     |
-| repeats a frame around another filler                      | `reference`                   | the answer its instances agree on, with the asker's bytes where theirs carried their own      |
-| holds its answer where a learnt context held its own       | `extraction`                  | the span that stands there                                                                    |
-| asks for a computation                                     | the ALU                       | the result                                                                                    |
+| The question…                                              | for example                                                          | is read by                    | which voices                                                                             |
+| ---------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------- |
+| is a stored form, or says what one says                    | `What is the capitol of France?`                                     | `recall`                      | what that form leads to                                                                  |
+| is the opening of exactly one                              | `The capital of France is`                                           | `prefix-completion`           | that form, whole                                                                         |
+| contains stored forms                                      | `Who wrote Hamlet? What is the capital of France?`                   | `cover`                       | what they lead to, composed by graph search                                              |
+| names two, each apart from the other                       | `What if the capital of France were Lyon?`                           | CAST, counterfactual transfer | one carried into the structure of the other: substitution, redirection, comparison       |
+| states conditions, or two things, that meet in no one fact | `Which material is translucent and featherlight?`                    | `confluence`                  | the thing where they meet                                                                |
+| repeats a frame around another filler                      | `How do I compile main.c?`, where others asked it of `hello.c`       | `reference`                   | the answer its instances agree on, with the asker's bytes where theirs carried their own |
+| holds its answer where a learnt context held its own       | `The dog is named Clover.`, where `The dog is named Rex.` gave `Rex` | `extraction`                  | the span that stands there                                                               |
+| asks for a computation                                     | `what is 2+2`                                                        | the ALU                       | the result                                                                               |
 
 Under the differences there is one operation: match a learnt structure, move
 along a learnt relation, and let a gate say whether the outcome may be voiced
@@ -396,13 +399,13 @@ remains unaccounted for, so the winner is the reading that explains the most,
 not the one most eager to speak. When nothing accounts for the question, silence
 wins, and silence is a first-class answer.
 
-The scale is the same at every level. Covering a byte, following an edge and
-choosing a mechanism are all steps of one search for the lightest derivation,
-and one engine runs it. The same engine pooled attention's votes, by adding
-alternatives where here it keeps the lightest. The price also decides what is
-worth computing: every mechanism declares the least it could cost, and one that
-can no longer win does not run. Even attention is computed only while something
-could still win by it.
+The scale is the same at every level. Whether to cover a byte, follow an edge or
+prefer one mechanism to another, the choice is always the lightest derivation.
+The engine that searches for it is the one that pooled attention's votes: there
+it added the alternatives, here it keeps the lightest. The price also decides
+what is worth computing: every mechanism declares the least it could cost, and
+one that can no longer win does not run. Even attention is computed only while
+something could still win by it.
 
 In the example `cover` and `recall` arrive at the same fact by their own ways,
 `The director of Beat Girl is Edmond T. Gréville.`: one edge followed, and 27
@@ -431,8 +434,8 @@ and why a chain can be asked for in words no deposit ever put together. What
 named one step cannot name the next, so the question is spent as it is answered.
 
 Where the question names none, the first step falls back on what the most
-distinct contexts support, then on the weight of company, then on what was
-taught first. All the facts it chooses among are established; company only
+distinct contexts support, then on the weight of the halo, then on what was
+taught first. All the facts it chooses among are established; the halo only
 orders them. Later steps get no such credit. Each is named, or tells some part
 of the question that nothing has told yet, or pays what is still owed, or is not
 taken. The question owns the inference.
@@ -585,8 +588,8 @@ without fitting a single parameter.**
   `Where was the director of film Beat Girl laid to rest?`, the memory of the
   example hears `Where was`, which it knows from two questions about birth, and
   answers Nice.
-- **Tell a coincidence that is repeated.** Two misleading instances weigh as
-  much as eight true ones.
+- **Recognise a coincidence that is repeated.** Two misleading instances weigh
+  as much as eight true ones.
 - **Tell a slip from a new name** when the two differ by less than a window.
 - **See past the bound.** A better candidate beyond the oldest `√N` is not seen.
 - **Resolve below the noise.** Streams that share their runs look near whatever
@@ -610,7 +613,7 @@ and none is a plan.
   by content, are abduction with a guaranteed verifier.
 - **Richer company.** The halo has two seats, _what it led to_ and _what led to
   it_. A role (`role.ts`) reads a third at question time, where a span stands
-  among its windows; it only refuses canonical twins so far. What else would it
-  let attention see?
+  among its windows; so far it only keeps apart two spellings of one form that
+  are used differently. What else would it let attention see?
 - **Other streams.** Whatever has a reading order that preserves locality can
   enter by the same path.
