@@ -1,8 +1,8 @@
 # Caches — Every Acceleration Is a Budget
 
 > **Law:** a cache holds only a copy of what durable state already says, under a
-> byte budget, and a miss reads it from there again. Hit or miss, warm or cold,
-> at any budget, every answer is the same: only time changes.
+> budget, and a miss reads it from there again. Hit or miss, warm or cold, at
+> any budget, every answer is the same: only time changes.
 
 **Why.** Resident memory is capped by configuration, not by how much was learnt,
 so a large store does not need a large machine. That holds only if every cache
@@ -60,9 +60,10 @@ O(1) over a persistent cursor. It has two settings:
 - **Lifetime memos** are one structure, `LifeMemo` (`src/memo.ts`): kept for a
   response, a store state or a question, made on the first ask, dropped whole
   past the budget (`test/137.8`). The climb's reach (32 MB; a saturated climb
-  keeps its verdict, not its roots, `test/27`) and what is read off instances
-  (16 MB) charge an entry when set (`MemoMap`); probe entries and the junction
-  walk's reads (`walkCache`) drop at 100K entries.
+  keeps its verdict, not its roots, `test/27`) and what is read off the store
+  alone, whatever the question (`derivedTable`, 16 MB), charge an entry when set
+  (`MemoMap`); probe entries and the junction walk's reads (`walkCache`) drop at
+  100K entries.
 
 Per-response memos are in `memoization.md`.
 

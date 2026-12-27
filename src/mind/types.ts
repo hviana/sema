@@ -293,11 +293,10 @@ export interface MindContext extends GraphSearchHost {
    *  caches. Query-level climb results remain on climbMemo. */
   _structMemoKey: object;
   /** Memo of {@link recognise} — content-keyed (latin1) so recognised
-   *  forms carry forward across conversation turns.  Bypassed while a
-   *  trace is attached.  Null outside respond(). */
+   *  forms carry forward across conversation turns.  NOT bypassed under
+   *  trace (memoization.md).  Null outside respond(). */
   recogniseMemo: Map<string, Recognition> | null;
-  /** Memo of {@link perceive} — content-keyed (latin1).  The general
-   *  cache the result-level memos each partially compensate for.  NOT
+  /** Memo of {@link perceive} — content-keyed (latin1).  NOT
    *  bypassed under trace — perception emits no rationale steps.
    *  Null outside respond(). */
   perceiveMemo: Map<string, Sema> | null;
@@ -309,8 +308,7 @@ export interface MindContext extends GraphSearchHost {
    *  emits its sites from it, so a skipped descent would mean fewer sites on
    *  a warm cache than a cold one.  foldTree short-circuits only for
    *  visitor-less walks (O(suffix) there); a visiting walk stays O(context)
-   *  and banks the elided probes.  Mind-lifetime (WeakMap keys are the Sema
-   *  objects the pyramid keeps alive).
+   *  and banks the elided probes.  Conversation-lifetime; null outside one.
    *
    *  THAT REUSE IS A PRECONDITION, NOT A GIVEN: the keys are node IDENTITIES,
    *  so it hits only while the conversation's fold hands back the SAME Sema

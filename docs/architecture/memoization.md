@@ -25,6 +25,8 @@ caller awaits it:
 - `weave()`;
 - `resonance()`, the single top-`k` ANN query;
 - `frames()`;
+- what the judgement reads: `held`, `proposed()` and `licence(id)`
+  (`licence.md`);
 - `spanShapedOf(anchor)`;
 - the window identities `queryWindows`, `queryResolved` and `windowsOf`;
 - `reachMemo`.
@@ -37,21 +39,22 @@ it first (`meter.md`).
 
 ## Mind memos — `beginResponse` → `endResponse` (`mind/mind.ts`)
 
-`respond` takes fresh maps. `respondTurn` reuses the conversation's maps,
-content-keyed, until a write or another canon.
+`respond` takes fresh maps. `respondTurn` reuses the conversation's; what reads
+the store by meaning (recognition, the climb) starts over on a write or another
+canon.
 
-| Memo                                              | Key                   | Lifetime                                         |
-| ------------------------------------------------- | --------------------- | ------------------------------------------------ |
-| `perceiveMemo`                                    | bytes + boundary set  | response or conversation                         |
-| `recogniseMemo`, `climbMemo`                      | bytes                 | response or conversation                         |
-| `canonMemo`                                       | bytes                 | response, when a `canon` is set                  |
-| `_resolvedSubtrees`                               | tree node (`WeakMap`) | conversation                                     |
-| `_edgeChoice` (the pick memo), `_edgeAsked`       | node / question       | response; cleared at the end                     |
-| `sharedReachMemo`, `derivedTable` (`traverse.ts`) | node / form           | write, canon (derivations), budget (`caches.md`) |
+| Memo                                              | Key                    | Lifetime                                         |
+| ------------------------------------------------- | ---------------------- | ------------------------------------------------ |
+| `perceiveMemo`, `recogniseMemo`                   | bytes                  | response or conversation                         |
+| `climbMemo`                                       | bytes, `k`, turn start | response or conversation                         |
+| `canonMemo`                                       | bytes                  | response, when a `canon` is set                  |
+| `_resolvedSubtrees`                               | tree node (`WeakMap`)  | conversation                                     |
+| `_edgeChoice` (the pick memo), `_edgeAsked`       | node / question        | response; cleared at the end                     |
+| `sharedReachMemo`, `derivedTable` (`traverse.ts`) | node / form            | write, canon (derivations), budget (`caches.md`) |
 
-Elsewhere a per-response memo is a `LifeMemo` (`src/memo.ts`) kept for the
-response's lifecycle object (`climbMemo`), so it dies with the response: the
-bridge, halo siblings, the licence, the oldest contexts, the instance book.
+Elsewhere a memo is a `LifeMemo` (`src/memo.ts`) kept for an object that dies
+with the response: its `climbMemo` (halo siblings, who may stand for whom, the
+oldest contexts, roles) or the question itself (the bridge, the instance book).
 
 `foldTree` takes the `_resolvedSubtrees` fast path only when no visitor is
 passed. A walk that emits sites always descends in full, and the cache only
@@ -69,8 +72,8 @@ A traced response must emit every step and still give the same answer.
   cache, `test/42`), and a trace must touch nothing but the trace.
 - **A pick made before the climb's points is provisional:** the pick memo is
   cleared when they arrive, since a co-instance read from them may name a step
-  or outrank what witnessing named. Keeping it made traced and untraced
-  responses disagree (`test/157`).
+  or outrank what witnessing named. Kept, it would make a traced and an untraced
+  response disagree (`test/157`).
 
 ## Adding a shared analysis
 

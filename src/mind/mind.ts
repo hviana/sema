@@ -439,10 +439,7 @@ export class Mind implements MindContext {
   /** Disambiguate among multiple learnt continuations of the same context node.
    *  Required by {@link GraphSearchHost} — the graph search calls this through the
    *  host interface when a recognised form has more than one outgoing edge.
-   *  Delegates to the standalone {@link chooseNext} which picks the candidate
-   *  with the most distributional evidence (highest `prevOf` count — the
-   *  structural manifestation of its halo).  When evidence is equal the
-   *  first-inserted edge wins. */
+   *  Delegates to the standalone {@link chooseNext} (choice.ts). */
   chooseNext(node: number): number | undefined {
     return chooseNext(this, node, this._edgeGuide);
   }
@@ -588,10 +585,7 @@ export class Mind implements MindContext {
     this._beginMeter();
   }
 
-  /** Open (or leave closed) the response's work accumulator.  Separate from
-   *  {@link beginResponse} because {@link respondTurn} keeps its own
-   *  conversation-scoped lifecycle and must not create fresh per-response
-   *  memos — but it DOES meter, through this same pair. */
+  /** Open the response's work accumulator, when the Mind was made to profile. */
   private _beginMeter(): void {
     if (!this._profile) return;
     this.meter = new Meter();

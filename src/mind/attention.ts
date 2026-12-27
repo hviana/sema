@@ -455,12 +455,8 @@ export async function climbAttention(
 /** Full read-out of one consensus climb: both the roots (dominant points of
  *  attention) and the entire ranked list.  Cached via ctx.climbMemo, ALWAYS —
  *  see {@link recognise} for why this memo (and recognise()'s own) is never
- *  gated on tracing.  The short of it: computeAttention's collectRegions
- *  votes over what walking the query's perceived tree EMITS, and foldTree
- * skips that walk on a warm cache only when nothing is watching it (see
- * primitives.ts), so the climb is idempotent on its own and this memo is an
- * accelerator.  It is unconditional all the same: attaching a trace
- *  must not change which regions attention weighs.
+ *  gated on tracing.  The climb is idempotent on its own, and this memo an
+ *  accelerator: attaching a trace must not change which regions it weighs.
  *
  *  A cache hit still emits a trace step — abbreviated, since the full
  *  per-sub-region voting detail {@link traceAttention} builds isn't preserved

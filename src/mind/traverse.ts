@@ -80,9 +80,8 @@ const reachCaches = new LifeMemo<MemoMap<number, AncestorReach>>(
  * attached, so an entry deposited by an untraced earlier turn would silently
  * black out the reach detail of a later traced one; and the trace's reach
  * payload is serialised by ITERATING this map, which must therefore hold what
- * THIS climb consulted, not the whole conversation's history. Consistent with
- * memoization.md: a traced response is a different machine — never benchmark
- * with a trace attached. */
+ * THIS climb consulted, not the whole conversation's history. Never
+ * benchmark with a trace attached (memoization.md). */
 export function sharedReachMemo(
   ctx: MindContext,
 ): Map<number, AncestorReach> {

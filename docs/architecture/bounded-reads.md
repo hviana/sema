@@ -28,8 +28,9 @@ readAllowance    = max(hubBound, chainReach(W))      // hub bar and read allowan
 searchReads      = max(hubBound, chainReach(W)²)     // contexts one derivation search reads
 ```
 
-Import these, and never re-derive them inline: no `edgeSourceCount()` or
-`Math.sqrt` at a call site, and no private per-walk limit.
+Import these, and never re-derive them inline: no cap built from
+`edgeSourceCount()` or `Math.sqrt` at a call site, and no private per-walk
+limit.
 
 ## Enforcement — the store, not the caller
 
@@ -44,11 +45,11 @@ Import these, and never re-derive them inline: no `edgeSourceCount()` or
 ranks every cluster's pivot code, one estimate per about two thousand indexed
 forms, in memory and never on disk (`annVectorReads`). It is a constant share of
 the corpus, kept because a pivot not ranked is a neighbour lost. What it then
-reads from disk is `⌈√C⌉` of the `C` clusters (`efFor`), the same law as the
-hub's.
+reads from disk is `⌈√C⌉` of the `C` clusters (`efFor`, never under
+`efSearch / 4`), the same law as the hub's.
 
-The full reads (`next`, `prev`, `parents`, `containers`) exist for inspection
-and maintenance only (`compactContentIndex`, `repairContentIndex`).
+The full reads (`next`, `prev`, `parents`) exist for inspection only: nothing in
+`src/` calls them.
 
 ## Pins
 

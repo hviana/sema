@@ -185,8 +185,8 @@ export function twoQuanta(W: number): number {
 
 /** The hub bound `⌈√n⌉` for a count of learnt contexts, floored at 2 — the
  *  one cap on every per-query read (bounded-reads.md).  `scale.ts` reads
- *  it over the corpus (`hubBound`); a module holding a bare store reads it
- *  over `edgeSourceCount()` (`GraphSearch`). */
+ *  it over the corpus (`hubBound`), `edgeAncestors` over the count it is
+ *  handed. */
 export function boundFor(contextCount: number): number {
   return Math.ceil(Math.sqrt(Math.max(2, contextCount)));
 }

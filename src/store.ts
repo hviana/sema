@@ -114,7 +114,7 @@ export class BoundedMap<K, V> {
   // appended — and eviction only ever runs right after an append.  A second
   // chance leaves a kept entry BEHIND the cursor, so each one brings the
   // cursor a step nearer the tail; once there, with no end to the lap, it
-  // evicted every key as it arrived and the cache held what it had forever.
+  // would evict every key as it arrives and hold what it has forever.
   private _lapEnd: K | undefined = undefined;
   private _hasLapEnd = false;
   constructor(
