@@ -89,9 +89,8 @@ export function dominates(partLen: number, wholeLen: number): boolean {
 
 /** THE COHORT'S CUT (commonality.md): a byte is FRAME when more than
  *  AGREEMENT of the `aligned` structures cover it and they are most of them —
- *  what a cohort shares, against what one member shares by coincidence.  The
- *  one cut CAST reads over its weave and an instance reading over the slot it
- *  parts. */
+ *  what a cohort shares, against what one member shares by coincidence.  Read by
+ *  the weave, by the slot of a question about two things, and by the licence. */
 export function cohortFrame(depth: number, aligned: number): boolean {
   return depth > AGREEMENT && dominates(depth, aligned);
 }
@@ -140,9 +139,8 @@ export function consensusFloor(N: number): number {
 
 /** AGREEMENT — the fewest independent instances that make a pattern rather
  *  than an accident: one is a coincidence, two agree.  Anti-unification's
- *  minimum (Plotkin 1970), and the one count behind every "instances agree",
- *  "the weave has a pair", "a window is reused" and "another context
- *  establishes it too" reading.  Scale-free, like {@link dominates}. */
+ *  minimum (Plotkin 1970), and the one count behind every "instances agree"
+ *  reading; the cohort's cut asks for more ({@link cohortFrame}).  Scale-free, like {@link dominates}. */
 export const AGREEMENT = 2;
 
 /** THE PHRASE SCALE of a span of `len` bytes: `len·W`, the longest form that can

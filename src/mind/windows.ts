@@ -306,8 +306,8 @@ export function heldElsewhere(
 }
 
 /** Per offset of `bytes`: 1 when the W-window there is a stored form in more
- *  than √N places — its {@link windowRarity}, both surfaces, as every "places"
- *  reading counts them (scaffolding; see the floor below) — else 0.  Memoised
+ *  than `readAllowance` places — its {@link windowRarity}, both surfaces, as
+ *  every "places" reading counts them (scaffolding) — else 0.  Memoised
  *  per byte array while the store is unwritten. */
 export function hubWindows(ctx: MindContext, bytes: Uint8Array): Uint8Array {
   const memo = hubWindowMemo.of(ctx._structMemoKey);
@@ -380,7 +380,7 @@ export function scaffoldSpans(
 }
 
 /** The EXTENTS of the query's SCAFFOLDING windows, merged: every byte some
- *  W-window reaches that is a stored form in more than √N places —
+ *  W-window reaches that is a hub —
  *  corpus-global commonality (commonality.md), the "hub" reading of {@link
  *  hubWindows}.  A window the store never saw is NOT scaffolding.  The extent,
  *  not the core, is what a coverage test needs: a span that still holds one hub
@@ -399,9 +399,8 @@ export function scaffoldExtents(
 // ── THE PREFIX SUPPLY ───────────────────────────────────────────────────────
 //
 // A RETRIEVAL capability, not a grounding one: "which trained forms does this
-// byte run OPEN?"  It lived inside a recall tier, which is the wrong altitude
-// — it reads the write side's own leaf-id window index and answers a question
-// about the STORE, so any mechanism may ask it.
+// byte run OPEN?"  It reads the write side's own leaf-id window index and
+// answers a question about the STORE, so any mechanism may ask it.
 
 /** Trained forms the query may OPEN, proposed from the write side's own
  *  leaf-id window index — the supply of last resort for prefix completion.
