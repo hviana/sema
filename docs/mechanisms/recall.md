@@ -30,11 +30,12 @@ market chooses among them. None is silence.
 
 ## Cost
 
-Every answer pays the edges it follows, a `STEP` each. The question itself, or a
-form it writes in full, pays nothing more; any other form pays `CONCEPT`, and
-one more per part read in other words (`licensedReading`). `accounted` is what
-the question writes of the form, all of it where the form is the question, and
-nothing where it was read backwards. The floor is `STEP`; provenance, `recall`.
+Every answer pays the edges it follows, a `STEP` each, `CONCEPT` for a halo
+sibling's. The question itself, or a form it writes in full, pays nothing more;
+any other form pays `CONCEPT`, and one more per part read in other words
+(`licensedReading`). `accounted` is what the question writes of the form, all of
+it where the form is the question, and nothing where it was read backwards. The
+floor is `STEP`; provenance, `recall`.
 
 ## Pins
 
