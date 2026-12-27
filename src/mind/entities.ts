@@ -7,97 +7,23 @@ import {
   getStructCache,
   type StructCache,
 } from "./traverse.js";
-import { saysIn, type WindowIndex, windowIndex, witness } from "./evidence.js";
+import { saysIn, type WindowIndex } from "./evidence.js";
 import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
 import { canonResolve, read, resolve } from "./primitives.js";
-import { chainReach, instanceCap } from "../geometry.js";
+import { chainReach } from "../geometry.js";
 import { contextCap } from "./scale.js";
 import { flatId, sweepReach } from "./canonical.js";
 import { hubWindows } from "./windows.js";
 import { offsetCanon } from "./align.js";
 import { recordBytes } from "../memo.js";
 
-/** A CO-INSTANCE of the question: a stored form that shares the question's
- *  FRAME — the same opening and the same close, byte for byte under the
- *  response's equivalence — around ONE different filler.  `Where was Peter
- *  Jackson born?` against `Where was the director of film Beat Girl born?`
- *  shares `Where was ` and ` born?`, and leaves `Peter Jackson` against `the
- *  director of film Beat Girl`: another instance of the same question, never
- *  this one.  It is the ordered limit of witnessing: a frame is not a bag of
- *  windows (an order-free reading lets `Lyon is a city in France` pass for an
- *  instance of `what if the capital of France were Lyon?`, which NAMES Lyon;
- *  and a coincidental window inside a filler splits it).
- *
- *  The frame must reach one window, every window inside it must be held by
- *  the material (so on the walk, a frame a product already said cannot name a
- *  second step), and the form's filler must be a thing the corpus knows
- *  (below) — a record that differs from the question only inside the frame
- *  by a description (`converts sunlight into chemical energy` against
- *  `works`) is the same question about the frame's own subject.  (Requiring
- *  the two fillers to share no window as well was measured redundant with
- *  this and cost two answers on the 2Wiki fixture.)  Returns the form's filler span in `raw` and the
- *  question spans of the frame, or null.  One reading for every consumer: the
- *  exact tier transfers the relation through it, and the readers that would
- *  VOICE such a form's own continuation refuse it. */
-export function coInstanceFiller(
-  ctx: MindContext,
-  raw: Uint8Array,
-  indexes: ReadonlyArray<WindowIndex>,
-  question: Uint8Array,
-): {
-  span: [number, number];
-  spans: Array<[number, number]>;
-  filler: number;
-  open: number;
-  close: number;
-} | null {
-  const frame = coInstanceFrame(ctx, raw, indexes, question);
-  if (frame === null) return null;
-  const found = instanceEntity(ctx, raw, frame);
-  return found === null
-    ? null
-    : { ...frame, span: found.span, filler: found.id };
-}
-
-/** The entity an instance's slot holds: the one it opens with, or — a
- *  description first — ends with; the reading the derivation's own instances
- *  take (`slotSteps`).  One reading for every instance reader. */
-function instanceEntity(
-  ctx: MindContext,
-  raw: Uint8Array,
-  frame: { open: number; close: number },
-): { span: [number, number]; id: number } | null {
-  const end = raw.length - frame.close;
-  return slotEntity(ctx, raw, frame.open, end) ??
-    closingEntity(ctx, raw, frame.open, end);
-}
-
-/** Whether `raw` is ANOTHER INSTANCE of the question — the reading the
- *  refusals take: its frame around a filler of its own, unless the form
- *  witnesses all the question's slot holds.  Such a form says what the
- *  question says, and more (`Hey, buddy. What's up? …` for `hey, what's
- *  up? …`): no other filler stands where the question's does. */
-export function otherInstance(
-  ctx: MindContext,
-  raw: Uint8Array,
-): ReturnType<typeof coInstanceFiller> {
-  const asked = ctx._edgeAsked;
-  if (asked === null) return null;
-  // Read at the instance scale, however much of the form the caller holds.
-  raw = raw.subarray(0, instanceCap(asked.bytes.length) + 1);
-  const co = coInstanceFiller(ctx, raw, [asked.index], asked.bytes);
-  if (co === null) return null;
-  const W = ctx.space.maxGroup;
-  const slot = asked.bytes.subarray(co.open, asked.bytes.length - co.close);
-  const form = windowIndex(offsetCanon(ctx, raw), W);
-  return witness(slot, [form], W).complete ? null : co;
-}
-
-/** The FRAME half of {@link coInstanceFiller}: the opening and close `raw`
- *  shares with the question, every window of them held by the material and at
- *  least one of them discriminating — or null.  It reads no store but the hub
- *  probes, so a reader that asks it of one form against several materials (the
- *  walk's, after each product) pays the filler search only once. */
+/** THE FRAME a CO-INSTANCE of the question shares with it: the opening and close
+ *  of `raw` that are the question's too, byte for byte under the response's
+ *  equivalence, every window of them held by the material (so on the walk, a
+ *  frame a product already said cannot name a second step) and one window long at
+ *  least — or null.  In order, not a bag of windows, or `Lyon is a city in France`
+ *  passes for an instance of `what if the capital of France were Lyon?`.  It
+ *  reads no store but the hub probes. */
 export function coInstanceFrame(
   ctx: MindContext,
   raw: Uint8Array,

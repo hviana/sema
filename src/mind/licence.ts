@@ -222,7 +222,9 @@ function isNamed(
   told: boolean,
   { form, by }: NonNullable<MechanismResult["names"]>[number],
 ): boolean {
-  return (told ? pre.held.names(form, proposed, by) : pre.held.quotes(form, by)) &&
+  return (told
+    ? pre.held.names(form, proposed, by)
+    : pre.held.quotes(form, by)) &&
     !answersOtherQuestions(ctx, form, read(ctx, form).length);
 }
 

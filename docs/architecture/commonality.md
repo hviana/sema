@@ -24,9 +24,9 @@ the container-as-hub saturation in `saturation.md`).
   particular (`saturation.md`): a slot whose every window is stored and such
   holds no filler (`framing`). A span is looked up by the window that reaches
   fewest contexts, the first of equals (`rarestWindow`).
-- Read by the consensus climb, `confluence`'s gate and the licence (`Held`):
-  what too many experiences write of a form (`frameSpans`) does not make the
-  question say it.
+- Read by the consensus climb, `confluence`'s gate and the licence (`Held`),
+  where every byte of a form weighs the same `ln(N/c)`: what too many
+  experiences write of it does not make the question say it.
 
 **The cohort: the structures aligned to this question.**
 
@@ -34,8 +34,9 @@ the container-as-hub saturation in `saturation.md`).
   covering byte `i`, never weight.
 - Cut (`cohortFrame`): `depth[i] > AGREEMENT ∧ dominates(depth[i], aligned)`; a
   pair (`AGREEMENT = 2`) is ambiguous when insertions are possible.
-- Read by the weave, over what the climb proposes beside its runs, and by the
-  two-thing reading's slot (`confluence.md`).
+- Read by the weave, over what the climb proposes beside its runs, by the
+  two-thing reading's slot (`confluence.md`), and by the licence: what most of
+  the forms proposed say of one is not what is asked of it (`licence.md`).
 
 **Places: where a window occurs.**
 

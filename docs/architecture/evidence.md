@@ -42,7 +42,7 @@ parents or containers is a span inside bigger forms and inherits their edges.
 Witnessing it named every fact it is a piece of: `born?` named nine strangers'
 birthplaces.
 
-## Another instance of the question — `coInstanceFiller`, `byCoInstance`
+## Another instance of the question — `coInstanceFrame`, `byCoInstance`
 
 `When was the director of film Jinpa born?` reaches `Pema Tseden`, whose fact is
 established by `Pema Tseden date of birth`. No window joins `born` to
@@ -202,10 +202,7 @@ slot's last byte (`closingEntity`). It is the longest any reading spells: the
 question, read under the canon (`… of eric i of denmark born?`), holds short
 exact runs (`mark`) inside a name only the canonical class spells, so there the
 canonical class is asked for longer spans holding the exact one; a form in its
-own spelling holds its names exactly. The readings that refuse a co-instance
-(`coInstanceFiller`: never voiced, never compared) find the entity the same way,
-or a comparison seats an instance whose slot opens with a description. The rest
-of the slot is read in order:
+own spelling holds its names exactly. The rest of the slot is read in order:
 
 - **Less than one window** says nothing.
 - **A description other forms hold** around another entity is read off them
@@ -271,8 +268,7 @@ no co-instance. A frame whose windows sit in more than `√N` places is common
 because its instances are: a hub's vote discriminates nothing, but these readers
 enumerate. They sample the `chainReach(W)` oldest contexts of each side's
 narrowest window, alternately (depth first, at most `allowance·W` rows; a side
-may be another frame's), stop when two agree, and keep entity-only slots
-(`instanceEntity`).
+may be another frame's), stop when two agree, and keep entity-only slots.
 
 The tier reads the `chainReach(W)` most corroborated of the consensus climb's
 ranked points (`asked.points`) and climbs nothing itself (a climb of its own
@@ -283,8 +279,9 @@ is read again (`mechanism-market.md`).
 A question stored verbatim is its own instance and reads no frames.
 
 **A co-instance is never the answer.** Its own continuation speaks of its own
-filler. A form witnessing all the question's slot says the question and more
-(`Hey, buddy. What's up?` for `hey, what's up?`): none (`otherInstance`). So:
+filler. One the question asks says the question and more
+(`Hey, buddy. What's up?` for `hey, what's up?`), and is none
+(`Held.isAnother`). So:
 
 - recall's consensus anchor refuses it, else
   `Where was Nicki Minaj (Nicki Minaj Song) born?` answers another performer's

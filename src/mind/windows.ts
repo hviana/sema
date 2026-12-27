@@ -2,12 +2,7 @@
 
 import { LifeMemo } from "../memo.js";
 import type { MindContext } from "./types.js";
-import {
-  type Span,
-  unexplainedSpans,
-  unionSpans,
-  windowSpans,
-} from "./derivation.js";
+import { unexplainedSpans, unionSpans, windowSpans } from "./derivation.js";
 import { chainReach, phraseCap } from "../geometry.js";
 import { concatBytes, indexOf } from "../bytes.js";
 import { corpusN, hubBound, readAllowance } from "./scale.js";
@@ -358,14 +353,6 @@ function commonWindows(ctx: MindContext, bytes: Uint8Array): number[] {
   return [...windowIds(ctx, bytes)]
     .filter(([, id]) => edgeAncestors(ctx, id, N, reach).saturated)
     .map(([at]) => at);
-}
-
-/** What of `bytes` too many experiences share, as spans: the bytes no window
- *  but such a one stands on.  {@link scaffoldSpans} reads places, this the
- *  contexts climbed to (commonality.md). */
-export function frameSpans(ctx: MindContext, bytes: Uint8Array): Span[] {
-  const W = ctx.space.maxGroup;
-  return coreSpans(bytes.length, W, new Set(commonWindows(ctx, bytes)));
 }
 
 /** The bytes of `n` that no window stands on but those at `among`: every byte

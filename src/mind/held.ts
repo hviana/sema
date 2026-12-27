@@ -201,8 +201,14 @@ export class Held {
     // The same of what these leave: a part of the form all of which stands
     // elsewhere, in what the question says besides.
     const found = [...line, ...any];
-    const parts = unexplainedSpans(form.length, unionSpans(found.map((r) => r.form)));
-    const free = unexplainedSpans(asked.length, unionSpans(found.map((r) => r.asked)));
+    const parts = unexplainedSpans(
+      form.length,
+      unionSpans(found.map((r) => r.form)),
+    );
+    const free = unexplainedSpans(
+      asked.length,
+      unionSpans(found.map((r) => r.asked)),
+    );
     for (const r of stretches) {
       const by = r.asked[0] - r.form[0];
       if (
@@ -228,7 +234,9 @@ export class Held {
         for (let i = gap[0]; i < gap[1]; i++) {
           // Where both end, their end is part of the gram.
           const e = Math.min(gap[1], i + LEAST);
-          if (e - i < LEAST && !(e === form.length && e + by === asked.length)) {
+          if (
+            e - i < LEAST && !(e === form.length && e + by === asked.length)
+          ) {
             break;
           }
           const gram = asked.subarray(Math.max(0, i + by), Math.max(0, e + by));
@@ -426,13 +434,18 @@ export class Held {
 
   private contested(id: number, proposed: readonly number[]): number | null {
     const x = this.at(id);
-    if (x === null || !this.touches(x, proposed) || this.isOfAnother(x, proposed)) return id;
+    if (
+      x === null || !this.touches(x, proposed) || this.isOfAnother(x, proposed)
+    ) return id;
     const whole = this.writesAll(id), rivals = this.rivals(x, proposed);
     // Of two the question puts nothing in the place of, it asks the one it writes
     // but for damage.
     const theirs = rivals.find((y) =>
-      !this.tells(x, this.beside(x, y), (own) =>
-        stands(own) || own.put === 0 && whole && !this.writesAll(y.id))
+      !this.tells(
+        x,
+        this.beside(x, y),
+        (own) => stands(own) || own.put === 0 && whole && !this.writesAll(y.id),
+      )
     );
     if (theirs !== undefined) return theirs.id;
     // What better readings explain is no evidence of this one: pieces of two
@@ -475,15 +488,13 @@ export class Held {
       all(x),
       { said: x.line.map((r) => r.form), put: x.put },
     );
-    const between = line.length === 0
-      ? []
-      : clipped(
-        [[
-          Math.min(...line.map(([s]) => s)),
-          Math.max(...line.map(([, e]) => e)),
-        ]],
-        unexplainedSpans(this.length, line),
-      );
+    const between = line.length === 0 ? [] : clipped(
+      [[
+        Math.min(...line.map(([s]) => s)),
+        Math.max(...line.map(([, e]) => e)),
+      ]],
+      unexplainedSpans(this.length, line),
+    );
     return said - silent - sum(this.weight, between);
   }
 
@@ -533,14 +544,12 @@ export class Held {
     return clipped(
       told.length > 0 ? told : all(x),
       unexplainedSpans(x.form.length, x.said),
-    ).some((part) =>
-      part[1] - part[0] >= this.W && this.isReplaced(x, [part])
-    );
+    ).some((part) => part[1] - part[0] >= this.W && this.isReplaced(x, [part]));
   }
 
-  /** Whether the question may be of another thing than a form: what it puts others
-   *  in the place of is as rare as the rarest it says of it, so nothing tells
-   *  which of the two the form is about. */
+  /** Whether the question may be of another thing than a form: it puts two parts
+   *  of what that is about each in the other's place, or, in the place of what is
+   *  its own, what a rival says there. */
   private isOfAnother(x: Experience, proposed: readonly number[]): boolean {
     if (this.isSwapped(x, this.about(x, proposed))) return true;
     const free = unexplainedSpans(this.length, x.written);
@@ -589,8 +598,8 @@ export class Held {
     { form, runs }: Experience,
     about: readonly Span[],
   ): boolean {
-    const W = this.W, covers = (a: Span, b: Span) =>
-      spanBytes(clipped([a], [b])) >= W;
+    const W = this.W,
+      covers = (a: Span, b: Span) => spanBytes(clipped([a], [b])) >= W;
     // Each part is said once, by the longest run of it: another is a repetition.
     const parts: Run[] = [];
     for (const r of [...runs].sort((a, b) => spanLength(b) - spanLength(a))) {
@@ -645,11 +654,10 @@ export class Held {
     if (x === null) return false;
     if (x.form.length < W) return this.full(id);
     // Run by run: two that meet in the question may stand apart in the form.
-    const [most, ...rest] = (by === undefined
-      ? x.runs.map((r) => r.asked)
-      : clipped(by, this.met(x)))
-      .filter(([s, e]) => e - s >= W)
-      .sort((a, b) => sum(this.weight, [b]) - sum(this.weight, [a]));
+    const [most, ...rest] =
+      (by === undefined ? x.runs.map((r) => r.asked) : clipped(by, this.met(x)))
+        .filter(([s, e]) => e - s >= W)
+        .sort((a, b) => sum(this.weight, [b]) - sum(this.weight, [a]));
     return most !== undefined &&
       heldElsewhere(ctx, this.question, most, id, x.fact ?? id, rest) ===
         "apart";
@@ -771,7 +779,9 @@ export class Held {
       sum(this.weight, round) > unsaid.reduce((a, b) => a + b, 0)
     ) return true;
     // What is left is a question too, and says of a form what any other does.
-    const left = past.map((part) => new Held(ctx, this.question.subarray(...part)));
+    const left = past.map((part) =>
+      new Held(ctx, this.question.subarray(...part))
+    );
     return proposed.some((id) => {
       const y = this.at(id);
       if (y === null || y.fact === undefined || facts.has(y.fact)) return false;
@@ -844,7 +854,9 @@ export class Held {
     const x = this.at(id), y = this.at(beside), { asked } = this;
     if (x === null || y === null) return null;
     const [first] = unexplainedSpans(x.form.length, x.said);
-    const [seat] = first === undefined ? [] : clipped([first], this.beside(x, y));
+    const [seat] = first === undefined
+      ? []
+      : clipped([first], this.beside(x, y));
     const [thing] = clipped(
       this.apart(beside, id),
       unexplainedSpans(asked.length, x.written),
@@ -956,9 +968,7 @@ function placesOf(runs: readonly Run[], gap: Span): number[] {
  *  some of it, and puts nothing instead; or more of it than against it.  To leave
  *  out is no evidence of another thing: to put another there is. */
 const stands = (own: Balance): boolean =>
-  own.put === 0
-    ? own.said > 0 || own.silent === 0
-    : net(own) >= 0;
+  own.put === 0 ? own.said > 0 || own.silent === 0 : net(own) >= 0;
 
 /** How many bytes a run is. */
 const spanLength = ({ form: [s, e] }: Run): number => e - s;

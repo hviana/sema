@@ -17,10 +17,10 @@ of them at least is a point the climb committed to.
 
 One law, asked of the question by its one reader (`Held.apart`,
 `src/mind/held.ts`): the question **quotes** a structure (`Held.quotes`,
-`licence.md`: a window at least of what it is about, no frame, that no other
-experience says) in windows that neither the other nor its fact holds. The two
-are no **chain** (`Held.chained`): where one tells the thing the other is told
-of, the walk joins them and nothing is transferred.
+`licence.md`: a window at least, that no other experience says together) in
+windows that neither the other nor its fact holds. The two are no **chain**
+(`Held.chained`): where one tells the thing the other is told of, the walk joins
+them and nothing is transferred.
 
 Nothing else is asked here. Whether the answer is one the question asks, leaves
 most of it unexplained, or something owed, is judged for every mechanism alike
@@ -32,23 +32,23 @@ most of it unexplained, or something owed, is judged for every mechanism alike
   is the first's opening, and what is put there the second's thing, each but for
   what the two forms share: of `water is frigid so water is freezing` and
   `steel is hard so steel is strong`, `steel is frigid` puts `steel` where
-  `water` stood, throughout the form. A first the question asks of itself has
-  nothing displaced, nor has one written on from its opening. The question names
-  the first by what stands past the seat: naming it before, it asks the first's
-  own question of another thing (`What is the capital of …?`). Two told the same
-  way (`Held.alike`) are two instances of one relation, and neither's fact is
-  the other's. The answer is what the form goes on to past the question's own
-  words, or what follows the form where the question only supposes it
-  (`What if …`); a fact that names what was displaced is never carried over, and
-  a form that only asks it (`Held.leads`) is no answer without it.
+  `water` stood, throughout the form. Where the question asks both nothing is
+  displaced, nor in one written on from its opening. The question names the
+  first by what stands past the seat: naming it before, it asks the first's own
+  question of another thing (`What is the capital of …?`). Two told the same way
+  (`Held.alike`) are two instances of one relation, and neither's fact is the
+  other's. The answer is what the form goes on to past the question's own words,
+  or what follows the form where the question only supposes it (`What if …`); a
+  fact that names what was displaced is never carried over, and a form that only
+  asks it (`Held.leads`) is no answer without it.
 - **Redirection: past all the first writes, in the place of its answer.** The
   second is named (`Held.names`), from its opening (`…were Lyon?`, of
   `Lyon is a city in
   France`), and its own fact is followed; of several, the
   one the question says most of. The first is the structure the question says
   most of; it only leaves the place, and need not be named. Written in full, it
-  asks for its own answer (`test/86`); told the same way as the second, both are
-  asked of.
+  asks for its own answer (`test/86`), and so does the second where the question
+  asks it (`test/37.10`); told the same way as the second, both are asked of.
 - **Comparison: anywhere.** Each is voiced by what establishes it (`seatOf`):
   the context that names it, else what it says itself. A form whose fact is news
   is a question: the question asks it of itself, and each topic is answered in

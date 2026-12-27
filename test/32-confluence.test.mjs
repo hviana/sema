@@ -466,8 +466,7 @@ test("another instance of the question is no constraint", async () => {
   // and its evidence met the `composer` stream at ITS filler: the question
   // about Body Melt's composer was answered with Bernard Fanning's
   // birthplace (two questions of the 2Wiki fixtures; these nine deposits are
-  // the least that showed it).  Every other reader of such a form refuses by
-  // `otherInstance`; so does the join.
+  // the least that showed it).
   const m = mk();
   for (
     const [context, fact] of [

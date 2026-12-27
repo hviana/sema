@@ -308,7 +308,7 @@ was given.
 Each follows from a gap visible on the path, and none is a plan.
 
 - **One cut.** Frame against filler is computed in several places: the three
-  commonality measures, `frameSlots`, `coInstanceFiller` and the weave's
+  commonality measures, `frameSlots`, `coInstanceFrame` and the weave's
   `depthOf`. Is it one operation read over different populations, or several, as
   `commonality.md` holds?
 - **Form, use and identity together.** Two forms with near halos that can stand

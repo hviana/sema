@@ -11,25 +11,23 @@ thing it voices is owed to a form the question asks: of forms that lead to the
 whole answer one asked is enough, and of forms that each voice a part (a
 comparison, a composition) every one is asked, or is a fact **cited** for what
 it says itself (`Ice is cold`, never another instance of the question) beside
-another, where the question **quotes** it: a window at least of what it is
-about, no frame, that no other experience says (`Held.quotes`). A form the
-answer speaks of for a reason of its own, the one put in the place of another
-(`…were Lyon?`), need not be asked: it is declared with the spans that quote it
-(`names`). Where the answer is its fact, the question **names** it
-(`Held.names`): it starts no other's name there, going on to what the form does
-not say; of a form that says nothing twice, it writes as much as it leaves out;
-and nothing else has to be explained (`test/29`, `test/160.8`). What reads none,
-constructed or cut from the question, stands on its own accounting: where the
-question asks no form it speaks for, it explains most of the question, by its
-novelty (`contrast`), frame aside, or it is refused; so does what was read off a
-form that is all frame (`What`), which any question holds (`test/190.45`). A
-computed piece owes none of it. It is a premise where the forms it speaks for
-(`used`) leave something owed (`Where was Mira Osk born?`, of a `Mira Osk` two
-facts meet at; `test/160.7`). The composition stands only on licensed sites
-(`compose`), so one refused topic does not take the others with it. What named
-the step from a form to what it leads to is accounted with it (`askedEvidence`,
-`evidence.md`); read backwards, to what leads to it, a form accounts for
-nothing.
+another, where the question **quotes** it: a window at least, that no other
+experience says together (`Held.quotes`). A form the answer speaks of for a
+reason of its own, the one put in the place of another (`…were Lyon?`), need not
+be asked: it is declared with the spans that quote it (`names`). Where the
+answer is its fact, the question **names** it (`Held.names`): it quotes it, and
+says no less of what it is about than against it; and nothing else has to be
+explained (`test/29`, `test/160.8`). What reads none, constructed or cut from
+the question, stands on its own accounting: where the question asks no form it
+speaks for, it explains most of the question, by its novelty (`contrast`), frame
+aside, or it is refused; so does what was read off a form that is all frame
+(`What`), which any question holds (`test/190.45`). A computed piece owes none
+of it. It is a premise where the forms it speaks for (`used`) leave something
+owed (`Where was Mira Osk born?`, of a `Mira Osk` two facts meet at;
+`test/160.7`). The composition stands only on licensed sites (`compose`), so one
+refused topic does not take the others with it. What named the step from a form
+to what it leads to is accounted with it (`askedEvidence`, `evidence.md`); read
+backwards, to what leads to it, a form accounts for nothing.
 
 Each form is an **experience**: itself, and what followed it
 (`src/mind/held.ts`).
@@ -40,111 +38,89 @@ and each writes all of the other but damage (`Held.is`, below). Then all of the
 question is accounted for and nothing is asked past it (`licenceOfQuestion`):
 other codes in a record's fields are another record (`test/190.18`).
 
-**Asked.** The form is laid on the question (`Held.lay`): the runs the two share
-that are no chance, in order and elsewhere, and what stands between them. The
-question asks an experience (`Held.asks`) when
+**Asked.** The form is laid on the question (`Held.runs`): the runs the two
+share that are no chance, two windows long in any order or those of one order,
+and, where one of them gives the place, what stands there in both. One measure
+reads it (`Held.balance`): of a part of the form, what the question **says**,
+what it **leaves out**, and what it **puts** in the place of that. Every byte
+weighs the mean rarity, `ln(N/c)`, of the windows it stands in, over the whole
+memory: what every form holds weighs little, and nothing has to say which bytes
+are frame. The question asks the form (`Held.asks`) when it says more of it than
+against it:
 
-- it **says** it: what it is **about**, the longest run the form and what
-  followed it share that is no frame, or the whole form, but for damage; where
-  they share none, what it is about is somewhere in the form, and the question
-  writes as much of that as it leaves out, and nothing in the place of an answer
-  the form itself writes. Where it leaves out more, two places of the form that
-  agree on it, one of them in what it is about, say it in other words
-  (`test/17`);
-- it says it **and no other**: beside each rival, a proposed form that leads
-  elsewhere or that others lead to, only what each says and the other does not
-  counts, what each is about first, though the one be a piece of the other's:
-  `Robert` is not asked where the question writes `Robert Constantin`
-  (`test/154.21`). What the question holds of the one's own passes what it holds
-  of the other's by what a window adds (`WINDOW_MASS`), or it writes the one's
-  but for damage, and the other's with more or not at all (`test/190.32`); where
-  neither tells, one it puts nothing in the place of is meant over one that
-  loses more by what is missing (a title without its quotes, `test/190.39`), or
-  where it writes on into it (`Frances Carpenter`, of
-  `Frances Aretta Carpenter`, `test/188.1`). A rival in the place of a piece of
-  which it writes what the form is about contests nothing (`test/190.25`), and a
-  form within this one does where the question names, by more, another fact of
-  it (`mother`, inside `grandmother`, `test/156`);
-- what it writes of it is **its own in the store** (`Held.isIts`): of a form it
-  leaves a window or more out of, no other experience holds all it writes
-  (`heldElsewhere`), proposed or not. The larger the corpus, the more of a form
-  that takes: `Habsburg` names the one Habsburg a small store knows, and none of
-  several;
-- it puts **no other thing** in the place of what the experience is about: where
-  the place is known by what stands at both sides, and one of the two is a
-  window and neither less than half of one, for less is damage, and what is put
-  there is no frame; nor, in any place and of any size, what a rival says there
-  (`test/190.36`); nor two of its parts, told by what followed too, each in the
-  other's place around what stands between them, though a part that only moved
-  is no other thing (`test/190.41`); nor anything of a window where the memory
-  **varies** what stands there: several of the other experiences write what is
-  around it and each its own in it (`Held.isSlot`, `test/190.47`), unless the
-  question names the experience by what is its own beside them. Other words
-  elsewhere are another way of asking.
+- **of the form**, past what most of those proposed with it say (`ownOf`), or of
+  what its fact says again of it (`told`), which is what it is about; or the
+  question is a piece of it, whole but for damage, and asks who speaks of it
+  (`Held.isPieceOf`, `test/21`);
+- **beside each rival**, a proposed form that leads elsewhere, of what that one
+  does not say: `Robert` is not asked where the question writes
+  `Robert Constantin` (`test/154.21`). Leaving out is no evidence of another
+  thing, and putting one there is: where nothing is put, some of what is its own
+  is enough, and a form written whole but for damage gives way to none that is
+  not (`test/190.39`);
+- **past what better readings explain**: pieces of two questions make up a third
+  form that neither of them is;
+- **alone in the store**: of a form the question leaves a part of out, no other
+  experience, proposed or not, says together what it says (`Held.quotes`,
+  `heldElsewhere`). `Habsburg` names the one Habsburg a small store knows, and
+  none of several;
+- and **not of another thing** (`Held.ofAnother`): it puts no two parts of what
+  the form is about each in the other's place (`test/190.41`), nor, in the place
+  of a window of what is the form's own, what a rival says there, or any part of
+  it where that rival is written in full (`test/190.36`).
+
+Other words where nothing of the form's own is lost are another way of asking.
 
 **Which fact** a form of several leads to is the one the question tells apart
 (`chooseNext`, `evidence.md`). **What the fact tells** is read beside its
-subject too (`Held.asksOther`): where the question ends on that subject and
-writes, in the place of what the fact says of it, what the store tells of
-others, or, where it names none of several facts, anything in the place of what
-tells this one from the rest (`religion`, between a father and a mother), it
-asks another thing; and so it does, wherever it writes it, in two windows that
-are no frame, where it writes nothing of what the experience tells (`director`
-beside `Burt Reynolds`, of whom only a citizenship is known). Such a form is a
-premise, for a chain may tell the rest (`test/154.3`). What it writes of another
-form it asks is of that one. What is owed (`Held.owes`) reads it of every fact
-voiced, whether its form is read or only named (`test/190.48`).
-`The father of Mary is Louis` is no answer to
+subject too: a question that says of the subject what the store tells of others
+is owed that, and the form is a premise, for a chain may tell the rest
+(`test/154.3`). `The father of Mary is Louis` is no answer to
 `What is the cause of death of Mary?` once the store tells anyone's cause of
 death.
 
-**Written** is a quantity of the kernel, not a count of bytes: of a part, the
-novelty of the grams standing on it, 1/N each (`standing`, `kernel.ts`). The
-question writes the part when the runs the two share hold as much of that as
-tolerated damage would leave of each gram (`damageLeaves`, `thresholds.md`), and
-hold as much of what stands in its place in the question:
+**Written whole** is a quantity of the kernel, not a count of bytes: of a part,
+the novelty of the grams standing on it, 1/N each (`standing`, `kernel.ts`). The
+question writes all of a form (`Held.writesAll`), or a form all of the question,
+when the runs the two share hold as much of that as tolerated damage would leave
+of each gram (`survives`; `damageLeaves`, `thresholds.md`), and no window of it
+is missing whole:
 
 ```
 Σ held 1/N(g)  ≥  Σ (1 − 1/2W)^inside(g) / N(g)      over the grams g on the part
 ```
 
 Novelty counts grams, not bytes, so two parts of a span do not make up the span:
-the grams across their joint are in neither. The magnitude ‖g‖², whose repeats
-meet in pairs, weighs a whole span and never a part of one. Where the law asks
-whether **most** of a form is written, it weighs what is written against what
-the rest adds to it (`explainsMost`, `evidence.ts`), where a repeat of what is
-written counts for as little as any repeat. It is the measure of every reader
-that ranks or bounds what bytes say: the same novelty, read by `saysIn`, not a
-length.
+the grams across their joint are in neither. Where the law asks whether **most**
+of a span is written, it weighs what is written against what the rest adds to it
+(`explainsMost`, `evidence.ts`), where a repeat counts for as little as any
+repeat.
 
-A change takes with it every gram that stands on it, so scattered pieces of a
-name hold little however many they are, a repeat only what it adds, and a gram
-on the joint of the part and what stands beside it, the Δ of the composition
-(`fold-contract.md`), speaks for neither. The bar is what the damage leaves on
-the mean of the places it may fall on, so a part that misses no more symbols
-than the damage itself (`DAMAGE`, one of a window at least) is written too.
-Hence a slip in a name, the question put the other way round, and a chain (from
-`Who composed W?` to `Where was the composer of W born?`) all ask the form, and
-what the question writes beside it is no evidence for a rival (`test/190.11`,
-`test/190.13`).
-
-A piece of an experience, and of no other that says as much, recalls it whole: a
-question that is nothing else asks only who speaks of it (`Held.isPieceOf`,
-`test/21`).
+Damage is all over and less than a window in any place: what is left at the
+place of a slip is still said, and the same bytes in another order put nothing
+there. Hence a slip in a name, the question put the other way round, and a chain
+(from `Who composed W?` to `Where was the composer of W born?`) all ask the
+form, and what the question writes beside it is no evidence for a rival
+(`test/190.11`, `test/190.13`).
 
 **Owed.** A form that is asked is only a **premise** (`mechanism-market.md`)
-where the question writes, past the forms read and what they answer, a window or
-more that asks on (`Held.owes`): what another experience tells a step past what
-followed it, wherever it is written, what the store tells next of the answer
-itself, in two windows that are no frame, or what stands around the forms and
-the store holds; on one side alone it may be an address (`Please tell me: …`).
-How the question words what it asks is no debt: what it writes of another way to
-the same fact, or around the thing where an experience that tells the same of
-another writes it (`test/190.40`). What the store never heard asks nothing that
-could be told: over questions of who governs a town alone,
-`How many people live in Tokbri?` is answered as one of them worded anew, and a
-chain whose last hop is worded nowhere stops at the last fact it reaches. A form
-with another thing in the place of a piece of it is `replaced`
+where the question asks on (`Held.owes`), past the forms read, what they answer,
+what other forms it asks explain, and what is written of another told alike,
+which is how this is asked too (`test/190.40`):
+
+- of one form it only names, in less than two windows of what that is told of:
+  there the question starts;
+- of one that several things are told of, where it goes on, in two windows, and
+  names none of them;
+- where what stands on **both** sides of the forms is known to the store and
+  says more than they leave unsaid; on one side alone it may be an address
+  (`Please tell me: …`);
+- where what is left is how another experience asks of a thing of its own: that
+  form with a gap, the forms read standing where its thing stood (test/63, 4.9).
+
+What the store never heard asks nothing that could be told: a chain whose last
+hop is worded nowhere stops at the last fact it reaches. A form with another
+thing in the place of a window of what it is told of is `replaced`
 (`Held.replaces`): what stands there stays owed, however common, so the walk
 takes the step it asks.
 
