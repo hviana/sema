@@ -97,7 +97,7 @@ export interface NarrowDecisionData {
 }
 
 /** Structured payload of the "regime" rationale step: which of the two
- *  regimes R1 measured as a ~100× cost step this response took — read off the
+ *  regimes this response took — read off the
  *  response, not predicted from any mechanism's floor.  Composition is the
  *  response whose market ran the consensus climb; retrieval decided without
  *  it.  Purely observational; never read by inference. */
@@ -233,14 +233,10 @@ export async function think(
     // What still separates them is what they DID with those bytes.  A
     // candidate that carries an unexplained span into its answer is passing
     // the asker's own words back as if they were derived; one that leaves
-    // them out has made a smaller, honest claim.  Measured on test/22's
-    // two-fact chain: cover and recall both graded 11001 over 11 unexplained
-    // bytes, cover answering "The capital of France is Paris famous for" (11
-    // bytes of scaffolding) against recall's crossing of the hop (0).  Order
-    // alone decided it, and the shallower reading won.
+    // them out has made a smaller, honest claim: "The capital of France is Paris
+    // famous for" carries 11 of them, the crossing of the hop none (test/22).
     //
-    // This never overrides the ladder — it only orders within one grade, so
-    // coverage and moves still dominate exactly as before.
+    // This never overrides the ladder: it only orders within one grade.
     if (
       g === gb &&
       spanBytes(c.scaffolding ?? []) < spanBytes(best.scaffolding ?? [])
@@ -285,12 +281,9 @@ export async function think(
   //
   // The declared order is the tie-break priority, and the pruning above is
   // only as strong as the incumbent it has: a mechanism floored LOWER than the
-  // one about to invest, but declared after it, could not prune it.  Measured
-  // on the 31.7M-node store: a lowercased dialogue turn (#97 of the battery)
-  // was won by recall at grade 1 — after CAST (floor grade 2) had paid the
-  // consensus climb and the weave, confluence (3) a reach climb, and extraction
-  // and reference their reads: ~10 s of a 12.6 s response, for candidates that
-  // could not win.
+  // one about to invest, but declared after it, could not prune it: a turn that
+  // recall answers at grade 1 would first pay CAST's consensus climb and weave,
+  // for candidates that cannot win.
   //
   // So before mechanism `m` first-touches anything, every LATER mechanism whose
   // bound is strictly lower runs AHEAD of it, cheapest bound first, and the
@@ -382,10 +375,7 @@ export async function think(
   // its declared turn, after an earlier mechanism ran the climb, it is run
   // again (`mechanismReruns`) — when other instances of the question carry a
   // relation, the one evidence the climb adds; otherwise nothing it read has
-  // changed.  Measured on the 2Wiki fixture, recall's
-  // `The place of birth of John Lennon is Liverpool.` was the same bytes, owing
-  // 49 bytes ahead of the climb and 28 after it, and the lighter reading was the
-  // declared order's answer.
+  // changed.
   const pointsShown = () => ctx._edgeAsked?.points !== undefined;
   // What a run made before the points would read differently now: the
   // instances' relations, which every pick reads, and whatever else the
@@ -507,7 +497,7 @@ export async function think(
     // …AND A RESULT READ BEFORE THE CLIMB IS READ AGAIN AFTER IT, whoever ran
     // first.  A mechanism at the head of the declared order (the cover) runs
     // before any climb, so the evidence that names its pick through another
-    // instance was not there either; once a later mechanism has run the climb and
+    // instance is not there either; once a later mechanism has run the climb and
     // instances carry a relation, it is read again, as a run-ahead result is.
     // What it reads then is its result: the first reading is withdrawn, and a
     // mechanism only that reading outweighed is asked again.
@@ -602,9 +592,7 @@ export async function think(
     | null;
   if (stood.length > 1) {
     // The runner-up is computed BEFORE the decideGrounding step so its grade
-    // margin can ride along in the step's structured data payload; the
-    // computation itself is pure and was always unconditional — only its
-    // position moved.
+    // margin can ride along in the step's structured data payload.
     let runnerUp: Candidate | null = null;
     if (decided !== null) {
       for (const c of candidates) {
@@ -619,12 +607,8 @@ export async function think(
       : null;
     ctx.trace?.step(
       "decideGrounding",
-      // THE LABEL IS RENDERED WHERE IT IS SHOWN.  It was a field on every
-      // mechanism's result, and at every one of them it was exactly
-      // `unexplainedLabel(query, accounted)` — a second representation of a
-      // quantity one pure function already yields, computed on every response
-      // whether or not anyone looked.  Here it is computed only when a rationale
-      // is attached, because `trace?.step` short-circuits its arguments.
+      // The label is computed only when a rationale is attached: `trace?.step`
+      // short-circuits its arguments.
       stood.map(({ c }) => {
         const label = unexplainedLabel(query, c.accounted);
         return rItem(

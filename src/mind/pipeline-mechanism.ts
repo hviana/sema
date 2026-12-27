@@ -1,11 +1,10 @@
 // pipeline-mechanism.ts — the uniform grounding-mechanism interface.
 //
-// Every grounding mechanism (CAST, confluence, cover, extraction, recall, ALU,
-// user extensions) implements this ONE interface.  The pipeline (think()) sees
+// Every grounding mechanism (Sema's, the ALU, a caller's) implements this ONE interface.  The pipeline (think()) sees
 // a list of PipelineMechanism objects — it never imports a mechanism-specific
 // type and never has a special-case branch for any mechanism.
 //
-// The four constraints of the free-will architecture (mechanism-market.md):
+// The four constraints of the market (mechanism-market.md):
 //   1. DECOUPLING — mechanisms import nothing from each other or from pipeline.
 //   2. DECLARED COMPETENCE — floor() returns null when impossible, a number when
 //      possible.  Binary, auditable, no learned scores.
@@ -41,9 +40,9 @@ import { spelledWholes } from "./substitution.js";
 //
 // Precomputed is a LAZY container for structural analyses of the query — the
 // ONE place a response's shared evidence lives, for inter-mechanism exchange
-// and for analyses future mechanisms will want.  Eager fields (rec, guide) are populated by the pipeline before the mechanism loop; everything
-// expensive is a lazily-cached method that computes on first access.  A
-// mechanism that never asks for an analysis pays nothing for it; two
+// and for analyses future mechanisms will want.  Eager fields (rec, content) are
+// populated by the pipeline before the mechanism loop; everything expensive is a
+// lazily-cached method that computes on first access.  A mechanism that never asks for an analysis pays nothing for it; two
 // mechanisms asking for the same analysis pay once.
 //
 // This design serves THREE purposes:
@@ -279,16 +278,12 @@ export class Precomputed {
    *  ({@link FrameInstance}).  The one place the engine represents "a position
    *  whose occupant comes from the context rather than the corpus".
    *
-   * AN INVENTORY, NOT AN ELECTION. It reports every pairing and elects no
-   * frame,
-   * deliberately: a slot is a property of a PAIRING, not of the query, and
-   * different candidates put slots in different places. Committing to one
-   * reading here would push whichever consumer asked first onto everyone else —
-   * the market's decoupling (mechanism-market.md) broken from inside the shared
-   * container, and the population error commonality.md names. Each consumer
-   * groups and commits for its own question; reference elects the modal slot
-   * signature, and a consumer wanting a different reading is not fighting this
-   * one.
+   *  AN INVENTORY, NOT AN ELECTION.  It reports every pairing and elects no
+   *  frame: a slot is a property of a PAIRING, not of the query, and different
+   *  candidates put slots in different places.  Committing to one reading here
+   *  would push whichever consumer asked first onto everyone else.  Each
+   *  consumer groups and commits for its own question; reference elects the
+   *  modal slot signature.
    *
    *  NO LICENCE EITHER.  Knowing a span is variable is safe for every consumer
    *  — it can only improve an alignment.  Knowing one may be VOICED through is

@@ -1,12 +1,11 @@
 // 33-multi-candidate.test.mjs — the grounding decider's extended surface.
 //
-// Pins five refinements to think()'s grounding decider (pipeline.ts), each
+// Pins five properties of think()'s grounding decider (pipeline.ts), each
 // verified through the public respond()/inspectRationale API rather than by
 // reaching into internals:
 //
 //   1. CAST's three internal schemas (substitution, redirection, comparison)
-//      each contribute their OWN candidate to the decider, instead of the
-//      first-fired schema shadowing the rest.
+//      each contribute their OWN candidate to the decider.
 //   2. Every mechanism's candidate carries a diagnostic `unexplained` label —
 //      never priced, only explanatory — surfaced in decideGrounding's trace.
 //   3. A near-tie between the winner and the runner-up is surfaced as a

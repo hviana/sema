@@ -2,18 +2,14 @@
 // probe do the same work for less.
 //
 // THE MARKET.  Mechanisms run in declared order and are pruned by the
-// incumbent — but a mechanism floored LOWER than one about to invest, declared
-// after it, could not prune it.  Measured on the 31.7M-node store: a query that
-// opens a trained form (#114 of the battery) was won by prefix-completion at
-// grade 1 after CAST (floor grade 2) had paid the consensus climb and the weave,
-// and confluence, extraction and reference their reads.  The grounding loop now
-// runs such a mechanism AHEAD (pipeline.ts, "a cheaper bound is looked at before
-// a dearer one is paid for") and skips what cannot beat the grade it reaches.
+// incumbent.  One floored LOWER than one about to invest, declared after it,
+// could not prune it, so the grounding loop runs such a mechanism AHEAD
+// (pipeline.ts, "a cheaper bound is looked at before a dearer one is paid for")
+// and skips what cannot beat the grade it reaches.
 //
 // THE SPAN PROBE.  Recognition's interior pass probes every span of up to
-// `reach` bytes past each endpoint, and each probe hashed its span from the
-// start — O(n·reach²) bytes (251,660,406 for one response on that store).
-// `Store.flatSpans` extends the hash a start was last probed at instead.
+// `reach` bytes past each endpoint.  `Store.flatSpans` extends the hash a start
+// was last probed at, instead of hashing each span from its start.
 //
 // Pinned:
 //   153.1 a mechanism floored below CAST's, run ahead, skips CAST and the rest
