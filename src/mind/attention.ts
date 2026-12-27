@@ -1028,7 +1028,7 @@ export async function voteRegions(
     // share, and each holds the same share of it.  So the region votes only when
     // what its top proposal concludes holds more of it than any other
     // conclusion does ({@link electByMargin}), by more
-    // than one gram of what the store does not hold of it, which is chance.  A
+    // than one gram of it, which is chance (`gramShare`).  A
     // KNOWN region (content-addressed) IS learnt content and skips the contrast.
     //
     // The margin GATES; it does NOT scale the weight.  A surviving region votes

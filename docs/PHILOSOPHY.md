@@ -35,8 +35,8 @@ tree of about `W` children per node (`W` = 4 by default), level by level
 
 - **Content-defined cuts make identity independent of position.** A phrase is
   cut the same way wherever it occurs, so in two different deposits it is the
-  same subtree. After a shift, 99.7% of cuts survive, against 14.3% for a fixed
-  grid.
+  same subtree. After a shift, over 99% of cuts survive, against 14.3% for a
+  fixed grid.
 - **A tree, not a flat list.** Recurrence happens at every scale: a word, a
   phrase, a sentence. The hierarchy makes every scale a node, so recurrence is
   caught wherever it happens, and an edit touches only the path from the change
@@ -55,10 +55,10 @@ whatever the fold did around it. Teaching the same thing twice creates no
 structure.
 
 **Linked by succession.** The context's root gets an edge to the continuation's
-root. Each suffix of the context that is a known form inherits that edge too,
-and inside a bare experience the parts are chained in order. An edge is a unique
-pair, so how many contexts lead to a continuation counts distinct contexts, not
-repetitions.
+root. Each suffix of the context that is a form in its own right inherits that
+edge too, and inside a bare experience the parts are chained in order. An edge
+is a unique pair, so how many contexts lead to a continuation counts distinct
+contexts, not repetitions.
 
 **What this structure can answer, exactly:**
 
@@ -126,16 +126,17 @@ use, of role), and much of what the literature asks of vectors (unbinding,
 n-gram bags, second order over form) the structure already answers exactly. The
 bars are set against the space's own chance: random vectors are nearly
 orthogonal, with noise `1/√D`, so a resemblance counts at `3/√D`, and two halos
-share a concept at `0.5 + 0.5/√D` (`thresholds.md`). The single exception is the
-store's near-merge at deposit, bounded to one window of difference.
+share a concept at `0.5 + 0.5/√D` (`thresholds.md`).
 
 **Two memories.** The deposits are a record: verbatim, enumerable, each with
 provenance. The halos are a statistic accumulated over that record. This is the
 episodic/semantic distinction (Tulving 1972) with fixed roles: **the statistic
 proposes, the record decides.** A halo can say that two things are of a kind; it
-never says they are the same thing, and it never establishes a fact. A transfer
-between spans stands on the record too, licensed by a stored minimal pair or
-convergence (`exact-vs-approximate.md`).
+never says they are the same thing, and it never establishes a fact. Whether one
+span may stand for another is read off the record too, from a stored minimal
+pair or a convergence; where the record is silent, company alone is a
+hypothesis, held to the higher bar and yielding to anything shown
+(`exact-vs-approximate.md`).
 
 **How the three readings are ordered.** Where Sema looks for a span, it tries
 exact bytes first, then the halo's role (`match.ts`); where it looks for a
@@ -167,14 +168,13 @@ The sites say what the question contains. They do not say what the question is
 _about_, meaning which stored contexts its parts point to together. That is
 attention's job, the consensus climb (`attention.ts`).
 
-1. **Regions.** Every node of the question's tree is a region, and so, as
-   corroborating evidence, is every stored window its cut split.
+1. **Regions.** Every node of the question's tree is a region, and so is every
+   stored form in it, those its cut split included.
 2. **Lookup.** A region that is a stored form looks itself up exactly. Any other
-   region searches by gist, is weighed on the bytes of what it finds, and pays a
-   margin. What it and a form explain best of one another speaks for it; the
-   conclusion that form leads to must then hold more of it than any other
-   conclusion does, each through the form that holds most, by the gram chance
-   may share (`gramShare`), scaled by how much of it is not stored.
+   searches by gist and is weighed on the bytes of what it finds, by how much
+   each explains of the other. It votes only where what that form leads to holds
+   more of the region than any other conclusion does, by more than the one gram
+   two contents may share by chance (`gramShare`).
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
    stored contexts it reaches. The climb stops at a named saturation when a node
    reaches more than `√N` contexts, because past that point reading further
@@ -182,9 +182,9 @@ attention's job, the consensus climb (`attention.ts`).
 4. **Weigh by rarity.** A region that reaches `c` of `N` contexts weighs
    `ln(N/c)`. This is inverse document frequency, read over structure.
 5. **Agree.** Independent regions add, each part of the question counted once,
-   by the region that weighs it most, pooled by the same deduction engine the
-   search uses: where the search keeps the lightest of alternative derivations,
-   this rule sums them.
+   by the vote that weighs it most. They are pooled by the same deduction engine
+   the search uses: where the search keeps the lightest of alternative
+   derivations, this rule sums them.
 6. **Join.** When two regions point to different contexts, the stored whole that
    contains both is sought, by exact junction first, then through halo synonyms,
    then by an imagined whole. Exact joint evidence explains the separate votes
@@ -236,7 +236,8 @@ differently:
 - `extraction` reads out a located frame.
 - `reference` voices a frame's slot with the asker's bytes, or the answer its
   precedents carry.
-- `recall` takes the nearest stored form by gist.
+- `recall` answers as the stored question it was asked, or by the nearest stored
+  forms it asks.
 - `prefix-completion` completes a known beginning.
 - The ALU computes. Its code lives apart, to show that any mechanism can join.
 
@@ -244,20 +245,26 @@ differently:
 byte of unexplained question outweighs any move (`cost-model.md`). The price is
 not confidence. It is how much of the question remains unaccounted for, so the
 winner is the reading that explains the most. When nothing accounts for the
-question, silence wins, and silence is a first-class answer. An answer that is
-only near says so.
+question, silence wins, and silence is a first-class answer.
+
+**One judge.** Near is not asked. Whatever a mechanism read an answer off, one
+law says whether the question asks that form: it must say more of it than
+against it, beside each rival, or the answer is refused (`licence.md`). The
+largest `planet` is no answer about the largest `ocean`. A form the question
+asks past is a premise, which only a further step may voice.
 
 **Reasoning that answers to the question.** The winner may be extended, step by
-step, along succession. A step is admitted only if it closes the derivation,
-moves to structure not yet consumed, or carries what the question still owes
+step, along succession, and each stretch of the question it left unexplained is
+asked of the whole market in turn. A step is admitted only if it moves to
+structure not yet consumed, or carries what the question still owes
 (`closure.md`). A step counts as _named_ when the question, together with the
-node the step stands on, witnesses one of the contexts that establish it, or a
-licensed use names it (`evidence.md`). A step the question did not name is paid
-from its remaining debt. The question owns the inference, so a chain cannot
-wander off to a fact nobody asked for.
+node the step stands on, witnesses one of the contexts that establish it, or
+another instance or a licensed use names it (`evidence.md`). A step the question
+did not name is paid from its remaining debt. The question owns the inference,
+so a chain cannot wander off to a fact nobody asked for.
 
 **Generalization, read and never stored.** When no context is named outright,
-attention's points may hold another instance of the question.
+what attention and resonance propose may hold another instance of the question.
 `Where was Peter Jackson born?` shares the frame of
 `Where was the director of film Beat Girl born?`. Peter Jackson's fact is also
 established by `Peter Jackson place of birth`, which is how the corpus spells
@@ -269,8 +276,8 @@ instance's entity on it holds.
 This is anti-unification (Plotkin 1970): keep what two instances share, put a
 variable where they differ. It is admitted only under three conditions:
 
-- the variable is a thing the store knows;
 - two instances agree;
+- where a relation is read, the variable is a thing the store knows;
 - what the corpus files under one filler is not credited to the frame.
 
 Without the third, two people born in Wellington would give an unknown `Zorblax`
@@ -295,22 +302,22 @@ prevails by evidence.
 | recognition       | what of the question is known                  | kept            | decide           |
 | attention         | where the question's parts agree; a population | finding         | propose          |
 | mechanisms        | readings of the same material                  | both            | offer candidates |
+| licence           | whether the question asks what was read        | kept            | decide           |
 | price and closure | what remains unexplained; what may follow      | kept            | decide           |
 
 Representation, search and reasoning are separate modules, but not separate
 ideas. One fold serves deposit and question. One identity serves every lookup.
-One price serves every mechanism. One law admits every step. Everything that
-finds is kept out of every decision, and everything that decides rests on what
-was given.
+One price and one judge serve every mechanism. One law admits every step.
+Everything that finds is kept out of every decision, and everything that decides
+rests on what was given.
 
 ## 7. Hypotheses the path invites
 
 Each follows from a gap visible on the path, and none is a plan.
 
 - **One cut.** Frame against filler is computed in several places: the three
-  commonality measures, `frameSlots`, `coInstanceFrame` and the weave's
-  `depthOf`. Is it one operation read over different populations, or several, as
-  `commonality.md` holds?
+  commonality measures, `frameSlots` and `coInstanceFrame`. Is it one operation
+  read over different populations, or several, as `commonality.md` holds?
 - **Form, use and identity together.** Two forms with near halos that can stand
   for each other in every stored frame — Leibniz's substitution _salva veritate_
   — would be one referent. The licence reads that standing for a transfer; as
