@@ -43,7 +43,7 @@ mind/mechanisms/*    cover · cast · confluence · extraction · reference · r
 mind/*               recognition, attention, match/project, evidence, closure, graph search, learning, rationale
 store.ts             AbstractStore: ALL DAG store domain logic
 store-sqlite.ts      the one concrete backend (thin SQL wrappers)
-geometry.ts + vec/alphabet/sema/canon  vectors, fold, every derived threshold, canonicalizer
+geometry.ts + position/kernel/vec/alphabet/sema/canon  fold, its vector, its exact measure, every derived threshold, canonicalizer
 derive/ · alu/ · rabitq-ivf/  firewalled sublibraries (own READMEs, own tests)
 ```
 
@@ -83,9 +83,10 @@ interchangeable (`determinism.md`).
 | Derived thresholds, fold, Hilbert    | `src/geometry.ts`                                                                                                     |
 | Content fold's vector, exact kernel  | `src/position.ts`, `src/kernel.ts`                                                                                    |
 | Content canonicalizer (injected)     | `src/canon.ts`                                                                                                        |
+| Byte keys, hashes and search         | `src/bytes.ts`                                                                                                        |
 | Vector primitives, alphabet, seats   | `src/vec.ts`, `src/alphabet.ts`, `src/sema.ts`                                                                        |
 | Perceive / resolve / read primitives | `src/mind/primitives.ts`                                                                                              |
-| Store domain logic / SQLite adapter  | `src/store.ts`, `src/store-sqlite.ts`                                                                                 |
+| Store domain logic / SQLite adapter  | `src/store.ts`, `src/store-sqlite.ts`, `src/store-wal-worker.ts` (its WAL consolidation thread)                       |
 | Mechanism contract + `Precomputed`   | `src/mind/pipeline-mechanism.ts`                                                                                      |
 | Grounding decider (`think`)          | `src/mind/pipeline.ts`; pieces composed in `src/mind/composition.ts`                                                  |
 | Grounding mechanisms (one file each) | `src/mind/mechanisms/*.ts`; the ALU's own in `src/alu/src/mechanism.ts`; registered in `src/mechanisms.ts`            |
@@ -102,6 +103,8 @@ interchangeable (`determinism.md`).
 | Witnessed evidence (`witness`)       | `src/mind/evidence.ts`                                                                                                |
 | Closure law and engine (`closeOver`) | `src/mind/derivation.ts`                                                                                              |
 | Post-grounding walk, fusion, voicing | `src/mind/reasoning.ts`, `src/mind/articulation.ts`                                                                   |
+| How woven structures align on it     | `src/mind/weave.ts`                                                                                                   |
+| The memory read back as data         | `src/mind/corpus.ts` (`searchCorpus`, `sampleCorpus`)                                                                 |
 | Canonical windows                    | `src/mind/canonical.ts`                                                                                               |
 | Consensus climb + attention          | `src/mind/attention.ts`                                                                                               |
 | What answers the question            | `src/mind/licence.ts` (the judgement), `src/mind/held.ts` (what the question holds of a form)                         |
@@ -155,7 +158,9 @@ numbered suite. Many tests pin contracts that look like implementation details
 recognition idempotence, honest silence). A simplification that fails an
 existing test is wrong until the test is proven wrong; read
 `docs/failures/tempting-but-wrong.md` before trying one. `src/alu/` and
-`src/derive/` test themselves in their own `test/` with zero Sema dependency;
+`src/derive/` test themselves in their own `test/` with zero Sema dependency,
+which `npm test` builds and does not run
+(`node --test dist/src/alu/test/alu.test.js dist/src/derive/test/derive.test.js`);
 `rabitq-ivf` is pinned by `test/35-ivf`. `test/137` refuses an export nothing in
 `src/` consumes, whoever describes or tests it.
 
