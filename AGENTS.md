@@ -44,7 +44,7 @@ mind/*               recognition, attention, match/project, evidence, closure, g
 store.ts             AbstractStore: ALL DAG store domain logic
 store-sqlite.ts      the one concrete backend (thin SQL wrappers)
 geometry.ts + position/kernel/vec/alphabet/sema/canon  fold, its vector, its exact measure, every derived threshold, canonicalizer
-derive/ · alu/ · rabitq-ivf/  firewalled sublibraries (own READMEs, own tests)
+derive/ · alu/ · rabitq-ivf/  firewalled sublibraries (own READMEs)
 ```
 
 Lower layers never import higher ones. Sublibraries import nothing from Sema
