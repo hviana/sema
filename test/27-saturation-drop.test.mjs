@@ -1,12 +1,10 @@
 // 27-saturation-drop.test.mjs — FLAT-BRANCH CANONICALIZATION, AND WHAT A
 // SATURATED CLIMB KEEPS.
 //
-// Perception is position-dependent: the same bytes at different byte offsets
-// may produce different perceived trees → different node ids → the DAG would
-// treat them as different entities.  Single-byte
-// leaves are immune (findLeaf always returns the same id), but multi-byte sequences
-// lose this property because bytesToTree groups bytes into leaf-parent chunks based
-// on surrounding context.
+// A cut depends on the bytes around it, so the same run inside two contexts may
+// fall in different chunks, and be no node of its own in either.  A single byte
+// always is one (findLeaf); a multi-byte run is found whatever the fold did
+// around it only because it is stored apart from the tree.
 //
 // The identity layer is derived purely from DAG geometry, with no weights, no
 // learning, and no byte scanning:
@@ -23,8 +21,8 @@
 //        measure corpus distinctiveness honestly.
 //     C. flatLeafIds HASH-CONSING — the store's intern() flatLeafIds check
 //        causes structural leaf-parent nodes to reuse pre-stored flat branch ids.
-//        A feeds this by storing flat branches BEFORE internTreeIds, so common
-//        words in multiple contexts share one node id → correct parent count.
+//        A feeds this from every earlier deposit, so common words in multiple
+//        contexts share one node id → correct parent count.
 //
 //   Nothing is dropped past that layer: once a region has a position-independent
 //   identity its IDF is honest, and saturated regions abstain by

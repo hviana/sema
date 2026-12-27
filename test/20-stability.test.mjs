@@ -1,7 +1,7 @@
 // 20-stability.test.mjs — perception is a PURE, STABLE Merkle DAG.
 //
 // Two properties of perceive() that the rest of sema leans on, guarded here so a
-// future change to the river cannot silently break them:
+// future change to the fold cannot silently break them:
 //
 //   PURITY        the same bytes always perceive to the SAME tree — identical
 //                 structure and identical gist vectors. Recall, recognition,
@@ -22,7 +22,7 @@
 // leaf bytes, or B(child fingerprints)) is one-to-one with the id it interns to.
 // Sharing a subtree BY FINGERPRINT is therefore exactly sharing it BY ID; the
 // test measures fingerprints, which needs only the pure public perceive(), no
-// store. (See bytesToTree / foldOnce in geometry.ts for why the property holds.)
+// store. (See contentTree in geometry.ts for why the property holds.)
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

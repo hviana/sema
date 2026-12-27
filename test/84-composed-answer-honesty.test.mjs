@@ -2,37 +2,10 @@
 // SILENT. It must never fabricate: never return an answer built from content
 // belonging to an unrelated deposit.
 //
-// WHAT THIS PINS, AND WHAT IT DOES NOT.
-//
-// Measured against a store fed REAL corpus text (Taskmaster dialogue + SmolSent)
-// as distractors, with the chain below held constant:
-//
-//   deposits  N      pivot  result
-//   ---------------------------------------------------------------------
-//     1,000   1,091   yes   "The capital of France is Paris."      composed
-//     3,000   3,065   yes   "The capital of France is Paris."      composed
-//     6,000   6,013   no    "Does your order look correct?The country of Eiffel Tower …"
-//     9,000   8,922   no    (the same fabrication)
-//
-// Controls held at EVERY scale — "Eiffel Tower country" and "France capital"
-// each answered correctly throughout. So the substrate stays intact and only
-// composition degrades, and when it degrades the store does not fall silent: it
-// GLUES an unrelated dialogue turn onto hop 1 and returns that.
-//
-// This file CANNOT reproduce that. The failure needs real corpus text: a
-// generated dialogue-shaped corpus of the same size composes cleanly at
-// N = 6,003, and lexically-varied word-salad filler composes at N = 9,394. That
-// matches the older observation that synthetic filler is far more forgiving than
-// real text. Shipping the real corpus as a fixture is not an option — size, and
-// the licence rules in DATASETS.md.
-//
-// So what runs here is the CONTRACT, at a scale where the engine currently
-// honours it. It is a regression guard: if a future change makes the store
-// fabricate at low N, this goes red. It does NOT cover the real-text ceiling.
-//
-// TO REPRODUCE THE REAL FAILURE: build the same chain, then ingest ~6,000
-// deposits produced by the Taskmaster adapter (example/train_base/corpora/
-// taskmaster.ts) from TM-2/TM-3/TM-4, and ask the two-hop question.
+// The chain stands among dialogue-shaped distractors, whose sentences no
+// legitimate answer to it holds.  Generated filler is more forgiving than real
+// text: this pins the contract at this scale, and says nothing of a large corpus
+// of real dialogue.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -75,8 +48,7 @@ async function storeWithDistractors() {
 }
 
 test("each hop still answers on its own — the substrate is intact", async () => {
-  // The control that made the real-text measurement conclusive: when
-  // composition fails it is NOT because a hop was lost.
+  // The control: when composition fails it is NOT because a hop was lost.
   const mind = await storeWithDistractors();
   const hop1 = await mind.respondText("Eiffel Tower country");
   const hop2 = await mind.respondText("France capital");
@@ -91,11 +63,9 @@ test("each hop still answers on its own — the substrate is intact", async () =
 });
 
 test("a two-hop query composes or stays silent — it never fabricates", async () => {
-  // THE CONTRACT. Three outcomes are conceivable and only two are acceptable:
-  // compose -> the answer contains Paris silence -> the empty answer, which is
-  // honest (INVARIANTS.md) fabricate-> an assembly carrying content from an
-  // unrelated deposit The third is what a store past the real-text ceiling
-  // actually does.
+  // Three outcomes are conceivable, and two acceptable: it composes (the answer
+  // holds Paris), or it is silent, which is honest (INVARIANTS.md).  The third,
+  // an assembly carrying content of an unrelated deposit, is a fabrication.
   const mind = await storeWithDistractors();
   const answer = await mind.respondText(TWO_HOP);
 
