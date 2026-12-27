@@ -1,40 +1,11 @@
-// 42-recognise-trace-idempotence.test.mjs — recognise() (and, by the same
-// defect, climbAttentionAll()) must return the SAME result whether or not
-// inspectRationale is attached — tracing must never change what the
-// system decides, only whether it explains itself.
+// 42-recognise-trace-idempotence.test.mjs — recognise() must return the SAME
+// result whether or not inspectRationale is attached: tracing never changes what
+// the system decides, only whether it explains itself.
 //
-// Traced live (analyze_training.ts): the same 4-turn dialogue produced a
-// DIFFERENT final answer depending only on whether inspectRationale was
-// attached to the last turn — a deterministic, reproducible divergence,
-// not cross-process randomness (verified: 5 untraced runs, byte-identical;
-// traced vs untraced, consistently different).
-//
-// Root cause, isolated directly: recogniseImpl walks the query's perceived
-// tree via foldTree(ctx, tree, 0, visit) — and foldTree's subtree-resolution
-// fast path (primitives.ts) returns immediately for any subtree already
-// cached in ctx._resolvedSubtrees, WITHOUT recursing into its children, so
-// `visit` never fires for anything below that point.  A multi-turn
-// conversation's stable-prefix fold deliberately shares node OBJECTS
-// across turns and within a turn's own walk, so by a SECOND call on the
-// exact same bytes, large parts of the tree are already cached and
-// recogniseImpl silently finds FEWER sites than the first call — it is not
-// safe to call twice on the same input once `_resolvedSubtrees` is warm.
-//
-// Under ordinary (untraced) operation this never surfaces: recogniseMemo
-// (keyed by exact byte content) ensures recogniseImpl only ever runs ONCE
-// per distinct query string per conversation.  But the memo was previously
-// SKIPPED whenever `ctx.trace` was truthy ("so every call still emits its
-// rationale step") — meaning a traced turn re-ran recogniseImpl from
-// scratch at every one of the many call sites that recognise the same
-// query within one response (cover, reason, articulate...), each
-// subsequent call more incomplete than the last, silently changing which
-// mechanism grounds the answer.  Fix: consult (and populate) the memo
-// unconditionally — matching perceive()'s own memo, which never had a
-// trace gate — and emit the trace step from the cache-hit path directly,
-// so tracing stays fully observable without ever bypassing correctness.
-// climbAttentionAll() had the identical `!ctx.trace` gate over the same
-// class of foldTree-based computation (collectRegions) and got the same
-// fix, on the same reasoning, in the same change.
+// The memo (`recogniseMemo`, keyed by exact byte content) is consulted and
+// filled with a trace or without one, and a hit emits the trace step itself.  A
+// traced turn that recomputed instead would ask once per reader — cover, reason,
+// articulate — of a tree whose subtrees `_resolvedSubtrees` already holds.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -72,10 +43,8 @@ test("recognise(): a traced call returns the identical cached result, not a degr
     ...words.map((w, i) => [w, `word ${i}`]),
   ]);
 
-  // _resolvedSubtrees is only ever populated during respondTurn's
-  // conversation machinery (a plain respond() leaves it null, immune to
-  // this defect) — reproduce that shape directly for a controlled,
-  // deterministic unit test.
+  // _resolvedSubtrees is kept by the conversation machinery: reproduce that
+  // shape directly for a controlled, deterministic unit test.
   m.perceiveMemo = new Map();
   m.recogniseMemo = new Map();
   m._resolvedSubtrees = new WeakMap();

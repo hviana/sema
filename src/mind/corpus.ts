@@ -7,14 +7,11 @@
 // bytes and returns bytes.  The text case is one helper on the Mind
 // (`searchCorpusText`), which encodes, calls this, and decodes.
 //
-// WHERE EACH STAGE COMES FROM (ported from the demo's `explore.ts`, which
-// hand-rolled its own resolution):
+// WHERE EACH STAGE COMES FROM:
 //
 //   1. PERCEIVE, CONTENT-ADDRESS and ADMIT the query — `recognise()`, the SAME
 //      machinery an answer goes through.  It returns the sites: the query spans
-//      that content-addressed to a stored node that can lead somewhere.  The
-//      demo's own recursive `findLeaf`/`findBranch` walk was a second
-//      implementation of exactly this, and it is NOT ported.
+//      that content-addressed to a stored node that can lead somewhere.
 //   2. CLIMB the structural `kid` table from each resolved site to the
 //      edge-bearing contexts above it (`edgeAncestors`, traverse.ts), weighting
 //      each context by what of the query reached it (`evidenceOf`).
@@ -216,8 +213,7 @@ export function searchCorpus(
 /** Browse real pairs, striding the id space so the sample is spread rather than
  *  one local cluster.  DETERMINISTIC: `from` is the caller's own offset, so
  *  browsing twice with different offsets shows different notes without a random
- *  draw (the demo drew `Math.random()`, which the engine cannot do — same seed,
- *  same order, same query must mean the same answer). */
+ *  draw (determinism.md). */
 export function sampleCorpus(
   ctx: MindContext,
   limit?: number,
