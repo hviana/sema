@@ -282,8 +282,8 @@ export class Precomputed {
    *  frame: a slot is a property of a PAIRING, not of the query, and different
    *  candidates put slots in different places.  Committing to one reading here
    *  would push whichever consumer asked first onto everyone else.  Each
-   *  consumer groups and commits for its own question; reference elects the
-   *  modal slot signature.
+   *  consumer groups and commits for its own question; reference reads, of the
+   *  frames with AGREEMENT instances, the one that says most of the question.
    *
    *  NO LICENCE EITHER.  Knowing a span is variable is safe for every consumer
    *  — it can only improve an alignment.  Knowing one may be VOICED through is

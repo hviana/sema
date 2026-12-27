@@ -125,12 +125,11 @@ async function bindFrame(
     if (inst.slots.length === 0 || !ctx.store.hasNext(inst.id)) continue;
     if (inst.slots.some((s) => s.kind !== "substitution")) continue;
     if (!inst.matched.some(([a, b]) => b - a >= W)) continue;
-    // THE FRAME MUST DOMINATE THE QUESTION, or this is a different sentence
-    // that happens to align somewhere: `The capital of Peru is the city of …`
-    // aligned with `how do you say thank you in the language of Nepal and …`
-    // carried the slot `Nepal and in the language of Oman` into `The …town
-    // parliament sits by the river`. Agreement says the instances agree, not
-    // that they are instances of THIS question.
+    // THE FRAME MUST SAY AS MUCH AS WHAT VARIES IN IT, or this is a different
+    // sentence that happens to align somewhere: `The capital of Peru is the city
+    // of …` aligns with a sliver of `how do you say thank you in the language of
+    // Nepal and …`.  Agreement says the instances agree, not that they are
+    // instances of THIS question.
     // The frame is one thing, whatever stands in it: its runs are read closed.
     const shared = concatBytes(
       inst.matched.map(([a, b]) => asked.subarray(a, b)),
@@ -243,8 +242,7 @@ async function bindFrame(
       .sort((a, b) => a[0] - b[0]),
     moves: STEP * voiced.length + followed,
     // A CONSTRUCTED answer is complete: the walk must not take bytes the corpus
-    // never said for a trained fact (the binding `Run gcc main.c` once pivoted
-    // on to `then execute ./a.out`).  The asker's own referent read back is not
+    // never said for a trained fact (`Run gcc main.c` leads nowhere).  The asker's own referent read back is not
     // constructed, and reasoning may go on from it (`Rome` → its fact); nor is
     // a constant one, which is what the instances lead to.
     complete: voiced.length > 0 && !identity,

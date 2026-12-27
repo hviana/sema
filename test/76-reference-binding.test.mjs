@@ -36,21 +36,19 @@
 //   ABSORBED   the continuation is constant         -> the same test, vacuously
 //   REFUSED    the continuation carries filler-DEPENDENT content
 //
-// THE FABRICATION THIS FORBIDS.  On the trained 15.7M-node store,
-// `What is the capital of Zamunda?` resonates to a PURE cohort — every one of
-// the top 14 hits an instance of `What is the capital of X?` — with an
-// unambiguous slot.  Every structural gate passes; only the licence refuses,
-// on `replace("Tokyo", "Japan" -> "France") != "Paris"`.  That refusal is the
-// only thing between this mechanism and invented capitals, so the FABRICATION
-// tests here are not decoration.
+// THE FABRICATION THIS FORBIDS.  `What is the capital of Zamunda?` has an
+// unambiguous slot and a pure cohort of instances of `What is the capital of X?`.
+// Every structural gate passes; only the licence refuses, on
+// `replace("Tokyo", "Japan" -> "France") != "Paris"`.  That refusal is the only
+// thing between this mechanism and invented capitals.
 //
 // THE SLOT IS AN ALIGNMENT GAP, NOT "THE NOVEL PART".  Novelty fails as a
 // delimiter, however it is read:
 //   * "positions covered by no stored W-window" only BRACKETS the slot — it is
-//     dilated by up to W-1 at each edge (measured: `main.c?` for `main.c`), so
+//     dilated by up to W-1 at each edge (`main.c?` for `main.c`), so
 //     splicing it carries the query's punctuation into the answer;
-//   * at corpus scale it does not fire at all — at 325,615 contexts every
-//     window of `Zamunda` and `flurbish` is already attested somewhere.
+//   * at corpus scale it does not fire at all — every window of `Zamunda` and
+//     `flurbish` is already attested somewhere.
 // The gap between the query and an instance of its frame IS the varying slot,
 // contracted to its core.
 import { test } from "node:test";
@@ -209,10 +207,8 @@ test("CARRIED: the asker's name is voiced through the frame's own answer", async
 });
 
 test("CARRIED: the answer voices the ASKER's bytes, never the corpus's", async () => {
-  // The regression that matters most.  The engine's nearest behaviour on this
-  // shape is to voice the CORPUS's filler — a confident misreference, worse
-  // than silence.  Measured live on the trained store: `How do you say
-  // 'flurbish' in French?` answers "the way to say hello is \"Bonjour\"".
+  // Voicing the CORPUS's filler here is a confident misreference, worse than
+  // silence.
   const m = await mindWith(CARRIED);
   const out = clean((await m.respond("How do I compile main.c?")).bytes);
   assert.match(out, /main\.c/);
@@ -369,10 +365,7 @@ test("two slots naming the SAME bytes are ambiguous, not a binding", async () =>
 test("post-grounding does not pivot PAST a binding", async () => {
   // A bound answer is a byte string this mechanism CONSTRUCTED; the corpus
   // never said it, so pivoting through it treats the engine's own construction
-  // as a trained fact — and here it also throws the answer away.
-  //
-  // Measured before `complete`: this answered "then execute ./a.out" — the
-  // referent gone AND the question unanswered.
+  // as a trained fact — and here it would also throw the answer away.
   const m = await mindWith([
     ...CARRIED,
     ["Run gcc main.c", "then execute ./a.out"],
@@ -418,13 +411,9 @@ test("a referent may not be lifted out of the engine's OWN reply", async () => {
 // that follows the filename) from "hello.c needs -lm" (a fact about that one
 // file).  Abstaining there is right.
 //
-// What is NOT right is what used to happen next.  Recall's
-// scaffolding-dominated tier grounds the anchor the climb elected and voices
-// that anchor's continuation — which speaks the ANCHOR's occupant of the very
-// position the query fills differently.  Measured on a one-example corpus,
-// `How do I compile main.c?` answered `Run gcc hello.c`; on the trained
-// 15.7M-node store, `How do you say 'flurbish' in French?` answers "the way to
-// say hello is \"Bonjour\"".  Fluent, specific, and about the wrong thing.
+// Nor may a projection voice the ANCHOR's occupant of the very position the
+// query fills differently: `How do I compile main.c?` is not answered `Run gcc
+// hello.c`.  Fluent, specific, and about the wrong thing.
 //
 // The gate REFUSES ONLY.  It never puts the asker's referent in the corpus's
 // place — that is a stronger claim needing the corpus's own carriage evidence,
@@ -537,8 +526,7 @@ test("reference is a BYTE mechanism — no text, no canon, no character class", 
 // ── OPTIMIZED ──────────────────────────────────────────────────────────────
 
 test("the frame inventory and recall share ONE resonance call", async () => {
-  // Precomputed.resonance() is the response's one top-k read.  Before it
-  // existed, a query reaching both paid two identical ANN queries.
+  // Precomputed.resonance() is the response's one top-k read.
   const m = new Mind({
     seed: 7,
     store: new SQliteStore({ path: ":memory:" }),
@@ -554,8 +542,7 @@ test("the frame inventory and recall share ONE resonance call", async () => {
 
 // A FACT FILED UNDER ITS FILLER IS NOT A CARRIAGE.  Two one-hop questions whose
 // answers happen to agree (two people born in Wellington) pass the carriage
-// test byte-exactly, and the binding used to construct `The place of birth of
-// Zorblax is Wellington.` — but each answer is a fact the corpus files under
+// test byte-exactly for `The place of birth of Zorblax is Wellington.` — but each answer is a fact the corpus files under
 // its own filler (`Peter Jackson` leads to it), knowledge ABOUT that filler,
 // not a form any occupant takes.  `Run gcc hello.c` is filed under the
 // question alone, and still binds.
@@ -584,14 +571,12 @@ test("a fact filed under its filler is not a carriage", async () => {
   await carried.store.close();
 });
 
-test("a frame the question does not dominate carries nothing", async () => {
+test("a frame that says less than what varies in it carries nothing", async () => {
   // `The capital of X is the city of Xtown` → `The Xtown parliament sits by the
   // river` carries its filler, and agrees across twelve instances.  But
   // `how do you say thank you in the language of Nepal and in the language of
   // Oman` is not an instance of it: the frame aligns with a sliver of the
-  // question, and carrying the slot `Nepal and in the language of Oman` voiced
-  // "The Nepal and in the language of Oman parliament sits by the river" once
-  // the gate that the frame must dominate the question was dropped.
+  // question and says less than what varies in it.
   const { Mind } = await import("../dist/src/index.js");
   const { SQliteStore } = await import("../dist/src/store-sqlite.js");
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
@@ -615,7 +600,7 @@ test("a frame the question does not dominate carries nothing", async () => {
   assert.notEqual(r.provenance, "reference");
   assert.ok(
     !new TextDecoder().decode(r.bytes).includes("parliament"),
-    "no frame the question does not dominate is carried",
+    "no frame that says less than what varies in it is carried",
   );
   await m.store.close();
 });
@@ -626,8 +611,7 @@ test("a frame the question does not dominate carries nothing", async () => {
 // the question's discriminating bytes are read as PRECEDENTS: each is one vote
 // for its own continuation, said verbatim and only when it holds nothing the
 // precedent varies in.  A majority of distinct precedents is a derivation; a
-// lone precedent is offered as what it is — the nearest stored form, under
-// recall's provenance — and dissent without a majority is silence.
+// lone precedent says nothing, and dissent without a majority is silence.
 //
 // The fixtures vary the precedents in DIFFERENT places (one the colour, one the
 // volume), so no frame holds two instances and only this reading can answer.
@@ -722,12 +706,10 @@ test("PRECEDENT: a subject's answer is asked when the precedents share more than
   // A dense corpus of recombined descriptions: each class has its own words,
   // every description draws two of them and two attributes shared by all
   // classes, in any order.  A class word is the subject of many forms, so it
-  // leads to its class — and the precedents' answer is that class.  Refusing
-  // it as another question's answer about the subject (`answersUnasked`) is
-  // right only when the precedents share nothing with the question beyond the
-  // subject (`When did Brian Gibson die?` for `… born?`); here they share
-  // further class words and attributes, and every such refusal was a right
-  // answer turned into silence.
+  // leads to its class — and the precedents' answer is that class.  It is
+  // another question's answer about the subject only when the precedents share
+  // nothing with the question beyond the subject (`When did Brian Gibson die?`
+  // for `… born?`); here they share further class words and attributes.
   let s = 7;
   const rnd = () => {
     s = (s + 0x6d2b79f5) | 0;
