@@ -380,7 +380,7 @@ fragments with several.
   continuation the question names.
 - `askedEvidence` (`choice.ts`): the question spans that named a pick, which a
   projecting mechanism then accounts for.
-- `preConsumed` (`pipeline.ts`): when a grounding declares no `used`: the forms
+- `spokenFor` (`reasoning.ts`): when a grounding declares no `used`: the forms
   inside its answer that the question already holds. The entity the answer added
   stays pivotable.
 - the walk (`reasoning.ts`): a named step moves, and so does the one out of a

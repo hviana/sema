@@ -48,7 +48,7 @@ import type { Leaf, Site } from "./graph-search.js";
  *
  *  ONE READING PER BYTE STREAM, deliberately: a per-caller variant would key
  *  the memo by the variant and break "computed at most once" (memoization.md):
- *  the pipeline recognises a grounded answer for `preConsumed`, and the pivot
+ *  the walk recognises a grounded answer for `spokenFor`, and the pivot
  *  then recognises the same bytes again. */
 export function recognise(
   ctx: MindContext,

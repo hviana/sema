@@ -231,9 +231,8 @@ export interface Witness {
 }
 
 /** The window of `span` that `product` holds, or null: the ONE reading of
- *  coverage — used by {@link carries}, by the move branch, and by the GROUNDING
- *  when it decides what its answer has actually paid for. */
-export function windowOf(
+ *  coverage — used by {@link carries} and by {@link born}. */
+function windowOf(
   span: Span,
   product: Uint8Array,
   query: Uint8Array,
@@ -423,6 +422,27 @@ export interface Continuation {
   readonly explains?: ReadonlyArray<Span>;
   /** The transition's own moves, in ladder units. */
   readonly cost: number;
+}
+
+/** BORN — the state a grounding starts the derivation from.  It owes everything
+ *  its product does not carry: the grounding PRICED the spans it accounts for,
+ *  and pricing is not carrying, so one the product holds no window of stays
+ *  owed, and a later transition pays it only by carrying it.  `common` is what
+ *  the corpus holds everywhere and is nobody's debt: a step could claim to pay
+ *  it by restating ` is `, which every fact holds. */
+export function born(
+  grounded: Omit<DerivationState, "remainder" | "through">,
+  query: Uint8Array,
+  W: number,
+  common: ReadonlyArray<Span>,
+): DerivationState {
+  const carried = grounded.accounted.filter((span) =>
+    windowOf(span, grounded.product, query, W) !== null
+  );
+  return {
+    ...grounded,
+    remainder: remainderOf(query.length, [...carried, ...common], W),
+  };
 }
 
 /** CLOSED — nothing of the asker's material is left unaccounted. */

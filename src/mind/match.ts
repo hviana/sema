@@ -317,8 +317,7 @@ export interface AlignGap {
  *  runs of at least W bytes across mismatch gaps.  Each gap's LENGTH is the
  *  pair's own extent (a gap cannot be longer than the bytes it spans) and the
  *  sweep's WORK is proportional to the bytes a run spans (the context's windows
- *  are indexed once, then the query's are walked).  Each sweep owns its own budget, so an exhausted right
- *  sweep never starves the left one.  Returns the matched query spans and the
+ *  are indexed once, then the query's are walked).  Returns the matched query spans and the
  *  mismatch pairs between consecutive runs.
  *
  *  This is the SEEDED aligner, distinct from {@link alignRuns}: that one finds
@@ -337,21 +336,6 @@ export function alignAround(
   co: number,
 ): { matched: Array<[number, number]>; gaps: AlignGap[] } {
   const W = ctx.space.maxGroup;
-  // THE GAP LENGTH IS THE PAIR'S OWN EXTENT; THE WORK IS BUDGETED.
-  //
-  // The sweep walks (queryGap, contextGap) pairs by ASCENDING total, so reaching
-  // a gap of size G costs about G²/2 pairs.  Bounding the LENGTH by the write
-  // side's arity (`chainReach(W)` = 16) therefore truncated every learned frame
-  // whose slot is longer — measured: `bindReference` reported the cap at 18, 24,
-  // 30 and 36 bytes and `recall` answered with ANOTHER instance's filler — while
-  // removing the bound outright took the corpus-cost guard (test/89) from
-  // milliseconds to 68 seconds.
-  //
-  // Bounding the PAIRS keeps a call's cost constant however long the pair is,
-  // and the ascending order means an exhausted budget drops the FAR
-  // continuations and never the near ones — the same degradation recognition.ts
-  // documents for its canon budget.  Length and work are different questions;
-  // this is the one place they were conflated.
   // Maximal run around the seed.
   let qs = qo, ss = co;
   while (qs > 0 && ss > 0 && q[qs - 1] === c[ss - 1]) {

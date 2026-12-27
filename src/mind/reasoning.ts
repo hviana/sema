@@ -12,7 +12,13 @@ import { phraseCap, twoQuanta } from "../geometry.js";
 import { guidedFirst, namedContinuations } from "./choice.js";
 import { hubBound } from "./scale.js";
 import { offsetCanon } from "./align.js";
-import { unspoken, type WindowIndex, windowIndex } from "./evidence.js";
+import {
+  unspoken,
+  type WindowIndex,
+  windowIndex,
+  witness,
+} from "./evidence.js";
+import { recognise } from "./recognition.js";
 import { follow } from "./match.js";
 import { orderedRuns } from "./align.js";
 import { joinWithBridge, pivotsOf } from "./resonance.js";
@@ -54,12 +60,62 @@ function meterTransition(
     spanBytes(after.remainder);
 }
 
+/** WHAT A GROUNDING SPOKE FOR, which the walk does not re-enter.
+ *
+ *  `consumed`: the anchors it declared.  Undeclared, the forms inside the answer
+ *  that the ASKER already holds: an answer is the asker's material plus what the
+ *  corpus added, the fact's own value, and only the former was spoken for —
+ *  re-entering it walks back to the question.  The latter is what a chain
+ *  continues THROUGH (measured on 133 held-out 2Wiki compositional questions: 3
+ *  pivot steps in all while every recognised form was consumed).  Witnessed
+ *  exactly, as `chooseNext`'s exact tier reads the question; a form below one
+ *  window cannot be witnessed, and is consumed.
+ *
+ *  `withheld`: what the declared anchors lead to and the answer does not hold.  A
+ *  mechanism that cites two analogs refuses their own downstream facts, and a
+ *  pivot into one, or into a fragment of it, would undo that refusal (test/29
+ *  C2).  A further term INSIDE what it voiced leads elsewhere and stays a
+ *  candidate (C3), as does a continuation the answer itself is.  Undeclared,
+ *  nothing was withheld. */
+export function spokenFor(
+  ctx: MindContext,
+  { product, used }: DerivationState,
+): { consumed: ReadonlySet<number>; withheld: readonly Uint8Array[] } {
+  if (used !== undefined) {
+    const bound = hubBound(ctx);
+    return {
+      consumed: used,
+      withheld: [...used].flatMap((id) =>
+        ctx.store.nextFirst(id, bound).map((n) => read(ctx, n))
+          .filter((v) => indexOf(product, v, 0) < 0)
+      ),
+    };
+  }
+  const W = ctx.space.maxGroup;
+  const asked = ctx._edgeAsked;
+  return {
+    consumed: new Set(
+      recognise(ctx, product).sites
+        .filter((s) =>
+          asked === null || s.end - s.start < W ||
+          witness(
+            offsetCanon(ctx, product.subarray(s.start, s.end)),
+            [asked.index],
+            W,
+          ).complete
+        )
+        .map((s) => s.payload),
+    ),
+    withheld: [],
+  };
+}
+
 /** The multi-hop walk as a {@link ClosureLayer}: it OFFERS a forward absorb or a
  *  pivot — the longest unconsumed learnt context the answer contains, and its
  *  continuation — and the law admits.  The chain ends where it stops (no pivot, no
- *  forward step, no question material carried), never at a count: `preConsumed`,
- *  what the grounding spoke for, and every node passed are not revisited.  `voiced`
- *  holds the bytes of the anchors a mechanism declared it voiced.  Its preamble — the two guards that say the question
+ *  forward step, no question material carried), never at a count: `spokenOf`,
+ *  what the grounding spoke for, and every node passed are not revisited, and
+ *  nothing `withheld` is entered ({@link spokenFor}).  Its preamble — the two guards that say the question
  *  was already answered by the query's own position in the graph, and the
  *  pre-consumption of what the grounding spoke for — runs on the FIRST offer,
  *  against the state the engine hands it; a guard that fires makes that first
@@ -67,9 +123,9 @@ function meterTransition(
 export function walkLayer(
   ctx: MindContext,
   query: Uint8Array,
-  preConsumed: ReadonlySet<number>,
+  spokenOf: ReadonlySet<number>,
   pre: Precomputed,
-  voiced: readonly Uint8Array[] = [],
+  withheld: readonly Uint8Array[] = [],
 ): ClosureLayer {
   /** The preamble ran (on the first offer), and whether a guard stopped it. */
   let begun = false;
@@ -153,7 +209,7 @@ export function walkLayer(
     // Pre-consume whatever the grounding stage already spoke for.  (Widening
     // each node to its halo siblings — one ANN query per node — was measured
     // to change no answer, and removed.)
-    for (const id of preConsumed) consumeNode(id);
+    for (const id of spokenOf) consumeNode(id);
     return true;
   };
 
@@ -171,8 +227,9 @@ export function walkLayer(
   // NO PRODUCER OWNS THE NEXT STEP.  A grounding that declared what it voiced
   // (cast/join) moves through a further term inside its answer only where the
   // question asks: `Who is the director of The Jerk?` does not walk on to `The
-  // country of citizenship of Carl Reiner is American.`  What it voiced bounds what may be pivoted through (`voiced`, pivotsOf); whether a
-  // step is taken is the naming rule below, the same for every mechanism.
+  // country of citizenship of Carl Reiner is American.`  What it withheld bounds
+  // what may be pivoted through (pivotsOf); whether a step is taken is the naming
+  // rule below, the same for every mechanism.
   let hop = 0;
   let t: ReturnType<Rationale["enter"]> | undefined;
   // WHAT THE OFFERED STEP WOULD BE.  The law decides, so the accepted step is
@@ -317,7 +374,7 @@ export function walkLayer(
     // derivation is not offered at all.
     consumeAll(curId);
     for (;;) {
-      const pivots = pivotsOf(ctx, cur, consumed, voiced);
+      const pivots = pivotsOf(ctx, cur, consumed, withheld);
       const asks = (id: number): boolean => {
         const hop = guidedFirst(ctx, id);
         return hop !== undefined && (namesOf(id)?.includes(hop) ?? false);

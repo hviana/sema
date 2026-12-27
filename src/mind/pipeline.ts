@@ -13,12 +13,13 @@ import type { Held } from "./held.js";
 import { judge, type Judged } from "./licence.js";
 import type { MindContext } from "./types.js";
 import { PASS, STEP } from "./graph-search.js";
-import { read, resolve } from "./primitives.js";
+import { resolve } from "./primitives.js";
 import { contentOf } from "../kernel.js";
 import { recognise } from "./recognition.js";
-import { fusionLayer, walkLayer } from "./reasoning.js";
+import { fusionLayer, spokenFor, walkLayer } from "./reasoning.js";
 import {
   answers,
+  born,
   clipped,
   closed,
   closeOver,
@@ -27,16 +28,13 @@ import {
   type Span,
   spanBytes,
   unexplainedSpans,
-  windowOf,
 } from "./derivation.js";
 import { rItem } from "./trace.js";
 import { unexplainedLabel } from "./rationale.js";
-import { hubBound } from "./scale.js";
 import { offsetCanon } from "./align.js";
 import { readsOffInstances } from "./instances.js";
 import { scaffoldExtents } from "./windows.js";
-import { windowIndex, witness } from "./evidence.js";
-import { indexOf } from "../bytes.js";
+import { windowIndex } from "./evidence.js";
 import { compose, type GroundedPiece } from "./composition.js";
 import {
   type MechanismResult,
@@ -700,7 +698,6 @@ export async function think(
   }
   const answer: Uint8Array = decided.bytes;
   const provenance = decided.provenance as Provenance;
-  const declaredUsed = decided.used;
 
   // ── THE DERIVATION STATE ─────────────────────────────────────────────
   //
@@ -710,34 +707,24 @@ export async function think(
   // under one quantum is bridging punctuation, never a second topic
   // — so it licenses no extension and blocks none.
   //
-  // The state is built HERE, where these quantities are already computed, so it
-  // costs nothing new: `accounted` is what the winning transition priced,
-  // `remainder` is the coverage reading over `accounted` (the W floor is what
-  // makes the two different quantities, and both are kept), `cost` is the
-  // ladder position, and the two declarations are
-  // the producer's own (`fixed`, `used`).  What follows reads THIS state rather
-  // than a tuple rebuilt at each call site.
-  // A DERIVATION IS BORN OWING WHAT ITS ANSWER DOES NOT CARRY.  The winning
-  // transition PRICED these spans, and pricing is not carrying: coverage claimed
-  // without evidence stays owed, and a later transition pays it only by carrying
-  // it (the law reads the window; see derivation.ts).  Same reading, one
-  // definition — not a second spelling of it here.
-  const explained = decided.accounted.filter(([a, b]) =>
-    windowOf([a, b], answer, query, ctx.space.maxGroup) !== null
-  );
-  // THE DERIVATION IS BORN OWING ITS DISCRIMINATIVE MATERIAL.  The bytes a
-  // corpus-global scaffolding window reaches (windows.ts, `scaffoldExtents`)
-  // are nobody's debt — otherwise a later step could claim to pay them by
-  // restating ` is `, which every fact holds, and the law (which measures
-  // carrying by any window of what is owed) would admit it.  PRICING is untouched:
-  // the ladder still charges every unexplained byte, because for a question
-  // made of nothing but scaffolding (`How are you today?`) covering those bytes
-  // IS the evidence.
-  const scaffold = scaffoldExtents(ctx, query);
-  const paid = remainderOf(
-    query.length,
-    decided.replaced === true ? explained : [...explained, ...scaffold],
+  // The law says what a derivation is born owing (`born`); what the corpus holds
+  // everywhere is nobody's debt (windows.ts, `scaffoldExtents`), but where the
+  // answer was exchanged for one the question owes in full.  PRICING is
+  // untouched: the ladder still charges every unexplained byte, because for a
+  // question made of nothing but scaffolding (`How are you today?`) covering
+  // those bytes IS the evidence.
+  const state = born(
+    {
+      product: answer,
+      accounted: decided.accounted,
+      cost: decided.weight,
+      fixed: decided.complete,
+      premise: decided.premise,
+      used: decided.used,
+    },
+    query,
     ctx.space.maxGroup,
+    decided.replaced === true ? [] : scaffoldExtents(ctx, query),
   );
   // WHAT THE CONSTRUCTION WITHHOLDS, at or above one quantum: the difference between
   // the remainder paid in full and the remainder paid by carrying.  Both readings
@@ -749,90 +736,17 @@ export async function think(
       decided.accounted,
       ctx.space.maxGroup,
     );
-    ctx.meter.groundingWithheldBytes += spanBytes(paid) -
+    ctx.meter.groundingWithheldBytes += spanBytes(state.remainder) -
       spanBytes(paidInFull);
   }
-  const state: DerivationState = {
-    product: answer,
-    accounted: decided.accounted,
-    remainder: paid,
-    cost: decided.weight,
-    fixed: decided.complete,
-    premise: decided.premise,
-    used: decided.used,
-  };
   const uncovered = state.remainder;
 
   // ── Post-grounding, gated by the declaration and the remainder ────────
-  // WHAT THE GROUNDING SPOKE FOR, when it did not declare it: the forms inside
-  // the answer that the ASKER already holds.  An answer is the asker's material
-  // plus what the corpus added — the fact's own value — and only the former was
-  // spoken for: re-entering it walks back to the question.  The latter is what a
-  // chain continues THROUGH.  Consuming every form recognised in the answer
-  // consumed that too, so a chain could start only where recognition happened
-  // to miss the next entity — measured on 133 held-out 2Wiki compositional
-  // questions, 3 pivot steps in all once interior recognition named the entity
-  // inside every fact.  Witnessed exactly, as `chooseNext`'s exact tier reads the
-  // question (evidence.ts); a form below one window cannot be witnessed, and is
-  // consumed as before.
-  const asked = ctx._edgeAsked;
-  const preConsumed = declaredUsed ??
-    new Set(
-      recognise(ctx, answer).sites
-        .filter((s) =>
-          asked === null || s.end - s.start < ctx.space.maxGroup ||
-          witness(
-            offsetCanon(ctx, answer.subarray(s.start, s.end)),
-            [asked.index],
-            ctx.space.maxGroup,
-          ).complete
-        )
-        .map((s) => s.payload),
-    );
-  // A grounding that DECLARED itself complete is not extended: the answer is
-  // already a trained form's own continuation, reached through an identity
-  // claim about the query, so a multi-hop pivot could only chain past the
-  // fact that produced it (see MechanismResult.complete).
-  // WHAT THE MECHANISM WITHHELD, NOT WHAT IT VOICED.  A pivot must not
-  // re-open content a grounding deliberately kept out: comparison cites two
-  // analogs and refuses their own downstream facts, so pivoting into one is
-  // the mechanism's own refusal undone one step later (test/29 C2 pivoted
-  // through `speare` — a stored fragment of the analog `William Shakespeare`
-  // — into the biography CAST had declined).
-  //
-  // Reading the used anchors' OWN bytes here says something stronger and
-  // wrong: that nothing INSIDE what was voiced may be pivoted through.  A
-  // comparison's seat sentence legitimately contains further terms with
-  // their own unrelated facts — `Mona Lisa`, inside the voiced seat `The Mona
-  // Lisa was painted by Leonardo da Vinci.`, leads on to `Mona Lisa hangs in
-  // the Louvre`, which is about neither analog (test/29 C3: a candidate the
-  // walk takes only when the question names it).
-  // The withheld content is the used anchors' CONTINUATIONS, so that is what
-  // the containment rule reads: `speare` is contained in `Shakespeare wrote
-  // 39 plays` and stays refused, while `Mona Lisa` appears in no withheld
-  // continuation and stays a candidate.
-  //
-  // Only a mechanism carrying its own `used` set (cast/join) gets this: there
-  // `preConsumed` is a deliberate, short list of the anchors the answer
-  // speaks for, so the fan-out is bounded.  For every other provenance
-  // `preConsumed` is derived by re-recognising the answer — "everything in
-  // it", not "what it voiced" — and a containment rule over that would
-  // suppress every pivot the answer legitimately contains.
-  //
-  // …and a continuation the ANSWER ITSELF holds was voiced, not withheld.  A
-  // substitution that answers with its anchor's own continuation (`The director
-  // of Beat Girl is Edmond T. Gréville.`) declared that anchor used, so reading
-  // its continuations as withheld refused every pivot inside the answer — the
-  // chain could never step past the entity the first hop introduced.
-  const voiced = declaredUsed === undefined ? [] : [...declaredUsed].flatMap(
-    (id) =>
-      ctx.store.nextFirst(id, hubBound(ctx))
-        .map((n) => read(ctx, n))
-        .filter((v) => indexOf(answer, v, 0) < 0),
-  );
+  // What the grounding spoke for is the walk's to say (reasoning.ts).
+  const { consumed, withheld } = spokenFor(ctx, state);
   // WHAT THIS BRANCH READ, published where it was read.  Post-grounding decides
-  // by the DECLARATION (`decided.used`, which becomes `voiced`), by what the
-  // recognition already consumed (`preConsumed`) and by the derivation's own
+  // by the DECLARATION (`decided.used`), by what the walk must not re-enter
+  // (`preConsumed`, `voiced`) and by the derivation's own
   // remainder — never by the provenance NAME, which is REPORTED throughout and
   // compared nowhere (a stale comment here claimed otherwise; the register caught
   // it, and this is the correction).  The operands were invisible in the trace, so
@@ -844,14 +758,14 @@ export async function think(
     [rItem(answer, provenance)],
     [],
     `used=${decided.used !== undefined ? "declared" : "absent"} · ` +
-      `preConsumed=${preConsumed.size} · voiced=${voiced.length}`,
+      `preConsumed=${consumed.size} · voiced=${withheld.length}`,
     undefined,
     {
       version: 1,
       provenance,
       usedDeclared: decided.used !== undefined,
-      preConsumed: preConsumed.size,
-      voiced: voiced.length,
+      preConsumed: consumed.size,
+      voiced: withheld.length,
       // THE STATE THE LAW GOVERNS, rendered where it is decided: what the asker
       // said that no step has accounted for, in spans at or above one quantum,
       // and whether the producer supplied a fixed point.  Counts only, like
@@ -898,7 +812,7 @@ export async function think(
     query,
     ctx.space.maxGroup,
     [
-      walkLayer(ctx, query, preConsumed, pre, voiced),
+      walkLayer(ctx, query, consumed, pre, withheld),
       // What a stretch leaves is the whole question's to ground.
       ...(within === undefined
         ? [{
