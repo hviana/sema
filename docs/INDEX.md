@@ -73,4 +73,4 @@ memory), `caches.md` (every acceleration is a budget), `factored-machinery.md`
   the evidence.
 - `docs/harness/gates.md` — the four executable gates.
 - `src/derive/`, `src/alu/`, `src/rabitq-ivf/` — firewalled sublibraries, each
-  with its README and tests.
+  with its own README.
