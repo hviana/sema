@@ -208,7 +208,7 @@ test("no half of a comparison says the question back, elided, damaged or offerin
     const [asked, ...said] of [
       ["Who wrote Hamlet and Faust?", "Shakespeare", "Goethe"],
       [
-        "What is the capital of Germnay and who wrote Hamlt?",
+        "What is the capital of Germany and who wrote Hamlt?",
         "Berlin",
         "Shakespeare",
       ],

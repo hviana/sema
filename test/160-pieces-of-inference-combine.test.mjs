@@ -85,8 +85,8 @@ test("160.4 a further topic is the market's answer to its own run of the questio
   await m.ingest(corpus);
   const asked = [];
   const ground = m.groundStretch.bind(m);
-  m.groundStretch = async (q, run) => {
-    const r = await ground(q, run);
+  m.groundStretch = async (q, run, ...rest) => {
+    const r = await ground(q, run, ...rest);
     asked.push([
       new TextDecoder().decode(q.subarray(run[0], run[1])),
       r && new TextDecoder().decode(r.bytes),

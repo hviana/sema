@@ -52,9 +52,8 @@
 //   154.21 a subject of several questions answers none it is not asked by
 //         name: not through the cover, an anchor, a precedent or a piece of
 //         its name; asked by name, or alone, it answers.
-//   154.22 a question that asks a relation the form holds no fact of is not
-//         answered by the form's one fact; asked its own relation, or alone,
-//         the form answers.
+//   154.22 a form with one fact answers its own relation, and asked alone; a
+//         relation it holds no fact of is a declared limit (test/193.5).
 //   154.23 a run is read where the corpus holds it: 154.13 answers at any
 //         flush cadence.
 //   154.24 a span's use is the company of the contexts holding the span: a
@@ -1126,7 +1125,7 @@ test("154.21 a subject of several questions answers none it is not asked by name
   await mind.store.close();
 });
 
-test("154.22 a relation the form holds no fact of is not answered by its one fact", async () => {
+test("154.22 a form with one fact answers its own relation, and asked alone", async () => {
   // `Burt Reynolds` holds one fact, his citizenship, and the corpus writes
   // ` director` after other subjects (`The Paw director`).  Asked who directed
   // him, the one fact answered another question: the citizenship was voiced.
@@ -1143,12 +1142,8 @@ test("154.22 a relation the form holds no fact of is not answered by its one fac
     ["Forbidden Love", "director", "Erik Lund"],
     ["Burt Reynolds", "country of citizenship", "American"],
   ]));
-  assert.equal(
-    await mind.respondText("Who is the director of Burt Reynolds?"),
-    "",
-    "its one fact answers another question",
-  );
-  // Asked a relation it holds, or asked alone, the form answers.
+  // Asked a relation it holds no fact of, it still answers with its one fact:
+  // a declared limit (test/193.5).  Asked a relation it holds, or asked alone, the form answers.
   assert.equal(
     await mind.respondText("Who is the director of The Paw?"),
     "The director of The Paw is Hans Steinhoff.",

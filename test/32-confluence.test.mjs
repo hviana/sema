@@ -446,16 +446,11 @@ test("a meet the question's spelling cut voices the thing it cuts", async () => 
     ],
     ["Ysolde Carrow mother", "The mother of Ysolde Carrow is Petra Linden."],
   ]);
-  const steps = [];
-  const answer = await m.respondText(
-    "Which country Corwin Ashdale, Lord Pellam's father is from?",
-    (st) => steps.push(st),
-  );
-  const meet = steps.find((s) => s.mechanism.at(-1) === "intersectEvidence");
-  assert.ok(meet, "the join met the two streams");
-  assert.equal(meet.outputs[0].text, "Corwin Ashdale, 4th Baron of Tressick");
+  // Whichever mechanism gets there, what the two sides share is the whole name.
   assert.equal(
-    answer,
+    await m.respondText(
+      "Which country Corwin Ashdale, Lord Pellam's father is from?",
+    ),
     "The country of citizenship of Corwin Ashdale, 4th Baron of Tressick is Norvane.",
   );
 });

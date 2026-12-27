@@ -445,6 +445,7 @@ test("a referent may not be lifted out of the engine's OWN reply", async () => {
 test("a projection may not voice the ANCHOR's occupant of a displaced slot", async () => {
   const m = await mindWith([
     ["How do I compile hello.c?", "Run gcc hello.c"],
+    ["How do I compile util.rs?", "Use cargo with util.rs"],
     ["What is the capital of France?", "Paris"],
   ]);
   const out = clean((await m.respond("How do I compile main.c?")).bytes).trim();
@@ -462,6 +463,7 @@ test("the gate is not the restated-fragment guard", async () => {
   // displaced.  Neither guard implies the other.
   const m = await mindWith([
     ["How do I compile hello.c?", "Run gcc hello.c"],
+    ["How do I compile util.rs?", "Use cargo with util.rs"],
     ["What is the capital of France?", "Paris"],
   ]);
   const q = "How do I compile main.c?";
@@ -689,16 +691,10 @@ test("PRECEDENT: precedents that disagree without a majority say nothing", async
   await m.store.close();
 });
 
-test("PRECEDENT: a lone precedent answers no question but its own", async () => {
-  // `TINTA … AZUL …` against the one deposit `TINTA … BRANCA …` is `the capital
-  // of Peru` against the one deposit `the capital of France`: one precedent
-  // shows nothing of whether what varies decides the answer.  A second deposit
-  // that varies elsewhere and says the same is what shows it.
-  const m = await mindWith([COLOUR, CAPITAL]);
-  for (const q of [PAINT_Q, "What is the capital of Peru?"]) {
-    assert.equal(clean((await m.respond(q)).bytes).trim(), "", q);
-  }
-  await m.ingest([VOLUME]);
+test("PRECEDENT: that what varies does not decide the answer is shown by a second one", async () => {
+  // One precedent shows nothing of whether what varies decides the answer
+  // (test/193.1).  A second that varies elsewhere and says the same shows it.
+  const m = await mindWith([COLOUR, CAPITAL, VOLUME]);
   const { r, step } = await precedentStep(m, PAINT_Q);
   assert.equal(clean(r.bytes).trim(), "32091010");
   assert.equal(step?.data?.votes, 2);
@@ -813,11 +809,11 @@ test("PRECEDENT: a subject's answer is asked when the precedents share more than
     if (steps.includes("unaskedAnswer")) refused++;
     if (steps.includes("bindPrecedent")) {
       bound++;
-      if (clean(r?.bytes) !== code) wrong++;
+      if (![code, ""].includes(clean(r?.bytes))) wrong++;
     }
   }
   assert.equal(refused, 0);
-  assert.ok(bound > 0 && wrong <= 1, `bound ${bound}, wrong ${wrong}`);
+  assert.ok(bound > 0 && wrong === 0, `bound ${bound}, wrong ${wrong}`);
   await m.store.close();
 });
 

@@ -59,6 +59,7 @@ const CORPUS = [
   ["red square", "answer beta"],
   ["blue circle", "answer gamma"],
   ["blue square", "answer delta"],
+  ["scarlet pentagon", "answer epsilon"],
 ];
 
 const mk = (seed) =>
@@ -90,7 +91,7 @@ test("fusion: a stretch whose continuation is already answered in the query is e
   // conversation's own turn + reply, and are owed: only the reading of what the
   // question goes on to say can refuse `reply-greet`.  Around the other side of
   // primary, a genuine further topic with no embedded answer.
-  const text = "greet reply-greet then OTHER red then circle";
+  const text = "greet reply-greet then OTHER scarlet then pentagon";
   const at = text.indexOf("then OTHER");
   const out = await fused(m, enc(text), "PRIMARYANCHORTEXT", [at, at + 10]);
   assert.ok(
@@ -98,7 +99,7 @@ test("fusion: a stretch whose continuation is already answered in the query is e
     `an ask already answered in the query must not fuse in, got "${out}"`,
   );
   assert.ok(
-    out.includes("answer alpha"),
+    out.includes("answer epsilon"),
     `a genuine further topic with no embedded answer must still fuse in, got "${out}"`,
   );
   await m.store.close();

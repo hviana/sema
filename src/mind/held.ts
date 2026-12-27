@@ -174,7 +174,10 @@ export class Held {
         written,
         line,
         runs,
-        put: this.putIn(form, runs, said, written),
+        put: this.putIn(form, runs, said, [
+          ...written,
+          ...this.joints(written),
+        ]),
       };
     }
     this.seen.set(id, x);
@@ -248,6 +251,21 @@ export class Held {
       }
     }
     return [unionSpans([...said, ...more]), unionSpans(written)];
+  }
+
+  /** What joins a stretch to the rest of the question it is cut from: up to what
+   *  it writes of a form, less than two windows are chance, and of neither. */
+  private joints(written: readonly Span[]): Span[] {
+    const { question, within, W } = this, n = question.length;
+    if (within === undefined || spanBytes(written) < twoQuanta(W)) return [];
+    const whole = within.question, joints: Span[] = [];
+    if (!bytesEqual(whole.subarray(0, n), question)) {
+      joints.push([0, written[0][0]]);
+    }
+    if (!bytesEqual(whole.subarray(-n), question)) {
+      joints.push([written.at(-1)![1], n]);
+    }
+    return joints.filter(([s, e]) => e > s && e - s < twoQuanta(W));
   }
 
   /** What the question writes in the place of each part of a form it leaves out:
@@ -360,7 +378,10 @@ export class Held {
 
   /** Whether a form writes all of the question but damage. */
   private isPieceOf(x: Experience): boolean {
-    return this.isWhole(this.asked, x.written);
+    return this.isWhole(
+      this.asked,
+      unionSpans([...x.written, ...this.joints(x.written)]),
+    );
   }
 
   /** What `x` says and `y` does not, of what is asked for. */

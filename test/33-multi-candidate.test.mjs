@@ -92,14 +92,20 @@ test("1b — different CAST schemas are weighed by their OWN explanatory power, 
     ["known as", "Il Divino"],
     ["Il Divino", "Il Divino was a nickname coined by his contemporaries"],
   ]);
-  const { r, steps } = await trace(
+  // The correct answer is still reachable — the fix must not cost accuracy.
+  const { r } = await trace(
     m,
     "The Weeping Woman was painted by Pablo Picasso.",
   );
-  // The correct answer is still reachable — the fix must not cost accuracy.
   const got = new TextDecoder().decode(r.bytes).replace(/\0/g, "");
   assert.ok(got.includes("Cubist"), `expected the Picasso fact, got "${got}"`);
 
+  // Asked by its own name the substitute answers for itself, and nothing is
+  // transferred to it; by a damaged one, redirection is what reaches it.
+  const { steps } = await trace(
+    m,
+    "The Weeping Woman was painted by Pablo Picaso.",
+  );
   const decide = steps.find((s) => s.mechanism.at(-1) === "decideGrounding");
   const label = (i) => i.role.match(/unexplained: "([^"]*)"/)?.[1] ?? null;
   const cast = decide.inputs.filter((i) => i.role.startsWith("cast"));

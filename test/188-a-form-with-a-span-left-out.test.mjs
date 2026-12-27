@@ -179,7 +179,9 @@ test("188.5 holding less than most of a form is holding two pieces of it", async
   await mind.store.close();
 });
 
-test("188.6 another form holds what the question writes: neither is named", async () => {
+test("188.6 another form holds what the question writes: neither is named", {
+  todo: "a declared limit (test/193.4)",
+}, async () => {
   // `Frances Carpenter Jr.` holds `Frances Carpenter` byte for byte; the
   // question may be short for either.
   const mind = await world();

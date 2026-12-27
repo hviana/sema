@@ -128,9 +128,11 @@ A name never stored that keeps nearly all of a stored one's grams is read as
 that one damaged, and a short name in few symbols, or in a script of two bytes
 or more a character, loses most of its grams to one mark.
 
-**A stretch of a question** (`closure.md`) is judged by the same law. It may
-leave to the rest of the question what the two share: `and France?`, after the
-capital of Italy was asked, completes a form the whole question asks
+**A stretch of a question** (`closure.md`) is judged by the same law. What joins
+it to the rest (`and`), less than two windows beside what it writes of a form,
+is chance and stands in the place of nothing (`Held.joints`, `test/160.4`). It
+may leave to the rest of the question what the two share: `and France?`, after
+the capital of Italy was asked, completes a form the whole question asks
 (`test/36`), and it says no more than the whole does: what that one writes in
 place of a part of a form is no less there, unless the premise the stretch goes
 on from says it (`test/159.11`), or the stretch is a piece of what that form
@@ -151,9 +153,8 @@ question's answer, as the asker's:
 - a form that is not asked: an instance of the question's frame about something
   else, a piece of it replaced, or as much of a rival's. The largest `planet` is
   no answer about the largest `ocean`, nor the capital of `France` about that of
-  `Kenya`, never told of; `sea-level` is `sea level`. Bytes alone cannot tell a
-  new name from noise so long, so a record with a run of more than a window
-  overwritten is silent too (`test/190.22`);
+  `Kenya`, never told of, once the memory shows it varies there; `sea-level` is
+  `sea level`;
 - a form that answers other questions (`answersOtherQuestions`; trace
   `unaskedAnchor`), or an unasked answer about a subject that what was read
   shares nothing past (`answersUnasked`; trace `unaskedAnswer`).
@@ -164,6 +165,18 @@ the question writes something else in place of is another thing in each
 (`Held.vary`). Two wordings of the boiling point of water say nothing of its
 melting point. Putting the asker's referent there is `reference`'s job: it needs
 the corpus's evidence of carriage.
+
+## Limits
+
+What the measure does not tell apart, each with its cases in `test/193`, which
+reports them and fails nothing. In a memory where a relation was shown once,
+nothing varies in it, and another name there is read as the same. Names that
+differ by less than a window are one name and its slip; parts that short are not
+found out of their place. Part of a name is as much of its own as of another's.
+A relation nobody asked about, told only in facts, is not missed in the question
+that asks it. Two things joined as one fact would join them are read as one. A
+rival the index does not propose contests nothing. A chain that breaks takes the
+topic beside it along, and two slips side by side leave no part between them.
 
 ## Pins
 

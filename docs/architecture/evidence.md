@@ -390,8 +390,8 @@ fragments with several.
   `Ronald Neame date of birth`), leaving out a question window, leads somewhere
   only if the question names a continuation. Its pieces go with it; no anchor or
   precedent sharing no window past it voices them (`answersUnasked`;
-  `test/154.21`, `154.22`, `76`). Read by the licence, for every candidate, the
-  cover's sites and the forms an answer names.
+  `test/154.21`, `76`). Read by the licence, for every candidate, the cover's
+  sites and the forms an answer names.
 - `bindPrecedent`: with no form near the question, the tops it mostly witnesses
   are precedents.
 - the licence: a co-instance is neither asked nor cited (`Held.isAnother`); a
