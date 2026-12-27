@@ -50,7 +50,7 @@ tree of about `W` children per node (`W` = 4 by default), level by level
 a branch by its children, a short run by its bytes. The same subtree in a
 thousand deposits is one node with a thousand parents, so the store is a DAG,
 not a forest. Every window of `W−1` and `W` bytes is also indexed as a node of
-its own and linked to the chunks that contain it, so a span can be found
+its own and linked to the chunks it lies in or across, so a span can be found
 whatever the fold did around it. Teaching the same thing twice creates no
 structure.
 
@@ -168,13 +168,14 @@ The sites say what the question contains. They do not say what the question is
 _about_, meaning which stored contexts its parts point to together. That is
 attention's job, the consensus climb (`attention.ts`).
 
-1. **Regions.** Every node of the question's tree is a region, and so is every
-   stored form in it, those its cut split included.
+1. **Regions.** Every node of the question's tree is a region, save a wrapper of
+   most of it, and so is every stored form in it, those its cut split included.
 2. **Lookup.** A region that is a stored form looks itself up exactly. Any other
-   searches by gist and is weighed on the bytes of what it finds, by how much
-   each explains of the other. It votes only where what that form leads to holds
-   more of the region than any other conclusion does, by more than the one gram
-   two contents may share by chance (`gramShare`).
+   is read by its rarest stored window, or searches by gist, and is weighed on
+   the bytes of what it finds, by how much each explains of the other. It votes
+   only where what that form leads to holds more of the region than any other
+   conclusion does, by more than the one gram two contents may share by chance
+   (`gramShare`).
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
    stored contexts it reaches. The climb stops at a named saturation when a node
    reaches more than `√N` contexts, because past that point reading further
