@@ -401,8 +401,8 @@ export interface MechanismResult {
   used?: ReadonlySet<number>;
   /** Spans of the question nothing recognised that `bytes` carries through
    *  verbatim: the asker's own words, not derived (see
-   *  {@link liftedScaffolding}).  Reported, not priced: the ladder prices what
-   *  a candidate leaves UNACCOUNTED, and this orders candidates that tie on
+   *  composition.ts, `scaffoldingOf`).  Reported, not priced: the ladder prices
+   *  what a candidate leaves UNACCOUNTED, and this orders candidates that tie on
    *  exactly that; and what a stretch leaves to be asked again is not voiced
    *  with it (`fusionLayer`).  Omit when a mechanism composes its answer
    *  entirely from recognised material, which is the usual case. */

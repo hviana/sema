@@ -4,9 +4,8 @@
 //                using concept (halo) resonance to match the voices.
 
 import { Vec } from "../vec.js";
-import { indexOf } from "../bytes.js";
+import { concatBytes, indexOf } from "../bytes.js";
 import type { MindContext } from "./types.js";
-import { spliceAll } from "./types.js";
 import { resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
 import { answers, contains } from "./traverse.js";
@@ -156,8 +155,8 @@ export async function articulate(
       ? "the revoiced cover did not compose"
       : "lightest derivation of the revoiced answer",
   );
-  const result = segs && spliceAll(segs);
-  if (result) {
+  if (segs?.some((s) => s.rec)) {
+    const result = concatBytes(segs.map((s) => s.bytes));
     t?.done(
       [rItem(
         result,

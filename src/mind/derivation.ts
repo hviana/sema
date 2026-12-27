@@ -210,7 +210,7 @@ export function placeOf(
 
 /** THE REMAINDER: what no step has accounted for, with every span below one
  *  quantum dropped.  `W` is the mind's own line between bridging
- *  punctuation and a substantive phrase — the same floor `liftedScaffolding`
+ *  punctuation and a substantive phrase — the same floor `scaffoldingOf`
  *  and the honesty-density bar use — so a remainder under it licenses nothing
  *  and blocks nothing.  This is the law's measure. */
 export function remainderOf(
@@ -299,7 +299,7 @@ export function carries(
  *
  *  The LITERAL EXEMPTION is deliberately NOT here: whether a span is the site's
  *  own bytes at its own position is the CALLER's knowledge, and a caller states
- *  it by not asking (see `segRestatesQuery` in types.ts, which returns false for
+ *  it by not asking (see `voicedParts` in composition.ts, which exempts
  *  a literal span before reaching this). */
 export function restates(
   query: Uint8Array,

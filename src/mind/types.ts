@@ -1,4 +1,4 @@
-// types.ts — all interfaces, types, and free functions for the mind.
+// types.ts — the interfaces and types the mind's modules share.
 //
 // GraphSearchHost is defined first (minimal imports) so GraphSearch can import
 // it without pulling in the full MindContext.
@@ -13,14 +13,10 @@ import type { Space } from "../sema.js";
 import type { Alphabet } from "../alphabet.js";
 import type { MindConfig } from "../config.js";
 import type { Meter } from "../meter.js";
-import type { GraphSearch, Leaf, Seg, Site } from "./graph-search.js";
+import type { GraphSearch, Leaf, Site } from "./graph-search.js";
 import type { Rationale } from "./rationale.js";
 import type { WindowIndex } from "./evidence.js";
 import type { ContentFold, Grid } from "../geometry.js";
-
-import { concatBytes } from "../bytes.js";
-import { restates, type Span, unionSpans } from "./derivation.js";
-import { dominates } from "../geometry.js";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // PUBLIC TYPES (exported from the package)
@@ -390,167 +386,8 @@ export interface MindContext extends GraphSearchHost {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// FREE FUNCTIONS (pure, no state)
+// SHARED CONSTANTS
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** Read a whole node's bytes. */
 export const ALL = 0x7fffffff;
-
-/** Splice every chosen span in order — the whole cover as one byte string. */
-export function spliceAll(segs: Seg[]): Uint8Array | null {
-  if (!segs.some((s) => s.rec)) return null;
-  return concatBytes(segs.map((s) => s.bytes));
-}
-
-/** Whether a chosen span RESTATES the query rather than answering it: its
- *  SUBSTITUTED bytes (an edge followed from a recognised site, not the
- *  site's own literal text read back) already occur elsewhere in the query
- *  — the same principle recall.ts's tiers apply to a whole-query projection
- *  ("a projection that is a proper byte-subspan of the query restates part
- *  of the question").  A LITERAL span (the site's own bytes, unchanged) is
- *  exempt: naming what's already there at its OWN position is not a
- *  substitution.  A recognised site that is itself an entire PRIOR TURN of
- *  a multi-turn query is exactly this shape: it carries a genuine learnt
- *  continuation, but that continuation is something the asker already said
- *  moments later in the SAME query, not a new answer.  Below one
- *  window, byte overlap is chance, not evidence — the same floor
- *  every other structural-overlap claim is held to. */
-export function segRestatesQuery(
-  s: Seg,
-  query: Uint8Array,
-  W: number,
-  equate: ((b: Uint8Array) => Uint8Array) | null,
-): boolean {
-  if (!s.rec) return false;
-  // THE LITERAL EXEMPTION IS THE CALLER'S.  A span that IS the site's own bytes
-  // at its own position, or their other spelling, is naming what is already
-  // there, not substituting for it — and only this caller knows that, so it
-  // says so by not asking.
-  const own = query.subarray(s.i, s.j);
-  return !restates(own, s.bytes, 0, { equate, whole: true }) &&
-    restates(query, s.bytes, W, { equate, proper: true });
-}
-
-/** The spans {@link liftAnswer} actually concatenates, in order — the answer
- *  before it is joined.  Exposed so a caller can ask what the lifted answer is
- *  MADE OF without re-deriving the selection: in particular how much of it is
- *  SCAFFOLDING (a `rec: false` span — query bytes carried through verbatim
- *  because nothing explained them, the same spans the liftAnswer trace labels
- *  "scaffolding" rather than "chosen").
- *
- *  That quantity is load-bearing for the grounding decision.  Two candidates
- *  can leave the SAME number of query bytes unaccounted and therefore grade
- *  identically, while one of them pads its answer with those bytes and the
- *  other does not — measured on test/22's two-fact chain, cover and recall
- *  both graded 11001 with 11 bytes unexplained, and cover won the tie only on
- *  consideration order, answering "The capital of France is Paris famous for"
- *  where recall had crossed the hop.  Carrying an unexplained span into the
- *  answer is strictly weaker than not explaining it: it manufactures fluency
- *  out of the asker's own words.  See the tie-break in pipeline.ts. */
-export function liftAnswerParts(
-  segs: Seg[],
-  queryLen: number,
-  query: Uint8Array,
-  W: number,
-  equate: ((b: Uint8Array) => Uint8Array) | null,
-): Seg[] {
-  const restated = segs.map((s) => segRestatesQuery(s, query, W, equate));
-  const candidates: number[] = [];
-  for (let k = 0; k < segs.length; k++) {
-    if (segs[k].rec && !restated[k]) candidates.push(k);
-  }
-  // WHAT ONE PART ALREADY SAYS IS NOT SAID AGAIN.  A recognised part whose
-  // bytes another part of the same answer holds — a longer one, or the first
-  // of two alike — was said there: `… Seen from Paris at night, The largest
-  // planet is Jupiter.` already voices the second topic's ` The largest planet
-  // is Jupiter.`, and composing both voiced it twice.  Below one window
-  // nothing is said (the evidence floor), so short parts stay.
-  const recognised = candidates.filter((k) =>
-    segs[k].bytes.length < W ||
-    !candidates.some((o) =>
-      o !== k &&
-      (segs[o].bytes.length > segs[k].bytes.length ||
-        (segs[o].bytes.length === segs[k].bytes.length && o < k)) &&
-      restates(segs[o].bytes, segs[k].bytes)
-    )
-  );
-  if (recognised.length === 0) return [];
-
-  if (recognised.length === 1) {
-    const s = segs[recognised[0]];
-    if (dominates(s.j - s.i, queryLen)) {
-      // THE PRODUCT DOES NOT VOICE THE ASK.  Around a dominating form, an
-      // edge run of scaffolding a window long is the question's ASK (`Why
-      // did … 's wife die?`): the answer is the form's replacement alone —
-      // voicing the ask would also make the walk read it as said.  Shorter
-      // runs are glue (`2+2.` → `4.`), and the question's own punctuation is
-      // the rewrite's.
-      let pre = 0, post = 0;
-      for (let k = 0; k < recognised[0]; k++) pre += segs[k].bytes.length;
-      for (let k = recognised[0] + 1; k < segs.length; k++) {
-        post += segs[k].bytes.length;
-      }
-      if (pre >= W || post >= W) return [s];
-      return segs.filter((_, k) => !restated[k]);
-    }
-    return [s];
-  }
-  const lo = recognised[0];
-  const hi = recognised[recognised.length - 1];
-  return segs.slice(lo, hi + 1).filter((_, k) => !restated[lo + k]);
-}
-
-/** The SCAFFOLDING of a lifted answer: the spans of the question it carries
- *  through that nothing recognised (see {@link liftAnswerParts}).
- *
- *  ONLY RUNS OF AT LEAST ONE WINDOW COUNT.  Not all carried-through
- *  bytes are a failure to explain: a period, a question mark, the space
- *  between two fused topics are GLUE — they belong to the answer's surface,
- *  and dropping them to look better-derived would be a worse answer, not a
- *  more honest one.  A substantive phrase the derivation never explained
- *  ("famous for") is a different claim entirely.
- *
- *  W is the line between them, and it is the same line the rest of the mind
- *  already draws: below one window byte overlap is chance, not evidence
- *  (see recognition's site floor).
- *  Counting every scaffolding byte instead — which is what this did first —
- *  made punctuation preservation lose a tie it should win, and test/00's
- *  "period preserved" / "question mark preserved" caught it immediately. */
-export function liftedScaffolding(
-  segs: Seg[],
-  queryLen: number,
-  query: Uint8Array,
-  W: number,
-  equate: ((b: Uint8Array) => Uint8Array) | null,
-): Span[] {
-  // MEASURED PER CONTIGUOUS RUN, not per span.  A PASS span is one BYTE — the
-  // cover charges unrecognised bytes individually — so asking whether a single
-  // span reaches W would find no run ever, whatever the query.  " famous for"
-  // arrives as eleven one-byte spans in a row and is one eleven-byte run.
-  return unionSpans(
-    liftAnswerParts(segs, queryLen, query, W, equate)
-      .flatMap((s): Span[] => s.rec ? [] : [[s.i, s.j]]),
-    0,
-  ).filter(([a, b]) => b - a >= W);
-}
-
-/** Lift the answer out of the cover for think: the recognised region, free of
- *  the asker's surrounding (unrecognised) framing — and free of any chosen
- *  span that only RESTATES content the query already contains (see {@link
- *  segRestatesQuery}).  A restating span is excluded from both the framing
- *  (lo/hi) decision and the final concatenation: it is stale, not a second
- *  answer, but the OTHER spans a derivation chose are independent evidence
- *  and must not be discarded along with it. */
-export function liftAnswer(
-  segs: Seg[],
-  queryLen: number,
-  query: Uint8Array,
-  W: number,
-  equate: ((b: Uint8Array) => Uint8Array) | null,
-): Uint8Array | null {
-  // ONE selection rule, in {@link liftAnswerParts} — this is its join.  An
-  // answer and the accounting of it read the same parts.
-  const parts = liftAnswerParts(segs, queryLen, query, W, equate);
-  if (parts.length === 0) return null;
-  return concatBytes(parts.map((x) => x.bytes));
-}

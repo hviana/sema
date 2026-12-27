@@ -708,7 +708,7 @@ function farthestEnds(
 export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
   const regions: Region[] = [];
   // A region that DOMINATES the query (covers more than half — the shared
-  // {@link dominates} test liftAnswer uses for a span that swallows its
+  // {@link dominates} test the cover's answer uses for a span that swallows its
   // surroundings) can never itself discriminate between several topics the
   // query weaves; voting with it only when it is the sole structure (no
   // narrower region exists) keeps a flat/short query's single point of

@@ -75,7 +75,7 @@ asked for nothing are kept across re-covers.
 - **What the question already says is no answer**: a chosen span whose followed
   bytes the question holds elsewhere (a prior turn's continuation, said later in
   the same question) is trimmed and not accounted, and the other spans stay
-  (`segRestatesQuery`).
+  (`voicedParts`, the one selection of what a cover voices).
 - **Evidence travels**: the spans that named a followed site's step are
   accounted (`askedEvidence`).
 - **`used` is declared**, the facts composed, never inferred (`John II` is not
@@ -93,7 +93,8 @@ form. `join` belongs to `confluence`, not to `cover`.
 
 - `test/09` — edge following and hop semantics.
 - `test/22` — a partial result is the pivot into the next fact.
-- `test/45` — a restated span is trimmed; the other spans stay.
+- `test/45` — a restated span is trimmed; the other spans stay; what one part
+  says no other says again, wherever its topic stands.
 - `test/151` — connectors and concept hops resolved where the search reaches
   them; dominance.
 - `test/154` — an unasked fragment voices nothing; a site held only under the
