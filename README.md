@@ -1,10 +1,5 @@
 <div align="center">
 
-<table align="center">
-<tr>
-<td>
-<h6>
-
 ```
 ███████╗ ███████╗ ███╗   ███╗  █████╗
 ██╔════╝ ██╔════╝ ████╗ ████║ ██╔══██╗
@@ -14,23 +9,14 @@
 ╚══════╝ ╚══════╝ ╚═╝     ╚═╝ ╚═╝  ╚═╝
 ```
 
-</h6>
-</td>
-</tr>
-</table>
-
 # The mind without weights.
 
 **A reasoning engine grounded in a _vector-symbolic architecture_ and
 _instance-based memory_ — not in billions of trained parameters.**
 
-<kbd>&nbsp;⬡&nbsp;No&nbsp;weights.&nbsp;</kbd>
-<kbd>&nbsp;⬡&nbsp;No&nbsp;gradients.&nbsp;</kbd>
-<kbd>&nbsp;⬡&nbsp;No&nbsp;training&nbsp;loop.&nbsp;</kbd>
-<kbd>&nbsp;⬡&nbsp;No&nbsp;neural&nbsp;network.&nbsp;</kbd>
-<kbd>&nbsp;⬡&nbsp;No&nbsp;GPU.&nbsp;</kbd>
+No weights. No gradients. No training loop. No neural network. No GPU.
 
-♻️ `Deterministic` &nbsp;·&nbsp; 🔍 `Auditable` &nbsp;·&nbsp; ⚡ `CPU-only`
+`Deterministic` · `Auditable` · `CPU-only`
 
 [![npm version](https://img.shields.io/npm/v/@hviana/sema.svg)](https://www.npmjs.com/package/@hviana/sema)
 
@@ -39,7 +25,7 @@ _instance-based memory_ — not in billions of trained parameters.**
 <a href="#-it-chooses-how-to-think"><kbd>&nbsp;It&nbsp;chooses&nbsp;how&nbsp;to&nbsp;think&nbsp;</kbd></a>
 <a href="#-why-sema"><kbd>&nbsp;Why&nbsp;Sema&nbsp;</kbd></a>
 <a href="#-see-it-think"><kbd>&nbsp;See&nbsp;it&nbsp;think&nbsp;</kbd></a>
-<a href="#-learn-it-in-one-pass"><kbd>&nbsp;Learn&nbsp;it&nbsp;in&nbsp;one&nbsp;pass&nbsp;</kbd></a>
+<a href="#-learn-it-in-one-pass"><kbd>&nbsp;Learn&nbsp;it&nbsp;in&nbsp;one&nbsp;pass&nbsp;</kbd></a><br>
 <a href="#-where-it-matters"><kbd>&nbsp;Where&nbsp;it&nbsp;matters&nbsp;</kbd></a>
 <a href="#-try-it--one-file-zero-setup"><kbd>&nbsp;Try&nbsp;it&nbsp;</kbd></a>
 <a href="#-research-it--one-skill"><kbd>&nbsp;Research&nbsp;it&nbsp;</kbd></a>
@@ -57,13 +43,22 @@ _instance-based memory_ — not in billions of trained parameters.**
 > opposite: it **keeps your knowledge as knowledge** — content-addressed,
 > inspectable, exact — and _reasons_ over it on demand. The store **is** the
 > model. What it knows, you can read. Why it answered, you can trace.
->
-> The difference is not a matter of degree. A trained model's meanings are real,
-> but nothing in it records where they came from — provenance is diffused across
-> an entire training run rather than kept. Sema's meanings are assembled from
-> **enumerable events**, and the record is the mechanism: for any concept it
-> holds, you can list what taught it, and in what role.
->
+
+</td>
+</tr>
+</table>
+
+The difference is not a matter of degree. A trained model's meanings are real,
+but nothing in it records where they came from — provenance is diffused across
+an entire training run rather than kept. Sema's meanings are assembled from
+**enumerable events**, and the record is the mechanism: for any concept it
+holds, you can list what taught it, and in what role.
+
+<table>
+<tr>
+<td>
+
+> [!NOTE]
 > Formally, Sema is a **non-parametric, instance-based reasoning system**: a
 > Vector Symbolic Architecture (Plate 1995; Kanerva 2009) over a
 > content-addressable memory, with inference by weighted automated deduction
@@ -98,9 +93,10 @@ _instance-based memory_ — not in billions of trained parameters.**
 
 <h2 align="center">✦ It chooses how to think</h2>
 
-A question can be answered in more than one way, and the ways are not
-interchangeable. Sema holds several, lets them compete, and takes the one that
-leaves the least of your question unaccounted for.
+<h3 align="center">A question can be answered in more than one way,<br>and the ways are not interchangeable.</h3>
+
+Sema holds several, lets them compete, and takes the one that leaves the least
+of your question unaccounted for.
 
 <div align="center">
 
@@ -186,9 +182,10 @@ something will always, eventually, produce fiction.
 
 <table>
 <tr>
-<td width="50%" valign="top">
+<td align="center" valign="top"><h2>🧩</h2></td>
+<td valign="top">
 
-<h3 align="center">🧩<br>Symbolic, not statistical</h3>
+### Symbolic, not statistical
 
 Everything stored carries a vector for what it is _made of_; anything that takes
 part in a fact carries a second for the **company it keeps**. The first makes
@@ -197,9 +194,12 @@ whose spellings have nothing to do with each other. Meaning here is assembled
 and readable, not smeared across a weight matrix.
 
 </td>
-<td width="50%" valign="top">
+</tr>
+<tr>
+<td align="center" valign="top"><h2>🔍</h2></td>
+<td valign="top">
 
-<h3 align="center">🔍<br>Fully auditable</h3>
+### Fully auditable
 
 Every answer is a **derivation** over explicit facts. No black box. Trace any
 output back to the exact deposits that produced it — a hard requirement for
@@ -208,18 +208,22 @@ regulated, high-stakes, and safety-critical deployments.
 </td>
 </tr>
 <tr>
-<td width="50%" valign="top">
+<td align="center" valign="top"><h2>♻️</h2></td>
+<td valign="top">
 
-<h3 align="center">♻️<br>Deterministic & reproducible</h3>
+### Deterministic & reproducible
 
 Same seed + same bytes → **identical result, every time.** No temperature, no
 sampling, no drift between runs. Reproducibility is a property of the
 architecture, not a flag you toggle.
 
 </td>
-<td width="50%" valign="top">
+</tr>
+<tr>
+<td align="center" valign="top"><h2>📐</h2></td>
+<td valign="top">
 
-<h3 align="center">📐<br>Nothing tuned</h3>
+### Nothing tuned
 
 **No threshold is a chosen number.** Every bar the system decides on is derived
 from the representation's own geometry — its dimension, its perception window,
@@ -230,17 +234,21 @@ resembling someone else's.
 </td>
 </tr>
 <tr>
-<td width="50%" valign="top">
+<td align="center" valign="top"><h2>⚡</h2></td>
+<td valign="top">
 
-<h3 align="center">⚡<br>Instant training</h3>
+### Instant training
 
 Training **is** depositing — one pass, no epochs, no gradient descent, no
 fine-tuning jobs. Teach it a fact and it knows the fact. Now.
 
 </td>
-<td width="50%" valign="top">
+</tr>
+<tr>
+<td align="center" valign="top"><h2>🔒</h2></td>
+<td valign="top">
 
-<h3 align="center">🔒<br>Total data sovereignty</h3>
+### Total data sovereignty
 
 Runs entirely on **your** hardware. No API calls, no telemetry, no weights to
 leak. Everything a trained mind knows lives in a few files on your disk.
@@ -403,27 +411,28 @@ Pablo Picasso co-founded the Cubist movement
 
 <h2 align="center">✦ Learn it in one pass</h2>
 
-There is no training phase distinct from using it. **Depositing _is_ learning**,
-and a fact is available the instant it lands.
+<h3 align="center">There is no training phase distinct from using it.</h3>
+
+**Depositing _is_ learning**, and a fact is available the instant it lands.
 
 <div align="center">
 
 <table>
 <tr>
-<td nowrap>📥 <b>To teach it</b></td>
-<td>Hand it the fact. One pass. No epochs, no GPU, no fine-tuning window.</td>
+<td align="center"><h3>📥</h3></td>
+<td><b>To teach it</b><br>Hand it the fact. One pass. No epochs, no GPU, no fine-tuning window.</td>
 </tr>
 <tr>
-<td nowrap>✏️ <b>To correct it</b></td>
-<td>Deposit the correction — a write, not a retraining run. Nothing is erased; the evidence is weighed.</td>
+<td align="center"><h3>✏️</h3></td>
+<td><b>To correct it</b><br>Deposit the correction — a write, not a retraining run. Nothing is erased; the evidence is weighed.</td>
 </tr>
 <tr>
-<td nowrap>🔁 <b>To repeat it</b></td>
-<td>Teaching the same thing twice creates nothing new — identity is content.</td>
+<td align="center"><h3>🔁</h3></td>
+<td><b>To repeat it</b><br>Teaching the same thing twice creates nothing new — identity is content.</td>
 </tr>
 <tr>
-<td nowrap>📦 <b>To scale it</b></td>
-<td>Storage grows with <i>distinct</i> content, never with volume.</td>
+<td align="center"><h3>📦</h3></td>
+<td><b>To scale it</b><br>Storage grows with <i>distinct</i> content, never with volume.</td>
 </tr>
 </table>
 
@@ -453,8 +462,9 @@ and a fact is available the instant it lands.
 
 <h2 align="center">✦ Where it matters</h2>
 
-Not "faster than an LLM" — **possible where an LLM is not.** Each of these
-sectors is blocked by a requirement no sampled model can meet.
+<h3 align="center">Not "faster than an LLM" —<br>possible where an LLM is not.</h3>
+
+Each of these sectors is blocked by a requirement no sampled model can meet.
 
 <table>
 <tr>
@@ -535,8 +545,9 @@ sectors is blocked by a requirement no sampled model can meet.
 
 <h2 align="center">✦ Try it — one file, zero setup</h2>
 
-A **self-contained app** that opens a **web chat with Sema**. Download, run,
-start talking — no install, no runtime, no API key.
+<h3 align="center">A self-contained app that opens a web chat with Sema.</h3>
+
+Download, run, start talking — no install, no runtime, no API key.
 
 <div align="center">
 
@@ -623,16 +634,44 @@ mkdir -p .claude/skills &&
 
 <h2 align="center">✦ Learn more</h2>
 
-| Document                                                                             | What's inside                                                                                                                                          |
-| :----------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📘 **[docs/INDEX.md](docs/INDEX.md)**                                                | Architecture docs: single-system laws (docs/architecture/), mechanisms, invariants, and harness gates — the entry point for theory and implementation. |
-| 🛠️ **[AGENTS.md](AGENTS.md)**                                                        | The development manual: repo layout, build/test, internals, invariants, and recipes for extending the system.                                          |
-| 🎓 **[CITATION.cff](CITATION.cff)**                                                  | How to cite Sema in academic work.                                                                                                                     |
-| ⚖️ **[LICENSE.md](LICENSE.md)**                                                      | PolyForm Noncommercial License 1.0.0.                                                                                                                  |
-| 📚 **[DATASETS.md](DATASETS.md)**                                                    | Training corpora: provenance, per-corpus attribution, and how a trained memory file is licensed.                                                       |
-| 💼 **[COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md)**                                | Commercial licensing terms and contact.                                                                                                                |
-| 🤗 **[Trained examples](https://huggingface.co/buckets/hviana/sema-trained-v1)**     | Pre-trained memory files you can download and use directly.                                                                                            |
-| 💿 **[Binary examples](https://huggingface.co/buckets/hviana/sema-binary-examples)** | Ready-to-run web chat apps for Windows, Mac, and Linux — one file, no install.                                                                         |
+<table>
+<tr>
+<th></th>
+<th align="left">Document · What's inside</th>
+</tr>
+<tr>
+<td align="center"><h3>📘</h3></td>
+<td><b><a href="docs/INDEX.md">docs/INDEX.md</a></b><br>Architecture docs: single-system laws (docs/architecture/), mechanisms, invariants, and harness gates — the entry point for theory and implementation.</td>
+</tr>
+<tr>
+<td align="center"><h3>🛠️</h3></td>
+<td><b><a href="AGENTS.md">AGENTS.md</a></b><br>The development manual: repo layout, build/test, internals, invariants, and recipes for extending the system.</td>
+</tr>
+<tr>
+<td align="center"><h3>🎓</h3></td>
+<td><b><a href="CITATION.cff">CITATION.cff</a></b><br>How to cite Sema in academic work.</td>
+</tr>
+<tr>
+<td align="center"><h3>⚖️</h3></td>
+<td><b><a href="LICENSE.md">LICENSE.md</a></b><br>PolyForm Noncommercial License 1.0.0.</td>
+</tr>
+<tr>
+<td align="center"><h3>📚</h3></td>
+<td><b><a href="DATASETS.md">DATASETS.md</a></b><br>Training corpora: provenance, per-corpus attribution, and how a trained memory file is licensed.</td>
+</tr>
+<tr>
+<td align="center"><h3>💼</h3></td>
+<td><b><a href="COMMERCIAL-LICENSE.md">COMMERCIAL-LICENSE.md</a></b><br>Commercial licensing terms and contact.</td>
+</tr>
+<tr>
+<td align="center"><h3>🤗</h3></td>
+<td><b><a href="https://huggingface.co/buckets/hviana/sema-trained-v1">Trained examples</a></b><br>Pre-trained memory files you can download and use directly.</td>
+</tr>
+<tr>
+<td align="center"><h3>💿</h3></td>
+<td><b><a href="https://huggingface.co/buckets/hviana/sema-binary-examples">Binary examples</a></b><br>Ready-to-run web chat apps for Windows, Mac, and Linux — one file, no install.</td>
+</tr>
+</table>
 
 <br>
 
