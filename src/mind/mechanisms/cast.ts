@@ -109,7 +109,7 @@ export async function counterfactualTransfer(
     return [];
   };
   const { held, content } = pre;
-  const { roots } = await pre.attention();
+  const { roots } = await pre.attention(), proposed = await pre.proposed();
   const points: Point[] = (await pre.weave()).points.map((p) => ({
     anchor: p.anchor,
     spans: p.runs.map((r): [number, number] => [r.qs, r.qe]),
@@ -176,10 +176,11 @@ export async function counterfactualTransfer(
   const seated = argmaxBy(
     both.flatMap((pair) => {
       const [first, second] = [pair.first.anchor, pair.second.anchor];
-      // Asked of itself, the first has nothing displaced.
-      const at = held.alike(first, second) || held.asks(first, [first, second])
+      // Where the question asks both, nothing is displaced.
+      const at = held.alike(first, second) ||
+          [first, second].every((id) => held.asks(id, [first, second]))
         ? null
-        : held.opening(first, second);
+        : held.opening(first, second, proposed);
       if (at === null) return [];
       const form = read(ctx, pair.first.anchor);
       const said = reseated(form, at.seat, at.put, ctx.space.maxGroup);
@@ -243,7 +244,8 @@ export async function counterfactualTransfer(
     pairs.filter(({ first, second, secondNamed }) => {
       if (
         first !== dominant ||
-        !held.names(second.anchor, secondNamed) ||
+        !held.names(second.anchor, proposed, secondNamed) ||
+        held.full(second.anchor) && held.asks(second.anchor, proposed) ||
         held.writesAll(dominant.anchor) && held.writesAll(second.anchor)
       ) return false;
       const form = offsetCanon(ctx, read(ctx, second.anchor));

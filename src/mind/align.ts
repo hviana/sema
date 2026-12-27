@@ -182,18 +182,21 @@ export function longestRun(
   return sharedStretches(ctx, query, ct)[0] ?? null;
 }
 
-/** The runs two streams share in ONE order: the longest stretch they share, and
- *  the same of what stands before it on both sides and of what stands after.  A
+/** The runs two streams share in ONE order: the longest stretch they share, of
+ *  those as long the one the query says most by (`says`, else the first), and the
+ *  same of what stands before it on both sides and of what stands after.  A
  *  stretch that reaches into one already kept is cut there, not dropped: two
  *  parts often share the byte they meet at. */
 export function orderedRuns(
   ctx: MindContext,
   query: Uint8Array,
   ct: Uint8Array,
+  says: (run: Span) => number = () => 0,
 ): Array<{ qs: number; qe: number; cs: number }> {
   type Stretch = { qs: number; cs: number; len: number };
   const runs: Array<{ qs: number; qe: number; cs: number }> = [];
   const least = Math.min(ctx.space.maxGroup, ct.length);
+  const said = ({ qs, len }: Stretch): number => says([qs, qs + len]);
   /** Where the query writes a run of the other that it writes several times: of
    *  those before `end`, the one the next run of the other stands nearest after;
    *  the first, where nothing tells. */
@@ -232,21 +235,19 @@ export function orderedRuns(
       for (let i = done; i < all.length; i++) {
         const { qs, cs, len } = all[i];
         // Cut to the part a stretch only shortens.
-        if (
-          best !== null &&
-          (len < best.len || (len === best.len && qs >= best.qs))
-        ) break;
+        if (best !== null && len < best.len) break;
         if (qs + len - q0 < least || cs + len - c0 < least) {
           if (i === done) done++;
           continue;
         }
         const from = Math.max(0, q0 - qs, c0 - cs);
         const cut: number = Math.min(len, q1 - qs, c1 - cs) - from;
+        if (cut < least) continue;
+        const run = { qs: qs + from, cs: cs + from, len: cut };
         if (
-          cut >= least &&
-          (best === null || cut > best.len ||
-            (cut === best.len && qs + from < best.qs))
-        ) best = { qs: qs + from, cs: cs + from, len: cut };
+          best === null ||
+          (cut - best.len || said(run) - said(best) || best.qs - run.qs) > 0
+        ) best = run;
       }
       if (best === null) return;
       const { cs, len } = best;

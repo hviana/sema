@@ -751,7 +751,7 @@ export function fusionLayer(
         (own === null ||
           !ctx.store.nextFirst(id, hubBound(ctx)).includes(own))
       )
-      .flatMap((id) => pre.held.spans(id, proposed));
+      .flatMap((id) => pre.held.spans(id));
     for (const piece of pieces) {
       if (piece.bytes !== primary) continue;
       piece.start = placeOf(state.accounted, others)?.[0] ?? query.length;

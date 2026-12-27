@@ -196,6 +196,16 @@ export class Precomputed {
         Math.min(WINDOW_MASS, content.own, c.own);
   }
 
+  private _near?: Promise<readonly number[]>;
+  /** What is proposed without a climb: the nearest gists, and the forms the
+   *  question writes in full. */
+  near(): Promise<readonly number[]> {
+    return this._near ??= this.resonance().then((hits) => [
+      ...hits.map((h) => h.id),
+      ...this.rec.sites.map((s) => s.payload),
+    ]);
+  }
+
   private _proposed?: Promise<readonly number[]>;
   /** The forms the response proposes as what the question asks: the nearest
    *  gists, and the climb's points of attention.  Votes and gists say where to
@@ -205,7 +215,7 @@ export class Precomputed {
       const roots = hits.some((h) => this.isNear(h))
         ? (await this.attention()).roots
         : [];
-      return [...hits.map((h) => h.id), ...roots.map((r) => r.anchor)];
+      return [...await this.near(), ...roots.map((r) => r.anchor)];
     });
   }
 

@@ -76,7 +76,7 @@ async function isTheQuestion(
   if (itself !== null && (id === itself || ctx.store.hasNext(itself))) {
     return id === itself;
   }
-  const near = (await pre.resonance()).map((h) => h.id);
+  const near = await pre.near();
   return pre.held.is(id, near) ||
     (pre.spelled().includes(id) && pre.held.asks(id, near)) ||
     (await pre.reworded()).includes(id);
@@ -119,7 +119,7 @@ export function licence(
   const form = read(ctx, id, phraseCap(query.length, ctx.space.maxGroup) + 1);
   const as = licensedReading(ctx, form);
   const held = as === null ? pre.held : new Held(ctx, as.bytes);
-  const spans = held.spans(id, proposed);
+  const spans = held.spans(id);
   const rival = held.against(id, proposed);
   const { within } = pre;
   const isForm = as !== null || !held.full(id) || spans.length !== 1 ||
@@ -128,8 +128,9 @@ export function licence(
   // one writes in place of a part of it is no less there, unless the stretch is
   // a piece of what this one alone tells.
   const asked = rival === null && isForm &&
-    !(within !== undefined && within.answered === null &&
-      within.replaces(id, proposed) && !held.isOnlyOf(id, proposed));
+    !(within !== undefined &&
+      (within.answered === null && within.replaces(id) ||
+        within.ofAnother(id, within.proposed)));
   // One that writes some of a form may leave to the question it is cut from what
   // that one says for both: `… of France and Germany?`; what a premise answered
   // is missing from it, whatever it writes there.  That one is read among what was proposed for it too: what another
@@ -137,7 +138,7 @@ export function licence(
   const whole = !asked && isForm && within !== undefined &&
     spans.length > 0 &&
     (within.answered !== null ||
-      !held.replaces(id, proposed) && !held.fills(id)) &&
+      !held.replaces(id)) &&
     within.asks(id, proposed) && within.asks(id, within.proposed);
   if (
     !asked && !whole ||
@@ -191,17 +192,17 @@ async function licenceOfRest(
   const says = saysIn(query);
   const [rest] = unexplainedSpans(
     query.length,
-    others.flatMap((other) => pre.held.spans(other, proposed)),
+    others.flatMap((other) => pre.held.spans(other)),
   ).sort((a, b) => says([b]) - says([a]));
   if (rest === undefined) return null;
   const held = new Held(ctx, query.subarray(...rest));
   // What the others explain may be what the question puts in the place of a piece
   // of this one, which the rest then only seems to ask.
-  if (!held.asks(id, proposed) || pre.held.replaces(id, proposed)) return null;
+  if (!held.asks(id, proposed) || pre.held.replaces(id)) return null;
   return {
     id,
     held,
-    accounted: held.spans(id, proposed).map((
+    accounted: held.spans(id).map((
       [s, e],
     ) => [rest[0] + s, rest[0] + e]),
     moves: CONCEPT,
@@ -217,10 +218,11 @@ function isNamed(
   ctx: MindContext,
   query: Uint8Array,
   pre: Precomputed,
+  proposed: readonly number[],
   told: boolean,
   { form, by }: NonNullable<MechanismResult["names"]>[number],
 ): boolean {
-  return (told ? pre.held.names(form, by) : pre.held.quotes(form, by)) &&
+  return (told ? pre.held.names(form, proposed, by) : pre.held.quotes(form, by)) &&
     !answersOtherQuestions(ctx, form, read(ctx, form).length);
 }
 
@@ -308,13 +310,13 @@ export async function judge(
     return said.length >= ctx.space.maxGroup &&
       indexOf(r.bytes, said, 0) >= 0 && indexOf(query, said, 0) < 0;
   };
-  const stranger = named.find((n) =>
-    !isNamed(ctx, query, pre, tells(n.form), n)
-  );
-  if (stranger !== undefined) {
+  for (const n of named) {
+    if (isNamed(ctx, query, pre, await pre.proposed(), tells(n.form), n)) {
+      continue;
+    }
     ctx.trace?.step(
       "notNamed",
-      [rItem(query, "query"), rNode(ctx, stranger.form, "form")],
+      [rItem(query, "query"), rNode(ctx, n.form, "form")],
       [],
       "refused — the answer speaks of a form the question does not name",
     );
@@ -347,7 +349,7 @@ export async function judge(
       )
       : [];
     if (next.length > 0) {
-      const owed = next.flatMap((id) => pre.held.spans(id, proposed));
+      const owed = next.flatMap((id) => pre.held.spans(id));
       return {
         ...r,
         premise: true,
@@ -355,9 +357,7 @@ export async function judge(
           .map(([s, e]) => [s, e]),
       };
     }
-    const facts = named.filter(({ form }) => leads(form))
-      .map(({ form }): [number, number] => [form, fact!]);
-    return pre.held.owes(used, facts, r.bytes, r.accounted, proposed)
+    return pre.held.owes(used, r.bytes, r.accounted, proposed)
       ? { ...r, premise: true }
       : r;
   }
@@ -371,7 +371,7 @@ export async function judge(
   }
   if (
     forms.length >= AGREEMENT && forms.every(leads) &&
-    pre.held.vary(forms, await pre.proposed())
+    pre.held.vary(forms)
   ) return isUnasked(ctx, query, pre, r.bytes, forms) ? null : r;
   const told: Licence[] = [], cited: number[] = [];
   for (const id of forms) {
@@ -381,8 +381,7 @@ export async function judge(
     else if (leads(id)) continue;
     else if (
       forms.length >= AGREEMENT && isCited(ctx, id, most) &&
-      pre.held.quotes(id) &&
-      !pre.held.isAnother(id, await pre.proposed())
+      forms.every((by) => by === id || pre.held.apart(id, by).length > 0)
     ) cited.push(id);
     else return null;
   }
@@ -392,7 +391,6 @@ export async function judge(
     return { ...r, premise: false, replaced: false };
   }
   if (isUnasked(ctx, query, pre, r.bytes, forms)) return null;
-  const proposed = await pre.proposed();
   const held = told.length === 1 ? told[0].held : pre.held;
   // What names the step from a form to what it leads to is explained with it,
   // and a form whose step is named is what the question is asked of.  Less than
@@ -411,18 +409,14 @@ export async function judge(
     leavesMost(ctx, query, r.bytes, accounted)
   ) return null;
   const ids = [...told.map((l) => l.id), ...cited];
-  // All of what is asked being a form, nothing else is asked of its fact.
-  const facts = told.some((l) => l.whole) ? [] : told.flatMap(({ id }) => {
-    const said = leads(id) ? fact! : guidedFirst(ctx, id);
-    return said === undefined ? [] : [[id, said] as [number, number]];
-  });
-  const premise = held.owes(ids, facts, r.bytes, accounted, proposed);
+  const proposed = await pre.proposed();
+  const premise = held.owes(ids, r.bytes, accounted, proposed);
   return {
     ...r,
     accounted,
     premise,
     replaced: premise ||
-      told.some((l) => !l.whole && l.held.replaces(l.id, proposed)),
+      told.some((l) => !l.whole && l.held.replaces(l.id)),
   };
 }
 
