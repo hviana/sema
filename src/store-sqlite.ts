@@ -3,9 +3,8 @@
 //
 // SQliteStore extends AbstractStore and implements only the bare essentials
 // required for database communication: SQL schema, prepared statements, and
-// VectorDatabase management. All domain logic — caching, dedup/merge
-// decisions, interior-node indexing, geometric halo scheduling, buffer
-// management — lives in the AbstractStore base class (store.ts).
+// VectorDatabase management. All domain logic — caching, dedup,
+// interior-node indexing, geometric halo scheduling, buffer management — lives in the AbstractStore base class (store.ts).
 //
 // Two clearly separated concerns, each with its OWN vector index:
 //
@@ -70,7 +69,7 @@ const SCHEMA_BASE = `
 -- 32-bit hash of the row's content key (leaf bytes, or the packed kid ids of a
 -- mixed branch). Indexing the hash instead of the blob itself means the lookup
 -- index stores ~9 bytes per node rather than a full copy of every leaf and kid
--- blob (which doubled the table); the point query fetches the h-candidates and
+-- blob (which would double the table); the point query fetches the h-candidates and
 -- verifies the actual blob, so collisions cost a fetch, never a wrong id.
 CREATE TABLE IF NOT EXISTS node (
   id   INTEGER PRIMARY KEY,
@@ -122,8 +121,7 @@ const SCHEMA_DERIVED = `
 -- open, rows with id >= upto (a crash's tail) are re-added by an incremental
 -- rowid-range scan, so the filter can NEVER be missing an inserted hash — a
 -- false negative would silently break hash-consing (duplicate mints), while
--- a false positive only costs the SQLite probe that was paid on every call
--- before the filter existed.
+-- a false positive only costs one SQLite probe.
 CREATE TABLE IF NOT EXISTS bloom (
   id   INTEGER PRIMARY KEY CHECK (id = 1),
   bits BLOB NOT NULL,
@@ -143,8 +141,8 @@ CREATE TABLE IF NOT EXISTS kid (
 ) WITHOUT ROWID;
 -- CONTAINMENT: the chunks a sub-span flat branch OVERLAPS (inside one, or across
 -- a boundary), for children that are not among any parent's kids list.  The
--- climb through them reads a window's neighbourhood.  Kept SEPARATE from kid so parents() — the structural climb — is
--- untouched; containersSlice() serves the climbing surface of orphan flat
+-- climb through them reads a window's neighbourhood.  Kept SEPARATE from kid so
+-- parents() — the structural climb — is untouched; containersSlice() serves the climbing surface of orphan flat
 -- branches durably (a session-local map would be lost on restart).
 -- LOG-STRUCTURED PACKED PAGES: a child's parents are int32-packed blobs split
 -- across (child, seq) rows.  A flush APPENDS one page holding only the NEW
@@ -152,17 +150,16 @@ CREATE TABLE IF NOT EXISTS kid (
 -- pages (byte concat; full dedup when a merge reaches the seq-0 base page), so
 -- page count stays O(log fan-in) and total merge I/O is amortized linear.
 -- This keeps the packed format's ~4 B/parent density (contain is ~11% of a
--- trained store; one B-tree cell per pair measured 2.3× larger) while fixing
--- the single-blob row's flaw: merging new parents into ONE row re-wrote the
--- child's WHOLE list per flush — quadratic in a hot window's corpus-sized
--- fan-in.  Transient duplicates may exist across pages until a base merge;
+-- trained store; one B-tree cell per pair measures 2.3× larger) without
+-- re-writing a child's WHOLE list per flush, which a single row per child would
+-- cost — quadratic in a hot window's corpus-sized fan-in.  Transient duplicates may exist across pages until a base merge;
 -- the store's reader (containersSlice()) dedups.
 -- The (child, seq) key is packed into the INTEGER PRIMARY KEY (rowid) as
 -- child·2^8 + seq — exact in a JS double for every valid id, and a child's
 -- pages are one contiguous rowid range.  The geometric merge bounds live page
 -- counts (and thus seq) to O(log fan-in) ≪ 2^8, and a narrow band keeps the
--- rowid varint within ~1 byte of the bare child id.  A rowid table, NOT a WITHOUT ROWID one: index B-tree cells cap at
--- ~¼ page, so at 1 KiB pages any child beyond ~55 parents would spill each
+-- rowid varint within ~1 byte of the bare child id.  A rowid table, NOT a
+-- WITHOUT ROWID one: index B-tree cells cap at ~¼ page, so at 1 KiB pages any child beyond ~55 parents would spill each
 -- page row onto a mostly-empty overflow page (measured +26% table size).
 CREATE TABLE IF NOT EXISTS contain (
   id      INTEGER PRIMARY KEY,
@@ -289,7 +286,7 @@ export class SQliteStore extends AbstractStore implements Store {
 
   // ── the two SEPARATE vector indices ───────────────────────────────────
   private content: VectorDatabase | null = null; // STORAGE: node gists
-  private halos: VectorDatabase | null = null; // CACHE:   halo gists
+  private halos: VectorDatabase | null = null; // COMPANY: halos
 
   private sqlite: DatabaseSync | null = null;
   /** The derived layer's connection: `<stem>.derived.sqlite`. */
@@ -385,10 +382,9 @@ export class SQliteStore extends AbstractStore implements Store {
       // tight gist clusters (mixture recall@10 37.5% vs 39.0%, self-recall
       // 69% vs 76%; rabitq test 2a), and the codes on disk are independent of
       // it, so existing stores adopt the sharper setting on reopen.  The one
-      // decision the sharper ranking exposed — a saturated hub winning a
-      // sub-noise rank tie and silencing its region — is handled by the
-      // tie-band saturation fallback in attention.ts, which is derived from
-      // the estimator's own margin noise rather than tuned to a bit width.
+      // decision that depends on it — a saturated hub winning a sub-noise rank tie
+      // and silencing its region — is attention.ts's tie-band fallback, derived
+      // from the estimator's own margin noise, not from a bit width.
       queryBits: this.opts.queryBits ?? 8,
       seed: this.vectorSeed,
       cacheSizeMb: this.vectorCacheMb,
@@ -412,11 +408,9 @@ export class SQliteStore extends AbstractStore implements Store {
     db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
     // SQLite's autocheckpoint default is 1000 PAGES — 1 MiB at this store's
     // 1 KiB page size — so at training write rates nearly every batch commit
-    // crossed the threshold and paid a synchronous checkpoint: random writes
-    // into a GB-scale main file, with the hottest B-tree pages copied out on
-    // every commit instead of being coalesced across commits in the WAL.
-    // Profiled on a 7.5M-node store: ~114 ms PER COMMIT, ~19% of ingest
-    // wall-clock.  16 MiB of WAL between checkpoints coalesces hot-page
+    // would cross the threshold and pay a synchronous checkpoint: random writes
+    // into a GB-scale main file (on a 7.5M-node store ~114 ms PER COMMIT, ~19%
+    // of ingest wall-clock).  64 MiB of WAL between checkpoints coalesces hot-page
     // rewrites and amortizes the checkpoint's fixed cost; crash-safety is
     // unchanged (WAL recovery replays it), the only trade is a bounded,
     // fixed-size WAL file.
@@ -456,7 +450,7 @@ export class SQliteStore extends AbstractStore implements Store {
 
     // Recover D from a previous run so loadFromStore() can bootstrap with any
     // default — the real value is read from meta before vector indices load.
-    // The meta table always exists here (SCHEMA above creates it), so these
+    // The meta table always exists here (SCHEMA_BASE creates it), so these
     // reads run bare: a throw is a genuine storage fault, and swallowing it
     // would let the store proceed with a default D/maxGroup that silently
     // disagrees with what training persisted.
@@ -545,8 +539,7 @@ export class SQliteStore extends AbstractStore implements Store {
 
     // Ids are dense (0,1,2,…) and never deleted, so MAX(id)+1 IS the next id
     // — one rightmost B-tree descent on the rowid, O(log n).  (COUNT(*) gives
-    // the same value but scans every leaf page, so open time grew linearly
-    // with the store; a per-row scan into a Set was worse still.)
+    // the same value but scans every leaf page.)
     this._nextId = ((this.sqlite.prepare(
       "SELECT MAX(id) AS m FROM node",
     ).get() as { m: number | null }).m ?? -1) + 1;
@@ -1360,8 +1353,7 @@ export class SQliteStore extends AbstractStore implements Store {
   ): void {
     if (!this._selContentFrom) {
       // Content-bearing nodes are FLAT branches: leaf present, kids an
-      // empty (zero-length) blob — the same population PART 2 of the
-      // diagnostics calls "distinct content spans".
+      // empty (zero-length) blob.
       this._selContentFrom = this.sqlite!.prepare(
         "SELECT id, leaf FROM node " +
           "WHERE id >= ? AND leaf IS NOT NULL " +

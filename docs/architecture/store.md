@@ -1,9 +1,9 @@
 # Store — A Content-Addressed DAG, One Owner of Its Logic
 
 > **Law:** a node is named by its content, and equal content is stored once.
-> `AbstractStore` (`src/store.ts`) owns every domain decision: dedup, merge,
-> indexing, containment, batching, caching and maintenance. A backend
-> (`store-sqlite.ts`) implements only thin `_db*`/`_vec*` wrappers.
+> `AbstractStore` (`src/store.ts`) owns every domain decision: dedup, indexing,
+> containment, batching, caching and maintenance. A backend (`store-sqlite.ts`)
+> implements only thin `_db*`/`_vec*` wrappers.
 
 ## Nodes
 
@@ -21,8 +21,8 @@ with distinct content, and every span the fold produced is addressable.
 
 `intern` runs three steps:
 
-1. **Exact dedup.** `findLeaf` or `findBranch` looks for equal content: a cache
-   first, then a durable probe, so dedup survives a cold cache or a resumed run.
+1. **Exact dedup.** `findLeaf` or `findBranch` looks for equal content in the
+   store itself, so a resumed run deduplicates like an unbroken one.
 2. **Same bytes, same node.** A branch whose children name nothing reuses the
    flat node over the same bytes: the same bytes have the same gist however they
    were folded (`fold-contract.md`).
@@ -38,8 +38,10 @@ with distinct content, and every span the fold produced is addressable.
   flush appends packed pages (`_dbAppendContain`) without rewriting the list.
   `containersSlice` pages its distinct parents.
 - **Gist index** (content) and **halo index** (company): RaBitQ-IVF ANN over
-  node ids. Gists wait in `_pendingGist` until `indexSubtree` promotes them in
-  batches; halos persist as exact sums (`halo-sketch.md`).
+  node ids. A gist waits in `_pendingGist`, or is folded again from the stored
+  node, until the node becomes a target (part of what an edge joins, a halo, a
+  deposit root, a second parent) and is indexed; halos persist as exact sums
+  (`halo-sketch.md`).
 - **Wholes.** A deposit records what it learnt whole (`markWhole`): context,
   continuation, bare experience; `learntWhole` probes it.
 - **Sketches.** `sketchGet`/`sketchPut` hold derived state: a miss costs time,
@@ -56,9 +58,8 @@ form is knowledge only if it continues somewhere or keeps company.
 - **Base** — written by ingestion alone: the nodes; the edges in learnt order,
   deposited and suffix-inherited; the wholes; the halos, one sum of episodes per
   node; the metadata.
-- **Derived** — rebuilt from the base: the reverse index (`kid`, and the wholes'
-  by length), containment, the canonical index, the sketches, the filters, and
-  the gist and halo indexes.
+- **Derived** — rebuilt from the base: the reverse index (`kid`), containment,
+  the canonical index, the sketches, the filters, and the gist and halo indexes.
 
 The base is what nothing else can replay: the halo counts the repetition of
 episodes, and the edges' order breaks ties, so neither is derived. Nor is an
@@ -76,8 +77,9 @@ does not, and an id is never minted again for other content. A layer found ahead
 (the base lost commits, or the file came with another base) is dropped whole.
 The open re-derives the reverse index; `Mind.repairDerived`, run before every
 ingest, the containment and the vectors of the deposits it had not seen, or all
-of them when the file was lost. The first deposit stamps the seed the vectors
-are written under.
+of them when the file was lost. The first opening stamps `W` and the first
+deposit the seed and `D` the vectors are written under; a later opening reads
+them back.
 
 ## Probes that do not grow with N
 
@@ -86,7 +88,7 @@ full scans are for maintenance only (`bounded-reads.md`). Flat lookups are
 hashed, then verified:
 
 - the backend's `_dbFlatMayExist` is a negative filter, so its `false` is exact.
-- `findFlatBranch` memoizes hits only, and a miss builds no key.
+- `findFlatBranch` is asked with a view of the bytes: a miss allocates nothing.
 - `flatSpans(bytes)` reads the content hash of any span off one buffer's prefix
   sums (a polynomial in an odd base, `bytes.ts`), so a sweep costs O(1) per
   probe instead of O(span): recognition's would hash O(n · reach²) bytes
@@ -116,10 +118,10 @@ capability. Without it, `resolve` has no equivalence fallback.
 Every in-memory cache is a budgeted `BoundedMap` (`caches.md`).
 
 `walThread` consolidates the logs on their own thread (`store-wal-worker.ts`):
-same files, each log capped at 256 MiB (`test/08`); a failed pass is retried,
-and a thread that ends hands consolidation back to the commits. The store never
-blocks on the thread: what needs its files (`close`, `clearDerived`) awaits its
-answer or its end.
+same files (`test/08`), and the writer ends a log grown past 256 MiB; a failed
+pass is retried, and a thread that ends hands consolidation back to the commits.
+The store never blocks on the thread: what needs its files (`close`,
+`clearDerived`) awaits its answer or its end.
 
 Maintenance is incremental:
 
