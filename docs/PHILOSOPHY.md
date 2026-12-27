@@ -26,9 +26,10 @@ leaves, and nothing of it stays behind.
 a deposit   ─▶ fold ─▶ nodes, edges ─────▶ gists, halos
                        what is there       where to look
                             ▼                   ▼
-a question  ─▶ fold ─▶ recognition ──▶ attention ──▶ readings
-                                                        ▼
-an answer   ◀── closure ◀── price ◀── licence ◀─────────┘
+a question  ─▶ fold ─▶ recognition ──▶ attention ──▶ readings ◀──┐
+                                                        ▼        │ what is
+an answer   ◀── closure ◀── price ◀── licence ◀─────────┘        │ still owed
+                   └─────────────────────────────────────────────┘
 ```
 
 Each step exists because the one before it left something unsolved, so the order
@@ -199,15 +200,16 @@ for what the structure is blind to: nearness of form, of use, of role.
 **How near is near** is measured against the medium itself, never chosen
 (`thresholds.md`). Random vectors meet at about `1/√D`, 0.03 at the default `D`
 = 1024, which is where the strangers above stand. So a resemblance counts at
-`3/√D`, and two halos share a concept at `0.5 + 0.5/√D`. The other bars are read
-off the window `W`, below which an overlap of bytes is an accident, and off the
-experience `N`, since what is rare among ten contexts is not what is rare among
-ten million. Nothing is fitted, so nothing expires as the memory grows, and a
-wrong answer indicts a law, never a parameter.
+`3/√D`, and two halos are taken for one use at `0.5 + 0.5/√D`. The other bars
+are read off the window `W`, below which an overlap of bytes is an accident, and
+off the experience `N`, since what is rare among ten contexts is not what is
+rare among ten million. Nothing is fitted, so nothing expires as the memory
+grows, and a wrong answer indicts a law, never a parameter.
 
 **What the vectors add to reasoning.** They add three things:
 
-- **Paraphrase:** a question one byte off its stored twin is found by its gist.
+- **Likeness:** a question one byte off its stored twin is found by its gist,
+  where its name finds nothing.
 - **Substitution:** one form may stand for another, and a form with no
   continuation of its own may borrow the other's. The record can show the two
   equivalent, by a stored pair that differs only in them and leads to one place,
@@ -343,16 +345,16 @@ Nothing has been said yet. How to go on depends on how the question stands to
 what is stored, and it may stand in several ways, none of which reduces to
 another. Each has its grounding mechanism:
 
-| The question…                                              | for example                                                          | is read by                    | which voices                                                                             |
-| ---------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------- |
-| is a stored form, or says what one says                    | `What is the capitol of France?`                                     | `recall`                      | what that form leads to                                                                  |
-| is the opening of exactly one                              | `The capital of France is`                                           | `prefix-completion`           | that form, whole                                                                         |
-| contains stored forms                                      | `Who wrote Hamlet? What is the capital of France?`                   | `cover`                       | what they lead to, composed by graph search                                              |
-| names two, each apart from the other                       | `What if the capital of France were Lyon?`                           | CAST, counterfactual transfer | one carried into the structure of the other: substitution, redirection, comparison       |
-| states conditions, or two things, that meet in no one fact | `Which material is translucent and featherlight?`                    | `confluence`                  | the thing where they meet                                                                |
-| repeats a frame around another filler                      | `How do I compile main.c?`, where others asked it of `hello.c`       | `reference`                   | the answer its instances agree on, with the asker's bytes where theirs carried their own |
-| holds its answer where a learnt context held its own       | `The dog is named Clover.`, where `The dog is named Rex.` gave `Rex` | `extraction`                  | the span that stands there                                                               |
-| asks for a computation                                     | `what is 2+2`                                                        | the ALU                       | the result                                                                               |
+| The question…                                              | for example                                                                | is read by                    | which voices                                                                             |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------- |
+| is a stored form, or says what one says                    | `What is the capitol of France?`                                           | `recall`                      | what that form leads to                                                                  |
+| is the opening of exactly one                              | `The capital of France is`                                                 | `prefix-completion`           | that form, whole                                                                         |
+| contains stored forms                                      | `Who wrote Hamlet? What is the capital of France?`                         | `cover`                       | what they lead to, composed by graph search                                              |
+| names two, each apart from the other                       | `What if the capital of France were Lyon?`                                 | CAST, counterfactual transfer | one set in the place of the other, or beside it: substitution, redirection, comparison   |
+| states conditions, or two things, that meet in no one fact | `Which material is translucent and featherlight?`                          | `confluence`                  | the thing where they meet                                                                |
+| repeats a frame around another filler                      | `How do I compile main.c?`, where others asked it of `hello.c`             | `reference`                   | the answer its instances agree on, with the asker's bytes where theirs carried their own |
+| holds its answer where a learnt context held its own       | `The meeting is in Geneva on Monday.`, where one in `Lisbon` gave `Lisbon` | `extraction`                  | the span that stands there                                                               |
+| asks for a computation                                     | `what is 2+2`                                                              | the ALU                       | the result                                                                               |
 
 Under the differences there is one operation: match a learnt structure, move
 along a learnt relation, and let a gate say whether the outcome may be voiced
@@ -362,32 +364,36 @@ they explain and what they did, and from here on only the declaration is judged,
 never who made it. The ALU's code lives apart to show that any mechanism can
 join (`mechanism-market.md`).
 
-**One judge.** To be near is not to be asked for. Whatever an answer was read
-off, one law says whether the question asks that form (`licence.md`). The form
-is laid on the question, and of each of its parts three things are read: what
-the question says of it, what it leaves out, and what it puts in that place
-instead. Every byte weighs the rarity of the windows it stands in, the same
-measure by which attention counted votes, so nobody has to say which words are
-grammar. The question asks a form when it says more of it than against it, and
-more of what sets it apart from each rival. The largest `planet` is no answer
-about the largest `ocean`: nearly everything is said, and what is put in place
-of the rest is what the form was about.
+**One judge.** To be near is not to be asked for. Whatever form an answer was
+read off, one law says whether the question _asks_ that form, so that what
+followed it is an answer (`licence.md`). The form is laid on the question, and
+of each of its parts three things are read: what the question says of it, what
+it leaves out, and what it puts in that place instead. Every byte weighs the
+rarity of the windows it stands in, the same measure by which attention counted
+votes, so nobody has to say which words are grammar. The question asks a form
+when it says more of it than against it, and more of what sets it apart from
+each rival. The largest `planet` is no answer about the largest `ocean`: nearly
+everything is said, and what is put in place of the rest is what the form was
+about.
 
 A form may be asked and still not be the answer, because the question goes on
 past it. It is then a **premise**: true, wanted, and no place to stop.
 
-**One price.** What is licensed weighs `moves + PASS·unaccounted`, and `PASS`,
-charged for each byte of the question left unexplained, outweighs any move
-(`cost-model.md`). The price is not confidence. It is how much of the question
-remains unaccounted for, so the winner is the reading that explains the most,
-not the one most eager to speak. When nothing accounts for the question, silence
-wins, and silence is a first-class answer.
+**One price.** An answer is reached by a _derivation_, a chain of steps that
+starts from what is stored. It weighs `moves + PASS·unaccounted`: its steps, and
+`PASS` for each byte of the question it leaves unexplained, which outweighs any
+step (`cost-model.md`). The price is not confidence. It is how much of the
+question remains unaccounted for, so the winner is the reading that explains the
+most, not the one most eager to speak. When nothing accounts for the question,
+silence wins, and silence is a first-class answer.
 
 The scale is the same at every level: whether to cover a byte, follow an edge or
 prefer one mechanism to another, the choice is always the lightest derivation.
 It also decides what is worth computing. Every mechanism declares the least it
 could cost, and one that can no longer win does not run. Even attention is spent
-only while something could still win by it.
+only while something could still win by it. And where one reading explains a
+stretch of the question that the best one leaves bare, the two are composed, and
+what they make together is weighed as one more candidate.
 
 In the example `cover` and `recall` arrive at the same fact by their own ways,
 `The director of Beat Girl is Edmond T. Gréville.`: one edge followed, and 27
@@ -399,10 +405,10 @@ the right to go on.
 **What is owed.** What the question says and the derivation has not yet said is
 owed to the asker, save the scaffolding: a step that repeats `is the` has told
 nothing. In the example the director has been told, and `born` is still owed. A
-step is admitted only if it moves to structure the derivation has not consumed,
-or carries something of what is owed (`closure.md`). So a chain neither circles
-nor wanders off to a fact nobody asked for. It ends when nothing is left to
-follow or owed, never at a count.
+step is admitted only if the question sends it on to something the derivation
+has not used yet, or if it carries something of what is owed (`closure.md`). So
+a chain neither circles nor wanders off to a fact nobody asked for. It ends when
+nothing is left to follow or owed, never at a count.
 
 **What names a step.** A node may lead to many facts, and the best supported
 need not be the one asked for. The question decides, and it need not have
@@ -434,11 +440,11 @@ result up by content: `Edmond T. Gréville place of birth` exists, and leads to
 Nice.
 
 Nothing here says that Gréville is _like_ Jackson. So far, one form could stand
-for another because it was the same, or because the record showed the two
-equivalent. Here a thing stands where another stood. That is a claim of
-**position**. It asserts the least of the three and reaches the furthest, and it
-is safe because content decides at the end whether there is anything in that
-place.
+for another because it was the same, or because the two were equivalent, shown
+so by the record or supposed so by use. Here a thing stands where another stood.
+That is a claim of **position**. It asserts the least of the three and reaches
+the furthest, and it is safe because content decides at the end whether there is
+anything in that place.
 
 What generalizes is the derivation, from a thing to its answer: keep what two
 instances share, put a variable where they differ. It may be a path of any
@@ -476,14 +482,15 @@ changed is the evidence, and each answer goes as far as its evidence goes.
 **In stored bytes, and the asker's.** An answer is voiced from what was kept,
 from what the asker wrote, put in a place the corpus shows open, or from what
 was computed. There is no other source of bytes. A form inside it may be said by
-the asker's own synonym, where the corpus licenses the swap. An answer built
-around the asker's words can say what no deposit says, and borrows no authority
-from any: it is declared as built, stands on what it explains of the question,
-and nothing extends it.
+the asker's own synonym, where the corpus licenses the swap. When the asker's
+words are set in a frame of the corpus, as in `Run gcc main.c`, the answer says
+what no deposit says, and borrows no authority from any. It is declared as
+built, it stands on what it explains of the question, and no further step may
+start from it.
 
-**With its derivation.** An answer is a path through a graph whose starting
-points are stored nodes and whose every step is a rule (`src/derive/`). Its
-trace replays byte for byte: all that is ever drawn at random comes from one
+**With its derivation.** An answer comes with the whole chain that led to it,
+from the stored nodes it started from, each step a rule applied (`src/derive/`).
+The chain replays byte for byte: all that is ever drawn at random comes from one
 seed, and ties are broken by the order of teaching, never by chance
 (`determinism.md`). To contest an answer is to point at the deposit, or the
 step, one disagrees with.
@@ -523,7 +530,8 @@ next can close:
 - **What everyone holds says nothing.** It is not followed, casts no vote, and
   pays no debt.
 - **One case is a fact, two are a pattern.** No relation is credited to a frame
-  on the strength of a single instance.
+  on the strength of a single instance. One example may lend its shape to what
+  the question itself puts in it; it never makes a rule.
 
 **The six invariants** (`AGENTS.md`) are the opening principle, defended. None
 is a separate wish:
