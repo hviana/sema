@@ -39,15 +39,12 @@ export const bindSeat = (space: Space, v: Vec, seat: number): Vec =>
 //
 // A halo is a superposition of EPISODE SIGNATURES: it answers "who does this
 // form keep company with", and two forms share a concept when they keep the
-// SAME company (the same partner nodes).  Pouring the partner's raw GIST was
-// an approximation of that: it worked while the hierarchical fold decorrelated
-// unrelated gists quickly, but any byte-overlap between partners leaks CONTENT
-// similarity into COMPANY similarity, silently shifting the halo null model
-// that conceptThreshold's derivation (unrelated halos ⇒ cosine 0 ± 1/√D)
-// depends on.  A signature makes the semantics exact and fold-independent:
-// a deterministic unit vector derived from the partner's IDENTITY, so two
-// halos correlate exactly as much as their company overlaps — never because
-// their partners merely contain similar bytes.
+// SAME company (the same partner nodes).  A signature is a deterministic unit
+// vector derived from the partner's IDENTITY, never its GIST: bytes that
+// partners share would leak CONTENT similarity into COMPANY similarity and shift
+// the null model conceptThreshold's derivation depends on (unrelated halos ⇒
+// cosine 0 ± 1/√D).  Two halos correlate exactly as much as their company
+// overlaps.
 //
 // Seeded by node id: ids are content-addressed mint order, stable for a given
 // corpus (including checkpoint/resume, which re-derives identical ids), and

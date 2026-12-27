@@ -21,9 +21,9 @@ unit is `1/√D`.
   told apart by more than one gram, `gramShare = 1/(|SCALES|·n)` (`kernel.ts`).
 - `significanceBar = 3/√D`, three noise units above chance: the null of
   independent vectors. Halos share the corpus's common company, so on them it
-  only ranks and company as evidence is held to `conceptThreshold`; a role
-  (`role.ts`) keeps its common frame windows, so only a role below the bar is
-  evidence, and it refuses a canonical site.
+  only ranks or proposes, and company as evidence is held to `conceptThreshold`;
+  a role (`role.ts`) keeps its common frame windows, so only a role below the
+  bar is evidence, and it refuses a canonical site.
 - `conceptThreshold = 0.5 + 0.5/√D`, for halo concept sharing: the structural
   midpoint plus half a noise unit
 - `profileCapacity = ⌊√D⌋`, the terms a superposition holds before each falls
@@ -59,17 +59,18 @@ The vector bars meet RaBitQ estimates, not exact cosines: benign for inequality
 gates over broad regions, and why no bar ever decides identity
 (`exact-vs-approximate.md`).
 
-The formulas live in `src/geometry.ts`, `src/mind/scale.ts` (corpus scale) and
-`src/mind/canonical.ts` (windows). A new bar is added there, never to
-`config.ts`.
+The formulas live in `src/geometry.ts`, `src/kernel.ts` (grams),
+`src/mind/scale.ts` (corpus scale) and `src/mind/canonical.ts` (windows). A new
+bar is added there, never to `config.ts`.
 
 ## Two derivations that bite
 
-**Identity is a budget of bytes, not a cosine.** A cosine weighs a changed run
-by how new its grams are and how long the rest is: the same bar passes four
+**Identity but for damage is counted, not a cosine.** A cosine weighs a changed
+run by how new its grams are and how long the rest is: the same bar passes four
 windows of foreign bytes in a long span and refuses one repeated byte in a short
-one. An identity claim tolerates one run of at most a window, and at most `1/√D`
-of the span: below `√D` bytes, none.
+one. Two forms are the same but for damage when each writes the other: at most
+one symbol of it or a `DAMAGE` share is missing, or its grams survive at
+`damageLeaves`, and no whole window is (`survives`, `Held.is`).
 
 **A bar is priced for one quantity only.** `consensusFloor` is calibrated for
 pooled climb votes, where each region contributes at most `ln(N/c) ≤ ln N`, so

@@ -26,6 +26,12 @@ import { flatId, keyEnds, windowAt, windowIds } from "./canonical.js";
 import { hubWindows, oldestContexts, rarestWindow } from "./windows.js";
 import { isWrittenAs, offsetCanon, orderedRuns } from "./align.js";
 
+const questionUses = new LifeMemo<Map<string, Vec | null>>(() => new Map());
+
+const usesKept = derivedTable<string, Vec | null>(
+  (v) => RECORD_BYTES + 4 * (v?.length ?? 0),
+);
+
 /** THE USE OF A SPAN: what the learnt CONTEXTS holding its windows led to —
  *  their halos, poured at the seat of what a context leads to, bundled.
  *  Continuations' halos keep the other seat and are left out, so the two
@@ -34,12 +40,6 @@ import { isWrittenAs, offsetCanon, orderedRuns } from "./align.js";
  *  (`oldestContexts`), common or rare: a sample constant in the corpus.  Null
  *  where nothing keeps company.  A stored span's use is kept for the session
  *  (`derivedTable`), a question's for the question. */
-const questionUses = new LifeMemo<Map<string, Vec | null>>(() => new Map());
-
-const usesKept = derivedTable<string, Vec | null>(
-  (v) => RECORD_BYTES + 4 * (v?.length ?? 0),
-);
-
 export function useOf(
   ctx: MindContext,
   bytes: Uint8Array,
@@ -86,9 +86,7 @@ function sampledWindows(from: number, to: number, W: number): number[] {
  *  not a weight on the span.  Null where nothing keeps company.  It is the
  *  query-time counterpart of the write-side halo pours: the use of a run a step
  *  is named by (`useOf`), a swap's licence (`licensed`) and the analog
- *  tests read this one object (a second reading — each window's own halo
- *  with the roots of its voter climb — answered the same on the suite and on
- *  900 fresh queries). */
+ *  tests read this one object. */
 export function spanHalo(
   ctx: MindContext,
   bytes: Uint8Array,
@@ -612,9 +610,9 @@ function isKnown(
  *  longest stored form the question OPENS with (`keyEnds`), each of its
  *  continuations, and between them the question's own bytes (up to W — read
  *  from the question, never assumed).  The question's last turn is the learnt
- *  one but for damage (`isWrittenAs`), and the join is itself a stored form.  The question as written is stored nowhere (the exact tier
- *  ran first), so the corpus never told the two apart.  One hash per opening,
- *  one probe per join. */
+ *  one but for damage (`isWrittenAs`), and the join is itself a stored form.
+ *  The question as written is stored nowhere (the exact tier ran first), so the
+ *  corpus never told the two apart.  One hash per opening, one probe per join. */
 export function spelledWholes(ctx: MindContext, query: Uint8Array): number[] {
   const W = ctx.space.maxGroup;
   const n = query.length;

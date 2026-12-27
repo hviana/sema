@@ -59,13 +59,10 @@ export function estimatorNoise(D: number): number {
   return 1 / Math.sqrt(D);
 }
 
-/** The statistical-significance bar for whole-query resonance: 3/√D.
- *  In D dimensions the expected cosine of two independent random vectors is 0
- *  with standard deviation 1/√D.  A cosine ≥ 3/√D is three standard deviations
- *  above chance — the query is statistically related to the store, not merely
- *  sharing random byte noise.  Below this bar the consensus climb (which trusts
- *  sub-region resonance) is skipped: there is no evidence the query belongs to
- *  the same distribution as the stored content.  Derived, never tuned. */
+/** The significance bar of a cosine: 3/√D, three standard deviations above what
+ *  two independent random vectors in D dimensions show ({@link estimatorNoise}).
+ *  It bars what is read off VECTORS: the company of two spans, a role, a hit too
+ *  long for its bytes to be read.  Derived, never tuned. */
 export function significanceBar(D: number): number {
   return 3 / Math.sqrt(D);
 }
@@ -76,20 +73,15 @@ export function significanceBar(D: number): number {
  *  with standard deviation 1/√D.  The structural midpoint 0.5 separates "more
  *  similar than not" from noise; the +0.5/√D term adds one half-sigma margin
  *  that vanishes as D → ∞, accounting for the wider noise band at lower D
- *  without inventing a tuned constant.  At D=1024 this gives 0.516, within
- *  3% of 0.5 — existing behavior is preserved while threshold and D move
- *  together.  Derived, never tuned. */
+ *  without inventing a tuned constant.  At D=1024 this gives 0.516.
+ *  Derived, never tuned. */
 export function conceptThreshold(D: number): number {
   return 0.5 + 0.5 / Math.sqrt(D);
 }
 
 /** The HALF-DOMINANCE predicate: whether a part covering `partLen` of a
  *  whole of `wholeLen` covers STRICTLY more than half of it.  A span that
- *  dominates its whole can no longer discriminate the whole's own content —
- *  the one test behind the cover's keep-the-frame rule, collectRegions'
- *  wrapper exclusion, and CAST's frame-depth majority (each cites this).
- *  CAST's frame-FRACTION gate is the deliberately CLOSED variant (≥ ½ is
- *  already unusable there) and stays inline where it is documented.
+ *  dominates its whole can no longer discriminate the whole's own content.
  *  Derived from the structural midpoint, never tuned. */
 export function dominates(partLen: number, wholeLen: number): boolean {
   return partLen * 2 > wholeLen;
@@ -252,7 +244,7 @@ export interface Grid {
  *  mod W, level 1 when mod W², and so on: level-L cuts are by construction a
  *  subset of level-(L−1) cuts, which is exactly the nesting a tree needs.  The
  *  fraction of cuts at level L or above is W^−L, so a level-L node holds about
- *  W^L segments, with boundaries the content chose, so a shift moves one node at each level instead of all.
+ *  W^L segments, and a shift moves one node at each level instead of all.
  *
  *  Levels are read from the hash the cut was ACCEPTED at, not recomputed, so
  *  they cost nothing beyond the divisions already being done. */
@@ -344,12 +336,12 @@ function contentLevels(
  *  different position, whatever the modulus.
  *
  *  Here the cut lands where the hash of the last four bytes vanishes mod W, so a
- *  change
- *  upstream moves only the cut it falls inside — every downstream boundary, and
- *  therefore every downstream segment, is unchanged.  Byte-identical content
- *  then produces byte-identical subtrees, and hash-consing makes it the SAME NODE ID wherever it appears.  That — not the
- *  root cosine, which should and does still move when content is added — is
- *  what recognition, cover and resolve need.
+ *  change upstream moves only the cut it falls inside — every downstream
+ *  boundary, and therefore every downstream segment, is unchanged.
+ *  Byte-identical content then produces byte-identical subtrees, and
+ *  hash-consing makes it the SAME NODE ID wherever it appears.  That — not the
+ *  root cosine, which moves when content is added — is what recognition, cover
+ *  and resolve need.
  *
  *  Measured over 400 real deposits, shifts of 1..7 bytes, downstream cuts
  *  preserved / segments byte-identical:
@@ -388,8 +380,8 @@ export function contentBoundaries(space: Space, bytes: Uint8Array): number[] {
  *  claim is a unit.  Above the segments the cutting RECURSES rather than
  *  reverting to a grid: items separated by a cut of level < L belong to the same
  *  parent, and a cut of level ≥ L ends it, level after level until one root
- *  remains.  Grouping segments by count from index 0 would reintroduce the very
- *  bug content cuts exist to remove, one level up: a form spanning segments
+ *  remains.  Grouping segments by count from index 0 would tie the tree to offsets
+ *  one level up: a form spanning segments
  *  12..17 straddles the [12-15] and [16-17] groups and is no node at all, so
  *  recognition could only reach it by an alignment accident (test/44).
  *

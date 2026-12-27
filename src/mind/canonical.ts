@@ -1,8 +1,7 @@
 // canonical.ts — THE canonical-segmentation convention, defined once.
 //
 // The store's canonical reading of a byte stream — "the id of each single-byte
-// leaf, chained into flat branches" — is a WRITE/READ CONTRACT split across
-// four consumers:
+// leaf, chained into flat branches" — is a WRITE/READ CONTRACT:
 //
 //   WRITE side (training):
 //     • learning.indexSubSpans — interns sliding windows of the two
@@ -31,10 +30,9 @@ import { flatBytesKids } from "../store.js";
  *  ids: W−1 and W (the perceptual quantum and its off-by-one neighbour,
  *  so a form straddling a group boundary is reachable from either cut).
  *
- *  Widening this to cover the reader's full segment scale (W−1..2W) was
- *  measured and REFUTED: it tripled the store (3,160 → 8,980 nodes on a
- *  200-pair corpus), slowed ingest 80%, and fixed not one test.  Unknown
- *  regions are not caused by the index's scale. */
+ *  Windows of every length up to the reader's segment scale (W−1..2W) triple the
+ *  store (3,160 → 8,980 nodes on a 200-pair corpus) and slow ingest by 80%, and
+ *  recognition finds nothing more: its sweep extends a window a byte at a time. */
 export function canonicalWindows(W: number): [number, number] {
   return [W - 1, W];
 }

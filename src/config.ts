@@ -3,10 +3,8 @@
 
 // ── Sub-interfaces (grouped by subsystem) ──
 
-// NOTE: there is deliberately no resonance-threshold config.  The concept
-// threshold is DERIVED from the geometry (see conceptThreshold(D) in
-// geometry.ts) and every consumer reads it from there; a config knob for it
-// existed once but was never read — a dead setting that silently did nothing.
+// Capacities and budgets only.  No threshold is configurable: each is DERIVED
+// (geometry.ts, thresholds.md).
 
 export interface GeometryConfig {
   /** Maximum siblings per tree fold. */
@@ -96,9 +94,8 @@ export interface MindConfig {
   corpusPreviewBytes: number;
   corpusSampleFloorBytes: number;
   /** Items one rationale step may ITEMISE (the whole field is still counted in
-   *  the step's note).  A capacity of the rationale, not of recall: sharing
-   *  `recallQueryK` meant `new Mind({recallQueryK: 100000})` un-bounded the very
-   *  payload the bound exists for (found by an adversarial review). */
+   *  the step's note).  A capacity of the rationale, not of recall: raising
+   *  `recallQueryK` does not grow the payload this bounds. */
   rationaleSampleK: number;
 
   geometry: GeometryConfig;

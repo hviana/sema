@@ -1,7 +1,7 @@
 // resonance.ts — Pattern A: Resonance Search.
 //
 //   Address → Resonate → filter by Traverse/Read predicates → transform.
-//   Used by bridge, recallByResonance, meaningOf; pivotsOf (exact only).
+//   Used by bridge; pivotsOf and meaningOf (exact only).
 import { rItem } from "./trace.js";
 
 import { mutual } from "../kernel.js";
@@ -33,24 +33,23 @@ import { thingsIn } from "./recognition.js";
 //      similarity guess: any deposit containing L's bytes shares L's node (or
 //      L's canonical-window ids — position-independent identities), so
 //      climbing parents + containment links from L and R reaches every
-//      container exactly.  The resonance seed (gist of the bare
-//      concatenation — an object never learnt) could rank the true container
-//      out of its top-k; the ascent cannot.
+//      container exactly, where resonance could rank it out of its top-k.
 //
 //   2. EDGE JUNCTIONS.  A continuation edge IS junction information: when a
 //      learnt continuation of L contains R, the prefix before R is the learnt
 //      glue ("what comes after L on the way to R"); symmetrically, a learnt
-//      context of R that contains L yields its suffix after L.  The
-//      bridge ignored edges entirely.
+//      context of R that contains L yields its suffix after L.
 //
-//   3. RESONANCE, the last resort: containment
-//      links absent or saturated, the ANN may still surface a container.
+//   3. SYNONYM JUNCTIONS.  The ascent of 1 for a halo sibling of L or R.
+//
+//   4. RESONANCE, the last resort: containment links absent or saturated, the
+//      ANN may still surface a container.
 //
 // Selection among several junctions: the response guide (ctx._edgeGuide — the
 // same disambiguator every projection uses) picks the container the question
-// and it say most of one another (kernel.ts, `mutual`); ties prefer the SHORTEST interior (a junction
-// should not insert unnecessary glue), then the lowest node id
-// (deterministic, a property of the corpus, not the seed).  An EMPTY interior
+// and it say most of one another (kernel.ts, `mutual`); ties prefer the SHORTEST
+// interior (a junction should not insert unnecessary glue), then the lowest node
+// id (deterministic, a property of the corpus, not the seed).  An EMPTY interior
 // found by evidence is a confirmed adjacency — returned as such, never
 // confused with a miss (null).
 
@@ -296,23 +295,19 @@ export async function joinWithBridge(
 }
 
 /** The pivots a produced answer may bridge through, longest first: the
- *  UNCONSUMED learnt CONTEXTS (nodes bearing a continuation edge) whose bytes
- *  `answer` literally contains.  Candidates are the stored forms recognition reads in the answer
- *  (content-addressed, every offset), then confirmed by exact byte
- *  containment.
+ *  UNCONSUMED learnt CONTEXTS (nodes bearing a continuation edge) that
+ *  recognition reads in `answer` (content-addressed, every offset).
  *
  *  `voiced` carries the BYTES of the anchors the grounding mechanism declared
  *  it spoke for, and no candidate CONTAINED IN one of them may be pivoted
  *  through.  Node identity alone is too coarse a reading of "already spoken
  *  for": the same content is interned at several scales, so a strict fragment
  *  of a voiced anchor is a different id carrying no evidence the anchor did
- *  not already carry.  Measured on test/29 C2 — CAST voiced "William
- *  Shakespeare" (id 676) and the pivot hopped through "speare" (id 606, not
- *  in `consumed`) straight into that analog's own biography, which is exactly
- *  what the comparison had refused to voice.  The rule is CONTAINMENT, not
- *  overlap, so C3's further term — "Mona Lisa", inside the seat sentence but
- *  part of NEITHER analog — stays a candidate; whether the walk steps through
- *  it is the naming rule's decision (reasoning.ts, evidence.md). */
+ *  not already carry: "speare" leads into the biography a comparison naming
+ *  "William Shakespeare" refused to voice (test/29 C2).  The rule is
+ *  CONTAINMENT, not overlap: a term beside the analogs and part of NEITHER
+ *  stays a candidate, and whether the walk steps through it is the naming
+ *  rule's decision (reasoning.ts, evidence.md). */
 export function pivotsOf(
   ctx: MindContext,
   answer: Uint8Array,
@@ -325,13 +320,10 @@ export function pivotsOf(
   // reader the engine's derive-through reads too.  Exact decides: recognition
   // is content-addressed, so containment is the span itself, never a re-read.
   //
-  // A PIVOT MUST BE A THING, NOT A PIECE OF ONE.  Measured on a 200-line
-  // templated log corpus, query "what happened to request_id=1042 and
-  // request_id=1077?": one `pivotStep` replaced CAST's correct comparison by
-  // pivoting through `s=70`, a four-byte tail of `latency_ms=70`, onto an
-  // unrelated record.  The separator is not length — `Paris`, `Jupiter`,
-  // `Mona Lisa` are short too — but what the deposit RECORDED: `Paris` was
-  // learnt whole, `s=70` only as a piece.
+  // A PIVOT MUST BE A THING, NOT A PIECE OF ONE: `s=70`, the tail of
+  // `latency_ms=70`, leads onto an unrelated record.  The separator is not
+  // length but what the deposit RECORDED: `Paris` was learnt whole, `s=70` only
+  // as a piece.
   //
   // LONGEST FIRST, the corpus's order on a tie (recognition's, exact spelling
   // first): the span IS the thing's length.
@@ -348,9 +340,10 @@ export function pivotsOf(
 }
 
 /** Which of the given labelled forms a span IS: the one it spells exactly, else
- *  the one it writes but for damage ({@link isWrittenAs}), where no two are written
- *  so.  What the memory holds is what it says and no other thing damaged.  null
- *  when it is none of them — the caller declines rather than guessing. */
+ *  the one it writes but for damage ({@link isWrittenAs}), where no two are
+ *  written so.  What the memory holds is what it says and no other thing
+ *  damaged.  null when it is none of them — the caller declines rather than
+ *  guessing. */
 export function meaningOf(
   ctx: MindContext,
   bytes: Uint8Array,

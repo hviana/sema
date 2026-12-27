@@ -97,8 +97,8 @@ export function guidedNext(
  *  form and the rivals of one another: first by the question's own witness of an
  *  establishing context, or by what it says of each fact and not of the others
  *  (the exact tier, see {@link askedContinuations}), and only among those it does
- *  not tell apart by distributional support.  A null guide means no query is in flight, so
- *  structural walkers keep plain first-edge behaviour.  `quiet` leaves no
+ *  not tell apart by distributional support.  A null guide means no query is in
+ *  flight, so structural walkers keep plain first-edge behaviour.  `quiet` leaves no
  *  `disambiguate` step: a reader that weighs a form takes none. */
 export function chooseNext(
   ctx: MindContext,
@@ -114,30 +114,20 @@ export function chooseNext(
   if (nx.length === 0) return undefined;
   if (nx.length === 1 || !guide) return nx[0];
 
-  // THE EXACT TIER — the continuation the QUESTION names.  Every other
-  // disambiguation below reads popularity, and is right to refuse likeness (see
-  // the doc above); but the corpus also wrote down, for each continuation,
-  // WHICH QUESTIONS IT ANSWERS — its establishing contexts — and what
-  // a question names is no likeness.  When one of them is witnessed by the asker's bytes plus the
-  // node's own, that continuation is the one being asked for.  Measured on the
-  // 31.7M-node store: `Who is the father of Frederick II?` answered the
-  // citizenship fact (the most-poured of eight) while `Frederick II father` —
-  // one of the father fact's own establishing contexts — lay wholly inside the
-  // question.  Exact, so it ranks first (exact-vs-approximate.md); when nothing
-  // is witnessed the ladder below decides exactly as before.
+  // THE EXACT TIER — the continuation the QUESTION names.  The corpus wrote
+  // down, for each continuation, WHICH QUESTIONS IT ANSWERS: its establishing
+  // contexts.  When one of them is witnessed by the asker's bytes plus the
+  // node's own, that continuation is the one asked for: `Who is the father of
+  // Frederick II?` holds `Frederick II father` whole, and popularity alone would
+  // voice his citizenship.  Exact, so it ranks first (exact-vs-approximate.md).
   const asked = ctx._edgeAsked;
   const named = asked === null ? null : askedContinuations(ctx, id, nx, asked);
   if (named !== null && named.length === 1) return named[0];
 
-  // Cap candidates at √N — the same bound the original chooseAmong used.
-  // A hub context can accumulate thousands of continuations; the best-fit
-  // one is among the first √N by insertion order (edges are never deleted,
-  // so the oldest are the most established).  A strongly-supported edge
-  // inserted beyond the cap is invisible here — the deliberate trade
-  // against paying O(fan-out) count reads on every disambiguation.  Several
-  // continuations named EQUALLY by the question are told apart by the same
-  // ladder, over them alone.
-  const capped = named ?? nx; // already the hub-capped prefix, by the read above
+  // Several continuations named EQUALLY are told apart by the ladder below, over
+  // them alone.  Edges are never deleted, so the first √N are the most
+  // established; a strongly-supported one beyond the cap is invisible here.
+  const capped = named ?? nx;
 
   // Distributional-evidence disambiguation, consulting BOTH read-outs of the
   // evidence the training poured:
@@ -170,31 +160,12 @@ export function chooseNext(
     }
   }
 
-  // NO consensusFloor gate here (tried and reverted — see
-  // test/40-choosenext-scale-guard.test.mjs): that floor is calibrated for
-  // POOLED, IDF-weighted CLIMB VOTES (commitVotes), where
-  // each corroborating region contributes at most ln N and the floor grows with
-  // N exactly as that per-region ceiling does (thresholds.md). `bestSupport`
-  // here is a different kind of quantity — a raw prevCount of how many training
-  // contexts predicted ONE destination, bounded by how often that specific fact
-  // was retold, never by corpus size N. Gating an N-invariant count against an
-  // N-growing threshold guarantees failure once N is large enough, discarding
-  // genuinely, structurally dominant edges (observed: a fact corroborated
-  // 2-to-1-1-1 refused at N≈325K, falling back to a noisy concept-hop). The
-  // loop above already IS the "genuinely competing" test: a tie leaves
-  // first-inserted as the pick (test/30's own pinned behaviour); a strict
-  // winner is real evidence regardless of corpus scale. Matches `chooseNext`'s
-  // own pseudocode, which has no such floor.
+  // No floor on the support: `consensusFloor` prices pooled climb votes, and a
+  // support count does not grow with N (thresholds.md).
 
-  // Trace is built lazily — the filter + map below only execute when a
-  // trace listener is attached, so the common (no-trace) path pays only
-  // for the prevCount calls in the loop above, never for extra rItemShort
-  // byte-reads.
   if (ctx.trace && !quiet) {
-    // A BOUNDED SAMPLE, AND THE COUNT.  A hub's step weighs √N
-    // candidates.  The rationale explains the CHOICE, and the count says how wide
-    // the field was; the declared candidate budget (`recallQueryK`) is what
-    // bounds the sample, so no number is invented here.
+    // A bounded sample, and the count: the rationale explains the CHOICE, and
+    // the count says how wide the field was.
     const others = capped
       .filter((c) => c !== best)
       .slice(0, ctx.cfg.rationaleSampleK);
@@ -293,13 +264,12 @@ export function chainNext(ctx: MindContext, id: number): number | undefined {
  *  continuation it holds is inherited, and which one depends on deposit order
  *  (`ther` carried only the last `… mother` fact it was found reused in).  Nor
  *  does what tells its facts apart name one ({@link saidApart}): that says which
- *  fact of a thing is asked, and what a piece inherits is of several — `here` in `Where was the
- *  director of …?` is no `The Gentleman from Nowhere`.  A
- *  form learnt whole (`Tell me about X`'s `X`, a defined term) keeps its one
- *  continuation.  A form that is
- *  (nearly) the whole question — not a stretch of it — is not a piece of it: the question says
- *  nothing beyond it, so its continuations answer THIS question.  Read by
- *  the cover's sites and CAST's substitution subject and redirection. */
+ *  fact of a thing is asked, and what a piece inherits is of several — `here` in
+ *  `Where was the director of …?` is no `The Gentleman from Nowhere`.  A form
+ *  learnt whole (`Tell me about X`'s `X`, a defined term) keeps its one
+ *  continuation.  A form that is (nearly) the whole question — not a stretch of
+ *  it — is not a piece of it: the question says nothing beyond it, so its
+ *  continuations answer THIS question. */
 export function answersOtherQuestions(
   ctx: MindContext,
   id: number,

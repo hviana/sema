@@ -3,9 +3,9 @@
 // position.ts writes a span as a vector whose dot product ESTIMATES `inner`: to
 // the order of 1/√D, to what neighbouring atoms resemble, and to what copies
 // `FAR` apart still keep of one another, which is nothing here.  The vector
-// proposes; this decides (exact-vs-approximate.md).  Two spans meet at every gram they share, of each
-// scale, weighted by how new it is on either side and by how far apart the two
-// copies stand.
+// proposes; this decides (exact-vs-approximate.md).  Two spans meet at every
+// gram they share, of each scale, weighted by how new it is on either side and
+// by how far apart the two copies stand.
 import { FAR, REACH, SCALES } from "./position.js";
 import { DEFAULT_CONFIG } from "./config.js";
 import { LifeMemo } from "./memo.js";
@@ -308,10 +308,9 @@ export function gramShare(length: number): number {
 }
 
 /** WHAT `said` HOLDS OF A SPAN, or of some `parts` of it, AND WHAT THE REST OF
- *  THEM ADDS TO IT: the novelty of the
- *  grams whole in one of its runs, and that of those whole in one run of the
- *  rest, where a repeat of what is said counts for as little as any repeat.
- *  What stands where the two meet is of neither. */
+ *  THEM ADDS TO IT: the novelty of the grams whole in one of its runs, and that
+ *  of those whole in one run of the rest, where a repeat of what is said counts
+ *  for as little as any repeat.  What stands where the two meet is of neither. */
 export function contrast(
   x: Content,
   said: ReadonlyArray<readonly [number, number]>,

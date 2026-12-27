@@ -88,8 +88,7 @@ export function perceiveDeposit(
   const folded = contentFoldIncremental(ctx.space, ctx.alphabet, bytes, prev);
   // Only a CONVERSATIONAL deposit writes the cache: reuse is sound for any
   // deposit, but the budget is 8 entries and a corpus of unrelated facts would
-  // evict the live chains for nothing.  Purely a cost decision now, not a
-  // correctness one.
+  // evict the live chains for nothing.
   if (conversational && bytes.length >= 2) {
     // The lengths set drifts as the map evicts; past the probe budget the
     // drift itself becomes the cost (each stale length is an O(len) key
@@ -121,8 +120,8 @@ export function gistOf(ctx: MindContext, bytes: Uint8Array): Vec {
  *  regenerates its content index from (`Mind.rebuildDerived`; the base keeps no
  *  gist).  The algebra the fold wrote it with: a byte atom is its alphabet
  *  vector, any other node `bindRow` over its children's gists.  A node wider than
- *  {@link FOLD_ARITY} is no single fold — a whole stream's flat twin — and carries its stream's perceived root, as
- *  the deposit gave it.  `memo` keeps shared subtrees folded once. */
+ *  {@link FOLD_ARITY} is no single fold — a whole stream's flat twin — and
+ *  carries its stream's perceived root, as the deposit gave it.  `memo` keeps shared subtrees folded once. */
 export function storedGist(
   ctx: MindContext,
   id: number,
@@ -150,39 +149,16 @@ export function foldTree(
   start: number,
   visit?: (n: Sema, start: number, end: number, node: number | null) => void,
 ): { end: number; node: number | null } {
-  // Subtree already resolved (from a previous conversation turn or an earlier
-  // recognition pass).  The pyramid reuses prefix subtrees as identical Sema
-  // objects, so a conversation's prefix is warm from its second turn on.
-  // Without a visitor that makes foldTree O(suffix) instead of O(context);
-  // with one it stays O(context) and saves the per-node store probes instead
-  // (see below for why the distinction is not negotiable).
+  // Subtree already resolved, by an earlier turn or recognition pass: turns of
+  // one conversation share their prefix's segment objects.
   //
-  // WHAT THE CACHE KNOWS, AND WHAT IT DOES NOT.  An entry records this
-  // subtree's id and byte length — nothing about its DESCENDANTS' spans.
-  // Returning here therefore emits ONE visit() where a cold walk emits one per
-  // node, and `visit` is not instrumentation: recognise() emits its sites from
-  // it (recognition.ts) and attention's collectRegions votes over what it
-  // yields (attention.ts).  Skipping the descent silently shrinks the evidence
-  // those mechanisms see, purely because the cache happened to be warm.
-  //
-  // That is not hypothetical and not an edge case — it is every conversation
-  // turn after the first.  `contentFoldIncremental` deliberately shares prefix
-  // segment OBJECTS across turns (~99% reuse), so by turn 2 the prefix is
-  // warm; meanwhile recogniseMemo/climbMemo are keyed on exact query BYTES,
-  // which a growing context never repeats.  Warm subtrees + missed memos is
-  // the unprotected quadrant.  Measured over real trained conversations,
-  // recognising the same context with a warm prefix lost 67-92% of its leaves
-  // (772->204, 589->47, 872->291, 377->37) with `sites` unchanged, so the loss
-  // is invisible to the coarse counts; a direct foldTree probe on identical
-  // bytes and an identical tree object fired visit() 661 times cold and 37
-  // warm.  respond() is immune only because it never sets _resolvedSubtrees
-  // (mind.ts) — the degradation was unique to the multi-turn API.
-  //
-  // So the fast path is taken only when NOBODY IS WATCHING.  With a visitor
-  // present we still walk, and the cache degrades to the thing it soundly is:
-  // an elision of the store probes (findLeaf/findBranch) at each node, not an
-  // elision of the traversal.  Ids still come from the cache, so a warm walk
-  // is cheaper than a cold one, never *different* from one.
+  // An entry records this subtree's id and byte length, and nothing of its
+  // DESCENDANTS' spans.  `visit` is not instrumentation: recognition emits its
+  // sites from it and attention votes over what it yields, so a skipped descent
+  // would shrink their evidence because a cache was warm (on trained
+  // conversations, by 67-92% of the leaves).  The descent is skipped only when
+  // nobody watches; with a visitor the cache spares the store probes at each
+  // node, so a warm walk is cheaper than a cold one, never different from it.
   const cached = ctx._resolvedSubtrees?.get(n);
   if (cached !== undefined && visit === undefined) {
     return { end: start + cached.len, node: cached.id };
@@ -248,14 +224,10 @@ export function exactNode(ctx: MindContext, bytes: Uint8Array): number | null {
 
 /** {@link exactNode}, with whether the span's own name was found only through
  *  its BYTES — its children named no branch, and the flat node over the same
- *  bytes did ({@link branchNaming}).  That is where the exact lookup used to
- *  MISS, so it is where {@link resolve} still asks the canonical class: the
- *  class may hold the learnt member that leads somewhere, which a flat index
- *  entry need not (measured: `tonight` named an edge-less window and
- *  pre-empted the case-folded `Tonight` whose edge a composition stood on).
- *  Recognition's probes reach it through `resolve`; asking it again for the
- *  perceived tree's own byte-named groups changed none of 116 real queries and
- *  no test, so it is not asked there. */
+ *  bytes did ({@link branchNaming}).  There {@link resolve} asks the canonical
+ *  class too: the class may hold the learnt member that leads somewhere, which a
+ *  flat index entry need not (`tonight` names an edge-less window, the
+ *  case-folded `Tonight` leads on). */
 export function exactNaming(
   ctx: MindContext,
   bytes: Uint8Array,
@@ -285,10 +257,9 @@ export function exactNaming(
  *  (store.ts) names a branch by its children; when they name none, it looks up
  *  the flat node over the same bytes and REUSES it (step 1b, "same bytes, same
  *  node") — so a deposit whose fold grouped `ver` + `!` was stored with the
- *  window `ver!` as that child.  Reading by the children alone could never
- *  name such a deposit again: measured on the 31.7M-node store, 8 of 80 stored
- *  dialogue turns asked verbatim resolved to nothing (a 25-byte turn, a final
- *  `?` or `!`, …) and fell to the composition path.  Same order as the write
+ *  window `ver!` as that child.  Reading by the children alone
+ *  cannot name such a deposit again: on a 31.7M-node store, 7 of 80 stored
+ *  dialogue turns asked verbatim resolve to nothing.  Same order as the write
  *  side: the children first, the bytes when they name nothing — and an unnamed
  *  child does not settle it, since the write side minted that child and still
  *  reached step 1b. */

@@ -7,11 +7,11 @@
 > offsets and index-aligned grids are excluded.
 
 Identity is content (`store.md`), so a question finds what memory holds only if
-it is cut exactly as the deposit was. When the two sides disagreed, alignment
-went quadratic (5.2M cells on a 476-byte context, against 0 when they agree),
-and cumulative contexts stopped resolving to what they were trained as.
-Conversation state (`ConversationState`, `answeredSpans`, `currentTurnStart`) is
-API metadata: the fold takes the bytes and nothing else.
+it is cut exactly as the deposit was. Where the two sides disagree, alignment is
+quadratic (5.2M cells on a 476-byte context, against 0 when they agree) and a
+cumulative context does not resolve to what it was trained as. Conversation
+state (`ConversationState`, `answeredSpans`, `currentTurnStart`) is API
+metadata: the fold takes the bytes and nothing else.
 
 ## The boundary rule — `contentLevels`
 

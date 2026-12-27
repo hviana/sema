@@ -1,5 +1,5 @@
 // sema — an elementary, recursive, weight-free multimodal mind.
-// One structure, one verb, one memory. See AGENTS.md for the full algorithm.
+// One structure, one verb, one memory. See docs/PHILOSOPHY.md for the whole algorithm.
 
 export * from "./bytes.js";
 export * from "./vec.js";
