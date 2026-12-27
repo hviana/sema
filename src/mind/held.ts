@@ -145,6 +145,7 @@ export class Held {
     if (known !== undefined) return known;
     const { ctx, ctx: { store }, W, asked } = this;
     const cap = phraseCap(phraseCap(asked.length, W), W);
+    if (ctx.meter) ctx.meter.formsHeld++;
     const raw = read(ctx, id, cap + 1);
     let x: Experience | null = null;
     if (
