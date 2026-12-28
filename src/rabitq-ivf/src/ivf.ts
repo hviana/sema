@@ -274,6 +274,9 @@ export class IvfIndex {
       PRAGMA wal_autocheckpoint = 65536;
       PRAGMA foreign_keys = OFF;
     `);
+    // A chunk is nine pages read in one go: mapped, they come from the system's
+    // cache without a call and a copy for each (as in store-sqlite.ts).
+    if (this.cacheEnabled) this.db.exec(`PRAGMA mmap_size = ${2 ** 40};`);
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS meta (
         id              INTEGER PRIMARY KEY CHECK (id = 0),
@@ -724,8 +727,8 @@ export class IvfIndex {
       // Empty clusters can exist transiently after a compact; skip.
       if (this.centEntries[cid] === 0) continue;
       this.lastQueryDistComps++;
-      const d = this.quantizer.estimate(this.centCodes, cid * cb, q);
-      top.push(d, cid);
+      const d = this.quantizer.estimate(this.centCodes, cid * cb, q, top.worst);
+      if (d <= top.worst) top.push(d, cid);
     }
     return top.drain().map((h) => h.id);
   }
@@ -1135,9 +1138,9 @@ export class IvfIndex {
     const hits = this.scanClusters(
       this.probeOrder(q, this.nprobeOf(ef ?? this._efSearch)),
       k,
-      (buf, off) => {
+      (buf, off, within) => {
         this.lastQueryDistComps++;
-        return this.quantizer.estimate(buf, off, q);
+        return this.quantizer.estimate(buf, off, q, within);
       },
     );
     this.lastQueryStorageReads = this.reads;
@@ -1171,7 +1174,7 @@ export class IvfIndex {
   private scanClusters(
     cids: number[],
     k: number,
-    distAt: (buf: Uint8Array, off: number) => number,
+    distAt: (buf: Uint8Array, off: number, within: number) => number,
   ): IvfHit[] {
     const cb = this.codeBytes;
     const top = new TopK(k);
@@ -1188,13 +1191,13 @@ export class IvfIndex {
         let off = CODES_OFF;
         if (anyDead === 0) {
           for (let s = 0; s < n; s++, off += cb) {
-            const d = distAt(c.buf, off);
+            const d = distAt(c.buf, off, top.worst);
             if (d <= top.worst) top.push(d, c.exts[s]);
           }
         } else {
           for (let s = 0; s < n; s++, off += cb) {
             if (c.isDead(s)) continue;
-            const d = distAt(c.buf, off);
+            const d = distAt(c.buf, off, top.worst);
             if (d <= top.worst) top.push(d, c.exts[s]);
           }
         }

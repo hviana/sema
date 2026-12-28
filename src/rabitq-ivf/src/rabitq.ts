@@ -11,11 +11,20 @@ export interface QueryContext {
    * for a stored code is then sum over its bytes of qlut[p*256 + codeByte_p].
    */
   qlut: Uint8Array | Uint16Array;
+  /** `rest[s]` is the most a code's bytes from the `s`-th {@link STRIDE} on can
+   *  add to its inner product with the query, which of them are set unread. */
+  rest: Float64Array;
   /** number of bytes per code (paddedDim / 8). */
   nbytes: number;
   /** true when the (centered) query has zero norm. */
   zero: boolean;
 }
+
+/** Bytes of a code read between two looks at whether it can still be a hit. */
+const STRIDE = 16;
+
+/** Rounding, over any sum of a code: no code at the bound is cut by it. */
+const ROUNDING = 1e-9;
 
 export interface RaBitQOptions {
   queryBits?: number;
@@ -189,7 +198,15 @@ export class RaBitQuantizer {
       ? new Uint16Array(nb * 256)
       : new Uint8Array(nb * 256);
     if (qNorm === 0) {
-      return { vmin: 0, delta: 0, sumQInt: 0, qlut, nbytes: nb, zero: true };
+      return {
+        vmin: 0,
+        delta: 0,
+        sumQInt: 0,
+        qlut,
+        rest: new Float64Array(0),
+        nbytes: nb,
+        zero: true,
+      };
     }
     const invNorm = 1 / qNorm;
     for (let i = 0; i < dim; i++) buf[i] *= invNorm;
@@ -229,7 +246,17 @@ export class RaBitQuantizer {
         qlut[base + v] = qlut[base + (v & (v - 1))] + qint[bitCoord[cb + k]];
       }
     }
-    return { vmin, delta, sumQInt, qlut, nbytes: nb, zero: false };
+    // The most is every coordinate that adds, and none that takes.  A stride is
+    // whole words, so the byte order inside one changes nothing.
+    const rest = new Float64Array(Math.ceil(nb / STRIDE) + 1).fill(ROUNDING);
+    for (let s = rest.length - 2; s >= 0; s--) {
+      const end = Math.min(pd, (s + 1) * STRIDE * 8);
+      rest[s] = rest[s + 1];
+      for (let i = s * STRIDE * 8; i < end; i++) {
+        rest[s] += Math.max(0, 2 * (vmin + delta * qint[i]));
+      }
+    }
+    return { vmin, delta, sumQInt, qlut, rest, nbytes: nb, zero: false };
   }
 
   /**
@@ -240,8 +267,16 @@ export class RaBitQuantizer {
    *
    * `codeBytes` is a Uint8 view of the packed code buffer and `byteOffset` is the
    * code's start byte (id * paddedDim/8).
+   *
+   * A code proved farther than `within` before its last byte is left there and
+   * reads as Infinity; any other is estimated whole, to the last bit the same.
    */
-  estimate(codeBytes: Uint8Array, byteOffset: number, q: QueryContext): number {
+  estimate(
+    codeBytes: Uint8Array,
+    byteOffset: number,
+    q: QueryContext,
+    within = Infinity,
+  ): number {
     if (q.zero) {
       return 1;
     }
@@ -256,17 +291,25 @@ export class RaBitQuantizer {
     // so their loads overlap.  Exact: popcount over four bytes is the sum of
     // their individual popcounts.
     let p = 0;
-    for (const n4 = nb & ~3; p < n4; p += 4) {
-      const o = byteOffset + p;
-      const b0 = codeBytes[o], b1 = codeBytes[o + 1];
-      const b2 = codeBytes[o + 2], b3 = codeBytes[o + 3];
-      dot += lut[(p << 8) + b0] + lut[((p + 1) << 8) + b1] +
-        lut[((p + 2) << 8) + b2] + lut[((p + 3) << 8) + b3];
-      let x = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
-      x -= (x >>> 1) & 0x55555555;
-      x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
-      x = (x + (x >>> 4)) & 0x0f0f0f0f;
-      popcount += Math.imul(x, 0x01010101) >>> 24;
+    // What the inner product must exceed for the code to be within reach.
+    const least = (1 - within) / this.cosFactor + q.vmin * this.paddedDim +
+      q.delta * q.sumQInt;
+    for (const n4 = nb & ~3; p < n4;) {
+      for (const end = Math.min(n4, p + STRIDE); p < end; p += 4) {
+        const o = byteOffset + p;
+        const b0 = codeBytes[o], b1 = codeBytes[o + 1];
+        const b2 = codeBytes[o + 2], b3 = codeBytes[o + 3];
+        dot += lut[(p << 8) + b0] + lut[((p + 1) << 8) + b1] +
+          lut[((p + 2) << 8) + b2] + lut[((p + 3) << 8) + b3];
+        let x = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+        x -= (x >>> 1) & 0x55555555;
+        x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+        x = (x + (x >>> 4)) & 0x0f0f0f0f;
+        popcount += Math.imul(x, 0x01010101) >>> 24;
+      }
+      if (
+        2 * (q.vmin * popcount + q.delta * dot) + q.rest[p / STRIDE] < least
+      ) return Infinity;
     }
     for (; p < nb; p++) {
       const b = codeBytes[byteOffset + p];

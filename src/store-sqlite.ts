@@ -427,7 +427,12 @@ export class SQliteStore extends AbstractStore implements Store {
     // ingest hot path.  Negative = KiB budget (size-based, page-size
     // independent).  Latency only — results identical at any value.
     const cacheKb = Math.max(0, Math.floor(this.sqliteCacheMb * 1024));
-    if (cacheKb > 0) db.exec(`PRAGMA cache_size = -${cacheKb};`);
+    if (cacheKb > 0) {
+      db.exec(`PRAGMA cache_size = -${cacheKb};`);
+      // What that cache misses is read where the system keeps it, mapped, and
+      // not through a call and a copy per page.
+      db.exec(`PRAGMA mmap_size = ${2 ** 40};`);
+    }
     return db;
   }
 

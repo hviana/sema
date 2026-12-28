@@ -53,7 +53,8 @@ O(1) over a persistent cursor. It has two settings:
 - The ANN read caches (`_resonateCache`, `_resonateHaloCache`) are keyed by
   `vecKey(v):k`, dropped on any index mutation, and cleared at
   `RESONATE_CACHE_MAX`.
-- `vectorCacheMb` and `sqliteCacheMb` only tune page-cache latency.
+- `vectorCacheMb` and `sqliteCacheMb` only tune page-cache latency; what they do
+  not hold is read mapped, where the system keeps it.
 
 ## Mind caches — the session
 
