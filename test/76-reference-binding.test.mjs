@@ -54,6 +54,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
+import { dominates } from "../dist/src/geometry.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { Precomputed } from "../dist/src/mind/pipeline-mechanism.js";
 import { recognise } from "../dist/src/mind/recognition.js";
@@ -607,11 +608,11 @@ test("a frame that says less than what varies in it carries nothing", async () =
 
 // ── THE PRECEDENT READING ──────────────────────────────────────────────────
 //
-// When no frame has AGREEMENT instances, the stored forms that cover most of
-// the question's discriminating bytes are read as PRECEDENTS: each is one vote
-// for its own continuation, said verbatim and only when it holds nothing the
-// precedent varies in.  A majority of distinct precedents is a derivation; a
-// lone precedent says nothing, and dissent without a majority is silence.
+// When no frame has AGREEMENT instances, the stored forms that share with the
+// question what is not frame are read as PRECEDENTS: each part of the question
+// tells the answer most of those that say it lead to, said verbatim.  A form
+// whose answer is told of what it varies in shows nothing, a lone precedent says
+// nothing, and dissent without a majority is silence.
 //
 // The fixtures vary the precedents in DIFFERENT places (one the colour, one the
 // volume), so no frame holds two instances and only this reading can answer.
@@ -700,6 +701,94 @@ test("PRECEDENT: an answer holding the precedent's own filler is never voiced", 
     );
   }
   await m.store.close();
+});
+
+test("PRECEDENT: a precedent told of its own filler takes no vote from the others", async () => {
+  // `COBERT` alone leads where the third precedent does, so that one may be a
+  // fact of its filler: it shows nothing.  The other two still show it.
+  const m = await mindWith([
+    COLOUR,
+    VOLUME,
+    ["TINTA ACRILICA AZUL 18L COBERT", "32091010"],
+    ["COBERT", "32091010"],
+    CAPITAL,
+  ]);
+  const { r, step } = await precedentStep(m, PAINT_Q);
+  assert.equal(clean(r.bytes).trim(), "32091010");
+  assert.equal(step?.data?.votes, 2);
+  assert.equal(step?.data?.precedents, 2);
+  await m.store.close();
+});
+
+test("PRECEDENT: the more examples of a class a memory holds, the more of its questions it answers", async () => {
+  // Instances of a class recombine the same parts, so in a memory that knows it
+  // well no example says anything alone, some disagree, and some of the parts
+  // are stored by themselves.  None of that is evidence against the class, over
+  // text or over raw bytes.  A silence here is a miss, and is counted as one.
+  const ascii = (t) => new TextEncoder().encode(t);
+  const SYLLABLES = "KA RO MI TU VE LO SA NE PI DU GA FO RI ZE BU TA".split(" ");
+  const kinds = {
+    text: (rnd) =>
+      ascii(
+        Array.from({ length: 3 }, () => SYLLABLES[Math.floor(rnd() * 16)])
+          .join("") + " ",
+      ),
+    bytes: (rnd) =>
+      Uint8Array.from({ length: 7 }, () => Math.floor(rnd() * 256)),
+  };
+  const asked = 24;
+  for (const [kind, part] of Object.entries(kinds)) {
+    const right = [];
+    for (const examples of [4, 40]) {
+      let s = 19;
+      const rnd = () => {
+        s = (s + 0x6d2b79f5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const pick = (xs) => xs[Math.floor(rnd() * xs.length)];
+      const attrs = Array.from({ length: 60 }, () => part(rnd));
+      const classes = Array.from({ length: 16 }, (_, i) => ({
+        code: ascii(String(10000000 + i * 7919)),
+        parts: Array.from({ length: 4 }, () => part(rnd)),
+      }));
+      const instance = (c) =>
+        Uint8Array.from(
+          [pick(c.parts), pick(c.parts), pick(attrs), pick(attrs)]
+            .map((bytes) => [rnd(), bytes])
+            .sort(([a], [b]) => a - b)
+            .flatMap(([, bytes]) => [...bytes]),
+        );
+      const questions = Array.from({ length: asked }, () => {
+        const c = pick(classes);
+        return [instance(c), c.code];
+      });
+      const deposits = classes.flatMap((c) => [
+        [c.parts[0], c.code],
+        ...Array.from({ length: examples }, (_, i) => [
+          instance(c),
+          // One example in twenty is filed under another class.
+          i % 20 === 19 ? pick(classes).code : c.code,
+        ]),
+      ]);
+      const m = await mindWith(deposits);
+      let count = 0, wrong = 0;
+      for (const [q, code] of questions) {
+        const said = `${(await m.respond(q)).bytes}`;
+        if (said === `${code}`) count++;
+        else if (said !== "") wrong++;
+      }
+      right.push(count);
+      await m.store.close();
+      assert.ok(wrong <= 1, `${kind}, ${examples} examples: ${wrong} wrong`);
+    }
+    const [few, many] = right;
+    assert.ok(
+      many > few && dominates(many - few, asked - few),
+      `${kind}: ${few} right of ${asked} with few examples, ${many} with many`,
+    );
+  }
 });
 
 test("PRECEDENT: a subject's answer is asked when the precedents share more than the subject", async () => {

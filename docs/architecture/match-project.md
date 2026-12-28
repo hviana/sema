@@ -68,7 +68,7 @@ consumer owns its own refusal:
 
 - `reference`'s frame reading requires substitutions only that say no more than
   the frame, a shared window, agreement on the outcome, and voiced referents of
-  at least `W`; its precedents, a majority.
+  at least `W`; its precedents, a majority for each part of the question.
 - `recall` reads no frame: it asks what the question holds (`recall.md`).
 
 ## Pins

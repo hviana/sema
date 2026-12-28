@@ -36,16 +36,24 @@ where:
 
 ## The precedents — when no frame answers
 
-**Precedents** are the inventory's forms that lead somewhere, share a window and
-explain most of the question past its scaffolding (`explainsMost`); where there
-is none, the deposited forms the question writes most of (`FILTRO DE AR (R)`,
-asked `2415: FILTRO DE AR`).
+**Precedents** are the inventory's forms that lead somewhere and share a window
+with the question past its scaffolding. Two kinds show nothing, and take nothing
+from the others: a piece of larger forms, unless it explains most of the
+question, and a form whose continuation holds what it varies in or is filed
+under it, which is a carriage or a fact, the frame's to license.
 
-Each votes for its own continuation, verbatim. One that holds what its precedent
-varies in, or is filed under it, stops the reading: that is a carriage or a
-fact, the frame's to license. The answer is the majority's, with `AGREEMENT`
-votes at least: a lone precedent does not show that what varies leaves the
-answer alone (France says nothing about Peru).
+The evidence is the parts', not the forms'. A new question recombines what many
+forms say, and need resemble none of them. So each part of the question is read
+by all the precedents that say it (`readParts`): it tells the answer most of
+them lead to, `AGREEMENT` at least. Where they lead to no one answer, it varies
+without deciding, and tells none. The more a memory holds of a thing, the more
+of its questions it answers.
+
+The answer is the one most of what is told tells, verbatim. Its precedents must
+explain most of the question together (`explainsMost`), or the question write
+most of `AGREEMENT` of them (`FILTRO DE AR (R)`, asked `2415: FILTRO DE AR`). A
+lone precedent does not show that what varies leaves the answer alone (France
+says nothing about Peru).
 
 ## Cost
 
@@ -65,4 +73,5 @@ whole, which its own edges answer. Provenance: `reference`.
 - `test/76-reference-binding` — the inventory; answers carried, constant and
   refused; several slots; one instance; a completed reply; a fact filed under
   its filler; a frame that says less than what varies; precedents that agree,
-  outvote, tie, stand alone or lie in the question.
+  outvote, tie, stand alone, are told of their filler or lie in the question; a
+  memory that answers more as it holds more, over text and raw bytes.

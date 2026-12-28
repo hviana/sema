@@ -32,7 +32,8 @@ asks:
   filler, and none of them has to be the question's (`reference.md`), where what
   the question writes something else in place of is another thing in each
   (`Held.vary`). Two wordings of the boiling point of water say nothing of its
-  melting point.
+  melting point. That others in the memory say the same is no reason against
+  them: the more it holds, the more do.
 
 The composition stands only on licensed sites (`compose`), so one refused topic
 does not take the others with it. What named the step from a form to what it

@@ -313,7 +313,7 @@ export async function judge(
   }
   if (
     forms.length >= AGREEMENT && forms.every(leads) &&
-    pre.held.vary(forms)
+    pre.held.vary(forms, await pre.proposed())
   ) {
     return isUnasked(ctx, query, pre, r.bytes, forms)
       ? null
