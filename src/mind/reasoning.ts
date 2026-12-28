@@ -601,7 +601,24 @@ export function fusionLayer(
         );
     };
     const explained = [...state.accounted];
-    const owed = owedIn([0, query.length], state.accounted);
+    const lead = resolve(ctx, state.through?.[0] ?? primary);
+    // NOR IS WHAT THE MEMORY TELLS TOGETHER WITH IT.  A form that leads to the
+    // answer and says a stretch beside that least of what the answer stands on
+    // shows the two to be one question: `OLEO DO COMPRESSOR DE AR`, asked
+    // `OLEO DO COMPRESSOR 290620202`, whose `COMPRESSOR` alone is a machine.
+    const toldWith = async (owed: readonly Span[]): Promise<Span[]> =>
+      owed.length === 0 || lead === null ? [] : (await pre.frames())
+        .filter(({ id, matched }) =>
+          clipped(matched, state.accounted).some(([s, e]) => e - s >= least) &&
+          leadsTo(ctx, id, lead)
+        )
+        .flatMap(({ matched }) => matched.filter(([s, e]) => e - s >= W));
+    const open = owedIn([0, query.length], state.accounted);
+    const untold = unexplainedSpans(query.length, [
+      ...state.accounted,
+      ...await toldWith(open),
+    ]);
+    const owed = open.filter((o) => spanBytes(clipped(untold, [o])) >= least);
     if (owed.length === 0) return null;
     // The pieces are read in the order the question posed them.
     let pieces: Array<{ start: number; bytes: Uint8Array; premise?: Span }> = [
@@ -692,12 +709,11 @@ export function fusionLayer(
     }
 
     // What the question writes of the other forms it asks places none.
-    const own = resolve(ctx, state.through?.[0] ?? primary);
     const proposed = await pre.proposed();
     const others = proposed
       .filter((id) =>
         ctx.store.hasNext(id) && pre.held.asks(id, proposed) &&
-        (own === null || !leadsTo(ctx, id, own))
+        (lead === null || !leadsTo(ctx, id, lead))
       )
       .flatMap((id) => pre.held.spans(id));
     for (const piece of pieces) {

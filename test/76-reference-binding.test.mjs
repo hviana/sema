@@ -842,6 +842,44 @@ test("PRECEDENT: forms that say all of a question answer it, though a piece of i
   }
 });
 
+test("PRECEDENT: a part of the question the answer's own forms say is no other question; one they never say is", async () => {
+  // A part the answer does not stand on, which leads elsewhere by itself.  Told
+  // in one form beside what the answer stands on, it is of the one thing asked;
+  // never told with it, it is asked too.
+  for (const kind of ["text", "bytes"]) {
+    const { kinds: { [kind]: part }, code } = drawn(11);
+    const topics = Array.from({ length: 12 }, () => ({
+      head: part(12),
+      tail: part(18),
+      beside: part(12),
+      other: part(12),
+      code: code(),
+      apart: code(),
+    }));
+    const m = await mindWith(
+      topics.flatMap(({ head, tail, beside, other, code: of, apart }) => [
+        [joined(head, part(9), tail), of],
+        [joined(head, part(8), tail), of],
+        [joined(head, beside, part(9)), of],
+        ...[beside, other].flatMap((p) =>
+          [6, 7, 8, 9].map((n) => [joined(p, part(n)), code()])
+        ),
+        [beside, code()],
+        [other, apart],
+      ]),
+    );
+    for (const { head, tail, beside, other, code: of, apart } of topics) {
+      const one = await m.respond(joined(head, beside, tail));
+      assert.equal(`${one.bytes}`, `${of}`, `${kind}: one thing`);
+      const { bytes: two } = await m.respond(joined(head, other, tail));
+      for (const said of [of, apart]) {
+        assert.ok(`${two}`.includes(`${said}`), `${kind}: two things`);
+      }
+    }
+    await m.store.close();
+  }
+});
+
 test("PRECEDENT: that what varies does not decide the answer is shown by a second one", async () => {
   // One precedent shows nothing of whether what varies decides the answer
   // (test/193.1).  A second that varies elsewhere and says the same shows it.
@@ -903,7 +941,9 @@ test("PRECEDENT: the more examples of a class a memory holds, the more of its qu
   // are stored by themselves.  None of that is evidence against the class, over
   // text or over raw bytes.  A silence here is a miss, and is counted as one.
   const ascii = (t) => new TextEncoder().encode(t);
-  const SYLLABLES = "KA RO MI TU VE LO SA NE PI DU GA FO RI ZE BU TA".split(" ");
+  const SYLLABLES = "KA RO MI TU VE LO SA NE PI DU GA FO RI ZE BU TA".split(
+    " ",
+  );
   const kinds = {
     text: (rnd) =>
       ascii(
