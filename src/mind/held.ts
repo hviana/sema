@@ -70,13 +70,6 @@ interface Run {
 /** The least gram the fold reads: less is chance even in its place. */
 const LEAST = SCALES[0];
 
-/** What the question says of a part of a form, leaves out of it, and puts there. */
-interface Balance {
-  said: number;
-  silent: number;
-  put: number;
-}
-
 /** What each byte of a form says: the mean rarity of the windows it stands in,
  *  the question counted as one experience more, so that what every form holds
  *  still weighs something in a memory of one.  Past the hub bound a window is as
@@ -84,6 +77,9 @@ interface Balance {
  *  asked: how rare a window is takes a climb, and most of a form is never weighed. */
 class Weights {
   private readonly rarity: Float64Array;
+  /** What a byte weighs at least, in what is past the hub bound, and at most. */
+  readonly least: number;
+  readonly most: number;
 
   constructor(
     private readonly ctx: MindContext,
@@ -91,11 +87,13 @@ class Weights {
   ) {
     const windows = bytes.length - ctx.space.maxGroup + 1;
     this.rarity = new Float64Array(Math.max(0, windows)).fill(NaN);
+    this.most = Math.log(corpusN(ctx) + 1);
+    this.least = this.most - Math.log(hubBound(ctx));
   }
 
   at(i: number): number {
     const { ctx, rarity } = this, n = rarity.length;
-    if (n === 0) return Math.log(corpusN(ctx) + 1);
+    if (n === 0) return this.most;
     const first = Math.max(0, i - ctx.space.maxGroup + 1);
     const last = Math.min(i, n - 1);
     let sum = 0;
@@ -115,6 +113,58 @@ class Weights {
     );
   }
 }
+
+/** What the question says of a part of a form, leaves out of it, and puts there,
+ *  each weighed when it is asked: which of two is more, their lengths mostly
+ *  tell. */
+class Balance {
+  private _said?: number;
+  private _silent?: number;
+  private _put?: number;
+
+  constructor(
+    private readonly weight: Weights,
+    private readonly spoken: readonly Span[],
+    private readonly unspoken: readonly Span[],
+    private readonly instead: Float64Array,
+  ) {}
+
+  get said(): number {
+    return this._said ??= sum(this.weight, this.spoken);
+  }
+  get silent(): number {
+    return this._silent ??= sum(this.weight, this.unspoken);
+  }
+  get put(): number {
+    return this._put ??= sum(this.instead, this.unspoken);
+  }
+
+  /** Whether anything is said of it, and left out. */
+  get speaks(): boolean {
+    return this.weighs(this.spoken) ?? this.said > 0;
+  }
+  get omits(): boolean {
+    return this.weighs(this.unspoken) ?? this.silent > 0;
+  }
+  private weighs(spans: readonly Span[]): boolean | undefined {
+    return this.weight.least > ROUNDING ? spanBytes(spans) > 0 : undefined;
+  }
+
+  /** What it says past what it leaves out and `against`: that, or what is surely
+   *  of its sign. */
+  past(against = 0): number {
+    const { least, most } = this.weight;
+    const said = spanBytes(this.spoken), silent = spanBytes(this.unspoken);
+    const sure = ROUNDING * (said + silent) * most;
+    const low = said * least - silent * most - against;
+    if (low > sure) return low;
+    const high = said * most - silent * least - against;
+    return high < -sure ? high : this.said - this.silent - against;
+  }
+}
+
+/** What adding up a weight may lose of it. */
+const ROUNDING = 1e-9;
 
 /** One question's reading of the experiences proposed to it. */
 export class Held {
@@ -333,19 +383,19 @@ export class Held {
     parts: readonly Span[],
     { said, put }: Pick<Experience, "said" | "put"> = x,
   ): Balance {
-    const silent = clipped(parts, unexplainedSpans(x.form.length, said));
-    return {
-      said: sum(x.weight, clipped(parts, said)),
-      silent: sum(x.weight, silent),
-      put: sum(put, silent),
-    };
+    return new Balance(
+      x.weight,
+      clipped(parts, said),
+      clipped(parts, unexplainedSpans(x.form.length, said)),
+      put,
+    );
   }
 
   /** Whether one of the two, a form and the question, is the other with something
    *  round it: the question says more of the form than against it, or is a piece
    *  of it. */
   private touches(x: Experience, proposed: readonly number[]): boolean {
-    return this.tells(x, this.ownOf(x, proposed), (b) => b.said > b.silent) ||
+    return this.tells(x, this.ownOf(x, proposed), (b) => b.past() > 0) ||
       this.isPieceOf(x) &&
         (this.within === undefined || x.fact === undefined);
   }
@@ -671,8 +721,8 @@ export class Held {
   /** Whether what the question puts in the place of what it leaves out of `parts`
    *  says most of what that did. */
   private isReplaced(x: Experience, parts: readonly Span[]): boolean {
-    const { silent, put } = this.balance(x, parts);
-    return silent > 0 && 2 * put >= silent;
+    const own = this.balance(x, parts);
+    return own.put > 0 && own.omits && 2 * own.put >= own.silent;
   }
 
   /** Whether a form is another instance of the question: not asked, and told by
@@ -682,7 +732,7 @@ export class Held {
     return x !== null && !this.asks(id, proposed) &&
       !this.rivals(x, proposed).some((y) => {
         const own = this.balance(x, this.beside(x, y));
-        return own.said > 0 && stands(own);
+        return own.speaks && stands(own);
       });
   }
 
@@ -798,9 +848,9 @@ export class Held {
       only !== undefined && more.length === 0 &&
       !whole?.asks(only.id, whole.proposed)
     ) {
-      const { said, silent } = this.balance(only, this.ownOf(only, proposed));
+      const own = this.balance(only, this.ownOf(only, proposed));
       if (
-        said <= silent && !this.isPieceOf(only) && !this.answersItself(only) &&
+        own.past() <= 0 && !this.isPieceOf(only) && !this.answersItself(only) &&
         spanBytes(clipped(this.told(only), only.said)) < twoQuanta(W)
       ) return true;
     }
@@ -991,7 +1041,7 @@ function endsShared(a: Uint8Array, b: Uint8Array): Span[] {
 }
 
 /** What the question says of a part past what stands against it. */
-const net = ({ said, silent, put }: Balance): number => said - silent - put;
+const net = (own: Balance): number => own.past(own.put);
 
 /** How far from where a form writes it the question has the place of a `gap` in
  *  its runs: as the longest run that ends where the gap starts has it, and the
@@ -1015,7 +1065,7 @@ function placesOf(runs: readonly Run[], gap: Span): number[] {
  *  some of it, and puts nothing instead; or more of it than against it.  To leave
  *  out is no evidence of another thing: to put another there is. */
 const stands = (own: Balance): boolean =>
-  own.put === 0 ? own.said > 0 || own.silent === 0 : net(own) >= 0;
+  own.put === 0 ? own.speaks || !own.omits : net(own) >= 0;
 
 /** How many bytes a run is. */
 const spanLength = ({ form: [s, e] }: Run): number => e - s;
