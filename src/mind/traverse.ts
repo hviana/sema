@@ -7,25 +7,22 @@
 
 import type { AncestorReach, MindContext, SaturationStop } from "./types.js";
 import { type Content, contentOf } from "../kernel.js";
-import { LifeMemo, MemoMap, RECORD_BYTES } from "../memo.js";
+import { COUNT_BYTES, LifeMemo, MemoMap, RECORD_BYTES } from "../memo.js";
 import { boundFor } from "../geometry.js";
-import { hubBound, readAllowance } from "./scale.js";
+import { corpusN, hubBound, readAllowance } from "./scale.js";
 import { read } from "./primitives.js";
 
 // ── Session structural memo ─────────────────────────────────────────────
 //
 // Between ingests the store is read-only, so structural reads are pure
-// functions of the node id.  edgeAncestors climbs different start nodes that
-// share ancestry (regions sharing a chunk, the windows a span is read by)
-// — the reachMemo already caches whole-climb results, but a node visited as an
-// INTERMEDIATE in one climb is re-read when it becomes a START in another.
-// Caching per-node structural reads eliminates those duplicates.
+// functions of the node id, and the readers of a question probe the same nodes
+// again: the flat branches of a span, the contexts of a continuation.  Not the
+// climb, whose visits hardly ever repeat: what it repeats is whole climbs
+// (below), and its reads are the links in memory (caches.md).
 //
 // Each field is cached independently (lazy, separate maps) so that fetching
 // hasNext never pulls prevCount or hasParents — those are only read when the
-// caller genuinely needs them (hasParents is only called for the start node's
-// containment check and voteRegions' canonical-id admission; never for
-// intermediate nodes visited during a climb).
+// caller genuinely needs them.
 
 export interface StructCache {
   hasNext: Map<number, boolean>;
@@ -111,13 +108,15 @@ const derivedCaches = new LifeMemo<Derived>(
 );
 
 /** One table of that memo, `sizeOf` charging each value in bytes.  Null where
- *  nothing outlives the ask: a traced response, or none begun. */
+ *  nothing outlives the ask: a traced response, or none begun.  A `silent`
+ *  reading reports no step, so a trace misses nothing by finding it made. */
 export function derivedTable<K, V>(
   sizeOf: (v: V) => number,
+  silent = false,
 ): (ctx: MindContext) => Map<K, V> | null {
   const own = {};
   return (ctx) => {
-    if (ctx.trace !== null || ctx.climbMemo === null) return null;
+    if (ctx.trace !== null && !silent || ctx.climbMemo === null) return null;
     const life = ctx._structMemoKey;
     const make = (): Derived => ({
       canon: ctx.canon,
@@ -290,8 +289,6 @@ export function edgeAncestors(
   // decide.  Work is bounded by √N contexts × the climb's local structure,
   // never by the corpus.
 
-  const structCache = getStructCache(ctx);
-
   // LATERAL-BRANCH ACCOUNT — the cumulative dual of the per-node hub guard.
   // Within one deposit the ascent is a CHAIN (each node's first parent);
   // every parent BEYOND a node's first is an entry into another containing
@@ -324,8 +321,9 @@ export function edgeAncestors(
       visitedCount++;
       if (curDepth > maxDepth) maxDepth = curDepth;
     }
-    const hasNx = cachedHasNext(ctx, x, structCache);
-    const pc = cachedPrevCount(ctx, x, structCache);
+    // Read as they are: hardly a node is visited by two climbs.
+    const hasNx = ctx.store.hasNext(x);
+    const pc = ctx.store.prevCount(x, bound + 1);
     if (hasNx || pc > 0) {
       roots.push(x);
       if (hasNx) ctxSeen.add(x);
@@ -524,6 +522,21 @@ export function reachOf(
   const r = edgeAncestors(ctx, id, contextCount, memo);
   if (r.saturated || r.roots.length === 0) return Infinity;
   return Math.max(1, r.contextsReached);
+}
+
+const contextCounts = derivedTable<number, number>(() => COUNT_BYTES, true);
+
+/** HOW MANY CONTEXTS a node's climb reaches, Infinity where it saturates: what
+ *  a reader asks who weighs a window and reports no climb. */
+export function contextsOf(ctx: MindContext, id: number): number {
+  const memo = contextCounts(ctx);
+  let n = memo?.get(id);
+  if (n === undefined) {
+    const r = edgeAncestors(ctx, id, corpusN(ctx), sharedReachMemo(ctx));
+    n = r.saturated ? Infinity : r.contextsReached;
+    memo?.set(id, n);
+  }
+  return n;
 }
 
 /** THE RARITY of a reach: `ln(N/c)` for a climb that reached `c` of `N`

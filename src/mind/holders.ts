@@ -167,10 +167,21 @@ export function holdersFrom<T>(
   const push = (ids: readonly number[], d: number): void => {
     if (walk.cut !== undefined && ids.length >= walk.fan) walk.cut.n++;
     if (walk.hub && ids.length > walk.fan) return;
+    if (walk.order === "bfs") {
+      // A queue is read from its head: of what stands past the visits left, one
+      // tells that the net ran out, and the rest are never reached.
+      const last = head + walk.budget.n + 1;
+      for (const id of ids) {
+        if (frontier.length >= last) break;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        frontier.push({ id, d });
+      }
+      return;
+    }
     const fresh = ids.filter((p) => !seen.has(p));
     for (const p of fresh) seen.add(p);
-    if (walk.order === "dfs") fresh.reverse();
-    for (const p of fresh) frontier.push({ id: p, d });
+    for (const p of fresh.reverse()) frontier.push({ id: p, d });
   };
   const rows = walk.hub ? walk.fan + 1 : walk.fan;
   while (pending() && found.length < walk.limit) {

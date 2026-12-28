@@ -36,7 +36,7 @@ import {
 } from "./evidence.js";
 import { read } from "./primitives.js";
 import { corpusN, hubBound } from "./scale.js";
-import { edgeAncestors, idfOf, sharedReachMemo } from "./traverse.js";
+import { contextsOf } from "./traverse.js";
 import { framing, heldElsewhere } from "./windows.js";
 import type { MindContext } from "./types.js";
 
@@ -122,14 +122,10 @@ export class Held {
     const count = new Uint8Array(bytes.length);
     for (let o = 0; o < n; o++) {
       const id = windowAt(ctx, bytes, o);
-      const reach = id === null
-        ? null
-        : edgeAncestors(ctx, id, N, sharedReachMemo(ctx));
-      const rarity = reach === null
-        ? Math.log(N + 1)
-        : reach.saturated
-        ? Math.log((N + 1) / most)
-        : idfOf(reach, N + 1);
+      const reached = id === null ? 0 : contextsOf(ctx, id);
+      const rarity = Math.log(
+        (N + 1) / (reached === Infinity ? most : Math.max(1, reached)),
+      );
       for (let i = o; i < o + W; i++) {
         sum[i] += rarity;
         count[i]++;

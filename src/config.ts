@@ -72,8 +72,13 @@ export interface StoreConfig {
    *  could break a node's transparency (a new structural parent or a new
    *  continuation edge), when the whole cache is dropped — writes happen in
    *  training bursts, reads in read-only query phases, so the cache pays for
-   *  itself exactly where it matters.  Regenerable; a miss re-walks. */
+   *  itself exactly where it matters.  Regenerable; a miss re-walks.  Not used
+   *  while the links are in memory. */
   chainCacheBytes: number;
+  /** The most the graph's links may take in memory ({@link Topology}: 12 bytes a
+   *  node, 4 a parent and 8 an edge), packed on the first climb.  All or none:
+   *  past the budget every link is read from the backend. */
+  linkCacheBytes: number;
 }
 
 // ── The one configuration interface ──
@@ -135,6 +140,7 @@ export const DEFAULT_CONFIG: MindConfig = {
     sqliteCacheMb: 64,
     coveredIdsMax: 100_000,
     chainCacheBytes: 16_000_000,
+    linkCacheBytes: 512_000_000,
   },
 };
 
@@ -187,6 +193,8 @@ export function resolveConfig(
         DEFAULT_CONFIG.store.coveredIdsMax,
       chainCacheBytes: opts.store?.chainCacheBytes ??
         DEFAULT_CONFIG.store.chainCacheBytes,
+      linkCacheBytes: opts.store?.linkCacheBytes ??
+        DEFAULT_CONFIG.store.linkCacheBytes,
     },
   };
 }

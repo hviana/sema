@@ -1,0 +1,132 @@
+// links.ts — the graph's links as memory reads them (caches.md).
+//
+// A climb reads who holds a node and who leads to it, a thousand nodes to tell
+// that one window is common, and almost never the same node twice: what it
+// repeats is no node but the reading itself.  So what is kept is not what was
+// read but the relations whole, packed, for as long as they fit their budget.
+// Rows stand in the order the store reads them, so a read here IS that read.
+
+/** Ids start at the byte leaves' −256 (store.ts). */
+const LEAVES = 256;
+
+/** How many relations stand side by side: a visit asks a node for all three, so
+ *  what each says of it is one place in memory. */
+const RELATIONS = 3;
+
+/** ONE RELATION, read by id: `at` says where each id's rows begin in `to`, in
+ *  the relation's own `lane` of it. */
+class Links {
+  private readonly to: Int32Array;
+  /** All the rows of each id that gained one since the relation was packed. */
+  private readonly grown = new Map<number, number[]>();
+
+  /** The rows `from[i] → to[i]`, each id's kept in the order given. */
+  constructor(
+    private readonly at: Uint32Array,
+    private readonly lane: number,
+    { from, to }: LinkRows,
+  ) {
+    for (const id of from) at[this.place(id)]++;
+    // Each place says where its rows end; filled from the last back, where they
+    // begin, which is where those of the id before it end.
+    for (let i = lane + RELATIONS; i < at.length; i += RELATIONS) {
+      at[i] += at[i - RELATIONS];
+    }
+    this.to = new Int32Array(to.length);
+    for (let i = to.length - 1; i >= 0; i--) {
+      this.to[--at[this.place(from[i])]] = to[i];
+    }
+  }
+
+  private place(id: number): number {
+    return (id + LEAVES) * RELATIONS + this.lane;
+  }
+
+  /** The first `limit` rows of `id`. */
+  first(id: number, limit: number): number[] {
+    const grown = this.grown.get(id);
+    if (grown !== undefined) return grown.slice(0, limit);
+    const out: number[] = [], s = this.at[this.place(id)];
+    for (let i = s, e = s + this.count(id, limit); i < e; i++) {
+      out.push(this.to[i]);
+    }
+    return out;
+  }
+
+  /** How many rows `id` has, up to `limit`. */
+  count(id: number, limit: number): number {
+    const grown = this.grown.size > 0 ? this.grown.get(id) : undefined;
+    if (grown !== undefined) return Math.min(grown.length, limit);
+    const i = this.place(id), end = i + RELATIONS;
+    // An id minted since has none but what it gained.
+    return end < this.at.length
+      ? Math.min(this.at[end] - this.at[i], limit)
+      : 0;
+  }
+
+  /** The row of `id`, where it has just one. */
+  only(id: number): number | undefined {
+    if (this.count(id, 2) !== 1) return undefined;
+    return this.grown.get(id)?.[0] ?? this.to[this.at[this.place(id)]];
+  }
+
+  /** A row just written, the last of `id`'s. */
+  add(id: number, to: number): void {
+    let rows = this.grown.get(id);
+    if (rows === undefined) {
+      this.grown.set(id, rows = this.first(id, Infinity));
+    }
+    rows.push(to);
+  }
+}
+
+/** THE LINKS OF A GRAPH: what holds a node, what follows it, what it follows. */
+export class Topology {
+  readonly parents: Links;
+  readonly next: Links;
+  readonly prev: Links;
+  /** Rows written since it was packed. */
+  private since = 0;
+
+  constructor(top: number, kids: LinkRows, edges: LinkRows) {
+    const at = new Uint32Array(RELATIONS * (top + LEAVES + 1));
+    this.parents = new Links(at, 0, kids);
+    this.next = new Links(at, 1, edges);
+    this.prev = new Links(at, 2, { from: edges.to, to: edges.from });
+  }
+
+  /** The one parent of a node no edge touches, or undefined: the step of a
+   *  transparent run ({@link Store.chainRun}). */
+  through(id: number): number | undefined {
+    return this.next.count(id, 1) === 0 && this.prev.count(id, 1) === 0
+      ? this.parents.only(id)
+      : undefined;
+  }
+
+  /** What one takes, packed. */
+  static bytes(top: number, kids: number, edges: number): number {
+    return 4 * (RELATIONS * (top + LEAVES + 1) + kids + 2 * edges);
+  }
+
+  /** `parent` was written holding `child`; whether there is room for more. */
+  hold(child: number, parent: number): boolean {
+    this.parents.add(child, parent);
+    return ++this.since < SINCE_MAX;
+  }
+
+  /** `to` was written following `from`; whether there is room for more. */
+  link(from: number, to: number): boolean {
+    this.next.add(from, to);
+    this.prev.add(to, from);
+    return ++this.since < SINCE_MAX;
+  }
+}
+
+/** Rows `from[i] → to[i]`, in the order they are read. */
+export interface LinkRows {
+  readonly from: Int32Array;
+  readonly to: Int32Array;
+}
+
+/** Rows kept unpacked: past them it is packed again, on the next climb. */
+const SINCE_MAX = 100_000;

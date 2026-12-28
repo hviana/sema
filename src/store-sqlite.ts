@@ -43,6 +43,7 @@ import {
   unpackKids,
 } from "./store.js";
 import { DEFAULT_CONFIG, type StoreConfig } from "./config.js";
+import type { LinkRows } from "./links.js";
 import { VectorDatabase } from "./rabitq-ivf/src/index.js";
 
 export interface SQliteStoreOptions extends Partial<StoreConfig> {
@@ -274,6 +275,9 @@ function bloomLog2For(n: number): number {
  *  on-disk footprint. */
 const BLOOM_PERSIST_MIN_NODES = 65_536;
 
+/** Keys read at once where a relation is read whole. */
+const LINK_BLOCK = 1024;
+
 /** How large a write-ahead log may grow before the writer ends it, under a
  *  WAL thread ({@link SQliteStore.boundWal}): transient disk, gone at close. */
 const WAL_BOUND_BYTES = 256 * 1024 * 1024;
@@ -353,6 +357,7 @@ export class SQliteStore extends AbstractStore implements Store {
       sqliteCacheMb: opts.sqliteCacheMb ?? d.sqliteCacheMb,
       coveredIdsMax: opts.coveredIdsMax ?? d.coveredIdsMax,
       chainCacheBytes: opts.chainCacheBytes ?? d.chainCacheBytes,
+      linkCacheBytes: opts.linkCacheBytes ?? d.linkCacheBytes,
     };
     const D = opts.D ?? 1024;
     const maxGroup = opts.maxGroup ?? DEFAULT_CONFIG.geometry.maxGroup;
@@ -855,13 +860,13 @@ export class SQliteStore extends AbstractStore implements Store {
 
   // -- Kid (structural parent) edges --
 
-  protected _dbInsertKid(child: NodeId, parent: NodeId): void {
+  protected _dbInsertKid(child: NodeId, parent: NodeId): boolean {
     if (!this._insertKid) {
       this._insertKid = this.derived!.prepare(
         "INSERT OR IGNORE INTO kid (child, parent) VALUES (?, ?)",
       );
     }
-    this._insertKid.run(child, parent);
+    return this._insertKid.run(child, parent).changes > 0;
   }
 
   protected _dbGetParents(id: NodeId): NodeId[] {
@@ -1056,13 +1061,13 @@ export class SQliteStore extends AbstractStore implements Store {
 
   // -- Continuation edges --
 
-  protected _dbInsertEdge(src: NodeId, dst: NodeId): void {
+  protected _dbInsertEdge(src: NodeId, dst: NodeId): boolean {
     if (!this._insertEdge) {
       this._insertEdge = this.sqlite!.prepare(
         "INSERT OR IGNORE INTO edge (src, dst) VALUES (?, ?)",
       );
     }
-    this._insertEdge.run(src, dst);
+    return this._insertEdge.run(src, dst).changes > 0;
   }
 
   protected _dbGetNextEdges(id: NodeId): NodeId[] {
@@ -1536,6 +1541,54 @@ export class SQliteStore extends AbstractStore implements Store {
     ) {
       cb(id, unpackKids(kids));
     }
+  }
+
+  /** {@link AbstractStore._dbLinkCounts} */
+  protected _dbLinkCounts(): { kids: number; edges: number } {
+    const count = (db: DatabaseSync, table: string) =>
+      (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number })
+        .n;
+    return {
+      kids: count(this.derived!, "kid"),
+      edges: count(this.sqlite!, "edge"),
+    };
+  }
+
+  /** {@link AbstractStore._dbKidRows} */
+  protected _dbKidRows(count: number): LinkRows {
+    return this.linkRows(this.derived!, "kid", "child", "parent", count);
+  }
+
+  /** {@link AbstractStore._dbEdgeRows} */
+  protected _dbEdgeRows(count: number): LinkRows {
+    return this.linkRows(this.sqlite!, "edge", "src", "dst", count, "seq");
+  }
+
+  /** The `count` rows of a relation in the order of `key`, handed over a block
+   *  of keys at a time: a row at a time, handing them over is most of the cost. */
+  private linkRows(
+    db: DatabaseSync,
+    table: string,
+    from: string,
+    to: string,
+    count: number,
+    key = from,
+  ): LinkRows {
+    const rows = { from: new Int32Array(count), to: new Int32Array(count) };
+    const block = db.prepare(
+      `SELECT json_group_array(a), json_group_array(b) FROM (SELECT ${from} ` +
+        `AS a, ${to} AS b FROM ${table} WHERE ${key} >= ? AND ${key} < ? ` +
+        `ORDER BY ${key}, ${to})`,
+    );
+    block.setReturnArrays(true);
+    for (let at = 0, k = 0; at < count; k += LINK_BLOCK) {
+      const [a, b] = (block.get(k, k + LINK_BLOCK) as unknown as string[])
+        .map((ids) => JSON.parse(ids) as number[]);
+      rows.from.set(a, at);
+      rows.to.set(b, at);
+      at += a.length;
+    }
+    return rows;
   }
 
   /** {@link AbstractStore._dbEachWhole} */

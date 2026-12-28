@@ -1,12 +1,18 @@
 // windows.ts — how rare a window is, and what rarity says of a span: its holders, its frame, its scaffolding.
 
-import { LifeMemo } from "../memo.js";
+import { LifeMemo, RECORD_BYTES } from "../memo.js";
 import type { MindContext } from "./types.js";
 import { unexplainedSpans, unionSpans, windowSpans } from "./derivation.js";
 import { chainReach, phraseCap } from "../geometry.js";
 import { concatBytes, indexOf } from "../bytes.js";
 import { corpusN, hubBound, readAllowance } from "./scale.js";
-import { edgeAncestors, heldWithin, sharedReachMemo } from "./traverse.js";
+import {
+  contextsOf,
+  derivedTable,
+  edgeAncestors,
+  heldWithin,
+  sharedReachMemo,
+} from "./traverse.js";
 import { holdersFrom } from "./holders.js";
 import { offsetCanon } from "./align.js";
 import { read } from "./primitives.js";
@@ -24,9 +30,24 @@ export function windowRarity(
   id: number,
   cap: number,
 ): number {
-  return ctx.store.containersSlice(id, 0, cap).length +
-    ctx.store.parentsFirst(id, cap).length;
+  // Counted once, up to the hub bound, whatever less a reader asks for.
+  const most = Math.max(cap, hubBound(ctx) + 1);
+  const memo = cap <= hubBound(ctx) + 1 ? placeCounts(ctx) : null;
+  let places = memo?.get(id);
+  if (places === undefined) {
+    places = [
+      ctx.store.containersSlice(id, 0, most).length,
+      ctx.store.parentsFirst(id, most).length,
+    ];
+    memo?.set(id, places);
+  }
+  return Math.min(places[0], cap) + Math.min(places[1], cap);
 }
+
+const placeCounts = derivedTable<number, readonly [number, number]>(
+  () => RECORD_BYTES,
+  true,
+);
 
 /** THE WINDOW OF `bytes` THAT SINGLES THEM OUT: the one fewest experiences
  *  hold, and of those the one in fewest places, the first of equals — or null
@@ -52,7 +73,7 @@ export function rarestWindows(
   spans: ReadonlyArray<readonly [number, number]> = [[0, bytes.length]],
   free: (offset: number) => boolean = () => true,
 ): number[] {
-  const W = ctx.space.maxGroup, N = corpusN(ctx);
+  const W = ctx.space.maxGroup;
   const cap = Math.min(most, hubBound(ctx)) + 1;
   const out = new Map<number, { held: number; places: number }>();
   for (const [s, e] of spans) {
@@ -61,8 +82,7 @@ export function rarestWindows(
       if (wid === null || out.has(wid)) continue;
       const places = windowRarity(ctx, wid, cap);
       if (places === 0) continue;
-      const reach = edgeAncestors(ctx, wid, N, sharedReachMemo(ctx));
-      const held = reach.saturated ? cap : reach.contextsReached;
+      const held = Math.min(cap, contextsOf(ctx, wid));
       if (held <= most) out.set(wid, { held, places });
     }
   }
@@ -347,9 +367,8 @@ export function framing(
 
 /** Where the windows of `bytes` stand that climb to more forms than a hub may. */
 function commonWindows(ctx: MindContext, bytes: Uint8Array): number[] {
-  const N = corpusN(ctx), reach = sharedReachMemo(ctx);
   return [...windowIds(ctx, bytes)]
-    .filter(([, id]) => edgeAncestors(ctx, id, N, reach).saturated)
+    .filter(([, id]) => contextsOf(ctx, id) === Infinity)
     .map(([at]) => at);
 }
 

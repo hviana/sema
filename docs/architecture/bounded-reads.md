@@ -42,7 +42,7 @@ limit.
 | LIMITed reads       | `nextFirst`, `prevFirst`, `prevCount`, `parentsFirst`, `containersSlice` | A real `LIMIT ?`, in the order of the full read, never a materialise-then-slice. Reading `bound + 1` decides "hub or not" exactly.                   |
 | existence probes    | `hasNext`, `hasParents`, `parentsExceed`, `hasContainers`, `hasHalo`     | One indexed point probe, no vector decode or blob unpack. Never `next(id).length > 0`.                                                               |
 | prefix-capped reads | `bytesPrefix(id, cap)`, `contentLen(id, cap)`                            | They stop at the cap: `contentLen` is exact below it, `≥ cap` otherwise, so an oversized candidate is rejected on its length alone.                  |
-| transparent runs    | `chainRun(id)`                                                           | Point probes climb a run of single-parent, edge-less nodes. It is cached under a budget (`caches.md`) and dropped on writes that break transparency. |
+| transparent runs    | `chainRun(id)`                                                           | Point probes climb a run of single-parent, edge-less nodes. It is walked in memory where the links are, else cached under a budget (`caches.md`) and dropped on writes that break transparency. |
 
 **The one read that grows in proportion to the corpus** is the vector index's
 choice of clusters: a query ranks every cluster's pivot code, one estimate per
