@@ -996,7 +996,7 @@ export class SQliteStore extends AbstractStore implements Store {
           "FROM contain WHERE id = ?",
       );
     }
-    const out: NodeId[] = [];
+    let out: NodeId[] = [];
     let skip = offset;
     for (const seg of this.containPages(child)) {
       const n = seg.len >>> 2;
@@ -1012,7 +1012,10 @@ export class SQliteStore extends AbstractStore implements Store {
       ) as
         | { page: Uint8Array }
         | undefined;
-      if (row && row.page.length > 0) out.push(...unpackKids(row.page));
+      if (row && row.page.length > 0) {
+        const rows = unpackKids(row.page);
+        out = out.length === 0 ? rows : out.concat(rows);
+      }
       skip = 0;
       if (out.length >= limit) break;
     }

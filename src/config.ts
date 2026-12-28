@@ -67,8 +67,8 @@ export interface StoreConfig {
   /** Max entries of the walked-subtree record: a subtree a completed
    *  `indexSubtree` walk indexed whole is pruned.  A miss re-walks. */
   coveredIdsMax: number;
-  /** Max bytes of transparent-chain runs ({@link Store.chainRun}) cached for
-   *  the store's lifetime (~4 bytes per chain node).  Valid until any write
+  /** Max bytes of transparent-chain steps ({@link Store.above}) cached for the
+   *  store's lifetime (~32 bytes per node asked).  Valid until any write
    *  could break a node's transparency (a new structural parent or a new
    *  continuation edge), when the whole cache is dropped — writes happen in
    *  training bursts, reads in read-only query phases, so the cache pays for

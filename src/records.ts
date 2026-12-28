@@ -82,8 +82,8 @@ export class Records {
     const block = this.room > 0 ? this.read(first) : null;
     if (block === null) return null;
     const ends = new Uint32Array(RECORD_BLOCK + 1);
-    for (const [i, size] of block.sizes.entries()) {
-      ends[i + 1] = (ends[i] >> KIND_BITS << KIND_BITS) + size;
+    for (let i = 0; i < RECORD_BLOCK; i++) {
+      ends[i + 1] = (ends[i] >> KIND_BITS << KIND_BITS) + block.sizes[i];
     }
     this.room -= ends.byteLength + block.data.length;
     return { ends, data: block.data };

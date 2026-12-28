@@ -44,13 +44,22 @@ class Links {
 
   /** The first `limit` rows of `id`. */
   first(id: number, limit: number): number[] {
-    const grown = this.grown.get(id);
-    if (grown !== undefined) return grown.slice(0, limit);
-    const out: number[] = [], s = this.at[this.place(id)];
-    for (let i = s, e = s + this.count(id, limit); i < e; i++) {
-      out.push(this.to[i]);
-    }
+    // Made at its length: most are of one row, and a list that grows sets
+    // seventeen places aside for it.
+    const out = new Array<number>(this.count(id, limit));
+    this.into(id, limit, out, 0);
     return out;
+  }
+
+  /** The first `limit` rows of `id`, written over `out` from `from` on; how many. */
+  into(id: number, limit: number, out: number[], from: number): number {
+    const n = this.count(id, limit);
+    if (n === 0) return 0;
+    const grown = this.grown.size > 0 ? this.grown.get(id) : undefined;
+    const rows = grown ?? this.to;
+    const s = grown === undefined ? this.at[this.place(id)] : 0;
+    for (let i = 0; i < n; i++) out[from + i] = rows[s + i];
+    return n;
   }
 
   /** How many rows `id` has, up to `limit`. */
@@ -99,7 +108,7 @@ export class Topology {
   }
 
   /** The one parent of a node no edge touches, or undefined: the step of a
-   *  transparent run ({@link Store.chainRun}). */
+   *  transparent run ({@link Store.above}). */
   through(id: number): number | undefined {
     const { at } = this, i = (id + LEAVES) * RELATIONS;
     if (this.since === 0 && i + 5 < at.length) {

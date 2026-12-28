@@ -79,7 +79,7 @@ export function perceiveDeposit(
     .filter((L) => L >= 2 && L < bytes.length)
     .sort((a, b) => b - a);
   for (const L of lens) {
-    const hit = ctx._depositTrees.get(latin1(bytes.subarray(0, L)));
+    const hit = ctx._depositTrees.get(latin1(bytes, 0, L));
     if (hit !== undefined) {
       prev = hit;
       break;

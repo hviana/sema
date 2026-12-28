@@ -96,8 +96,8 @@ export class Meter {
   parentReads = 0;
   /** `hasParents` + `parentsExceed` — indexed existence probes. */
   parentProbes = 0;
-  /** `chainRun` — one bounded transparent-chain climb. */
-  chainRuns = 0;
+  /** `above` — one step of a transparent chain. */
+  aboveReads = 0;
   /** `containersSlice`. */
   containerReads = 0;
   /** `hasContainers` — indexed existence probe. */

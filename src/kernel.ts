@@ -51,7 +51,7 @@ export interface Content {
  *  — its name, its map entry and its list of places. */
 export const contentSize = (c: Content): number =>
   c.n * SCALES.length * GRAM_BYTES;
-const GRAM_BYTES = 230;
+const GRAM_BYTES = 110;
 
 export function contentOf(bytes: Uint8Array): Content {
   const n = bytes.length;
@@ -66,11 +66,14 @@ export function contentOf(bytes: Uint8Array): Content {
           ? key * 256 + bytes[j]
           : key + String.fromCharCode(bytes[j]);
       }
-      let l = at.get(key);
-      if (l === undefined) at.set(key, l = []);
-      l.push(i, 0);
+      const l = at.get(key);
+      // Most grams stand in one place, and an empty list that is pushed to sets
+      // seventeen aside.
+      if (l === undefined) at.set(key, [i, 1]);
+      else l.push(i, 0);
     }
     for (const l of at.values()) {
+      if (l.length === 2) continue; // new where it stands alone
       const next = novelty();
       for (let i = 0; i < l.length; i += 2) l[i + 1] = next(l[i]);
     }
@@ -280,7 +283,9 @@ export function standing(
       leaves = Array.from({ length: m + 1 }, (_, k) => left(k));
     for (const [gram, places] of grams) {
       if (!isWhole(gram)) continue;
-      const all = novelty(), kept = novelty();
+      const [all, kept] = places.length === 2
+        ? [alone, alone]
+        : [novelty(), novelty()];
       for (let i = 0; i < places.length; i += 2) {
         const to = places[i], from = to + 1 - m;
         let inside = 0, first = 0, last = 0;
@@ -332,6 +337,13 @@ export function contrast(
     const m = SCALES[s];
     for (const [gram, places] of grams) {
       if (!isWhole(gram)) continue;
+      if (places.length === 2) {
+        const to = places[0], from = to + 1 - m;
+        if (ends[from] < to || run[from] === 0) continue;
+        if (run[from] > 0) held++;
+        else adds++;
+        continue;
+      }
       const kept: number[] = [], rest: number[] = [];
       for (let i = 0; i < places.length; i += 2) {
         const to = places[i], from = to + 1 - m;
@@ -419,6 +431,9 @@ function novelty(): (at: number) => number {
     return 1 / (seen.length - near);
   };
 }
+
+/** {@link novelty} of a gram that stands in one place. */
+const alone = (): number => 1;
 
 /** WHAT TWO SPANS EXPLAIN OF ONE ANOTHER, 0 to 1: the one share times the other.
  *  Where they stand in place it is the square of their cosine over whole grams;

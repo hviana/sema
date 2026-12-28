@@ -37,7 +37,7 @@ O(1) over a persistent cursor. It has two settings:
 | the graph's nodes   | `_records`     | what the links leave      | none             | a row read                             |
 | pending gists       | `_pendingGist` | `pendingGistBytes`, 16 MB | lru              | a re-fold of the stored node           |
 | walked subtrees     | `_walkedIds`   | `coveredIdsMax`, 100K     | lru              | a re-walk                              |
-| transparent chains  | `_chainMemo`   | `chainCacheBytes`, 16 MB  | lru + clock      | a walk; dropped when a write breaks it |
+| transparent chains  | `_aboveMemo`   | `chainCacheBytes`, 16 MB  | lru + clock      | probes; dropped when a write breaks it |
 | the graph's links   | `_topology`    | `graphCacheBytes`, 512 MB | all or none      | a point read per link                  |
 
 - **The links are kept whole** (`src/links.ts`), not as they are read: to tell
@@ -60,7 +60,9 @@ O(1) over a persistent cursor. It has two settings:
   `vecKey(v):k`, dropped on any index mutation, and cleared at
   `RESONATE_CACHE_MAX`.
 - `vectorCacheMb` and `sqliteCacheMb` only tune page-cache latency; what they do
-  not hold is read mapped, where the system keeps it.
+  not hold is read mapped, where the system keeps it. A query scans whole
+  clusters, more than the budget keeps and hardly any the last one scanned: a
+  cluster is read in one pass over its rows, which takes no held chunk's place.
 
 ## Mind caches — the session
 
@@ -69,7 +71,9 @@ O(1) over a persistent cursor. It has two settings:
   change. Company signatures (64 MB, `sema.ts`): re-drawn from the id on a miss.
   The store's re-derived gists (16 MB): folded from stored kids. The fold's
   turns, extents and gram names (`position.ts`, `kernel.ts`) are functions of
-  their key or scratch emptied by stamp.
+  their key or scratch emptied by stamp, and so is what a climb walks with, met
+  and to visit (`idset.ts`): made for each, it was half of all a question
+  allocated.
 - **`_depositTrees` / `_depositLens`**: up to 8 folds, keyed by their bytes,
   written only by conversational deposits, so a growing context re-folds only
   its suffix (`fold-contract.md`). Both reset past 64 lengths.
@@ -78,7 +82,7 @@ O(1) over a persistent cursor. It has two settings:
 - **Lifetime memos** are one structure, `LifeMemo` (`src/memo.ts`): kept for a
   response, a store state or a question, made on the first ask, dropped whole
   past the budget (`test/137.8`). The climb's reach (32 MB; a saturated climb
-  keeps its verdict, not its roots, `test/27`) and what is read off the store
+  gives its verdict and no roots, `test/27`) and what is read off the store
   alone, whatever the question (`derivedTable`, 16 MB), charge an entry when set
   (`MemoMap`). How many contexts a window reaches and in how many places it
   stands are kept there under a trace too: whoever asks reports no climb. Probe

@@ -207,7 +207,7 @@ function saidApart(
     return {
       id,
       form,
-      content: contentOf(form),
+      content: undefined as Content | undefined,
       asked: runs.map(({ s, e }): Span => [s, e]),
       said: runs.map(({ s, e, at }): Span => [at, at + e - s]),
     };
@@ -218,7 +218,9 @@ function saidApart(
       x.form.length,
       orderedRuns(ctx, x.form, y.form).map(({ qs, qe }): Span => [qs, qe]),
     ).some((part) => {
-      const { held, owed } = standing(x.content, [part], x.said, damageLeaves);
+      // Weighed when it is asked what a part of it says, which few are.
+      const content = x.content ??= contentOf(x.form);
+      const { held, owed } = standing(content, [part], x.said, damageLeaves);
       return held > 0 && held >= owed;
     });
   const tells = (x: Fact, y: Fact): boolean => says(x, y) && !says(y, x);

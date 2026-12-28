@@ -619,17 +619,18 @@ test("a saturated climb is remembered by its verdict alone", async () => {
     ]]);
   }
   const N = m.store.edgeSourceCount();
-  // A window of the phrase every context holds, whose climb gathered roots
-  // on its way to saturating.
+  // A window of the phrase every context holds, whose climb met contexts on its
+  // way to saturating.
   const phrase = new TextEncoder().encode(" holds the common ground of ");
   let hub = null, fresh = null;
   for (let o = 0; o + 4 <= phrase.length && hub === null; o++) {
     const id = m.store.findFlatBranch(phrase.subarray(o, o + 4));
     if (id === null) continue;
     const r = edgeAncestors(m, id, N);
-    if (r.saturated && r.roots.length > 0) [hub, fresh] = [id, r];
+    if (r.saturated && r.contextsReached > 1) [hub, fresh] = [id, r];
   }
-  assert.notEqual(hub, null, "a common window saturates with roots gathered");
+  assert.notEqual(hub, null, "a common window saturates with contexts met");
+  assert.equal(fresh.roots.length, 0, "it gives no roots, remembered or not");
   const memo = new Map();
   edgeAncestors(m, hub, N, memo);
   const kept = memo.get(hub);

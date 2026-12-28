@@ -51,7 +51,7 @@ interface Experience {
   index: WindowIndex;
   /** What each byte of the form weighs, and what the question puts in the place
    *  of each it leaves out. */
-  weight: Float64Array;
+  weight: Weights;
   put: Float64Array;
   /** What of the form the question writes, in whatever order, and where. */
   said: Span[];
@@ -77,13 +77,52 @@ interface Balance {
   put: number;
 }
 
+/** What each byte of a form says: the mean rarity of the windows it stands in,
+ *  the question counted as one experience more, so that what every form holds
+ *  still weighs something in a memory of one.  Past the hub bound a window is as
+ *  common as any read can tell (bounded-reads.md).  Told of a byte when it is
+ *  asked: how rare a window is takes a climb, and most of a form is never weighed. */
+class Weights {
+  private readonly rarity: Float64Array;
+
+  constructor(
+    private readonly ctx: MindContext,
+    private readonly bytes: Uint8Array,
+  ) {
+    const windows = bytes.length - ctx.space.maxGroup + 1;
+    this.rarity = new Float64Array(Math.max(0, windows)).fill(NaN);
+  }
+
+  at(i: number): number {
+    const { ctx, rarity } = this, n = rarity.length;
+    if (n === 0) return Math.log(corpusN(ctx) + 1);
+    const first = Math.max(0, i - ctx.space.maxGroup + 1);
+    const last = Math.min(i, n - 1);
+    let sum = 0;
+    for (let o = first; o <= last; o++) {
+      if (Number.isNaN(rarity[o])) rarity[o] = this.rarityAt(o);
+      sum += rarity[o];
+    }
+    return sum / (last - first + 1);
+  }
+
+  private rarityAt(o: number): number {
+    const { ctx } = this, id = windowAt(ctx, this.bytes, o);
+    const reached = id === null ? 0 : contextsOf(ctx, id);
+    return Math.log(
+      (corpusN(ctx) + 1) /
+        (reached === Infinity ? hubBound(ctx) : Math.max(1, reached)),
+    );
+  }
+}
+
 /** One question's reading of the experiences proposed to it. */
 export class Held {
   /** What was proposed for the question this one is a stretch of. */
   proposed: readonly number[] = [];
   private readonly W: number;
   private readonly asked: Uint8Array;
-  private readonly weight: Float64Array;
+  private readonly weight: Weights;
   private readonly seen = new Map<number, Experience | null>();
   private readonly owns = new Map<readonly number[], Map<number, Span[]>>();
   private readonly judged = new Map<
@@ -101,7 +140,7 @@ export class Held {
   ) {
     this.W = ctx.space.maxGroup;
     this.asked = offsetCanon(ctx, question);
-    this.weight = this.weigh(question);
+    this.weight = new Weights(ctx, question);
   }
 
   /** How long the question is. */
@@ -110,29 +149,6 @@ export class Held {
   }
 
   // ── THE MEASURE ──────────────────────────────────────────────────────────
-
-  /** What each byte says: the mean rarity of the windows it stands in, the
-   *  question counted as one experience more, so that what every form holds still
-   *  weighs something in a memory of one.  Past the hub bound a window is as
-   *  common as any read can tell (bounded-reads.md). */
-  private weigh(bytes: Uint8Array): Float64Array {
-    const { ctx, W } = this, N = corpusN(ctx), most = hubBound(ctx);
-    const sum = new Float64Array(bytes.length), n = bytes.length - W + 1;
-    if (n <= 0) return sum.fill(Math.log(N + 1));
-    const count = new Uint8Array(bytes.length);
-    for (let o = 0; o < n; o++) {
-      const id = windowAt(ctx, bytes, o);
-      const reached = id === null ? 0 : contextsOf(ctx, id);
-      const rarity = Math.log(
-        (N + 1) / (reached === Infinity ? most : Math.max(1, reached)),
-      );
-      for (let i = o; i < o + W; i++) {
-        sum[i] += rarity;
-        count[i]++;
-      }
-    }
-    return sum.map((s, i) => s / count[i]);
-  }
 
   /** The experience of `id`; null past the phrase scale (bounded-reads.md), and
    *  for a piece of others, which no deposit learnt. */
@@ -166,7 +182,7 @@ export class Held {
         followed: fact === undefined
           ? raw.subarray(0, 0)
           : offsetCanon(ctx, read(ctx, fact, cap)),
-        weight: this.weigh(raw),
+        weight: new Weights(ctx, raw),
         said,
         written,
         line,
@@ -934,7 +950,7 @@ export class Held {
   alike(id: number, beside: number): boolean {
     const x = this.at(id), y = this.at(beside);
     if (x === null || y === null) return false;
-    const news = this.news(y), weight = this.weigh(y.followed);
+    const news = this.news(y), weight = new Weights(this.ctx, y.followed);
     const same = clipped(news, this.shared(y.followed, x.followed));
     return same.length > 0 && 2 * sum(weight, same) >= sum(weight, news);
   }
@@ -1008,8 +1024,8 @@ const spanLength = ({ form: [s, e] }: Run): number => e - s;
 const all = (x: Experience): Span[] => [[0, x.form.length]];
 
 /** What `spans` weigh. */
-function sum(weight: Float64Array, spans: readonly Span[]): number {
+function sum(weight: Weights | Float64Array, spans: readonly Span[]): number {
   let all = 0;
-  for (const [s, e] of spans) for (let i = s; i < e; i++) all += weight[i];
+  for (const [s, e] of spans) for (let i = s; i < e; i++) all += weight.at(i)!;
   return all;
 }

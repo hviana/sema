@@ -127,7 +127,7 @@ function seedsOf(query: Uint8Array, quantum: number): Map<string, number[]> {
   if (seeds !== undefined) return seeds;
   kept.set(quantum, seeds = new Map());
   for (let i = 0; i + quantum <= query.length; i++) {
-    const gram = latin1(query.subarray(i, i + quantum));
+    const gram = latin1(query, i, i + quantum);
     const bucket = seeds.get(gram);
     if (bucket === undefined) seeds.set(gram, [i]);
     else bucket.push(i);
@@ -158,7 +158,7 @@ export function sharedStretches(
   const seeds = seedsOf(query, quantum);
   const found: Array<{ qs: number; qe: number; cs: number; len: number }> = [];
   for (let j = 0; j + quantum <= ct.length; j++) {
-    const bucket = seeds.get(latin1(ct.subarray(j, j + quantum)));
+    const bucket = seeds.get(latin1(ct, j, j + quantum));
     if (bucket === undefined) continue;
     for (const i of bucket) {
       if (i > 0 && j > 0 && query[i - 1] === ct[j - 1]) continue;

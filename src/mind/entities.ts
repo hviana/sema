@@ -41,7 +41,7 @@ export function coInstanceFrame(
   const hub = hubWindows(ctx, raw);
   const held = (o: number): boolean => {
     if (hub[o]) return true;
-    const key = latin1(form.subarray(o, o + W));
+    const key = latin1(form, o, o + W);
     return indexes.some((ix) => ix.has(key));
   };
   for (let o = 0; o + W <= a; o++) if (!held(o)) return null;

@@ -32,6 +32,7 @@ import { copy, normalize, Vec } from "./vec.js";
 import type { StoreConfig } from "./config.js";
 import type { Meter } from "./meter.js";
 import { concatBytes, hashOf, latin1, SpanHashes } from "./bytes.js";
+import { IdSet } from "./idset.js";
 import { type LinkRows, Topology } from "./links.js";
 import { type NodeBlock, Records } from "./records.js";
 
@@ -55,11 +56,14 @@ export interface NodeRec {
  *  wholesale (repeat-query hits re-warm it; a miss only re-runs the ANN). */
 const RESONATE_CACHE_MAX = 4096;
 
-/** Safety depth bound for one {@link Store.chainRun} read.  Semantics never
- *  depend on it (a truncated run ends on a still-transparent node and the
- *  climber continues from there); it only bounds a single read's size. */
-const CHAIN_DEPTH_CAP = 65_536;
-const NO_RUN: readonly NodeId[] = [];
+/** `rows` written over `out` from `from` on; how many. */
+function over(out: NodeId[], from: number, rows: readonly NodeId[]): number {
+  for (let i = 0; i < rows.length; i++) out[from + i] = rows[i];
+  return rows.length;
+}
+
+/** The parents one page of containment has given ({@link Store.containersSlice}). */
+const distinct = new IdSet();
 
 /** A soft-resonance hit. */
 export interface Hit {
@@ -357,30 +361,25 @@ export interface Store {
    *  bound + 1 means MORE than bound) while the read stays bounded by the
    *  bound, never by the fan-in. */
   parentsFirst(id: NodeId, limit: number): NodeId[];
+  /** {@link parentsFirst}, its rows written over `out` from `from` on, and how
+   *  many: a climb asks it of thousands of nodes, and keeps the one list. */
+  parentsInto(id: NodeId, limit: number, out: NodeId[], from: number): number;
   /** Whether `id` has MORE than `n` structural parents — the hub question
    *  `parentsFirst(id, n + 1).length > n` asks, answered without reading the
    *  parents out. */
   parentsExceed(id: NodeId, n: number): boolean;
   /** Whether `id` has ANY structural parent — one LIMITed point probe. */
   hasParents(id: NodeId): boolean;
-  /** The TRANSPARENT CHAIN above `id`: while the
-   *  current node is transparent — no continuation edge in or out and exactly
-   *  ONE structural parent — the run steps to that parent.  The last element
-   *  is the first NON-transparent ancestor (or a parentless top), and there is
-   *  none where `id` itself is not transparent.  Transparent
+  /** The one node above a TRANSPARENT `id` — no continuation edge in or out and
+   *  exactly ONE structural parent — and undefined where it is not.  Transparent
    *  nodes are invisible to the edge climb (they contribute no roots, no
-   *  contexts and no lateral branching), so a climber may hop a whole run in
-   *  one read where a node-at-a-time ascent pays three probes per node — the
-   *  dominant cost of climbing deep single-structure scaffolding.  Walked in
-   *  memory where the links are ({@link Topology}); else results are cached for
-   *  the store's LIFETIME (reads are pure between writes) and
-   *  the cache is dropped whenever a write could break transparency: a node
-   *  gaining a structural parent (fresh mint) or a continuation edge (link).
-   *  The run may be truncated at an internal safety depth; a truncated run's
-   *  last element is then still transparent, and a climber that treats the
-   *  terminal generically simply continues from it — semantics never depend
-   *  on completeness. */
-  chainRun(id: NodeId): readonly NodeId[];
+   *  contexts and no lateral branching), so a climber goes up through a run of
+   *  them without visiting any, where each visit is three probes.  Read in memory
+   *  where the links are ({@link Topology}); else kept for the store's LIFETIME
+   *  (reads are pure between writes), and dropped whenever a write could break
+   *  transparency: a node gaining a structural parent (fresh mint) or a
+   *  continuation edge (link). */
+  above(id: NodeId): NodeId | undefined;
   /** Record a CONTAINMENT edge: `parent` is a chunk the flat window `child`
    *  OVERLAPS in some deposit — inside it or across its boundary — though
    *  `child` is not among its kids.  A climb through these rows reaches the
@@ -486,6 +485,8 @@ export interface Store {
    *  returns — the capped read for reverse fan-ins, which are corpus-sized on a
    *  common continuation. */
   prevFirst(id: NodeId, limit: number): NodeId[];
+  /** {@link prevFirst}, as {@link parentsInto} writes. */
+  prevInto(id: NodeId, limit: number, out: NodeId[], from: number): number;
   /** How many nodes `id` follows, up to `limit` — the reverse-edge SUPPORT
    *  count.  Decision points that only weigh evidence (chooseNext) must use this
    *  instead of materialising {@link prev}, whose list is corpus-sized for a
@@ -1080,12 +1081,11 @@ export abstract class AbstractStore implements Store {
 
   // ── Transparent-chain cache ────────────────────────────────────────────
 
-  /** {@link Store.chainRun} results, valid for the store's lifetime BETWEEN
-   *  writes: a chain is a pure function of the kid and edge tables, so any
-   *  write that could break a node's transparency (a fresh mint inserting kid
-   *  rows, a link inserting an edge) drops the whole cache — see the two
-   *  invalidation sites.  Regenerable; a miss re-walks. */
-  protected _chainMemo!: BoundedMap<NodeId, readonly NodeId[]>;
+  /** {@link Store.above}'s answers (null: not transparent), valid for the
+   *  store's lifetime BETWEEN writes: any write that could break a node's
+   *  transparency (a fresh mint inserting kid rows, a link inserting an edge)
+   *  drops the whole cache — see the two invalidation sites.  Regenerable. */
+  protected _aboveMemo!: BoundedMap<NodeId, NodeId | null>;
 
   // ── The links in memory ────────────────────────────────────────────────
 
@@ -1141,9 +1141,9 @@ export abstract class AbstractStore implements Store {
     this._walkedIds = new BoundedMap<NodeId, true>(
       config.coveredIdsMax,
     );
-    this._chainMemo = new BoundedMap<NodeId, readonly NodeId[]>(
+    this._aboveMemo = new BoundedMap<NodeId, NodeId | null>(
       config.chainCacheBytes,
-      (v) => v.length * 4 + 32,
+      () => 32, // a map entry of two ids
       "lru",
       "clock",
     );
@@ -1293,11 +1293,8 @@ export abstract class AbstractStore implements Store {
       }
       const own = rec.leaf ?? rec.flat;
       if (own) {
-        // COPY before caching: it is the node record's own buffer, and
-        // handing it out would let one mutating caller corrupt the record.
-        const leaf = new Uint8Array(own);
-        done.set(nid, leaf);
-        cache.set(nid, leaf);
+        done.set(nid, own);
+        cache.set(nid, own);
         stack.pop();
         continue;
       }
@@ -1361,13 +1358,9 @@ export abstract class AbstractStore implements Store {
 
     const own = rec.leaf ?? rec.flat;
     if (own) {
-      // Cache the (small) leaf bytes — cheap and reusable.  COPY before
-      // caching: it is the node record's own buffer, and handing it
-      // out would let one mutating caller corrupt the record AND the cache
-      // (bytes() makes the same copy for the same reason).
-      const leaf = new Uint8Array(own);
-      this._bytesCache.set(id, leaf);
-      return leaf.length <= maxLen ? leaf : leaf.subarray(0, maxLen);
+      if (own.length > maxLen) return own.subarray(0, maxLen);
+      this._bytesCache.set(id, own);
+      return own;
     }
 
     // Branch — walk children left-to-right, stopping at maxLen.
@@ -1380,7 +1373,7 @@ export abstract class AbstractStore implements Store {
       parts.push(child);
       got += child.length;
     }
-    const out = concatBytes(parts);
+    const out = parts.length === 1 ? parts[0] : concatBytes(parts);
     // Cache the BRANCH too, not just the leaf above.  Reconstruction is a pure
     // function of the store, so this is a transparent cache in the strict sense
     // — an eviction costs a re-walk and nothing else — which is exactly what
@@ -1502,6 +1495,12 @@ export abstract class AbstractStore implements Store {
       this._dbGetParentsFirst(id, limit);
   }
 
+  parentsInto(id: NodeId, limit: number, out: NodeId[], from: number): number {
+    if (!this._topology) return over(out, from, this.parentsFirst(id, limit));
+    if (this.meter) this.meter.parentReads++;
+    return this._topology.parents.into(id, limit, out, from);
+  }
+
   parentsExceed(id: NodeId, n: number): boolean {
     if (this.meter) this.meter.parentProbes++;
     return this._topology
@@ -1525,38 +1524,20 @@ export abstract class AbstractStore implements Store {
     return new Topology(top, this._dbKidRows(kids), this._dbEdgeRows(edges));
   }
 
-  chainRun(id: NodeId): readonly NodeId[] {
-    if (this.meter) this.meter.chainRuns++;
+  above(id: NodeId): NodeId | undefined {
+    if (this.meter) this.meter.aboveReads++;
     if (this._topology === undefined) this._topology = this._packed();
-    // Walked in memory, a run costs no more than its memo.
-    if (this._topology !== null) return this._chainWalk(id, CHAIN_DEPTH_CAP);
-    const hit = this._chainMemo.get(id);
-    if (hit !== undefined) return hit;
-    const run = this._chainWalk(id, CHAIN_DEPTH_CAP);
-    this._chainMemo.set(id, run);
-    return run;
-  }
-
-  /** {@link Store.chainRun}'s walk, node at a time. */
-  private _chainWalk(id: NodeId, cap: number): readonly NodeId[] {
-    let n = this._through(id);
-    if (n === undefined) return NO_RUN;
-    const run: NodeId[] = [];
-    do {
-      run.push(n);
-      n = this._through(n);
-    } while (n !== undefined && run.length < cap);
-    return run;
-  }
-
-  /** The one parent of a transparent node, through the existing probes where
-   *  the links are not in memory: parents (derived) and edges (base) live in
-   *  two files, so no one statement sees both as this session wrote them. */
-  private _through(id: NodeId): NodeId | undefined {
-    if (this._topology) return this._topology.through(id);
-    if (this.hasNext(id) || this.prevCount(id, 1) > 0) return undefined;
-    const ps = this._dbGetParentsFirst(id, 2);
-    return ps.length === 1 ? ps[0] : undefined;
+    if (this._topology !== null) return this._topology.through(id);
+    let up = this._aboveMemo.get(id);
+    if (up === undefined) {
+      // Through the existing probes: parents (derived) and edges (base) live in
+      // two files, so no one statement sees both as this session wrote them.
+      const ps = this.hasNext(id) || this.prevCount(id, 1) > 0
+        ? []
+        : this._dbGetParentsFirst(id, 2);
+      this._aboveMemo.set(id, up = ps.length === 1 ? ps[0] : null);
+    }
+    return up ?? undefined;
   }
 
   // ── Containment ────────────────────────────────────────────────────────
@@ -1587,32 +1568,30 @@ export abstract class AbstractStore implements Store {
     // read until `offset + limit` distinct parents stand, and the base page
     // holds no repeats.
     const want = offset + limit;
-    const seen = new Set<NodeId>();
-    const ids: NodeId[] = [];
+    const seen = distinct.clear();
+    let ids: NodeId[] = [];
     let at = 0;
     while (ids.length < want) {
       const step = want - ids.length;
       const rows = this._dbGetContainParentsSlice(child, at, step);
-      for (const p of rows) {
-        if (seen.has(p)) continue;
-        seen.add(p);
-        ids.push(p);
-      }
       at += rows.length;
-      if (rows.length < step) {
+      const last = rows.length < step;
+      let n = 0;
+      for (const p of rows) if (seen.add(p)) rows[n++] = p;
+      rows.length = n;
+      ids = ids.length === 0 ? rows : ids.concat(rows);
+      if (last) {
         const buf = this._containBuf.get(child);
         if (buf) {
           for (const p of buf) {
             if (ids.length >= want) break;
-            if (seen.has(p)) continue;
-            seen.add(p);
-            ids.push(p);
+            if (seen.add(p)) ids.push(p);
           }
         }
         break;
       }
     }
-    return ids.slice(offset, want);
+    return offset === 0 ? ids : ids.slice(offset, want);
   }
 
   // ── Walk kids to collect implicit per-byte leaf ids ────────────────────
@@ -1734,7 +1713,7 @@ export abstract class AbstractStore implements Store {
       // through it is stale.  Which chains those are is unknowable without a
       // reverse index, so the WHOLE cache drops (writes come in training
       // bursts where the cache is cold anyway; queries rebuild it lazily).
-      this._chainMemo.clear();
+      this._aboveMemo.clear();
       // Its length is known: memoized.
       this._lenCache.set(id, blen);
       for (const c of kids) {
@@ -2064,7 +2043,7 @@ export abstract class AbstractStore implements Store {
     // The in-memory mirrors of derived state.
     this._walkedIds.clear();
     this._pendingGist.clear();
-    this._chainMemo.clear();
+    this._aboveMemo.clear();
     this._topology = undefined;
     this._contentBuffer = [];
     this._bufferedIds.clear();
@@ -2213,7 +2192,7 @@ export abstract class AbstractStore implements Store {
     }
     // An edge breaks the transparency of both endpoints — drop cached chains
     // (same reasoning as the kid-row invalidation in put).
-    this._chainMemo.clear();
+    this._aboveMemo.clear();
     if (
       this._dbInsertEdge(from, to) && this._topology?.link(from, to) === false
     ) {
@@ -2253,6 +2232,12 @@ export abstract class AbstractStore implements Store {
     if (this.meter) this.meter.prevReads++;
     return this._topology?.prev.first(id, limit) ??
       this._dbGetPrevEdgesFirst(id, limit);
+  }
+
+  prevInto(id: NodeId, limit: number, out: NodeId[], from: number): number {
+    if (!this._topology) return over(out, from, this.prevFirst(id, limit));
+    if (this.meter) this.meter.prevReads++;
+    return this._topology.prev.into(id, limit, out, from);
   }
 
   prevCount(id: NodeId, limit: number): number {

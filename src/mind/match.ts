@@ -375,7 +375,7 @@ export function alignAround(
   for (let len = 1; len <= W; len++) {
     const m = new Map<string, number[]>();
     for (let o = 0; o + len <= c.length; o++) {
-      const key = latin1(c.subarray(o, o + len));
+      const key = latin1(c, o, o + len);
       const at = m.get(key);
       if (at === undefined) m.set(key, [o]);
       else at.push(o);

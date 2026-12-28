@@ -7,6 +7,7 @@
 
 import type { AncestorReach, MindContext, SaturationStop } from "./types.js";
 import { type Content, contentOf } from "../kernel.js";
+import { IdSet } from "../idset.js";
 import { COUNT_BYTES, LifeMemo, MemoMap, RECORD_BYTES } from "../memo.js";
 import { boundFor } from "../geometry.js";
 import { corpusN, hubBound, readAllowance } from "./scale.js";
@@ -200,6 +201,12 @@ export function heldWithin(ctx: MindContext, id: number): boolean {
 
 // ── Graph climbing ───────────────────────────────────────────────────────
 
+/** What one climb has met, the contexts it reached, the nodes it has still to
+ *  visit and those that bear an edge: a climb ends before another begins, so all
+ *  share them. */
+const met = new IdSet(), reached = new IdSet();
+const climbing: number[] = [], bearing: number[] = [];
+
 /** Climb the structural DAG from a node to its edge-bearing ancestor contexts.
  *  Ascent stops at hub nodes ({@link readAllowance}) — their reach is
  *  non-discriminative.  It climbs from the start node, its structural parents and
@@ -261,9 +268,12 @@ export function edgeAncestors(
   const bound = boundFor(contextCount);
   // Structure is counted past what one deposit's own fold gives a node.
   const places = readAllowance(ctx);
-  const roots: number[] = [];
-  const seen = new Set<number>([id]);
-  const ctxSeen = new Set<number>();
+  let rooted = 0;
+  const seen = met.clear(), ctxSeen = reached.clear();
+  seen.add(id);
+  // The node first: taught whole, it is an experience too, whoever holds it.
+  climbing[0] = id;
+  let top = 1;
   let saturated = false;
   // Provenance of the FIRST decision that saturated this climb — allocated
   // only when a trace is requested (see AncestorReach.saturation's doc); the
@@ -307,7 +317,7 @@ export function edgeAncestors(
   let lateral = 0;
 
   // CLIMB READ-OUT (pure instrumentation, same contract as satStop): the
-  // parallel `depths` stack mirrors every push/pop of `stack`, so a node's
+  // parallel `depths` stack mirrors every push/pop of `climbing`, so a node's
   // ascent distance is known at its pop.  Allocated only when a trace is
   // requested; the climb itself never reads any of these back.
   const depths: number[] | null = ctx.trace ? [] : null;
@@ -325,7 +335,7 @@ export function edgeAncestors(
     const hasNx = ctx.store.hasNext(x);
     const pc = ctx.store.prevCount(x, bound + 1);
     if (hasNx || pc > 0) {
-      roots.push(x);
+      bearing[rooted++] = x;
       if (hasNx) ctxSeen.add(x);
       if (pc > bound) {
         // decided: ≥ pc > √N distinct contexts
@@ -339,7 +349,9 @@ export function edgeAncestors(
         }
         return false;
       }
-      for (const p of ctx.store.prevFirst(x, bound)) ctxSeen.add(p);
+      // Read past the nodes to visit, which are not touched.
+      const n = pc > 0 ? ctx.store.prevInto(x, bound, climbing, top) : 0;
+      for (let i = 0; i < n; i++) ctxSeen.add(climbing[top + i]);
       if (ctxSeen.size > bound) {
         // decided
         if (ctx.trace) {
@@ -353,28 +365,29 @@ export function edgeAncestors(
         return false;
       }
     }
-    const parents = ctx.store.parentsFirst(x, places + 1);
-    if (parents.length > places) {
+    // The parents are read where they will wait, and what was met is left out.
+    const held = ctx.store.parentsInto(x, places + 1, climbing, top);
+    if (held > places) {
       // decided: hub
       if (ctx.trace) {
         satStop = {
           reason: "parent-fan-out",
           node: x,
-          observed: parents.length,
+          observed: held,
           limit: places,
         };
       }
       return false;
     }
-    let fresh = 0;
-    for (const p of parents) {
-      if (!seen.has(p)) {
-        seen.add(p);
-        stack.push(p);
+    const first = top;
+    for (let i = 0; i < held; i++) {
+      const p = climbing[first + i];
+      if (seen.add(p)) {
+        climbing[top++] = p;
         depths?.push(curDepth + 1);
-        fresh++;
       }
     }
+    const fresh = top - first;
     if (fresh > 1) {
       lateral += fresh - 1;
       if (lateral > places) {
@@ -393,8 +406,6 @@ export function edgeAncestors(
     return true;
   };
 
-  // The node first: taught whole, it is an experience too, whoever holds it.
-  const stack: number[] = [id];
   depths?.push(0);
 
   // The containment seed is STREAMED in pages from √N up: a distinctive window's
@@ -407,7 +418,7 @@ export function edgeAncestors(
   let containersExhausted = false;
   climb:
   while (!saturated) {
-    if (stack.length === 0) {
+    if (top === 0) {
       if (containersExhausted) break;
       // A page starts past the rows before it, which the store reads again to
       // count distinct ones: pages that double read them once more in all.
@@ -416,36 +427,34 @@ export function edgeAncestors(
       containerOff += page.length;
       if (page.length < size) containersExhausted = true;
       for (const c of page) {
-        if (!seen.has(c)) {
-          seen.add(c);
-          stack.push(c);
+        if (seen.add(c)) {
+          climbing[top++] = c;
           depths?.push(1);
         }
       }
-      if (stack.length === 0) break;
+      if (top === 0) break;
     }
-    while (stack.length > 0) {
-      let x = stack.pop()!;
+    while (top > 0) {
+      let x = climbing[--top];
       if (depths) curDepth = depths.pop()!;
       // TRANSPARENT-CHAIN HOP: a node with no edges in or out and exactly one
       // parent contributes nothing here — no root, no context, no lateral
-      // entry — so the run to its first non-transparent ancestor is skipped
-      // in ONE store read (Store.chainRun) instead of three probes per node.
-      // The interior nodes still enter `seen`, exactly as a node-at-a-time
-      // ascent would have recorded them at push time, so sibling entries into
-      // the same chain keep identical fresh/lateral accounting; and if the
-      // terminal was already seen (another chain merged into this one first),
-      // it is not visited twice.
-      const run = ctx.store.chainRun(x);
-      if (run.length > 0) {
-        x = run[run.length - 1];
-        const dup = seen.has(x);
-        for (const n of run) seen.add(n);
-        if (dup) continue;
-        // The chain's interior hops are part of the terminal's ascent
-        // distance — count them exactly as a node-at-a-time ascent would.
-        if (depths) curDepth += run.length;
+      // entry — so the climb goes up through a run of them to the first that is
+      // not (Store.above), three probes a node spared.  The run still enters
+      // `seen`, and counts as ascent, exactly as a node-at-a-time climb would
+      // have it, so sibling entries into the same chain keep identical
+      // fresh/lateral accounting; and if its end was already seen (another
+      // chain merged into this one first), it is not visited twice.
+      let fresh = true;
+      for (
+        let up = ctx.store.above(x);
+        up !== undefined;
+        up = ctx.store.above(x)
+      ) {
+        fresh = seen.add(x = up);
+        curDepth++;
       }
+      if (!fresh) continue;
       if (!visit(x)) {
         saturated = true;
         break climb;
@@ -453,21 +462,20 @@ export function edgeAncestors(
     }
   }
 
+  // AN ABSTENTION GIVES ITS VERDICT ALONE.  A saturated climb gathered up to
+  // √N roots on its way to deciding, and no reader reads them — only that it
+  // saturated, and the contexts it had counted.  Kept, they made each common form
+  // the dearest entry of the memo (ten kilobytes on the trained store), so its
+  // budget held a few thousand of the forms every question climbs again; without
+  // them it holds them all.  A traced climb gives what it reports.
   const reach: AncestorReach = {
-    roots,
+    roots: saturated && !ctx.trace ? [] : bearing.slice(0, rooted),
     contextsReached: ctxSeen.size,
     saturated,
     ...(saturated && satStop ? { saturation: satStop } : {}),
     ...(depths ? { visited: visitedCount, maxDepth } : {}),
   };
-  // AN ABSTENTION KEEPS ITS VERDICT ALONE.  A saturated climb gathered up to
-  // √N roots on its way to deciding, and no reader of the memo reads them —
-  // only that it saturated, and the contexts it had counted.  Kept, they made
-  // each common form the dearest entry of the memo (ten kilobytes on the
-  // trained store), so its budget held a few thousand of the forms every
-  // question climbs again; without them it holds them all.  A traced climb
-  // keeps what it reports.
-  memo?.set(id, saturated && !ctx.trace ? { ...reach, roots: [] } : reach);
+  memo?.set(id, reach);
   return reach;
 }
 
