@@ -8,9 +8,9 @@ fabricate no knowledge. The relation claimed about them could, and agreement is
 what licenses it.
 
 `Precomputed.frames()` is the inventory: the forms proposed as instances of the
-question, resonance and climb alternately, each paired with it by `frameSlots`
-into what the two share and the **slots** where they differ. It reports every
-pairing and elects none (`match-project.md`).
+question by resonance and climb, those that write most of it first, each paired
+with it by `frameSlots` into what the two share and the **slots** where they
+differ. It reports every pairing and elects none (`match-project.md`).
 
 ## The frame — its instances agree on the outcome
 
@@ -45,15 +45,16 @@ under it, which is a carriage or a fact, the frame's to license.
 
 The evidence is the parts', not the forms'. A new question recombines what many
 forms say, and need resemble none of them. So each part of the question is read
-by all the precedents that say it (`readParts`): it tells the answer most of
-them lead to, `AGREEMENT` at least. Where they lead to no one answer, it varies
-without deciding, and tells none. The more a memory holds of a thing, the more
-of its questions it answers.
+by all the precedents that say it (`readParts`), each as loud as the times over
+it explains what it leaves of the question (`Held.explains`): it tells the
+answer most of that leads to, `AGREEMENT` forms at least. Where none has most,
+the part varies without deciding, and tells none. The more a memory holds of a
+thing, the more of its questions it answers.
 
 The answer is the one most of what is told tells, verbatim. What is its own must
 explain most of the question (`explainsMost`), or the question write most of
-`AGREEMENT` of its precedents (`FILTRO DE AR (R)`, asked `2415: FILTRO DE AR`). A
-lone precedent does not show that what varies leaves the answer alone (France
+`AGREEMENT` of its precedents (`FILTRO DE AR (R)`, asked `2415: FILTRO DE AR`).
+A lone precedent does not show that what varies leaves the answer alone (France
 says nothing about Peru).
 
 ## Cost
@@ -62,10 +63,10 @@ One `STEP` per referent carried, or one for the precedents, plus the moves of
 the edge followed. `accounted` is the matched frame and the referents carried,
 or what is the answer's own and what the nearest of its precedents matched: like
 any reading, it is credited with what one form says, not with all that many say
-between them. An answer that carries a referent
-is built, so it is `complete` and names no form; the precedents' is a stored
-continuation, read off the forms that lead to it (`reads`, `licence.md`), and
-the walk may go on from it, as from the referent itself.
+between them. An answer that carries a referent is built, so it is `complete`
+and names no form; the precedents' is a stored continuation, read off the forms
+that lead to it (`reads`, `licence.md`), and the walk may go on from it, as from
+the referent itself.
 
 The floor is `2·STEP`, and the inventory is touched only when that can still win
 (`mechanism-market.md`). There is none for a question under `2W` or stored

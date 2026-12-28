@@ -60,6 +60,7 @@ import { Precomputed } from "../dist/src/mind/pipeline-mechanism.js";
 import { recognise } from "../dist/src/mind/recognition.js";
 import { bindReference } from "../dist/src/mind/mechanisms/reference.js";
 import { frameSlots } from "../dist/src/mind/match.js";
+import { resolve } from "../dist/src/mind/primitives.js";
 import { contentOf } from "../dist/src/kernel.js";
 
 const dec = new TextDecoder();
@@ -698,6 +699,144 @@ test("PRECEDENT: two instances of one frame do not speak over those that say as 
     for (const { stem, code, decides } of stems) {
       const said = `${(await m.respond(join(stem, part(8)))).bytes}`;
       assert.equal(said, decides ? `${code}` : "", `${kind}: ${decides}`);
+    }
+    await m.store.close();
+  }
+});
+
+/** Parts drawn at random, as text and as raw bytes. */
+const drawn = (seed) => {
+  let s = seed;
+  const rnd = (n) => {
+    s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+    return (s >>> 8) % n;
+  };
+  const code = () => Uint8Array.from({ length: 8 }, () => 48 + rnd(10));
+  return {
+    rnd,
+    code,
+    kinds: {
+      text: (n) =>
+        Uint8Array.from(
+          { length: n },
+          (_, i) => i === n - 1 ? 32 : 65 + rnd(26),
+        ),
+      bytes: (n) => Uint8Array.from({ length: n }, () => rnd(256)),
+    },
+  };
+};
+const joined = (...parts) => Uint8Array.from(parts.flatMap((p) => [...p]));
+
+test("the inventory holds what says most of the question, however many share a rarer piece of it", async () => {
+  // The more a memory holds, the more of its forms share some rare piece of any
+  // question, and only so many can be read.  The forms that write most of this
+  // one, each part of it a common one, are proposed too: they are what to read.
+  const { kinds, code } = drawn(3);
+  for (const [kind, part] of Object.entries(kinds)) {
+    const topics = Array.from({ length: 4 }, () => {
+      const most = [part(14), part(14), part(14)];
+      return {
+        most,
+        rare: Array.from({ length: 6 }, () => part(6)),
+        forms: [0, 1, 2].map((k) =>
+          joined(...most.flatMap((p, i) => [part(39 + i + k), p]))
+        ),
+      };
+    });
+    const around = (p, n) =>
+      Array.from({ length: 20 }, () => [joined(part(n), p, part(n)), code()]);
+    const m = await mindWith(topics.flatMap(({ most, rare, forms }) => {
+      const of = code();
+      return [
+        ...[...most, ...most].flatMap((p) => around(p, 8)),
+        ...rare.flatMap((p) => around(p, 3)),
+        ...forms.map((form) => [form, of]),
+      ];
+    }));
+    let proposed = 0;
+    for (const { most, rare, forms } of topics) {
+      const q = joined(...rare.slice(0, 3), ...most, ...rare.slice(3));
+      m.beginResponse(undefined, null);
+      try {
+        m._edgeGuide = contentOf(q);
+        const pre = new Precomputed(m, q, recognise(m, q), m._edgeGuide);
+        const by = new Set([
+          ...(await pre.resonance()).map((h) => h.id),
+          ...(await pre.attention()).ranked.map((a) => a.anchor),
+        ]);
+        const held = new Set((await pre.frames()).map((inst) => inst.id));
+        for (const form of forms) {
+          const id = resolve(m, form);
+          if (!by.has(id)) continue;
+          proposed++;
+          assert.ok(held.has(id), `${kind}: one of its own left out`);
+        }
+      } finally {
+        m.endResponse(q.length);
+      }
+    }
+    assert.ok(proposed > topics.length, `${kind}: ${proposed} proposed`);
+    await m.store.close();
+  }
+});
+
+test("PRECEDENT: a form that says more of the question speaks louder than those that say a part of it", async () => {
+  // A part many forms of another thing share is said by more of them than the
+  // thing asked is.  How many say a part is not how well any of them knows the
+  // question.
+  const { kinds, code } = drawn(9);
+  for (const [kind, part] of Object.entries(kinds)) {
+    const topics = Array.from({ length: 8 }, () => ({
+      a: part(9),
+      b: part(9),
+      c: part(9),
+      code: code(),
+      other: code(),
+    }));
+    const m = await mindWith(topics.flatMap(({ a, b, c, code: of, other }) => [
+      [joined(a, b, c, part(7)), of],
+      [joined(a, b, c, part(8)), of],
+      ...Array.from({ length: 2 }, () => [joined(part(8), a, part(8)), other]),
+      ...Array.from({ length: 2 }, () => [joined(part(8), b, part(8)), other]),
+      ...Array.from({ length: 2 }, () => [joined(part(8), c, part(8)), other]),
+    ]));
+    let right = 0;
+    for (const { a, b, c, code: of } of topics) {
+      const said = `${(await m.respond(joined(a, b, c, part(6)))).bytes}`;
+      if (said === `${of}`) right++;
+      else assert.equal(said, "", `${kind}: a stranger's answer`);
+    }
+    assert.ok(right >= topics.length - 1, `${kind}: ${right} right`);
+    await m.store.close();
+  }
+});
+
+test("PRECEDENT: forms that say all of a question answer it, though a piece of it has other answers", async () => {
+  // A name told of several things, and a piece of the forms that say more: asked
+  // with a word too common to name anything, nothing names which is meant.  But
+  // the forms that say both say all that is asked.
+  for (const kind of ["text", "bytes"]) {
+    const { kinds: { [kind]: part }, code } = drawn(5);
+    const common = part(8);
+    const topics = Array.from(
+      { length: 24 },
+      () => ({ name: part(9), code: code() }),
+    );
+    const m = await mindWith([
+      ...Array.from({ length: 120 }, () => [joined(common, part(12)), code()]),
+      ...topics.flatMap(({ name, code: of }) => [
+        ...[0, 1, 2].flatMap(() => [
+          [joined(common, part(8), name), of],
+          [joined(common, name, part(8)), of],
+        ]),
+        [name, of],
+        [name, code()],
+        [name, code()],
+      ]),
+    ]);
+    for (const { name, code: of } of topics) {
+      const { bytes } = await m.respond(joined(common, name));
+      assert.equal(`${bytes}`, `${of}`, kind);
     }
     await m.store.close();
   }

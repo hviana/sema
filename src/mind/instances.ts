@@ -467,7 +467,7 @@ export function readsOffInstances(ctx: MindContext): boolean {
 
 /** ONE INVENTORY.  The forms proposed as instances of the question: the
  *  climb's points and the response's resonance inventory — the forms
- *  `reference` reads as instances (`Precomputed.frames`) — taken alternately,
+ *  `reference` reads instances of (`Precomputed.frames`) — taken alternately,
  *  each most corroborated first, forms that lead somewhere only, at most
  *  `chainReach(W)` of them: the exact tier's own floor.  The points alone miss
  *  co-instances the resonance ranks. */

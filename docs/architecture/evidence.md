@@ -188,7 +188,8 @@ What a fragment inherits is not named by the facts alone telling themselves
 apart. The cover drops such sites and the pieces inside them; the licence asks
 it of the forms an answer is read off or names, and refuses an answer that is
 such a site's continuation unless the contexts it was read from share a
-discriminating window with the question beyond the site (`answersUnasked`).
+discriminating window with the question beyond the site, or say all of it
+(`answersUnasked`).
 
 ## What the question owes
 

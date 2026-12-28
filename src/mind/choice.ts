@@ -315,8 +315,9 @@ export function answersOtherQuestions(
  *  discriminating window with the question beyond the site, the question asks
  *  more than its subject and names them: `LANTERNA SUPERIOR DT …` shares
  *  ` SUPERIOR D` with `LANTERNA SUPERIOR DA CABINE …`, where `LANTERNA` alone
- *  leads to the same class among others.  At most one hub-bounded
- *  continuation read per such site. */
+ *  leads to the same class among others.  Nor does it where they say all of the
+ *  question: that is what they answer, however common the rest of it.  At most
+ *  one hub-bounded continuation read per such site. */
 export function answersUnasked(
   ctx: MindContext,
   query: Uint8Array,
@@ -331,6 +332,9 @@ export function answersUnasked(
   const shared = unionSpans(
     establishing.flatMap((b) => witness(b, asked, W).spans),
   );
+  if (
+    unexplainedSpans(query.length, shared).every(([s, e]) => e - s < W)
+  ) return false;
   const frame = shared.length > 0 ? scaffoldSpans(ctx, query) : [];
   const named = (s: number, e: number): boolean =>
     spanBytes(

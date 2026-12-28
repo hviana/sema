@@ -33,6 +33,7 @@ import {
   survives,
   type WindowIndex,
   windowIndex,
+  witness,
 } from "./evidence.js";
 import { read } from "./primitives.js";
 import { corpusN, hubBound } from "./scale.js";
@@ -829,9 +830,10 @@ export class Held {
       }
       if (same.some(([s, e]) => e - s >= this.W)) return false;
       const other = this.exchanged(x, same);
-      return other.length === 0 || !this.rivals(x, proposed).some((y) =>
-        this.full(y.id) && this.saidBy(x, other, y).length > 0
-      );
+      return other.length === 0 ||
+        !this.rivals(x, proposed).some((y) =>
+          this.full(y.id) && this.saidBy(x, other, y).length > 0
+        );
     });
   }
 
@@ -840,6 +842,29 @@ export class Held {
   /** The spans of the question an experience accounts for. */
   spans(id: number): Span[] {
     return this.at(id)?.written ?? [];
+  }
+
+  /** The forms that write most of the question first, each window of it weighed
+   *  like all else here, the shorter of two alike.  A read of their bytes and no
+   *  more: it says which are worth laying on the question. */
+  byWritten(ids: Iterable<number>): number[] {
+    const { ctx, asked, weight, W } = this, cap = phraseCap(asked.length, W);
+    const index = [windowIndex(asked, W)];
+    return [...new Set(ids)].flatMap((id) => {
+      const form = read(ctx, id, cap + 1);
+      if (form.length > cap) return [];
+      const { spans } = witness(offsetCanon(ctx, form), index, W);
+      return { id, said: sum(weight, spans), length: form.length };
+    }).sort((a, b) => b.said - a.said || a.length - b.length || a.id - b.id)
+      .map(({ id }) => id);
+  }
+
+  /** How many times over `spans` explain what they leave of `parts` of the
+   *  question, which is a window at least: less tells no two readings apart. */
+  explains(spans: readonly Span[], parts: readonly Span[]): number {
+    const { weight, W } = this, said = clipped(spans, parts);
+    const held = sum(weight, said), all = sum(weight, parts);
+    return held / Math.max(all - held, W * weight.least);
   }
 
   /** The proposed forms, those that explain most of the question first. */

@@ -274,10 +274,12 @@ function isFiledUnder(
     leadsTo(ctx, f, to);
 }
 
-/** A form that shares with the question what is not frame, and where. */
+/** A form that shares with the question what is not frame: where, and how many
+ *  times over that explains what it leaves of it. */
 interface Precedent {
   inst: FrameInstance;
   said: readonly Span[];
+  explains: number;
 }
 
 /** An answer, and the precedents that lead to it. */
@@ -293,26 +295,32 @@ interface Parts {
 }
 
 /** WHAT OF THE QUESTION IS EACH ANSWER'S.  A byte is of the answer that most of
- *  the precedents saying it lead to, and tells it where AGREEMENT of them do.
+ *  what the precedents saying it explain leads to, and tells it where AGREEMENT
+ *  of them do: a part is known best by who knows the question it stands in, not
+ *  by how many share it.
  *  Said as much where the answers differ, it is an attribute any of them may
  *  have: it tells none, and none accounts for it. */
 function readParts(votes: readonly Vote[], length: number): Parts[] {
-  const all = new Uint32Array(length);
-  const depths = votes.map(({ by }) => {
-    const depth = new Uint32Array(length);
-    for (const { said } of by) {
+  const all = new Float64Array(length);
+  const readings = votes.map(({ by }) => {
+    const weight = new Float64Array(length), depth = new Uint32Array(length);
+    for (const { said, explains } of by) {
       for (const [a, b] of said) {
-        for (let i = a; i < b; i++) depth[i]++, all[i]++;
+        for (let i = a; i < b; i++) {
+          depth[i]++;
+          weight[i] += explains;
+          all[i] += explains;
+        }
       }
     }
-    return depth;
+    return { weight, depth };
   });
-  return depths.map((depth) => {
+  return readings.map(({ weight, depth }) => {
     const own: Span[] = [], told: Span[] = [];
-    depth.forEach((of, i) => {
+    weight.forEach((of, i) => {
       if (!dominates(of, all[i])) return;
       own.push([i, i + 1]);
-      if (of >= AGREEMENT) told.push([i, i + 1]);
+      if (depth[i] >= AGREEMENT) told.push([i, i + 1]);
     });
     return { own: unionSpans(own), told: unionSpans(told) };
   });
@@ -333,8 +341,9 @@ function readParts(votes: readonly Vote[], length: number): Parts[] {
  *  THE EVIDENCE IS THE PARTS', NOT THE FORMS'.  A memory knows a thing by many
  *  forms, and a new question recombines what they say: no one of them has to
  *  resemble it.  So each part of the question is read by all that say it
- *  ({@link readParts}), and tells the answer most of them lead to.  The parts
- *  whose forms lead to no one answer are shown to vary without deciding.
+ *  ({@link readParts}), each as loud as it explains the whole question, and
+ *  tells the answer most of that leads to.  The parts whose forms lead to no
+ *  one answer are shown to vary without deciding.
  *  This is where the more a memory holds, the more it answers.
  *
  *  THE ANSWER is the one most of what is told tells (`dominates`); without it,
@@ -379,8 +388,13 @@ async function bindPrecedent(
       inst.slots.some(({ filler }) => tellsOfFiller(ctx, filler, to.bytes))
     ) continue;
     const vote = votes.find((v) => bytesEqual(v.bytes, to.bytes));
-    if (vote === undefined) votes.push({ ...to, by: [{ inst, said }] });
-    else vote.by.push({ inst, said });
+    const precedent = {
+      inst,
+      said,
+      explains: pre.held.explains(said, telling),
+    };
+    if (vote === undefined) votes.push({ ...to, by: [precedent] });
+    else vote.by.push(precedent);
   }
 
   const refuse = (why: string): null => {
@@ -432,7 +446,9 @@ async function bindPrecedent(
       ...dissent.map((p) => rNode(ctx, p.id, "dissent")),
     ],
     [rItem(winner.bytes, "bound")],
-    `${by.length} of ${by.length + dissent.length} precedent(s) carry this answer`,
+    `${by.length} of ${
+      by.length + dissent.length
+    } precedent(s) carry this answer`,
     undefined,
     {
       version: 1,
