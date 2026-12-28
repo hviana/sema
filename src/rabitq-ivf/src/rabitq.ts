@@ -11,8 +11,12 @@ export interface QueryContext {
    * for a stored code is then sum over its bytes of qlut[p*256 + codeByte_p].
    */
   qlut: Uint8Array | Uint16Array;
+  /** `gain[p*256 + b]` is what byte `b` at position `p` adds to the inner
+   *  product: all of it in one look, to a float's rounding. */
+  gain: Float32Array;
   /** `rest[s]` is the most a code's bytes from the `s`-th {@link STRIDE} on can
-   *  add to its inner product with the query, which of them are set unread. */
+   *  add to its inner product with the query, which of them are set unread, and
+   *  what `gain` may have lost of the others. */
   rest: Float64Array;
   /** number of bytes per code (paddedDim / 8). */
   nbytes: number;
@@ -23,8 +27,8 @@ export interface QueryContext {
 /** Bytes of a code read between two looks at whether it can still be a hit. */
 const STRIDE = 16;
 
-/** Rounding, over any sum of a code: no code at the bound is cut by it. */
-const ROUNDING = 1e-9;
+/** What a float loses of a number, at most, as a share of it. */
+const FLOAT = 2 ** -24;
 
 export interface RaBitQOptions {
   queryBits?: number;
@@ -203,6 +207,7 @@ export class RaBitQuantizer {
         delta: 0,
         sumQInt: 0,
         qlut,
+        gain: new Float32Array(0),
         rest: new Float64Array(0),
         nbytes: nb,
         zero: true,
@@ -237,18 +242,23 @@ export class RaBitQuantizer {
     // set in v, grown incrementally as qlut[..(v with lowest set bit cleared)..]
     // plus the contribution of that lowest set bit.
     const bitCoord = this.bitCoord;
+    const gain = new Float32Array(nb * 256);
     for (let p = 0; p < nb; p++) {
       const base = p << 8;
       const cb = p << 3;
       for (let v = 1; v < 256; v++) {
         const low = v & -v;
         const k = 31 - Math.clz32(low);
-        qlut[base + v] = qlut[base + (v & (v - 1))] + qint[bitCoord[cb + k]];
+        const q = qint[bitCoord[cb + k]], less = base + (v & (v - 1));
+        qlut[base + v] = qlut[less] + q;
+        gain[base + v] = gain[less] + 2 * (vmin + delta * q);
       }
     }
     // The most is every coordinate that adds, and none that takes.  A stride is
     // whole words, so the byte order inside one changes nothing.
-    const rest = new Float64Array(Math.ceil(nb / STRIDE) + 1).fill(ROUNDING);
+    const most = 16 * Math.max(Math.abs(vmin), Math.abs(vmax));
+    const lost = 8 * nb * FLOAT * most;
+    const rest = new Float64Array(Math.ceil(nb / STRIDE) + 1).fill(lost);
     for (let s = rest.length - 2; s >= 0; s--) {
       const end = Math.min(pd, (s + 1) * STRIDE * 8);
       rest[s] = rest[s + 1];
@@ -256,7 +266,7 @@ export class RaBitQuantizer {
         rest[s] += Math.max(0, 2 * (vmin + delta * qint[i]));
       }
     }
-    return { vmin, delta, sumQInt, qlut, rest, nbytes: nb, zero: false };
+    return { vmin, delta, sumQInt, qlut, gain, rest, nbytes: nb, zero: false };
   }
 
   /**
@@ -280,36 +290,44 @@ export class RaBitQuantizer {
     if (q.zero) {
       return 1;
     }
-    const nb = q.nbytes;
+    const nb = q.nbytes, n4 = nb & ~3;
+    // THE INNERMOST LOOP OF SEARCH: one look a byte, and hardly a code gets past
+    // it.  Four at a time, so that their loads overlap.
+    if (within < Infinity) {
+      const { gain, rest } = q;
+      // What the inner product must exceed for the code to be within reach.
+      const least = (1 - within) / this.cosFactor + q.vmin * this.paddedDim +
+        q.delta * q.sumQInt;
+      let sum = 0;
+      for (let p = 0, o = byteOffset, s = 1; p < n4; s++) {
+        for (const end = Math.min(n4, p + STRIDE); p < end; p += 4, o += 4) {
+          const at = p << 8;
+          sum += gain[at + codeBytes[o]] + gain[at + 256 + codeBytes[o + 1]] +
+            gain[at + 512 + codeBytes[o + 2]] +
+            gain[at + 768 + codeBytes[o + 3]];
+        }
+        if (sum + rest[s] < least) return Infinity;
+      }
+    }
     const lut = q.qlut;
     let dot = 0;
     let popcount = 0;
-    // THE INNERMOST LOOP OF SEARCH.  The `dot` half is an irreducible
-    // data-dependent LUT probe per byte.  The `popcount` half is not: four bytes
-    // are packed into one word and popcounted with the standard SWAR reduction
-    // (as in `codeDistanceBytes`), while the four LUT probes are issued together
-    // so their loads overlap.  Exact: popcount over four bytes is the sum of
-    // their individual popcounts.
+    // The `dot` half is an irreducible data-dependent LUT probe per byte.  The
+    // `popcount` half is not: four bytes are packed into one word and popcounted
+    // with the standard SWAR reduction (as in `codeDistanceBytes`).  Exact:
+    // popcount over four bytes is the sum of their individual popcounts.
     let p = 0;
-    // What the inner product must exceed for the code to be within reach.
-    const least = (1 - within) / this.cosFactor + q.vmin * this.paddedDim +
-      q.delta * q.sumQInt;
-    for (const n4 = nb & ~3; p < n4;) {
-      for (const end = Math.min(n4, p + STRIDE); p < end; p += 4) {
-        const o = byteOffset + p;
-        const b0 = codeBytes[o], b1 = codeBytes[o + 1];
-        const b2 = codeBytes[o + 2], b3 = codeBytes[o + 3];
-        dot += lut[(p << 8) + b0] + lut[((p + 1) << 8) + b1] +
-          lut[((p + 2) << 8) + b2] + lut[((p + 3) << 8) + b3];
-        let x = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
-        x -= (x >>> 1) & 0x55555555;
-        x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
-        x = (x + (x >>> 4)) & 0x0f0f0f0f;
-        popcount += Math.imul(x, 0x01010101) >>> 24;
-      }
-      if (
-        2 * (q.vmin * popcount + q.delta * dot) + q.rest[p / STRIDE] < least
-      ) return Infinity;
+    for (; p < n4; p += 4) {
+      const o = byteOffset + p;
+      const b0 = codeBytes[o], b1 = codeBytes[o + 1];
+      const b2 = codeBytes[o + 2], b3 = codeBytes[o + 3];
+      dot += lut[(p << 8) + b0] + lut[((p + 1) << 8) + b1] +
+        lut[((p + 2) << 8) + b2] + lut[((p + 3) << 8) + b3];
+      let x = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+      x -= (x >>> 1) & 0x55555555;
+      x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+      x = (x + (x >>> 4)) & 0x0f0f0f0f;
+      popcount += Math.imul(x, 0x01010101) >>> 24;
     }
     for (; p < nb; p++) {
       const b = codeBytes[byteOffset + p];
