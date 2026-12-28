@@ -146,6 +146,12 @@ class Balance {
   get omits(): boolean {
     return this.weighs(this.unspoken) ?? this.silent > 0;
   }
+  /** Whether what is left out weighs no more than `amount`. */
+  leaves(amount: number): boolean {
+    const { least, most } = this.weight, silent = spanBytes(this.unspoken);
+    if (silent * most * (1 + ROUNDING) <= amount) return true;
+    return silent * least * (1 - ROUNDING) <= amount && this.silent <= amount;
+  }
   private weighs(spans: readonly Span[]): boolean | undefined {
     return this.weight.least > ROUNDING ? spanBytes(spans) > 0 : undefined;
   }
@@ -722,7 +728,7 @@ export class Held {
    *  says most of what that did. */
   private isReplaced(x: Experience, parts: readonly Span[]): boolean {
     const own = this.balance(x, parts);
-    return own.put > 0 && own.omits && 2 * own.put >= own.silent;
+    return own.put > 0 && own.omits && own.leaves(2 * own.put);
   }
 
   /** Whether a form is another instance of the question: not asked, and told by

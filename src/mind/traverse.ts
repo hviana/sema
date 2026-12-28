@@ -201,6 +201,13 @@ export function heldWithin(ctx: MindContext, id: number): boolean {
 
 // ── Graph climbing ───────────────────────────────────────────────────────
 
+/** A climb left where it reached more than it was asked about. */
+export const OVER: AncestorReach = {
+  roots: [],
+  contextsReached: Infinity,
+  saturated: true,
+};
+
 /** What one climb has met, the contexts it reached, the nodes it has still to
  *  visit and those that bear an edge: a climb ends before another begins, so all
  *  share them. */
@@ -221,12 +228,16 @@ const climbing: number[] = [], bearing: number[] = [];
  *  pure function of the id).  The consensus pipeline climbs the SAME anchors
  *  repeatedly — regions sharing a chunk, and every reader of a span probing each
  *  chunk's prefixes — so without the memo every repeat re-pays the full
- *  fan-out reads. */
+ *  fan-out reads.
+ *
+ *  A caller that only asks whether it reaches more than `most` contexts gets
+ *  {@link OVER} once it does, which is no reach and is not remembered. */
 export function edgeAncestors(
   ctx: MindContext,
   id: number,
   contextCount: number,
   memo?: Map<number, AncestorReach>,
+  most = Infinity,
 ): AncestorReach {
   const hit = memo?.get(id);
   if (hit !== undefined) return hit;
@@ -274,7 +285,7 @@ export function edgeAncestors(
   // The node first: taught whole, it is an experience too, whoever holds it.
   climbing[0] = id;
   let top = 1;
-  let saturated = false;
+  let saturated = false, over = false;
   // Provenance of the FIRST decision that saturated this climb — allocated
   // only when a trace is requested (see AncestorReach.saturation's doc); the
   // climb itself never reads it back.
@@ -349,6 +360,7 @@ export function edgeAncestors(
         }
         return false;
       }
+      if (pc > most) return !(over = true);
       // Read past the nodes to visit, which are not touched.
       const n = pc > 0 ? ctx.store.prevInto(x, bound, climbing, top) : 0;
       for (let i = 0; i < n; i++) ctxSeen.add(climbing[top + i]);
@@ -364,6 +376,7 @@ export function edgeAncestors(
         }
         return false;
       }
+      if (ctxSeen.size > most) return !(over = true);
     }
     // The parents are read where they will wait, and what was met is left out.
     const held = ctx.store.parentsInto(x, places + 1, climbing, top);
@@ -462,6 +475,7 @@ export function edgeAncestors(
     }
   }
 
+  if (over) return OVER;
   // AN ABSTENTION GIVES ITS VERDICT ALONE.  A saturated climb gathered up to
   // √N roots on its way to deciding, and no reader reads them — only that it
   // saturated, and the contexts it had counted.  Kept, they made each common form
@@ -534,12 +548,18 @@ export function reachOf(
 const contextCounts = derivedTable<number, number>(() => COUNT_BYTES, true);
 
 /** HOW MANY CONTEXTS a node's climb reaches, Infinity where it saturates: what
- *  a reader asks who weighs a window and reports no climb. */
-export function contextsOf(ctx: MindContext, id: number): number {
+ *  a reader asks who weighs a window and reports no climb.  Infinity too past
+ *  `most`, where that is all it asks. */
+export function contextsOf(
+  ctx: MindContext,
+  id: number,
+  most = Infinity,
+): number {
   const memo = contextCounts(ctx);
   let n = memo?.get(id);
   if (n === undefined) {
-    const r = edgeAncestors(ctx, id, corpusN(ctx), sharedReachMemo(ctx));
+    const r = edgeAncestors(ctx, id, corpusN(ctx), sharedReachMemo(ctx), most);
+    if (r === OVER) return Infinity;
     n = r.saturated ? Infinity : r.contextsReached;
     memo?.set(id, n);
   }

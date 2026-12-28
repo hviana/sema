@@ -61,7 +61,18 @@ export function rarestWindow(
   spans: ReadonlyArray<readonly [number, number]> = [[0, bytes.length]],
   free: (offset: number) => boolean = () => true,
 ): number | null {
-  return rarestWindows(ctx, bytes, most, spans, free)[0] ?? null;
+  const cap = Math.min(most, hubBound(ctx)) + 1;
+  let best: number | null = null, least = cap + 1;
+  // In fewest places first, so that a later one must be held by fewer, and its
+  // climb ends where it is not.
+  const windows = placedWindows(ctx, bytes, cap, spans, free)
+    .sort(([, a], [, b]) => a - b);
+  for (const [wid] of windows) {
+    if (least === 0) break;
+    const held = Math.min(cap, contextsOf(ctx, wid, least - 1));
+    if (held <= most && held < least) [best, least] = [wid, held];
+  }
+  return best;
 }
 
 /** The windows of `bytes`, the one that singles them out best first
@@ -70,24 +81,35 @@ export function rarestWindows(
   ctx: MindContext,
   bytes: Uint8Array,
   most: number,
+): number[] {
+  const cap = Math.min(most, hubBound(ctx)) + 1;
+  return placedWindows(ctx, bytes, cap)
+    .map(([wid, places]) => {
+      return { wid, places, held: Math.min(cap, contextsOf(ctx, wid)) };
+    })
+    .filter(({ held }) => held <= most)
+    .sort((a, b) => a.held - b.held || a.places - b.places)
+    .map(({ wid }) => wid);
+}
+
+/** The windows of `bytes` that stand anywhere, and in how many places. */
+function placedWindows(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  cap: number,
   spans: ReadonlyArray<readonly [number, number]> = [[0, bytes.length]],
   free: (offset: number) => boolean = () => true,
-): number[] {
-  const W = ctx.space.maxGroup;
-  const cap = Math.min(most, hubBound(ctx)) + 1;
-  const out = new Map<number, { held: number; places: number }>();
+): Array<[number, number]> {
+  const W = ctx.space.maxGroup, out = new Map<number, number>();
   for (const [s, e] of spans) {
     for (let o = s; o + W <= Math.min(e, bytes.length); o++) {
       const wid = free(o) ? windowAt(ctx, bytes, o) : null;
       if (wid === null || out.has(wid)) continue;
       const places = windowRarity(ctx, wid, cap);
-      if (places === 0) continue;
-      const held = Math.min(cap, contextsOf(ctx, wid));
-      if (held <= most) out.set(wid, { held, places });
+      if (places > 0) out.set(wid, places);
     }
   }
-  return [...out].sort(([, a], [, b]) => a.held - b.held || a.places - b.places)
-    .map(([wid]) => wid);
+  return [...out];
 }
 
 /** Further instances of a frame a co-instance has shown: the contexts the
