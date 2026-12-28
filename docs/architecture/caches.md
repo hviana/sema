@@ -33,6 +33,7 @@ O(1) over a persistent cursor. It has two settings:
 | ------------------- | -------------- | ------------------------- | ---------------- | -------------------------------------- |
 | reconstructed bytes | `_bytesCache`  | `bytesCacheMax`, 20 MB    | smallest + clock | a subtree walk                         |
 | content length      | `_lenCache`    | `bytesCacheMax`           | lru + clock      | a capped walk                          |
+| short flat nodes    | `_shortIds`    | 100K, 4 MB                | lru + clock      | a point read                           |
 | node records        | `_recCache`    | `recCacheBytes`, 10 MB    | lru + clock      | a row read                             |
 | the graph's nodes   | `_records`     | what the links leave      | none             | a row read                             |
 | pending gists       | `_pendingGist` | `pendingGistBytes`, 16 MB | lru              | a re-fold of the stored node           |

@@ -56,6 +56,11 @@ export interface NodeRec {
  *  wholesale (repeat-query hits re-warm it; a miss only re-runs the ANN). */
 const RESONATE_CACHE_MAX = 4096;
 
+/** The longest bytes a double names, with their length. */
+const NAMED = 6;
+/** Most of {@link AbstractStore._shortIds}: some 4 MB. */
+const SHORT_IDS = 100_000;
+
 /** `rows` written over `out` from `from` on; how many. */
 function over(out: NodeId[], from: number, rows: readonly NodeId[]): number {
   for (let i = 0; i < rows.length; i++) out[from + i] = rows[i];
@@ -1081,6 +1086,11 @@ export abstract class AbstractStore implements Store {
 
   // ── Transparent-chain cache ────────────────────────────────────────────
 
+  /** The flat nodes of a window's length or little more, by their bytes: a
+   *  question asks thousands, and most are what it, or the last one, asked.  A
+   *  node once written is that one for good. */
+  private _shortIds!: BoundedMap<number, NodeId>;
+
   /** {@link Store.above}'s answers (null: not transparent), valid for the
    *  store's lifetime BETWEEN writes: any write that could break a node's
    *  transparency (a fresh mint inserting kid rows, a link inserting an edge)
@@ -1140,6 +1150,12 @@ export abstract class AbstractStore implements Store {
     );
     this._walkedIds = new BoundedMap<NodeId, true>(
       config.coveredIdsMax,
+    );
+    this._shortIds = new BoundedMap<number, NodeId>(
+      SHORT_IDS,
+      undefined,
+      "lru",
+      "clock",
     );
     this._aboveMemo = new BoundedMap<NodeId, NodeId | null>(
       config.chainCacheBytes,
@@ -1462,7 +1478,16 @@ export abstract class AbstractStore implements Store {
   /** {@link findFlatBranch} past the hash: `h` must be `hashOf(bytes)`. */
   private _findFlatHashed(h: number, bytes: Uint8Array): NodeId | null {
     if (this.meter) this.meter.branchLookups++;
-    return this._dbFindBranchByLeaf(h, bytes);
+    if (bytes.length > NAMED) return this._dbFindBranchByLeaf(h, bytes);
+    // The bytes and how many, as one number.
+    let name = bytes.length;
+    for (let i = 0; i < bytes.length; i++) name = name * 256 + bytes[i];
+    let id: NodeId | null | undefined = this._shortIds.get(name);
+    if (id === undefined) {
+      id = this._dbFindBranchByLeaf(h, bytes);
+      if (id !== null) this._shortIds.set(name, id);
+    }
+    return id;
   }
 
   /** Default: no filter, so anything MAY exist and the lookup decides.  A
