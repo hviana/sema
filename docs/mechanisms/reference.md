@@ -8,9 +8,9 @@ fabricate no knowledge. The relation claimed about them could, and agreement is
 what licenses it.
 
 `Precomputed.frames()` is the inventory: the forms proposed as instances of the
-question, resonance and climb alternately, each paired with it by `frameSlots`
-into what the two share and the **slots** where they differ. It reports every
-pairing and elects none (`match-project.md`).
+question by resonance and climb, those that write most of it first, each paired
+with it by `frameSlots` into what the two share and the **slots** where they
+differ. It reports every pairing and elects none (`match-project.md`).
 
 ## The frame — its instances agree on the outcome
 
@@ -22,10 +22,10 @@ read.
 
 Each instance proposes its continuation with its fillers replaced by the
 question's bytes in the same slots (`substituteAll`). A continuation that holds
-a filler carries it (`Run gcc hello.c` → `main.c`); one that holds none is the
-same for every occupant. **All must propose the same bytes.** Nothing is voiced
-where:
+a filler carries it (`Run gcc hello.c` → `main.c`). **All must propose the same
+bytes.** Nothing is voiced where:
 
+- the continuation holds no filler: that is the precedents' to say;
 - the continuation is a fact filed under a filler (`Peter Jackson` →
   `The place of birth of Peter Jackson is Wellington.`): two may agree by
   chance;
@@ -34,27 +34,33 @@ where:
 - the answer restates part of the question, unless it is the asker's referent
   itself (`The dog is named Rex.` → `Rex`).
 
-## The precedents — when no frame answers
+## The precedents — when no frame carries
 
-**Precedents** are the inventory's forms that lead somewhere, share a window and
-explain most of the question past its scaffolding (`explainsMost`); where there
-is none, the deposited forms the question writes most of (`FILTRO DE AR (R)`,
-asked `2415: FILTRO DE AR`).
+**Precedents** are the inventory's forms that lead somewhere and share a window
+with the question past its scaffolding. Neither a piece of larger forms, unless
+it explains most of the question, nor a form whose continuation holds what it
+varies in or is filed under it, the frame's to license, is one.
 
-Each votes for its own continuation, verbatim. One that holds what its precedent
-varies in, or is filed under it, stops the reading: that is a carriage or a
-fact, the frame's to license. The answer is the majority's, with `AGREEMENT`
-votes at least: a lone precedent does not show that what varies leaves the
-answer alone (France says nothing about Peru).
+A new question recombines what many forms say, and need resemble none. So each
+part of it is read by all the precedents that say it (`readParts`), each as loud
+as the times over it explains what it leaves of the question (`Held.explains`):
+it tells the answer most of that leads to, `AGREEMENT` forms at least, or none.
+
+The answer is the one most of what is told tells, verbatim. What is its own must
+explain most of the question (`explainsMost`), or the question write most of
+`AGREEMENT` of its precedents (`FILTRO DE AR (R)`, asked `2415: FILTRO DE AR`).
+A lone precedent does not show that what varies leaves the answer alone (France
+says nothing about Peru).
 
 ## Cost
 
-One `STEP` per referent carried, or one for the frame or the precedents where
-none is, plus the moves of the edge followed. `accounted` is the matched frame
-and the referents carried, or what the winning precedents matched. An answer
-that carries a referent is built, so it is `complete` and names no form; any
-other is a stored continuation, read off the forms that lead to it (`reads`,
-`licence.md`), and the walk may go on from it, as from the referent itself.
+One `STEP` per referent carried, or one for the precedents, plus the moves of
+the edge followed. `accounted` is the matched frame and the referents carried,
+or what is the answer's own and what the nearest of its precedents matched. An
+answer that carries a referent is built, so it is `complete` and names no form;
+the precedents' is a stored continuation, read off the forms that lead to it
+(`reads`, `licence.md`), and the walk may go on from it, as from the referent
+itself.
 
 The floor is `2·STEP`, and the inventory is touched only when that can still win
 (`mechanism-market.md`). There is none for a question under `2W` or stored
@@ -62,7 +68,8 @@ whole, which its own edges answer. Provenance: `reference`.
 
 ## Pins
 
-- `test/76-reference-binding` — the inventory; answers carried, constant and
-  refused; several slots; one instance; a completed reply; a fact filed under
-  its filler; a frame that says less than what varies; precedents that agree,
-  outvote, tie, stand alone or lie in the question.
+- `test/76-reference-binding` — the inventory; answers carried and refused;
+  several slots; one instance; a completed reply; a fact filed under its filler;
+  a frame that says less than what varies; precedents that agree, outvote, tie,
+  stand alone or lie in the question; a memory that answers more as it holds
+  more.

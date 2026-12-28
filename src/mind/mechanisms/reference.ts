@@ -6,12 +6,9 @@
 // Each instance shows how ITS answer depends on what fills its slots: carry the
 // asker's referents through that answer — its fillers replaced by the bytes the
 // question holds in the same slots — and the instance PROPOSES the question's
-// answer.  Two kinds of dependence fall out of the one construction:
-//
-//   template   the answer holds a filler: `Run gcc hello.c` carries `main.c`;
-//              the limit where the answer IS the filler is extraction
-//              (`The dog is named Rex.` → `Rex` reads `Clover`);
-//   constant   the answer holds no filler: every occupant gets the same one.
+// answer: `Run gcc hello.c` carries `main.c`.  The limit where the answer IS the
+// filler is extraction (`The dog is named Rex.` → `Rex` reads `Clover`).  One
+// that holds no filler carries nothing, and is the precedents' to say.
 //
 // THE LICENCE IS AGREEMENT ON THE OUTCOME.  The instances of one frame — the
 // same variable positions, wherever chance shared bytes move a slot's border
@@ -24,13 +21,13 @@
 // not a carriage: two such facts can agree by chance (test/76-reference-binding,
 // Goodman 1955).
 //
-// THE PRECEDENTS, WHEN NO FRAME LICENSES.  The stored forms covering most of
-// the question's discriminating bytes — or, when none does, the deposited forms
-// the question witnesses most of — vote for their own continuations, said
-// verbatim and only when they hold nothing the precedent varies in — nothing is
-// carried, so the frame's positions do not matter.  A majority of AGREEMENT or
-// more is a derivation; anything less is silence (`bindPrecedent`), and the
-// nearest form alone is recall's to say, under the law it holds (held.ts).
+// THE PRECEDENTS, WHEN NO FRAME CARRIES.  Each part of the question is read by
+// all the proposed forms that say it, and tells the answer most of them lead to,
+// said verbatim: nothing is carried, so the frame's positions do not matter.  A
+// question new to the memory recombines what many forms say, so none has to
+// resemble it.  AGREEMENT or more on what most of the question tells is a
+// derivation; anything less is silence (`bindPrecedent`), and the nearest form
+// alone is recall's to say, under the law it holds (held.ts).
 //
 // WHAT KIND OF ACT THIS IS.  Recall refuses this shape and is right to:
 // `licensedReading` demands that the corpus show the swap, because a
@@ -44,14 +41,20 @@ import type { MindContext } from "../types.js";
 import type { FrameInstance, Projection } from "../match.js";
 import { distinct, follow, substituteAll } from "../match.js";
 import { resolve } from "../primitives.js";
-import { heldWithin } from "../traverse.js";
-import { hubBound } from "../scale.js";
+import { heldWithin, leadsTo } from "../traverse.js";
 import { offsetCanon } from "../align.js";
 import { scaffoldSpans } from "../windows.js";
 import { AGREEMENT, dominates, twoQuanta } from "../../geometry.js";
 import { bytesEqual, concatBytes, indexOf } from "../../bytes.js";
 import { argmaxBy } from "../choice.js";
-import { restates, unexplainedSpans } from "../derivation.js";
+import {
+  clipped,
+  restates,
+  type Span,
+  spanBytes,
+  unexplainedSpans,
+  unionSpans,
+} from "../derivation.js";
 import {
   explainsMost,
   indexedSpans,
@@ -89,7 +92,7 @@ export async function bindReference(
   const t = ctx.trace?.enter("bindReference", [rItem(query, "query")]);
   const framed = await bindFrame(ctx, query, pre, t);
   if (typeof framed !== "string") return framed;
-  // The frame licenses nothing; the precedents may still.  They voice no
+  // The frame carries nothing; the precedents may still answer.  They voice no
   // referent, so no frame refusal — all about voicing — bears on them.
   const precedent = await bindPrecedent(ctx, query, pre);
   if (precedent === null) return traceFail(t)(framed);
@@ -172,13 +175,9 @@ async function bindFrame(
       return fail("an instance of the frame leads nowhere");
     }
     const cont = to.bytes;
-    const c = resolve(ctx, cont);
-    if (
-      c !== null && inst.slots.some((s) => {
-        const f = resolve(ctx, s.filler);
-        return f !== null && ctx.store.nextFirst(f, hubBound(ctx)).includes(c);
-      })
-    ) return fail("the frame's answer is a fact filed under its filler");
+    if (inst.slots.some((s) => isFiledUnder(ctx, s.filler, cont))) {
+      return fail("the frame's answer is a fact filed under its filler");
+    }
     // What the answer carries of the asker: each voiced referent reaches one
     // window (below it, byte agreement is chance).
     const carried: Array<[number, number]> = [];
@@ -211,6 +210,12 @@ async function bindFrame(
     bound = bytes;
     if (referents.some((r) => bytesEqual(r, bytes))) identity = true;
   }
+  // WHAT CARRIES NOTHING IS NO CARRIAGE: that two instances lead to it says
+  // nothing of the forms that say as much of the question and lead elsewhere.
+  // Said verbatim, it is the precedents', which are all heard.
+  if (voiced.length === 0) {
+    return fail("the frame's answer carries nothing of the asker's");
+  }
   // Answering with the question is not answering — unless the instances agree
   // that the answer IS the asker's referent (an identity carriage).
   if (
@@ -232,59 +237,130 @@ async function bindFrame(
   );
   return {
     bytes: bound!,
-    // A constant answer is what every instance leads to; one that carries a
-    // referent is no stored form's.
-    reads: voiced.length === 0 ? frame.map((i) => i.id) : [],
     // WHAT THE ANSWER EXPLAINS: the frame it matched and the referents it
     // carries.  A slot the answer does not carry is not explained.
     accounted: [...frame[0].matched.filter(([s, e]) => e > s), ...voiced]
       .sort((a, b) => a[0] - b[0]),
-    // One STEP per carried referent, or one for the frame taken for the
-    // question where it carries none, as a precedent is; plus the edges
-    // followed.
-    moves: STEP * Math.max(1, voiced.length) + followed,
+    // One STEP per carried referent, plus the edges followed.
+    moves: STEP * voiced.length + followed,
     // A CONSTRUCTED answer is complete: the walk must not take bytes the corpus
-    // never said for a trained fact (`Run gcc main.c` leads nowhere).  The asker's own referent read back is not
-    // constructed, and reasoning may go on from it (`Rome` → its fact); nor is
-    // a constant one, which is what the instances lead to.
-    complete: voiced.length > 0 && !identity,
+    // never said for a trained fact (`Run gcc main.c` leads nowhere).  The
+    // asker's own referent read back is not constructed, and reasoning may go
+    // on from it (`Rome` → its fact).
+    complete: !identity,
   };
+}
+
+/** Whether an answer is told of what fills a slot of the form that leads to it:
+ *  it holds the filler, or is a fact filed under it.  Below one window, a filler
+ *  turning up in it is chance. */
+function tellsOfFiller(
+  ctx: MindContext,
+  filler: Uint8Array,
+  answer: Uint8Array,
+): boolean {
+  if (filler.length < ctx.space.maxGroup) return false;
+  return indexOf(answer, filler, 0) >= 0 || isFiledUnder(ctx, filler, answer);
+}
+
+/** Whether what is stored as `filler` leads to `answer`. */
+function isFiledUnder(
+  ctx: MindContext,
+  filler: Uint8Array,
+  answer: Uint8Array,
+): boolean {
+  const f = resolve(ctx, filler), to = resolve(ctx, answer);
+  return f !== null && to !== null &&
+    leadsTo(ctx, f, to);
+}
+
+/** A form that shares with the question what is not frame: where, and how many
+ *  times over that explains what it leaves of it. */
+interface Precedent {
+  inst: FrameInstance;
+  said: readonly Span[];
+  explains: number;
+}
+
+/** An answer, and the precedents that lead to it. */
+interface Vote extends Projection {
+  by: Precedent[];
+}
+
+/** What of the question is one answer's: what it accounts for, and, of that,
+ *  what tells it. */
+interface Parts {
+  own: Span[];
+  told: Span[];
+}
+
+/** WHAT OF THE QUESTION IS EACH ANSWER'S.  A byte is of the answer that most of
+ *  what the precedents saying it explain leads to, and tells it where AGREEMENT
+ *  of them do: a part is known best by who knows the question it stands in, not
+ *  by how many share it.
+ *  Said as much where the answers differ, it is an attribute any of them may
+ *  have: it tells none, and none accounts for it. */
+function readParts(votes: readonly Vote[], length: number): Parts[] {
+  const readings = votes.map(({ by }) => {
+    const weight = new Float64Array(length), depth = new Uint32Array(length);
+    for (const { said, explains } of by) {
+      for (const [a, b] of said) {
+        for (let i = a; i < b; i++) {
+          depth[i]++;
+          weight[i] += explains;
+        }
+      }
+    }
+    return { weight, depth };
+  });
+  // Answer by answer, so that as much for one as for another adds up to a tie.
+  const all = new Float64Array(length);
+  for (const { weight } of readings) weight.forEach((of, i) => all[i] += of);
+  return readings.map(({ weight, depth }) => {
+    const own: Span[] = [], told: Span[] = [];
+    weight.forEach((of, i) => {
+      if (!dominates(of, all[i])) return;
+      own.push([i, i + 1]);
+      if (depth[i] >= AGREEMENT) told.push([i, i + 1]);
+    });
+    return { own: unionSpans(own), told: unionSpans(told) };
+  });
 }
 
 /** THE PRECEDENT READING (see the file header).
  *
- *  THE PRECEDENTS are the proposed forms that lead somewhere, share a window
- *  with the question and explain most of it past its frame.  Scaffolding
- *  is nobody's evidence (commonality.md): `LEITE DE COCO FRASCO 500ML` shares
- *  `FRASCO … 500ML` with `CRISTAL FRASCO C/500ML` and none of what tells them
- *  apart, so what is explained is read past what `scaffoldSpans` claims.  An
- *  insertion or deletion is a difference like any other: nothing is carried.
+ *  A PRECEDENT is a proposed form that leads somewhere and shares a window with
+ *  the question past its frame.  Scaffolding is nobody's evidence
+ *  (commonality.md): `LEITE DE COCO FRASCO 500ML` shares `FRASCO … 500ML` with
+ *  `CRISTAL FRASCO C/500ML` and none of what tells them apart.  A piece inherits
+ *  its wholes' edges (`heldWithin`), so `ACAO` held in any question names a
+ *  stranger's code: it is one only where it explains most of the question.  And
+ *  one whose continuation is told of what it varies in ({@link tellsOfFiller})
+ *  testifies of its own filler: it shows nothing, and takes nothing from the
+ *  others.
  *
- *  WHEN NONE IS NEAR, THE QUESTION MAY HOLD ITS PRECEDENTS.  `2415: FILTRO DE
- *  AR` is the deposit `FILTRO DE AR (R)` and a code: wider than every stored
- *  form, covered by none.  The evidence law reads the other direction
- *  (evidence.md): the question WITNESSES a form holding most of its bytes, in
- *  any order — and only a deposited one, a top (`heldWithin`): a piece
- *  inherits its wholes' edges, so `ACAO` held in any question names a
- *  stranger's code.  These stand only where no form is near, so they never
- *  outvote the nearer reading, and one alone says nothing: a form inside the
- *  question is not near it.
+ *  THE EVIDENCE IS THE PARTS', NOT THE FORMS'.  A memory knows a thing by many
+ *  forms, and a new question recombines what they say: no one of them has to
+ *  resemble it.  So each part of the question is read by all that say it
+ *  ({@link readParts}), each as loud as it explains the whole question, and
+ *  tells the answer most of that leads to.  The parts whose forms lead to no
+ *  one answer are shown to vary without deciding.
+ *  This is where the more a memory holds, the more it answers.
  *
- *  WHAT IS SAID is one precedent's continuation, verbatim, and only while no
- *  precedent's continuation holds what it varies in (`Run gcc hello.c`, `the
- *  way to say hello is "Bonjour"`): that is a carriage or a fact about the
- *  filler, and stays with the frame licence.  Below one window, a filler turning
- *  up in a continuation is chance — the floor a voiced referent clears.
+ *  THE ANSWER is the one most of what is told tells (`dominates`); without it,
+ *  what varies evidently decides: silence.  It is no evidence as a whole unless
+ *  what is its own explains most of the question, or the question writes most of
+ *  AGREEMENT of its precedents (`2415: FILTRO DE AR` holds `FILTRO DE AR (R)`, and
+ *  a code no form has).  A lone precedent shows nothing of what varies: `What is
+ *  the capital of France?` says nothing about Peru.
  *
- *  THE VOTE.  Each precedent — a distinct deposit — is one vote; the answer is
- *  the one a majority leads to (`dominates`).  Without one, what varies
- *  evidently decides the answer: silence.  AGREEMENT or more votes is the
- *  corpus showing that what varies does not decide it, and is a derivation; a
- *  lone precedent shows nothing of the kind: `What is the capital of France?`
- *  says nothing about Peru.
+ *  WHAT IS SAID is their continuation, verbatim.
  *
- *  THE PRICE is the floor's shape, one binding and one edge followed; what no
- *  winning precedent matched stays unexplained and pays PASS per byte.  It
+ *  THE PRICE is the floor's shape, one binding and one edge followed; what
+ *  neither is the answer's own nor stands in the nearest of its precedents stays
+ *  unexplained and pays PASS per byte.  Every reading is credited with what one
+ *  form says of the question: with all that so many say between them, whatever
+ *  it decides, this one would outweigh whoever explains more.  It
  *  reads the inventory this mechanism already holds and the scaffolding the
  *  cover already read: no new search. */
 async function bindPrecedent(
@@ -294,97 +370,99 @@ async function bindPrecedent(
 ): Promise<MechanismResult | null> {
   const W = ctx.space.maxGroup;
   const scaffold = scaffoldSpans(ctx, query);
+  const telling = unexplainedSpans(query.length, scaffold);
   // A question that is all frame says nothing to be near of.
-  if (
-    unexplainedSpans(query.length, scaffold).every(([s, e]) => e - s < W)
-  ) return null;
-  const nearest: FrameInstance[] = [];
-  const held: FrameInstance[] = [];
+  if (telling.every(([s, e]) => e - s < W)) return null;
   const asked = offsetCanon(ctx, query);
-  const index = windowIndex(asked, W);
+  const votes: Vote[] = [];
   for (const inst of await pre.frames()) {
     if (inst.slots.length === 0 || !ctx.store.hasNext(inst.id)) continue;
-    if (!inst.matched.some(([a, b]) => b - a >= W)) continue;
-    if (explainsMost(asked, inst.matched, scaffold)) nearest.push(inst);
-    else if (!heldWithin(ctx, inst.id)) {
-      const form = offsetCanon(ctx, inst.bytes);
-      if (explainsMost(form, indexedSpans(form, index, W))) held.push(inst);
-    }
-  }
-  const precedents = nearest.length > 0 ? nearest : held;
-  if (precedents.length === 0) {
-    ctx.trace?.step(
-      "precedentLicence",
-      [],
-      [],
-      "refused — no form explains most of the question past its frame, and " +
-        "the question writes most of none",
-    );
-    return null;
+    const said = clipped(inst.matched.filter(([a, b]) => b - a >= W), telling);
+    if (
+      said.length === 0 ||
+      (heldWithin(ctx, inst.id) &&
+        !explainsMost(asked, inst.matched, scaffold))
+    ) continue;
+    const to = await follow(ctx, inst.id, pre.content);
+    if (
+      to === null ||
+      inst.slots.some(({ filler }) => tellsOfFiller(ctx, filler, to.bytes))
+    ) continue;
+    const vote = votes.find((v) => bytesEqual(v.bytes, to.bytes));
+    const precedent = {
+      inst,
+      said,
+      explains: pre.held.explains(said, telling),
+    };
+    if (vote === undefined) votes.push({ ...to, by: [precedent] });
+    else vote.by.push(precedent);
   }
 
-  const votes: Array<Projection & { by: FrameInstance[] }> = [];
-  for (const inst of precedents) {
-    const to = await follow(ctx, inst.id, pre.content);
-    if (to === null) return null;
-    const cont = to.bytes;
-    const c = resolve(ctx, cont);
-    for (const sl of inst.slots) {
-      if (sl.filler.length < W) continue;
-      if (indexOf(cont, sl.filler, 0) >= 0) return null;
-      const f = resolve(ctx, sl.filler);
-      if (
-        c !== null && f !== null &&
-        ctx.store.nextFirst(f, hubBound(ctx)).includes(c)
-      ) return null;
-    }
-    const v = votes.find((x) => bytesEqual(x.bytes, cont));
-    if (v === undefined) votes.push({ ...to, by: [inst] });
-    else v.by.push(inst);
-  }
-  // Ties keep the first, in inventory order (determinism.md) — and a tie is no
-  // majority.
-  let winner = votes[0];
-  for (const v of votes) if (v.by.length > winner.by.length) winner = v;
-  if (!dominates(winner.by.length, precedents.length)) {
+  const refuse = (why: string): null => {
     ctx.trace?.step(
       "precedentLicence",
       votes.map((v) => rItem(v.bytes, `proposed by ${v.by.length}`)),
       [],
-      "refused — no answer is carried by a majority of the precedents",
+      `refused — ${why}`,
     );
     return null;
+  };
+  const parts = readParts(votes, query.length);
+  const size = parts.map(({ told }) => spanBytes(told));
+  const best = argmaxBy(size.keys(), (i) => size[i])?.item;
+  if (best === undefined || size[best] < W) {
+    return refuse(
+      "no part of the question is said by two forms or more that mostly lead " +
+        "to one answer",
+    );
   }
-  if (winner.by.length < AGREEMENT) {
-    ctx.trace?.step(
-      "precedentLicence",
-      [rItem(winner.bytes, "proposed by 1")],
-      [],
-      "refused — a lone precedent shows nothing of what varies: the nearest form is recall's to say",
+  if (!dominates(size[best], size.reduce((sum, n) => sum + n, 0))) {
+    return refuse("the parts of the question tell different answers");
+  }
+  const { own, told } = parts[best];
+  const tells = ({ said }: Precedent) => clipped(said, told).length > 0;
+  const winner = votes[best];
+  const by = winner.by.filter(tells).map((p) => p.inst);
+  const dissent = votes.filter((v) => v !== winner)
+    .flatMap((v) => v.by.filter(tells).map((p) => p.inst));
+  const written = (): FrameInstance[] => {
+    const index = windowIndex(asked, W);
+    return by.filter((inst) => {
+      const form = offsetCanon(ctx, inst.bytes);
+      return explainsMost(form, indexedSpans(form, index, W));
+    });
+  };
+  if (
+    !explainsMost(asked, own, scaffold) && written().length < AGREEMENT
+  ) {
+    return refuse(
+      "what is the answer's own explains less than half of the question, " +
+        "which writes most of none of its precedents",
     );
-    return null;
   }
   ctx.trace?.step(
     "bindPrecedent",
     [
-      ...winner.by.map((p) => rNode(ctx, p.id, "precedent")),
-      ...votes.filter((v) => v !== winner)
-        .flatMap((v) => v.by.map((p) => rNode(ctx, p.id, "dissent"))),
+      ...by.map((p) => rNode(ctx, p.id, "precedent")),
+      ...dissent.map((p) => rNode(ctx, p.id, "dissent")),
     ],
     [rItem(winner.bytes, "bound")],
-    `${winner.by.length} of ${precedents.length} precedent(s) carry this answer`,
+    `${by.length} of ${
+      by.length + dissent.length
+    } precedent(s) carry this answer`,
     undefined,
     {
       version: 1,
-      votes: winner.by.length,
-      precedents: precedents.length,
-      dissent: precedents.length - winner.by.length,
+      votes: by.length,
+      precedents: by.length + dissent.length,
+      dissent: dissent.length,
     },
   );
+  const nearest = argmaxBy(by, (p) => spanBytes(p.matched))!.item;
   return {
     bytes: winner.bytes,
-    reads: winner.by.map((p) => p.id),
-    accounted: winner.by.flatMap((p) => p.matched.filter(([a, b]) => b > a)),
+    reads: by.map((p) => p.id),
+    accounted: unionSpans([...own, ...nearest.matched]),
     // The precedent taken for the question, and the edges followed from it.
     moves: STEP + winner.moves,
   };

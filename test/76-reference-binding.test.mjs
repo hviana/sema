@@ -33,7 +33,7 @@
 // new constant.  Three readings, all pinned below:
 //
 //   CARRIED    the continuation quotes the fillers  -> splice the referents
-//   ABSORBED   the continuation is constant         -> the same test, vacuously
+//   ABSORBED   the continuation is constant         -> the precedents' to say
 //   REFUSED    the continuation carries filler-DEPENDENT content
 //
 // THE FABRICATION THIS FORBIDS.  `What is the capital of Zamunda?` has an
@@ -54,11 +54,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
+import { dominates } from "../dist/src/geometry.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { Precomputed } from "../dist/src/mind/pipeline-mechanism.js";
 import { recognise } from "../dist/src/mind/recognition.js";
 import { bindReference } from "../dist/src/mind/mechanisms/reference.js";
 import { frameSlots } from "../dist/src/mind/match.js";
+import { resolve } from "../dist/src/mind/primitives.js";
 import { contentOf } from "../dist/src/kernel.js";
 
 const dec = new TextDecoder();
@@ -221,7 +223,7 @@ test("CARRIED: the answer voices the ASKER's bytes, never the corpus's", async (
   await m.store.close();
 });
 
-test("ABSORBED: a filler-independent answer is licensed by the same test", async () => {
+test("ABSORBED: a filler-independent answer is the precedents' to say", async () => {
   const m = await mindWith(ABSORBED);
   const r = await m.respond("What is the type of gamma?");
   assert.equal(clean(r.bytes).trim(), "It is a variable.");
@@ -607,11 +609,11 @@ test("a frame that says less than what varies in it carries nothing", async () =
 
 // ── THE PRECEDENT READING ──────────────────────────────────────────────────
 //
-// When no frame has AGREEMENT instances, the stored forms that cover most of
-// the question's discriminating bytes are read as PRECEDENTS: each is one vote
-// for its own continuation, said verbatim and only when it holds nothing the
-// precedent varies in.  A majority of distinct precedents is a derivation; a
-// lone precedent says nothing, and dissent without a majority is silence.
+// When no frame carries the asker's bytes, the stored forms that share with the
+// question what is not frame are read as PRECEDENTS: each part of the question
+// tells the answer most of those that say it lead to, said verbatim.  A form
+// whose answer is told of what it varies in shows nothing, a lone precedent says
+// nothing, and dissent without a majority is silence.
 //
 // The fixtures vary the precedents in DIFFERENT places (one the colour, one the
 // volume), so no frame holds two instances and only this reading can answer.
@@ -664,6 +666,241 @@ test("PRECEDENT: precedents that disagree without a majority say nothing", async
   await m.store.close();
 });
 
+/** Parts drawn at random, as text and as raw bytes. */
+const drawn = (seed) => {
+  let s = seed;
+  const rnd = (n) => {
+    s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+    return (s >>> 8) % n;
+  };
+  const code = () => Uint8Array.from({ length: 8 }, () => 48 + rnd(10));
+  return {
+    rnd,
+    code,
+    kinds: {
+      text: (n) =>
+        Uint8Array.from(
+          { length: n },
+          (_, i) => i === n - 1 ? 32 : 65 + rnd(26),
+        ),
+      bytes: (n) => Uint8Array.from({ length: n }, () => rnd(256)),
+    },
+  };
+};
+const joined = (...parts) => Uint8Array.from(parts.flatMap((p) => [...p]));
+
+test("PRECEDENT: two instances of one frame do not speak over those that say as much and disagree", async () => {
+  // A memory knows a stem by many forms, and what varies stands after it in some
+  // and before it in others: another frame, the same evidence.  Two of one frame
+  // agree by chance as soon as the stem is common, so whether the stem decides is
+  // told by all that say it, over text or over raw bytes.
+  const { kinds, code } = drawn(5);
+  for (const [kind, part] of Object.entries(kinds)) {
+    const stems = Array.from({ length: 24 }, (_, i) => ({
+      stem: part(18),
+      code: code(),
+      decides: i % 2 === 0,
+    }));
+    const m = await mindWith(stems.flatMap((x) => [
+      ...[8, 9].map((n) => [joined(x.stem, part(n)), x.code]),
+      ...[7, 8, 9].map((n) => [
+        joined(part(n), x.stem),
+        x.decides ? x.code : code(),
+      ]),
+    ]));
+    for (const { stem, code, decides } of stems) {
+      const said = `${(await m.respond(joined(stem, part(8)))).bytes}`;
+      assert.equal(said, decides ? `${code}` : "", `${kind}: ${decides}`);
+    }
+    await m.store.close();
+  }
+});
+
+test("PRECEDENT: a part said as much for one answer as for another tells neither, however many say it", async () => {
+  // As many examples with one answer as with another, alike in all but what they
+  // add of their own: how many there are is no reason to hear one side.
+  const { rnd, kinds, code } = drawn(7);
+  for (const [kind, part] of Object.entries(kinds)) {
+    const topics = Array.from({ length: 12 }, () => ({
+      both: part(14 + rnd(8)),
+      rest: part(6 + rnd(12)),
+      own: part(9),
+      codes: [code(), code()],
+    }));
+    // What a form adds shares nothing with what the question goes on to say.
+    const added = (n, rest) => {
+      const p = part(n);
+      return p[0] === rest[0] ? added(n, rest) : p;
+    };
+    for (const each of [2, 3, 5]) {
+      const m = await mindWith(topics.flatMap(({ both, rest, own, codes }) => [
+        ...Array.from({ length: each }, (_, i) => i).flatMap((i) =>
+          codes.map((of) => [joined(both, added(7 + i, rest)), of])
+        ),
+        ...[14, 15].map((n) => [joined(part(n), own), codes[0]]),
+      ]));
+      for (const { both, rest, own } of topics) {
+        const { step } = await precedentStep(m, joined(both, rest, own));
+        assert.equal(step, null, `${kind}: ${each} for each answer`);
+      }
+      await m.store.close();
+    }
+  }
+});
+
+test("the inventory holds what says most of the question, however many share a rarer piece of it", async () => {
+  // The more a memory holds, the more of its forms share some rare piece of any
+  // question, and only so many can be read.  The forms that write most of this
+  // one, each part of it a common one, are proposed too: they are what to read.
+  const { kinds, code } = drawn(3);
+  for (const [kind, part] of Object.entries(kinds)) {
+    const topics = Array.from({ length: 4 }, () => {
+      const most = [part(14), part(14), part(14)];
+      return {
+        most,
+        rare: Array.from({ length: 6 }, () => part(6)),
+        forms: [0, 1, 2].map((k) =>
+          joined(...most.flatMap((p, i) => [part(39 + i + k), p]))
+        ),
+      };
+    });
+    const around = (p, n) =>
+      Array.from({ length: 20 }, () => [joined(part(n), p, part(n)), code()]);
+    const m = await mindWith(topics.flatMap(({ most, rare, forms }) => {
+      const of = code();
+      return [
+        ...[...most, ...most].flatMap((p) => around(p, 8)),
+        ...rare.flatMap((p) => around(p, 3)),
+        ...forms.map((form) => [form, of]),
+      ];
+    }));
+    let proposed = 0;
+    for (const { most, rare, forms } of topics) {
+      const q = joined(...rare.slice(0, 3), ...most, ...rare.slice(3));
+      m.beginResponse(undefined, null);
+      try {
+        m._edgeGuide = contentOf(q);
+        const pre = new Precomputed(m, q, recognise(m, q), m._edgeGuide);
+        const by = new Set([
+          ...(await pre.resonance()).map((h) => h.id),
+          ...(await pre.attention()).ranked.map((a) => a.anchor),
+        ]);
+        const held = new Set((await pre.frames()).map((inst) => inst.id));
+        for (const form of forms) {
+          const id = resolve(m, form);
+          if (!by.has(id)) continue;
+          proposed++;
+          assert.ok(held.has(id), `${kind}: one of its own left out`);
+        }
+      } finally {
+        m.endResponse(q.length);
+      }
+    }
+    assert.ok(proposed > topics.length, `${kind}: ${proposed} proposed`);
+    await m.store.close();
+  }
+});
+
+test("PRECEDENT: a form that says more of the question speaks louder than those that say a part of it", async () => {
+  // A part many forms of another thing share is said by more of them than the
+  // thing asked is.  How many say a part is not how well any of them knows the
+  // question.
+  const { kinds, code } = drawn(9);
+  for (const [kind, part] of Object.entries(kinds)) {
+    const topics = Array.from({ length: 8 }, () => ({
+      a: part(9),
+      b: part(9),
+      c: part(9),
+      code: code(),
+      other: code(),
+    }));
+    const m = await mindWith(topics.flatMap(({ a, b, c, code: of, other }) => [
+      [joined(a, b, c, part(7)), of],
+      [joined(a, b, c, part(8)), of],
+      ...Array.from({ length: 2 }, () => [joined(part(8), a, part(8)), other]),
+      ...Array.from({ length: 2 }, () => [joined(part(8), b, part(8)), other]),
+      ...Array.from({ length: 2 }, () => [joined(part(8), c, part(8)), other]),
+    ]));
+    let right = 0;
+    for (const { a, b, c, code: of } of topics) {
+      const said = `${(await m.respond(joined(a, b, c, part(6)))).bytes}`;
+      if (said === `${of}`) right++;
+      else assert.equal(said, "", `${kind}: a stranger's answer`);
+    }
+    assert.ok(right >= topics.length - 1, `${kind}: ${right} right`);
+    await m.store.close();
+  }
+});
+
+test("PRECEDENT: forms that say all of a question answer it, though a piece of it has other answers", async () => {
+  // A name told of several things, and a piece of the forms that say more: asked
+  // with a word too common to name anything, nothing names which is meant.  But
+  // the forms that say both say all that is asked.
+  for (const kind of ["text", "bytes"]) {
+    const { kinds: { [kind]: part }, code } = drawn(5);
+    const common = part(8);
+    const topics = Array.from(
+      { length: 24 },
+      () => ({ name: part(9), code: code() }),
+    );
+    const m = await mindWith([
+      ...Array.from({ length: 120 }, () => [joined(common, part(12)), code()]),
+      ...topics.flatMap(({ name, code: of }) => [
+        ...[0, 1, 2].flatMap(() => [
+          [joined(common, part(8), name), of],
+          [joined(common, name, part(8)), of],
+        ]),
+        [name, of],
+        [name, code()],
+        [name, code()],
+      ]),
+    ]);
+    for (const { name, code: of } of topics) {
+      const { bytes } = await m.respond(joined(common, name));
+      assert.equal(`${bytes}`, `${of}`, kind);
+    }
+    await m.store.close();
+  }
+});
+
+test("PRECEDENT: a part of the question the answer's own forms say is no other question; one they never say is", async () => {
+  // A part the answer does not stand on, which leads elsewhere by itself.  Told
+  // in one form beside what the answer stands on, it is of the one thing asked;
+  // never told with it, it is asked too.
+  for (const kind of ["text", "bytes"]) {
+    const { kinds: { [kind]: part }, code } = drawn(11);
+    const topics = Array.from({ length: 12 }, () => ({
+      head: part(12),
+      tail: part(18),
+      beside: part(12),
+      other: part(12),
+      code: code(),
+      apart: code(),
+    }));
+    const m = await mindWith(
+      topics.flatMap(({ head, tail, beside, other, code: of, apart }) => [
+        [joined(head, part(9), tail), of],
+        [joined(head, part(8), tail), of],
+        [joined(head, beside, part(9)), of],
+        ...[beside, other].flatMap((p) =>
+          [6, 7, 8, 9].map((n) => [joined(p, part(n)), code()])
+        ),
+        [beside, code()],
+        [other, apart],
+      ]),
+    );
+    for (const { head, tail, beside, other, code: of, apart } of topics) {
+      const one = await m.respond(joined(head, beside, tail));
+      assert.equal(`${one.bytes}`, `${of}`, `${kind}: one thing`);
+      const { bytes: two } = await m.respond(joined(head, other, tail));
+      for (const said of [of, apart]) {
+        assert.ok(`${two}`.includes(`${said}`), `${kind}: two things`);
+      }
+    }
+    await m.store.close();
+  }
+});
+
 test("PRECEDENT: that what varies does not decide the answer is shown by a second one", async () => {
   // One precedent shows nothing of whether what varies decides the answer
   // (test/193.1).  A second that varies elsewhere and says the same shows it.
@@ -700,6 +937,96 @@ test("PRECEDENT: an answer holding the precedent's own filler is never voiced", 
     );
   }
   await m.store.close();
+});
+
+test("PRECEDENT: a precedent told of its own filler takes no vote from the others", async () => {
+  // `COBERT` alone leads where the third precedent does, so that one may be a
+  // fact of its filler: it shows nothing.  The other two still show it.
+  const m = await mindWith([
+    COLOUR,
+    VOLUME,
+    ["TINTA ACRILICA AZUL 18L COBERT", "32091010"],
+    ["COBERT", "32091010"],
+    CAPITAL,
+  ]);
+  const { r, step } = await precedentStep(m, PAINT_Q);
+  assert.equal(clean(r.bytes).trim(), "32091010");
+  assert.equal(step?.data?.votes, 2);
+  assert.equal(step?.data?.precedents, 2);
+  await m.store.close();
+});
+
+test("PRECEDENT: the more examples of a class a memory holds, the more of its questions it answers", async () => {
+  // Instances of a class recombine the same parts, so in a memory that knows it
+  // well no example says anything alone, some disagree, and some of the parts
+  // are stored by themselves.  None of that is evidence against the class, over
+  // text or over raw bytes.  A silence here is a miss, and is counted as one.
+  const ascii = (t) => new TextEncoder().encode(t);
+  const SYLLABLES = "KA RO MI TU VE LO SA NE PI DU GA FO RI ZE BU TA".split(
+    " ",
+  );
+  const kinds = {
+    text: (rnd) =>
+      ascii(
+        Array.from({ length: 3 }, () => SYLLABLES[Math.floor(rnd() * 16)])
+          .join("") + " ",
+      ),
+    bytes: (rnd) =>
+      Uint8Array.from({ length: 7 }, () => Math.floor(rnd() * 256)),
+  };
+  const asked = 24;
+  for (const [kind, part] of Object.entries(kinds)) {
+    const right = [];
+    for (const examples of [4, 40]) {
+      let s = 19;
+      const rnd = () => {
+        s = (s + 0x6d2b79f5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const pick = (xs) => xs[Math.floor(rnd() * xs.length)];
+      const attrs = Array.from({ length: 60 }, () => part(rnd));
+      const classes = Array.from({ length: 16 }, (_, i) => ({
+        code: ascii(String(10000000 + i * 7919)),
+        parts: Array.from({ length: 4 }, () => part(rnd)),
+      }));
+      const instance = (c) =>
+        Uint8Array.from(
+          [pick(c.parts), pick(c.parts), pick(attrs), pick(attrs)]
+            .map((bytes) => [rnd(), bytes])
+            .sort(([a], [b]) => a - b)
+            .flatMap(([, bytes]) => [...bytes]),
+        );
+      const questions = Array.from({ length: asked }, () => {
+        const c = pick(classes);
+        return [instance(c), c.code];
+      });
+      const deposits = classes.flatMap((c) => [
+        [c.parts[0], c.code],
+        ...Array.from({ length: examples }, (_, i) => [
+          instance(c),
+          // One example in twenty is filed under another class.
+          i % 20 === 19 ? pick(classes).code : c.code,
+        ]),
+      ]);
+      const m = await mindWith(deposits);
+      let count = 0, wrong = 0;
+      for (const [q, code] of questions) {
+        const said = `${(await m.respond(q)).bytes}`;
+        if (said === `${code}`) count++;
+        else if (said !== "") wrong++;
+      }
+      right.push(count);
+      await m.store.close();
+      assert.ok(wrong <= 1, `${kind}, ${examples} examples: ${wrong} wrong`);
+    }
+    const [few, many] = right;
+    assert.ok(
+      many > few && dominates(many - few, asked - few),
+      `${kind}: ${few} right of ${asked} with few examples, ${many} with many`,
+    );
+  }
 });
 
 test("PRECEDENT: a subject's answer is asked when the precedents share more than the subject", async () => {

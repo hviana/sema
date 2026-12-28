@@ -23,6 +23,7 @@ import {
   guidedFirst,
 } from "./choice.js";
 import { hubBound } from "./scale.js";
+import { leadsTo } from "./traverse.js";
 import { licensedReading } from "./substitution.js";
 import { offsetCanon } from "./align.js";
 import { framing, scaffoldSpans } from "./windows.js";
@@ -265,7 +266,7 @@ export async function judge(
   const forms = formsRead(ctx, query, r), named = r.names ?? [];
   const fact = resolve(ctx, r.bytes);
   const leads = (id: number): boolean =>
-    fact !== null && ctx.store.nextFirst(id, hubBound(ctx)).includes(fact);
+    fact !== null && leadsTo(ctx, id, fact);
   const most = phraseCap(query.length, ctx.space.maxGroup) + r.bytes.length;
   // Of a form that only leads to it ({@link isCited}), the answer tells the fact
   // it is, or says where the question does not.
@@ -313,7 +314,7 @@ export async function judge(
   }
   if (
     forms.length >= AGREEMENT && forms.every(leads) &&
-    pre.held.vary(forms)
+    pre.held.vary(forms, await pre.proposed())
   ) {
     return isUnasked(ctx, query, pre, r.bytes, forms)
       ? null

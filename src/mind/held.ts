@@ -33,6 +33,7 @@ import {
   survives,
   type WindowIndex,
   windowIndex,
+  witness,
 } from "./evidence.js";
 import { read } from "./primitives.js";
 import { corpusN, hubBound } from "./scale.js";
@@ -65,6 +66,12 @@ interface Experience {
 interface Run {
   asked: Span;
   form: Span;
+}
+
+/** A part of a form, and where the question writes another thing in its place. */
+interface Exchange {
+  part: Span;
+  put: Span[];
 }
 
 /** The least gram the fold reads: less is chance even in its place. */
@@ -655,32 +662,49 @@ export class Held {
    *  its own, what a rival says there. */
   private isOfAnother(x: Experience, proposed: readonly number[]): boolean {
     if (this.isSwapped(x, this.about(x, proposed))) return true;
-    const free = unexplainedSpans(this.length, x.written);
-    // What the question puts in the place of each part of its own it leaves out.
-    const other = clipped(
-      this.ownOf(x, proposed),
-      unexplainedSpans(x.form.length, x.said),
-    ).filter((part) => this.isReplaced(x, [part])).map((part) => ({
-      part,
-      put: placesOf(x.runs, this.gapAt(x.form, x.runs, part)).flatMap((by) =>
-        clipped([[Math.max(0, part[0] + by), Math.max(0, part[1] + by)]], free)
+    const other = this.exchanged(
+      x,
+      clipped(
+        this.ownOf(x, proposed),
+        unexplainedSpans(x.form.length, x.said),
       ),
-    }));
+    );
     const again = this.shared(x.form, x.followed);
     const repeats = again.length > 0 ? again : all(x);
     return this.rivals(x, proposed).some((y) => {
-      const whole = this.full(y.id);
-      const its = y.runs.map((r) => r.asked).filter((run) =>
-        whole || spanBytes(clipped([run], x.written)) >= this.W
-      );
-      const replaced = other.filter(({ put }) =>
-        put.some(([s, e]) => its.some(([a, b]) => a <= s && e <= b))
-      ).map(({ part }) => part);
+      const whole = this.full(y.id), replaced = this.saidBy(x, other, y);
       // Damage is less than a window, and writes no other thing whole where the
       // fact repeats its own, if it repeats any.
       return spanBytes(replaced) >= this.W ||
         whole && clipped(replaced, repeats).length > 0;
     });
+  }
+
+  /** Those of the `parts` of a form the question leaves out that it writes another
+   *  thing in the place of, and where it writes that. */
+  private exchanged(x: Experience, parts: readonly Span[]): Exchange[] {
+    const free = unexplainedSpans(this.length, x.written);
+    return parts.filter((part) => this.isReplaced(x, [part])).map((part) => ({
+      part,
+      put: placesOf(x.runs, this.gapAt(x.form, x.runs, part)).flatMap((by) =>
+        clipped([[Math.max(0, part[0] + by), Math.max(0, part[1] + by)]], free)
+      ),
+    }));
+  }
+
+  /** The parts of `x` in whose place the question writes what `y` says there. */
+  private saidBy(
+    x: Experience,
+    exchanges: readonly Exchange[],
+    y: Experience,
+  ): Span[] {
+    const whole = this.full(y.id);
+    const its = y.runs.map((r) => r.asked).filter((run) =>
+      whole || spanBytes(clipped([run], x.written)) >= this.W
+    );
+    return exchanges.filter(({ put }) =>
+      put.some(([s, e]) => its.some(([a, b]) => a <= s && e <= b))
+    ).map(({ part }) => part);
   }
 
   /** Whether the question says a form is of another thing than it asks of. */
@@ -788,16 +812,29 @@ export class Held {
   }
 
   /** Whether the forms `ids`, which lead to the same, vary among themselves in all
-   *  the question leaves out of each: what it says there changes nothing. */
-  vary(ids: readonly number[]): boolean {
+   *  the question leaves out of each: what it says there changes nothing.  What
+   *  they all say there is no variation, and less than a window of it is damage,
+   *  unless the question writes in its place what a rival it holds in full says.
+   *
+   *  Their agreement is the evidence, so none has to be the only experience that
+   *  says what it says ({@link quotes}): the more a memory holds, the fewer are. */
+  vary(ids: readonly number[], proposed: readonly number[]): boolean {
     const xs = ids.flatMap((id) => this.at(id) ?? []);
-    return xs.every((x) =>
-      this.quotes(x.id) &&
-      unexplainedSpans(x.form.length, x.said).every((part) =>
-        part[1] - part[0] < this.W ||
-        xs.some((y) => y !== x && clipped([part], this.beside(x, y)).length > 0)
-      )
-    );
+    return xs.every((x) => {
+      let same = unexplainedSpans(x.form.length, x.said);
+      for (const y of xs) {
+        if (same.length === 0) return true;
+        if (y === x) continue;
+        const varies = this.beside(x, y);
+        same = same.filter((part) => clipped([part], varies).length === 0);
+      }
+      if (same.some(([s, e]) => e - s >= this.W)) return false;
+      const other = this.exchanged(x, same);
+      return other.length === 0 ||
+        !this.rivals(x, proposed).some((y) =>
+          this.full(y.id) && this.saidBy(x, other, y).length > 0
+        );
+    });
   }
 
   // ── WHAT IS EXPLAINED, AND WHAT IS OWED ──────────────────────────────────
@@ -805,6 +842,29 @@ export class Held {
   /** The spans of the question an experience accounts for. */
   spans(id: number): Span[] {
     return this.at(id)?.written ?? [];
+  }
+
+  /** The forms that write most of the question first, each window of it weighed
+   *  like all else here, the shorter of two alike.  A read of their bytes and no
+   *  more: it says which are worth laying on the question. */
+  byWritten(ids: Iterable<number>): number[] {
+    const { ctx, asked, weight, W } = this, cap = phraseCap(asked.length, W);
+    const index = [windowIndex(asked, W)];
+    return [...new Set(ids)].flatMap((id) => {
+      const form = read(ctx, id, cap + 1);
+      if (form.length > cap) return [];
+      const { spans } = witness(offsetCanon(ctx, form), index, W);
+      return { id, said: sum(weight, spans), length: form.length };
+    }).sort((a, b) => b.said - a.said || a.length - b.length || a.id - b.id)
+      .map(({ id }) => id);
+  }
+
+  /** How many times over `spans` explain what they leave of `parts` of the
+   *  question, which is a window at least: less tells no two readings apart. */
+  explains(spans: readonly Span[], parts: readonly Span[]): number {
+    const { weight, W } = this, said = clipped(spans, parts);
+    const held = sum(weight, said), all = sum(weight, parts);
+    return held / Math.max(all - held, W * weight.least);
   }
 
   /** The proposed forms, those that explain most of the question first. */

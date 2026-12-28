@@ -56,8 +56,9 @@ Every threshold behind a gate is derived in `geometry.ts`.
   one slot.
 - **`reference` judges, byte for byte** (`reference.md`).
 - **`Precomputed.frames` is the inventory.** It pairs the question with every
-  form at phrase scale (`phraseCap`) proposed for it, and elects nothing. Its
-  supply is the one inventory of proposed instances (`evidence.md`).
+  form at phrase scale (`phraseCap`) proposed for it, and elects nothing. The
+  resonance and the climb propose; the bytes say which `2k` are read, those that
+  write most of the question (`Held.byWritten`) and lead somewhere first.
 
 ## Why gates belong to the consumer
 
@@ -68,7 +69,7 @@ consumer owns its own refusal:
 
 - `reference`'s frame reading requires substitutions only that say no more than
   the frame, a shared window, agreement on the outcome, and voiced referents of
-  at least `W`; its precedents, a majority.
+  at least `W`; its precedents, a majority for each part of the question.
 - `recall` reads no frame: it asks what the question holds (`recall.md`).
 
 ## Pins

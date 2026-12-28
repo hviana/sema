@@ -32,7 +32,7 @@ import {
 } from "./match.js";
 import { climbAttentionAll } from "./attention.js";
 import { contentAt, sharedReachMemo } from "./traverse.js";
-import { inTurn, rewordedWholes } from "./instances.js";
+import { rewordedWholes } from "./instances.js";
 import { heldPoints } from "./points.js";
 import { spelledWholes } from "./substitution.js";
 
@@ -291,19 +291,23 @@ export class Precomputed {
    *  (reference.ts), which needs projections this must not perform. */
   frames(): Promise<ReadonlyArray<FrameInstance>> {
     return this._frames ??= this.shared("frames", async () => {
-      // THE ONE INVENTORY of forms proposed as instances of the question —
-      // the same two sources the exact tier reads co-instances from
-      // (instances.ts, `instanceProposals`): the resonance list, ranked by
-      // gist, and the consensus climb's points, reached by structure from the
-      // question's own windows.  The gist ranking alone misses a form whose
-      // gist a crowd of nearer forms outranks; the climb reaches it from the
-      // windows they share.  Taken alternately, each source at the evidence
-      // breadth `k`, and read by ONE reading (`instancesOf`).
+      // THE ONE INVENTORY of forms proposed as instances of the question.  The
+      // resonance and the consensus climb PROPOSE; what a form writes of the
+      // question says which are read, so many: a gist ranks a form by all it
+      // says, and a climb by one rare window it shares with a crowd.  A form
+      // that leads nowhere shows a frame at most, and takes no other's place.
       const gist = (await this.resonance()).map((h) => h.id);
-      const climb = (await this.attention()).ranked
-        .slice(0, this.k)
-        .map((a) => a.anchor);
-      return instancesOf(this.ctx, this.query, inTurn([gist, climb]));
+      const climb = (await this.attention()).ranked.map((a) => a.anchor);
+      const most = 2 * this.k, lead: number[] = [], rest: number[] = [];
+      for (const id of this.held.byWritten([...gist, ...climb])) {
+        if (lead.length === most) break;
+        (this.ctx.store.hasNext(id) ? lead : rest).push(id);
+      }
+      return instancesOf(
+        this.ctx,
+        this.query,
+        [...lead, ...rest].slice(0, most),
+      );
     });
   }
 
