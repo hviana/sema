@@ -30,11 +30,12 @@ a code — detected by length.
   rewiring, so the cost of an insert is essentially flat in collection size.
 - **Query = probe + scan.** Rank all pivots, scan the `ceil(efSearch/4)` nearest
   clusters, keep the top k, equal distances by lowest id. A raw vector is
-  compared by the accurate RaBitQ estimator, a code by Hamming distance. A query
-  reads at most nprobe × 64 chunks, whatever the size of the collection; a
-  caller widens the probe as the collection grows (`ef`, per query). The pivots
-  stay in memory and are read whole: one comparison per 2,000 to 4,000 vectors,
-  counted with the rest (`lastQueryDistanceComputations`).
+  compared by the accurate RaBitQ estimator, and a stored code that can no
+  longer be among the `k` is left before its last byte; a code by Hamming
+  distance. A query reads at most nprobe × 64 chunks, whatever the size of the
+  collection; a caller widens the probe as the collection grows (`ef`, per
+  query). The pivots stay in memory and are read whole: one comparison per 2,000
+  to 4,000 vectors, counted with the rest (`lastQueryDistanceComputations`).
 - **Adaptive, deterministic splits.** A cluster reaching 4096 entries is
   median-split on the margin between two farthest-point seeds (two exact halves,
   whatever the ties), and both halves get fresh majority-bit pivots. Splitting

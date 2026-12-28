@@ -23,7 +23,7 @@ defines it and the tests that fail when it breaks.
 | 15 | Witnessed evidence     | `evidence.ts` (`witness`, `windowIndex`), `choice.ts` (`chooseNext`, `answersOtherQuestions`), `entities.ts` (`coInstanceFrame`), `windows.ts` (`scaffoldExtents`)            | `test/154`–`158`                                                    |
 | –  | Licence                | `licence.ts` (`judge`, `licenceOfQuestion`), `held.ts` (`Held`)                                                                                                               | `test/49`, `test/160`, `test/190`                                   |
 | –  | Halo                   | `learning.ts` (`companyProfile`), `store.ts` (`pourHalo`), `sema.ts` (`companySignature`)                                                                                     | `test/08`, `test/76-type-level-company`, `test/77`                  |
-| –  | Caches                 | `store.ts` (`BoundedMap`), `memo.ts` (`LifeMemo`)                                                                                                                             | `test/91`, `test/96`                                                |
+| –  | Caches                 | `store.ts` (`BoundedMap`), `memo.ts` (`LifeMemo`), `links.ts`, `records.ts`                                                                                                   | `test/91`, `test/96`                                                |
 | –  | Factored machinery     | one definition each (`factored-machinery.md`)                                                                                                                                 | `test/137`                                                          |
 
 ## Honest silence

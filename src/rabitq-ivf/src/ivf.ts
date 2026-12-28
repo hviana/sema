@@ -10,7 +10,8 @@
 //
 // Querying ranks every pivot with the accurate RaBitQ estimator (one LUT pass
 // per pivot), then linearly scans the NPROBE nearest clusters' chunks with
-// the same estimator, keeping the top k in a bounded heap (a query that is
+// the same estimator, keeping the top k in a bounded heap: a code that can no
+// longer enter it is left before its last byte (a query that is
 // itself a code is compared by Hamming distance).  Per-query storage
 // reads are bounded by nprobe × (chunks per cluster) — a CONSTANT once the
 // collection is large enough to split, independent of N.
@@ -229,8 +230,9 @@ export class IvfIndex {
   // Per-transaction write-back buffer of dirty chunks, doubling as a CLEAN
   // read cache when a memory budget was granted.  With `cacheSizeMb: 0` clean
   // retention is DISABLED (dirty chunks must still buffer within a transaction —
-  // that is write coalescing, not read caching).  Budget-derived cap; flushed entries stay readable from
-  // SQLite, so eviction is safe anywhere outside the dirty set.
+  // that is write coalescing, not read caching).  Budget-derived cap: a scan
+  // fills it and evicts nothing ({@link chunksOf}); flushed entries stay readable
+  // from SQLite, so eviction is safe anywhere outside the dirty set.
   private readonly chunkCache = new Map<number, Chunk>();
   private readonly dirtyChunks = new Set<number>();
   private readonly dirtyCents = new Set<number>();

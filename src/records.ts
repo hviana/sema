@@ -20,7 +20,8 @@ export const RECORD_BLOCK = 256;
  *  ids of a branch's children. */
 export const LEAF = 0, FLAT = 1, BRANCH = 2;
 
-/** Bits of an entry of {@link NodeBlock.ends} below the end. */
+/** Where a held node ends stands in its entry of `ends` above these bits, and its
+ *  kind in them. */
 const KIND_BITS = 2, KIND = (1 << KIND_BITS) - 1;
 
 /** {@link RECORD_BLOCK} nodes, their bytes one after the other. */

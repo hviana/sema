@@ -21,10 +21,6 @@ export class IdSet {
     return at;
   }
 
-  has(id: number): boolean {
-    return this.rounds[this.place(id)] === this.round;
-  }
-
   /** Whether `id` was not in it. */
   add(id: number): boolean {
     const at = this.place(id);

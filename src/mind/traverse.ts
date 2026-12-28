@@ -305,7 +305,7 @@ export function edgeAncestors(
   //     the walk aborts rather than continue, which no
   //     consumer can distinguish — saturated reaches are never voted).
   // Below every decision threshold the walk is EXACT — identical roots and
-  // contexts to the unbounded climb — because prevFirst(√N) IS the full prev
+  // contexts to the unbounded climb — because prevInto(√N) IS the full prev
   // list and the capped parent read IS the full parent list whenever they do not
   // decide.  Work is bounded by √N contexts × the climb's local structure,
   // never by the corpus.

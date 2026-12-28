@@ -51,8 +51,8 @@ export interface StoreConfig {
   pendingGistBytes: number;
   /** Size, in MiB, of each `rabitq-ivf` `VectorDatabase`'s memory budget
    *  (forwarded as its `cacheSizeMb`: its SQLite page cache, and again the
-   *  chunks it keeps decoded).  A PURE latency
-   *  optimisation — the index reads chunk blobs from SQLite on demand, so its
+   *  chunks it keeps decoded; past it the file is read mapped, and at 0 it is
+   *  not).  A PURE latency optimisation — the index reads chunk blobs from SQLite on demand, so its
    *  correctness and its per-operation storage-read count are identical with
    *  the budget at 0.  Exposed so a scaling test can set it to 0 and measure
    *  the honest, cache-independent cost. */
@@ -61,8 +61,9 @@ export interface StoreConfig {
    *  kid / edge / contain tables serve millions of point probes per training
    *  session (content-addressed findLeaf/findBranch, parent probes, contain
    *  appends); SQLite's default cache (~2 MiB) thrashes once the DB outgrows
-   *  it, so every probe pays a file read.  A PURE latency knob — correctness
-   *  and result identical at any value. */
+   *  it, so every probe pays a file read.  Past it the files are read mapped, and
+   *  at 0 they are not.  A PURE latency knob — correctness and result identical
+   *  at any value. */
   sqliteCacheMb: number;
   /** Max entries of the walked-subtree record: a subtree a completed
    *  `indexSubtree` walk indexed whole is pruned.  A miss re-walks. */
@@ -72,8 +73,8 @@ export interface StoreConfig {
    *  could break a node's transparency (a new structural parent or a new
    *  continuation edge), when the whole cache is dropped — writes happen in
    *  training bursts, reads in read-only query phases, so the cache pays for
-   *  itself exactly where it matters.  Regenerable; a miss re-walks.  Not used
-   *  while the links are in memory. */
+   *  itself exactly where it matters.  Regenerable; a miss probes again.  Not
+   *  used while the links are in memory. */
   chainCacheBytes: number;
   /** The most the graph may take in memory.  Its links first ({@link Topology}:
    *  12 bytes a node, 4 a parent and 8 an edge), packed on the first climb, all

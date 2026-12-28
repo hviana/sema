@@ -44,26 +44,27 @@ O(1) over a persistent cursor. It has two settings:
 - **The links are kept whole** (`src/links.ts`), not as they are read: to tell
   that one window is common a climb visits up to `√N` contexts, a question
   climbs from hundreds of windows, and hardly two climbs visit the same node, so
-  a memo of nodes never hits (on a 9.4M-node store, 600K visits a question,
-  each some six point reads: half a minute). Packed, that store's links take
-  200 MB (12 bytes a node, 4 a parent, 8 an edge) and a climb under a
-  millisecond. The first climb packs them, in seconds; a store being trained
-  never climbs, and never does. What is written since is kept beside them, and
-  past 100K rows they are packed again. Rows stand in the store's own order, so
-  the walk is the same walk.
+  a memo of nodes never hits (on a 9.4M-node store, 200K to 350K visits a
+  question, each some six point reads). Packed, that store's links take 200 MB
+  (12 bytes a node, 4 a parent, 8 an edge) and a climb under a millisecond. The
+  first climb packs them, in seconds; a store being trained never climbs, and
+  never does. What is written since is kept beside them, and past 100K rows they
+  are packed again. Rows stand in the store's own order, so the walk is the same
+  walk.
 - **The nodes are kept by blocks of ids** (`src/records.ts`), in what the links
-  leave of the budget: 90K are read a question, 5 µs each as rows, and a node
-  never changes, so a block is read once, when one of it is first asked, and is
-  right for good (another 210 MB on that store). Nothing is evicted: past the
-  budget a node is a row read, through `_recCache`.
+  leave of the budget: 60K to 90K are read a question, 5 µs each as rows, and a
+  node never changes, so a block is read once, when one of it is first asked,
+  and is right for good (another 210 MB on that store). Nothing is evicted: past
+  the budget a node is a row read, through `_recCache`.
 - `_bytesCache` never caches a truncated prefix.
 - The ANN read caches (`_resonateCache`, `_resonateHaloCache`) are keyed by
   `vecKey(v):k`, dropped on any index mutation, and cleared at
   `RESONATE_CACHE_MAX`.
 - `vectorCacheMb` and `sqliteCacheMb` only tune page-cache latency; what they do
-  not hold is read mapped, where the system keeps it. A query scans whole
-  clusters, more than the budget keeps and hardly any the last one scanned: a
-  cluster is read in one pass over its rows, which takes no held chunk's place.
+  not hold is read mapped, where the system keeps it (at 0, neither held nor
+  mapped). A query scans whole clusters, more than the budget keeps and hardly
+  any the last one scanned: a cluster is read in one pass over its rows, which
+  takes no held chunk's place.
 
 ## Mind caches — the session
 
@@ -87,8 +88,7 @@ O(1) over a persistent cursor. It has two settings:
   alone, whatever the question (`derivedTable`, 16 MB), charge an entry when set
   (`MemoMap`). How many contexts a window reaches and in how many places it
   stands are kept there under a trace too: whoever asks reports no climb. Probe
-  entries and the junction walk's reads (`walkCache`) drop at
-  100K entries.
+  entries and the junction walk's reads (`walkCache`) drop at 100K entries.
 
 Per-response memos are in `memoization.md`.
 
@@ -96,7 +96,7 @@ Per-response memos are in `memoization.md`.
 
 - `test/91` — a branch's bytes are cached, so rebuilding it twice does not
   re-walk its subtree; the graph in memory is the graph in the store, whatever
-  was written since; no answer depends on a cache budget or on what the
-  session asked before, and no memo outlives a write.
+  was written since; no answer depends on a cache budget or on what the session
+  asked before, and no memo outlives a write.
 - `test/96` — `bytes()` terminates even when `_bytesCache` evicts its working
   set: a miss re-derives.

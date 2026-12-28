@@ -24,7 +24,7 @@ a node up to `W²` parents):
 
 1. **Predecessor fan-in.** `prevCount(node, bound + 1) > bound`: one LIMITed
    count proves more than `bound` contexts.
-2. **Distinct contexts.** `ctxSeen.size > bound` after `prevFirst(node, bound)`.
+2. **Distinct contexts.** `ctxSeen.size > bound` after `prevInto(node, bound)`.
 3. **Parent fan-out.** The node has more than `readAllowance` parents.
 4. **Lateral cone.** The extra parents summed over every expanded node exceed
    `readAllowance`. Commonness spread across the cone is caught as surely as
@@ -45,8 +45,10 @@ abstains).
 
 Below every stop, the walk equals the unbounded climb, and its work is
 `O(bound)` contexts, containers streamed in pages that double from `bound`. A
-stop ends a VOTE; an enumerator whose members are checked exactly reads a sample
-past it (a frame's instances, `evidence.md`).
+climb that saturates gives its verdict and no roots, and one asked only whether
+it reaches more than `most` contexts ends where it does, which is no saturation
+and is not remembered (`OVER`). A stop ends a VOTE; an enumerator whose members
+are checked exactly reads a sample past it (a frame's instances, `evidence.md`).
 
 ## `pivotsOf` — the longest first (`mind/resonance.ts`)
 
