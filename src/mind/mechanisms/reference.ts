@@ -6,12 +6,9 @@
 // Each instance shows how ITS answer depends on what fills its slots: carry the
 // asker's referents through that answer — its fillers replaced by the bytes the
 // question holds in the same slots — and the instance PROPOSES the question's
-// answer.  Two kinds of dependence fall out of the one construction:
-//
-//   template   the answer holds a filler: `Run gcc hello.c` carries `main.c`;
-//              the limit where the answer IS the filler is extraction
-//              (`The dog is named Rex.` → `Rex` reads `Clover`);
-//   constant   the answer holds no filler: every occupant gets the same one.
+// answer: `Run gcc hello.c` carries `main.c`.  The limit where the answer IS the
+// filler is extraction (`The dog is named Rex.` → `Rex` reads `Clover`).  One
+// that holds no filler carries nothing, and is the precedents' to say.
 //
 // THE LICENCE IS AGREEMENT ON THE OUTCOME.  The instances of one frame — the
 // same variable positions, wherever chance shared bytes move a slot's border
@@ -24,7 +21,7 @@
 // not a carriage: two such facts can agree by chance (test/76-reference-binding,
 // Goodman 1955).
 //
-// THE PRECEDENTS, WHEN NO FRAME LICENSES.  Each part of the question is read by
+// THE PRECEDENTS, WHEN NO FRAME CARRIES.  Each part of the question is read by
 // all the proposed forms that say it, and tells the answer most of them lead to,
 // said verbatim: nothing is carried, so the frame's positions do not matter.  A
 // question new to the memory recombines what many forms say, so none has to
@@ -95,7 +92,7 @@ export async function bindReference(
   const t = ctx.trace?.enter("bindReference", [rItem(query, "query")]);
   const framed = await bindFrame(ctx, query, pre, t);
   if (typeof framed !== "string") return framed;
-  // The frame licenses nothing; the precedents may still.  They voice no
+  // The frame carries nothing; the precedents may still answer.  They voice no
   // referent, so no frame refusal — all about voicing — bears on them.
   const precedent = await bindPrecedent(ctx, query, pre);
   if (precedent === null) return traceFail(t)(framed);
@@ -213,6 +210,12 @@ async function bindFrame(
     bound = bytes;
     if (referents.some((r) => bytesEqual(r, bytes))) identity = true;
   }
+  // WHAT CARRIES NOTHING IS NO CARRIAGE: that two instances lead to it says
+  // nothing of the forms that say as much of the question and lead elsewhere.
+  // Said verbatim, it is the precedents', which are all heard.
+  if (voiced.length === 0) {
+    return fail("the frame's answer carries nothing of the asker's");
+  }
   // Answering with the question is not answering — unless the instances agree
   // that the answer IS the asker's referent (an identity carriage).
   if (
@@ -234,22 +237,17 @@ async function bindFrame(
   );
   return {
     bytes: bound!,
-    // A constant answer is what every instance leads to; one that carries a
-    // referent is no stored form's.
-    reads: voiced.length === 0 ? frame.map((i) => i.id) : [],
     // WHAT THE ANSWER EXPLAINS: the frame it matched and the referents it
     // carries.  A slot the answer does not carry is not explained.
     accounted: [...frame[0].matched.filter(([s, e]) => e > s), ...voiced]
       .sort((a, b) => a[0] - b[0]),
-    // One STEP per carried referent, or one for the frame taken for the
-    // question where it carries none, as a precedent is; plus the edges
-    // followed.
-    moves: STEP * Math.max(1, voiced.length) + followed,
+    // One STEP per carried referent, plus the edges followed.
+    moves: STEP * voiced.length + followed,
     // A CONSTRUCTED answer is complete: the walk must not take bytes the corpus
-    // never said for a trained fact (`Run gcc main.c` leads nowhere).  The asker's own referent read back is not
-    // constructed, and reasoning may go on from it (`Rome` → its fact); nor is
-    // a constant one, which is what the instances lead to.
-    complete: voiced.length > 0 && !identity,
+    // never said for a trained fact (`Run gcc main.c` leads nowhere).  The
+    // asker's own referent read back is not constructed, and reasoning may go
+    // on from it (`Rome` → its fact).
+    complete: !identity,
   };
 }
 

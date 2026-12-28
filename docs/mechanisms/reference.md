@@ -22,10 +22,11 @@ read.
 
 Each instance proposes its continuation with its fillers replaced by the
 question's bytes in the same slots (`substituteAll`). A continuation that holds
-a filler carries it (`Run gcc hello.c` → `main.c`); one that holds none is the
-same for every occupant. **All must propose the same bytes.** Nothing is voiced
-where:
+a filler carries it (`Run gcc hello.c` → `main.c`). **All must propose the same
+bytes.** Nothing is voiced where:
 
+- the continuation holds no filler: it carries nothing, and is the precedents'
+  to say, which hear the forms that lead elsewhere too;
 - the continuation is a fact filed under a filler (`Peter Jackson` →
   `The place of birth of Peter Jackson is Wellington.`): two may agree by
   chance;
@@ -34,7 +35,7 @@ where:
 - the answer restates part of the question, unless it is the asker's referent
   itself (`The dog is named Rex.` → `Rex`).
 
-## The precedents — when no frame answers
+## The precedents — when no frame carries
 
 **Precedents** are the inventory's forms that lead somewhere and share a window
 with the question past its scaffolding. Two kinds show nothing, and take nothing
@@ -57,12 +58,12 @@ says nothing about Peru).
 
 ## Cost
 
-One `STEP` per referent carried, or one for the frame or the precedents where
-none is, plus the moves of the edge followed. `accounted` is the matched frame
-and the referents carried, or what is the answer's own and what the nearest of
-its precedents matched: like any reading, it is credited with what one form
-says, not with all that many say between them. An answer that carries a referent
-is built, so it is `complete` and names no form; any other is a stored
+One `STEP` per referent carried, or one for the precedents, plus the moves of
+the edge followed. `accounted` is the matched frame and the referents carried,
+or what is the answer's own and what the nearest of its precedents matched: like
+any reading, it is credited with what one form says, not with all that many say
+between them. An answer that carries a referent
+is built, so it is `complete` and names no form; the precedents' is a stored
 continuation, read off the forms that lead to it (`reads`, `licence.md`), and
 the walk may go on from it, as from the referent itself.
 
@@ -72,8 +73,8 @@ whole, which its own edges answer. Provenance: `reference`.
 
 ## Pins
 
-- `test/76-reference-binding` — the inventory; answers carried, constant and
-  refused; several slots; one instance; a completed reply; a fact filed under
-  its filler; a frame that says less than what varies; precedents that agree,
-  outvote, tie, stand alone, are told of their filler or lie in the question; a
+- `test/76-reference-binding` — the inventory; answers carried and refused;
+  several slots; one instance; a completed reply; a fact filed under its filler;
+  a frame that says less than what varies; precedents that agree, outvote, tie,
+  stand alone, dissent, are told of their filler or lie in the question; a
   memory that answers more as it holds more, over text and raw bytes.

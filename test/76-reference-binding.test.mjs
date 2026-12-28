@@ -33,7 +33,7 @@
 // new constant.  Three readings, all pinned below:
 //
 //   CARRIED    the continuation quotes the fillers  -> splice the referents
-//   ABSORBED   the continuation is constant         -> the same test, vacuously
+//   ABSORBED   the continuation is constant         -> the precedents' to say
 //   REFUSED    the continuation carries filler-DEPENDENT content
 //
 // THE FABRICATION THIS FORBIDS.  `What is the capital of Zamunda?` has an
@@ -608,7 +608,7 @@ test("a frame that says less than what varies in it carries nothing", async () =
 
 // ── THE PRECEDENT READING ──────────────────────────────────────────────────
 //
-// When no frame has AGREEMENT instances, the stored forms that share with the
+// When no frame carries the asker's bytes, the stored forms that share with the
 // question what is not frame are read as PRECEDENTS: each part of the question
 // tells the answer most of those that say it lead to, said verbatim.  A form
 // whose answer is told of what it varies in shows nothing, a lone precedent says
@@ -663,6 +663,44 @@ test("PRECEDENT: precedents that disagree without a majority say nothing", async
   const r = await m.respond(PAINT_Q);
   assert.equal(clean(r.bytes).trim(), "", "a tie was broken into an answer");
   await m.store.close();
+});
+
+test("PRECEDENT: two instances of one frame do not speak over those that say as much and disagree", async () => {
+  // A memory knows a stem by many forms, and what varies stands after it in some
+  // and before it in others: another frame, the same evidence.  Two of one frame
+  // agree by chance as soon as the stem is common, so whether the stem decides is
+  // told by all that say it, over text or over raw bytes.
+  let s = 5;
+  const rnd = (n) => {
+    s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+    return (s >>> 8) % n;
+  };
+  const kinds = {
+    text: (n) =>
+      Uint8Array.from({ length: n }, (_, i) => i === n - 1 ? 32 : 65 + rnd(26)),
+    bytes: (n) => Uint8Array.from({ length: n }, () => rnd(256)),
+  };
+  const join = (...parts) => Uint8Array.from(parts.flatMap((p) => [...p]));
+  const code = () => join(...Array.from({ length: 8 }, () => [48 + rnd(10)]));
+  for (const [kind, part] of Object.entries(kinds)) {
+    const stems = Array.from({ length: 24 }, (_, i) => ({
+      stem: part(18),
+      code: code(),
+      decides: i % 2 === 0,
+    }));
+    const m = await mindWith(stems.flatMap((x) => [
+      ...[8, 9].map((n) => [join(x.stem, part(n)), x.code]),
+      ...[7, 8, 9].map((n) => [
+        join(part(n), x.stem),
+        x.decides ? x.code : code(),
+      ]),
+    ]));
+    for (const { stem, code, decides } of stems) {
+      const said = `${(await m.respond(join(stem, part(8)))).bytes}`;
+      assert.equal(said, decides ? `${code}` : "", `${kind}: ${decides}`);
+    }
+    await m.store.close();
+  }
 });
 
 test("PRECEDENT: that what varies does not decide the answer is shown by a second one", async () => {
