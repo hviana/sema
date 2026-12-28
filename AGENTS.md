@@ -87,7 +87,7 @@ interchangeable (`determinism.md`).
 | Vector primitives, alphabet, seats   | `src/vec.ts`, `src/alphabet.ts`, `src/sema.ts`                                                                        |
 | Perceive / resolve / read primitives | `src/mind/primitives.ts`                                                                                              |
 | Store domain logic / SQLite adapter  | `src/store.ts`, `src/store-sqlite.ts`, `src/store-wal-worker.ts` (its WAL consolidation thread)                       |
-| The graph's links in memory          | `src/links.ts`                                                                                                        |
+| The graph in memory                  | `src/links.ts`, `src/records.ts`                                                                                      |
 | Mechanism contract + `Precomputed`   | `src/mind/pipeline-mechanism.ts`                                                                                      |
 | Grounding decider (`think`)          | `src/mind/pipeline.ts`; pieces composed in `src/mind/composition.ts`                                                  |
 | Grounding mechanisms (one file each) | `src/mind/mechanisms/*.ts`; the ALU's own in `src/alu/src/mechanism.ts`; registered in `src/mechanisms.ts`            |

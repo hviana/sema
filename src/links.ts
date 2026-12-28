@@ -88,8 +88,11 @@ export class Topology {
   /** Rows written since it was packed. */
   private since = 0;
 
+  private readonly at: Uint32Array;
+
   constructor(top: number, kids: LinkRows, edges: LinkRows) {
     const at = new Uint32Array(RELATIONS * (top + LEAVES + 1));
+    this.at = at;
     this.parents = new Links(at, 0, kids);
     this.next = new Links(at, 1, edges);
     this.prev = new Links(at, 2, { from: edges.to, to: edges.from });
@@ -98,6 +101,14 @@ export class Topology {
   /** The one parent of a node no edge touches, or undefined: the step of a
    *  transparent run ({@link Store.chainRun}). */
   through(id: number): number | undefined {
+    const { at } = this, i = (id + LEAVES) * RELATIONS;
+    if (this.since === 0 && i + 5 < at.length) {
+      // Where the three relations begin, and where they do for the next id.
+      return at[i + 3] - at[i] === 1 && at[i + 4] === at[i + 1] &&
+          at[i + 5] === at[i + 2]
+        ? this.parents.only(id)
+        : undefined;
+    }
     return this.next.count(id, 1) === 0 && this.prev.count(id, 1) === 0
       ? this.parents.only(id)
       : undefined;

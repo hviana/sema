@@ -34,10 +34,11 @@ O(1) over a persistent cursor. It has two settings:
 | reconstructed bytes | `_bytesCache`  | `bytesCacheMax`, 20 MB    | smallest + clock | a subtree walk                         |
 | content length      | `_lenCache`    | `bytesCacheMax`           | lru + clock      | a capped walk                          |
 | node records        | `_recCache`    | `recCacheBytes`, 10 MB    | lru + clock      | a row read                             |
+| the graph's nodes   | `_records`     | what the links leave      | none             | a row read                             |
 | pending gists       | `_pendingGist` | `pendingGistBytes`, 16 MB | lru              | a re-fold of the stored node           |
 | walked subtrees     | `_walkedIds`   | `coveredIdsMax`, 100K     | lru              | a re-walk                              |
 | transparent chains  | `_chainMemo`   | `chainCacheBytes`, 16 MB  | lru + clock      | a walk; dropped when a write breaks it |
-| the graph's links   | `_topology`    | `linkCacheBytes`, 512 MB  | all or none      | a point read per link                  |
+| the graph's links   | `_topology`    | `graphCacheBytes`, 512 MB | all or none      | a point read per link                  |
 
 - **The links are kept whole** (`src/links.ts`), not as they are read: to tell
   that one window is common a climb visits up to `√N` contexts, a question
@@ -49,6 +50,11 @@ O(1) over a persistent cursor. It has two settings:
   never climbs, and never does. What is written since is kept beside them, and
   past 100K rows they are packed again. Rows stand in the store's own order, so
   the walk is the same walk.
+- **The nodes are kept by blocks of ids** (`src/records.ts`), in what the links
+  leave of the budget: 90K are read a question, 5 µs each as rows, and a node
+  never changes, so a block is read once, when one of it is first asked, and is
+  right for good (another 210 MB on that store). Nothing is evicted: past the
+  budget a node is a row read, through `_recCache`.
 - `_bytesCache` never caches a truncated prefix.
 - The ANN read caches (`_resonateCache`, `_resonateHaloCache`) are keyed by
   `vecKey(v):k`, dropped on any index mutation, and cleared at
@@ -84,7 +90,7 @@ Per-response memos are in `memoization.md`.
 ## Pins
 
 - `test/91` — a branch's bytes are cached, so rebuilding it twice does not
-  re-walk its subtree; the links in memory are the links in the store, whatever
+  re-walk its subtree; the graph in memory is the graph in the store, whatever
   was written since; no answer depends on a cache budget or on what the
   session asked before, and no memo outlives a write.
 - `test/96` — `bytes()` terminates even when `_bytesCache` evicts its working

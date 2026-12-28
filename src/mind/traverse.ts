@@ -437,15 +437,14 @@ export function edgeAncestors(
       // terminal was already seen (another chain merged into this one first),
       // it is not visited twice.
       const run = ctx.store.chainRun(x);
-      if (run.length > 1) {
-        const top = run[run.length - 1];
-        const dup = seen.has(top);
-        for (let i = 1; i < run.length; i++) seen.add(run[i]);
+      if (run.length > 0) {
+        x = run[run.length - 1];
+        const dup = seen.has(x);
+        for (const n of run) seen.add(n);
         if (dup) continue;
-        x = top;
         // The chain's interior hops are part of the terminal's ascent
         // distance — count them exactly as a node-at-a-time ascent would.
-        if (depths) curDepth += run.length - 1;
+        if (depths) curDepth += run.length;
       }
       if (!visit(x)) {
         saturated = true;

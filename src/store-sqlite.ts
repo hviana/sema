@@ -35,7 +35,6 @@ import { WAL_PAUSE, WAL_RUN, WAL_STOP } from "./store-wal-worker.js";
 import {
   AbstractStore,
   DERIVED_META_KEYS,
-  flatBytesKids,
   type NodeId,
   type NodeRec,
   packKids,
@@ -44,6 +43,14 @@ import {
 } from "./store.js";
 import { DEFAULT_CONFIG, type StoreConfig } from "./config.js";
 import type { LinkRows } from "./links.js";
+import {
+  BRANCH,
+  FLAT,
+  LEAF,
+  type NodeBlock,
+  nodeOf,
+  RECORD_BLOCK,
+} from "./records.js";
 import { VectorDatabase } from "./rabitq-ivf/src/index.js";
 
 export interface SQliteStoreOptions extends Partial<StoreConfig> {
@@ -331,6 +338,7 @@ export class SQliteStore extends AbstractStore implements Store {
   private _selFlat: any = null;
   private _selKids: any = null;
   private _selNode: any = null;
+  private _selBlock: any = null;
   private _insertEdge: any = null;
   private _selNext: any = null;
   private _selPrev: any = null;
@@ -357,7 +365,7 @@ export class SQliteStore extends AbstractStore implements Store {
       sqliteCacheMb: opts.sqliteCacheMb ?? d.sqliteCacheMb,
       coveredIdsMax: opts.coveredIdsMax ?? d.coveredIdsMax,
       chainCacheBytes: opts.chainCacheBytes ?? d.chainCacheBytes,
-      linkCacheBytes: opts.linkCacheBytes ?? d.linkCacheBytes,
+      graphCacheBytes: opts.graphCacheBytes ?? d.graphCacheBytes,
     };
     const D = opts.D ?? 1024;
     const maxGroup = opts.maxGroup ?? DEFAULT_CONFIG.geometry.maxGroup;
@@ -804,14 +812,30 @@ export class SQliteStore extends AbstractStore implements Store {
     if (!r) return null;
     // A zero-length kids blob marks a FLAT branch: the leaf column holds its
     // bytes and the kid list is derived, one implicit leaf per byte.
-    const flat = r.kids !== null && r.kids.byteLength === 0;
-    return {
-      id: r.id,
-      leaf: r.leaf && !flat ? new Uint8Array(r.leaf) : null,
-      kids: flat
-        ? flatBytesKids(r.leaf!)
-        : (r.kids ? unpackKids(r.kids) : null),
+    return r.kids === null
+      ? nodeOf(id, LEAF, r.leaf!)
+      : r.kids.length === 0
+      ? nodeOf(id, FLAT, r.leaf!)
+      : nodeOf(id, BRANCH, r.kids);
+  }
+
+  /** {@link AbstractStore._dbNodeBlock} */
+  protected _dbNodeBlock(first: NodeId): NodeBlock | null {
+    this._selBlock ??= this.sqlite!.prepare(
+      "SELECT json_group_array(4 * length(own) + kind) AS sizes, " +
+        "CAST(group_concat(own, '') AS BLOB) AS data FROM (SELECT " +
+        `CASE WHEN kids IS NULL THEN ${LEAF} WHEN length(kids) = 0 ` +
+        `THEN ${FLAT} ELSE ${BRANCH} END AS kind, coalesce(leaf, kids) AS own ` +
+        "FROM node WHERE id >= ? AND id < ? ORDER BY id)",
+    );
+    const r = this._selBlock.get(first, first + RECORD_BLOCK) as {
+      sizes: string;
+      data: Uint8Array | null;
     };
+    const sizes = JSON.parse(r.sizes) as number[];
+    return sizes.length === RECORD_BLOCK
+      ? { sizes, data: r.data ?? new Uint8Array(0) }
+      : null;
   }
 
   protected _dbFindLeaf(

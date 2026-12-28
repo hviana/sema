@@ -516,15 +516,16 @@ test("a content-length hit records its use without rewriting the memo", async ()
   await s.close();
 });
 
-test("the links in memory are the links in the store, whatever was written since", async () => {
-  // Beside a store with no budget for them, whose every link is read from the
-  // backend: the same rows, the same runs and the same answers, deposit after
+test("the graph in memory is the graph in the store, whatever was written since", async () => {
+  // Beside a store with no budget for it, whose every link and node is read from
+  // the backend: the same rows, the same runs and the same answers, deposit after
   // deposit, with the links packed by the first climb and written along since.
-  const stores = [undefined, 0].map((linkCacheBytes) =>
-    new SQliteStore({ path: ":memory:", D: 256, linkCacheBytes })
+  const stores = [undefined, 0].map((graphCacheBytes) =>
+    new SQliteStore({ path: ":memory:", D: 256, graphCacheBytes })
   );
   const minds = stores.map((store) => new Mind({ seed: 7, store }));
-  const names = ["ada", "alan", "grace", "kurt", "emmy", "alonzo"];
+  const names = "ada alan grace kurt emmy alonzo haskell edsger barbara"
+    .split(" ");
   const towns = ["london", "york", "paris"];
   const agree = (when) => {
     const top = stores[0].nodeCount();
@@ -542,6 +543,10 @@ test("the links in memory are the links in the store, whatever was written since
           s.hasNext(id),
           s.hasParents(id),
           s.chainRun(id),
+          s.get(id).leaf,
+          s.get(id).kids,
+          s.contentLen(id),
+          Array.from(s.bytesPrefix(id, 9)),
         ])
       );
       assert.equal(held, read, `node ${id}, ${when}`);
@@ -571,6 +576,7 @@ test("the links in memory are the links in the store, whatever was written since
   }
   for (const m of minds) await m.rebuildDerived();
   agree("rebuilt");
+  assert.ok(stores[0].nodeCount() > 256, `one block at least is whole: ${stores[0].nodeCount()}`);
   await ask("where was emmy born?", "rebuilt");
   for (const s of stores) await s.close();
 });

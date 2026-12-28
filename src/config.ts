@@ -75,10 +75,12 @@ export interface StoreConfig {
    *  itself exactly where it matters.  Regenerable; a miss re-walks.  Not used
    *  while the links are in memory. */
   chainCacheBytes: number;
-  /** The most the graph's links may take in memory ({@link Topology}: 12 bytes a
-   *  node, 4 a parent and 8 an edge), packed on the first climb.  All or none:
-   *  past the budget every link is read from the backend. */
-  linkCacheBytes: number;
+  /** The most the graph may take in memory.  Its links first ({@link Topology}:
+   *  12 bytes a node, 4 a parent and 8 an edge), packed on the first climb, all
+   *  or none; and in what they leave its nodes ({@link Records}: 4 bytes each
+   *  and their own), a block as one of it is read, until it is full.  What does
+   *  not fit is read from the backend. */
+  graphCacheBytes: number;
 }
 
 // ── The one configuration interface ──
@@ -140,7 +142,7 @@ export const DEFAULT_CONFIG: MindConfig = {
     sqliteCacheMb: 64,
     coveredIdsMax: 100_000,
     chainCacheBytes: 16_000_000,
-    linkCacheBytes: 512_000_000,
+    graphCacheBytes: 512_000_000,
   },
 };
 
@@ -193,8 +195,8 @@ export function resolveConfig(
         DEFAULT_CONFIG.store.coveredIdsMax,
       chainCacheBytes: opts.store?.chainCacheBytes ??
         DEFAULT_CONFIG.store.chainCacheBytes,
-      linkCacheBytes: opts.store?.linkCacheBytes ??
-        DEFAULT_CONFIG.store.linkCacheBytes,
+      graphCacheBytes: opts.store?.graphCacheBytes ??
+        DEFAULT_CONFIG.store.graphCacheBytes,
     },
   };
 }

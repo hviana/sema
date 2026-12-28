@@ -33,6 +33,7 @@ import type { StoreConfig } from "./config.js";
 import type { Meter } from "./meter.js";
 import { concatBytes, hashOf, latin1, SpanHashes } from "./bytes.js";
 import { type LinkRows, Topology } from "./links.js";
+import { type NodeBlock, Records } from "./records.js";
 
 /** A node id: a dense, non-negative integer assigned in creation order, or a
  *  byte leaf's negative one. */
@@ -40,9 +41,11 @@ export type NodeId = number;
 
 /** A node in the graph. Exactly one of `leaf` / `kids` is set. */
 export interface NodeRec {
-  id: NodeId;
-  leaf: Uint8Array | null;
-  kids: NodeId[] | null;
+  readonly id: NodeId;
+  readonly leaf: Uint8Array | null;
+  readonly kids: NodeId[] | null;
+  /** The bytes of a branch whose `kids` are all single bytes. */
+  readonly flat?: Uint8Array;
 }
 
 /** Entry cap for the two ANN read caches ({@link AbstractStore._resonateCache}
@@ -56,6 +59,7 @@ const RESONATE_CACHE_MAX = 4096;
  *  depend on it (a truncated run ends on a still-transparent node and the
  *  climber continues from there); it only bounds a single read's size. */
 const CHAIN_DEPTH_CAP = 65_536;
+const NO_RUN: readonly NodeId[] = [];
 
 /** A soft-resonance hit. */
 export interface Hit {
@@ -359,10 +363,11 @@ export interface Store {
   parentsExceed(id: NodeId, n: number): boolean;
   /** Whether `id` has ANY structural parent — one LIMITed point probe. */
   hasParents(id: NodeId): boolean;
-  /** The TRANSPARENT CHAIN from `id` upward: `run[0] === id`, and while the
+  /** The TRANSPARENT CHAIN above `id`: while the
    *  current node is transparent — no continuation edge in or out and exactly
    *  ONE structural parent — the run steps to that parent.  The last element
-   *  is the first NON-transparent ancestor (or a parentless top).  Transparent
+   *  is the first NON-transparent ancestor (or a parentless top), and there is
+   *  none where `id` itself is not transparent.  Transparent
    *  nodes are invisible to the edge climb (they contribute no roots, no
    *  contexts and no lateral branching), so a climber may hop a whole run in
    *  one read where a node-at-a-time ascent pays three probes per node — the
@@ -698,11 +703,14 @@ export function packKids(kids: NodeId[]): Uint8Array {
   for (let i = 0; i < kids.length; i++) out[i] = kids[i];
   return new Uint8Array(out.buffer);
 }
+/** What was packed, byte by byte: the blob may stand at any offset. */
 export function unpackKids(blob: Uint8Array): NodeId[] {
-  // The BLOB may be a view at a non-multiple-of-4 byteOffset, so copy before
-  // reinterpreting as int32.
-  const i32 = new Int32Array(blob.slice().buffer);
-  return Array.from(i32);
+  const kids = new Array<NodeId>(blob.length >> 2);
+  for (let i = 0, o = 0; i < kids.length; i++, o += 4) {
+    kids[i] = blob[o] | blob[o + 1] << 8 | blob[o + 2] << 16 |
+      blob[o + 3] << 24;
+  }
+  return kids;
 }
 
 /** Re-index a halo only when its mass is small or a power of two — O(log mass)
@@ -874,6 +882,8 @@ export abstract class AbstractStore implements Store {
   protected abstract _dbKidRows(count: number): LinkRows;
   /** Every (src, dst), in learnt order. */
   protected abstract _dbEdgeRows(count: number): LinkRows;
+  /** The block of nodes from `first` on, or null where one of them is missing. */
+  protected abstract _dbNodeBlock(first: NodeId): NodeBlock | null;
 
   // -- Halos (durable rows: exact integer sums) --
   protected abstract _dbMarkWhole(id: NodeId): void;
@@ -1075,7 +1085,7 @@ export abstract class AbstractStore implements Store {
    *  write that could break a node's transparency (a fresh mint inserting kid
    *  rows, a link inserting an edge) drops the whole cache — see the two
    *  invalidation sites.  Regenerable; a miss re-walks. */
-  protected _chainMemo!: BoundedMap<NodeId, NodeId[]>;
+  protected _chainMemo!: BoundedMap<NodeId, readonly NodeId[]>;
 
   // ── The links in memory ────────────────────────────────────────────────
 
@@ -1084,7 +1094,9 @@ export abstract class AbstractStore implements Store {
    *  read goes to the backend.  Only a climb packs them: a store being trained
    *  never climbs. */
   private _topology: Topology | null | undefined = undefined;
-  private readonly linkCacheBytes: number;
+  /** The nodes themselves, in what the links leave of the budget. */
+  private _records: Records | null = null;
+  private readonly graphCacheBytes: number;
 
   // ── Edge-source-count cache ────────────────────────────────────────────
 
@@ -1103,7 +1115,7 @@ export abstract class AbstractStore implements Store {
     this.efSearch = config.efSearch;
     this.batchSize = config.batchSize;
     this.compactEveryNWrites = config.compactEveryNWrites;
-    this.linkCacheBytes = config.linkCacheBytes;
+    this.graphCacheBytes = config.graphCacheBytes;
     this._bytesCache = new BoundedMap(
       config.bytesCacheMax,
       (v) => v.byteLength,
@@ -1118,7 +1130,7 @@ export abstract class AbstractStore implements Store {
     );
     this._recCache = new BoundedMap(
       config.recCacheBytes,
-      (r) => (r.leaf?.byteLength ?? 0) + (r.kids?.length ?? 0) * 4 + 12,
+      (r) => 12 + ((r.leaf ?? r.flat)?.length ?? r.kids!.length * 4),
       "lru",
       "clock",
     );
@@ -1129,7 +1141,7 @@ export abstract class AbstractStore implements Store {
     this._walkedIds = new BoundedMap<NodeId, true>(
       config.coveredIdsMax,
     );
-    this._chainMemo = new BoundedMap<NodeId, NodeId[]>(
+    this._chainMemo = new BoundedMap<NodeId, readonly NodeId[]>(
       config.chainCacheBytes,
       (v) => v.length * 4 + 32,
       "lru",
@@ -1198,7 +1210,7 @@ export abstract class AbstractStore implements Store {
     if (id < 0) {
       return { id, leaf: new Uint8Array([-(id + 1)]), kids: null };
     }
-    const hit = this._recCache.get(id);
+    const hit = this._records?.get(id, this._nextId) ?? this._recCache.get(id);
     if (hit !== undefined) return hit;
     const rec = this._dbGetNode(id);
     if (rec) this._recCache.set(id, rec);
@@ -1279,10 +1291,11 @@ export abstract class AbstractStore implements Store {
         stack.pop();
         continue;
       }
-      if (rec.leaf) {
-        // COPY before caching: rec.leaf is the node record's own buffer, and
+      const own = rec.leaf ?? rec.flat;
+      if (own) {
+        // COPY before caching: it is the node record's own buffer, and
         // handing it out would let one mutating caller corrupt the record.
-        const leaf = new Uint8Array(rec.leaf);
+        const leaf = new Uint8Array(own);
         done.set(nid, leaf);
         cache.set(nid, leaf);
         stack.pop();
@@ -1346,12 +1359,13 @@ export abstract class AbstractStore implements Store {
     const rec = this.get(id);
     if (!rec) return _ZERO;
 
-    if (rec.leaf) {
+    const own = rec.leaf ?? rec.flat;
+    if (own) {
       // Cache the (small) leaf bytes — cheap and reusable.  COPY before
-      // caching: rec.leaf is the node record's own buffer, and handing it
+      // caching: it is the node record's own buffer, and handing it
       // out would let one mutating caller corrupt the record AND the cache
       // (bytes() makes the same copy for the same reason).
-      const leaf = new Uint8Array(rec.leaf);
+      const leaf = new Uint8Array(own);
       this._bytesCache.set(id, leaf);
       return leaf.length <= maxLen ? leaf : leaf.subarray(0, maxLen);
     }
@@ -1395,7 +1409,8 @@ export abstract class AbstractStore implements Store {
     let n = 0;
     let clamped = false;
     if (rec) {
-      if (rec.leaf) n = rec.leaf.length;
+      const own = rec.leaf ?? rec.flat;
+      if (own) n = own.length;
       else if (rec.kids) {
         for (const k of rec.kids) {
           n += this.contentLen(k, cap - n);
@@ -1504,9 +1519,10 @@ export abstract class AbstractStore implements Store {
   /** The links packed, or null where they do not fit. */
   private _packed(): Topology | null {
     const top = this._nextId, { kids, edges } = this._dbLinkCounts();
-    return Topology.bytes(top, kids, edges) > this.linkCacheBytes
-      ? null
-      : new Topology(top, this._dbKidRows(kids), this._dbEdgeRows(edges));
+    const room = this.graphCacheBytes - Topology.bytes(top, kids, edges);
+    if (room < 0) return null;
+    this._records ??= new Records((first) => this._dbNodeBlock(first), room);
+    return new Topology(top, this._dbKidRows(kids), this._dbEdgeRows(edges));
   }
 
   chainRun(id: NodeId): readonly NodeId[] {
@@ -1522,13 +1538,14 @@ export abstract class AbstractStore implements Store {
   }
 
   /** {@link Store.chainRun}'s walk, node at a time. */
-  private _chainWalk(id: NodeId, cap: number): NodeId[] {
-    const run = [id];
-    while (run.length < cap) {
-      const n = this._through(run[run.length - 1]);
-      if (n === undefined) break;
+  private _chainWalk(id: NodeId, cap: number): readonly NodeId[] {
+    let n = this._through(id);
+    if (n === undefined) return NO_RUN;
+    const run: NodeId[] = [];
+    do {
       run.push(n);
-    }
+      n = this._through(n);
+    } while (n !== undefined && run.length < cap);
     return run;
   }
 
