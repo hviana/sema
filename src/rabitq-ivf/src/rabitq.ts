@@ -11,11 +11,24 @@ export interface QueryContext {
    * for a stored code is then sum over its bytes of qlut[p*256 + codeByte_p].
    */
   qlut: Uint8Array | Uint16Array;
+  /** `gain[p*256 + b]` is what byte `b` at position `p` adds to the inner
+   *  product: all of it in one look, to a float's rounding. */
+  gain: Float32Array;
+  /** `rest[s]` is the most a code's bytes from the `s`-th {@link STRIDE} on can
+   *  add to its inner product with the query, which of them are set unread, and
+   *  what `gain` may have lost of the others. */
+  rest: Float64Array;
   /** number of bytes per code (paddedDim / 8). */
   nbytes: number;
   /** true when the (centered) query has zero norm. */
   zero: boolean;
 }
+
+/** Bytes of a code read between two looks at whether it can still be a hit. */
+const STRIDE = 16;
+
+/** What a float loses of a number, at most, as a share of it. */
+const FLOAT = 2 ** -24;
 
 export interface RaBitQOptions {
   queryBits?: number;
@@ -189,7 +202,16 @@ export class RaBitQuantizer {
       ? new Uint16Array(nb * 256)
       : new Uint8Array(nb * 256);
     if (qNorm === 0) {
-      return { vmin: 0, delta: 0, sumQInt: 0, qlut, nbytes: nb, zero: true };
+      return {
+        vmin: 0,
+        delta: 0,
+        sumQInt: 0,
+        qlut,
+        gain: new Float32Array(0),
+        rest: new Float64Array(0),
+        nbytes: nb,
+        zero: true,
+      };
     }
     const invNorm = 1 / qNorm;
     for (let i = 0; i < dim; i++) buf[i] *= invNorm;
@@ -220,16 +242,31 @@ export class RaBitQuantizer {
     // set in v, grown incrementally as qlut[..(v with lowest set bit cleared)..]
     // plus the contribution of that lowest set bit.
     const bitCoord = this.bitCoord;
+    const gain = new Float32Array(nb * 256);
     for (let p = 0; p < nb; p++) {
       const base = p << 8;
       const cb = p << 3;
       for (let v = 1; v < 256; v++) {
         const low = v & -v;
         const k = 31 - Math.clz32(low);
-        qlut[base + v] = qlut[base + (v & (v - 1))] + qint[bitCoord[cb + k]];
+        const q = qint[bitCoord[cb + k]], less = base + (v & (v - 1));
+        qlut[base + v] = qlut[less] + q;
+        gain[base + v] = gain[less] + 2 * (vmin + delta * q);
       }
     }
-    return { vmin, delta, sumQInt, qlut, nbytes: nb, zero: false };
+    // The most is every coordinate that adds, and none that takes.  A stride is
+    // whole words, so the byte order inside one changes nothing.
+    const most = 16 * Math.max(Math.abs(vmin), Math.abs(vmax));
+    const lost = 8 * nb * FLOAT * most;
+    const rest = new Float64Array(Math.ceil(nb / STRIDE) + 1).fill(lost);
+    for (let s = rest.length - 2; s >= 0; s--) {
+      const end = Math.min(pd, (s + 1) * STRIDE * 8);
+      rest[s] = rest[s + 1];
+      for (let i = s * STRIDE * 8; i < end; i++) {
+        rest[s] += Math.max(0, 2 * (vmin + delta * qint[i]));
+      }
+    }
+    return { vmin, delta, sumQInt, qlut, gain, rest, nbytes: nb, zero: false };
   }
 
   /**
@@ -240,23 +277,47 @@ export class RaBitQuantizer {
    *
    * `codeBytes` is a Uint8 view of the packed code buffer and `byteOffset` is the
    * code's start byte (id * paddedDim/8).
+   *
+   * A code proved farther than `within` before its last byte is left there and
+   * reads as Infinity; any other is estimated whole, to the last bit the same.
    */
-  estimate(codeBytes: Uint8Array, byteOffset: number, q: QueryContext): number {
+  estimate(
+    codeBytes: Uint8Array,
+    byteOffset: number,
+    q: QueryContext,
+    within = Infinity,
+  ): number {
     if (q.zero) {
       return 1;
     }
-    const nb = q.nbytes;
+    const nb = q.nbytes, n4 = nb & ~3;
+    // THE INNERMOST LOOP OF SEARCH: one look a byte, and hardly a code gets past
+    // it.  Four at a time, so that their loads overlap.
+    if (within < Infinity) {
+      const { gain, rest } = q;
+      // What the inner product must exceed for the code to be within reach.
+      const least = (1 - within) / this.cosFactor + q.vmin * this.paddedDim +
+        q.delta * q.sumQInt;
+      let sum = 0;
+      for (let p = 0, o = byteOffset, s = 1; p < n4; s++) {
+        for (const end = Math.min(n4, p + STRIDE); p < end; p += 4, o += 4) {
+          const at = p << 8;
+          sum += gain[at + codeBytes[o]] + gain[at + 256 + codeBytes[o + 1]] +
+            gain[at + 512 + codeBytes[o + 2]] +
+            gain[at + 768 + codeBytes[o + 3]];
+        }
+        if (sum + rest[s] < least) return Infinity;
+      }
+    }
     const lut = q.qlut;
     let dot = 0;
     let popcount = 0;
-    // THE INNERMOST LOOP OF SEARCH.  The `dot` half is an irreducible
-    // data-dependent LUT probe per byte.  The `popcount` half is not: four bytes
-    // are packed into one word and popcounted with the standard SWAR reduction
-    // (as in `codeDistanceBytes`), while the four LUT probes are issued together
-    // so their loads overlap.  Exact: popcount over four bytes is the sum of
-    // their individual popcounts.
+    // The `dot` half is an irreducible data-dependent LUT probe per byte.  The
+    // `popcount` half is not: four bytes are packed into one word and popcounted
+    // with the standard SWAR reduction (as in `codeDistanceBytes`).  Exact:
+    // popcount over four bytes is the sum of their individual popcounts.
     let p = 0;
-    for (const n4 = nb & ~3; p < n4; p += 4) {
+    for (; p < n4; p += 4) {
       const o = byteOffset + p;
       const b0 = codeBytes[o], b1 = codeBytes[o + 1];
       const b2 = codeBytes[o + 2], b3 = codeBytes[o + 3];

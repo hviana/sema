@@ -110,8 +110,9 @@ export type InspectRationale = (step: RationaleStep) => void;
 /** Decode bytes to text for display, dropping the NUL padding the encoder uses
  *  (the same cleanup {@link Mind.respondText} does for its result). */
 export function decodeText(bytes: Uint8Array): string {
-  return new TextDecoder().decode(bytes.filter((b) => b !== 0x00));
+  return UTF8.decode(bytes.includes(0) ? bytes.filter((b) => b !== 0) : bytes);
 }
+const UTF8 = new TextDecoder();
 
 // THE SPAN ALGEBRA LIVES IN derivation.ts.  `spanBytes` and
 // `unexplainedSpans` are the closure law's vocabulary — gap arithmetic over the

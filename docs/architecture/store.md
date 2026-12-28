@@ -84,8 +84,8 @@ a later opening reads them back.
 ## Probes that do not grow with N
 
 Hot paths read through `LIMIT` variants, point probes and capped byte reads, and
-full scans are for maintenance only (`bounded-reads.md`). Flat lookups are
-hashed, then verified:
+full scans are for maintenance only, and for packing the links once a session
+(`bounded-reads.md`). Flat lookups are hashed, then verified:
 
 - the backend's `_dbFlatMayExist` is a negative filter, so its `false` is exact.
 - `findFlatBranch` is asked with a view of the bytes: a miss allocates nothing.
@@ -115,7 +115,8 @@ capability. Without it, `resolve` has no equivalence fallback.
 
 ## Caches and maintenance
 
-Every in-memory cache is a budgeted `BoundedMap` (`caches.md`).
+Every in-memory cache is a budgeted `BoundedMap`, but the graph itself, which is
+held whole or by blocks under one budget (`caches.md`).
 
 `walThread` consolidates the logs on their own thread (`store-wal-worker.ts`):
 same files (`test/08`), and the writer ends a log grown past 256 MiB; a failed
@@ -140,7 +141,9 @@ Maintenance is incremental:
    `protected abstract _db*`/`_vec*` method as a thin wrapper. Never
    re-implement dedup or batching. Nothing derived may enter the base.
 2. Keep the `*First`/`*Slice` methods as real `LIMIT ?` queries, and keep `has*`
-   and counts as point probes. Never materialise a list and then slice it.
+   and counts as point probes. Never materialise a list and then slice it. The
+   relations read whole (`_dbKidRows`, `_dbEdgeRows`) give each id's rows in the
+   order its `LIMIT` read does, or a climb in memory is another climb.
 3. Run the whole suite with your store substituted.
 
 ## Pins

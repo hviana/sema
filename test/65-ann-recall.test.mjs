@@ -249,7 +249,7 @@ test("the fast estimator is bit-identical to its scalar definition", () => {
   // silent reordering, not a rounding detail. This recomputes the definition
   // straight from the QueryContext and demands equality.
   const rnd = prng(11);
-  let checked = 0;
+  let checked = 0, left = 0;
   for (const dim of [8, 64, 100, 256, 1024]) {
     const qz = new RaBitQuantizer(dim, { seed: SEED });
     const nb = qz.paddedDim >>> 3;
@@ -277,11 +277,22 @@ test("the fast estimator is bit-identical to its scalar definition", () => {
           `estimate diverged from its definition at dim=${dim}: ` +
             `${qz.estimate(code, off, q)} vs ${want}`,
         );
+        // Within reach it is the same number, at the bound too; out of it, no
+        // code is taken for a hit.
+        for (const within of [want, want + 0.1, want - 1e-6, want - 0.3]) {
+          const got = qz.estimate(code, off, q, within);
+          assert.ok(
+            Object.is(got, want) || (want > within && got === Infinity),
+            `estimate within ${within} read ${got} for ${want}`,
+          );
+          if (got === Infinity) left++;
+        }
         checked++;
       }
     }
   }
   assert.ok(checked >= 500, `expected a broad sweep, checked ${checked}`);
+  assert.ok(left > 0, "no code was left before its last byte");
 });
 
 // ── GEOMETRY: rotation rounds are saturated at 1 ───────────────────────────

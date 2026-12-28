@@ -33,6 +33,9 @@ export class LifeMemo<T> {
   }
 }
 
+/** One number under another, as a memo charges it. */
+export const COUNT_BYTES = 32;
+
 /** A small record of byte views, as a memo charges it, and a list of `n`. */
 export const RECORD_BYTES = 64;
 export const recordBytes = (n: number): number => RECORD_BYTES * (n + 1);

@@ -24,7 +24,7 @@ reach many contexts (`saturation.md`).
   particular (`saturation.md`): a stretch whose every window is stored and such
   tells nothing (`framing`). A span is looked up by the window that reaches
   fewest contexts, then stands in fewest places, the first of equals
-  (`rarestWindow`).
+  (`rarestWindow`): each next is climbed only until it is held by no fewer.
 - Read by the consensus climb, `confluence`'s gate and the licence (`Held`),
   where a byte weighs the mean rarity of the windows it stands in, the question
   counted as one context more: what many experiences write of a form does not

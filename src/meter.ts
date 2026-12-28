@@ -72,7 +72,7 @@ export interface CostReport {
  *  handed to every layer through `ctx.meter` / `store.meter`. */
 export class Meter {
   // ── Store: content reads ────────────────────────────────────────────────
-  /** `store.get` — one node record materialised (cache hit or DB row). */
+  /** `store.get` — one node record materialised (from memory or a DB row). */
   nodeRecords = 0;
   /** `store.bytes` / `store.bytesPrefix` — one reconstruction request. */
   byteReads = 0;
@@ -92,12 +92,12 @@ export class Meter {
   canonLookups = 0;
 
   // ── Store: structure (parents / containment) ────────────────────────────
-  /** `parents` + `parentsFirst` — materialising parent reads. */
+  /** `parents` + `parentsFirst` + `parentsInto` — materialising parent reads. */
   parentReads = 0;
   /** `hasParents` + `parentsExceed` — indexed existence probes. */
   parentProbes = 0;
-  /** `chainRun` — one bounded transparent-chain climb. */
-  chainRuns = 0;
+  /** `above` — one step of a transparent chain. */
+  aboveReads = 0;
   /** `containersSlice`. */
   containerReads = 0;
   /** `hasContainers` — indexed existence probe. */
@@ -108,7 +108,7 @@ export class Meter {
   edgeReads = 0;
   /** `hasNext` — indexed existence probe. */
   edgeProbes = 0;
-  /** `prev` + `prevFirst`. */
+  /** `prev` + `prevFirst` + `prevInto`. */
   prevReads = 0;
   /** `prevCount` — indexed count probe. */
   prevProbes = 0;

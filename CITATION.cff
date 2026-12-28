@@ -16,8 +16,8 @@ authors:
 repository-code: "https://github.com/hviana/sema"
 url: "https://github.com/hviana/sema"
 license: "PolyForm-Noncommercial-1.0.0"
-version: "2.0.1"
-date-released: "2026-12-27"
+version: "2.0.2"
+date-released: "2026-12-28"
 keywords:
   - artificial intelligence
   - cognitive architecture
@@ -42,7 +42,7 @@ preferred-citation:
   year: 2026
   month: 8
   day: 6
-  version: "2.0.1"
+  version: "2.0.2"
   doi: "10.5281/zenodo.21385722"
   url: "https://doi.org/10.5281/zenodo.21385722"
   publisher:

@@ -51,7 +51,7 @@ export type WindowIndex = Map<string, number>;
 export function windowIndex(bytes: Uint8Array, W: number): WindowIndex {
   const index: WindowIndex = new Map();
   for (let o = 0; o + W <= bytes.length; o++) {
-    const key = latin1(bytes.subarray(o, o + W));
+    const key = latin1(bytes, o, o + W);
     if (!index.has(key)) index.set(key, o);
   }
   return index;
@@ -81,7 +81,7 @@ export function indexedSpans(
 ): Array<[number, number]> {
   const held: Array<[number, number]> = [];
   for (let o = 0; o + W <= bytes.length; o++) {
-    if (index.has(latin1(bytes.subarray(o, o + W)))) held.push([o, o + W]);
+    if (index.has(latin1(bytes, o, o + W))) held.push([o, o + W]);
   }
   return unionSpans(held);
 }
@@ -121,7 +121,7 @@ export function witness(
   const covered: Array<[number, number]> = [];
   const own: Array<[number, number]> = [];
   for (let o = 0; o + W <= form.length; o++) {
-    const key = latin1(form.subarray(o, o + W));
+    const key = latin1(form, o, o + W);
     let at = -1;
     let from = -1;
     for (let s = indexes.length - 1; s >= 0; s--) {

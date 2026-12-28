@@ -72,7 +72,8 @@ elides store probes.
 A traced response must emit every step and still give the same answer.
 
 - **Bypassed under trace:** the pick memo (`guidedNext`), `sharedReachMemo`,
-  `derivedTable`, and what names a step (the question's relation frames, its
+  `derivedTable` (but where the reading is `silent`: it reports no step, so none
+  goes missing), and what names a step (the question's relation frames, its
   convergence, its named continuations). Each is recomputed, to the same value,
   from the store and the question. So a traced response costs more: never
   measure one.

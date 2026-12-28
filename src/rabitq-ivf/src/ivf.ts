@@ -10,7 +10,8 @@
 //
 // Querying ranks every pivot with the accurate RaBitQ estimator (one LUT pass
 // per pivot), then linearly scans the NPROBE nearest clusters' chunks with
-// the same estimator, keeping the top k in a bounded heap (a query that is
+// the same estimator, keeping the top k in a bounded heap: a code that can no
+// longer enter it is left before its last byte (a query that is
 // itself a code is compared by Hamming distance).  Per-query storage
 // reads are bounded by nprobe × (chunks per cluster) — a CONSTANT once the
 // collection is large enough to split, independent of N.
@@ -229,8 +230,9 @@ export class IvfIndex {
   // Per-transaction write-back buffer of dirty chunks, doubling as a CLEAN
   // read cache when a memory budget was granted.  With `cacheSizeMb: 0` clean
   // retention is DISABLED (dirty chunks must still buffer within a transaction —
-  // that is write coalescing, not read caching).  Budget-derived cap; flushed entries stay readable from
-  // SQLite, so eviction is safe anywhere outside the dirty set.
+  // that is write coalescing, not read caching).  Budget-derived cap: a scan
+  // fills it and evicts nothing ({@link chunksOf}); flushed entries stay readable
+  // from SQLite, so eviction is safe anywhere outside the dirty set.
   private readonly chunkCache = new Map<number, Chunk>();
   private readonly dirtyChunks = new Set<number>();
   private readonly dirtyCents = new Set<number>();
@@ -239,6 +241,7 @@ export class IvfIndex {
   private readonly chunkCacheMax: number;
 
   private sSelChunk!: StatementSync;
+  private sSelChunks!: StatementSync;
   private sUpsChunk!: StatementSync;
   private sDelChunk!: StatementSync;
   private sSelVmap!: StatementSync;
@@ -274,6 +277,9 @@ export class IvfIndex {
       PRAGMA wal_autocheckpoint = 65536;
       PRAGMA foreign_keys = OFF;
     `);
+    // A chunk is nine pages read in one go: mapped, they come from the system's
+    // cache without a call and a copy for each (as in store-sqlite.ts).
+    if (this.cacheEnabled) this.db.exec(`PRAGMA mmap_size = ${2 ** 40};`);
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS meta (
         id              INTEGER PRIMARY KEY CHECK (id = 0),
@@ -421,6 +427,10 @@ export class IvfIndex {
   private prepareAll(): void {
     this.sSelChunk = this.db.prepare("SELECT blob FROM chunk WHERE key = ?");
     this.sSelChunk.setReturnArrays(true);
+    this.sSelChunks = this.db.prepare(
+      "SELECT key, blob FROM chunk WHERE key >= ? AND key < ? ORDER BY key",
+    );
+    this.sSelChunks.setReturnArrays(true);
     this.sUpsChunk = this.db.prepare(
       "INSERT INTO chunk (key, blob) VALUES (?, ?) " +
         "ON CONFLICT(key) DO UPDATE SET blob = excluded.blob",
@@ -526,6 +536,31 @@ export class IvfIndex {
     const c = new Chunk(row ? row[0] : new Uint8Array(this.chunkBytes));
     if (retain) this.cacheChunk(key, c);
     return c;
+  }
+
+  /** A cluster's chunks, for a scan.  What is not held is read in one pass over
+   *  the rows, and held while there is room: a scan goes over more than the
+   *  budget keeps, and to turn it over for each would keep nothing. */
+  private *chunksOf(cid: number): IterableIterator<Chunk> {
+    let key = cid * SEQ_SPAN;
+    const end = key + this.centChunks[cid];
+    // A chunk being written has no row yet, or an older one.
+    const writing = this.dirtyChunks.size > 0;
+    for (; key < end && (writing || this.chunkCache.has(key)); key++) {
+      yield this.chunkAt(cid, key % SEQ_SPAN, this.cacheEnabled);
+    }
+    if (key === end) return;
+    const rows = this.sSelChunks.iterate(key, end) as unknown as Iterable<
+      [number, Uint8Array]
+    >;
+    for (const [at, blob] of rows) {
+      this.reads++;
+      const c = new Chunk(blob);
+      if (this.cacheEnabled && this.chunkCache.size < this.chunkCacheMax) {
+        this.chunkCache.set(at, c);
+      }
+      yield c;
+    }
   }
 
   private cacheChunk(key: number, c: Chunk): void {
@@ -724,8 +759,8 @@ export class IvfIndex {
       // Empty clusters can exist transiently after a compact; skip.
       if (this.centEntries[cid] === 0) continue;
       this.lastQueryDistComps++;
-      const d = this.quantizer.estimate(this.centCodes, cid * cb, q);
-      top.push(d, cid);
+      const d = this.quantizer.estimate(this.centCodes, cid * cb, q, top.worst);
+      if (d <= top.worst) top.push(d, cid);
     }
     return top.drain().map((h) => h.id);
   }
@@ -1135,9 +1170,9 @@ export class IvfIndex {
     const hits = this.scanClusters(
       this.probeOrder(q, this.nprobeOf(ef ?? this._efSearch)),
       k,
-      (buf, off) => {
+      (buf, off, within) => {
         this.lastQueryDistComps++;
-        return this.quantizer.estimate(buf, off, q);
+        return this.quantizer.estimate(buf, off, q, within);
       },
     );
     this.lastQueryStorageReads = this.reads;
@@ -1171,15 +1206,12 @@ export class IvfIndex {
   private scanClusters(
     cids: number[],
     k: number,
-    distAt: (buf: Uint8Array, off: number) => number,
+    distAt: (buf: Uint8Array, off: number, within: number) => number,
   ): IvfHit[] {
     const cb = this.codeBytes;
     const top = new TopK(k);
-    const retain = this.cacheEnabled; // reads stay honest with the budget off
     for (const cid of cids) {
-      const chunks = this.centChunks[cid];
-      for (let seq = 0; seq < chunks; seq++) {
-        const c = this.chunkAt(cid, seq, retain);
+      for (const c of this.chunksOf(cid)) {
         const n = c.n;
         // Tombstones are rare (updates/deletes only); when the bitmap is
         // clear the whole chunk scans without a per-slot dead test.
@@ -1188,13 +1220,13 @@ export class IvfIndex {
         let off = CODES_OFF;
         if (anyDead === 0) {
           for (let s = 0; s < n; s++, off += cb) {
-            const d = distAt(c.buf, off);
+            const d = distAt(c.buf, off, top.worst);
             if (d <= top.worst) top.push(d, c.exts[s]);
           }
         } else {
           for (let s = 0; s < n; s++, off += cb) {
             if (c.isDead(s)) continue;
-            const d = distAt(c.buf, off);
+            const d = distAt(c.buf, off, top.worst);
             if (d <= top.worst) top.push(d, c.exts[s]);
           }
         }

@@ -321,6 +321,11 @@ export function witnessedEntry(
   const allowance = readAllowance(ctx);
   let budget = allowance;
   const heads = contextHeads.of(asked);
+  const opens = (c: number): string | null => {
+    if (ctx.meter) ctx.meter.askedOpeningsRead++;
+    const opening = offsetCanon(ctx, read(ctx, c, W));
+    return opening.length < W ? null : latin1(opening);
+  };
   // A continuation only `id` establishes (support 1) has no other context
   // whose bytes could witness it, so it cannot score: it is not read.  The
   // decision is the same either way; the allowance is not, since the reads
@@ -357,9 +362,7 @@ export function witnessedEntry(
       // per question (`contextHeads`).
       let head = heads.get(c);
       if (head === undefined) {
-        if (ctx.meter) ctx.meter.askedOpeningsRead++;
-        const opening = offsetCanon(ctx, read(ctx, c, W));
-        heads.set(c, head = opening.length < W ? null : latin1(opening));
+        heads.set(c, head = cachedHasParents(ctx, c, cache) ? null : opens(c));
       }
       if (head === null) continue;
       if (!indexes.some((ix) => ix.has(head))) continue;
@@ -368,10 +371,9 @@ export function witnessedEntry(
       // fact of every `Where was … born?` question), so witnessing it would
       // name every stranger's birthplace.  The
       // structural predicate pivotsOf already reads: a form with parents or
-      // containers was never a context on its own.
-      if (
-        cachedHasParents(ctx, c, cache) || ctx.store.hasContainers(c)
-      ) continue;
+      // containers was never a context on its own.  Whether it has parents is
+      // the cheaper to tell, so it is told before its opening is read.
+      if (ctx.store.hasContainers(c)) continue;
       const form = read(ctx, c, formCap + 1);
       if (form.length < W || form.length > formCap) continue;
       const w = witness(offsetCanon(ctx, form), indexes, W);

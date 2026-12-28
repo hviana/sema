@@ -515,3 +515,68 @@ test("a content-length hit records its use without rewriting the memo", async ()
   assert.deepEqual(order(), before, "hits leave the memo's order untouched");
   await s.close();
 });
+
+test("the graph in memory is the graph in the store, whatever was written since", async () => {
+  // Beside a store with no budget for it, whose every link and node is read from
+  // the backend: the same rows, the same runs and the same answers, deposit after
+  // deposit, with the links packed by the first climb and written along since.
+  const stores = [undefined, 0].map((graphCacheBytes) =>
+    new SQliteStore({ path: ":memory:", D: 256, graphCacheBytes })
+  );
+  const minds = stores.map((store) => new Mind({ seed: 7, store }));
+  const names = "ada alan grace kurt emmy alonzo haskell edsger barbara"
+    .split(" ");
+  const towns = ["london", "york", "paris"];
+  const agree = (when) => {
+    const top = stores[0].nodeCount();
+    assert.equal(stores[1].nodeCount(), top);
+    for (let id = -256; id < top; id++) {
+      const [held, read] = stores.map((s) =>
+        JSON.stringify([
+          ...[1, 2, 1000].flatMap((n) => [
+            s.parentsFirst(id, n),
+            s.nextFirst(id, n),
+            s.prevFirst(id, n),
+            s.prevCount(id, n),
+            s.parentsExceed(id, n),
+          ]),
+          s.hasNext(id),
+          s.hasParents(id),
+          s.above(id),
+          s.get(id).leaf,
+          s.get(id).kids,
+          s.contentLen(id),
+          Array.from(s.bytesPrefix(id, 9)),
+        ])
+      );
+      assert.equal(held, read, `node ${id}, ${when}`);
+    }
+  };
+  const ask = async (q, when) => {
+    const [held, read] = await Promise.all(minds.map(async (m) => {
+      const steps = [];
+      const said = await m.respondText(q, (s) => steps.push(s));
+      return JSON.stringify([said, steps]);
+    }));
+    assert.equal(held, read, `${q}, ${when}`);
+  };
+  for (const [i, name] of names.entries()) {
+    const town = towns[i % towns.length];
+    for (const m of minds) {
+      // The last is known already: it writes no row twice.
+      await m.ingest([
+        [`where was ${name} born?`, `${name} was born in ${town}`],
+        [`${name} was born in ${town}`, `${town} is a town`],
+        [`where was ada born?`, `ada was born in london`],
+      ]);
+    }
+    agree(`after ${name}`);
+    await ask(`where was ${name} born?`, `after ${name}`);
+    await ask(`Where was ${name.toUpperCase()} born`, `after ${name}`);
+  }
+  for (const m of minds) await m.rebuildDerived();
+  agree("rebuilt");
+  assert.ok(stores[0].nodeCount() > 256, `one block at least is whole: ${stores[0].nodeCount()}`);
+  await ask("where was emmy born?", "rebuilt");
+  for (const s of stores) await s.close();
+});

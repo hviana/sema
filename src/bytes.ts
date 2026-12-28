@@ -35,19 +35,26 @@ export function concat2(a: Uint8Array, b: Uint8Array): Uint8Array {
   return out;
 }
 
-/** Latin-1 view of a byte span — ONE code unit per byte, so it is injective
- *  and safe as an exact cache key (every byte 0–255 maps to one code unit).
- *  Batched `String.fromCharCode`, chunked to stay within the engine's argument
- *  limit on long spans; the one definition every content-keyed memo uses.
+/** The longest span spelt symbol by symbol, which up to here is the shorter way:
+ *  most keys are of one window, and a view of it costs more than its spelling. */
+const SPELT = 8;
+
+/** Latin-1 view of the bytes `[from, to)` — ONE code unit per byte, so it is
+ *  injective and safe as an exact cache key (every byte 0–255 maps to one code
+ *  unit).  Batched `String.fromCharCode`, chunked to stay within the engine's
+ *  argument limit on long spans; the one definition every content-keyed memo uses.
  *  `apply` takes the typed array as its argument list directly — a spread
  *  walks it through the iterator protocol first, ~2.7× slower per short key. */
-export function latin1(b: Uint8Array): string {
-  const n = b.length;
+export function latin1(b: Uint8Array, from = 0, to = b.length): string {
   let s = "";
-  for (let i = 0; i < n; i += 4096) {
+  if (to - from <= SPELT) {
+    for (let i = from; i < to; i++) s += String.fromCharCode(b[i]);
+    return s;
+  }
+  for (let i = from; i < to; i += 4096) {
     s += String.fromCharCode.apply(
       null,
-      b.subarray(i, Math.min(i + 4096, n)) as unknown as number[],
+      b.subarray(i, Math.min(i + 4096, to)) as unknown as number[],
     );
   }
   return s;

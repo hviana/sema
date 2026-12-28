@@ -56,7 +56,9 @@ stands there in both. One measure reads it (`Held.balance`): of a part of the
 form, what the question **says**, what it **leaves out**, and what it **puts**
 in the place of that. Every byte weighs the mean rarity of the windows it stands
 in, `ln((N+1)/c)` over the whole memory and the question: what every form holds
-weighs little, and nothing has to say which bytes are frame. The question asks
+weighs little, and nothing has to say which bytes are frame. A weight takes a
+climb, but it lies between `ln((N+1)/√N)` and `ln(N+1)`: where the lengths of
+two parts already tell which weighs more, neither is weighed. The question asks
 the form when it says more of it than against it:
 
 - **of the form**, past what most of those proposed with it say (`ownOf`), or of
