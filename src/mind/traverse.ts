@@ -626,11 +626,13 @@ export function answers(
   a: number,
   b: number,
 ): boolean {
-  const bound = hubBound(ctx);
-  if (ctx.store.hasNext(a) && ctx.store.nextFirst(a, bound).includes(b)) {
-    return true;
-  }
-  return ctx.store.hasNext(b) && ctx.store.nextFirst(b, bound).includes(a);
+  return ctx.store.hasNext(a) && leadsTo(ctx, a, b) ||
+    ctx.store.hasNext(b) && leadsTo(ctx, b, a);
+}
+
+/** Whether `b` is among what `a` leads to, read to the hub bound. */
+export function leadsTo(ctx: MindContext, a: number, b: number): boolean {
+  return ctx.store.nextFirst(a, hubBound(ctx)).includes(b);
 }
 
 /** The continuations of a context a derivation looks up, the oldest

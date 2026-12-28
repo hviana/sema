@@ -44,8 +44,7 @@ import type { MindContext } from "../types.js";
 import type { FrameInstance, Projection } from "../match.js";
 import { distinct, follow, substituteAll } from "../match.js";
 import { resolve } from "../primitives.js";
-import { heldWithin } from "../traverse.js";
-import { hubBound } from "../scale.js";
+import { heldWithin, leadsTo } from "../traverse.js";
 import { offsetCanon } from "../align.js";
 import { scaffoldSpans } from "../windows.js";
 import { AGREEMENT, dominates, twoQuanta } from "../../geometry.js";
@@ -274,7 +273,7 @@ function isFiledUnder(
 ): boolean {
   const f = resolve(ctx, filler), to = resolve(ctx, answer);
   return f !== null && to !== null &&
-    ctx.store.nextFirst(f, hubBound(ctx)).includes(to);
+    leadsTo(ctx, f, to);
 }
 
 /** A form that shares with the question what is not frame, and where. */
@@ -288,26 +287,36 @@ interface Vote extends Projection {
   by: Precedent[];
 }
 
-/** WHAT OF THE QUESTION TELLS EACH ANSWER.  A byte tells the answer that most of
- *  the precedents saying it lead to, AGREEMENT of them at least: said where the
- *  answers differ, it is an attribute any of them may have, and tells none. */
-function readParts(votes: readonly Vote[], length: number): Span[][] {
+/** What of the question is one answer's: what it accounts for, and, of that,
+ *  what tells it. */
+interface Parts {
+  own: Span[];
+  told: Span[];
+}
+
+/** WHAT OF THE QUESTION IS EACH ANSWER'S.  A byte is of the answer that most of
+ *  the precedents saying it lead to, and tells it where AGREEMENT of them do.
+ *  Said as much where the answers differ, it is an attribute any of them may
+ *  have: it tells none, and none accounts for it. */
+function readParts(votes: readonly Vote[], length: number): Parts[] {
+  const all = new Uint32Array(length);
   const depths = votes.map(({ by }) => {
     const depth = new Uint32Array(length);
     for (const { said } of by) {
-      for (const [a, b] of said) for (let i = a; i < b; i++) depth[i]++;
+      for (const [a, b] of said) {
+        for (let i = a; i < b; i++) depth[i]++, all[i]++;
+      }
     }
     return depth;
   });
   return depths.map((depth) => {
-    const told: Span[] = [];
-    for (let i = 0; i < length; i++) {
-      const all = depths.reduce((sum, d) => sum + d[i], 0);
-      if (depth[i] >= AGREEMENT && dominates(depth[i], all)) {
-        told.push([i, i + 1]);
-      }
-    }
-    return unionSpans(told);
+    const own: Span[] = [], told: Span[] = [];
+    depth.forEach((of, i) => {
+      if (!dominates(of, all[i])) return;
+      own.push([i, i + 1]);
+      if (of >= AGREEMENT) told.push([i, i + 1]);
+    });
+    return { own: unionSpans(own), told: unionSpans(told) };
   });
 }
 
@@ -332,15 +341,18 @@ function readParts(votes: readonly Vote[], length: number): Span[][] {
  *
  *  THE ANSWER is the one most of what is told tells (`dominates`); without it,
  *  what varies evidently decides: silence.  It is no evidence as a whole unless
- *  its precedents explain most of the question together, or the question writes
- *  most of AGREEMENT of them (`2415: FILTRO DE AR` holds `FILTRO DE AR (R)`, and
+ *  what is its own explains most of the question, or the question writes most of
+ *  AGREEMENT of its precedents (`2415: FILTRO DE AR` holds `FILTRO DE AR (R)`, and
  *  a code no form has).  A lone precedent shows nothing of what varies: `What is
  *  the capital of France?` says nothing about Peru.
  *
  *  WHAT IS SAID is their continuation, verbatim.
  *
- *  THE PRICE is the floor's shape, one binding and one edge followed; what no
- *  precedent of the answer matched stays unexplained and pays PASS per byte.  It
+ *  THE PRICE is the floor's shape, one binding and one edge followed; what
+ *  neither is the answer's own nor stands in the nearest of its precedents stays
+ *  unexplained and pays PASS per byte.  Every reading is credited with what one
+ *  form says of the question: with all that so many say between them, whatever
+ *  it decides, this one would outweigh whoever explains more.  It
  *  reads the inventory this mechanism already holds and the scaffolding the
  *  cover already read: no new search. */
 async function bindPrecedent(
@@ -382,8 +394,8 @@ async function bindPrecedent(
     );
     return null;
   };
-  const told = readParts(votes, query.length);
-  const size = told.map(spanBytes);
+  const parts = readParts(votes, query.length);
+  const size = parts.map(({ told }) => spanBytes(told));
   const best = argmaxBy(size.keys(), (i) => size[i])?.item;
   if (best === undefined || size[best] < W) {
     return refuse(
@@ -394,23 +406,25 @@ async function bindPrecedent(
   if (!dominates(size[best], size.reduce((sum, n) => sum + n, 0))) {
     return refuse("the parts of the question tell different answers");
   }
-  const tells = ({ said }: Precedent) => clipped(said, told[best]).length > 0;
+  const { own, told } = parts[best];
+  const tells = ({ said }: Precedent) => clipped(said, told).length > 0;
   const winner = votes[best];
   const by = winner.by.filter(tells).map((p) => p.inst);
   const dissent = votes.filter((v) => v !== winner)
     .flatMap((v) => v.by.filter(tells).map((p) => p.inst));
-  const index = windowIndex(asked, W);
-  const written = by.filter((inst) => {
-    const form = offsetCanon(ctx, inst.bytes);
-    return explainsMost(form, indexedSpans(form, index, W));
-  });
+  const written = (): FrameInstance[] => {
+    const index = windowIndex(asked, W);
+    return by.filter((inst) => {
+      const form = offsetCanon(ctx, inst.bytes);
+      return explainsMost(form, indexedSpans(form, index, W));
+    });
+  };
   if (
-    written.length < AGREEMENT &&
-    !explainsMost(asked, by.flatMap((inst) => inst.matched), scaffold)
+    !explainsMost(asked, own, scaffold) && written().length < AGREEMENT
   ) {
     return refuse(
-      "its precedents explain together less than half of the question, and the " +
-        "question writes most of none",
+      "what is the answer's own explains less than half of the question, " +
+        "which writes most of none of its precedents",
     );
   }
   ctx.trace?.step(
@@ -429,10 +443,11 @@ async function bindPrecedent(
       dissent: dissent.length,
     },
   );
+  const nearest = argmaxBy(by, (p) => spanBytes(p.matched))!.item;
   return {
     bytes: winner.bytes,
     reads: by.map((p) => p.id),
-    accounted: by.flatMap((p) => p.matched.filter(([a, b]) => b > a)),
+    accounted: unionSpans([...own, ...nearest.matched]),
     // The precedent taken for the question, and the edges followed from it.
     moves: STEP + winner.moves,
   };

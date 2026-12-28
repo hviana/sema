@@ -40,6 +40,8 @@ reach many contexts (`saturation.md`).
   frame when most of its bytes are), by the two-thing reading's slot
   (`confluence.md`), and by the licence: what most of the forms proposed say of
   one is not what is asked of it (`licence.md`).
+- `reference` cuts its precedents by answer (`readParts`): a part is of the
+  answer that `dominates` among those saying it, and of none where they differ.
 
 **Places: where a window occurs.**
 

@@ -31,6 +31,7 @@ import {
   contentAt,
   getStructCache,
   heldWithin,
+  leadsTo,
 } from "./traverse.js";
 import { damageLeaves, phraseCap } from "../geometry.js";
 import { hubBound, hubCap, readAllowance } from "./scale.js";
@@ -342,7 +343,7 @@ export function answersUnasked(
   return sites.some((st) =>
     st.payload >= 0 && !named(st.start, st.end) &&
     answersOtherQuestions(ctx, st.payload, st.end - st.start) &&
-    ctx.store.nextFirst(st.payload, hubBound(ctx)).includes(id)
+    leadsTo(ctx, st.payload, id)
   );
 }
 

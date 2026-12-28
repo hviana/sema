@@ -820,11 +820,13 @@ export class Held {
   vary(ids: readonly number[], proposed: readonly number[]): boolean {
     const xs = ids.flatMap((id) => this.at(id) ?? []);
     return xs.every((x) => {
-      const same = unexplainedSpans(x.form.length, x.said).filter((part) =>
-        !xs.some((y) =>
-          y !== x && clipped([part], this.beside(x, y)).length > 0
-        )
-      );
+      let same = unexplainedSpans(x.form.length, x.said);
+      for (const y of xs) {
+        if (same.length === 0) return true;
+        if (y === x) continue;
+        const varies = this.beside(x, y);
+        same = same.filter((part) => clipped([part], varies).length === 0);
+      }
       if (same.some(([s, e]) => e - s >= this.W)) return false;
       const other = this.exchanged(x, same);
       return other.length === 0 || !this.rivals(x, proposed).some((y) =>

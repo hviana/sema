@@ -29,7 +29,8 @@ settles; its own document says why.
   deposit learnt whole. `thingsIn` (`mind/recognition.ts`): the things a span
   holds, learnt whole and leading on, exact or canonical.
 - `heldWithin` (`mind/traverse.ts`): a piece, a node some larger form holds. Its
-  negation is a deposited top.
+  negation is a deposited top. `leadsTo`: whether one node is among what another
+  leads to.
 - `corpusN` and the caps read off it (`mind/scale.ts`, `geometry.ts`)
   (`bounded-reads.md`).
 - `edgeAncestors` over `sharedReachMemo` (`mind/traverse.ts`): the climb from a

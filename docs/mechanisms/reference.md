@@ -49,9 +49,9 @@ them lead to, `AGREEMENT` at least. Where they lead to no one answer, it varies
 without deciding, and tells none. The more a memory holds of a thing, the more
 of its questions it answers.
 
-The answer is the one most of what is told tells, verbatim. Its precedents must
-explain most of the question together (`explainsMost`), or the question write
-most of `AGREEMENT` of them (`FILTRO DE AR (R)`, asked `2415: FILTRO DE AR`). A
+The answer is the one most of what is told tells, verbatim. What is its own must
+explain most of the question (`explainsMost`), or the question write most of
+`AGREEMENT` of its precedents (`FILTRO DE AR (R)`, asked `2415: FILTRO DE AR`). A
 lone precedent does not show that what varies leaves the answer alone (France
 says nothing about Peru).
 
@@ -59,10 +59,12 @@ says nothing about Peru).
 
 One `STEP` per referent carried, or one for the frame or the precedents where
 none is, plus the moves of the edge followed. `accounted` is the matched frame
-and the referents carried, or what the winning precedents matched. An answer
-that carries a referent is built, so it is `complete` and names no form; any
-other is a stored continuation, read off the forms that lead to it (`reads`,
-`licence.md`), and the walk may go on from it, as from the referent itself.
+and the referents carried, or what is the answer's own and what the nearest of
+its precedents matched: like any reading, it is credited with what one form
+says, not with all that many say between them. An answer that carries a referent
+is built, so it is `complete` and names no form; any other is a stored
+continuation, read off the forms that lead to it (`reads`, `licence.md`), and
+the walk may go on from it, as from the referent itself.
 
 The floor is `2·STEP`, and the inventory is touched only when that can still win
 (`mechanism-market.md`). There is none for a question under `2W` or stored

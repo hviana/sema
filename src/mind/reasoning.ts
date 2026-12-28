@@ -11,6 +11,7 @@ import { read, resolve } from "./primitives.js";
 import { phraseCap, twoQuanta } from "../geometry.js";
 import { guidedFirst, namedContinuations } from "./choice.js";
 import { hubBound } from "./scale.js";
+import { leadsTo } from "./traverse.js";
 import { offsetCanon } from "./align.js";
 import {
   unspoken,
@@ -696,8 +697,7 @@ export function fusionLayer(
     const others = proposed
       .filter((id) =>
         ctx.store.hasNext(id) && pre.held.asks(id, proposed) &&
-        (own === null ||
-          !ctx.store.nextFirst(id, hubBound(ctx)).includes(own))
+        (own === null || !leadsTo(ctx, id, own))
       )
       .flatMap((id) => pre.held.spans(id));
     for (const piece of pieces) {
