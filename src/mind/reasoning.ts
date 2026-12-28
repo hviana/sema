@@ -606,17 +606,17 @@ export function fusionLayer(
     // answer and says a stretch beside that least of what the answer stands on
     // shows the two to be one question: `OLEO DO COMPRESSOR DE AR`, asked
     // `OLEO DO COMPRESSOR 290620202`, whose `COMPRESSOR` alone is a machine.
-    const toldWith = async (owed: readonly Span[]): Promise<Span[]> =>
-      owed.length === 0 || lead === null ? [] : (await pre.frames())
-        .filter(({ id, matched }) =>
-          clipped(matched, state.accounted).some(([s, e]) => e - s >= least) &&
-          leadsTo(ctx, id, lead)
-        )
-        .flatMap(({ matched }) => matched.filter(([s, e]) => e - s >= W));
     const open = owedIn([0, query.length], state.accounted);
+    if (open.length === 0) return null;
+    const told = lead === null ? [] : (await pre.frames())
+      .filter(({ id, matched }) =>
+        clipped(matched, state.accounted).some(([s, e]) => e - s >= least) &&
+        leadsTo(ctx, id, lead)
+      )
+      .flatMap(({ matched }) => matched.filter(([s, e]) => e - s >= W));
     const untold = unexplainedSpans(query.length, [
       ...state.accounted,
-      ...await toldWith(open),
+      ...told,
     ]);
     const owed = open.filter((o) => spanBytes(clipped(untold, [o])) >= least);
     if (owed.length === 0) return null;

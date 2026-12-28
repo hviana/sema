@@ -223,7 +223,7 @@ test("CARRIED: the answer voices the ASKER's bytes, never the corpus's", async (
   await m.store.close();
 });
 
-test("ABSORBED: a filler-independent answer is licensed by the same test", async () => {
+test("ABSORBED: a filler-independent answer is the precedents' to say", async () => {
   const m = await mindWith(ABSORBED);
   const r = await m.respond("What is the type of gamma?");
   assert.equal(clean(r.bytes).trim(), "It is a variable.");
@@ -666,44 +666,6 @@ test("PRECEDENT: precedents that disagree without a majority say nothing", async
   await m.store.close();
 });
 
-test("PRECEDENT: two instances of one frame do not speak over those that say as much and disagree", async () => {
-  // A memory knows a stem by many forms, and what varies stands after it in some
-  // and before it in others: another frame, the same evidence.  Two of one frame
-  // agree by chance as soon as the stem is common, so whether the stem decides is
-  // told by all that say it, over text or over raw bytes.
-  let s = 5;
-  const rnd = (n) => {
-    s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
-    return (s >>> 8) % n;
-  };
-  const kinds = {
-    text: (n) =>
-      Uint8Array.from({ length: n }, (_, i) => i === n - 1 ? 32 : 65 + rnd(26)),
-    bytes: (n) => Uint8Array.from({ length: n }, () => rnd(256)),
-  };
-  const join = (...parts) => Uint8Array.from(parts.flatMap((p) => [...p]));
-  const code = () => join(...Array.from({ length: 8 }, () => [48 + rnd(10)]));
-  for (const [kind, part] of Object.entries(kinds)) {
-    const stems = Array.from({ length: 24 }, (_, i) => ({
-      stem: part(18),
-      code: code(),
-      decides: i % 2 === 0,
-    }));
-    const m = await mindWith(stems.flatMap((x) => [
-      ...[8, 9].map((n) => [join(x.stem, part(n)), x.code]),
-      ...[7, 8, 9].map((n) => [
-        join(part(n), x.stem),
-        x.decides ? x.code : code(),
-      ]),
-    ]));
-    for (const { stem, code, decides } of stems) {
-      const said = `${(await m.respond(join(stem, part(8)))).bytes}`;
-      assert.equal(said, decides ? `${code}` : "", `${kind}: ${decides}`);
-    }
-    await m.store.close();
-  }
-});
-
 /** Parts drawn at random, as text and as raw bytes. */
 const drawn = (seed) => {
   let s = seed;
@@ -726,6 +688,65 @@ const drawn = (seed) => {
   };
 };
 const joined = (...parts) => Uint8Array.from(parts.flatMap((p) => [...p]));
+
+test("PRECEDENT: two instances of one frame do not speak over those that say as much and disagree", async () => {
+  // A memory knows a stem by many forms, and what varies stands after it in some
+  // and before it in others: another frame, the same evidence.  Two of one frame
+  // agree by chance as soon as the stem is common, so whether the stem decides is
+  // told by all that say it, over text or over raw bytes.
+  const { kinds, code } = drawn(5);
+  for (const [kind, part] of Object.entries(kinds)) {
+    const stems = Array.from({ length: 24 }, (_, i) => ({
+      stem: part(18),
+      code: code(),
+      decides: i % 2 === 0,
+    }));
+    const m = await mindWith(stems.flatMap((x) => [
+      ...[8, 9].map((n) => [joined(x.stem, part(n)), x.code]),
+      ...[7, 8, 9].map((n) => [
+        joined(part(n), x.stem),
+        x.decides ? x.code : code(),
+      ]),
+    ]));
+    for (const { stem, code, decides } of stems) {
+      const said = `${(await m.respond(joined(stem, part(8)))).bytes}`;
+      assert.equal(said, decides ? `${code}` : "", `${kind}: ${decides}`);
+    }
+    await m.store.close();
+  }
+});
+
+test("PRECEDENT: a part said as much for one answer as for another tells neither, however many say it", async () => {
+  // As many examples with one answer as with another, alike in all but what they
+  // add of their own: how many there are is no reason to hear one side.
+  const { rnd, kinds, code } = drawn(7);
+  for (const [kind, part] of Object.entries(kinds)) {
+    const topics = Array.from({ length: 12 }, () => ({
+      both: part(14 + rnd(8)),
+      rest: part(6 + rnd(12)),
+      own: part(9),
+      codes: [code(), code()],
+    }));
+    // What a form adds shares nothing with what the question goes on to say.
+    const added = (n, rest) => {
+      const p = part(n);
+      return p[0] === rest[0] ? added(n, rest) : p;
+    };
+    for (const each of [2, 3, 5]) {
+      const m = await mindWith(topics.flatMap(({ both, rest, own, codes }) => [
+        ...Array.from({ length: each }, (_, i) => i).flatMap((i) =>
+          codes.map((of) => [joined(both, added(7 + i, rest)), of])
+        ),
+        ...[14, 15].map((n) => [joined(part(n), own), codes[0]]),
+      ]));
+      for (const { both, rest, own } of topics) {
+        const { step } = await precedentStep(m, joined(both, rest, own));
+        assert.equal(step, null, `${kind}: ${each} for each answer`);
+      }
+      await m.store.close();
+    }
+  }
+});
 
 test("the inventory holds what says most of the question, however many share a rarer piece of it", async () => {
   // The more a memory holds, the more of its forms share some rare piece of any

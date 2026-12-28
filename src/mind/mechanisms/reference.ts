@@ -301,7 +301,6 @@ interface Parts {
  *  Said as much where the answers differ, it is an attribute any of them may
  *  have: it tells none, and none accounts for it. */
 function readParts(votes: readonly Vote[], length: number): Parts[] {
-  const all = new Float64Array(length);
   const readings = votes.map(({ by }) => {
     const weight = new Float64Array(length), depth = new Uint32Array(length);
     for (const { said, explains } of by) {
@@ -309,12 +308,14 @@ function readParts(votes: readonly Vote[], length: number): Parts[] {
         for (let i = a; i < b; i++) {
           depth[i]++;
           weight[i] += explains;
-          all[i] += explains;
         }
       }
     }
     return { weight, depth };
   });
+  // Answer by answer, so that as much for one as for another adds up to a tie.
+  const all = new Float64Array(length);
+  for (const { weight } of readings) weight.forEach((of, i) => all[i] += of);
   return readings.map(({ weight, depth }) => {
     const own: Span[] = [], told: Span[] = [];
     weight.forEach((of, i) => {

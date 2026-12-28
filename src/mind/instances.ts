@@ -485,9 +485,9 @@ export function instanceProposals(
 }
 
 /** Several ranked proposals as one, each source's best first in turn. */
-export function inTurn(
+function inTurn(
   sources: ReadonlyArray<readonly number[]>,
-  budget = Infinity,
+  budget: number,
 ): number[] {
   const taken = new Set<number>();
   const most = Math.max(...sources.map((xs) => xs.length));

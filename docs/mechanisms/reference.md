@@ -25,8 +25,7 @@ question's bytes in the same slots (`substituteAll`). A continuation that holds
 a filler carries it (`Run gcc hello.c` → `main.c`). **All must propose the same
 bytes.** Nothing is voiced where:
 
-- the continuation holds no filler: it carries nothing, and is the precedents'
-  to say, which hear the forms that lead elsewhere too;
+- the continuation holds no filler: that is the precedents' to say;
 - the continuation is a fact filed under a filler (`Peter Jackson` →
   `The place of birth of Peter Jackson is Wellington.`): two may agree by
   chance;
@@ -38,18 +37,14 @@ bytes.** Nothing is voiced where:
 ## The precedents — when no frame carries
 
 **Precedents** are the inventory's forms that lead somewhere and share a window
-with the question past its scaffolding. Two kinds show nothing, and take nothing
-from the others: a piece of larger forms, unless it explains most of the
-question, and a form whose continuation holds what it varies in or is filed
-under it, which is a carriage or a fact, the frame's to license.
+with the question past its scaffolding. Neither a piece of larger forms, unless
+it explains most of the question, nor a form whose continuation holds what it
+varies in or is filed under it, the frame's to license, is one.
 
-The evidence is the parts', not the forms'. A new question recombines what many
-forms say, and need resemble none of them. So each part of the question is read
-by all the precedents that say it (`readParts`), each as loud as the times over
-it explains what it leaves of the question (`Held.explains`): it tells the
-answer most of that leads to, `AGREEMENT` forms at least. Where none has most,
-the part varies without deciding, and tells none. The more a memory holds of a
-thing, the more of its questions it answers.
+A new question recombines what many forms say, and need resemble none. So each
+part of it is read by all the precedents that say it (`readParts`), each as loud
+as the times over it explains what it leaves of the question (`Held.explains`):
+it tells the answer most of that leads to, `AGREEMENT` forms at least, or none.
 
 The answer is the one most of what is told tells, verbatim. What is its own must
 explain most of the question (`explainsMost`), or the question write most of
@@ -61,12 +56,11 @@ says nothing about Peru).
 
 One `STEP` per referent carried, or one for the precedents, plus the moves of
 the edge followed. `accounted` is the matched frame and the referents carried,
-or what is the answer's own and what the nearest of its precedents matched: like
-any reading, it is credited with what one form says, not with all that many say
-between them. An answer that carries a referent is built, so it is `complete`
-and names no form; the precedents' is a stored continuation, read off the forms
-that lead to it (`reads`, `licence.md`), and the walk may go on from it, as from
-the referent itself.
+or what is the answer's own and what the nearest of its precedents matched. An
+answer that carries a referent is built, so it is `complete` and names no form;
+the precedents' is a stored continuation, read off the forms that lead to it
+(`reads`, `licence.md`), and the walk may go on from it, as from the referent
+itself.
 
 The floor is `2·STEP`, and the inventory is touched only when that can still win
 (`mechanism-market.md`). There is none for a question under `2W` or stored
@@ -77,5 +71,5 @@ whole, which its own edges answer. Provenance: `reference`.
 - `test/76-reference-binding` — the inventory; answers carried and refused;
   several slots; one instance; a completed reply; a fact filed under its filler;
   a frame that says less than what varies; precedents that agree, outvote, tie,
-  stand alone, dissent, are told of their filler or lie in the question; a
-  memory that answers more as it holds more, over text and raw bytes.
+  stand alone or lie in the question; a memory that answers more as it holds
+  more.
