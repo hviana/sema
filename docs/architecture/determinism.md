@@ -63,5 +63,6 @@ why the pick memo is cleared when the climb publishes its points, is
   training give the same answers and row-for-row the same store.
 - `test/42`, `test/75` (F1b), `test/155.4` — a trace changes neither what is
   recognised nor what is answered; `test/55` — nor does the meter.
-- `test/30` — equal evidence goes to the first inserted, and corroboration
-  outranks insertion order.
+- `test/30` — equal evidence goes to the first learnt, and corroboration
+  outranks the order of learning.
+- `test/196` — what was learnt first is the same wherever the fold cut it.

@@ -208,8 +208,8 @@ export function exactNode(ctx: MindContext, bytes: Uint8Array): number | null {
  *  the flat node over the same bytes and REUSES it (step 1b, "same bytes, same
  *  node") — so a deposit whose fold grouped `ver` + `!` may be stored with the
  *  window `ver!` as that child, and reading by the children alone could not name
- *  it again.  Same order as the write side: the children first, the bytes when they name nothing — and an unnamed
- *  child does not settle it, since the write side minted that child and still
+ *  it again.  Same order as the write side: the children first, the bytes when they
+ *  name nothing — and an unnamed child does not settle it, since the write side minted that child and still
  *  reached step 1b. */
 function branchNaming(
   ctx: MindContext,
@@ -247,8 +247,8 @@ export function resolve(ctx: MindContext, bytes: Uint8Array): number | null {
  *  store's canon index proposes candidates by key hash, and each is verified
  *  by re-canonicalizing its bytes (hash-then-verify, like every content
  *  lookup).  Among verified candidates, one that leads somewhere (has a
- *  continuation edge) is preferred; ties break to the first learnt.  Null when the response carries no
- *  canonicalizer, the store has no canon index, or nothing verifies. */
+ *  continuation edge) is preferred; ties break to the first learnt.  Null when
+ *  the response carries no canonicalizer, the store has no canon index, or nothing verifies. */
 export function canonResolve(
   ctx: MindContext,
   bytes: Uint8Array,

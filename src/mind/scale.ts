@@ -21,8 +21,9 @@ export function hubBound(ctx: MindContext): number {
 
 /** THE HUB BOUND, FLOORED: `max(√N, W²)`.  On a store of a few facts √N alone
  *  would call every window scaffolding and could not read even one fact's
- *  questions.  It is the window-hub bar ({@link hubWindows}) and the read allowance of every decision
- *  made over a question's instances. */
+ *  questions.  It is the window-hub bar ({@link hubWindows}), the net of a holders
+ *  walk and the read allowance of every decision made over a question's
+ *  instances. */
 export function readAllowance(ctx: MindContext): number {
   return Math.max(hubBound(ctx), chainReach(ctx.space.maxGroup));
 }

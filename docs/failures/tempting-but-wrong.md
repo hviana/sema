@@ -77,8 +77,8 @@ shortcuts that pass review and fail the evidence.
 - **Refuted:** a junction can be reachable from one side only (`cold or hot`
   from `cold`), and a limit on its width discarded half the successful
   junctions.
-- **Instead:** per-node hub guards, plus the shared `bound·W` net
-  (`saturation.md`; `test/16`, `test/34`).
+- **Instead:** climb from the pair's rarest window under one shared net, counted
+  in forms (`saturation.md`; `test/16`, `test/34`, `test/196`).
 
 ### 6. Reading company by token
 

@@ -176,14 +176,14 @@ two pours happen:
 - the context receives the continuation's signature, in its first seat;
 - the continuation receives the context's signature, in its second.
 
-A signature is a random direction, fixed once for each node's identity. Two
-things are used alike when the same partners filled their halos. But whole
-deposits rarely repeat, so whole partners would almost never coincide. Each
-partner therefore brings its own signature together with those of a sample of
-its parts, `√D` of them, as many as one vector can hold before each is lost in
-the noise. Parts that everything contains are left out (`halo-sketch.md`). Two
-forms that never meet can therefore still share the _kinds_ of things around
-them. The halo is earned by experience. It can put `colour` near `hue`.
+A signature is a random direction, fixed once for each content. Two things are
+used alike when the same partners filled their halos. But whole deposits rarely
+repeat, so whole partners would almost never coincide. Each partner therefore
+brings its own signature together with those of a sample of its parts, `√D` of
+them, as many as one vector can hold before each is lost in the noise. Parts
+that everything contains are left out (`halo-sketch.md`). Two forms that never
+meet can therefore still share the _kinds_ of things around them. The halo is
+earned by experience. It can put `colour` near `hue`.
 
 **Why two, and why kept apart.** Form and use are different axes of meaning, and
 each is built without the other: signatures are keyed on identities and never on
@@ -196,9 +196,9 @@ witnesses. The example shows them come apart:
 
 | `Where was Peter Jackson born?` beside | form | use  |                                          |
 | -------------------------------------- | ---- | ---- | ---------------------------------------- |
-| `Where was Taika Waititi born?`        | 0.49 | 0.27 | written alike, led elsewhere             |
+| `Where was Taika Waititi born?`        | 0.49 | 0.28 | written alike, led elsewhere             |
 | `Peter Jackson place of birth`         | 0.31 | 1.00 | written otherwise, led to the same place |
-| `Beat Girl director`                   | 0.02 | 0.06 | a stranger to both                       |
+| `Beat Girl director`                   | 0.02 | 0.03 | a stranger to both                       |
 
 **Two memories.** Only in the halo does repetition count. Taught twice, a fact
 is still one edge between two nodes; their halos receive one unit for each
@@ -530,9 +530,9 @@ explains of the question, and no further step may start from it.
 **With its derivation.** An answer comes with the whole chain that led to it,
 from the stored nodes it started from, each step a rule applied (`src/derive/`).
 Over the same memory the chain replays byte for byte: all that is ever drawn at
-random comes from a fixed seed or from a node's identity, and ties are broken by
-the order of teaching, never by chance (`determinism.md`). To contest an answer
-is to point at the deposit, or the step, one disagrees with.
+random comes from a fixed seed or from a content's own bytes, and ties are
+broken by the order of teaching, never by chance (`determinism.md`). To contest
+an answer is to point at the deposit, or the step, one disagrees with.
 
 **And does not come back.** The frame `· place of birth` is not stored when it
 is read, and neither is the answer. A conclusion kept as a deposit would be

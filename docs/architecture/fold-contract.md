@@ -152,3 +152,5 @@ pass no `prev`.
   resolves to its own context, and is answered on the exact path.
 - `test/191` — any grouping of the same bytes gives the same vector, and the
   cosine estimates the kernel.
+- `test/194`, `test/196` — where a cut falls is its neighbourhood's, and nothing
+  the memory says hangs on it.

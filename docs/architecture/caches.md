@@ -70,12 +70,12 @@ O(1) over a persistent cursor. It has two settings:
 
 - **`_contentCache`** (32 MB): what a node's bytes say to the kernel
   (`contentOf`), kept for the session, never invalidated: a node's bytes do not
-  change. Company signatures (64 MB, `sema.ts`): re-drawn from the id on a miss.
-  The store's re-derived gists (16 MB): folded from stored kids. The fold's
-  turns, extents and gram names (`position.ts`, `kernel.ts`) are functions of
-  their key or scratch emptied by stamp, and so is what a climb walks with, met
-  and to visit (`idset.ts`): made for each, it was half of all a question
-  allocated.
+  change. Company signatures (64 MB, `sema.ts`): re-drawn from the hash of its
+  bytes on a miss. The store's re-derived gists (16 MB): folded from stored
+  kids. The fold's turns, extents and gram names (`position.ts`, `kernel.ts`)
+  are functions of their key or scratch emptied by stamp, and so is what a climb
+  walks with, met and to visit (`idset.ts`): made for each, it was half of all a
+  question allocated.
 - **`_depositTrees` / `_depositLens`**: up to 8 folds, keyed by their bytes,
   written only by conversational deposits, so a growing context re-folds only
   its suffix (`fold-contract.md`). Both reset past 64 lengths.
@@ -86,12 +86,12 @@ O(1) over a persistent cursor. It has two settings:
   past the budget (`test/137.8`). The climb's reach (32 MB; a saturated climb
   gives its verdict and no roots, `test/27`) and what is read off the store
   alone, whatever the question (`derivedTable`, 16 MB), charge an entry when set
-  (`MemoMap`). How many contexts a window reaches, how many forms hold it and in
-  how many places it stands are kept there under a trace too: whoever asks
-  reports no climb. One outlives writes: the forms holding each unit a profile
-  asked about (`holding`), kept exact by every form learnt after (`test/194.8`),
-  and climbed again past a million units. Probe entries and the junction walk's
-  reads (`walkCache`) drop at 100K entries.
+  (`MemoMap`). How many contexts a window reaches and how many forms hold it are
+  kept there under a trace too: whoever asks reports no climb. One outlives
+  writes: the forms holding each unit a profile asked about (`holding`), kept
+  exact by every form learnt after (`test/194.8`), and climbed again past a
+  million units. Probe entries, what the holders walk reads (`walkCache`) and
+  when each form was learnt (`learntAt`) drop at 100K entries.
 
 Per-response memos are in `memoization.md`.
 

@@ -24,8 +24,8 @@
 // meter hooks when a response's meter is open — there is no second instrument.
 //
 // WHAT THIS IS NOT.  Exact content addressing, not fuzzy keyword search: a query
-// shares results with a stored note when it shares actual chunk-aligned content
-// with it.  An arbitrary mid-word fragment resolves to nothing, and the honest
+// shares results with a stored note when it writes a form or a window of it,
+// wherever it stands.  Less than a window resolves to nothing, and the honest
 // answer there is "nothing matched" — which is why `sampleCorpus` exists, and
 // why the miss is reported as a STATE rather than as prose (the text helper
 // turns it into words).
@@ -66,7 +66,7 @@ export type CorpusMiss = "matched" | "nothing-resolved" | "no-continuations";
 
 export interface CorpusResult {
   pairs: CorpusPair[];
-  /** Query subtrees that content-addressed to a real stored node. */
+  /** Sites and windows of the query the climb went up from. */
   resolved: number;
   /** Distinct edge-bearing contexts the climb reached. */
   reached: number;
@@ -106,8 +106,8 @@ function pairOf(
 /** Which stored notes does this query reach?  BYTES in, BYTES out.
  *
  *  Exact content addressing through the machinery that already exists: the
- *  query's recognised sites are the resolved subtrees, the climb goes up from
- *  the biggest first, and a pair is a context that carries a continuation. */
+ *  query's recognised sites and rarest windows are what resolved, the climb goes
+ *  up from those that say most first, and a pair is a context that carries a continuation. */
 export function searchCorpus(
   ctx: MindContext,
   queryBytes: Uint8Array,
@@ -216,9 +216,9 @@ export function searchCorpus(
 
 /** Browse real pairs, striding the hashes of the stored forms so the sample is
  *  spread rather than one local cluster: a form stands there by its content,
- *  where the id space is as wide as the pieces the cut left.  DETERMINISTIC: `from` is the caller's own offset, so
- *  browsing twice with different offsets shows different notes without a random
- *  draw (determinism.md). */
+ *  where the id space is as wide as the pieces the cut left.  DETERMINISTIC:
+ *  `from` is the caller's own offset, so browsing twice with different offsets
+ *  shows different notes without a random draw (determinism.md). */
 export function sampleCorpus(
   ctx: MindContext,
   limit?: number,

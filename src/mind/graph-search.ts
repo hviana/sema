@@ -1297,7 +1297,7 @@ export class GraphSearch {
     // ── connector rule (the BRIDGE, in-search) ──────────────────────────
     // A connector keyed `L,R` carries everything a learnt whole holds BETWEEN
     // answer L and answer R — for an N-ary whole, that includes the interior
-    // answers (see {@link Mind.resolveGroupConnectors}).  Splicing it joins L and
+    // answers (see {@link ConnectorLicence}).  Splicing it joins L and
     // R into one recognised span L+connector+R, priced inside the search.  The
     // rule fires for ADJACENT parts (R begins where L ends) AND across a gap that
     // is ITSELF wholly recognised (an interior answer absorbed into the whole,

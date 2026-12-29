@@ -220,8 +220,8 @@ const hubWindowMemo = new LifeMemo<WeakMap<Uint8Array, Uint8Array>>(() =>
   new WeakMap()
 );
 
-/** Whether the store holds every window of `bytes`, and each climbs to more forms
- *  than a hub may: common to too many, it tells none, though no other is
+/** Whether the store holds every window of `bytes`, and each climbs to more
+ *  contexts than a hub may: common to too many, it tells none, though no other is
  *  proposed; nor does less than a window. */
 export function framing(
   ctx: MindContext,
@@ -232,7 +232,7 @@ export function framing(
   return common.length > 0 && bytes.length - W + 1 - common.length < least;
 }
 
-/** Where the windows of `bytes` stand that climb to more forms than a hub may.
+/** Where the windows of `bytes` stand that climb to more contexts than a hub may.
  *  What many lead to and one form alone holds is told, and frames nothing. */
 function commonWindows(ctx: MindContext, bytes: Uint8Array): number[] {
   return [...windowIds(ctx, bytes)]

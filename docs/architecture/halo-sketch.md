@@ -77,8 +77,8 @@ store; gist comparisons do not (`determinism.md`).
 
 ## Where halos are read
 
-A span that is no node has a company too: `spanHalo` bundles the halos of the
-oldest contexts that hold it whole and lead on.
+A span that no deposit learnt whole has a company too: `spanHalo` bundles the
+halos of the oldest contexts that hold it whole and lead on.
 
 | Use                                                                                                     | Gate                        |
 | ------------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -107,5 +107,6 @@ read, and `resonateHalo` is the capped ANN query.
   their constituents.
 - `test/77` — a profile stops at the representation's capacity, and its reads do
   not grow with the partner or the corpus.
+- `test/196` — a form's kin are the same wherever the fold cut it.
 - `test/47` — CAST's halo tier stands alone only at the concept threshold.
 - `test/35-ivf` — the RaBitQ-IVF contract under the halo index.

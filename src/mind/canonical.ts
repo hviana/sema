@@ -141,8 +141,8 @@ export function keyEnds(
 
 /** The content-addressed id of the W-window of `bytes` at offset `o`, or
  *  null when none was interned — THE window identity every W-window reading
- *  of the engine asks (commonness, scaffolding, anchors, shared content).  Memoised per byte array and store state, offset by
- *  offset, so a reader that stops early pays only for what it read and a
+ *  of the engine asks (commonness, scaffolding, anchors, shared content).
+ *  Memoised per byte array and store state, offset by offset, so a reader that stops early pays only for what it read and a
  *  second reader of the same bytes pays nothing. */
 export function windowAt(
   ctx: MindContext,

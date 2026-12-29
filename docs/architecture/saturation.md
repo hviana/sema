@@ -31,9 +31,11 @@ saturations, each exact below its threshold (`bound = √N` contexts):
 A wide list of parents or containers is no stop: it counts the _places_ of a
 window, which are the cut's, not the _contexts_ it reaches, and a window one
 experience repeats stands in many places and is common to nobody. The contexts
-it reaches are those that hold it, wherever each was cut (`test/194`). A reader
-that needs holders of a longer span checks their bytes (`heldElsewhere`: `held`,
-`apart`, or `saturated`, on which the caller abstains).
+it reaches are those that hold it, wherever each was cut (`test/194`). Who holds
+a node longer than a window no link says: its rarest window proposes and the
+bytes decide, over the oldest `readAllowance` forms alone where its every window
+is common (`formsWriting`; `heldElsewhere`: `held`, `apart`, or `saturated`, on
+which the caller abstains).
 
 Below every stop, the walk equals the unbounded climb, and its work is
 `O(bound)` contexts, parents and containers read in pages that double. A climb
