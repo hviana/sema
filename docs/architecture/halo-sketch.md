@@ -26,10 +26,10 @@ collocation (parts of one context at 0.74) over use (0.19).
 ## Company by type, not by token — the profile
 
 A partner's own signature (`companySignature`, a random unit vector seeded by
-its node id) records a token: "occurred near node #4711992". Whole deposits
-almost never recur, so by tokens alone genuine synonyms are quasi-orthogonal:
-the best distributional sibling of `Eiffel Tower` scores 0.146 against a bar of
-0.516.
+the hash of its bytes) records a token: "occurred near this very deposit". Whole
+deposits almost never recur, so by tokens alone genuine synonyms are
+quasi-orthogonal: the best distributional sibling of `Eiffel Tower` scores 0.146
+against a bar of 0.516.
 
 So `companyProfile` superposes the partner's own signature with the signatures
 of its **bottom-k constituents**: the `k = profileCapacity(D) = ⌊√D⌋` windows of
@@ -49,7 +49,7 @@ of its **bottom-k constituents**: the `k = profileCapacity(D) = ⌊√D⌋` wind
   unit that dominates the partner, because that unit is the partner itself. A
   byte atom is no unit.
 
-Every term is a seeded function of a node identity, never of a gist, so spelling
+Every term is a seeded function of an identity, never of a gist, so spelling
 cannot leak into use. Two partners sharing `j` of `k` superposed constituents
 meet at `j/(1+k)`. As `N` grows, which terms are excluded as hubs may change,
 never which units are read.
@@ -71,8 +71,9 @@ many they are, and the same episodes in any order are the same row.
 A halo re-enters the index when its mass is at most 4 or a power of two, so
 index writes are `O(log mass)`.
 
-Signatures are keyed on node ids, so halo comparisons survive a Mind seeded
-unlike its store; gist comparisons do not (`determinism.md`).
+Signatures are keyed on content, where a node id would follow how many pieces
+the cut had left before it, so halo comparisons survive a Mind seeded unlike its
+store; gist comparisons do not (`determinism.md`).
 
 ## Where halos are read
 

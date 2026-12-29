@@ -57,25 +57,20 @@ name's subtree inside its own contexts.
 
 ## Junction ascent — guards against a budget (`mind/junction.ts`)
 
-`junctionContainersFrom` keeps three disciplines apart, and ends at `bound`
-containers found:
+A container holds both sides, so it holds the window of the two that singles
+them out: `junctionContainers` climbs from that one, and ends at `bound`
+containers found.
 
-- **Phrase-scale reads.** `maxContainer + 1` bytes per visit, a node past the
-  cap pruning its branch, and `W` levels above the seeds.
-- **Hub guards, which are true saturations.** A node is not expanded through its
-  parents, or its containers, where they are more than `bound`.
-- **The expansion budget, a net.** At most `bound · W` pops a walk,
-  `readAllowance · W` shared across a synonym tier's walks, and `k · W` per tier
-  of the cross-region binding past the atom-hub scale. Running out is an
-  abstention (`junctionBudgetExhausted`), and the search falls through to the
-  resonance tier.
+- **Phrase-scale reads.** `maxContainer + 1` bytes a form; a longer one is none.
+- **The net.** At most `readAllowance` forms a walk, or shared across a synonym
+  tier's walks, and `k · W` per tier of the cross-region binding past the
+  atom-hub scale. Running out is an abstention (`junctionBudgetExhausted`), and
+  the search falls through to the resonance tier.
 
-Two stops would be unsound:
-
-- **The width of the cone**, since a junction's container is legitimately
-  reached across many structures.
-- **One side's cone exhausted**, since a seed that is a fold sub-node of the
-  container reaches it alone (`cold or hot` from `cold`).
+Every net is counted in **forms, the oldest first** (`formsAbove`,
+`mind/holders.ts`), never in nodes, levels or a node's rows: how many nodes
+stand between a window and a form is where the fold cut it, and by it one memory
+would abstain where another, taught the same, answers (`test/196`).
 
 ## A shared opening is nobody's evidence
 

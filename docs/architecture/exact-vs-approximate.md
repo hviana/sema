@@ -65,7 +65,7 @@ Six ladders run exact first and the approximate last; an earlier tier is
 preferred and never overridden. A new matcher is a tier of the shared family
 (`match-project.md`), gated in `geometry.ts`, never by a private `score >= k`.
 
-- `resolve` (`mind/primitives.ts`): exact fold → canonical class
+- `resolve` (`mind/primitives.ts`): the form learnt whole → its canonical class
   (`canonResolve`, hash-then-verify).
 - `locate` (`mind/match.ts`): exact bytes → halo role (`substitutionGrade`).
 - `alignGraded` (`mind/match.ts`): literal `W`-gram runs → halo-matched sites,
@@ -76,8 +76,8 @@ preferred and never overridden. A new matcher is a tier of the shared family
   → two synonyms → `structuralResonance` (an imagined whole: hardest gate, no
   byte containment).
 - `chooseNext` (`mind/choice.ts`): a continuation the question names
-  (`evidence.md`) → distributional support (`prevCount`, then halo mass) →
-  first-inserted.
+  (`evidence.md`) → distributional support (`prevCount`, then halo mass) → first
+  learnt.
 
 ## Asymmetries in attention
 

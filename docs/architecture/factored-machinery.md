@@ -34,9 +34,10 @@ settles; its own document says why.
   (`bounded-reads.md`).
 - `edgeAncestors` over `sharedReachMemo` (`mind/traverse.ts`): the climb from a
   node to the contexts above it.
-- `holdersFrom` (`mind/holders.ts`): the ascent that says who holds a span, for
-  the junction, the windows and the roles.
-- `rarestWindow` (`mind/windows.ts`): the window that singles a span out, where
+- `holdersFrom` (`mind/holders.ts`): the ascent that says who holds a span, the
+  oldest forms first, for the junction, the windows and the roles; and
+  `formsNear`, the forms a vector proposes.
+- `rarestWindow` (`mind/traverse.ts`): the window that singles a span out, where
   a climb from one window of it starts.
 
 ## Which continuation, and what stands for what

@@ -107,10 +107,11 @@ in `exactNode` and `foldTree`, and an unnamed child does not settle the
 question: by the children alone, a dialogue turn asked verbatim could resolve to
 nothing.
 
-A name found only through the bytes is a flat entry, not a learnt structure. In
-that case `resolve` also asks the canonical class (`exactNaming`'s `byBytes`)
-for the member that leads somewhere. That class is an optional capability
-(`store.md`), and its candidates are hash-then-verified.
+A node is not a form. `exactNode` names whatever the store holds, pieces
+included, and a piece is there or not as the cut fell; `resolve` names only what
+a deposit learnt whole, else the member of the canonical class that was. That
+class is an optional capability (`store.md`), and its candidates are
+hash-then-verified.
 
 ## Canonical windows — finding a span whatever the fold did
 

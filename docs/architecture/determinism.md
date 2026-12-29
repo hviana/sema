@@ -27,25 +27,25 @@ keeps the seed it was folded under: a mind given none adopts the store's
 - the **keyring of seats** (`makeKeyring`) is drawn from the seed in `Mind`;
 - the **vector indexes** (`rabitq-ivf`) are seeded by a constant of the store,
   and what they hold follows the order of insertion;
-- **company signatures** are seeded by node id (`companySignature`), not by the
-  seed or by observation order. That is why halo comparisons survive a change of
-  seed while gist comparisons do not (`halo-sketch.md`).
+- **company signatures** are seeded by the partner's bytes (`companySignature`),
+  not by the seed, the cut or observation order. That is why halo comparisons
+  survive a change of seed while gist comparisons do not (`halo-sketch.md`).
 
 ## Ties are broken by the corpus
 
-Every choice bottoms out in a fixed order, and the fallback is
-**first-inserted**: the lowest node id, or the `LIMIT 1` insertion order. Never
-last-inserted, because that would make an answer depend on recency instead of
-evidence. The order of teaching is part of what was taught, and a correction
-prevails only by evidence.
+Every choice bottoms out in a fixed order, and the fallback is **first learnt**:
+the place of a form's first edge (`learntAt`). Not its node id, as old as the
+first deposit whose fold left those bytes as a piece. Never the last, because
+that would make an answer depend on recency instead of evidence. The order of
+teaching is part of what was taught, and a correction prevails only by evidence.
 
 - **`chooseNext` / `guidedFirst`** (`choice.ts`) try three things in turn: a
   continuation the question names (`evidence.md`); then distributional support,
-  `prevCount` and then halo mass; then first-inserted.
+  `prevCount` and then halo mass; then first learnt.
 - **`chooseAmong`** takes what the candidate and the question explain of one
   another (`mutual`), over at most `hubCap`, and resolves ties by stable scan.
 - **The junction bridge** takes the container the question explains best, then
-  the shortest interior, then the lowest node id.
+  the shortest interior, then the first learnt.
 - **A vector index** ranks by distance, then by the lowest id.
 
 When you add a choice among equals, name its tie-break explicitly and make it

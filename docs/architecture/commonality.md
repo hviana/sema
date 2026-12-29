@@ -47,9 +47,9 @@ be one form's alone.
 **Forms: which learnt wholes hold a window.**
 
 - Measure: `formsHolding`, the forms learnt whole above the window, each once
-  however often it writes it and wherever its cuts fell. The places it stands in
-  (`windowRarity`: chunks and parents) are the fold's reuse: they order what is
-  read, and say nothing of who shares it.
+  however often it writes it and wherever its cuts fell. What is longer than a
+  window stands under a form only where a fold reused it, so its rarest window
+  proposes who holds it and the bytes decide (`formsWriting`).
 - Cut (`scaffolds`, `hubWindows`): more than `readAllowance = max(√N, W²)` forms
   is scaffolding: on a store of a few facts `√N` alone would call every window
   so. A window the store never saw is none.
