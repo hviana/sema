@@ -387,11 +387,24 @@ export function framing(
   return common.length > 0 && bytes.length - W + 1 - common.length < least;
 }
 
-/** Where the windows of `bytes` stand that climb to more forms than a hub may. */
+/** Where the windows of `bytes` stand that climb to more forms than a hub may.
+ *  What many lead to and one form alone holds is told, and frames nothing. */
 function commonWindows(ctx: MindContext, bytes: Uint8Array): number[] {
   return [...windowIds(ctx, bytes)]
-    .filter(([, id]) => contextsOf(ctx, id) === Infinity)
+    .filter(([, id]) => contextsOf(ctx, id) === Infinity && !heldByOne(ctx, id))
     .map(([at]) => at);
+}
+
+/** Whether one form alone holds a window: a chain of holders to a top. */
+function heldByOne(ctx: MindContext, id: number): boolean {
+  for (let x = id;;) {
+    const above = new Set([
+      ...ctx.store.containersSlice(x, 0, 2),
+      ...ctx.store.parentsFirst(x, 2),
+    ]);
+    if (above.size !== 1) return above.size === 0;
+    [x] = above;
+  }
 }
 
 /** The bytes of `n` that no window stands on but those at `among`: every byte
