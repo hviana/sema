@@ -580,6 +580,8 @@ test("G2: a context's opening is read once per question, however many pieces lea
     for (let i = 0; i + 1 < turns.length; i++) {
       context += (i > 0 ? "\n" : "") + turns[i];
       await mind.ingest(context, turns[i + 1]);
+      // Learnt on its own too, a turn inherits what the exchanges it ends led to.
+      await mind.ingest(turns[i], turns[i + 1]);
     }
   }
   await mind.respondText("Please, " + ORDER.slice(0, 5).join("\n"));

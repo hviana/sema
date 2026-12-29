@@ -30,12 +30,12 @@ import {
   cachedPrevCount,
   contentAt,
   getStructCache,
-  heldWithin,
   leadsTo,
 } from "./traverse.js";
-import { damageLeaves, phraseCap } from "../geometry.js";
+import { chainReach, damageLeaves, phraseCap } from "../geometry.js";
 import { hubBound, hubCap, readAllowance } from "./scale.js";
 import { hubWindows, scaffoldSpans } from "./windows.js";
+import { indexOf } from "../bytes.js";
 import { offsetCanon, orderedRuns } from "./align.js";
 import { rNode } from "./trace.js";
 import { read, resolve } from "./primitives.js";
@@ -255,24 +255,22 @@ export function chainNext(ctx: MindContext, id: number): number | undefined {
   return undefined;
 }
 
-/** A FRAGMENT ANSWERS OTHER QUESTIONS.  A recognised form that sits inside
- *  other forms (it has structural parents or containers) holds continuations
- *  because the forms it is a piece of were asked — suffix inheritance gives
- *  `f death` the answer of every `… place of death` question, and `director`
- *  the answer of every `… director` one.  Choosing one of several such
- *  continuations by popularity voices some other question's answer.  A
- *  fragment with several continuations leads somewhere FOR THIS QUESTION only
- *  when the question names one (the exact tier below).  So does a fragment
- *  with ONE continuation that no deposit learnt whole (`learntWhole`): every
- *  continuation it holds is inherited, and which one depends on deposit order
- *  (`ther` carried only the last `… mother` fact it was found reused in).  Nor
- *  does what tells its facts apart name one ({@link saidApart}): that says which
- *  fact of a thing is asked, and what a piece inherits is of several — `here` in
- *  `Where was the director of …?` is no `The Gentleman from Nowhere`.  A form
- *  learnt whole (`Tell me about X`'s `X`, a defined term) keeps its one
- *  continuation.  A form that is (nearly) the whole question — not a stretch of
- *  it — is not a piece of it: the question says nothing beyond it, so its
- *  continuations answer THIS question. */
+/** A FRAGMENT ANSWERS OTHER QUESTIONS.  A form learnt whole that others end in
+ *  holds their continuations beside its own ({@link inherits}): `director` has
+ *  the answer of every `… director` question told after it.  Choosing one of
+ *  several such continuations by popularity voices some other question's answer,
+ *  so it leads somewhere FOR THIS QUESTION only when the question names one (the
+ *  exact tier below).  So does a form no deposit learnt whole (`learntWhole`),
+ *  whatever it holds.  Nor does what tells its facts apart name one ({@link
+ *  saidApart}): that says which fact of a thing is asked, and what a piece
+ *  inherits is of several — `here` in `Where was the director of …?` is no `The
+ *  Gentleman from Nowhere`.  A form learnt whole (`Tell me about X`'s `X`, a
+ *  defined term) keeps its one continuation, and of several of its own the best
+ *  supported, unless the question holds what led to it ({@link toldInside}).
+ *  Whether the cut left a form as a piece of another says nothing of it.  A form
+ *  that is (nearly) the whole question — not a stretch of it — is not a piece of
+ *  it: the question says nothing beyond it, so its continuations answer THIS
+ *  question. */
 export function answersOtherQuestions(
   ctx: MindContext,
   id: number,
@@ -282,13 +280,14 @@ export function answersOtherQuestions(
   if (asked === null || asked.of - siteLen < ctx.space.maxGroup) return false;
   const nx = ctx.store.nextFirst(id, 2);
   if (nx.length === 0) return false;
-  if (!heldWithin(ctx, id) && !subjectOfSeveral(ctx, id)) return false;
+  const cap = phraseCap(asked.of, ctx.space.maxGroup);
   if (
-    nx.length < 2 && ctx.store.learntWhole(id) &&
-    !scaffoldingForm(ctx, id, siteLen)
-  ) {
-    return false;
-  }
+    ctx.store.learntWhole(id) &&
+    (nx.length < 2
+      ? !scaffoldingForm(ctx, id, siteLen)
+      : !nx.some((fact) => inherits(ctx, id, fact, cap)) &&
+        !subjectOfSeveral(ctx, id) && !toldInside(ctx, id, asked.bytes))
+  ) return false;
   const { named, several, byFacts } = askedEntry(
     ctx,
     id,
@@ -297,9 +296,22 @@ export function answersOtherQuestions(
   );
   return named === null || several === true ||
     byFacts === true &&
-      named.every((fact) =>
-        inherits(ctx, id, fact, phraseCap(asked.of, ctx.space.maxGroup))
-      );
+      named.every((fact) => inherits(ctx, id, fact, cap));
+}
+
+/** Whether the question writes what leads to `id` beside it: `id` is then what
+ *  the question was told already, and what follows it a hop past that
+ *  ({@link chainNext}). */
+function toldInside(
+  ctx: MindContext,
+  id: number,
+  question: Uint8Array,
+): boolean {
+  return ctx.store.prevFirst(id, chainReach(ctx.space.maxGroup)).some((p) =>
+    p !== id &&
+    ctx.store.contentLen(p, question.length + 1) <= question.length &&
+    indexOf(question, offsetCanon(ctx, read(ctx, p)), 0) >= 0
+  );
 }
 
 /** AN ANSWER TO ANOTHER QUESTION, VOICED BY ANOTHER ROAD: `answer` is a
@@ -351,14 +363,14 @@ export function answersUnasked(
   );
 }
 
-/** Whether `id` is a SUBJECT OF SEVERAL QUESTIONS: a whole form, no piece of
- *  others, each of whose (first two) continuations is also established by a
+/** Whether `id` is a SUBJECT OF SEVERAL QUESTIONS: a form learnt whole,
+ *  each of whose (first two) continuations is also established by a
  *  context that writes it and more ({@link eachMoreSpecific}).  Which of them
  *  the question names may be read only off the climb's points (a use names
  *  the whole question's own thing), so a reader that refuses such a subject
  *  before the points are shown reads them again after (`readsPoints`). */
 export function subjectOfSeveral(ctx: MindContext, id: number): boolean {
-  return id >= 0 && !heldWithin(ctx, id) &&
+  return id >= 0 && ctx.store.learntWhole(id) &&
     eachMoreSpecific(ctx, id, ctx.store.nextFirst(id, 2));
 }
 

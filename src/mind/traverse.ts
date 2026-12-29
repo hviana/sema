@@ -190,10 +190,10 @@ export function cachedHasParents(
   return v;
 }
 
-/** A PIECE: a node some larger form holds — a chunk of it (parents) or a span
- *  inside it (containers).  What a deposit interned whole is held by none — a
- *  TOP, the form an instance, a fact or a pivot is read from.  Every reading
- *  of "is this a piece of something bigger" asks this one predicate. */
+/** Whether a climb leads up from a node: some larger one holds it, as a chunk
+ *  (parents) or a span inside (containers).  Which forms the cut left so says
+ *  nothing of them: the form an instance, a fact or a pivot is read from is one
+ *  learnt whole (`Store.learntWhole`). */
 export function heldWithin(ctx: MindContext, id: number): boolean {
   return cachedHasParents(ctx, id, getStructCache(ctx)) ||
     ctx.store.hasContainers(id);
@@ -217,11 +217,9 @@ const climbing: number[] = [], bearing: number[] = [];
 /** Climb the structural DAG from a node to its edge-bearing ancestor contexts.
  *  Ascent stops at hub nodes ({@link readAllowance}) — their reach is
  *  non-discriminative.  It climbs from the start node, its structural parents and
- *  from the chunks it overlaps (its containment rows): how many places hold a
+ *  the smallest nodes that hold it (its containment rows): how many places hold a
  *  window says nothing of how many experiences do, so only these are counted,
- *  and a window's reach is its NEIGHBOURHOOD's:
- *  a window beside a common chunk inherits that commonness, and the climb relies
- *  on it (saturation.md).
+ *  and they are the ones that write it, wherever each was cut (saturation.md).
  *
  *  `memo`, when given, caches whole climbs by start id for the duration of ONE
  *  query (the store is read-only while a query is in flight, so a climb is a

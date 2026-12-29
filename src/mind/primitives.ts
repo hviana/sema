@@ -49,14 +49,14 @@ export function perceive(
       ctx.meter.perceptions++;
       ctx.meter.perceivedBytes += bytes.length;
     }
-    const tree = bytesToTree(ctx.space, ctx.alphabet, bytes);
+    const tree = bytesToTree(ctx.alphabet, bytes);
     memo?.set(key, tree);
     return tree;
   }
   if (Array.isArray(input)) {
-    return gridToTree(ctx.space, ctx.alphabet, stackGrids(input));
+    return gridToTree(ctx.alphabet, stackGrids(input));
   }
-  return gridToTree(ctx.space, ctx.alphabet, input as Grid);
+  return gridToTree(ctx.alphabet, input as Grid);
 }
 
 /** The DEPOSIT-shaped perceive: bit-identical to what inference computes for the
@@ -85,7 +85,7 @@ export function perceiveDeposit(
       break;
     }
   }
-  const folded = contentFoldIncremental(ctx.space, ctx.alphabet, bytes, prev);
+  const folded = contentFoldIncremental(ctx.alphabet, bytes, prev);
   // Only a CONVERSATIONAL deposit writes the cache: reuse is sound for any
   // deposit, but the budget is 8 entries and a corpus of unrelated facts would
   // evict the live chains for nothing.
@@ -239,7 +239,6 @@ export function exactNaming(
   if (ctx.meter) ctx.meter.identityBytes += bytes.length;
   let byBytes = false;
   const id = contentIdentity(
-    ctx.space,
     bytes,
     (from, to) =>
       to - from === 1

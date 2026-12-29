@@ -15,7 +15,7 @@
 import type { MindContext } from "../types.js";
 import type { Held } from "../held.js";
 import type { Content } from "../../kernel.js";
-import { read } from "../primitives.js";
+import { read, resolve } from "../primitives.js";
 import { argmaxBy } from "../choice.js";
 import { offsetCanon } from "../align.js";
 import {
@@ -238,16 +238,19 @@ export async function counterfactualTransfer(
 
   // ── REDIRECTION ────────────────────────────────────────────────────
   // The substitute is named from its opening, past where the dominant is written,
-  // which only leaves the place its answer had.  One the question writes in full
-  // asks for its own answer, and two written so, but for damage, or told the same
-  // way, are both asked of.
-  const redirected = held.full(dominant.anchor) ? undefined : argmaxBy(
+  // which only leaves the place its answer had.  One of which the question writes
+  // the opening alone is another question, unless its fact tells of what is
+  // written; one it writes in full, and goes on past, asks for its own answer;
+  // and two written so, but for damage, or told the same way, are both asked of.
+  const redirected = held.goesPast(dominant.anchor) ? undefined : argmaxBy(
     pairs.filter(({ first, second, secondNamed }) => {
       if (
         first !== dominant ||
         !held.names(second.anchor, proposed, secondNamed) ||
         held.full(second.anchor) && held.asks(second.anchor, proposed) ||
-        held.writesAll(dominant.anchor) && held.writesAll(second.anchor)
+        (held.writesAll(second.anchor)
+          ? held.writesAll(dominant.anchor)
+          : !held.toldOf(second.anchor, secondNamed))
       ) return false;
       const form = offsetCanon(ctx, read(ctx, second.anchor));
       const asked = offsetCanon(ctx, query);
@@ -344,7 +347,13 @@ export async function counterfactualTransfer(
       await (swap ? joinWithBridge(ctx, b, a!) : joinWithBridge(ctx, a!, b)),
       // The analogy, and a seat for each.
       CONCEPT + STEP + STEP,
-      { reads: [dominant.anchor, pair.second.anchor] },
+      // Read off what is voiced, whichever name of it the question writes.
+      {
+        reads: [
+          resolve(ctx, a!) ?? dominant.anchor,
+          resolve(ctx, b) ?? pair.second.anchor,
+        ],
+      },
       "analogical comparison — each voiced by what establishes it",
     );
   }

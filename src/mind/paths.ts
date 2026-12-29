@@ -11,7 +11,7 @@ import {
   stepAt,
 } from "./steps.js";
 import { bytesKey, indexOf, latin1 } from "../bytes.js";
-import { capped, derivedTable, heldWithin } from "./traverse.js";
+import { capped, derivedTable } from "./traverse.js";
 import { entitiesIn } from "./entities.js";
 import { hubBound, searchReads } from "./scale.js";
 import { offsetCanon } from "./align.js";
@@ -219,7 +219,7 @@ function arrivesAt(
   if (prev === null) return false;
   if (prev.length * prev.length > allowance) return null;
   const holders = prev
-    .filter((c) => c !== except && !heldWithin(ctx, c))
+    .filter((c) => c !== except && ctx.store.learntWhole(c))
     .map((c) => read(ctx, c, formCap + 1));
   if (holders.length === 0) return false;
   // An entity is stood on as the fact that reached it spells it, and a
@@ -272,7 +272,7 @@ function stepsInto(
   const steps: Step[] = [];
   let fact: Uint8Array | undefined;
   for (const c of prev) {
-    if (heldWithin(ctx, c) || c === except) continue;
+    if (!ctx.store.learntWhole(c) || c === except) continue;
     const step = stepAround(read(ctx, c, formCap + 1), bytes);
     if (step === null || emptyStep(step)) continue;
     if (fact === undefined) {

@@ -41,7 +41,7 @@ import type { MindContext } from "../types.js";
 import type { FrameInstance, Projection } from "../match.js";
 import { distinct, follow, substituteAll } from "../match.js";
 import { resolve } from "../primitives.js";
-import { heldWithin, leadsTo } from "../traverse.js";
+import { leadsTo } from "../traverse.js";
 import { offsetCanon } from "../align.js";
 import { scaffoldSpans } from "../windows.js";
 import { AGREEMENT, dominates, twoQuanta } from "../../geometry.js";
@@ -332,8 +332,8 @@ function readParts(votes: readonly Vote[], length: number): Parts[] {
  *  A PRECEDENT is a proposed form that leads somewhere and shares a window with
  *  the question past its frame.  Scaffolding is nobody's evidence
  *  (commonality.md): `LEITE DE COCO FRASCO 500ML` shares `FRASCO … 500ML` with
- *  `CRISTAL FRASCO C/500ML` and none of what tells them apart.  A piece inherits
- *  its wholes' edges (`heldWithin`), so `ACAO` held in any question names a
+ *  `CRISTAL FRASCO C/500ML` and none of what tells them apart.  What no deposit
+ *  learnt whole (`learntWhole`), as `ACAO` held in any question, names a
  *  stranger's code: it is one only where it explains most of the question.  And
  *  one whose continuation is told of what it varies in ({@link tellsOfFiller})
  *  testifies of its own filler: it shows nothing, and takes nothing from the
@@ -380,7 +380,7 @@ async function bindPrecedent(
     const said = clipped(inst.matched.filter(([a, b]) => b - a >= W), telling);
     if (
       said.length === 0 ||
-      (heldWithin(ctx, inst.id) &&
+      (!ctx.store.learntWhole(inst.id) &&
         !explainsMost(asked, inst.matched, scaffold))
     ) continue;
     const to = await follow(ctx, inst.id, pre.content);

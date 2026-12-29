@@ -15,36 +15,36 @@ context does not resolve to what it was trained as, and must be aligned byte
 against byte instead. Conversation state (`ConversationState`, `answeredSpans`,
 `currentTurnStart`) is API metadata: the fold takes the bytes and nothing else.
 
-## The boundary rule — `contentLevels`
+## The boundary rule — `closings`
 
-`contentLevels` is the one boundary rule; `contentBoundaries` projects it.
+`closings` is the one rule, for bytes and for the groups above them alike;
+`contentBoundaries` projects it over the bytes.
 
-- **Cuts.** A rolling hash runs over a bounded window of the bytes; a cut falls
-  where it vanishes and the `GAP` places before did not. A cut is level `L` when
-  the hash vanishes mod `W^(L+1)`, so level-`L` cuts nest inside level-`(L−1)`
-  cuts, and a level-`L` span holds about `W^L` segments.
-- **Segments.** Content cuts fall 3+ bytes apart (`GAP + 1`, not from `W`); a
-  segment is at most `FOLD_ARITY`, the longest gram a vector reads, one flat
-  node, cut there by force.
-- **Grouping.** `contentTree` groups segments by their level, never by count. A
-  row wider than `FOLD_ARITY` splits at its strongest cut, then at the item
-  whose bytes hash highest (`SpanHashes`), the latest of those that tie, so a
-  run of one byte folds in full groups and not into a spine.
+- **Rank.** A place ranks by the two bytes that close it (`placeRanks`). Only
+  the order of ranks is read, so there is no rate to set.
+- **The highest closes.** Of any `FOLD_ARITY` places in a row, the longest gram
+  a vector reads, the highest is a cut (_winnowing_): no node is longer, none is
+  closed by a count, and one holds 4.5 items on average.
+- **Places that tie close alike,** so what recurs is cut where it recurs. Only
+  in a run of one repeated byte does distance tell.
+- **Grouping.** `contentTree` reads the ranks of the cuts that remain by the
+  same rule, row after row, never by count.
 
 **Why content, not position.** A change moves only the cut it falls inside.
-After shifts of 1–7 bytes over 99% of the cuts survive, in prose and in random
-bytes alike, against 14.3% for a fixed grid. Grouping by index (a stride, a
-tile, a fixed-arity row) makes the same run a different subtree at a different
+After shifts of 1–7 bytes 99.8% of the cuts survive in prose, all in random and
+in periodic bytes, against 14.3% for a fixed grid. Grouping by index (a stride,
+a tile, a fixed-arity row) makes the same run a different subtree at a different
 offset.
 
-**What the rule chooses is how far a change reaches,** the four bytes of the
-register and `GAP` more. A least length counted from the previous cut, a hash
-with a longer memory, or a stride inside a segment would carry the phase of what
-stands before. The forced cut at `FOLD_ARITY` is the one a content does not
-choose; it ends at the next one the content does. The scale of a segment is the
-flat unit of recognition and of the climb's regions, so a change of it is a
-change of what they read. A second copy of the hash loop lets the write side and
-the read side drift without a type error.
+**What the rule chooses is how far a change reaches,** a node's length each way
+and the two bytes of a rank; appending moves no cut (`test/194`). A length
+counted from the previous cut, least or most, a rank with a longer memory, or a
+stride inside a segment would carry the phase of what stands before. Nor does
+anything the memory says of a form read where the cut fell: a form is one learnt
+whole (`learntWhole`), and a piece the cut left inherits no edge. The scale of a
+segment is the flat unit of recognition and of the climb's regions, so a change
+of it is a change of what they read. A second copy of the rule lets the write
+side and the read side drift without a type error.
 
 ## The vector is a function of the bytes too
 
@@ -57,7 +57,8 @@ g = Σᵢ R(i) · Σₘ Pₘ · Cₘ(the m−1 bytes before i) · v(bᵢ) / Nₘ
 - **Position and content follow one scale law.** The wavelengths of `R` are
   log-uniform over `W … W⁵`, the gram lengths `m` are `W/2, W, 2W`. This `W` is
   the fold's own, fixed: a mind configured with another window
-  (`geometry.maxGroup`) builds other trees, and the same vectors.
+  (`geometry.maxGroup`) builds the same trees and the same vectors, and indexes
+  other windows.
 - **A context is its bytes and how far back each stands.** Each byte permutes
   the coordinates by a map of its own at each distance, so the order of a
   context is in the maps, not in whether two of them commute. Two contexts read
@@ -115,7 +116,7 @@ for the member that leads somewhere. That class is an optional capability
 Besides its tree, every deposit interns flat nodes:
 
 - its whole stream;
-- each window of `W−1` and `W` bytes, contained by the chunks it overlaps
+- each window of `W−1` and `W` bytes, held by the smallest node that spells it
   (`canonicalWindows`, `indexSubSpans`).
 
 Recognition's sweep probes every span within `W⁴ + 2·FOLD_ARITY` of every start

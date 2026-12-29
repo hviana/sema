@@ -40,15 +40,26 @@ const REPLY = "Wow, you dug a trench.";
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) => new TextDecoder().decode(b);
 
+/** The bytes a tree spans. */
+const leavesOf = (t) =>
+  t.kids ? t.kids.flatMap((k) => [...leavesOf(k)]) : [...t.leaf];
+
 async function fixture() {
   const mind = new Mind({
     seed: 7,
     profile: true,
     store: new SQliteStore({ path: ":memory:" }),
   });
-  // `Clever!` interns the canonical window `ver!` FIRST, so the pair's own
-  // fold — which groups `ver` + `!` — is stored with that window as the child.
-  await mind.ingest([["Clever!", "a word"], [QUERY, REPLY]]);
+  // The bytes one group of the pair's own fold spans are interned flat FIRST, so
+  // the fold is stored with that entry as the child.
+  const group = perceive(mind, enc(QUERY)).kids.find((k) =>
+    k.kids?.some((x) => x.kids)
+  );
+  await mind.store.putBranch(
+    Array.from(leavesOf(group), (b) => -(b + 1)),
+    group.v,
+  );
+  await mind.ingest([[QUERY, REPLY]]);
   return mind;
 }
 
@@ -94,11 +105,11 @@ test("152.3 the deposit asked verbatim is answered on the exact path", async () 
   await mind.store.close();
 });
 
-/** A flat index entry for `tonight` with NO learnt structure over those bytes —
+/** A flat index entry for `somewhere tonight` with NO learnt structure over those bytes —
  *  the state the 31.7M-node store holds for it (a deposit interns the structure
  *  beside the flat copy, so the state is built through the store's own write
  *  API) — and the case-folded
- *  `Tonight`, learnt with a continuation. */
+ *  `Somewhere Tonight`, learnt with a continuation. */
 async function byteOnly() {
   const mind = new Mind({
     seed: 7,
@@ -106,11 +117,11 @@ async function byteOnly() {
     store: new SQliteStore({ path: ":memory:", D: 1024, maxGroup: 4 }),
   });
   await mind.ingest([[
-    "Tonight",
-    "The composer of Tonight is Leonard Bernstein.",
+    "Somewhere Tonight",
+    "The composer of Somewhere Tonight is Leonard Bernstein.",
   ]]);
   await mind.store.putBranch(
-    Array.from(enc("tonight"), (b) => -(b + 1)),
+    Array.from(enc("somewhere tonight"), (b) => -(b + 1)),
     new Float32Array(1024).fill(1 / 32),
   );
   await mind.buildCanonIndex();
@@ -121,11 +132,11 @@ test("152.4 a name found only through the bytes still asks the canonical class",
   const mind = await byteOnly();
   mind.beginResponse(undefined, textCanon);
   try {
-    const named = exactNaming(mind, enc("tonight"));
+    const named = exactNaming(mind, enc("somewhere tonight"));
     assert.notEqual(named.id, null, "the flat entry names the bytes");
     assert.equal(named.byBytes, true, "…and nothing but the bytes names them");
-    const id = resolve(mind, enc("tonight"));
-    assert.equal(dec(mind.store.bytes(id)), "Tonight");
+    const id = resolve(mind, enc("somewhere tonight"));
+    assert.equal(dec(mind.store.bytes(id)), "Somewhere Tonight");
     assert.ok(mind.store.hasNext(id), "the class member that continues");
   } finally {
     mind.endResponse();
@@ -136,8 +147,8 @@ test("152.4 a name found only through the bytes still asks the canonical class",
 test("152.5 a query named only by bytes is answered through the form that continues", async () => {
   const mind = await byteOnly();
   assert.equal(
-    await mind.respondText("tonight"),
-    "The composer of Tonight is Leonard Bernstein.",
+    await mind.respondText("somewhere tonight"),
+    "The composer of Somewhere Tonight is Leonard Bernstein.",
   );
   await mind.store.close();
 });

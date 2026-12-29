@@ -64,15 +64,14 @@ Six invariants. Violate one and the system degrades silently — tests pin them.
 | 5 | Bounded reads                       | No graph read follows the whole corpus; each is capped at `hubBound = √N` enforced at the store via `LIMIT` reads, existence probes, and `bytesPrefix` caps | `docs/architecture/bounded-reads.md` → `src/store.ts`, `src/mind/scale.ts`                  |
 | 6 | Universal inference isonomy         | Every inference logic, now or later, treats all mechanisms alike, reading only what a candidate declares                                                    | `docs/architecture/mechanism-market.md` → `src/mechanisms.ts`, `src/mind/pipeline.ts`       |
 
-Cross-cutting contracts (single-definition, imported everywhere):
-`contentLevels` in `src/geometry.ts` is the one boundary rule;
-`src/mind/derivation.ts` the closure law, its engine (`closeOver`) and the span
-algebra; `src/mind/canonical.ts` the canonical segmentation;
-`src/mind/holders.ts` the shared content-addressed ascent; `Precomputed`
-(`src/mind/pipeline-mechanism.ts`) the per-response memo; `src/memo.ts` the
-lifetime memos; `src/meter.ts` the write-only work accounting. Ownership:
-`docs/INDEX.md`, `factored-machinery.md`. Tie-breaks are corpus-determined, not
-interchangeable (`determinism.md`).
+Cross-cutting contracts (single-definition, imported everywhere): `closings` in
+`src/geometry.ts` is the one boundary rule; `src/mind/derivation.ts` the closure
+law, its engine (`closeOver`) and the span algebra; `src/mind/canonical.ts` the
+canonical segmentation; `src/mind/holders.ts` the shared content-addressed
+ascent; `Precomputed` (`src/mind/pipeline-mechanism.ts`) the per-response memo;
+`src/memo.ts` the lifetime memos; `src/meter.ts` the write-only work accounting.
+Ownership: `docs/INDEX.md`, `factored-machinery.md`. Tie-breaks are
+corpus-determined, not interchangeable (`determinism.md`).
 
 ## 3. Where things live
 
@@ -87,7 +86,7 @@ interchangeable (`determinism.md`).
 | Vector primitives, alphabet, seats   | `src/vec.ts`, `src/alphabet.ts`, `src/sema.ts`                                                                        |
 | Perceive / resolve / read primitives | `src/mind/primitives.ts`                                                                                              |
 | Store domain logic / SQLite adapter  | `src/store.ts`, `src/store-sqlite.ts`, `src/store-wal-worker.ts` (its WAL consolidation thread)                       |
-| The graph in memory                  | `src/links.ts`, `src/records.ts`, `src/idset.ts`                                                                                      |
+| The graph in memory                  | `src/links.ts`, `src/records.ts`, `src/idset.ts`                                                                      |
 | Mechanism contract + `Precomputed`   | `src/mind/pipeline-mechanism.ts`                                                                                      |
 | Grounding decider (`think`)          | `src/mind/pipeline.ts`; pieces composed in `src/mind/composition.ts`                                                  |
 | Grounding mechanisms (one file each) | `src/mind/mechanisms/*.ts`; the ALU's own in `src/alu/src/mechanism.ts`; registered in `src/mechanisms.ts`            |

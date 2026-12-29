@@ -473,7 +473,7 @@ test("inference: the markets a question opens grow with its topics, and unknown 
     "garnet",
     "harbor",
     "indigo",
-    "juniper",
+    "jasmine",
     "kelp",
     "linden",
   ];

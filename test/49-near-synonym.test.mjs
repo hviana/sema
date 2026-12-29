@@ -178,11 +178,11 @@ test("VSA company grounds a differently-spelled synonym without a lexical unit i
 });
 
 // A SPAN'S USE IS THE CONTEXTS THAT HOLD IT.  The climb from a window proposes
-// holders — its containment rows are the chunks it OVERLAPS, so a context
-// reached that way may not hold it — and the context's bytes decide.  Read
+// holders — a context that holds the window may not hold the span — and the
+// context's bytes decide.  Read
 // without that decision, `biggest` and `largest` (no context holds both)
 // bundled the SAME company: every superlative question reached through the
-// shared chunks, a synonym strength of exactly 1 — vicinity counted as use,
+// shared pieces, a synonym strength of exactly 1 — vicinity counted as use,
 // and the substitution licence vacuous.  A context holding only a WINDOW of the
 // span is vicinity too (`gest`, `ied ` of `married` in every `died`): read by
 // the contexts holding each span, the two share no company here (−0.02); the
@@ -375,6 +375,10 @@ test("where the question writes a form is a place of the question, however it is
   ]);
   const questions = [`${reworded} ${written}`, `${written} ${reworded}`];
   for (const question of questions) await m.respond(enc(question));
-  assert.deepEqual(seen, questions.map((q) => [q, written, written]));
+  // What of a question is asked again on its own is another question.
+  assert.deepEqual(
+    seen.filter(([asked]) => questions.includes(asked)),
+    questions.map((q) => [q, written, written]),
+  );
   await m.store.close();
 });

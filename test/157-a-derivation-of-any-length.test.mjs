@@ -800,9 +800,8 @@ test("157.20 a search is charged the contexts it reads, and a fact too many esta
     (read.derivationReadsSaturated ?? 0) >= 1,
     "the crowded fact came back cut and named no step",
   );
-  // Eighteen facts of twelve contexts each (and the pieces of them that
-  // inherit the fact): more than a search may read.
-  const spent = await world(18, 12, 0, 900);
+  // Thirty facts of twelve contexts each: more than a search may read.
+  const spent = await world(30, 12, 0, 900);
   assert.ok(
     (spent.pathReadsSaturated ?? 0) >= 1,
     "the search spent its reads and read no derivation",

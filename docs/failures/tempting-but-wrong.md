@@ -81,25 +81,27 @@ shortcuts that pass review and fail the evidence.
 
 ### 6. Reading company by token
 
-- **Tempting:** a halo of whole-partner signatures; or a sketch of depth 1; or
-  one that stops at the first unit seen twice; or one that includes byte atoms.
+- **Tempting:** a halo of whole-partner signatures; or its top-level pieces; or
+  a descent that stops at the first unit seen twice; or one that includes byte
+  atoms.
 - **Refuted:** in turn, these gave synonyms at 0.146 against a 0.516 bar; no
   signal (0.0319 against a 0.0416 control); pairs that never met (0.0165 against
   0.0375); and CAST's analogy gate silenced (0.3636 to 0.2004).
-- **Instead:** a bottom-k sketch of constituents at every depth, keyed by
-  identity, with hubs and atoms excluded (`halo-sketch.md`;
+- **Instead:** the bottom-k windows a partner writes, with hubs excluded,
+  whatever the fold made of them (`halo-sketch.md`;
   `test/76-type-level-company`).
 
 ### 7. Letting a fragment speak
 
 - **Tempting:** a recognised form with continuations is evidence wherever it
   appears.
-- **Refuted:** a known fragment inherits the edges of wholes it ends. Witnessing
-  `born?` named nine strangers' birthplaces, the fragment `director` cancelled
-  the argument `Man at Bath`, and `ong)?` voiced a stranger's birthplace.
-- **Instead:** only deposited contexts establish anything, and a fragment that
-  answers other questions leads somewhere only when the question names one of
-  its continuations (`evidence.md`; `test/154`).
+- **Refuted:** a known fragment inherited the edges of wholes it ends, and which
+  fragment was known hung on the cut. Witnessing `born?` named nine strangers'
+  birthplaces, the fragment `director` cancelled the argument `Man at Bath`, and
+  `ong)?` voiced a stranger's birthplace.
+- **Instead:** only what was learnt whole leads on, and a fragment that answers
+  other questions leads somewhere only when the question names one of its
+  continuations (`evidence.md`; `test/154`).
 
 ### 8. Making scaffolding free
 

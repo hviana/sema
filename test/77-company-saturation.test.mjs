@@ -4,9 +4,8 @@
 // A superposition of m unit signatures contributes 1/m per term to any cosine
 // taken against it, so once m > √D one term moves nothing above
 // estimatorNoise(D) = 1/√D. `profileCapacity(D) = √D` is that point
-// (geometry.ts). The constituent set is stored as a bottom-k sketch keyed on
-// each unit's own identity, so membership is a property of the UNIT and not of
-// traversal order.
+// (geometry.ts). The constituents are chosen by each unit's own bytes, so
+// membership is a property of the UNIT and not of the order it was met in.
 //
 // Every check below reads the diagnostics companyProfile reports through
 // ingest's inspectRationale — if the instrumentation were decorative, T7 fails.
@@ -15,6 +14,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
+import { constituents } from "../dist/src/mind/learning.js";
 import { estimatorNoise, profileCapacity } from "../dist/src/geometry.js";
 
 /** Ingest, collecting every companyProfile diagnostic payload. */
@@ -31,8 +31,8 @@ async function ingestTraced(mind, items) {
 /** A store that counts the reads companyProfile's stopping rule performs. */
 function countingStore(opts) {
   const store = new SQliteStore(opts);
-  const counts = { get: 0, sketchGet: 0, sketchPut: 0, parentsExceed: 0 };
-  for (const m of ["get", "sketchGet", "sketchPut", "parentsExceed"]) {
+  const counts = { containersSlice: 0 };
+  for (const m of ["containersSlice"]) {
     const orig = store[m].bind(store);
     store[m] = (...a) => {
       counts[m]++;
@@ -64,33 +64,30 @@ test("T1: forward and reverse training order give identical sketches", async () 
     const { store, mind } = mk();
     await mind.ingest(items);
     // Key sketches by CONTENT, not id — ids depend on mint order by design.
-    const dec = new TextDecoder();
-    const out = new Map();
-    for (let i = 0; i < store.nodeCount(); i++) {
-      const s = store.sketchGet?.(i);
-      if (!s || s.length === 0) continue;
-      const key = dec.decode(store.bytes(i).filter((x) => x !== 0));
-      out.set(
-        key,
-        s.map((n) => dec.decode(store.bytes(n).filter((x) => x !== 0))).sort(),
-      );
-    }
-    return out;
+    const dec = new TextDecoder(), enc = new TextEncoder();
+    return new Map(
+      items.flat().map((text) => [
+        text,
+        constituents(
+          mind,
+          mind.resolve(enc.encode(text)),
+          profileCapacity(1024),
+        )
+          .map((n) => dec.decode(store.bytes(n))),
+      ]),
+    );
   };
   const fwd = await read(pairs);
   const rev = await read([...pairs].reverse());
   // Every partner present in both must have the SAME constituent set.
-  let compared = 0;
   for (const [k, v] of fwd) {
-    if (!rev.has(k)) continue;
-    compared++;
+    assert.ok(v.length > 0);
     assert.deepEqual(
       v,
       rev.get(k),
       `sketch differs by training order for ${JSON.stringify(k)}`,
     );
   }
-  assert.ok(compared > 0, "no partner was comparable across orders");
 });
 
 // ── 2. long partners stop by SATURATION, not by a budget ─────────────────
@@ -118,14 +115,10 @@ test("T2: a long partner reports capacity as the stop reason", async () => {
   }
 });
 
-// ── 3. a unit shared at DIFFERENT depths must not be systematically lost ──
-test("T3: a unit shared at different fold depths enters both sketches", async () => {
-  // The motivating fixture. Content-defined cuts put " Paris" at a different
-  // depth in each sentence — "The Eiffel Tower is in Paris" folds to
-  // "The Eiffel " + "Tower is in Paris", "Tour Eiffel dia any Paris" to
-  // "Tour Eiffel " + "dia any Paris" — so the shared unit is a child of
-  // NEITHER. A selection keyed on traversal position reaches it in one partner
-  // and not the other; one keyed on the unit's own identity keeps it in both.
+// ── 3. a shared unit must not be lost to what stands around it ───────────
+test("T3: a unit two partners share enters both sketches", async () => {
+  // `The Eiffel Tower is in Paris` and `Tour Eiffel dia any Paris` share no
+  // piece the fold cut near the top; the window is a unit in both.
   const { store, mind } = mk();
   const A = "The Eiffel Tower is in Paris";
   const B = "Tour Eiffel dia any Paris";
@@ -146,8 +139,8 @@ test("T3: a unit shared at different fold depths enters both sketches", async ()
   };
   const a = nodeOf(A), b = nodeOf(B);
   assert.ok(a !== null && b !== null, "both partners must be interned");
-  const sa = store.sketchGet(a) ?? [];
-  const sb = store.sketchGet(b) ?? [];
+  const sa = constituents(mind, a, profileCapacity(1024));
+  const sb = constituents(mind, b, profileCapacity(1024));
   assert.ok(
     sa.length > 0 && sb.length > 0,
     "both partners must sketch something",
@@ -169,9 +162,9 @@ test("T4: work per profile does not grow with an irrelevant structural tail", as
     const { store, counts } = countingStore({ path: ":memory:", D: 1024 });
     const mind = new Mind({ seed: 7, store });
     await mind.ingest([[longText(n), "continuation"]]);
-    work.push({ n, probes: counts.parentsExceed });
+    work.push({ n, probes: counts.containersSlice });
   }
-  // parentsExceed is the hub probe — at most one per SKETCHED constituent, so it
+  // containersSlice is the hub probe — at most one per SKETCHED constituent, so it
   // measures the stopping rule's own cost. Capacity bounds it at √D per pour.
   const cap = profileCapacity(1024);
   assert.ok(work[0].probes > 0, "the hub probe is what is counted");
@@ -199,9 +192,9 @@ test("T5: the same partner costs the same to profile as the corpus grows", async
       (_, i) => [`ctx ${i} alpha`, `ans ${i} beta`],
     );
     await mind.ingest(filler);
-    const before = counts.parentsExceed;
+    const before = counts.containersSlice;
     await mind.ingest([[longText(30), "continuation"]]);
-    return counts.parentsExceed - before;
+    return counts.containersSlice - before;
   };
   const small = await probe(20);
   const large = await probe(600);

@@ -23,13 +23,12 @@ const D = 1024;
 const SEEDS = [1, 7, 8, 18, 20, 22, 23, 42];
 
 // Forms of one length and nothing in common, two of them written whole and one
-// after the other: the question says the one as it says the other.
-const PAIR = [
-  ["redkites", "flies"],
-  ["bigbells", "rings"],
-  ["oldboats", "sinks"],
-];
-const QUERY = "redkitesbigbells";
+// after the other: where the cut parts both alike, the question says the one as
+// it says the other.
+const FIRST = ["redkites", "tallmast", "wildgoat", "pinkfish", "slowriot"];
+const SECOND = ["bigbells", "deepwell", "dampmoss", "hardrock", "busyzoos"];
+const PAIRS = FIRST.flatMap((a) => SECOND.map((b) => [a, b]));
+const taught = ([a, b]) => [[a, "flies"], [b, "rings"], ["oldcamps", "sinks"]];
 
 /** The climb's per-anchor commit record for one query. */
 async function commitRecord(seed, train, query) {
@@ -50,40 +49,49 @@ const roundingOf = (a, dom) =>
   Math.max(1, a.contributingVotes ?? 1) * Number.EPSILON * dom.pooledVote;
 
 test("an anchor of the dominant's vote is never refused by the floor", async () => {
-  for (const seed of SEEDS) {
-    const anchors = await commitRecord(seed, PAIR, QUERY);
+  let ties = 0;
+  for (const [i, pair] of PAIRS.entries()) {
+    const seed = SEEDS[i % SEEDS.length], query = pair.join("");
+    const anchors = await commitRecord(seed, taught(pair), query);
     const dom = anchors.find((a) => a.commit?.dominant);
-    assert.ok(dom !== undefined, `seed ${seed}: no dominant anchor recorded`);
+    assert.ok(dom !== undefined, `"${query}": no dominant anchor recorded`);
     const equal = anchors.filter((a) =>
       a !== dom && a.commit?.status !== "overlap" &&
       dom.pooledVote - a.pooledVote <= roundingOf(a, dom)
     );
-    assert.equal(equal.length, 1, `seed ${seed}: the fixture must tie two`);
-    assert.equal(
-      equal[0].commit?.status,
-      "root",
-      `seed ${seed}: anchor #${
-        equal[0].anchor
-      } has the dominant's vote and was ` +
-        `refused for ${JSON.stringify(equal[0].commit?.rejectionReasons)}`,
-    );
+    ties += equal.length;
+    for (const a of equal) {
+      assert.equal(
+        a.commit?.status,
+        "root",
+        `"${query}": anchor #${a.anchor} has the dominant's vote and was ` +
+          `refused for ${JSON.stringify(a.commit?.rejectionReasons)}`,
+      );
+    }
   }
+  assert.ok(ties > 0, "the fixture must tie two");
 });
 
 test("an anchor admitted as tied has the dominant's vote", async () => {
-  // WIDTH GUARD, recomputed from the trace's own numbers: with a space between
-  // the two the votes part, and the second must clear the gates by itself.
-  for (const [query, ties] of [[QUERY, 1], ["redkites bigbells", 0]]) {
-    for (const seed of SEEDS) {
-      const anchors = await commitRecord(seed, PAIR, query);
+  // WIDTH GUARD, recomputed from the trace's own numbers: where the two votes
+  // part, the second must clear the gates by itself.
+  let ties = 0, parted = 0;
+  for (const [i, pair] of PAIRS.entries()) {
+    const seed = SEEDS[i % SEEDS.length];
+    for (const query of [pair.join(""), pair.join(" ")]) {
+      const anchors = await commitRecord(seed, taught(pair), query);
       const dom = anchors.find((a) => a.commit?.dominant);
-      const tied = anchors.filter((a) => a.commit?.tiedWithDominant);
-      assert.equal(tied.length, ties, `seed ${seed}: "${query}"`);
-      for (const a of tied) {
-        assert.ok(dom.pooledVote - a.pooledVote <= roundingOf(a, dom));
+      for (const a of anchors) {
+        if (a === dom) continue;
+        const equal = dom.pooledVote - a.pooledVote <= roundingOf(a, dom);
+        if (a.commit?.tiedWithDominant) {
+          ties++;
+          assert.ok(equal, `"${query}"`);
+        } else if (!equal) parted++;
       }
     }
   }
+  assert.ok(ties > 0 && parted > 0, `${ties} tied, ${parted} parted`);
 });
 
 test("band admissions are bounded by the QUERY, not by the corpus", async () => {

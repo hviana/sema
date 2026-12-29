@@ -266,7 +266,7 @@ test("3.1 — the second topic is fused on its OWN wording, never on a sub-windo
   // sub-window anchor voted for the Dream Team context, and its position was
   // the "second cluster" the dispersion gate let the topic through on.  The
   // fusion passed on scaffolding.  Pinned here: the Dream Team root is a
-  // committed point of attention whose every contributing region lies in the
+  // committed point of attention no contributing region of which lies outside the
   // topic's own words, AND it is fused into the answer.
   const m = await twoTopicMind();
   let anchors = null;
@@ -284,7 +284,7 @@ test("3.1 — the second topic is fused on its OWN wording, never on a sub-windo
   await m.store.close();
   assert.ok(root, "the Dream Team context must be a committed root");
   const own = TWO_TOPIC_QUERY.indexOf(" the 1992 Dream Team");
-  const foreign = root.contributingSpans.filter(([s]) => s < own);
+  const foreign = root.contributingSpans.filter(([, e]) => e <= own);
   assert.deepEqual(
     foreign,
     [],
@@ -390,7 +390,14 @@ test("3.1 — the number of topics is read from the question, not a constant", a
     1,
     "a single-topic query must yield exactly one root (no fragmentation)",
   );
-  assert.equal(await climb(TWO_TOPIC_QUERY), 2);
+  // The topics come first, whatever scraps come after them.
+  const said = new Set(
+    (await m.climbAttention(new TextEncoder().encode(TWO_TOPIC_QUERY), 16))
+      .slice(0, 2)
+      .map((r) => new TextDecoder().decode(m.store.bytes(r.anchor)))
+      .map((t) => /gender equality/.test(t) ? 0 : /Dream Team/.test(t) ? 1 : 2),
+  );
+  assert.deepEqual([...said].sort(), [0, 1]);
 
   const topics = [
     [

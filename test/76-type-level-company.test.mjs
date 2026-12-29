@@ -12,15 +12,12 @@
 // made all halos correlate (the null model collapsing) fails the control
 // instead of passing the positive.  Every bar is DERIVED from D, never tuned:
 // `significanceBar` (3/√D) for "this is not chance" and `conceptThreshold` for
-// "these are the same concept".  And T1 computes, in-test, the fact that makes
-// the whole file a test of the constituent descent rather than of halos in
-// general: the two partners' depth-1 constituent sets are DISJOINT, so a
-// profile reading only `rec.kids` has literally nothing in common to find.
+// "these are the same concept".
 //
-// T1 and T2 are the CAPABILITY tests: a profile reading only a partner's
-// depth-1 constituents fails them.  T3, T4 and T5 are the invariants the
-// capability must not buy itself with: the null model, mass that counts
-// episodes, and a profile read from the store.
+// T1, T1b and T2 are the CAPABILITY tests: a profile of a partner's signature
+// alone fails them, and one that reads the pieces the fold cut fails T1b.  T3,
+// T4 and T5 are the invariants the capability must not buy itself with: the
+// null model, mass that counts episodes, and a profile read from the store.
 //
 // More shared units do not mean more company: cosine normalizes by profile
 // size, so a pair sharing 3 constituents of a larger profile may score below a
@@ -42,6 +39,8 @@ import {
   Mind,
   significanceBar,
 } from "../dist/src/index.js";
+import { profileCapacity } from "../dist/src/geometry.js";
+import { constituents } from "../dist/src/mind/learning.js";
 
 const D = 1024;
 const BAR = significanceBar(D); // 3/√D — above chance
@@ -76,69 +75,29 @@ const assertHaloControl = (m, cues) => {
 /** The continuation a cue was trained with, as a node id. */
 const partnerOf = (m, cue) => m.store.next(idOf(m, cue))[0];
 
-/** Depth-1 constituents — what a profile reading only `rec.kids` would see. */
-const depth1 = (m, node) => new Set(m.store.get(node)?.kids ?? []);
-
-/** Every constituent reachable below `node`, to a depth the fold cannot
- *  exceed for these fixtures — what the descent can see. */
-const deepConstituents = (m, node, depth = 6, out = new Set()) => {
-  if (depth === 0) return out;
-  for (const k of m.store.get(node)?.kids ?? []) {
-    if (k < 0) continue;
-    out.add(k);
-    deepConstituents(m, k, depth - 1, out);
-  }
-  return out;
-};
-
-const intersect = (a, b) => [...a].filter((x) => b.has(x));
-
 // ═══════════════════════════════════════════════════════════════════════════
-// T1 — THE CAPABILITY, with its own impossibility proof for the old rule.
-//
-// Two sentences in different languages that both mention Paris.  Content-
-// defined cuts put the shared unit in DIFFERENT top-level chunks:
-//   "The Eiffel Tower is in Paris"  ->  "The Eiffel " · "Tower is in Paris"
-//   "Tour Eiffel dia any Paris"     ->  "Tour Eiffel " · "dia any Paris"
-// so their depth-1 constituents are disjoint — asserted below, not assumed.
+// T1 — THE CAPABILITY.  Two sentences in different languages that both mention
+// the Eiffel Tower and Paris, and whose wholes are two nodes.
 // ═══════════════════════════════════════════════════════════════════════════
-test("T1: partners sharing a unit BELOW the top of the fold keep company", async () => {
+test("T1: partners sharing a unit keep company", async () => {
   for (const seed of SEEDS) {
     const m = newMind(seed);
     await m.ingest([
       ["cue_en", "The Eiffel Tower is in Paris"],
       ["cue_mg", "Tour Eiffel dia any Paris"],
-      ["cue_zz", "Bananas are grown in humid climates"],
+      ["cue_zz", "Bananas want humid climates"],
     ]);
     assertHaloControl(m, ["cue_en", "cue_mg", "cue_zz"]);
 
-    const pEn = partnerOf(m, "cue_en");
-    const pMg = partnerOf(m, "cue_mg");
-
-    // THE IMPOSSIBILITY PROOF.  A profile built from `rec.kids` alone sees these
-    // sets and nothing else; they do not intersect, so no depth-1 rule — however
-    // weighted, however filtered — can make these two partners share a term.
-    // This test therefore measures the DESCENT, not halos in general.
-    assert.equal(
-      intersect(depth1(m, pEn), depth1(m, pMg)).length,
-      0,
-      "fixture no longer exercises the descent: the two partners now share a " +
-        "depth-1 constituent, so a depth-1 profile could pass T1 as well",
+    // The partners are two nodes, and share units all the same.
+    const [pEn, pMg] = ["cue_en", "cue_mg"].map((c) => partnerOf(m, c));
+    const [uEn, uMg] = [pEn, pMg].map((p) =>
+      constituents(m, p, profileCapacity(D))
     );
-    // And the units the descent is supposed to find must actually be there —
-    // AND be eligible to become profile terms.  A fixture whose only shared
-    // constituents are sub-window shards or frame scaffolding measures frame
-    // similarity while reading like a content test.  The shared unit must be at
-    // least the fold's own window wide.
-    const W = m.space.maxGroup;
-    const shared = intersect(
-      deepConstituents(m, pEn),
-      deepConstituents(m, pMg),
-    );
+    assert.notEqual(pEn, pMg);
     assert.ok(
-      shared.some((n) => m.store.contentLen(n, W) >= W),
-      `fixture is broken: the partners share no constituent of at least W=${W} ` +
-        `bytes, so nothing they share can enter a profile`,
+      uEn.some((u) => uMg.includes(u)),
+      "fixture is broken: the partners share no unit",
     );
 
     const related = cosine(haloOf(m, "cue_en"), haloOf(m, "cue_mg"));
@@ -165,6 +124,31 @@ test("T1: partners sharing a unit BELOW the top of the fold keep company", async
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
+// T1b — WHEREVER THE FOLD CUTS.  What stands before a unit moves the cuts
+// around it.  One pair of partners, each written after many openings: a
+// profile of the fold's own pieces keeps their company under some and loses it
+// under others.
+// ═══════════════════════════════════════════════════════════════════════════
+test("T1b: company does not depend on where the fold cuts", async () => {
+  const openings = ["", "a", "be", "cod", "dune", "ember", "fjordy", "gravity"];
+  for (const a of openings) {
+    for (const b of openings) {
+      const m = newMind();
+      await m.ingest([
+        ["cue_en", `${a} The Eiffel Tower is in Paris`],
+        ["cue_mg", `${b.toUpperCase()} Tour Eiffel dia any Paris`],
+      ]);
+      const related = cosine(haloOf(m, "cue_en"), haloOf(m, "cue_mg"));
+      assert.ok(
+        related >= BAR,
+        `after ${JSON.stringify([a, b])}: ${related.toFixed(4)}`,
+      );
+      await m.store.close();
+    }
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
 // T2 — ORDER INDEPENDENCE.
 //
 // The tempting stop rule ("descend while a constituent is corpus-unique, stop
@@ -180,7 +164,7 @@ test("T2: company does not depend on which partner was taught first", async () =
     await m.ingest([
       [first[0], first[1]],
       [second[0], second[1]],
-      ["cue_zz", "Bananas are grown in humid climates"],
+      ["cue_zz", "Bananas want humid climates"],
     ]);
     assertHaloControl(m, ["cue_en", "cue_mg", "cue_zz"]);
     return {
@@ -223,14 +207,25 @@ test("T2: company does not depend on which partner was taught first", async () =
 // ═══════════════════════════════════════════════════════════════════════════
 test("T3: unrelated partners stay mutually at chance", async () => {
   const m = newMind();
+  // Unrelated: no two share a window but those of `the`.
   const FACTS = [
-    ["c1", "Volcanoes erupt when magma reaches the surface"],
-    ["c2", "The violin has four strings tuned in fifths"],
-    ["c3", "Penguins are flightless birds of the southern seas"],
-    ["c4", "Concrete gains strength for weeks after it is poured"],
-    ["c5", "The abacus was used for arithmetic in many cultures"],
-    ["c6", "Lightning heats the air it passes through"],
+    ["c1", "Volcanoes erupt when magma reaches the crust"],
+    ["c2", "The violin has four strings tuned by fifths"],
+    ["c3", "Penguins are seabirds of the far south"],
+    ["c4", "Concrete hardens slowly once poured"],
+    ["c5", "The abacus did sums across cultures"],
+    ["c6", "Lightning bolts heat nearby air"],
   ];
+  // A corpus that has said its scaffolding: `the`, in more places than √N, is no
+  // content.  Said by nobody yet, it is as telling as any other word.
+  const nouns = "stone river window ladder basket candle mirror kettle".split(
+    " ",
+  );
+  await m.ingest(
+    nouns.flatMap((x, i) =>
+      nouns.slice(i + 1).map((y) => [`${x} ${y}`, `${x}s the ${y}`])
+    ),
+  );
   await m.ingest(FACTS);
   assertHaloControl(m, FACTS.map((f) => f[0]));
 

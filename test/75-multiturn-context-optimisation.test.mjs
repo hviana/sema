@@ -31,7 +31,7 @@
 // answeredSpans and currentTurnStart all need them — but they are API metadata
 // and never reach the fold.  Incremental reuse does not come from them: it
 // comes from content cuts being stable under append, which is a property of
-// the rolling hash and holds with no boundary set at all (A5).
+// the cut rule and holds with no boundary set at all (A5).
 //
 // NUMBERS HERE ARE CEILINGS AND FLOORS WITH SLACK, never equalities, except
 // where the property IS an exact identity (fold equivalence, determinism).
@@ -117,24 +117,21 @@ test("A5: contentFoldIncremental ≡ the plain fold, cold and warm", () => {
     const len = 1 + Math.floor(rnd() * 400);
     const b = new Uint8Array(len);
     for (let i = 0; i < len; i++) b[i] = Math.floor(rnd() * 256);
-    const ref = bytesToTree(mind.space, mind.alphabet, b);
-    const cold = contentFoldIncremental(mind.space, mind.alphabet, b).tree;
+    const ref = bytesToTree(mind.alphabet, b);
+    const cold = contentFoldIncremental(mind.alphabet, b).tree;
     assert.ok(sameTree(ref, cold), `cold: trial ${trial}, len=${len}`);
     const cut = Math.max(1, Math.floor(len * 0.6));
     const pre = contentFoldIncremental(
-      mind.space,
       mind.alphabet,
       b.subarray(0, cut),
     );
-    const warm =
-      contentFoldIncremental(mind.space, mind.alphabet, b, pre.fold).tree;
+    const warm = contentFoldIncremental(mind.alphabet, b, pre.fold).tree;
     assert.ok(
       sameTree(ref, warm),
       `warm: trial ${trial}, len=${len}, cut=${cut}`,
     );
     // a reused segment must never be mutated by the root normalize
-    const again =
-      contentFoldIncremental(mind.space, mind.alphabet, b, pre.fold).tree;
+    const again = contentFoldIncremental(mind.alphabet, b, pre.fold).tree;
     assert.ok(
       sameTree(ref, again),
       `second warm fold differed: trial ${trial}`,
@@ -143,8 +140,8 @@ test("A5: contentFoldIncremental ≡ the plain fold, cold and warm", () => {
 });
 
 test("A6: content cuts are stable under append — the reuse this rests on", () => {
-  // Why a PLAIN fold is incrementally reusable at all: cuts are decided by a
-  // rolling hash over a local window, so bytes appended at the right edge
+  // Why a PLAIN fold is incrementally reusable at all: a cut is read
+  // off the places within a node's length of it, so bytes appended at the right edge
   // cannot move a cut to their left. If this ever stops holding, the
   // incremental fold silently degrades to a full refold every turn.
   const mind = newMind();
@@ -152,14 +149,14 @@ test("A6: content cuts are stable under append — the reuse this rests on", () 
   for (let trial = 0; trial < 40; trial++) {
     const base = new Uint8Array(50 + Math.floor(rnd() * 300));
     for (let i = 0; i < base.length; i++) base[i] = Math.floor(rnd() * 256);
-    const before = contentBoundaries(mind.space, base);
+    const before = contentBoundaries(base);
     const addLen = 1 + Math.floor(rnd() * 60);
     const grown = new Uint8Array(base.length + addLen);
     grown.set(base, 0);
     for (let i = 0; i < addLen; i++) {
       grown[base.length + i] = Math.floor(rnd() * 256);
     }
-    const after = contentBoundaries(mind.space, grown);
+    const after = contentBoundaries(grown);
     for (let i = 0; i < before.length; i++) {
       assert.equal(
         after[i],
@@ -198,14 +195,13 @@ test("B1: a grown context REUSES the previous turn's subtree objects", () => {
     rows.push({ total: set.size, shared, fresh: set.size - shared });
     prev = set;
   }
-  // Turn 1 has nothing to share. Every later turn must reuse the bulk of the
-  // tree — with a full rebuild this is exactly 0, so any floor above 0 is a
-  // real guard; 40% leaves generous slack for fold-shape changes.
+  // Turn 1 has nothing to share. Every later turn must keep the bulk of the tree
+  // the one before it left — with a full rebuild this is exactly 0.
   for (let i = 1; i < rows.length; i++) {
-    const frac = rows[i].shared / rows[i].total;
+    const had = rows[i - 1].total, frac = rows[i].shared / had;
     assert.ok(
-      frac > 0.4,
-      `turn ${i + 1}: only ${rows[i].shared}/${rows[i].total} nodes reused (${
+      frac > 0.5,
+      `turn ${i + 1}: only ${rows[i].shared}/${had} nodes reused (${
         (frac * 100).toFixed(0)
       }%) — ` +
         `the context is being re-folded from scratch, not extended`,
@@ -336,7 +332,7 @@ test("D1: TRAIN/INFER AGREEMENT — deposit and inference fold identically", () 
   for (const t of turns) {
     mind.addTurn(conv, t);
     const data = mind._conversations.get(conv.id);
-    const plain = bytesToTree(mind.space, mind.alphabet, data.bytes);
+    const plain = bytesToTree(mind.alphabet, data.bytes);
     assert.ok(
       sameTree(plain, data.tree),
       `the conversation folded ${data.bytes.length}B differently from perceive() on the same bytes`,
@@ -899,7 +895,7 @@ test("G1: foldTree's visit set is identical warm and cold", async () => {
   // ONE tree object, reused across both walks — this is precisely what a
   // conversation hands its next turn, and the only thing an identity-keyed
   // cache can hit on.  Rebuild it per walk and the test goes vacuous.
-  const tree = contentFoldIncremental(mind.space, mind.alphabet, bytes).tree;
+  const tree = contentFoldIncremental(mind.alphabet, bytes).tree;
 
   mind._resolvedSubtrees = new WeakMap();
   const cold = observe(mind, tree);
@@ -932,9 +928,9 @@ test("G2: a warm PREFIX cannot change recognition of a GROWN context", async () 
   await teach(mind, CONV, "");
   const prefix = enc(CONV.slice(0, 3).join(""));
   const full = enc(CONV.join(""));
-  const f1 = contentFoldIncremental(mind.space, mind.alphabet, prefix);
+  const f1 = contentFoldIncremental(mind.alphabet, prefix);
   // grown from f1 — prefix segments are the SAME objects in both trees
-  const f2 = contentFoldIncremental(mind.space, mind.alphabet, full, f1.fold);
+  const f2 = contentFoldIncremental(mind.alphabet, full, f1.fold);
 
   const shape = (r) => ({
     sites: r.sites.map((s) => `${s.start}:${s.end}`),
@@ -977,7 +973,7 @@ test("G3: recognise() is idempotent under a warm cache, memo bypassed", async ()
   const mind = newMind();
   await teach(mind, CONV, "");
   const bytes = enc(CONV.join(""));
-  const tree = contentFoldIncremental(mind.space, mind.alphabet, bytes).tree;
+  const tree = contentFoldIncremental(mind.alphabet, bytes).tree;
   mind._resolvedSubtrees = new WeakMap();
   mind.recogniseMemo = null; // bypassed: nothing is hiding the walk
   mind.perceiveMemo = new Map([[l1(bytes), tree]]);
@@ -1001,7 +997,7 @@ test("G4: the cache still ELIDES STORE PROBES — completeness is not a rollback
   const mind = newMind();
   await teach(mind, CONV, "");
   const bytes = enc(CONV.join(""));
-  const tree = contentFoldIncremental(mind.space, mind.alphabet, bytes).tree;
+  const tree = contentFoldIncremental(mind.alphabet, bytes).tree;
   const store = mind.store;
   const realLeaf = store.findLeaf.bind(store);
   const realBranch = store.findBranch.bind(store);

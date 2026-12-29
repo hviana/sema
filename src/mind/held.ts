@@ -14,7 +14,13 @@
 // beside each other reading of the question, of what that one does not say.
 
 import { bytesEqual, indexOf } from "../bytes.js";
-import { AGREEMENT, cohortFrame, phraseCap, twoQuanta } from "../geometry.js";
+import {
+  AGREEMENT,
+  cohortFrame,
+  dominates,
+  phraseCap,
+  twoQuanta,
+} from "../geometry.js";
 import { contentOf } from "../kernel.js";
 import { SCALES } from "../position.js";
 import { offsetCanon, orderedRuns, sharedStretches } from "./align.js";
@@ -436,8 +442,11 @@ export class Held {
     let aligned = 0;
     for (const id of new Set([x.id, ...proposed])) {
       const y = this.at(id);
-      // Another way to its fact is no other experience.
-      const same = y === null || y !== x && y.fact === (x.fact ?? x.id)
+      // Another way to its fact is no other experience, and what leads nowhere
+      // is no other way to ask.
+      const same = y === null ||
+          y !== x && (y.fact === (x.fact ?? x.id) ||
+              x.fact !== undefined && y.fact === undefined)
         ? []
         : indexedSpans(x.form, y.index, this.W);
       if (same.length > 0) aligned++;
@@ -482,6 +491,23 @@ export class Held {
     return again.length > 0 && news.length === 0
       ? unexplainedSpans(x.form.length, again)
       : again;
+  }
+
+  /** What the question says of a form, what it says of it at `by` too. */
+  private saidAt(x: Experience, by: readonly Span[] = []): Span[] {
+    const { asked, W } = this;
+    return unionSpans([
+      ...x.said,
+      ...by.flatMap((at) =>
+        indexedSpans(x.form, windowIndex(asked.subarray(...at), W), W)
+      ),
+    ]);
+  }
+
+  /** Whether the question says something of what a form is told of. */
+  toldOf(id: number, by?: readonly Span[]): boolean {
+    const x = this.at(id);
+    return x !== null && clipped(this.told(x), this.saidAt(x, by)).length > 0;
   }
 
   /** What a form is about: what it is told of past the frame of its cohort; all
@@ -534,12 +560,25 @@ export class Held {
 
   /** A stretch says no more of a form than the question it is cut from: what that
    *  one writes in place of a part of it is no less there, unless a premise
-   *  answered it, and one of another thing there is of another thing here. */
+   *  answered it, and one of another thing there is of another thing here.  Past a
+   *  premise so is one the question leaves a part of what it is about out of. */
   private isDenied(id: number): boolean {
     const { within } = this;
-    return within !== undefined &&
-      (within.answered === null && within.replaces(id) ||
-        within.ofAnother(id, within.proposed));
+    if (within === undefined) return false;
+    return within.answered === null && within.replaces(id) ||
+      within.ofAnother(id, within.proposed) ||
+      within.within?.lacks(id) === true;
+  }
+
+  /** Whether the question says a form is of another thing, and leaves out a part
+   *  of what it is about. */
+  private lacks(id: number): boolean {
+    const x = this.at(id);
+    return x !== null && this.isOfAnother(x, this.proposed) &&
+      clipped(
+        this.about(x, this.proposed),
+        unexplainedSpans(x.form.length, x.said),
+      ).some(([s, e]) => e - s >= this.W);
   }
 
   private contested(id: number, proposed: readonly number[]): number | null {
@@ -575,15 +614,21 @@ export class Held {
       ])
     );
     const said = unionSpans([...x.line.map((r) => r.form), ...mine]);
+    const left = {
+      ...x,
+      said,
+      put: this.putIn(x.form, x.line, said, lines([x, ...better])),
+    };
     const own = this.balance(
-      x,
+      left,
       clipped(
         this.ownOf(x, proposed),
         [...unionSpans(mine), ...unexplainedSpans(x.form.length, said)],
       ),
-      { said, put: this.putIn(x.form, x.line, said, lines([x, ...better])) },
     );
-    if (better.length > 0 && !stands(own)) return better[0].id;
+    // Nor of a thing only their words name, where another stands in its place.
+    const borrows = !this.isPutFor(x) && this.isPutFor(left);
+    if (better.length > 0 && (!stands(own) || borrows)) return better[0].id;
     // One nobody proposed is a rival all the same: of a form the question leaves
     // a part of out, no other experience says together what it says.
     return whole || this.quotes(id) ? null : id;
@@ -645,10 +690,21 @@ export class Held {
     return x !== null && indexOf(this.asked, x.form, 0) >= 0;
   }
 
+  /** Whether it does, but for how the form closes, less than a gram of it, where
+   *  the question goes on. */
+  goesPast(id: number): boolean {
+    const form = this.at(id)?.form;
+    return form !== undefined && form.length > this.W &&
+      indexOf(this.asked, form.subarray(0, 1 - LEAST), 0) >= 0;
+  }
+
   /** Whether the question puts another thing in the place of a part of a form. */
   replaces(id: number): boolean {
     const x = this.at(id);
-    if (x === null) return false;
+    return x !== null && this.isPutFor(x);
+  }
+
+  private isPutFor(x: Experience): boolean {
     // What it is told of, not what it answers.
     const told = this.told(x);
     return clipped(
@@ -799,15 +855,9 @@ export class Held {
   ): boolean {
     const x = this.at(id);
     if (x === null || !this.quotes(id, by)) return false;
-    const { asked, W } = this;
-    const said = unionSpans([
-      ...x.said,
-      ...(by ?? []).flatMap((at) =>
-        indexedSpans(x.form, windowIndex(asked.subarray(...at), W), W)
-      ),
-    ]);
+    const about = this.about(x, proposed);
     return net(
-      this.balance(x, this.about(x, proposed), { said, put: x.put }),
+      this.balance(x, about, { said: this.saidAt(x, by), put: x.put }),
     ) >= 0;
   }
 
@@ -962,17 +1012,24 @@ export class Held {
     });
   }
 
-  /** Whether the memory holds most of what a part of the question says. */
-  private isHeld([s, e]: Span): boolean {
-    const { ctx, W, question, weight } = this, held: Span[] = [];
+  /** What of a part of the question the memory holds. */
+  private heldOf([s, e]: Span): Span[] {
+    const { ctx, W, question } = this, held: Span[] = [];
     for (let o = s; o + W <= e; o++) {
       if (windowAt(ctx, question, o) !== null) held.push([o, o + W]);
     }
-    return 2 * sum(weight, unionSpans(held)) > sum(weight, [[s, e]]);
+    return unionSpans(held);
+  }
+
+  /** Whether the memory holds most of what a part of the question says. */
+  private isHeld(part: Span): boolean {
+    const { weight } = this;
+    return 2 * sum(weight, this.heldOf(part)) > sum(weight, [part]);
   }
 
   /** Whether a step that says `said` pays what is owed past `told`: most of what a
-   *  part of it says, two windows at least. */
+   *  part of it says that the memory holds, two windows at least: what it never
+   *  met no step could say. */
   tellsPast(
     said: Uint8Array,
     told: readonly Uint8Array[],
@@ -984,7 +1041,7 @@ export class Held {
       .some((part) => {
         const paid = clipped([part], by(said));
         return spanBytes(paid) >= twoQuanta(this.W) &&
-          2 * sum(weight, paid) >= sum(weight, [part]);
+          2 * sum(weight, paid) >= sum(weight, this.heldOf(part));
       });
   }
 
@@ -1039,9 +1096,16 @@ export class Held {
       clipped(y.said, this.beside(y, x)),
       unexplainedSpans(y.form.length, [put]),
     );
-    return put === undefined || past.length === 0 ||
-        rest.some(([s, e]) => e - s >= this.W) ||
-        past.some((p) => indexOf(asked, x.form.subarray(...p), 0) < thing[0])
+    if (
+      put === undefined || past.length === 0 ||
+      rest.some(([s, e]) => e - s >= this.W) ||
+      past.some((p) => indexOf(asked, x.form.subarray(...p), 0) < thing[0])
+    ) return null;
+    // Less than two windows are chance, but where they are most of what the other
+    // is told of: `Steel` of `Steel is hard`, no `The fi` of `The fish quietly …`.
+    const told = this.told(y);
+    return spanBytes([put]) < twoQuanta(this.W) &&
+        !dominates(spanBytes(clipped(told, [put])), spanBytes(told))
       ? null
       : { seat, put: y.raw.subarray(...put) };
   }

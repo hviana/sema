@@ -10,7 +10,6 @@ import {
   contextsOf,
   derivedTable,
   edgeAncestors,
-  heldWithin,
   sharedReachMemo,
 } from "./traverse.js";
 import { holdersFrom } from "./holders.js";
@@ -23,7 +22,9 @@ import { windowAt, windowIds } from "./canonical.js";
  *  child of — each read up to `cap`.  The fold interns one window as a chunk
  *  of one form and as a run across chunks of another, so either surface alone
  *  under-counts (`'s dad` reached one of the two forms that spell it,
- *  test/157).  The one reading behind every "rarest window" choice: the
+ *  test/157).  What one node alone holds stands wherever that node does: the
+ *  opening `Wher` is one chunk's, `Where wa`, and that chunk is in every question
+ *  that opens so.  The one reading behind every "rarest window" choice: the
  *  forms a question opens, a frame's siblings. */
 export function windowRarity(
   ctx: MindContext,
@@ -35,10 +36,15 @@ export function windowRarity(
   const memo = cap <= hubBound(ctx) + 1 ? placeCounts(ctx) : null;
   let places = memo?.get(id);
   if (places === undefined) {
-    places = [
-      ctx.store.containersSlice(id, 0, most).length,
-      ctx.store.parentsFirst(id, most).length,
-    ];
+    places = [0, 0];
+    for (let x = id;;) {
+      const spans = ctx.store.containersSlice(x, 0, most);
+      const parents = ctx.store.parentsFirst(x, most);
+      if (spans.length + parents.length === 0) break;
+      places = [spans.length, parents.length];
+      if (spans.length + parents.length > 1) break;
+      x = spans[0] ?? parents[0];
+    }
     memo?.set(id, places);
   }
   return Math.min(places[0], cap) + Math.min(places[1], cap);
@@ -171,9 +177,7 @@ export function siblingInstances(
  *  stop reading once two instances agree. */
 export const pastHub = new WeakSet<number[]>();
 
-/** The oldest contexts `id` reaches — through the chunks it overlaps, so its
- *  neighbourhood; a reader that needs holders checks their bytes
- *  (`heldElsewhere`): its parents and containers climbed by
+/** The oldest contexts `id` reaches: its parents and containers climbed by
  *  LIMITed reads (bounded-reads.md), at most `allowance` of them, reading at
  *  most `allowance · W` rows in all — the junction walk's net.  Depth first,
  *  oldest first: each place is climbed to the contexts above it before the
@@ -212,15 +216,15 @@ function oldestContextsOf(
   allowance: number,
   leadsOn: boolean,
 ): number[] {
-  // The TOPS above `id` — contexts no larger form holds — oldest first, by the
-  // one ascent (`holdersFrom`).  Without `leadsOn`, every top is taken, the
+  // The forms learnt whole above `id`, oldest first, by the one ascent
+  // (`holdersFrom`).  Without `leadsOn`, every one is taken, the
   // deposits that lead nowhere too: a continuation writes a form as much as a
   // context does (role.ts).
   return holdersFrom(
     ctx,
     [id],
     (_bytes, x) =>
-      x !== id && (!leadsOn || ctx.store.hasNext(x)) && !heldWithin(ctx, x)
+      x !== id && (!leadsOn || ctx.store.hasNext(x)) && ctx.store.learntWhole(x)
         ? x
         : null,
     {
@@ -239,11 +243,10 @@ function oldestContextsOf(
 
 /** Whether a span of the question is HELD ELSEWHERE, with all of `beside`: by a
  *  context that is neither `point` nor `voiced`, holds neither, lies in neither
- *  and leads to neither.  No index says who holds a span — a window's
- *  containment rows are the chunks it OVERLAPS (`indexSubSpans`), so a climb
- *  from it proposes contexts that may not hold it — so holders are proposed by
- *  climbing and decided by their bytes, under the response's equivalence.  The climb starts from the
- *  smallest node of `point`'s own tree that holds the span (every context
+ *  and leads to neither.  No index says who holds a span longer
+ *  than a window, so holders are proposed by climbing and decided by their
+ *  bytes, under the response's equivalence.  The climb starts from the smallest
+ *  node of `point`'s own tree that holds the span (every context
  *  above it does too) and from the rarest window of each spelling — the
  *  question's, its canonical form, `point`'s own — since the holders under
  *  the equivalence are their union.  Breadth first, at most
@@ -387,10 +390,13 @@ export function framing(
   return common.length > 0 && bytes.length - W + 1 - common.length < least;
 }
 
-/** Where the windows of `bytes` stand that climb to more forms than a hub may. */
+/** Where the windows of `bytes` stand that climb to more forms than a hub may.
+ *  What many lead to and one form alone holds is told, and frames nothing. */
 function commonWindows(ctx: MindContext, bytes: Uint8Array): number[] {
   return [...windowIds(ctx, bytes)]
-    .filter(([, id]) => contextsOf(ctx, id) === Infinity)
+    .filter(([, id]) =>
+      contextsOf(ctx, id) === Infinity && windowRarity(ctx, id, 2) > 1
+    )
     .map(([at]) => at);
 }
 
@@ -458,7 +464,7 @@ export function scaffoldExtents(
  *  ancestors lead to the deposit.  Leaf ids ARE position-invariant — they are
  *  content-addressed on single bytes — and `indexSubSpans` already interns a
  *  flat branch over every canonical WINDOW of a deposit's leaf-id stream, with
- *  containment edges to the chunks that window spans.  A query that is a
+ *  a containment edge to the smallest node that holds it.  A query that is a
  *  prefix therefore shares those window nodes exactly, and reaches the deposit
  *  by climbing containment then parents.  Nothing is added to the write side;
  *  this reads an index training already built.
@@ -487,12 +493,12 @@ export function formsOpenedBy(
   const best = rarestWindow(ctx, query, bound);
   if (best === null) return [];
 
-  // The forms above the rarest window, proposed by the one ascent
+  // The forms learnt whole above the rarest window, proposed by the one ascent
   // (`holdersFrom`); the prefix guards decide them by their bytes.
   return holdersFrom(
     ctx,
     [best],
-    (_bytes, id) => id,
+    (_bytes, id) => ctx.store.learntWhole(id) ? id : null,
     {
       containers: true,
       order: "bfs",
