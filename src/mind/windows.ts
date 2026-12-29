@@ -22,7 +22,9 @@ import { windowAt, windowIds } from "./canonical.js";
  *  child of — each read up to `cap`.  The fold interns one window as a chunk
  *  of one form and as a run across chunks of another, so either surface alone
  *  under-counts (`'s dad` reached one of the two forms that spell it,
- *  test/157).  The one reading behind every "rarest window" choice: the
+ *  test/157).  What one node alone holds stands wherever that node does: the
+ *  opening `Wher` is one chunk's, `Where wa`, and that chunk is in every question
+ *  that opens so.  The one reading behind every "rarest window" choice: the
  *  forms a question opens, a frame's siblings. */
 export function windowRarity(
   ctx: MindContext,
@@ -34,10 +36,15 @@ export function windowRarity(
   const memo = cap <= hubBound(ctx) + 1 ? placeCounts(ctx) : null;
   let places = memo?.get(id);
   if (places === undefined) {
-    places = [
-      ctx.store.containersSlice(id, 0, most).length,
-      ctx.store.parentsFirst(id, most).length,
-    ];
+    places = [0, 0];
+    for (let x = id;;) {
+      const spans = ctx.store.containersSlice(x, 0, most);
+      const parents = ctx.store.parentsFirst(x, most);
+      if (spans.length + parents.length === 0) break;
+      places = [spans.length, parents.length];
+      if (spans.length + parents.length > 1) break;
+      x = spans[0] ?? parents[0];
+    }
     memo?.set(id, places);
   }
   return Math.min(places[0], cap) + Math.min(places[1], cap);
@@ -211,8 +218,8 @@ function oldestContextsOf(
   allowance: number,
   leadsOn: boolean,
 ): number[] {
-  // The TOPS above `id` — contexts no larger form holds — oldest first, by the
-  // one ascent (`holdersFrom`).  Without `leadsOn`, every top is taken, the
+  // The forms learnt whole above `id`, oldest first, by the one ascent
+  // (`holdersFrom`).  Without `leadsOn`, every one is taken, the
   // deposits that lead nowhere too: a continuation writes a form as much as a
   // context does (role.ts).
   return holdersFrom(
@@ -390,20 +397,10 @@ export function framing(
  *  What many lead to and one form alone holds is told, and frames nothing. */
 function commonWindows(ctx: MindContext, bytes: Uint8Array): number[] {
   return [...windowIds(ctx, bytes)]
-    .filter(([, id]) => contextsOf(ctx, id) === Infinity && !heldByOne(ctx, id))
+    .filter(([, id]) =>
+      contextsOf(ctx, id) === Infinity && windowRarity(ctx, id, 2) > 1
+    )
     .map(([at]) => at);
-}
-
-/** Whether one form alone holds a window: a chain of holders to a top. */
-function heldByOne(ctx: MindContext, id: number): boolean {
-  for (let x = id;;) {
-    const above = new Set([
-      ...ctx.store.containersSlice(x, 0, 2),
-      ...ctx.store.parentsFirst(x, 2),
-    ]);
-    if (above.size !== 1) return above.size === 0;
-    [x] = above;
-  }
 }
 
 /** The bytes of `n` that no window stands on but those at `among`: every byte
