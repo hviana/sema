@@ -240,7 +240,8 @@ async function bridgeUncached(
   }
 
   // Tier 4 — resonance (approximate, last resort).
-  const hits = await ctx.store.resonate(gistOf(ctx, joined),
+  const hits = await ctx.store.resonate(
+    gistOf(ctx, joined),
     ctx.cfg.recallQueryK * 2,
   );
   const resonant = pickJunction(

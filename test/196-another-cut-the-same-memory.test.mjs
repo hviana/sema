@@ -12,6 +12,7 @@
 //   196.2 what is asked of a memory, in full, in part, in another case or by
 //         chance, is answered the same;
 //   196.3 so is what is browsed and searched in it.
+//   196.4 so are the forms a vector proposes, and in the same order.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -182,4 +183,21 @@ test("196.3 what is browsed and searched is the same, wherever the memory was cu
       searched: things.map((t) => contexts(mind.searchCorpus(joined(t), 5))),
     };
   });
+});
+
+test("196.4 a vector proposes the same forms, wherever the memory was cut", async () => {
+  for (const seed of [7, 8, 9]) {
+    await memories(seed, async (mind, engine, { things, ties }) => {
+      const asked = things.flatMap((t) => [joined(t), joined(t, ties[0])]);
+      const near = [];
+      for (const bytes of asked) {
+        const hits = await mind.store.resonate(
+          engine.gistOf(mind, Uint8Array.from(bytes)),
+          24,
+        );
+        near.push(hits.map((h) => latin(mind.store.bytes(h.id))));
+      }
+      return { near };
+    });
+  }
 });

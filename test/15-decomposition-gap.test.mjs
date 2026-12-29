@@ -10,6 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
+import { exactNode } from "../dist/src/mind/primitives.js";
 
 const mk = () =>
   new Mind({
@@ -119,13 +120,15 @@ test("interior parts of a deposit are stored and addressable", async () => {
     "the deposit has interior structure",
   );
   const child = tree.kids[0];
-  const [hit] = await m.store.resonate(child.v, 1);
-  assert.ok(hit, "an interior part resonates to a stored node");
-  assert.ok(hit.score >= 0.99, "the interior part IS a stored node (identity)");
+  const spell = (n) => n.leaf ? [...n.leaf] : n.kids.flatMap(spell);
+  const part = Uint8Array.from(spell(child));
+  const id = exactNode(m, part);
+  assert.ok(id !== null, "an interior part is a stored node, by its content");
+  assert.deepEqual(m.store.bytes(id), part, "and its id gives its bytes");
 
-  // And its bytes are reconstructable from its id — the id is a handle to bytes.
-  const bytes = m.store.bytes(hit.id);
-  assert.ok(bytes.length > 0, "the part's bytes are reconstructable by id");
+  // No vector stands for it: only what was learnt whole is proposed.
+  const near = await m.store.resonate(child.v, 9);
+  assert.deepEqual(near.map((h) => m.store.learntWhole(h.id)), [true]);
   await m.store.close();
 });
 
