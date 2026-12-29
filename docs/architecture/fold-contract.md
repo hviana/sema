@@ -145,7 +145,7 @@ pass no `prev`.
 - `test/75` — the incremental fold is the plain fold, cold and warm; a
   conversation and a deposit fold alike.
 - `test/148` — the identity fold names exactly what the vector fold names, and
-  groups as it does over long low-entropy streams that force the split by hash.
+  groups as it does over long low-entropy streams whose places tie.
 - `test/152` — a deposit stored through an earlier deposit's flat window
   resolves to its own context, and is answered on the exact path.
 - `test/191` — any grouping of the same bytes gives the same vector, and the

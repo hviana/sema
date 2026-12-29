@@ -87,10 +87,10 @@ grid. And since recurrence happens at every scale, a word, a phrase, a sentence,
 every scale has its nodes.
 
 What is guaranteed is that the same stream folds to the same tree. That the same
-piece of two streams does is a strong tendency. A stretch with no cut of its own
-is cut by length, and an edit may add or remove a cut, or make a crowded group
-split elsewhere. So beyond the path from the change to the root most of the tree
-stays as it was, and some neighbours may be regrouped.
+piece of two streams does is a strong tendency. Within eight bytes of its ends it
+may be cut otherwise, and an edit may add or remove a cut there, which the rows
+above then group otherwise. So beyond the path from the change to the root most
+of the tree stays as it was, and some neighbours may be regrouped.
 
 **Equal content is one node.** Every subtree becomes a node named by what it
 contains: a branch by its children, a short run by its bytes. The same subtree
@@ -196,9 +196,9 @@ witnesses. The example shows them come apart:
 
 | `Where was Peter Jackson born?` beside | form | use   |                                          |
 | -------------------------------------- | ---- | ----- | ---------------------------------------- |
-| `Where was Taika Waititi born?`        | 0.49 | 0.29  | written alike, led elsewhere             |
+| `Where was Taika Waititi born?`        | 0.49 | 0.27  | written alike, led elsewhere             |
 | `Peter Jackson place of birth`         | 0.31 | 1.00  | written otherwise, led to the same place |
-| `Beat Girl director`                   | 0.02 | −0.02 | a stranger to both                       |
+| `Beat Girl director`                   | 0.02 | 0.06  | a stranger to both                       |
 
 **Two memories.** Only in the halo does repetition count. Taught twice, a fact
 is still one edge between two nodes; their halos receive one unit for each
