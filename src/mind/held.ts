@@ -14,7 +14,13 @@
 // beside each other reading of the question, of what that one does not say.
 
 import { bytesEqual, indexOf } from "../bytes.js";
-import { AGREEMENT, cohortFrame, phraseCap, twoQuanta } from "../geometry.js";
+import {
+  AGREEMENT,
+  cohortFrame,
+  dominates,
+  phraseCap,
+  twoQuanta,
+} from "../geometry.js";
 import { contentOf } from "../kernel.js";
 import { SCALES } from "../position.js";
 import { offsetCanon, orderedRuns, sharedStretches } from "./align.js";
@@ -1079,9 +1085,16 @@ export class Held {
       clipped(y.said, this.beside(y, x)),
       unexplainedSpans(y.form.length, [put]),
     );
-    return put === undefined || past.length === 0 ||
-        rest.some(([s, e]) => e - s >= this.W) ||
-        past.some((p) => indexOf(asked, x.form.subarray(...p), 0) < thing[0])
+    if (
+      put === undefined || past.length === 0 ||
+      rest.some(([s, e]) => e - s >= this.W) ||
+      past.some((p) => indexOf(asked, x.form.subarray(...p), 0) < thing[0])
+    ) return null;
+    // Less than two windows are chance, but where they are most of what the other
+    // is told of: `Steel` of `Steel is hard`, no `The fi` of `The fish quietly …`.
+    const told = this.told(y);
+    return spanBytes([put]) < twoQuanta(this.W) &&
+        !dominates(spanBytes(clipped(told, [put])), spanBytes(told))
       ? null
       : { seat, put: y.raw.subarray(...put) };
   }
