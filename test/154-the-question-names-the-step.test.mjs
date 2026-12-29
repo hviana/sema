@@ -126,6 +126,9 @@ function fillers(n) {
   return out;
 }
 
+/** A form learnt on its own, that leads somewhere. */
+const LED = [["director", "A director leads a film."]];
+
 async function fixture() {
   const mind = new Mind({
     seed: 7,

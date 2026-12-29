@@ -15,7 +15,7 @@
 import type { MindContext } from "../types.js";
 import type { Held } from "../held.js";
 import type { Content } from "../../kernel.js";
-import { read } from "../primitives.js";
+import { read, resolve } from "../primitives.js";
 import { argmaxBy } from "../choice.js";
 import { offsetCanon } from "../align.js";
 import {
@@ -344,7 +344,13 @@ export async function counterfactualTransfer(
       await (swap ? joinWithBridge(ctx, b, a!) : joinWithBridge(ctx, a!, b)),
       // The analogy, and a seat for each.
       CONCEPT + STEP + STEP,
-      { reads: [dominant.anchor, pair.second.anchor] },
+      // Read off what is voiced, whichever name of it the question writes.
+      {
+        reads: [
+          resolve(ctx, a!) ?? dominant.anchor,
+          resolve(ctx, b) ?? pair.second.anchor,
+        ],
+      },
       "analogical comparison — each voiced by what establishes it",
     );
   }
