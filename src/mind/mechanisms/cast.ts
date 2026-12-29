@@ -238,10 +238,10 @@ export async function counterfactualTransfer(
 
   // ── REDIRECTION ────────────────────────────────────────────────────
   // The substitute is named from its opening, past where the dominant is written,
-  // which only leaves the place its answer had.  One the question writes in full
-  // asks for its own answer, and two written so, but for damage, or told the same
+  // which only leaves the place its answer had.  One the question writes in full,
+  // and goes on past, asks for its own answer, and two written so, but for damage, or told the same
   // way, are both asked of.
-  const redirected = held.full(dominant.anchor) ? undefined : argmaxBy(
+  const redirected = held.goesPast(dominant.anchor) ? undefined : argmaxBy(
     pairs.filter(({ first, second, secondNamed }) => {
       if (
         first !== dominant ||

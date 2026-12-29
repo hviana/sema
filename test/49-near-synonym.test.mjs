@@ -375,6 +375,10 @@ test("where the question writes a form is a place of the question, however it is
   ]);
   const questions = [`${reworded} ${written}`, `${written} ${reworded}`];
   for (const question of questions) await m.respond(enc(question));
-  assert.deepEqual(seen, questions.map((q) => [q, written, written]));
+  // What of a question is asked again on its own is another question.
+  assert.deepEqual(
+    seen.filter(([asked]) => questions.includes(asked)),
+    questions.map((q) => [q, written, written]),
+  );
   await m.store.close();
 });

@@ -436,8 +436,11 @@ export class Held {
     let aligned = 0;
     for (const id of new Set([x.id, ...proposed])) {
       const y = this.at(id);
-      // Another way to its fact is no other experience.
-      const same = y === null || y !== x && y.fact === (x.fact ?? x.id)
+      // Another way to its fact is no other experience, and what leads nowhere
+      // is no other way to ask.
+      const same = y === null ||
+          y !== x && (y.fact === (x.fact ?? x.id) ||
+              x.fact !== undefined && y.fact === undefined)
         ? []
         : indexedSpans(x.form, y.index, this.W);
       if (same.length > 0) aligned++;
@@ -534,12 +537,25 @@ export class Held {
 
   /** A stretch says no more of a form than the question it is cut from: what that
    *  one writes in place of a part of it is no less there, unless a premise
-   *  answered it, and one of another thing there is of another thing here. */
+   *  answered it, and one of another thing there is of another thing here.  Past a
+   *  premise so is one the question leaves a part of what it is about out of. */
   private isDenied(id: number): boolean {
     const { within } = this;
-    return within !== undefined &&
-      (within.answered === null && within.replaces(id) ||
-        within.ofAnother(id, within.proposed));
+    if (within === undefined) return false;
+    return within.answered === null && within.replaces(id) ||
+      within.ofAnother(id, within.proposed) ||
+      within.within?.lacks(id) === true;
+  }
+
+  /** Whether the question says a form is of another thing, and leaves out a part
+   *  of what it is about. */
+  private lacks(id: number): boolean {
+    const x = this.at(id);
+    return x !== null && this.isOfAnother(x, this.proposed) &&
+      clipped(
+        this.about(x, this.proposed),
+        unexplainedSpans(x.form.length, x.said),
+      ).some(([s, e]) => e - s >= this.W);
   }
 
   private contested(id: number, proposed: readonly number[]): number | null {
@@ -643,6 +659,14 @@ export class Held {
   full(id: number): boolean {
     const x = this.at(id);
     return x !== null && indexOf(this.asked, x.form, 0) >= 0;
+  }
+
+  /** Whether it does, but for how the form closes, less than a gram of it, where
+   *  the question goes on. */
+  goesPast(id: number): boolean {
+    const form = this.at(id)?.form;
+    return form !== undefined && form.length > this.W &&
+      indexOf(this.asked, form.subarray(0, 1 - LEAST), 0) >= 0;
   }
 
   /** Whether the question puts another thing in the place of a part of a form. */
