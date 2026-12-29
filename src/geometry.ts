@@ -246,34 +246,61 @@ const REACH = 2;
  *  there is no rate to set, and what the ranks are distributed like is not asked.
  *  Rows of any length are rare, because a long one needs its ranks in order.
  *
- *  WHERE A NODE FILLS UP FIRST, the highest place it reaches closes it, the last
- *  of those that tie, so a run of one byte folds in full groups.  A peak on the
- *  last place is higher than the REACH before it, so either it is that place or
- *  the next peak found: none is ever passed over.
- *
- *  Nothing past the longest row and one place more is read, so what is appended
- *  moves no cut behind it. */
+ *  WHERE TWO PEAKS STAND FURTHER APART THAN A NODE HOLDS, the highest place
+ *  between them closes, and the highest of what is left on either side of it:
+ *  the same reading, of a stretch that has fewer neighbours to outrank.  No cut
+ *  is owed to a count, so what changes moves the cuts of its own stretch alone.
+ *  Only among places that tie does distance tell, the last a node reaches: a run
+ *  of one byte folds in full groups. */
 function closings(ranks: ArrayLike<number>, n: number): number[] {
-  const isPeak = (at: number): boolean => {
-    for (let d = 1; d <= REACH; d++) {
-      if (ranks[at - d] >= ranks[at] || ranks[at + d] > ranks[at]) return false;
-    }
-    return true;
-  };
   const cuts: number[] = [];
-  for (let from = 0;;) {
-    let at = Math.max(from, REACH) + 1;
-    const end = Math.min(from + FOLD_ARITY - 1, n - REACH);
-    while (at <= end && !isPeak(at)) at++;
-    if (at > end) {
-      if (n - from <= FOLD_ARITY) return cuts;
-      at = from + REACH + 1;
-      for (let i = at + 1; i <= from + FOLD_ARITY; i++) {
-        if (ranks[i] >= ranks[at]) at = i;
-      }
+  let from = 0;
+  for (let at = REACH + 1; at <= n - REACH; at++) {
+    let peak = true;
+    for (let d = 1; d <= REACH && peak; d++) {
+      peak = ranks[at - d] < ranks[at] && ranks[at + d] <= ranks[at];
     }
-    cuts.push(at);
-    from = at;
+    if (!peak) continue;
+    closeWithin(ranks, from, at, cuts);
+    cuts.push(from = at);
+  }
+  closeWithin(ranks, from, n, cuts);
+  return cuts;
+}
+
+/** The cuts of a stretch that holds no peak, so that no row in it is longer than a
+ *  node ({@link closings}). */
+function closeWithin(
+  ranks: ArrayLike<number>,
+  from: number,
+  to: number,
+  cuts: number[],
+): void {
+  const left = [to];
+  while (left.length > 0) {
+    const end = left[left.length - 1];
+    if (end - from <= FOLD_ARITY) {
+      left.pop();
+      if (end < to) cuts.push(end);
+      from = end;
+      continue;
+    }
+    let high = 0;
+    for (let at = from + REACH + 1; at < end - REACH; at++) {
+      high = Math.max(high, ranks[at]);
+    }
+    const highest: number[] = [];
+    let row = from, last = 0;
+    for (let at = from + REACH + 1; at < end - REACH; at++) {
+      if (ranks[at] !== high) continue;
+      if (last > 0 && at > row + FOLD_ARITY) {
+        highest.push(row = last);
+        last = 0;
+      }
+      if (at > row + REACH) last = at;
+    }
+    if (last > 0) highest.push(last);
+    while (highest.length > 0) left.push(highest.pop()!);
   }
 }
 
@@ -377,8 +404,8 @@ export type ContentFold = Array<{ from: number; to: number; tree: Sema }>;
  *  WHY THIS IS SOUND.  A level-0 segment is a pure function of its own bytes
  *  ({@link flatFold} reads nothing else), so reusing one whose [start,end) is
  *  unchanged is bit-identical to refolding it: the cache can never change the
- *  tree, only skip work.  And the cuts themselves are stable under APPEND:
- *  {@link closings} reads nothing past the longest row and one place more, so bytes added at the right edge cannot move a cut to their left.  A
+ *  tree, only skip work.  And a peak stands under APPEND: bytes
+ *  added at the right edge move no cut before the last ({@link closings}), so a
  *  grown stream refolds only the segments at its right edge.
  *
  *  The shape above the segments is re-run whole.  It operates on segment ROOTS
