@@ -9,7 +9,9 @@
 //   194.3 what no deposit learnt whole inherits nothing;
 //   194.4 a bare experience leads nowhere, nor does any piece of it;
 //   194.5 what the climb weighs of a question is every longest span of it that
-//         one context holds, and nothing else.
+//         one context holds, and nothing else;
+//   194.6 a stretch no deposit learnt whole weighs the same whether or not the
+//         cut left it as a piece.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -19,7 +21,10 @@ import { contentBoundaries } from "../dist/src/geometry.js";
 import { edgeAncestors } from "../dist/src/mind/traverse.js";
 import { windowIds } from "../dist/src/mind/canonical.js";
 import { corpusN } from "../dist/src/mind/scale.js";
-import { collectRegions } from "../dist/src/mind/attention.js";
+import {
+  collectRegions,
+  computeAttention,
+} from "../dist/src/mind/attention.js";
 import { rng } from "../dist/src/vec.js";
 
 const enc = (s) => new TextEncoder().encode(s);
@@ -179,4 +184,52 @@ test("194.5 the climb weighs every longest span one context holds, all and only"
     assert.ok(read >= 100, `${read} spans read`);
     await m.store.close();
   }
+});
+
+test("194.6 a stretch weighs the same whether or not the cut left it as a piece", async () => {
+  const next = rng(21);
+  const drawn = (n, from, of) =>
+    Array.from({ length: n }, () => from + (next() * of | 0));
+  const units = Array.from({ length: 60 }, () => drawn(3 + next() * 6, 0, 200));
+  const cores = Array.from(
+    { length: 60 },
+    () => Array.from({ length: 5 }, () => units[next() * 60 | 0]).flat(),
+  );
+  // The same facts twice: only what stands before each differs, and the cuts.
+  const minds = [];
+  for (const n of [1, 3]) {
+    const m = newMind();
+    await m.ingest(
+      cores.map((x, i) => [
+        Uint8Array.from([...drawn(n, 200, 56), ...x]),
+        `answer ${i}`,
+      ]),
+    );
+    minds.push(m);
+  }
+  const weighed = async (m, q) =>
+    (await computeAttention(m, q, 8)).ranked.map(({ anchor, vote }) => {
+      const said = m.store.bytes(anchor).join();
+      return [cores.findIndex((x) => said.endsWith(x.join())), vote];
+    });
+  const asked = new Set();
+  let moved = 0;
+  for (const m of minds) {
+    for (let id = 0; id < m.store.nodeCount(); id++) {
+      const q = m.store.bytes(id), key = q.join();
+      if (
+        q.length <= m.space.maxGroup || m.store.learntWhole(id) ||
+        asked.has(key) || !cores.some((x) => `,${x},`.includes(`,${key},`))
+      ) continue;
+      asked.add(key);
+      const [a, b] = minds.map((x) => x.resolve(q) !== null);
+      if (a === b) continue;
+      moved++;
+      const [x, y] = [await weighed(minds[0], q), await weighed(minds[1], q)];
+      assert.ok(x.length > 0, key);
+      assert.deepEqual(x, y, key);
+    }
+  }
+  assert.ok(moved > 20, `${moved} pieces of one memory and not of the other`);
+  for (const m of minds) await m.store.close();
 });

@@ -665,11 +665,11 @@ const NOWHERE: Readonly<AncestorReach> = {
 };
 
 /** WHAT OF THE QUESTION THE CLIMB WEIGHS: every maximal span of it whose windows
- *  ONE context holds, and the question itself where the store holds it or it has
- *  no such span.  The evidence draws the borders, never the fold, and two spans
- *  may overlap (`steel is ` of one fact and ` is frigid` of another).  A span
- *  votes for the contexts that hold ALL of it: a name every window of which is
- *  common is still the name of one. */
+ *  ONE context holds, or the question itself where a deposit learnt it whole or
+ *  it has no such span.  The evidence draws the borders, never the fold, and two
+ *  spans may overlap (`steel is ` of one fact and ` is frigid` of another).  A
+ *  span votes for the contexts that hold ALL of it: a name every window of which
+ *  is common is still the name of one. */
 export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
   if (query.length === 0) return [];
   const id = resolve(ctx, query);
@@ -680,7 +680,9 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
     ...(id !== null ? { id } : {}),
   };
   const W = ctx.space.maxGroup;
-  if (id !== null || query.length <= W) return [itself];
+  // A form is one learnt whole: a piece the cut left is a stretch like any other.
+  const whole = id !== null && ctx.store.learntWhole(id);
+  if (whole || query.length <= W) return [itself];
   const regions: Region[] = [];
   const N = corpusN(ctx);
   const reachMemo = sharedReachMemo(ctx);
