@@ -80,10 +80,11 @@ one no question could reproduce, and it would make the same thing two things.
 rank, read off those two. The highest of any eight in a row closes, and the same
 rule reads the cuts that remain, row after row, so the stream folds into a tree
 of about four or five children per node, level by level (`fold-contract.md`).
-What decides a cut is the few bytes around it and not where they stand, so a phrase tends to be cut alike wherever it occurs, save
-near its borders: measured over small shifts, more than 99% of the cuts survive,
-against 14.3% for a fixed grid. And since recurrence happens at every scale, a
-word, a phrase, a sentence, every scale has its nodes.
+What decides a cut is the few bytes around it and not where they stand, so a
+phrase tends to be cut alike wherever it occurs, save near its borders: measured
+over small shifts, more than 99% of the cuts survive, against 14.3% for a fixed
+grid. And since recurrence happens at every scale, a word, a phrase, a sentence,
+every scale has its nodes.
 
 What is guaranteed is that the same stream folds to the same tree. That the same
 piece of two streams does is a strong tendency. A stretch with no cut of its own
@@ -98,8 +99,8 @@ forest of separate trees but one graph with shared parts (a DAG), and teaching
 the same thing twice adds no structure. A cut can still fall inside what a
 question will ask for, so every window of `W−1` and `W` bytes is a node of its
 own too, linked to its _container_, the smallest piece of the fold that holds
-it. Through them a run of a window or more can be found whatever the fold
-did around it.
+it. Through them a run of a window or more can be found whatever the fold did
+around it.
 
 **Linked by succession.** The context gets an edge to what followed it. If the
 end of the context is a form in its own right, it gets the same edge, so a

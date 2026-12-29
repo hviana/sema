@@ -927,8 +927,8 @@ export interface Projection {
 /** FORWARD projection: follow continuation edges from a node as far as the
  *  question asks.  The first hop may cross a concept (halo) link — a synonym —
  *  and `guide` disambiguates its continuations by the corpus's support, unless
- *  the caller holds it (`first`); every later hop is one the question names (`chainNext`).  Convergence is
- *  intrinsic: the seen set guards against cycles. */
+ *  the caller holds it (`first`); every later hop is one the question names
+ *  (`chainNext`).  Convergence is intrinsic: the seen set guards against cycles. */
 export async function follow(
   ctx: MindContext,
   id: number,

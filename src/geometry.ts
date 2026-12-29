@@ -8,7 +8,7 @@
 //      row, until one root remains.
 
 import { normalize } from "./vec.js";
-import { Sema, sema, Space } from "./sema.js";
+import { Sema, sema } from "./sema.js";
 import { bindRow, sameNode, SCALES } from "./position.js";
 import { Alphabet } from "./alphabet.js";
 
@@ -309,7 +309,7 @@ function placeRanks(bytes: Uint8Array): Uint32Array {
  *  The longest segment is {@link FOLD_ARITY}: a segment is ONE flat node, where
  *  splitting it into groups plus a remainder would cost two or three, and the
  *  remainders barely share. */
-export function contentBoundaries(space: Space, bytes: Uint8Array): number[] {
+export function contentBoundaries(bytes: Uint8Array): number[] {
   return closings(placeRanks(bytes), bytes.length);
 }
 
@@ -323,7 +323,6 @@ export function contentBoundaries(space: Space, bytes: Uint8Array): number[] {
  *  spanning segments 12..17 straddles the [12-15] and [16-17] groups and is no
  *  node at all. */
 function contentTree<T>(
-  space: Space,
   bytes: Uint8Array,
   segment: (from: number, to: number) => T,
   join: (kids: T[], from: number, to: number) => T,
@@ -349,11 +348,10 @@ function contentTree<T>(
  *  decided by its bytes ({@link contentTree}), so the same bytes give the same
  *  subtree wherever they sit. */
 export function bytesToTree(
-  space: Space,
   alphabet: Alphabet,
   bytes: Uint8Array,
 ): Sema {
-  return contentFoldIncremental(space, alphabet, bytes).tree;
+  return contentFoldIncremental(alphabet, bytes).tree;
 }
 
 /** A fold's reusable state: each segment's root under the offsets it covers.
@@ -366,9 +364,8 @@ export type ContentFold = Array<{ from: number; to: number; tree: Sema }>;
  *  WHY THIS IS SOUND.  A level-0 segment is a pure function of its own bytes
  *  ({@link flatFold} reads nothing else), so reusing one whose [start,end) is
  *  unchanged is bit-identical to refolding it: the cache can never change the
- *  tree, only skip work.  And a cut stands under APPEND: bytes
- *  added at the right edge move no cut before the last ({@link closings}), so a
- *  grown stream refolds only the segments at its right edge.
+ *  tree, only skip work.  And a cut stands under APPEND: bytes added at the
+ *  right edge add cuts and move none ({@link closings}), so a grown stream refolds only the segments at its right edge.
  *
  *  The shape above the segments is re-run whole.  It operates on segment ROOTS
  *  (a few dozen items for a several-hundred-byte context), not on bytes.
@@ -383,7 +380,6 @@ export type ContentFold = Array<{ from: number; to: number; tree: Sema }>;
  *  advances only by append.  A caller that cannot make the same argument must
  *  pass no `prev` at all. */
 export function contentFoldIncremental(
-  space: Space,
   alphabet: Alphabet,
   bytes: Uint8Array,
   prev: ContentFold = [],
@@ -393,7 +389,6 @@ export function contentFoldIncremental(
   }
   const fold: ContentFold = [];
   const root = contentTree<Sema>(
-    space,
     bytes,
     (from, to) => {
       const was = prev[fold.length];
@@ -426,7 +421,6 @@ export function contentFoldIncremental(
  *  not settle its ancestors.  An empty stream is the caller's: its fold is the
  *  alphabet's zero-byte leaf, not a segment. */
 export function contentIdentity(
-  space: Space,
   bytes: Uint8Array,
   segment: (from: number, to: number) => number | null,
   branch: (
@@ -435,7 +429,7 @@ export function contentIdentity(
     to: number,
   ) => number | null,
 ): number | null {
-  return contentTree<number | null>(space, bytes, segment, branch);
+  return contentTree<number | null>(bytes, segment, branch);
 }
 
 /** One segment as a single unnormalized node: leaf per byte, composed by
@@ -521,8 +515,8 @@ export function hilbertBytes(grid: Grid): Uint8Array {
   return Uint8Array.from(out);
 }
 
-export function gridToTree(space: Space, alphabet: Alphabet, grid: Grid): Sema {
-  return bytesToTree(space, alphabet, hilbertBytes(grid));
+export function gridToTree(alphabet: Alphabet, grid: Grid): Sema {
+  return bytesToTree(alphabet, hilbertBytes(grid));
 }
 
 export function stackGrids(frames: Grid[]): Grid {

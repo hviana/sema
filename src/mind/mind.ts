@@ -901,7 +901,6 @@ export class Mind implements MindContext {
     // resumed conversation is otherwise identical to a live one and must not
     // pay a full re-fold on every turn for the rest of its life.
     const restored = contentFoldIncremental(
-      this.space,
       this.alphabet,
       initBytes,
     );
@@ -1006,7 +1005,6 @@ export class Mind implements MindContext {
     // identity is what `resolvedSubtrees` needs in order to hit at all.
     // `data.boundaries` is API metadata, never a fold instruction.
     const folded = contentFoldIncremental(
-      this.space,
       this.alphabet,
       grown,
       data.content,

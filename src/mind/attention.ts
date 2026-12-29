@@ -828,8 +828,8 @@ export async function voteRegions(
     // BELOW ONE WINDOW, BYTE IDENTITY IS NOT EVIDENCE.  The same
     // principle recognition's own `emit` enforces on sites ("below one
     // window, byte overlap is chance"),
-    // applied to what the climb calls EXACT.  A content cut may fall W-1 bytes from the last, and a
-    // 3-byte string is interned by triviality rather than by evidence.
+    // applied to what the climb calls EXACT.  Two cuts may fall less than a window
+    // apart, and a string that short is interned by triviality rather than by evidence.
     //
     // Such a region is NOT dropped: it still votes on its gist, through the
     // contrastive-margin gate every approximate region pays.  What it

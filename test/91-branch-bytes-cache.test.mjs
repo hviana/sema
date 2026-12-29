@@ -584,7 +584,10 @@ test("the graph in memory is the graph in the store, whatever was written since"
   }
   for (const m of minds) await m.rebuildDerived();
   agree("rebuilt");
-  assert.ok(stores[0].nodeCount() > 256, `one block at least is whole: ${stores[0].nodeCount()}`);
+  assert.ok(
+    stores[0].nodeCount() > 256,
+    `one block at least is whole: ${stores[0].nodeCount()}`,
+  );
   await ask("where was emmy born?", "rebuilt");
   for (const s of stores) await s.close();
 });

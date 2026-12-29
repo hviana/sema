@@ -73,7 +73,8 @@ the form when it says more of it than against it:
   is enough, and a form written whole but for damage gives way to none that is
   not (`test/190.39`);
 - **past what better readings explain**: pieces of two questions make up a third
-  form that neither of them is (`test/190.3`);
+  form that neither of them is (`test/190.3`), nor is one asked where, but for
+  what only their words name, another thing stands in its place;
 - **alone in the store**: of a form the question leaves a part of out, no other
   experience, proposed or not, says together what it says (`Held.quotes`,
   `heldElsewhere`). `Habsburg` names the one Habsburg a small store knows, and
@@ -138,11 +139,11 @@ too (`test/190.40`). The question asks on:
   of Mary?` once the store tells anyone's cause of
   death, and a chain may tell the rest (`test/154.3`).
 
-What the store never heard asks nothing that could be told: a chain whose last
-hop is worded nowhere stops at the last fact it reaches. A form with another
-thing in the place of a window of what it is told of is `replaced`
-(`Held.replaces`): what stands there stays owed, however common, so the walk
-takes the step it asks.
+What the store never heard asks nothing that could be told, and no step owes it:
+a chain whose last hop is worded nowhere stops at the last fact it reaches. A
+form with another thing in the place of a window of what it is told of is
+`replaced` (`Held.replaces`): what stands there stays owed, however common, so
+the walk takes the step it asks.
 
 ## A stretch of a question
 
@@ -157,7 +158,7 @@ cut from (`Held.within`):
   (`test/37.9`);
 - it says no more than the whole does: what the whole writes in place of a part
   of a form is no less there, unless the premise the stretch goes on from says
-  it;
+  it, and past a premise a form of another thing there is of another here;
 - it recalls a piece of what is told, never of how others asked: a closing
   phrase cut from it is no topic (`test/37.2`).
 

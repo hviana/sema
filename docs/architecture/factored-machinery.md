@@ -10,8 +10,8 @@ settles; its own document says why.
 
 ## Bytes and the fold
 
-- `closings`, `contentTree` (`geometry.ts`): where a stream is cut, and the
-  one shape it folds to, for vectors and for identity (`fold-contract.md`).
+- `closings`, `contentTree` (`geometry.ts`): where a stream is cut, and the one
+  shape it folds to, for vectors and for identity (`fold-contract.md`).
 - `hashOf`, `SpanHashes` (`bytes.ts`): the hash of a span's content: node keys,
   canonical keys.
 - `latin1`, `bytesKey` (`bytes.ts`): the injective key of a byte string, and of
@@ -28,9 +28,8 @@ settles; its own document says why.
 - `leadsSomewhere`, `learntWhole` (`store.ts`): an edge or a halo; what a
   deposit learnt whole. `thingsIn` (`mind/recognition.ts`): the things a span
   holds, learnt whole and leading on, exact or canonical.
-- `heldWithin` (`mind/traverse.ts`): a piece, a node some larger form holds. Its
-  negation is a deposited top. `leadsTo`: whether one node is among what another
-  leads to.
+- `leadsTo` (`mind/traverse.ts`): whether one node is among what another leads
+  to.
 - `corpusN` and the caps read off it (`mind/scale.ts`, `geometry.ts`)
   (`bounded-reads.md`).
 - `edgeAncestors` over `sharedReachMemo` (`mind/traverse.ts`): the climb from a
@@ -46,8 +45,9 @@ settles; its own document says why.
   continuation the evidence prefers, the next link the question names, and the
   fragment whose continuations answer other questions (`evidence.md`).
 - `substitutionGrade` (`mind/substitution.ts`): how far one span stands for
-  another (`exact-vs-approximate.md`); `licensedVariants` (`mind/junction.ts`):
-  a pair up to such synonyms.
+  another (`exact-vs-approximate.md`); `useShown`: where a use names a step
+  (`evidence.md`); `licensedVariants` (`mind/junction.ts`): a pair up to such
+  synonyms.
 - `locate`, `alignGraded`, `project` (`mind/match.ts`): the matcher family; the
   gates belong to the consumers (`match-project.md`).
 - `joinWithBridge` (`mind/resonance.ts`): two results joined outside the search,

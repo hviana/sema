@@ -9,13 +9,13 @@ query, never re-ranked by the index (`geometry.ts`). A decision taken on a score
 inherits the estimator's error, and an identity minted from one corrupts every
 count built on it; a content address cannot be near-but-wrong. So vectors (gists
 and halos) say where to look, and bytes say what is there. The one read of the
-whole question (`Precomputed.resonance`) puts its proposals in the order of the
-exact kernel on their bytes (`src/kernel.ts`); only a form too long to be read
-keeps its estimate. The climb lets the proposal speak that a region and it
-explain most of one another, and elects it where its conclusion holds more of
-the region than any other's does (`electByMargin`, `attention.ts`). Recall
-answers by a stored form only where the question asks it (`Held.asks`,
-`licence.md`).
+whole question (`Precomputed.resonance`) puts the forms it proposes, each learnt
+whole, in the order of the exact kernel on their bytes (`src/kernel.ts`); only a
+form too long to be read keeps its estimate. The climb lets the proposal speak
+that a region and it explain most of one another, and elects it where its
+conclusion holds more of the region than any other's does (`electByMargin`,
+`attention.ts`). Recall answers by a stored form only where the question asks it
+(`Held.asks`, `licence.md`).
 
 Two different contents never share an id (`store.md`). Thresholds gate breadth,
 not truth.
@@ -53,11 +53,11 @@ Three relations, never standing in for one another:
 at `conceptThreshold` (counted); 2 shown, with company past `significanceBar`.
 Grade 1 transfers where nothing refutes, yielding to 2. Every substitution reads
 it, each side at its strongest grade (`licensedVariants`). A use names a step
-only at grade 2 (`evidence.md`); a swapped span answers only where the corpus
-shows the swap (`licensedReading`). A canonical site swaps spelling, refused
-where its role and the member's meet below `significanceBar` on a side both
-read, unless the corpus writes the class only as the member (`role.ts`,
-`writesForm`). Bars: `thresholds.md`.
+only where it is shown (`useShown`; `evidence.md`); a swapped span answers only
+where the corpus shows the swap (`licensedReading`). A canonical site swaps
+spelling, refused where its role and the member's meet below `significanceBar`
+on a side both read, unless the corpus writes the class only as the member
+(`role.ts`, `writesForm`). Bars: `thresholds.md`.
 
 ## Graded ladders — exact first, never reordered
 

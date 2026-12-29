@@ -218,7 +218,9 @@ test("T3: unrelated partners stay mutually at chance", async () => {
   ];
   // A corpus that has said its scaffolding: `the`, in more places than √N, is no
   // content.  Said by nobody yet, it is as telling as any other word.
-  const nouns = "stone river window ladder basket candle mirror kettle".split(" ");
+  const nouns = "stone river window ladder basket candle mirror kettle".split(
+    " ",
+  );
   await m.ingest(
     nouns.flatMap((x, i) =>
       nouns.slice(i + 1).map((y) => [`${x} ${y}`, `${x}s the ${y}`])

@@ -22,8 +22,8 @@ const enc = (s) => new TextEncoder().encode(s);
 const newMind = () =>
   new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
 
-test("194.1 a cut is its neighbourhood's, and none is owed to a count", async () => {
-  const m = newMind(), next = rng(3), REACH = 8;
+test("194.1 a cut is its neighbourhood's, and none is owed to a count", () => {
+  const next = rng(3), REACH = 8;
   const drawn = (n, of) => Uint8Array.from({ length: n }, () => next() * of);
   const cycle = drawn(11, 256);
   const kinds = {
@@ -33,7 +33,7 @@ test("194.1 a cut is its neighbourhood's, and none is owed to a count", async ()
     periodic: Uint8Array.from({ length: 600 }, (_, i) => cycle[i % 11]),
   };
   for (const [kind, data] of Object.entries(kinds)) {
-    const cuts = contentBoundaries(m.space, data);
+    const cuts = contentBoundaries(data);
     let last = 0;
     for (const at of [...cuts, data.length]) {
       assert.ok(at - last <= REACH, `${kind}: a node of ${at - last}`);
@@ -49,13 +49,12 @@ test("194.1 a cut is its neighbourhood's, and none is owed to a count", async ()
         cs.map((c) => c - by)
           .filter((c) => c > REACH && c < data.length - REACH);
       assert.deepEqual(
-        inside(contentBoundaries(m.space, around), n),
+        inside(contentBoundaries(around), n),
         inside(cuts, 0),
         `${kind}: ${n} more bytes around`,
       );
     }
   }
-  await m.store.close();
 });
 
 /** Contexts that share stretches, each after an opening of its own. */

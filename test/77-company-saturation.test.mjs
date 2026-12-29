@@ -68,7 +68,11 @@ test("T1: forward and reverse training order give identical sketches", async () 
     return new Map(
       items.flat().map((text) => [
         text,
-        constituents(mind, mind.resolve(enc.encode(text)), profileCapacity(1024))
+        constituents(
+          mind,
+          mind.resolve(enc.encode(text)),
+          profileCapacity(1024),
+        )
           .map((n) => dec.decode(store.bytes(n))),
       ]),
     );

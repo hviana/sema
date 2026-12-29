@@ -22,9 +22,10 @@ reach many contexts (`saturation.md`).
   region by `ln(N/c)`.
 - Past the climb's bound the count is not known, and the node says nothing in
   particular (`saturation.md`): a stretch whose every window is stored and such
-  tells nothing (`framing`), unless one form alone holds it. A span is looked up by the window that reaches
-  fewest contexts, then stands in fewest places, the first of equals
-  (`rarestWindow`): each next is climbed only until it is held by no fewer.
+  tells nothing (`framing`), unless one form alone holds it. A span is looked up
+  by the window that reaches fewest contexts, then stands in fewest places, the
+  first of equals (`rarestWindow`): each next is climbed only until it is held
+  by no fewer.
 - Read by the consensus climb, `confluence`'s gate and the licence (`Held`),
   where a byte weighs the mean rarity of the windows it stands in, the question
   counted as one context more: what many experiences write of a form does not
@@ -47,7 +48,8 @@ reach many contexts (`saturation.md`).
 
 - Measure: `windowRarity`, the chunks that contain the window plus the forms it
   is a child of, each read up to a cap; what one node alone holds stands
-  wherever that node does (a shared opening: one chunk, 54 parents). Reuse, not holders (read by bytes, `heldElsewhere`).
+  wherever that node does (a shared opening: one chunk, 54 parents). Reuse, not
+  holders (read by bytes, `heldElsewhere`).
 - Cut (`hubWindows`): more than `readAllowance = max(√N, W²)` places is
   scaffolding, the floor being the chunks and branches one deposit's own fold
   gives a window: on a store of a few facts `√N` alone would call every window

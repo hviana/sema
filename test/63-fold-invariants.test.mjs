@@ -113,13 +113,12 @@ import {
 const D = 1024;
 const W = 4;
 const SEATS = FOLD_ARITY;
-const mkSpace = (maxGroup = W) => ({
+const space = {
   D,
   seats: makeKeyring(D, SEATS, rng(1)),
   rand: rng(2),
-  maxGroup,
-});
-const space = mkSpace();
+  maxGroup: W,
+};
 const alphabet = new Alphabet(7, D, { roughness: 0.65, seedMask: 0xa1fa17 });
 /** The same alphabet in four times the room, where a reading needs half the
  *  noise. */
@@ -139,8 +138,7 @@ const TABLE = 1e-5;
 
 // ── vectors ──────────────────────────────────────────────────────────────
 const E = (s) => new TextEncoder().encode(s);
-const tree = (b) =>
-  bytesToTree(space, alphabet, b instanceof Uint8Array ? b : E(b));
+const tree = (b) => bytesToTree(alphabet, b instanceof Uint8Array ? b : E(b));
 /** A content as perception gives it: a unit vector. */
 const gist = (b) => tree(b).v;
 /** A content as the algebra has it: raw, at the magnitude of what it says. */
@@ -553,8 +551,8 @@ test("2.1 determinism: identical bytes fold to an identical tree, on every byte 
     for (const b of corpus(kind).base) {
       assert.deepEqual(Array.from(gist(b)), Array.from(gist(b)), kind);
       assert.deepEqual(
-        contentBoundaries(space, b),
-        contentBoundaries(space, b),
+        contentBoundaries(b),
+        contentBoundaries(b),
         kind,
       );
     }
@@ -567,8 +565,8 @@ test("2.1 determinism: identical bytes fold to an identical tree, on every byte 
 });
 
 test("2.2 the grouping is no part of it: every tree over the same bytes gives the same vector", () => {
-  // A row, a spine to either side, pairs, and the trees minds with other windows
-  // build.  So a tree may be cut for whatever serves (reuse, recognition, cost)
+  // A row, a spine to either side, pairs, and the tree the content cuts.  So a
+  // tree may be cut for whatever serves (reuse, recognition, cost)
   // and the vector never pays for it.
   const atoms = (x) => Array.from(x, (b) => alphabet.vecs[b]);
   const pairs = (row) => {
@@ -593,14 +591,11 @@ test("2.2 the grouping is no part of it: every tree over the same bytes gives th
       whole,
       `${kind}, right spine`,
     );
-    for (const window of [3, W, 6]) {
-      const { v } = bytesToTree(mkSpace(window), alphabet, x);
-      exact(
-        v,
-        normalize(Float32Array.from(whole)),
-        `${kind}, window ${window}`,
-      );
-    }
+    exact(
+      bytesToTree(alphabet, x).v,
+      normalize(Float32Array.from(whole)),
+      `${kind}, the tree of its own cuts`,
+    );
   }
   // Nor does length wear it: a book, folded by the page.
   for (const kind of ["text", "run"]) {
@@ -637,7 +632,7 @@ test("2.3 a node's gist does not depend on its ROLE: it is the fold of its bytes
       );
       (n.kids ?? []).forEach(walk);
     };
-    walk(bytesToTree(space, alphabet, stream));
+    walk(bytesToTree(alphabet, stream));
   }
 });
 
@@ -646,7 +641,7 @@ test("2.4 the public fold and the perceived fold share ONE positional algebra", 
   // match nothing perception produces.
   for (let n = 2; n <= SEATS; n++) {
     const bytes = new Uint8Array(n).fill(97);
-    if (contentBoundaries(space, bytes).length !== 0) continue; // only flat cases
+    if (contentBoundaries(bytes).length !== 0) continue; // only flat cases
     assert.deepEqual(
       Array.from(gist(bytes)),
       Array.from(normalize(fold(bytes))),
@@ -2043,8 +2038,8 @@ test("10.3 content cuts re-synchronise after an insertion, on every byte type", 
     let sum = 0;
     for (const b of base) {
       const p = pre();
-      const A = contentBoundaries(space, b);
-      const B = contentBoundaries(space, cat(p, b)).map((c) => c - p.length)
+      const A = contentBoundaries(b);
+      const B = contentBoundaries(cat(p, b)).map((c) => c - p.length)
         .filter((c) => c > 0);
       let k = 0;
       while (
@@ -2072,7 +2067,7 @@ test("10.4 segments keep their scale, and never exceed one node", () => {
     const lens = [];
     for (const b of corpus(kind, 9, 120).base) {
       let prev = 0;
-      for (const c of contentBoundaries(space, b)) {
+      for (const c of contentBoundaries(b)) {
         lens.push(c - prev);
         prev = c;
       }

@@ -62,22 +62,22 @@ form is knowledge only if it continues somewhere or keeps company.
 The base is what nothing else can replay: the halo counts the repetition of
 episodes, and the edges' order breaks ties, so neither is derived. Nor is an
 inherited edge: a suffix inherits what followed only if it was learnt whole and
-led somewhere when the deposit was made, which is that moment's to say. Each layer has its own file:
-`<stem>.sqlite` (the base alone) and `<stem>.derived.sqlite`, beside the two
-`.vec` indexes. `Mind.rebuildDerived` drops the derived layer and derives it
-again: exact structures come back identical (containment as every whole's
-windows: a superset of what ingestion's shortcuts recorded), the vector indexes
-come back with the same vectors per id, not the same clusters, and the store
-answers byte for byte (`test/08`). The two files and the vector indexes never
-commit as one: the base commits first and the derived layer is stamped last
-(`derived.base`), so a crash leaves it behind: no index holds an id the base
-does not, and an id is never minted again for other content. A layer found ahead
-(the base lost commits, or the file came with another base) is dropped whole.
-The open re-derives the reverse index; `Mind.repairDerived`, run before every
-ingest, the containment of the deposits it had not seen and the vectors the
-indexes lack, or the whole layer when its file was lost. The first opening
-stamps `W` and the first deposit the seed and `D` the vectors are written under;
-a later opening reads them back.
+led somewhere when the deposit was made, which is that moment's to say. Each
+layer has its own file: `<stem>.sqlite` (the base alone) and
+`<stem>.derived.sqlite`, beside the two `.vec` indexes. `Mind.rebuildDerived`
+drops the derived layer and derives it again: exact structures come back
+identical (containment as every whole's windows: a superset of what ingestion's
+shortcuts recorded), the vector indexes come back with the same vectors per id,
+not the same clusters, and the store answers byte for byte (`test/08`). The two
+files and the vector indexes never commit as one: the base commits first and the
+derived layer is stamped last (`derived.base`), so a crash leaves it behind: no
+index holds an id the base does not, and an id is never minted again for other
+content. A layer found ahead (the base lost commits, or the file came with
+another base) is dropped whole. The open re-derives the reverse index;
+`Mind.repairDerived`, run before every ingest, the containment of the deposits
+it had not seen and the vectors the indexes lack, or the whole layer when its
+file was lost. The first opening stamps `W` and the first deposit the seed and
+`D` the vectors are written under; a later opening reads them back.
 
 ## Probes that do not grow with N
 

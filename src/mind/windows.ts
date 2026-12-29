@@ -244,8 +244,9 @@ function oldestContextsOf(
 /** Whether a span of the question is HELD ELSEWHERE, with all of `beside`: by a
  *  context that is neither `point` nor `voiced`, holds neither, lies in neither
  *  and leads to neither.  No index says who holds a span longer
- *  than a window, so holders are proposed by climbing and decided by their bytes, under the response's equivalence.  The climb starts from the
- *  smallest node of `point`'s own tree that holds the span (every context
+ *  than a window, so holders are proposed by climbing and decided by their
+ *  bytes, under the response's equivalence.  The climb starts from the smallest
+ *  node of `point`'s own tree that holds the span (every context
  *  above it does too) and from the rarest window of each spelling — the
  *  question's, its canonical form, `point`'s own — since the holders under
  *  the equivalence are their union.  Breadth first, at most
@@ -463,7 +464,7 @@ export function scaffoldExtents(
  *  ancestors lead to the deposit.  Leaf ids ARE position-invariant — they are
  *  content-addressed on single bytes — and `indexSubSpans` already interns a
  *  flat branch over every canonical WINDOW of a deposit's leaf-id stream, with
- *  containment edges to the chunks that window spans.  A query that is a
+ *  a containment edge to the smallest node that holds it.  A query that is a
  *  prefix therefore shares those window nodes exactly, and reaches the deposit
  *  by climbing containment then parents.  Nothing is added to the write side;
  *  this reads an index training already built.

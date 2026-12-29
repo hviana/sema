@@ -33,9 +33,9 @@ question nor `Edmond T. Gréville` alone holds
 death`; both do.
 
 Two contexts name nothing. A form learnt whole that others end in **inherits**
-their continuations, so `director` would name every stranger's. A **subject of several questions** (`eachMoreSpecific`: each
-continuation is also established by a context that writes it and more) says
-whose fact it is, not which.
+their continuations, so `director` would name every stranger's. A **subject of
+several questions** (`eachMoreSpecific`: each continuation is also established
+by a context that writes it and more) says whose fact it is, not which.
 
 ## Which continuation is followed (`choice.ts`)
 
@@ -163,21 +163,22 @@ What this cannot do:
 instance, but `pass away` is used as `end` is. The candidates are exact: the
 node's continuations, by what their establishing contexts say beside it. The use
 of a span is the company of the contexts that hold it whole (`useOf`), and the
-question's run that best tells the continuations apart ranks them, the best
-ahead of the next by `significanceBar`. That is a floor for ranking, not a test
-of chance, since uses share the corpus's common company. So the use is evidence
-only where the corpus licenses it (`substitutionGrade` 2). Unlicensed, it only
-ranks, for the question's own entity with two continuations or more; on the
-walk, or of a single continuation, it names nothing.
+question's runs that tell the continuations apart rank them, the best ahead of
+the next by `significanceBar`. That is a floor for ranking, not a test of
+chance, since uses share the corpus's common company. So a use is evidence only
+where the corpus shows it (`useShown`), and where two contexts do by leading to
+one fact, for two things at least, in no words the question puts otherwise.
+Unlicensed, it only ranks, for the question's own entity with two continuations
+or more; on the walk, or of a single continuation, it names nothing.
 
 ## What answers other questions — `answersOtherQuestions` (`choice.ts`)
 
 A form that is only a stretch of the question leads somewhere only if the
 question names a continuation of it, when it is:
 
-- a **fragment**, which others end in: `director`, learnt whole, holds the answer
-  of every `… director` question told after it. So is what no deposit learnt
-  whole (`learntWhole`);
+- a **fragment**, which others end in: `director`, learnt whole, holds the
+  answer of every `… director` question told after it. So is what no deposit
+  learnt whole (`learntWhole`);
 - a **learnt whole made only of scaffolding**: the song `What` names nothing in
   `What country is Jerry Bock a citizen of?`;
 - a **subject of several questions**.

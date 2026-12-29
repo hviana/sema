@@ -390,7 +390,7 @@ test("3.1 — the number of topics is read from the question, not a constant", a
     1,
     "a single-topic query must yield exactly one root (no fragmentation)",
   );
-  // The topics come first; which scraps come after them is the cut's.
+  // The topics come first, whatever scraps come after them.
   const said = new Set(
     (await m.climbAttention(new TextEncoder().encode(TWO_TOPIC_QUERY), 16))
       .slice(0, 2)

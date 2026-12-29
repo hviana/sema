@@ -34,7 +34,8 @@ Whether the answer is one the question asks is judged as for every mechanism
 
 - The seat is the first stretch of the form the question does not write, less
   what the two forms share, and the question goes on to write what stands past
-  it (`Held.opening`).
+  it (`Held.opening`). What is put there is two windows, or most of what its own
+  form is told of: less is chance.
 - Nothing is displaced where the question asks both forms, or where both tell
   the same of their own things (`Held.alike`).
 - The answer is the form so written, joined by what follows it, left out where
@@ -48,10 +49,13 @@ Whether the answer is one the question asks is judged as for every mechanism
 answer.** `What if the capital of France were Lyon?` follows Lyon's own fact.
 
 - The first is the structure the question says most of. It only leaves the
-  place, so it need not be named. Written in full, it asks for its own answer.
-- The second is named (`Held.names`), from its opening. It is no substitute
-  where the question asks it in full, writes both forms out, or both tell the
-  same: then each is asked of.
+  place, so it need not be named. Written in full and gone on past, it asks for
+  its own answer (`Held.goesPast`).
+- The second is named (`Held.names`), from its opening; where the question
+  writes only that, its fact must tell of what is written (`Held.toldOf`), or it
+  is another question (`test/86`). It is no substitute where the question asks
+  it in full, writes both forms out, or both tell the same: then each is asked
+  of.
 
 **Comparison: anywhere.** Each structure is voiced by what establishes it
 (`seatOf`): the context that names it, else what it says itself.

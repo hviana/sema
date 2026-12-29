@@ -26,17 +26,9 @@ import {
   FOLD_ARITY,
 } from "../dist/src/geometry.js";
 import { Alphabet } from "../dist/src/alphabet.js";
-import { makeKeyring, rng } from "../dist/src/vec.js";
 
 const D = 256;
 const W = 4;
-const mkSpace = () => ({
-  D,
-  seats: makeKeyring(D, FOLD_ARITY, rng(1)),
-  rand: rng(2),
-  maxGroup: W,
-});
-const space = mkSpace();
 const alphabet = new Alphabet(7, D, { roughness: 0.65, seedMask: 0xa1fa17 });
 const enc = (s) => new TextEncoder().encode(s);
 
@@ -50,7 +42,7 @@ const SAMPLES = [
 ];
 
 const segmentsOf = (bytes) => {
-  const edges = [0, ...contentBoundaries(space, bytes), bytes.length];
+  const edges = [0, ...contentBoundaries(bytes), bytes.length];
   const out = [];
   for (let i = 0; i + 1 < edges.length; i++) {
     out.push(bytes.subarray(edges[i], edges[i + 1]));
@@ -64,13 +56,13 @@ const keyOf = (b) => Array.from(b).join(",");
 function invariance(samples) {
   let cuts = 0, held = 0, segs = 0, segsHeld = 0;
   for (const bytes of samples) {
-    const base = contentBoundaries(space, bytes);
+    const base = contentBoundaries(bytes);
     const baseSegs = new Set(segmentsOf(bytes).map(keyOf));
     for (let k = 1; k <= 2 * W; k++) {
       const padded = new Uint8Array(k + bytes.length);
       padded.set(enc(" ".repeat(k)));
       padded.set(bytes, k);
-      const moved = new Set(contentBoundaries(space, padded));
+      const moved = new Set(contentBoundaries(padded));
       // Only cuts past the disturbed head are expected to survive.
       const expected = base.filter((c) => c > 2 * W).map((c) => c + k);
       cuts += expected.length;
@@ -191,7 +183,7 @@ test("the fold stays shallow — no left-nested spine", () => {
       new Uint8Array(4000),
     )
   ) {
-    const tree = bytesToTree(space, alphabet, bytes);
+    const tree = bytesToTree(alphabet, bytes);
     let depth = 0, nodes = 0;
     const stack = [[tree, 1]];
     while (stack.length) {
@@ -216,8 +208,8 @@ test("the fold stays shallow — no left-nested spine", () => {
 
 test("the fold is deterministic — identical bytes, identical cuts", () => {
   for (const bytes of SAMPLES.map(enc)) {
-    const a = contentBoundaries(space, bytes);
-    const b = contentBoundaries(mkSpace(), Uint8Array.from(bytes));
+    const a = contentBoundaries(bytes);
+    const b = contentBoundaries(Uint8Array.from(bytes));
     assert.deepEqual(a, b, "the same bytes must always cut the same way");
   }
 });

@@ -35,19 +35,19 @@ So `companyProfile` superposes the partner's own signature with the signatures
 of its **bottom-k constituents**: the `k = profileCapacity(D) = ⌊√D⌋` windows of
 `W` bytes it writes whose hashes are smallest (`constituents`).
 
-- **Windows, not pieces of the fold.** A cut depends on the surrounding bytes, so
-  a shared unit such as `Paris` is often no node of either partner. A read of the
-  top-level pieces gives 0.0319 where an unrelated control gives 0.0416: no
+- **Windows, not pieces of the fold.** A cut depends on the surrounding bytes,
+  so a shared unit such as `Paris` is often no node of either partner. A read of
+  the top-level pieces gives 0.0319 where an unrelated control gives 0.0416: no
   signal.
-- **Independent of arrival order.** A stop rule like "descend
-  until a unit is attested twice" depends on which partner was trained first,
-  and its pairs never meet (0.0165 against 0.0375). The priority is a hash of
-  the unit's bytes, so a unit shared by two partners is kept by both or by neither.
-- **Hubs are read, but not superposed.** A unit in more than `readAllowance` places
-  (`is`, `the`) would put one shared term into every profile, all halos would
-  correlate, and the concept bar's null model would collapse. Nor is a unit that
-  dominates the partner, because that unit is the partner itself. A byte atom is
-  no unit.
+- **Independent of arrival order.** A stop rule like "descend until a unit is
+  attested twice" depends on which partner was trained first, and its pairs
+  never meet (0.0165 against 0.0375). The priority is a hash of the unit's
+  bytes, so a unit shared by two partners is kept by both or by neither.
+- **Hubs are read, but not superposed.** A unit in more than `readAllowance`
+  places (`is`, `the`) would put one shared term into every profile, all halos
+  would correlate, and the concept bar's null model would collapse. Nor is a
+  unit that dominates the partner, because that unit is the partner itself. A
+  byte atom is no unit.
 
 Every term is a seeded function of a node identity, never of a gist, so spelling
 cannot leak into use. Two partners sharing `j` of `k` superposed constituents
@@ -79,17 +79,17 @@ unlike its store; gist comparisons do not (`determinism.md`).
 A span that is no node has a company too: `spanHalo` bundles the halos of the
 oldest contexts that hold it whole and lead on.
 
-| Use                                                                                                   | Gate                        |
-| ----------------------------------------------------------------------------------------------------- | --------------------------- |
-| admission: a form _leads somewhere_ if `hasNext \|\| hasHalo` (`store.md`)                            | existence probe             |
-| `locate`'s second tier (halo role), `alignGraded`'s halo-matched sites                                | `conceptThreshold`, licence |
-| synonym tiers: junction bridge, `crossRegionVotes`                                                    | `conceptThreshold`          |
-| every other substitution (`exact-vs-approximate.md`)                                                  | `significanceBar`, licence  |
-| concept hops: an edge-less form borrows a halo sibling's continuation (`CONCEPT`)                     | `conceptThreshold`, licence |
-| CAST's analogy strength                                                                               | `conceptThreshold`          |
-| `chooseNext`: halo mass breaks ties after `prevCount`; a reverse projection with no guide picks by it | ordering only               |
-| a step named by its use: halos rank, the licence decides (`evidence.md`)                              | `significanceBar`, licence  |
-| articulation: an answer's form (never the whole) voiced as the asker's synonym                        | `conceptThreshold`, licence |
+| Use                                                                                                     | Gate                        |
+| ------------------------------------------------------------------------------------------------------- | --------------------------- |
+| admission: a form _leads somewhere_ if `hasNext \|\| hasHalo` (`store.md`)                              | existence probe             |
+| `locate`'s second tier (halo role), `alignGraded`'s halo-matched sites                                  | `conceptThreshold`, licence |
+| synonym tiers: junction bridge, `crossRegionVotes`                                                      | `conceptThreshold`          |
+| every other substitution (`exact-vs-approximate.md`)                                                    | `significanceBar`, licence  |
+| concept hops: an edge-less form borrows a halo sibling's continuation (`CONCEPT`)                       | `conceptThreshold`, licence |
+| CAST's analogy strength                                                                                 | `conceptThreshold`          |
+| `chooseNext`: halo mass breaks ties after `prevCount`; a reverse projection with no guide picks by it   | ordering only               |
+| a step named by its use: halos rank, the licence decides (`evidence.md`)                                | `significanceBar`, licence  |
+| articulation: an answer's form (never the whole) voiced as the asker's synonym, never as another answer | `conceptThreshold`, licence |
 
 The bars are derived in `geometry.ts` (`thresholds.md`). The licence is what the
 corpus says of the swap: refuted, shown, or unread, when company alone carries

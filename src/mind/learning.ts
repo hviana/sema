@@ -308,7 +308,8 @@ export function constituents(
  *  constituents meet at j/(1+k): above the noise floor, and below
  *  conceptThreshold until the overlap is most of the content.
  *
- *  Bounded: the √D constituents are classified, each by LIMITed reads, so a pour costs O(1) reads in the partner's size. */
+ *  Bounded: one pass over the partner's bytes, and √D constituents classified,
+ *  each by LIMITed reads, so a pour's probes do not grow with the partner. */
 function companyProfile(ctx: MindContext, id: number): Vec {
   const acc = zeros(ctx.space.D);
   addInto(acc, companySignature(ctx.space, id));
@@ -317,9 +318,8 @@ function companyProfile(ctx: MindContext, id: number): Vec {
   const whole = Math.max(1, ctx.store.contentLen(id));
   const sketch = constituents(ctx, id, k);
 
-  // The two CORPUS-RELATIVE readings, applied here and never stored: which
-  // terms count as scaffolding moves as N grows, while the sketch itself must
-  // stay intrinsic to remain valid.
+  // The two CORPUS-RELATIVE readings: which terms count as scaffolding moves as
+  // N grows, which units are read does not.
   let accepted = 0, hubDropped = 0, dominating = 0;
   for (const n of sketch) {
     const len = ctx.store.contentLen(n, whole);
