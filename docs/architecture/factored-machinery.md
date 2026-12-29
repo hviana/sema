@@ -10,10 +10,10 @@ settles; its own document says why.
 
 ## Bytes and the fold
 
-- `contentLevels`, `contentTree` (`geometry.ts`): where a stream is cut, and the
+- `closings`, `contentTree` (`geometry.ts`): where a stream is cut, and the
   one shape it folds to, for vectors and for identity (`fold-contract.md`).
 - `hashOf`, `SpanHashes` (`bytes.ts`): the hash of a span's content: node keys,
-  canonical keys, the fold's split.
+  canonical keys.
 - `latin1`, `bytesKey` (`bytes.ts`): the injective key of a byte string, and of
   a sequence of them.
 - `foldTree`, `exactNode` (`mind/primitives.ts`): a stream's exact node, each

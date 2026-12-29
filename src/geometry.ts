@@ -2,13 +2,12 @@
 //
 //   1. Each byte is a leaf — an atom, whose vector is the alphabet's and the
 //      fold of that one byte.
-//   2. The bytes themselves say where the stream is cut (`contentLevels`), and a
+//   2. The bytes themselves say where the stream is cut (`closings`), and a
 //      segment between two cuts is one flat node.
-//   3. The cuts carry levels, so the same rule groups the segments, level after
-//      level, until one root remains.
+//   3. The same rule, over the cuts that remain, groups the segments, row after
+//      row, until one root remains.
 
 import { normalize } from "./vec.js";
-import { SpanHashes } from "./bytes.js";
 import { Sema, sema, Space } from "./sema.js";
 import { bindRow, sameNode, SCALES } from "./position.js";
 import { Alphabet } from "./alphabet.js";
@@ -222,10 +221,10 @@ export interface Grid {
 // alone (position.ts), never on how they are grouped.
 //
 // THE SHAPE IS WRITTEN ONCE ({@link contentTree}).  Which items group under
-// which parent is decided by the cut levels and, inside an over-long row, by the
-// hash of the items' bytes: never by what an item IS.  So it runs unchanged over
-// the vector fold (perception) and over the identity fold
-// ({@link contentIdentity}), which can therefore never disagree about the tree.
+// which parent is decided by the rank of the places between them
+// ({@link closings}), never by what an item IS.  So it runs unchanged over the
+// vector fold (perception) and over the identity fold ({@link contentIdentity}),
+// which can therefore never disagree about the tree.
 //
 // Interior gists are NOT normalized; only the final root is.  A node keeps the
 // magnitude of what its bytes say that is new (position.ts), which its parent
@@ -233,95 +232,61 @@ export interface Grid {
 
 // ---- public API ----
 
-/** {@link contentBoundaries} plus, for each cut, its LEVEL — how deep in the
- *  tree that cut reaches.
+/** How far each way a place must stand out to close a segment. */
+const REACH = 2;
+
+/** Where a row of items closes, by the RANK of each place in it: the one rule of
+ *  the fold, for bytes and for the groups above them alike.  `ranks[i]` is the
+ *  rank of the place after item `i`, so a row of `n` items has its places at 1 to
+ *  `n - 1`.
  *
- *  One rolling hash serves every scale.  A cut is level 0 when its hash vanishes
- *  mod W, level 1 when mod W², and so on: level-L cuts are by construction a
- *  subset of level-(L−1) cuts, which is exactly the nesting a tree needs.  The
- *  fraction of cuts at level L or above is W^−L, so a level-L node holds about
- *  W^L segments, and a shift moves one node at each level instead of all.
+ *  A PEAK CLOSES.  A place that nothing within {@link REACH} outranks is one, the
+ *  first of those that tie, so two peaks stand REACH + 1 apart or more and the
+ *  mean row is 2·REACH + 1.  Only the order of ranks is read, never their size:
+ *  there is no rate to set, and what the ranks are distributed like is not asked.
+ *  Rows of any length are rare, because a long one needs its ranks in order.
  *
- *  Levels are read from the hash the cut was ACCEPTED at, not recomputed, so
- *  they cost nothing beyond the divisions already being done. */
-
-function contentLevels(
-  space: Space,
-  bytes: Uint8Array,
-): { cuts: number[]; levels: number[] } {
-  const W = space.maxGroup;
-  const maxLen = FOLD_ARITY;
-  // A BOUNDARY IS A PROPERTY OF THE BYTES THAT CLOSE IT.  The register holds the
-  // last `k` raw bytes and nothing else, the avalanche spreads them over the
-  // word, and a hit is a cut only where none of the GAP places before it hit:
-  // every term reads a window of k + GAP bytes.  How far a change may reach is
-  // what the rule chooses, and it is that window.  A least length counted from
-  // the previous cut would carry the phase of all that stands before: on a
-  // periodic stream, for ever.
-  //
-  // THE REGISTER IS A 32-BIT WORD: `h << 8 | byte` keeps the last FOUR bytes,
-  // whatever W is — the window below is four bytes by the word, not by W.
-  const k = 4;
-  const cuts: number[] = [];
-  const levels: number[] = [];
-  const n = bytes.length;
-  let h = 0;
-  let prev = 0;
-  let recent = 0; // the last GAP raw hits, one bit each
-
-  // The SCALE of a segment, and no function of W: cuts fall GAP + 1 bytes apart
-  // or more, and one place in W hits, so a segment runs to 5 bytes or so, the
-  // flat unit the groups are built from and not a group of W itself.
-  const GAP = 2;
-  const GAPMASK = (1 << GAP) - 1;
-
-  // One node holds `maxLen` children, so a longer segment is split by stride from
-  // its own start: the same bytes split alike wherever they stand, as far as
-  // the next cut the content makes.
-  const emit = (at: number, lvl: number): void => {
-    while (at - prev > maxLen) {
-      prev += maxLen;
-      cuts.push(prev);
-      levels.push(0);
+ *  WHERE A NODE FILLS UP FIRST, the highest place it reaches closes it, the last
+ *  of those that tie, so a run of one byte folds in full groups.  A peak on the
+ *  last place is higher than the REACH before it, so either it is that place or
+ *  the next peak found: none is ever passed over.
+ *
+ *  Nothing past the longest row and one place more is read, so what is appended
+ *  moves no cut behind it. */
+function closings(ranks: ArrayLike<number>, n: number): number[] {
+  const isPeak = (at: number): boolean => {
+    for (let d = 1; d <= REACH; d++) {
+      if (ranks[at - d] >= ranks[at] || ranks[at + d] > ranks[at]) return false;
     }
-    if (at <= prev || at >= n) return;
-    cuts.push(at);
-    levels.push(lvl);
-    prev = at;
+    return true;
   };
-
-  for (let i = 0; i < n; i++) {
-    h = ((h << 8) | bytes[i]) >>> 0;
-    if (i + 1 >= n) break;
-    if (i < k - 1) continue;
-    // Two-round avalanche.  The window holds four RAW bytes, whose entropy may
-    // sit in only a few bits (a gradient's low bits, a sparse stream's zeros);
-    // one multiply leaves that structure partly intact and the boundary test
-    // inherits it.  A second round spreads every input bit across the word,
-    // which is what makes the rule behave the same on a ramp as on prose.
-    let mixv = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
-    mixv = Math.imul(mixv ^ (mixv >>> 13), 0xc2b2ae35) >>> 0;
-    mixv = (mixv ^ (mixv >>> 16)) >>> 0;
-    const hit = mixv % W === 0;
-    if (hit && (recent & GAPMASK) === 0) {
-      // Level: how many further powers of W divide the mixed value — level-L
-      // cuts stay a subset of level-(L-1) cuts, the nesting the tree needs.
-      let lvl = 0;
-      let m = W;
-      while (lvl < 24 && m <= 0x40000000 && mixv % (m * W) === 0) {
-        lvl++;
-        m *= W;
+  const cuts: number[] = [];
+  for (let from = 0;;) {
+    let at = Math.max(from, REACH) + 1;
+    const end = Math.min(from + FOLD_ARITY - 1, n - REACH);
+    while (at <= end && !isPeak(at)) at++;
+    if (at > end) {
+      if (n - from <= FOLD_ARITY) return cuts;
+      at = from + REACH + 1;
+      for (let i = at + 1; i <= from + FOLD_ARITY; i++) {
+        if (ranks[i] >= ranks[at]) at = i;
       }
-      emit(i + 1, lvl);
     }
-    recent = ((recent << 1) | (hit ? 1 : 0)) & GAPMASK;
+    cuts.push(at);
+    from = at;
   }
-  while (n - prev > maxLen) {
-    prev += maxLen;
-    cuts.push(prev);
-    levels.push(0);
+}
+
+/** The rank of every place of a stream: the two bytes that close it, scattered by
+ *  one multiplication (the golden ratio's, whose multiples keep apart), since only
+ *  their order is read. */
+function placeRanks(bytes: Uint8Array): Uint32Array {
+  const ranks = new Uint32Array(bytes.length + 1);
+  for (let i = 0, pair = 0; i < bytes.length; i++) {
+    pair = ((pair << 8) | bytes[i]) & 0xffff;
+    ranks[i + 1] = Math.imul(pair + 1, 0x9e3779b1);
   }
-  return { cuts, levels };
+  return ranks;
 }
 
 /** CONTENT-DEFINED FOLD BOUNDARIES — where a byte stream segments, chosen by
@@ -331,8 +296,8 @@ function contentLevels(
  *  function of its ABSOLUTE OFFSET: the same content is a different SUBTREE at a
  *  different position, whatever the modulus.
  *
- *  Here the cut lands where the hash of the last four bytes vanishes mod W, so a
- *  change upstream moves only the cut it falls inside — every downstream
+ *  Here the cut lands where a place outranks its neighbours ({@link closings}),
+ *  so a change upstream moves only the cut it falls inside: every downstream
  *  boundary, and therefore every downstream segment, is unchanged.
  *  Byte-identical content then produces byte-identical subtrees, and
  *  hash-consing makes it the SAME NODE ID wherever it appears.  That — not the
@@ -342,8 +307,8 @@ function contentLevels(
  *  Measured over shifts of 1..7 bytes, downstream cuts preserved / segments
  *  byte-identical:
  *
- *      267 paragraphs of prose        99.9% / 99.6%   mean segment 5.4 B
- *      400 streams of random bytes    99.8% / 99.2%   mean segment 5.4 B
+ *      343 paragraphs of prose        99.9% / 99.9%   mean segment 4.8 B
+ *      400 streams of random bytes    99.8% / 99.7%   mean segment 4.7 B
  *      the arithmetic grid            14.3%           (only k ≡ 0 mod W survives)
  *
  *  The two content-defined rows agreeing is the load-bearing part: this reads
@@ -352,84 +317,43 @@ function contentLevels(
  *  sentences fall would be importing an assumption the architecture rejects.
  *  Random binary must, and does, behave exactly like prose.
  *
- *  A cut is offered once per W places and taken only where the previous GAP
- *  offered none, so content cuts are at least GAP + 1 = 3 bytes apart.  The
- *  longest segment is {@link FOLD_ARITY}: a segment is ONE flat node, where
- *  splitting it into W-groups plus a remainder would cost two or three, and the
+ *  The longest segment is {@link FOLD_ARITY}: a segment is ONE flat node, where
+ *  splitting it into groups plus a remainder would cost two or three, and the
  *  remainders barely share. */
 export function contentBoundaries(space: Space, bytes: Uint8Array): number[] {
-  // ONE implementation of the rule, for the write side and the read side.
-  return contentLevels(space, bytes).cuts;
+  return closings(placeRanks(bytes), bytes.length);
 }
 
 /** THE ONE SHAPE a byte stream folds to, over whatever its nodes are: `segment`
  *  makes the node of one level-0 segment, `join` the parent of two or more.
  *
  *  A segment is ONE FLAT NODE, every byte its child: the smallest thing the cuts
- *  claim is a unit.  Above the segments the cutting RECURSES rather than
- *  reverting to a grid: items separated by a cut of level < L belong to the same
- *  parent, and a cut of level ≥ L ends it, level after level until one root
- *  remains.  Grouping segments by count from index 0 would tie the tree to offsets
- *  one level up: a form spanning segments
- *  12..17 straddles the [12-15] and [16-17] groups and is no node at all.
- *
- *  A row wider than {@link FOLD_ARITY} is split at its STRONGEST interior cut,
- *  and where the levels say nothing (inside an over-long row they are almost all
- *  0) at the item whose bytes hash highest: the split is the content's, never a
- *  count from the row's start.  Among items that tie, the latest: a run of one
- *  byte folds in full groups and not into a spine. */
+ *  claim is a unit.  Above the segments the SAME RULE reads the ranks of the
+ *  cuts that remain, row after row until one root does.  Grouping segments by
+ *  count from index 0 would tie the tree to offsets one level up: a form
+ *  spanning segments 12..17 straddles the [12-15] and [16-17] groups and is no
+ *  node at all. */
 function contentTree<T>(
   space: Space,
   bytes: Uint8Array,
   segment: (from: number, to: number) => T,
   join: (kids: T[], from: number, to: number) => T,
 ): T {
-  const { cuts, levels } = contentLevels(space, bytes);
-  const edges = [0, ...cuts, bytes.length];
-  let row: Array<{ of: T; from: number; to: number }> = [];
-  for (let i = 0; i + 1 < edges.length; i++) {
-    const [from, to] = [edges[i], edges[i + 1]];
-    row.push({ of: segment(from, to), from, to });
+  const ranks = placeRanks(bytes);
+  let ends = [...closings(ranks, bytes.length), bytes.length];
+  let row = ends.map((to, i) => segment(ends[i - 1] ?? 0, to));
+  while (row.length > 1) {
+    const cuts = closings([0, ...ends.map((to) => ranks[to])], row.length);
+    cuts.push(row.length);
+    row = cuts.map((to, i) => {
+      const from = cuts[i - 1] ?? 0;
+      return to - from === 1
+        ? row[from]
+        : join(row.slice(from, to), ends[from - 1] ?? 0, ends[to - 1]);
+    });
+    ends = cuts.map((to) => ends[to - 1]);
   }
-  let between = levels; // the level of the cut after each item but the last
-  let hashes: SpanHashes | undefined;
-  const key = (i: number): number =>
-    (hashes ??= new SpanHashes(bytes)).of(row[i].from, row[i].to);
-  for (let level = 1; row.length > 1; level++) {
-    const parents: typeof row = [], after: number[] = [];
-    const group = (from: number, to: number): void => {
-      const items = row.slice(from, to);
-      const start = items[0].from, end = items[items.length - 1].to;
-      parents.push(
-        items.length === 1 ? items[0] : {
-          of: join(items.map((it) => it.of), start, end),
-          from: start,
-          to: end,
-        },
-      );
-      if (to < row.length) after.push(between[to - 1]);
-    };
-    let at = 0;
-    for (let i = 0; i < row.length; i++) {
-      if (i < between.length && between[i] < level) continue;
-      while (i + 1 - at > FOLD_ARITY) {
-        let best = at;
-        for (let j = at + 1; j < at + FOLD_ARITY; j++) {
-          if (
-            between[j] > between[best] ||
-            (between[j] === between[best] && key(j) >= key(best))
-          ) best = j;
-        }
-        group(at, best + 1);
-        at = best + 1;
-      }
-      group(at, i + 1);
-      at = i + 1;
-    }
-    row = parents;
-    between = after;
-  }
-  return row[0].of;
+  return row[0];
 }
 
 /** Bytes → Sema tree.  Where a stream segments, and how the segments group, is
@@ -454,8 +378,7 @@ export type ContentFold = Array<{ from: number; to: number; tree: Sema }>;
  *  ({@link flatFold} reads nothing else), so reusing one whose [start,end) is
  *  unchanged is bit-identical to refolding it: the cache can never change the
  *  tree, only skip work.  And the cuts themselves are stable under APPEND:
- *  {@link contentLevels} decides each cut from a rolling hash over a local
- *  window, so bytes added at the right edge cannot move a cut to their left.  A
+ *  {@link closings} reads nothing past the longest row and one place more, so bytes added at the right edge cannot move a cut to their left.  A
  *  grown stream refolds only the segments at its right edge.
  *
  *  The shape above the segments is re-run whole.  It operates on segment ROOTS
