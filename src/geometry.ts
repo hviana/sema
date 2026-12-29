@@ -314,7 +314,7 @@ export function contentBoundaries(bytes: Uint8Array): number[] {
 }
 
 /** THE ONE SHAPE a byte stream folds to, over whatever its nodes are: `segment`
- *  makes the node of one level-0 segment, `join` the parent of two or more.
+ *  makes the node of one segment, `join` the parent of two or more.
  *
  *  A segment is ONE FLAT NODE, every byte its child: the smallest thing the cuts
  *  claim is a unit.  Above the segments the SAME RULE reads the ranks of the
@@ -361,11 +361,12 @@ export type ContentFold = Array<{ from: number; to: number; tree: Sema }>;
 /** {@link bytesToTree}, reusing the segments a previous fold of a byte-identical
  *  prefix already produced.
  *
- *  WHY THIS IS SOUND.  A level-0 segment is a pure function of its own bytes
+ *  WHY THIS IS SOUND.  A segment is a pure function of its own bytes
  *  ({@link flatFold} reads nothing else), so reusing one whose [start,end) is
  *  unchanged is bit-identical to refolding it: the cache can never change the
  *  tree, only skip work.  And a cut stands under APPEND: bytes added at the
- *  right edge add cuts and move none ({@link closings}), so a grown stream refolds only the segments at its right edge.
+ *  right edge add cuts and move none ({@link closings}), so a grown stream
+ *  refolds only the segments at its right edge.
  *
  *  The shape above the segments is re-run whole.  It operates on segment ROOTS
  *  (a few dozen items for a several-hundred-byte context), not on bytes.
@@ -413,7 +414,7 @@ export function contentFoldIncremental(
 /** The node a byte stream's fold NAMES, without building a single vector.
  *
  *  Identity needs the tree's shape ({@link contentTree}, the vector fold's own)
- *  and the store's answer for each node.  `segment(from, to)` names a level-0 segment (one flat
+ *  and the store's answer for each node.  `segment(from, to)` names a segment (one flat
  *  node over single-byte atoms, or the atom itself); `branch(kids, from, to)`
  *  names the group covering [from, to).  `kids` holds null for an unnamed child,
  *  because the store names a branch by its BYTES when its children do not name

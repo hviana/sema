@@ -10,9 +10,9 @@
 //
 // `contentBoundaries` reads cuts off the bytes beside them, so a change upstream
 // moves only the cut it falls inside.  These are the properties that buys, and
-// they are cheap to lose by accident — capping the segment length at W, for
-// instance, makes forced cuts dominate and silently restores the grid.  That is
-// why invariance is asserted here as a number rather than left implicit.
+// they are cheap to lose by accident — a cut owed to a count, for instance,
+// silently restores the grid.  That is why invariance is asserted here as a
+// number rather than left implicit.
 //
 // Floors are set well under the measured values (geometry.ts,
 // `contentBoundaries`) so ordinary drift does not fail the suite, and far above
@@ -149,9 +149,8 @@ test("segmentation reads bytes, not text — random binary behaves like prose", 
 });
 
 test("segment lengths stay within the write side's declared unit scale", () => {
-  // Content cuts fall at least GAP + 1 = 3 bytes apart, but a forced split or
-  // the stream's end can leave less; the maximum is
-  // the longest gram a vector reads, so ONE flat node says a segment whole.
+  // Two cuts may stand one byte apart; the maximum is the longest gram a vector
+  // reads, so ONE flat node says a segment whole.
   const maxLen = FOLD_ARITY;
   for (const bytes of SAMPLES.map(enc)) {
     const segs = segmentsOf(bytes);
@@ -174,8 +173,8 @@ test("the fold stays shallow — no left-nested spine", () => {
   // Joining segments left-nested costs a node per segment on ONE spine: at a
   // cut every ~6 bytes a 3 KB stream became a 450-deep chain of 450 fresh
   // D-vectors, ~1.8 MB for a single deposit, and every walker above inherited
-  // the depth.  Grouping recurses by cut LEVEL instead, so depth stays
-  // logarithmic in the stream length.
+  // the depth.  Grouping reads the cuts that remain by the same rule instead,
+  // row after row, so depth stays logarithmic in the stream length.
   const base = "The Eiffel Tower is a wrought iron lattice tower in Paris. ";
   // …and so does a run no cut or content tells apart.
   for (
