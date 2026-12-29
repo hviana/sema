@@ -190,10 +190,10 @@ export function cachedHasParents(
   return v;
 }
 
-/** A PIECE: a node some larger form holds — a chunk of it (parents) or a span
- *  inside it (containers).  What a deposit interned whole is held by none — a
- *  TOP, the form an instance, a fact or a pivot is read from.  Every reading
- *  of "is this a piece of something bigger" asks this one predicate. */
+/** Whether a climb leads up from a node: some larger one holds it, as a chunk
+ *  (parents) or a span inside (containers).  Which forms the cut left so says
+ *  nothing of them: the form an instance, a fact or a pivot is read from is one
+ *  learnt whole (`Store.learntWhole`). */
 export function heldWithin(ctx: MindContext, id: number): boolean {
   return cachedHasParents(ctx, id, getStructCache(ctx)) ||
     ctx.store.hasContainers(id);

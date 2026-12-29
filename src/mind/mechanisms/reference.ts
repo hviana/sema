@@ -380,7 +380,7 @@ async function bindPrecedent(
     const said = clipped(inst.matched.filter(([a, b]) => b - a >= W), telling);
     if (
       said.length === 0 ||
-      (heldWithin(ctx, inst.id) &&
+      (!ctx.store.learntWhole(inst.id) &&
         !explainsMost(asked, inst.matched, scaffold))
     ) continue;
     const to = await follow(ctx, inst.id, pre.content);

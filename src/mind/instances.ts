@@ -21,7 +21,6 @@ import {
   capped,
   derivedTable,
   getStructCache,
-  heldWithin,
   type StructCache,
 } from "./traverse.js";
 import { saysIn, type WindowIndex, windowIndex } from "./evidence.js";
@@ -82,7 +81,7 @@ export function rewordedWholes(
         const forms = store.prevFirst(fact, reach);
         return forms.length === reach ? [] : forms.flatMap((form) => {
           // A piece leads where its wholes do: only a deposited form is a wording.
-          if (form === id || heldWithin(ctx, form)) return [];
+          if (form === id || !store.learntWhole(form)) return [];
           const bytes = read(ctx, form, contextCap(ctx));
           if (parts.some(({ needle }) => indexOf(bytes, needle, 0) < 0)) {
             return [];
@@ -231,7 +230,7 @@ function describedSteps(
   if (after.length > 0) spans.push([e0, end]);
   const bySeq = new Spellings<{ by: number[]; steps: Step[]; key: string }>();
   for (const f of siblingInstances(ctx, bytes, spans, allowance)) {
-    if (heldWithin(ctx, f) || !cachedHasNext(ctx, f, cache)) continue;
+    if (!ctx.store.learntWhole(f) || !cachedHasNext(ctx, f, cache)) continue;
     const raw = read(ctx, f, contextCap(ctx));
     const fb = offsetCanon(ctx, raw);
     for (const z of entitiesBetween(ctx, raw, fb, before, after)) {
@@ -936,7 +935,7 @@ export function bookInstance(
 } | null {
   let r = book.forms.get(q);
   if (r === undefined) {
-    if (heldWithin(ctx, q)) return null;
+    if (!ctx.store.learntWhole(q)) return null;
     if (ctx.meter) ctx.meter.coInstanceReads++;
     r = { raw: read(ctx, q, formCap + 1) };
     book.forms.set(q, r);

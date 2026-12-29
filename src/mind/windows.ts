@@ -10,7 +10,6 @@ import {
   contextsOf,
   derivedTable,
   edgeAncestors,
-  heldWithin,
   sharedReachMemo,
 } from "./traverse.js";
 import { holdersFrom } from "./holders.js";
@@ -220,7 +219,7 @@ function oldestContextsOf(
     ctx,
     [id],
     (_bytes, x) =>
-      x !== id && (!leadsOn || ctx.store.hasNext(x)) && !heldWithin(ctx, x)
+      x !== id && (!leadsOn || ctx.store.hasNext(x)) && ctx.store.learntWhole(x)
         ? x
         : null,
     {
