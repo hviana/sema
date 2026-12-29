@@ -78,13 +78,13 @@ one no question could reproduce, and it would make the same thing two things.
 
 **So the content cuts itself, into a tree.** Every place between two bytes has a
 rank, read off those two. The highest of any eight in a row closes, and the same
-rule reads the cuts that remain, row after row, so the stream folds into a tree
-of about four or five children per node, level by level (`fold-contract.md`).
-What decides a cut is the few bytes around it and not where they stand, so a
-phrase tends to be cut alike wherever it occurs, save near its borders: measured
-over small shifts, more than 99% of the cuts survive, against 14.3% for a fixed
-grid. And since recurrence happens at every scale, a word, a phrase, a sentence,
-every scale has its nodes.
+rule reads the cuts that remain, each by the whole piece it ends, row after row,
+so the stream folds into a tree of about four or five children per node, level
+by level (`fold-contract.md`). What decides a cut is the few bytes around it and
+not where they stand, so a phrase tends to be cut alike wherever it occurs, save
+near its borders: measured over small shifts, more than 99% of the cuts survive,
+against 14.3% for a fixed grid. And since recurrence happens at every scale, a
+word, a phrase, a sentence, every scale has its nodes.
 
 What is guaranteed is that the same stream folds to the same tree. That the same
 piece of two streams does is a strong tendency. Within eight bytes of its ends
