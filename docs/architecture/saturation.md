@@ -14,7 +14,7 @@ The trace records the first stop that decides as
 `SaturationStop { reason, node, observed, limit }`, together with `visited` and
 `maxDepth`.
 
-## `edgeAncestors` — expand until decided (`mind/traverse.ts`)
+## `climbOf` — expand until decided (`mind/traverse.ts`)
 
 The model walk climbs from the node itself, its parents, and the smallest nodes
 that hold a window, to the contexts it reaches, and stops at the first of three
@@ -41,8 +41,10 @@ Below every stop, the walk equals the unbounded climb, and its work is
 `O(bound)` contexts, parents and containers read in pages that double. A climb
 that saturates gives its verdict and no roots, and one asked only whether it
 reaches more than `most` contexts ends where it does, which is no saturation and
-is not remembered (`OVER`). A stop ends a VOTE; an enumerator whose members are
-checked exactly reads a sample past it (a frame's instances, `evidence.md`).
+is not remembered (`OVER`). Its contexts come in no order; who may stop before
+their end asks for them as learnt (`edgeAncestors`). A stop ends a VOTE; an
+enumerator whose members are checked exactly reads a sample past it (a frame's
+instances, `evidence.md`).
 
 ## `pivotsOf` — the longest first (`mind/resonance.ts`)
 

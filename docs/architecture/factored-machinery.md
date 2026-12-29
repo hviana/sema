@@ -32,8 +32,8 @@ settles; its own document says why.
   to.
 - `corpusN` and the caps read off it (`mind/scale.ts`, `geometry.ts`)
   (`bounded-reads.md`).
-- `edgeAncestors` over `sharedReachMemo` (`mind/traverse.ts`): the climb from a
-  node to the contexts above it.
+- `climbOf` over `sharedReachMemo` (`mind/traverse.ts`): the climb from a node
+  to the contexts above it.
 - `holdersFrom` (`mind/holders.ts`): the ascent that says who holds a span, the
   oldest forms first, for the junction, the windows and the roles; and
   `formsNear`, the forms a vector proposes.

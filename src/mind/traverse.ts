@@ -699,7 +699,9 @@ export function edgeAncestors(
   memo?: Map<number, AncestorReach>,
 ): AncestorReach {
   const reach = climbOf(ctx, id, contextCount, memo);
-  return { ...reach, roots: [...oldest(ctx, reach.roots, Infinity)] };
+  return reach.roots.length <= 1
+    ? reach
+    : { ...reach, roots: [...oldest(ctx, reach.roots, Infinity)] };
 }
 
 /** The oldest of `ids`, `most` of them: what a reader takes that reads no more
