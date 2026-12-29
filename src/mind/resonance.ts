@@ -313,7 +313,7 @@ export function pivotsOf(
   answer: Uint8Array,
   consumed: ReadonlySet<number>,
   voiced: readonly Uint8Array[] = [],
-): number[] {
+): Array<{ id: number; span: [number, number] }> {
   // THE THINGS THE ANSWER HOLDS (`thingsIn`): the stored forms recognition
   // reads in it and in its canonical spelling, each a thing — learnt WHOLE by
   // a deposit, leading on — with the span where the answer holds it.  The one
@@ -335,8 +335,7 @@ export function pivotsOf(
     )
     .sort((a, b) =>
       (b.span[1] - b.span[0]) - (a.span[1] - a.span[0]) || a.index - b.index
-    )
-    .map((t) => t.id);
+    );
 }
 
 /** Which of the given labelled forms a span IS: the one it spells exactly, else

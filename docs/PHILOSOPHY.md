@@ -459,6 +459,8 @@ derivation stands on, with the question supplying some of it (`evidence.md`).
 all of `Beat Girl director` between them. That is how the first step was named,
 and why a chain can be asked for in words no deposit ever put together. What
 named one step cannot name the next, so the question is spent as it is answered.
+A film of two directors has one step to take and two to take it from: it is
+taken from both at once, and the two towns stand joined as the two names were.
 
 Where the question names none, the first step falls back on what the most
 distinct contexts support, then on the weight of the halo, then on what was

@@ -65,10 +65,14 @@ with two layers (`src/mind/reasoning.ts`):
 
 - **The walk** (`walkLayer`) steps forward from an answer that is itself a
   learnt context, or pivots on one the answer holds (`pivotsOf`,
-  `saturation.md`), first on what the question names. It ends when nothing is
-  left to follow or owed, never at a count. It does not re-enter what the
-  grounding spoke for, nor what a mechanism withheld (`spokenFor`), and does not
-  start where the question is itself some context's answer.
+  `saturation.md`), first on what the question names. A named step is taken by
+  every part the answer tells side by side, less than two windows apart, and
+  what they lead to stands joined as the parts were: the birthplace of
+  `Mira Osk and Tomas Vell` is `Bergen and Graz`, a form like any other, which
+  leads on where the question names that step too. It ends when nothing is left
+  to follow or owed, never at a count. It does not re-enter what the grounding
+  spoke for, nor what a mechanism withheld (`spokenFor`), and does not start
+  where the question is itself some context's answer.
 - **The fusion** (`fusionLayer`) makes one composed transition while the
   derivation is open. Each stretch of two quanta or more that the derivation did
   not price is grounded by the whole market (`groundStretch`), and what that
@@ -89,7 +93,9 @@ with two layers (`src/mind/reasoning.ts`):
 
 - **An answer is not rewritten by its parts.** That `good` and `morning` lead on
   is no ground to say other than the `good morning` taught. Parts are recomposed
-  where the question writes them (`test/15`).
+  where the question writes them (`test/15`) or names their step (`test/195`).
+- **Nothing tells a part from what places it.** `Paris, France` is two things
+  side by side, and a step both have is told of both.
 - **The chart does not carry accounting per item.** It reads the law off its
   items: identity is the key, continuation is a rule existing, closure is the
   goal test.
@@ -111,3 +117,4 @@ reach neither store nor mechanism. It holds the span algebra too
 - `test/138`, `test/139`, `test/142` — carrying is engagement, not explanation;
   a refusal ends the walk.
 - `test/149` — the engine: fixed first, layers as phases, engagement.
+- `test/195` — a named step is taken by every part of the answer.
