@@ -7,7 +7,7 @@
 //   • <path>.sqlite         — the base: node rows (leaf|kids), continuation
 //                             edges, wholes, halo sums, metadata, the snapshot.
 //   • <path>.derived.sqlite — what the base rebuilds: the reverse child→parent
-//                             index, containment, the canonical index, sketches.
+//                             index, containment, the canonical index.
 //   • <path>.content.vec    — the vector index over node gists (the resonant
 //                             lookup that finds a node by meaning).
 //   • <path>.halo.vec       — the vector index over halos (concept siblings).
@@ -1220,7 +1220,7 @@ test("a WAL thread consolidates beside the writer: same store, no log left", asy
     for (
       const [f, tables] of [
         [".sqlite", ["node", "edge", "halo", "whole"]],
-        [".derived.sqlite", ["kid", "contain", "sketch"]],
+        [".derived.sqlite", ["kid", "contain", "canon"]],
         [".content.vec", ["vmap"]],
         [".halo.vec", ["vmap"]],
       ]

@@ -11,6 +11,7 @@ import { recognise } from "./recognition.js";
 import { answers, contains } from "./traverse.js";
 import { offsetCanon } from "./align.js";
 import { bestHaloMate } from "./match.js";
+import { hubBound } from "./scale.js";
 import { noLicence } from "./graph-search.js";
 import { rItem, rNode, traceDerivation } from "./trace.js";
 
@@ -27,6 +28,14 @@ function holds(ctx: MindContext, voice: Voice, id: number): boolean {
   const form = ctx.store.bytesPrefix(id, voice.bytes.length + 1);
   return form.length <= voice.bytes.length &&
     indexOf(offsetCanon(ctx, voice.bytes), offsetCanon(ctx, form), 0) >= 0;
+}
+
+/** Whether two forms are what different things lead to, and nothing leads to
+ *  both: one kind of answer, and two answers, not two names of one. */
+function answerApart(ctx: MindContext, a: number, b: number): boolean {
+  const bound = hubBound(ctx);
+  const [to, too] = [a, b].map((id) => ctx.store.prevFirst(id, bound));
+  return to.length > 0 && too.length > 0 && !to.some((c) => too.includes(c));
 }
 
 /** Re-voice an answer in the asker's own words.  For each recognised form
@@ -107,7 +116,10 @@ export async function articulate(
     const voice = bestHaloMate(
       ctx,
       h,
-      mates.filter((v) => !answers(ctx, v.node, s.payload)),
+      mates.filter((v) =>
+        !answers(ctx, v.node, s.payload) &&
+        !answerApart(ctx, v.node, s.payload)
+      ),
       (v) => v.halo,
       (v) => [answer.subarray(s.start, s.end), v.bytes],
     )?.item;

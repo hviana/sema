@@ -252,17 +252,18 @@ export interface DepositReport {
  *
  *  A window is a unit wherever the fold cut, so two partners that write one
  *  thing share its windows whatever stands around it.  The choice is of the
- *  window's own bytes: a window two partners share is kept by both or by
+ *  window's own bytes: a unit two partners share is kept by both or by
  *  neither, whatever was trained first (halo-sketch.md). */
-function constituents(ctx: MindContext, id: number, k: number): number[] {
+export function constituents(
+  ctx: MindContext,
+  id: number,
+  k: number,
+): number[] {
   const W = ctx.space.maxGroup;
   const bytes = ctx.store.bytes(id);
   const hashes = new SpanHashes(bytes);
   const at = new Map<number, number>();
-  for (let o = 0; o + W <= bytes.length; o++) {
-    const h = hashes.of(o, o + W);
-    if (!at.has(h)) at.set(h, o);
-  }
+  for (let o = 0; o + W <= bytes.length; o++) at.set(hashes.of(o, o + W), o);
   return [...at].sort(([a], [b]) => a - b).slice(0, k)
     .map(([, o]) => flatId(ctx, bytes.subarray(o, o + W)))
     .filter((unit): unit is number => unit !== null);
