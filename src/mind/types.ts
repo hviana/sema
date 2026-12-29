@@ -155,6 +155,9 @@ export interface Region {
   /** The contexts that hold all of the region, where more than its address says
    *  which: a span of windows. */
   roots?: readonly number[];
+  /** What the question's windows say, summed up to each offset, where the span
+   *  is one they were read over. */
+  rarity?: Float64Array;
 }
 
 /** Per-region vote data from the consensus climb's resonance pass. */
@@ -165,6 +168,8 @@ export interface RegionVote {
   w: number;
   /** How many separate places of the question `w` counts, where it is several. */
   places?: number;
+  /** The region's own ({@link Region.rarity}). */
+  rarity?: Float64Array;
   /** The SEPARATE query places this vote's evidence occupies, when that is
    *  more than the one contiguous run [start, end].  A cross-region junction
    *  vote is pooled as a single synthetic region spanning its endpoints and

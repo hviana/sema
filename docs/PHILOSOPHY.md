@@ -311,10 +311,12 @@ independent parts agree.
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
    stored contexts it reaches, and abstains where they are more than `√N`.
 4. **Weigh by rarity.** A region that reaches `c` of `N` contexts weighs
-   `ln(N/c)`, shared among those it votes for, once for each separate place it
-   covers. The fewer contexts a part belongs to, the more it says about which
-   one is meant. This is inverse document frequency, read over structure, at
-   every scale and with no list of words.
+   `ln(N/c)`, shared among those it votes for. A longer one says what its
+   windows do, once for each separate place it covers, so a common phrase is no
+   rarer for a chance byte beside it, and one window agreeing alone says little.
+   The fewer contexts a part belongs to, the more it says about which one is
+   meant. This is inverse document frequency, read over structure, at every
+   scale and with no list of words.
 5. **Agree.** Independent regions add, each part of the question counted once,
    by the vote that weighs it most. Overlapping regions are not several
    witnesses. Independent here means saying different parts of the question;
