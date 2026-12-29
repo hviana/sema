@@ -282,6 +282,9 @@ test("154.4 a question that names no further step is not extended", async () => 
 
 test("154.5 a fragment answers other questions unless the question names one", async () => {
   const mind = await fixture();
+  // Learnt on its own, `director` ends every `… director` question and is handed
+  // the fact of each.
+  await mind.ingest(LED);
   const { steps } = await ask(
     mind,
     "Where did the director of film Beat Girl die?",
@@ -302,8 +305,8 @@ test("154.5 a fragment answers other questions unless the question names one", a
 
 test("154.6 a fragment the question names nothing of is not bound", async () => {
   const mind = await fixture();
-  // Subjects ending in a parenthesis (2Wiki's own titles) let the fold intern
-  // `director` as a node of its own, which inherits every director fact.
+  // `director`, learnt on its own, inherits every director fact told after it.
+  await mind.ingest(LED);
   await mind.ingest(deposits([
     ["Vasantha Sena (1967 film)", "director", "B. S. Ranga"],
     ["Guilty of Treason (film)", "director", "Felix E. Feist"],
@@ -411,6 +414,7 @@ test("154.6e a piece is measured by the whole question, not by the stretch it is
   for (const text of ["other", "Any other", "each other", "other men"]) {
     await mind.ingest(text);
   }
+  await mind.ingest([["other", "one more"]]);
   await mind.ingest(deposits([
     ["Philip of Ibelin", "mother", "Maria Komnene"],
     ["Maria Antonia of Austria", "mother", "Infanta Blanca of Spain"],

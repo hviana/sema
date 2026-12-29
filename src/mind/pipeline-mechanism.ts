@@ -17,7 +17,12 @@ import type { AncestorReach, MindContext, Recognition } from "./types.js";
 import type { AttentionRead } from "./types.js";
 import type { ExtensionHost } from "../extension.js";
 import type { Hit } from "../store.js";
-import { phraseCap, significanceBar, twoQuanta } from "../geometry.js";
+import {
+  chainReach,
+  phraseCap,
+  significanceBar,
+  twoQuanta,
+} from "../geometry.js";
 import { type Content, likeness, placed, WINDOW_MASS } from "../kernel.js";
 import { windowIds } from "./canonical.js";
 import { Held } from "./held.js";
@@ -161,7 +166,10 @@ export class Precomputed {
 
   private _resonance?: Promise<ReadonlyArray<Hit>>;
   /** The response's ONE top-k content-index read: the k learnt forms nearest
-   *  the whole-query gist, ranked by the exact kernel ({@link decided}).
+   *  the whole-query gist, ranked by the exact kernel ({@link decided}).  A form
+   *  is what was learnt whole: a piece of one says where the fold cut it, and
+   *  stands as near as the form it is of, so as many are read as a form has
+   *  pieces that hold one window ({@link chainReach}).
    *  Recall's every gist tier is built on it, and {@link frames} assembles the
    *  frame inventory from it.
    *
@@ -172,10 +180,18 @@ export class Precomputed {
   resonance(): Promise<ReadonlyArray<Hit>> {
     return this._resonance ??= this.shared(
       "resonance",
-      async () =>
-        this.decided(
-          await this.ctx.store.resonate(gistOf(this.ctx, this.query), this.k),
-        ),
+      async () => {
+        const { ctx: { store, space }, k } = this;
+        const near = await store.resonate(
+          gistOf(this.ctx, this.query),
+          k * chainReach(space.maxGroup),
+        );
+        const forms: Hit[] = [];
+        for (const hit of near) {
+          if (store.learntWhole(hit.id) && forms.push(hit) === k) break;
+        }
+        return this.decided(forms);
+      },
     );
   }
 
