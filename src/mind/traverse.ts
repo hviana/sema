@@ -315,7 +315,7 @@ const bearing: number[] = [];
  *
  *  A caller that only asks whether it reaches more than `most` contexts gets
  *  {@link OVER} once it does, which is no reach and is not remembered. */
-export function edgeAncestors(
+export function climbOf(
   ctx: MindContext,
   id: number,
   contextCount: number,
@@ -519,7 +519,7 @@ export function reachOf(
   contextCount: number,
   memo?: Map<number, AncestorReach>,
 ): number {
-  const r = edgeAncestors(ctx, id, contextCount, memo);
+  const r = climbOf(ctx, id, contextCount, memo);
   if (r.saturated || r.roots.length === 0) return Infinity;
   return Math.max(1, r.contextsReached);
 }
@@ -537,7 +537,7 @@ export function contextsOf(
   const memo = contextCounts(ctx);
   let n = memo?.get(id);
   if (n === undefined) {
-    const r = edgeAncestors(ctx, id, corpusN(ctx), sharedReachMemo(ctx), most);
+    const r = climbOf(ctx, id, corpusN(ctx), sharedReachMemo(ctx), most);
     if (r === OVER) return Infinity;
     n = r.saturated ? Infinity : r.contextsReached;
     memo?.set(id, n);
@@ -607,7 +607,7 @@ function formsWriting(
     indexOf(read(ctx, x), form, 0) >= 0 && !own(x);
   if (bearing) {
     const N = corpusN(ctx);
-    const reach = edgeAncestors(ctx, window, N, sharedReachMemo(ctx));
+    const reach = climbOf(ctx, window, N, sharedReachMemo(ctx));
     if (!reach.saturated) return reach.roots.filter(holds);
   }
   return holdersFrom(
@@ -687,6 +687,19 @@ export function seedsOf(
   if (window !== null) return [window];
   const W = ctx.space.maxGroup;
   return parts.flatMap((p) => p.length < W ? flatId(ctx, p) ?? [] : []);
+}
+
+/** {@link climbOf} with its contexts in the order they were learnt, for a reader
+ *  that may stop before their end: the order they are met in is the cut's.  One
+ *  that adds them all up has no use for it, and it is read from the disk. */
+export function edgeAncestors(
+  ctx: MindContext,
+  id: number,
+  contextCount: number,
+  memo?: Map<number, AncestorReach>,
+): AncestorReach {
+  const reach = climbOf(ctx, id, contextCount, memo);
+  return { ...reach, roots: [...oldest(ctx, reach.roots, Infinity)] };
 }
 
 /** The oldest of `ids`, `most` of them: what a reader takes that reads no more

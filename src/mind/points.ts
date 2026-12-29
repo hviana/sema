@@ -6,12 +6,7 @@ import { bytesEqual, indexOf } from "../bytes.js";
 import { corpusN, hubBound } from "./scale.js";
 import { decodeText } from "./rationale.js";
 import { discriminates } from "./substitution.js";
-import {
-  edgeAncestors,
-  oldest,
-  rarestWindow,
-  sharedReachMemo,
-} from "./traverse.js";
+import { edgeAncestors, rarestWindow, sharedReachMemo } from "./traverse.js";
 import { explainsMost } from "./evidence.js";
 import { instanceCap } from "../geometry.js";
 import { oldestContexts } from "./windows.js";
@@ -208,9 +203,7 @@ function framedAlike(
     corpusN(ctx),
     sharedReachMemo(ctx),
   );
-  return saturated
-    ? oldestContexts(ctx, best, hubBound(ctx))
-    : oldest(ctx, roots, Infinity);
+  return saturated ? oldestContexts(ctx, best, hubBound(ctx)) : roots;
 }
 
 /** WHERE `q` HOLDS `form` WITH ONE SPAN LEFT OUT: the form's opening and its

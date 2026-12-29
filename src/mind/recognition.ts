@@ -11,7 +11,6 @@ import { resolve } from "./primitives.js";
 import {
   edgeAncestors,
   leadsSomewhere,
-  oldest,
   rarestWindow,
   sharedReachMemo,
 } from "./traverse.js";
@@ -291,7 +290,7 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
       corpusN(ctx),
       sharedReachMemo(ctx),
     );
-    for (const root of oldest(ctx, roots, Infinity)) {
+    for (const root of roots) {
       if (climbed.has(root)) continue;
       climbed.add(root);
       // The form's first `reach + 1` bytes decide most roots: shorter, it is no

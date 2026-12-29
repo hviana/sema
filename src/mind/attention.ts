@@ -34,12 +34,7 @@ import { longestRun } from "./align.js";
 import { gistOf, read, resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
 import { flatId, learntAt, windowAt } from "./canonical.js";
-import {
-  contentAt,
-  edgeAncestors,
-  idfOf,
-  sharedReachMemo,
-} from "./traverse.js";
+import { climbOf, contentAt, idfOf, sharedReachMemo } from "./traverse.js";
 import { corpusN, hubBound } from "./scale.js";
 import { cachedRead, formsNear, walkCache } from "./holders.js";
 import {
@@ -244,7 +239,7 @@ export interface StructuralResonanceVariantTrace {
 }
 
 /** One structural-resonance proposal actually examined via
- *  edgeAncestors.  Retains node/variant/scores, but NOT
+ *  climbOf.  Retains node/variant/scores, but NOT
  *  roots/saturation/contextsReached/idf (already in `reaches`). */
 export interface StructuralResonanceCandidateTrace {
   node: number;
@@ -393,7 +388,7 @@ function newTraceDraft(perceivedCount: number): TraceDraft {
 }
 
 /** Serialise the shared `reachMemo` into the plain, authoritative saturation
- *  profile — every distinct node any tier's `edgeAncestors` call
+ *  profile — every distinct node any tier's `climbOf` call
  *  climbed from during this response, in insertion (first-consulted) order. */
 function serialiseReaches(
   reachMemo: ReadonlyMap<number, AncestorReach>,
@@ -701,7 +696,7 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
   };
   for (let o = 0; o + W <= query.length; o++) {
     const id = windowAt(ctx, query, o);
-    const reach = id === null ? NOWHERE : edgeAncestors(ctx, id, N, reachMemo);
+    const reach = id === null ? NOWHERE : climbOf(ctx, id, N, reachMemo);
     const { roots, saturated } = reach;
     rarity[o + 1] = rarity[o];
     if (saturated) continue;
@@ -839,7 +834,7 @@ export async function voteRegions(
     // Trace-only bookkeeping for this region — allocated only under `td`
     // (i.e. only when ctx.trace is set); see ConsensusRegionTrace/
     // RegionOutcome.  `examinedIds` tracks distinct ANN hits
-    // whose edgeAncestors reach was actually CONSULTED here (not merely
+    // whose climbOf reach was actually CONSULTED here (not merely
     // returned by resonate) — the margin loop below adds to it.
     const examinedIds = td ? new Set<number>() : undefined;
     let annQueried = false;
@@ -880,7 +875,7 @@ export async function voteRegions(
       ? null
       : held !== undefined
       ? { roots: held, contextsReached: held.length, saturated: false }
-      : edgeAncestors(ctx, canonicalId, N, reachMemo);
+      : climbOf(ctx, canonicalId, N, reachMemo);
     const canonicalUsable = own !== null &&
       (own.saturated || own.roots.length > 0);
     let hits: readonly Said[] | null = null;
@@ -912,9 +907,7 @@ export async function voteRegions(
       examinedIds?.add(voter.id);
     }
 
-    let reach = canonicalUsable
-      ? own
-      : edgeAncestors(ctx, voter.id, N, reachMemo);
+    let reach = canonicalUsable ? own : climbOf(ctx, voter.id, N, reachMemo);
     // A REGION'S VOTE DOES NOT DIE WITH ITS TOP HIT.  An anchor that climbs to no
     // context (an orphan) is no sign the region relates to nothing: the next
     // hit that climbs votes instead.  A SATURATED top hit (a hub, whose reach
@@ -923,7 +916,7 @@ export async function voteRegions(
     if (reach.roots.length === 0 && !reach.saturated) {
       for (const h of await ensureHits()) {
         if (h.id === voter.id) continue;
-        const r2 = edgeAncestors(ctx, h.id, N, reachMemo);
+        const r2 = climbOf(ctx, h.id, N, reachMemo);
         examinedIds?.add(h.id);
         if (r2.saturated || r2.roots.length > 0) {
           ctx.trace?.step(
@@ -940,7 +933,7 @@ export async function voteRegions(
       for (const h of await ensureHits()) {
         if (h.id === voter.id) continue;
         if (h.mutual < voter.mutual) break;
-        const r2 = edgeAncestors(ctx, h.id, N, reachMemo);
+        const r2 = climbOf(ctx, h.id, N, reachMemo);
         examinedIds?.add(h.id);
         if (!r2.saturated && r2.roots.length > 0) {
           ctx.trace?.step(
@@ -1383,7 +1376,7 @@ export function electByMargin(
   elected: boolean;
 } {
   const climb = (i: number): AncestorReach => {
-    const r = edgeAncestors(ctx, proposals[i].id, N, reachMemo);
+    const r = climbOf(ctx, proposals[i].id, N, reachMemo);
     opts.examined?.(i, r);
     return r;
   };
@@ -2321,7 +2314,7 @@ async function crossRegionVotes(
           continue;
         }
 
-        const r = edgeAncestors(ctx, best.id, N, reachMemo);
+        const r = climbOf(ctx, best.id, N, reachMemo);
         if (r.saturated || r.roots.length === 0) {
           if (structuralTrace) {
             structuralTrace.outcome = r.saturated ? "saturated" : "no-roots";

@@ -10,7 +10,6 @@ import {
   contextsOf,
   edgeAncestors,
   formsHolding,
-  oldest,
   rarestWindow,
   scaffolds,
   seedsOf,
@@ -39,7 +38,7 @@ export function siblingInstances(
   const best = rarestWindow(ctx, question, bound, frame, (o) => !hub[o]);
   if (best === null) return [];
   const reach = edgeAncestors(ctx, best, corpusN(ctx), sharedReachMemo(ctx));
-  if (!reach.saturated) return [...oldest(ctx, reach.roots, allowance)];
+  if (!reach.saturated) return reach.roots.slice(0, allowance);
   if (!enumerate) return [];
   // The ENUMERATOR's window is a side's narrowest population, hub or not: a
   // hub is a voter's notion, and `orn?` (every `… born?`) names the frame's

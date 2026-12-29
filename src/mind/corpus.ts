@@ -42,7 +42,7 @@ import {
 import { exactNode } from "./primitives.js";
 import { recognise } from "./recognition.js";
 import { corpusN, hubBound } from "./scale.js";
-import { edgeAncestors, idfOf, oldest, rarestWindows } from "./traverse.js";
+import { edgeAncestors, idfOf, rarestWindows } from "./traverse.js";
 import { guidedFirst } from "./choice.js";
 import { offsetCanon } from "./align.js";
 import type { MindContext } from "./types.js";
@@ -161,7 +161,7 @@ export function searchCorpus(
   for (const { id, parts } of climbed) {
     const reach = edgeAncestors(ctx, id, N), { roots } = reach;
     const weight = reach.saturated ? 0 : idfOf(reach, N);
-    for (const root of oldest(ctx, roots, ctx.cfg.corpusContextsPerClimb)) {
+    for (const root of roots.slice(0, ctx.cfg.corpusContextsPerClimb)) {
       reachedBy.set(root, [...reachedBy.get(root) ?? [], {
         parts,
         weight,
