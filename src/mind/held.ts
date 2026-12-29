@@ -591,15 +591,21 @@ export class Held {
       ])
     );
     const said = unionSpans([...x.line.map((r) => r.form), ...mine]);
+    const left = {
+      ...x,
+      said,
+      put: this.putIn(x.form, x.line, said, lines([x, ...better])),
+    };
     const own = this.balance(
-      x,
+      left,
       clipped(
         this.ownOf(x, proposed),
         [...unionSpans(mine), ...unexplainedSpans(x.form.length, said)],
       ),
-      { said, put: this.putIn(x.form, x.line, said, lines([x, ...better])) },
     );
-    if (better.length > 0 && !stands(own)) return better[0].id;
+    // Nor of a thing only their words name, where another stands in its place.
+    const borrows = !this.isPutFor(x) && this.isPutFor(left);
+    if (better.length > 0 && (!stands(own) || borrows)) return better[0].id;
     // One nobody proposed is a rival all the same: of a form the question leaves
     // a part of out, no other experience says together what it says.
     return whole || this.quotes(id) ? null : id;
@@ -672,7 +678,10 @@ export class Held {
   /** Whether the question puts another thing in the place of a part of a form. */
   replaces(id: number): boolean {
     const x = this.at(id);
-    if (x === null) return false;
+    return x !== null && this.isPutFor(x);
+  }
+
+  private isPutFor(x: Experience): boolean {
     // What it is told of, not what it answers.
     const told = this.told(x);
     return clipped(
