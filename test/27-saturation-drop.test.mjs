@@ -572,7 +572,7 @@ test("heldElsewhere answers held, apart or saturated — exhaustion is not a hol
   const name = (n) =>
     cap(SYL[n % 12]) + SYL[(5 * n + 3) % 12] + " " +
     cap(SYL[(7 * n + 1) % 12]) + SYL[Math.floor(n / 12) % 12];
-  const world = async (holders) => {
+  const world = async (holders, near = 0) => {
     const store = new SQliteStore({ path: ":memory:" });
     const m = new Mind({ seed: 7, store });
     const pairs = [
@@ -581,6 +581,11 @@ test("heldElsewhere answers held, apart or saturated — exhaustion is not a hol
     ];
     for (let i = 0; i < holders; i++) {
       pairs.push([`${name(i)} keeps the harbour beacon`, `${name(i)} rests`]);
+    }
+    // Each window of the span stands in many forms, and the span in none.
+    for (let i = 0; i < near; i++) {
+      const piece = i % 2 === 0 ? "harbour beac" : "bour beacon";
+      pairs.push([`${name(i)} keeps the ${piece}`, `${name(i)} rests`]);
     }
     for (let i = 0; i < 40; i++) {
       pairs.push([`${name(100 + i)} grinds`, "flour"]);
@@ -600,7 +605,7 @@ test("heldElsewhere answers held, apart or saturated — exhaustion is not a hol
   };
   assert.equal(await world(0), "apart");
   assert.equal(await world(1), "held");
-  assert.equal(await world(200), "saturated");
+  assert.equal(await world(0, 200), "saturated");
 });
 
 test("a saturated climb is remembered by its verdict alone", async () => {

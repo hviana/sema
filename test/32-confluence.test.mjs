@@ -197,6 +197,19 @@ test("F1 — the two streams are found well inside the anchors read", async () =
     profile: true,
   });
   await m.ingest(materials);
+  // Others the question says something of, so that more are ranked than read.
+  await m.ingest([
+    ["Slate, a material for roofs", "roofs"],
+    ["Granite, a dense material", "dense"],
+    ["Which one is the marble?", "that one"],
+    ["Which river is deepest?", "the Congo"],
+    ["Basalt and pumice", "rocks"],
+    ["Copper and nickel", "metals"],
+    ["Steel is heavy", "heavy"],
+    ["Glass is brittle", "brittle"],
+    ["Which lamp is translucent?", "the paper one"],
+    ["A featherlight coat", "down"],
+  ]);
   const steps = [];
   await m.respondText(
     "Which material is translucent and featherlight?",

@@ -99,6 +99,12 @@ const REGION = [
   "superseded",
   "voteWeightPerRoot",
 ];
+// Of a region an estimate spoke for beside a rival, all three or none.
+const CONTRASTIVE = [
+  "contrastiveMargin",
+  "contrastiveNoiseFloor",
+  "contrastiveRival",
+];
 
 /** The payload, found the way a reader finds it: deep in the recorded steps. */
 function findPayload(steps) {
@@ -141,7 +147,18 @@ test("the climb trace payload keeps its published shape", async () => {
   assert.ok(payload.anchors.length > 0, "no anchors recorded");
   assert.deepEqual(Object.keys(payload.anchors[0]).sort(), ANCHOR);
   assert.ok(payload.regions.length > 0, "no regions recorded");
-  assert.deepEqual(Object.keys(payload.regions[0]).sort(), REGION);
+  const voted = payload.regions.filter((r) => r.ordinaryVoteProduced);
+  assert.ok(voted.length > 0, "no region voted");
+  for (const region of payload.regions) {
+    const keys = Object.keys(region).sort();
+    const said = keys.some((k) => CONTRASTIVE.includes(k)) ? CONTRASTIVE : [];
+    const all = [...REGION, ...said].sort();
+    // What did not vote says less, and nothing else.
+    assert.deepEqual(
+      keys,
+      voted.includes(region) ? all : all.filter((k) => keys.includes(k)),
+    );
+  }
   assert.ok(
     Array.isArray(payload.anchors[0].commit.rejectionReasons),
     "an anchor's commit no longer carries its rejection reasons",

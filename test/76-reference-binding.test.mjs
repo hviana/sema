@@ -752,8 +752,12 @@ test("the inventory holds what says most of the question, however many share a r
   // The more a memory holds, the more of its forms share some rare piece of any
   // question, and only so many can be read.  The forms that write most of this
   // one, each part of it a common one, are proposed too: they are what to read.
-  const { kinds, code } = drawn(3);
-  for (const [kind, part] of Object.entries(kinds)) {
+  const met = {}, worlds = [3, 13].map(drawn);
+  for (
+    const [kind, part, code] of worlds.flatMap(({ kinds, code }) =>
+      Object.entries(kinds).map(([kind, part]) => [kind, part, code])
+    )
+  ) {
     const topics = Array.from({ length: 4 }, () => {
       const most = [part(14), part(14), part(14)];
       return {
@@ -774,7 +778,6 @@ test("the inventory holds what says most of the question, however many share a r
         ...forms.map((form) => [form, of]),
       ];
     }));
-    let proposed = 0;
     for (const { most, rare, forms } of topics) {
       const q = joined(...rare.slice(0, 3), ...most, ...rare.slice(3));
       m.beginResponse(undefined, null);
@@ -789,15 +792,17 @@ test("the inventory holds what says most of the question, however many share a r
         for (const form of forms) {
           const id = resolve(m, form);
           if (!by.has(id)) continue;
-          proposed++;
+          met[kind] = (met[kind] ?? 0) + 1;
           assert.ok(held.has(id), `${kind}: one of its own left out`);
         }
       } finally {
         m.endResponse(q.length);
       }
     }
-    assert.ok(proposed > topics.length, `${kind}: ${proposed} proposed`);
     await m.store.close();
+  }
+  for (const [kind, proposed] of Object.entries(met)) {
+    assert.ok(proposed > 4, `${kind}: ${proposed} proposed`);
   }
 });
 

@@ -980,11 +980,13 @@ test("a deposit records what it learnt whole, apart from the company the halo ke
         "it keeps no episode's company",
       );
       let pieces = 0;
-      for (let i = 1; i + 4 < ctx.length; i++) {
-        const piece = id(ctx.slice(i));
-        if (piece === null) continue;
-        pieces++;
-        assert.ok(!store.learntWhole(piece), `a piece is not: ${ctx.slice(i)}`);
+      for (let i = 0; i < ctx.length; i++) {
+        for (let e = i + 1; e <= ctx.length; e++) {
+          const part = ctx.slice(i, e), piece = id(part);
+          if (piece === null || part === ctx) continue;
+          pieces++;
+          assert.ok(!store.learntWhole(piece), `a piece is not: ${part}`);
+        }
       }
       assert.ok(pieces > 0, "the context has stored pieces");
       await store.close();

@@ -85,7 +85,7 @@ test("T1: partners sharing a unit keep company", async () => {
     await m.ingest([
       ["cue_en", "The Eiffel Tower is in Paris"],
       ["cue_mg", "Tour Eiffel dia any Paris"],
-      ["cue_zz", "Bananas are grown in humid climates"],
+      ["cue_zz", "Bananas want humid climates"],
     ]);
     assertHaloControl(m, ["cue_en", "cue_mg", "cue_zz"]);
 
@@ -164,7 +164,7 @@ test("T2: company does not depend on which partner was taught first", async () =
     await m.ingest([
       [first[0], first[1]],
       [second[0], second[1]],
-      ["cue_zz", "Bananas are grown in humid climates"],
+      ["cue_zz", "Bananas want humid climates"],
     ]);
     assertHaloControl(m, ["cue_en", "cue_mg", "cue_zz"]);
     return {
@@ -207,13 +207,14 @@ test("T2: company does not depend on which partner was taught first", async () =
 // ═══════════════════════════════════════════════════════════════════════════
 test("T3: unrelated partners stay mutually at chance", async () => {
   const m = newMind();
+  // Unrelated: no two share a window but those of `the`.
   const FACTS = [
-    ["c1", "Volcanoes erupt when magma reaches the surface"],
-    ["c2", "The violin has four strings tuned in fifths"],
-    ["c3", "Penguins are flightless birds of the southern seas"],
-    ["c4", "Concrete gains strength for weeks after it is poured"],
-    ["c5", "The abacus was used for arithmetic in many cultures"],
-    ["c6", "Lightning heats the air it passes through"],
+    ["c1", "Volcanoes erupt when magma reaches the crust"],
+    ["c2", "The violin has four strings tuned by fifths"],
+    ["c3", "Penguins are seabirds of the far south"],
+    ["c4", "Concrete hardens slowly once poured"],
+    ["c5", "The abacus did sums across cultures"],
+    ["c6", "Lightning bolts heat nearby air"],
   ];
   // A corpus that has said its scaffolding: `the`, in more places than √N, is no
   // content.  Said by nobody yet, it is as telling as any other word.

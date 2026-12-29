@@ -19,13 +19,18 @@ import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { Meter } from "../dist/src/meter.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { contentOf } from "../dist/src/kernel.js";
 
 const ALL = 0x7fffffff;
 
 test("a branch's bytes are reconstructed once, not re-walked", async () => {
-  const store = new SQliteStore({ path: ":memory:", D: 256 });
-  const mind = new Mind({ seed: 7, store });
+  const dir = mkdtempSync(join(tmpdir(), "sema-91-"));
+  const path = join(dir, "store.sqlite");
+  const learner = new SQliteStore({ path, D: 256 });
+  const mind = new Mind({ seed: 7, store: learner });
   // Long deposits, so the nodes have real interior structure to re-walk.
   await mind.ingest([
     ["alpha", "the quick brown fox jumps over the lazy dog again and again"],
@@ -49,9 +54,11 @@ test("a branch's bytes are reconstructed once, not re-walked", async () => {
   // Route through `_prefix`, not `bytes()`: the ALL sentinel short-circuits to
   // `bytes()`, whose own branch cache would answer.  A capped read past the node's
   // full length completes the walk (so the branch gets cached, `got < maxLen`)
-  // while staying off the ALL fast path.  `contentLen` warms `_recCache`/`_lenCache`
-  // only, never `_bytesCache`, so the first read below starts cold.
-  const fullLen = store.contentLen(id);
+  // while staying off the ALL fast path.  The store is opened again, so nothing
+  // the deposit left in a cache answers the first read below.
+  const fullLen = learner.contentLen(id);
+  await learner.close();
+  const store = new SQliteStore({ path, D: 256 });
   store.meter = new Meter();
   const capped = fullLen + 1;
 
@@ -110,6 +117,7 @@ test("a branch's bytes are reconstructed once, not re-walked", async () => {
 
   await store.close();
   await store2.close();
+  rmSync(dir, { recursive: true, force: true });
 });
 
 test("a walk's cached parents never change what a later walk reaches", async () => {
@@ -367,12 +375,12 @@ test("the climb memo keys every input the climb reads", async () => {
     ["blue square", "answer delta"],
   ]);
   const q = new TextEncoder().encode("tell me: red and also circle");
-  const roots = (r) => r.roots.map((x) => x.anchor).join(",");
+  const read = (r) => r.ranked.map((x) => `${x.anchor}:${x.vote}`).join(",");
   const climb = async (start, memo) => {
     m.beginResponse(undefined, null);
     if (memo) m.climbMemo = memo;
     m.currentTurnStart = start;
-    const r = roots(await climbAttentionAll(m, q, 24));
+    const r = read(await climbAttentionAll(m, q, 24));
     m.endResponse(0);
     return r;
   };

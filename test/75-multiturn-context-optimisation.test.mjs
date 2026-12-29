@@ -198,14 +198,13 @@ test("B1: a grown context REUSES the previous turn's subtree objects", () => {
     rows.push({ total: set.size, shared, fresh: set.size - shared });
     prev = set;
   }
-  // Turn 1 has nothing to share. Every later turn must reuse the bulk of the
-  // tree — with a full rebuild this is exactly 0, so any floor above 0 is a
-  // real guard; 40% leaves generous slack for fold-shape changes.
+  // Turn 1 has nothing to share. Every later turn must keep the bulk of the tree
+  // the one before it left — with a full rebuild this is exactly 0.
   for (let i = 1; i < rows.length; i++) {
-    const frac = rows[i].shared / rows[i].total;
+    const had = rows[i - 1].total, frac = rows[i].shared / had;
     assert.ok(
-      frac > 0.4,
-      `turn ${i + 1}: only ${rows[i].shared}/${rows[i].total} nodes reused (${
+      frac > 0.5,
+      `turn ${i + 1}: only ${rows[i].shared}/${had} nodes reused (${
         (frac * 100).toFixed(0)
       }%) — ` +
         `the context is being re-folded from scratch, not extended`,

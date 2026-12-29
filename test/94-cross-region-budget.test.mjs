@@ -30,12 +30,13 @@ test("crossRegion shares one k·W allowance per tier once atoms are hubs", async
 
   // Common windows, each in ≤ √N contexts so the hub guard does NOT abstain —
   // a non-hub cone is exactly the drift the shared budget must bound.  Three
-  // such windows ("aaaa", "bbbb", "cccc") that never co-occur give the query
+  // such words that never co-occur give the query
   // below three strong regions and three pairs, every one of whose junction
-  // walks drifts through both windows' cones and finds no container.
+  // walks drifts through both words' cones and finds no container.
+  const WORDS = ["harbour", "lantern", "meadow"];
   const per = 60;
   const corpus = [];
-  for (const w of ["aaaa", "bbbb", "cccc"]) {
+  for (const w of WORDS) {
     for (let i = 0; i < per; i++) corpus.push([`${w} ${i}`, `a ${w} ${i}`]);
   }
   // Filler edge sources push N past atomIsHub (N > ~4096 at maxGroup=4).
@@ -49,7 +50,7 @@ test("crossRegion shares one k·W allowance per tier once atoms are hubs", async
       `and this suite would otherwise assert nothing`,
   );
 
-  await m.respondText("aaaa bbbb cccc");
+  await m.respondText(WORDS.join(" "));
 
   const c = m.lastCost;
   const crossPops = c.phases["climb.crossRegion"]?.counters.junctionPops ?? 0;
