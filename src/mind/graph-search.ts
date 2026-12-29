@@ -23,7 +23,7 @@ import {
   type Rule,
 } from "../derive/src/index.js";
 import type { Store } from "../store.js";
-import { bytesEqual, concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
+import { concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
 import type { GraphSearchHost } from "./types.js";
 
 import { ALL } from "./types.js";
@@ -530,7 +530,7 @@ export class GraphSearch {
     this.entityMemo = new Map<string, EntityProposals>();
     concepts.asked.clear();
     if (connectors) connectors.asked.clear();
-    // The query's own bytes, tiled from its perceived leaves.  A JOIN reads the
+    // The query's own bytes, tiled from its atoms.  A JOIN reads the
     // tail a produced fact's contained entity has to combine with, and the
     // search otherwise only ever sees positions, never the bytes behind them.
     const queryBytes = new Uint8Array(queryLen);
@@ -673,9 +673,9 @@ export class GraphSearch {
     // completion can do turns on its BYTES — fuse it with a neighbour, splice a
     // connector, join through it — and those rules fire from the completion the
     // search would stand on for that span, never from every alternative it
-    // reached, as the join license does: a greeting's thousands
-    // of replies are each a fixpoint at the same depth, and would each be fused
-    // with its neighbours and canonically resolved.
+    // reached, as the join license does: a greeting's thousands of replies are
+    // each a fixpoint at the same depth, and would each be fused with its
+    // neighbours and canonically resolved.
     //
     // So a form or completion of [i, j) whose cost has reached that of a
     // completion of [i, j) already yielded is DOMINATED and fires nothing: every
@@ -730,7 +730,7 @@ export class GraphSearch {
       key: chartKey,
       *axioms() {
         yield { item: { kind: "cover", p: 0 }, cost: 0 };
-        // One out per tree leaf, with the node it is.
+        // One out per atom, with the node it is.
         for (const lf of leaves) {
           yield {
             item: {

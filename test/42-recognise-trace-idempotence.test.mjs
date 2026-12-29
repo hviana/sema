@@ -4,8 +4,8 @@
 //
 // The memo (`recogniseMemo`, keyed by exact byte content) is consulted and
 // filled with a trace or without one, and a hit emits the trace step itself.  A
-// traced turn that recomputed instead would ask once per reader — cover, reason,
-// articulate — of a tree whose subtrees `_resolvedSubtrees` already holds.
+// traced turn that recomputed instead would sweep the question once per reader:
+// cover, reason, articulate.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -16,10 +16,7 @@ const enc = (s) => new TextEncoder().encode(s);
 
 test("recognise(): a traced call returns the identical cached result, not a degraded recompute", async () => {
   const m = new Mind({ seed: 7 });
-  // A long, deeply-chunked query (enough leaf-parents for foldTree's
-  // subtree cache to matter) that also recurs as a learnt SOURCE, so its
-  // own subtree — and many of its word-level sub-leaves — resolve and get
-  // cached into ctx._resolvedSubtrees on the first walk.
+  // A long query that is a learnt SOURCE, and many of its words are too.
   const words = [
     "hello",
     "world",
@@ -43,11 +40,8 @@ test("recognise(): a traced call returns the identical cached result, not a degr
     ...words.map((w, i) => [w, `word ${i}`]),
   ]);
 
-  // _resolvedSubtrees is kept by the conversation machinery: reproduce that
-  // shape directly for a controlled, deterministic unit test.
   m.perceiveMemo = new Map();
   m.recogniseMemo = new Map();
-  m._resolvedSubtrees = new WeakMap();
   m.trace = null;
 
   const bytes = enc(long);

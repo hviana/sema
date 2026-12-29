@@ -39,8 +39,8 @@ with distinct content, and every span the fold produced is addressable.
   `containersSlice` pages its distinct parents.
 - **Gist index** (content) and **halo index** (company): RaBitQ-IVF ANN over
   node ids. A gist waits in `_pendingGist`, or is folded again from the stored
-  node, until the node becomes a target (part of what an edge joins, a halo, a
-  deposit root, a second parent) and is indexed; halos persist as exact sums
+  node, until the node becomes a target (part of a deposit or of what an edge
+  joins, a halo, a second parent) and is indexed; halos persist as exact sums
   (`halo-sketch.md`).
 - **Wholes.** A deposit records what it learnt whole (`markWhole`): context,
   continuation, bare experience; `learntWhole` probes it.

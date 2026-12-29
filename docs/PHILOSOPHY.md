@@ -14,9 +14,9 @@ it is used, and one principle runs through the whole of it:
 **The whole path, in plain words.** What enters is cut into pieces by its own
 content, and equal pieces are kept once, so what two experiences share can join
 them. Around that exact record grow two ways of finding what is similar: things
-written alike, and things used alike. A question is cut in the same way, so it
-meets the memory at the pieces they have in common. Those pieces vote on what
-the question is about. Several ways of reading then propose an answer; one judge
+written alike, and things used alike. A question is read byte by byte, so it
+meets the memory wherever they share a piece. Those pieces vote on what the
+question is about. Several ways of reading then propose an answer; one judge
 asks of each whether it is what the question asks, and one price asks how much
 of the question it leaves unexplained. What is left unexplained calls for the
 next step, until nothing more is owed, or nothing found can pay it. Then the
@@ -26,7 +26,7 @@ answer leaves, and the memory keeps none of it.
 a deposit   ─▶ fold ─▶ nodes, edges ─────▶ gists, halos
                        what is there       where to look
                             ▼                   ▼
-a question  ─▶ fold ─▶ recognition ──▶ attention ──▶ readings ◀──┐
+a question  ─────────▶ recognition ──▶ attention ──▶ readings ◀──┐
                                                         ▼        │ what is
 an answer   ◀── closure ◀── price ◀── licence ◀─────────┘        │ still owed
                    └─────────────────────────────────────────────┘
@@ -275,11 +275,11 @@ All of this happened before anyone asked.
 
 ## 3. A question arrives
 
-The question is folded by the same rule as every deposit, and each part gets its
-name by asking the store for it as it folds. So perceiving a question is already
-recognising what of it memory holds; representation and search begin as one act.
-A conversation is no exception: its context is one growing stream, and who spoke
-which part is told beside the bytes, never inside the fold.
+The question, whole, gets the name a deposit of the same bytes got: the same
+rule folds both. But where that rule would cut it says nothing of what it holds,
+so what memory has of it is asked of every offset. A conversation is no
+exception: its context is one growing stream, and who spoke which part is told
+beside the bytes, never inside the fold.
 
 Recognition returns the question's _sites_, with a bounded number of probes per
 byte: the stored forms inside it that lead somewhere, at whatever offset they

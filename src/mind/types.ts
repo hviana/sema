@@ -5,7 +5,6 @@
 
 import type { Held } from "./held.js";
 import type { Thought } from "./pipeline.js";
-import type { Vec } from "../vec.js";
 import type { Content } from "../kernel.js";
 import type { Sema } from "../sema.js";
 import type { BoundedMap, Store } from "../store.js";
@@ -91,7 +90,7 @@ export interface GraphSearchHost {
 export interface Recognition {
   /** Forms that can lead somewhere — they have an edge or a halo. */
   sites: Site[];
-  /** The query's perceived leaves (the search's covering axioms). */
+  /** The query's atoms, one per byte (the search's covering axioms). */
   leaves: Leaf[];
 }
 
@@ -272,20 +271,6 @@ export interface MindContext extends GraphSearchHost {
    *  bypassed under trace — perception emits no rationale steps.
    *  Null outside respond(). */
   perceiveMemo: Map<string, Sema> | null;
-  /** Subtree-resolution cache: Sema node → its store id and byte length.
-   *  Populated by {@link foldTree} during inference; checked before
-   *  walking children.  When a conversation's pyramid reuses prefix
-   *  subtrees, this cache names them without a store probe.  It does NOT let
-   *  {@link recognise} skip them: recognise walks with a `visit` callback and
-   *  emits its sites from it, so a skipped descent would mean fewer sites on
-   *  a warm cache than a cold one.  foldTree short-circuits only for
-   *  visitor-less walks (O(suffix) there); a visiting walk stays O(context)
-   *  and banks the elided probes.  Conversation-lifetime; null outside one.
-   *
-   *  THAT REUSE IS A PRECONDITION, NOT A GIVEN: the keys are node IDENTITIES,
-   *  so it hits only while the conversation's fold hands back the SAME Sema
-   *  objects for the unchanged prefix, as contentFoldIncremental does. */
-  _resolvedSubtrees: WeakMap<Sema, { id: number; len: number }> | null;
   /** Completed assistant-turn byte spans in the current cumulative query.
    *  Empty for ordinary respond(); response-scoped structural context for
    *  mechanisms that must not re-derive already-produced replies. */

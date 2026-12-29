@@ -542,7 +542,8 @@ export async function computeAttention(
 
   const N = corpusN(ctx);
   // One climb per distinct anchor for the WHOLE query: every reader of one
-  // hits this memo instead of re-reading the anchor's full edge fan-out from the store.  The memo is
+  // hits this memo instead of re-reading the anchor's full edge fan-out from
+  // the store.  The memo is
   // the SHARED one (traverse.ts) — response-scoped for respond(),
   // conversation-scoped across turns, and the same map confluence prices
   // commonality against.  A traced response still gets a fresh one — see sharedReachMemo.
@@ -605,10 +606,8 @@ export async function computeAttention(
     pooled = poolVotes(
       ctx,
       says,
-      allVotes.filter((v) => v.end > opening).map((v) => ({
-        ...v,
-        start: Math.max(v.start, opening),
-      })),
+      allVotes.filter((v) => v.end > opening)
+        .map((v) => past(v, opening, ctx.space.maxGroup)),
     );
   }
   return commitVotes(
@@ -716,13 +715,13 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
   runs.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
   let farthest = 0;
   let from = 0;
-  for (const [start, end] of runs) {
-    if (end <= farthest) continue;
-    farthest = end;
+  for (const [start, stop] of runs) {
+    if (stop <= farthest) continue;
+    farthest = stop;
     while (windows[from].o < start) from++;
     let rarest = windows[from];
     let to = from;
-    for (; to < windows.length && windows[to].o + W <= end; to++) {
+    for (; to < windows.length && windows[to].o + W <= stop; to++) {
       if (windows[to].roots.length < rarest.roots.length) rarest = windows[to];
     }
     let { roots } = rarest;
@@ -730,9 +729,36 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
       const held = new Set(windows[i].roots);
       roots = roots.filter((r) => held.has(r));
     }
-    regions.push({ start, end, known: true, id: rarest.id, roots });
+    regions.push({ start, end: stop, known: true, id: rarest.id, roots });
   }
   return regions.length > 0 ? regions : [itself];
+}
+
+/** How many separate places a span of `length` bytes is, as evidence: no
+ *  separate unit fits between two less than one window apart
+ *  (`Attention.clusters`), so one word is one, whatever its length in windows,
+ *  and a phrase corroborates itself. */
+function separatePlaces(length: number, W: number): number {
+  return Math.max(1, Math.floor((length + W) / (2 * W)));
+}
+
+/** What a vote still says past the opening every anchor shares: what straddles
+ *  its end stands past it alone, and weighs the places it has there. */
+function past(vote: RegionVote, opening: number, W: number): RegionVote {
+  const beyond = ([s, e]: readonly [number, number]): [number, number] => [
+    e > opening ? Math.max(s, opening) : s,
+    e,
+  ];
+  const [start, end] = beyond([vote.start, vote.end]);
+  const was = vote.places ?? 1;
+  const places = Math.min(was, separatePlaces(end - start, W));
+  return {
+    ...vote,
+    start,
+    places,
+    w: vote.w * places / was,
+    ...(vote.parts !== undefined ? { parts: vote.parts.map(beyond) } : {}),
+  };
 }
 
 export async function voteRegions(
@@ -983,11 +1009,7 @@ export async function voteRegions(
       }
     }
 
-    // A span is as much evidence as it has separate places, and no separate unit
-    // fits between two less than one window apart (`Attention.clusters`): one
-    // word is one, whatever its length in windows, and a phrase corroborates
-    // itself.
-    const places = Math.max(1, Math.floor((end - start + W) / (2 * W)));
+    const places = separatePlaces(end - start, W);
     const w = (voter.mutual * idf * places) / reach.roots.length;
     regionVotes.push({
       start,
@@ -1418,8 +1440,8 @@ function within(a: readonly number[], b: readonly number[]): boolean {
 //    never an extra walk.
 //  • CORPUS-INDEPENDENT — candidates are ANY voted region, not just
 //    recognised sites.  A word never learnt standalone has no site, but the
-//    longest spans the store holds of it still vote and their BYTES compose: the ascent
-//    matches byte containment, so a fragment pair evidences the same joint
+//    longest spans the store holds of it still vote and their BYTES compose: the
+//    ascent matches byte containment, so a fragment pair evidences the same joint
 //    container the whole word would.  Contiguous shards of one word cannot
 //    pair (the adjacency skip), and a pair covered by a single KNOWN region
 //    is skipped — that whole form already votes directly, and re-deriving it

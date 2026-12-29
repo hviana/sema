@@ -9,13 +9,14 @@ composition again with every piece the market grounded (`mechanism-market.md`).
 ## Matcher — which forms the question holds
 
 **Recognition** (`recognise`) names every span that is a stored form leading
-somewhere (`leadsSomewhere`). It reads the question's own fold, and sweeps every
-span up to `W⁴ + 2·FOLD_ARITY` bytes from every offset (`sweepReach`; longer
-ones only at the question's two ends), exactly and then under the response's
-equivalence. A span that writes a form only under the equivalence is refused
-where the corpus gives that spelling another use (`writesForm`, `role.ts`):
-`father` is no film `Father`. Once byte atoms are hubs (`atomIsHub`), a site
-must also span one window, unless it is the whole question.
+somewhere (`leadsSomewhere`), wherever the fold cuts the question. It sweeps
+every span up to `W⁴ + 2·FOLD_ARITY` bytes from every offset (`sweepReach`),
+exactly and then under the response's equivalence; a longer form is found at the
+question's two ends, or by the contexts its rarest windows climb to. A span that
+writes a form only under the equivalence is refused where the corpus gives that
+spelling another use (`writesForm`, `role.ts`): `father` is no film `Father`.
+Once byte atoms are hubs (`atomIsHub`), a site must also span one window, unless
+it is the whole question.
 
 **Points held otherwise than byte for byte** (`heldPoints`): the climb proposes
 a form and the question's bytes decide, two windows of them at least. So the
@@ -51,8 +52,8 @@ as for every candidate.
   prefers (`chooseNext`), and a later one only what the question names
   (`chainNext`).
 - A form with no edge may take a halo sibling's, at `CONCEPT`.
-- Adjacent parts fuse toward a stored form, and two answers take the connector
-  learnt between them.
+- An answer and what stands beside it fuse toward a form learnt whole, and two
+  answers take the connector learnt between them.
 
 Halo siblings and connectors need async reads: `offerConcepts` and
 `offerConnectors` offer the keys, the search asks for those it reaches, and

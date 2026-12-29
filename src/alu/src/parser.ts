@@ -89,9 +89,9 @@ export interface AluHost {
   spent?(steps: number): void;
 }
 
-/** A host that knows nothing beyond structure: no resonance, unbounded reach.  This is what "the ALU runs fully decoupled"
- *  means — the parser still reads literal notation, and only the meaning-based
- *  paths stay silent. */
+/** A host that knows nothing beyond structure: no resonance, unbounded reach.
+ *  This is what "the ALU runs fully decoupled" means — the parser still reads
+ *  literal notation, and only the meaning-based paths stay silent. */
 export const STRUCTURAL_HOST: AluHost = {
   meaningOf: async () => null,
   continuation: async () => null,

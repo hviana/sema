@@ -361,6 +361,39 @@ test("shared opening — the focus lies past it", async () => {
   await m.store.close();
 });
 
+test("shared opening — it weighs for no one, however few share it", async () => {
+  // Few enough that no window of it is common: what one of them says next still
+  // brings that one no weight of the opening's.
+  const syl = "bar cel dor fen gul hap jin kor lum mav nis pol".split(" ");
+  const name = (i) =>
+    [0, 5].map((d) => syl[(i + d) % 12] + syl[(i * 5 + d + 3) % 12] + (i % 7))
+      .join(" ");
+  for (const [sharing, others] of [[3, 60], [12, 400], [50, 400]]) {
+    const m = mk();
+    await m.ingest([
+      ...Array.from({ length: sharing }, (_, i) => [
+        `${SYS}${name(i)} is kept where?`,
+        `answer ${i}`,
+      ]),
+      ...Array.from({ length: others }, (_, i) => [
+        `plain ${i * 7919} note`,
+        `n ${i}`,
+      ]),
+    ]);
+    for (let i = 0; i < Math.min(sharing, 12); i++) {
+      const other = name((i + 5) % sharing).slice(0, 5);
+      const q = `${SYS}${other}, where is ${name(i)} kept`;
+      const roots = await m.climbAttention(enc(q), 16);
+      assert.deepEqual(
+        roots.map((r) => dec(m.store.bytes(r.anchor)).slice(SYS.length)),
+        [`${name(i)} is kept where?`],
+        `${sharing} share it: ${other}`,
+      );
+    }
+    await m.store.close();
+  }
+});
+
 test("no shared opening — the focus may start at byte 0", async () => {
   const m = mk();
   // No shared SYS opening — the query starts with distinctive content.

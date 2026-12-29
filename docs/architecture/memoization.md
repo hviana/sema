@@ -49,7 +49,6 @@ canon.
 | `perceiveMemo`, `recogniseMemo`                   | bytes                  | response or conversation                         |
 | `climbMemo`                                       | bytes, `k`, turn start | response or conversation                         |
 | `canonMemo`                                       | bytes                  | response, when a `canon` is set                  |
-| `_resolvedSubtrees`                               | tree node (`WeakMap`)  | conversation                                     |
 | `_edgeChoice` (the pick memo), `_edgeAsked`       | node / question        | response; cleared at the end                     |
 | `sharedReachMemo`, `derivedTable` (`traverse.ts`) | node / form            | write, canon (derivations), budget (`caches.md`) |
 
@@ -63,10 +62,6 @@ A stretch of the question asked again (`groundStretch`) reads the question's own
 recognition and climb, cut to the stretch; its picks and its `Precomputed` are
 its own.
 
-`foldTree` takes the `_resolvedSubtrees` fast path only when no visitor is
-passed. A walk that emits sites always descends in full, and the cache only
-elides store probes.
-
 ## The trace boundary
 
 A traced response must emit every step and still give the same answer.
@@ -78,8 +73,8 @@ A traced response must emit every step and still give the same answer.
   from the store and the question. So a traced response costs more: never
   measure one.
 - **Always consulted:** `perceiveMemo`, `recogniseMemo` and `climbMemo`: their
-  absence costs time only (recognition gives the same sites over a warm subtree
-  cache, `test/42`), and a trace must touch nothing but the trace.
+  absence costs time only, and a trace must touch nothing but the trace
+  (`test/42`).
 - **A pick made before the climb's points is provisional:** the pick memo,
   `held` and the licences start over when they arrive, since a co-instance read
   from them may name a step or outrank what witnessing named. Kept, they would

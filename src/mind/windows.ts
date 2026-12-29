@@ -247,9 +247,9 @@ function oldestContextsOf(
  *  than a window, so holders are proposed by climbing and decided by their
  *  bytes, under the response's equivalence.  The climb starts from the rarest
  *  window of each spelling — the question's, its canonical form, `point`'s own —
- *  since the holders under the equivalence are their union.  Breadth first, at most
- *  `max(√N, W²)·W` nodes: a frontier left unread past them is commonness past
- *  the hub, which singles nothing out (saturation.md).
+ *  since the holders under the equivalence are their union.  Breadth first, at
+ *  most `max(√N, W²)·W` nodes: a frontier left unread past them is commonness
+ *  past the hub, which singles nothing out (saturation.md).
  *
  *  `told` asks who SAYS it instead: a holder is what somebody else led to, for
  *  what is told is told of something.
@@ -274,7 +274,7 @@ export function heldElsewhere(
   const pB = form(point);
   const vB = form(voiced);
   const raws = [span, ...beside].map(([s, e]) => question.subarray(s, e));
-  const all = raws.map((raw) => offsetCanon(ctx, raw)), [sp] = all;
+  const all = raws.map((raw) => offsetCanon(ctx, raw));
   const seen = new Set<number>();
   const frontier: number[] = [];
   const push = (x: number): void => {

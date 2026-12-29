@@ -89,9 +89,10 @@ Two stops that are sound elsewhere are not here:
 A preamble every deposit carries (a system prompt) is hash-consed into one
 structure, so structural counts miss it, but the climb sees it: bytes every
 ranked anchor begins with distinguish none (`sharedOpening`). The votes of
-regions inside it are dropped, and a further point focused there is no root
-(`leading-scaffolding`; the dominant is exempt). Confluence, likewise, refuses a
-meet whose every window saturates: that is where all forms meet, not these two.
+regions inside it are dropped, one that straddles its end weighs only the places
+past it, and a further point focused there is no root (`leading-scaffolding`;
+the dominant is exempt). Confluence, likewise, refuses a meet whose every window
+saturates: that is where all forms meet, not these two.
 
 ## What the question says is evidence once
 
@@ -121,7 +122,7 @@ otherwise (`electByMargin`, `exact-vs-approximate.md`).
   orphan top hit.
 - `test/35-attention-confidence` — single-byte regions commit no point.
 - `test/27` — a saturated climb is remembered by its verdict alone; a shared
-  opening does not take the climb's focus.
+  opening takes neither focus nor weight, however few share it.
 - `test/17` — a shared opening fuses no other fact into the answer.
 - `test/16`, `test/34` — a junction one side alone reaches is found, in the
   bridge and in n-ary binding; `test/94` — the cross-region budget is shared.

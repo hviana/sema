@@ -90,28 +90,14 @@ export interface Conversation {
  *
  *  Memos persist across turns so the inference pipeline does not
  *  re-process the prefix.  Content-keyed (latin1) — each turn's fresh
- *  {@code Uint8Array} would never hit an object-identity key.
- *
- *  {@link resolvedSubtrees} caches foldTree resolutions at the Sema-node
- *  level.  When the pyramid reuses prefix subtrees (identical objects),
- *  foldTree recovers their ids without touching the store.  A walk that
- *  passes no `visit` callback can stop at a cached subtree outright and is
- *  O(suffix); a walk that DOES pass one — recognition and attention both do —
- *  still descends in full and spends O(context), banking the elided store
- *  probes rather than an elided traversal.  That asymmetry is deliberate and
- *  load-bearing: see foldTree in primitives.ts. */
+ *  {@code Uint8Array} would never hit an object-identity key. */
 interface ConversationData {
   tree: Sema;
   bytes: Uint8Array;
   boundaries: number[];
   /** The plain fold's reusable segment state (see {@link ContentFold}).  A
    *  grown context reuses every content segment it already folded and folds
-   *  only the new turn — O(turn) instead of O(context) — and, because the
-   *  reused segments are the SAME Sema objects, `resolvedSubtrees` (keyed by
-   *  node identity) hits across turns, so recognition recovers the prefix's
-   *  ids without re-probing the store for any of them.  It still WALKS the
-   *  prefix — it must, or it would emit fewer sites on a warm cache than a
-   *  cold one (see foldTree) — so the saving is in probes, not in traversal.
+   *  only the new turn: O(turn) instead of O(context).
    *  Undefined until the first grow.
    *
    *  No turn boundaries are involved: reuse comes from content cuts being
@@ -123,7 +109,6 @@ interface ConversationData {
   perceiveMemo: Map<string, Sema>;
   recogniseMemo: Map<string, Recognition>;
   climbMemo: Map<string, Map<string, AttentionRead>>;
-  resolvedSubtrees: WeakMap<Sema, { id: number; len: number }>;
   /** The store state and the canonicalizer the recognition and attention
    *  memos were read under: a write between turns, or a turn of another
    *  modality, makes them a cache of another reading, so they are dropped
@@ -322,13 +307,6 @@ export class Mind implements MindContext {
   /** Memo of perceive() — content-keyed.  See {@link MindContext.perceiveMemo}. */
   perceiveMemo: Map<string, import("../sema.js").Sema> | null = null;
 
-  /** Subtree-resolution cache.  See {@link MindContext._resolvedSubtrees}. */
-  _resolvedSubtrees:
-    | WeakMap<
-      import("../sema.js").Sema,
-      { id: number; len: number }
-    >
-    | null = null;
   answeredSpans: ReadonlyArray<readonly [number, number]> = [];
   currentTurnStart = 0;
 
@@ -532,10 +510,7 @@ export class Mind implements MindContext {
    *  serves BOTH entry points: `respond` takes fresh per-response memos,
    *  `respondTurn` passes its conversation, whose memos persist across turns
    *  (content-keyed, so the previous turn's results are found by this turn's
-   *  sub-span calls) and whose `resolvedSubtrees` spares foldTree the store
-   *  probes for every prefix subtree — and, for walks that pass no visitor,
-   *  the descent as well.  One pair for
-   *  both, so a memo added serves both. */
+   *  sub-span calls).  One pair for both, so a memo added serves both. */
   private beginResponse(
     inspectRationale?: InspectRationale,
     canon?: Canon | null,
@@ -555,7 +530,6 @@ export class Mind implements MindContext {
     this.climbMemo = conv ? conv.climbMemo : new Map();
     this.recogniseMemo = conv ? conv.recogniseMemo : new Map();
     this.perceiveMemo = conv ? conv.perceiveMemo : new Map();
-    this._resolvedSubtrees = conv ? conv.resolvedSubtrees : null;
     // Inference is a pure function of cumulative bytes. Conversation
     // boundaries remain persistence/API metadata and must not select a
     // different mechanism path than respond() on the identical byte stream.
@@ -614,7 +588,6 @@ export class Mind implements MindContext {
     this.climbMemo = null;
     this.recogniseMemo = null;
     this.perceiveMemo = null;
-    this._resolvedSubtrees = null;
     this.answeredSpans = [];
     this.currentTurnStart = 0;
     this.canon = null;
@@ -697,7 +670,6 @@ export class Mind implements MindContext {
     const outer = {
       climbMemo: this.climbMemo,
       recogniseMemo: this.recogniseMemo,
-      _resolvedSubtrees: this._resolvedSubtrees,
       answeredSpans: this.answeredSpans,
       currentTurnStart: this.currentTurnStart,
       _edgeGuide: this._edgeGuide,
@@ -723,7 +695,6 @@ export class Mind implements MindContext {
         recognitionWithin(recognised, query, a, b),
       );
     }
-    this._resolvedSubtrees = null;
     this.answeredSpans = [];
     this.currentTurnStart = 0;
     this._edgeGuide = null;
@@ -904,7 +875,6 @@ export class Mind implements MindContext {
       perceiveMemo: new Map(),
       recogniseMemo: new Map(),
       climbMemo: new Map(),
-      resolvedSubtrees: new WeakMap(),
       memoKey: this._structMemoKey,
       memoCanon: null,
     });
@@ -992,8 +962,7 @@ export class Mind implements MindContext {
     // The tree `perceive(grown)` builds, and the one the DEPOSIT path folded when
     // it learnt these bytes: what lets a cumulative context resolve to its
     // trained node.  Content cuts are stable under append, so the fold reuses
-    // every segment left of the new turn as the SAME object, and that object
-    // identity is what `resolvedSubtrees` needs in order to hit at all.
+    // every segment left of the new turn.
     // `data.boundaries` is API metadata, never a fold instruction.
     const folded = contentFoldIncremental(
       this.alphabet,
