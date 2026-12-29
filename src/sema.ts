@@ -45,23 +45,24 @@ export const bindSeat = (space: Space, v: Vec, seat: number): Vec =>
 // cosine 0 ± 1/√D).  Two halos correlate exactly as much as their company
 // overlaps.
 //
-// Seeded by node id: ids are content-addressed mint order, stable for a given
-// corpus (including checkpoint/resume, which re-derives identical ids), and
-// halos are per-store training artifacts that are never compared across
-// stores.
+// Seeded by the hash of the partner's bytes, which IS its identity.  Its node id
+// would do as well for telling partners apart, but ids are mint order, and how
+// many nodes were minted before one is where the fold cut every deposit until
+// then: by it two halos near the threshold met or not as the cut fell.
 
 const _sigCache = new LifeMemo<Map<number, Vec>>(() => new Map());
 /** The signatures' byte budget (caches.md): D·4 bytes each, dropped whole at
- *  the budget — a miss re-draws one from the node id. */
+ *  the budget — a miss re-draws one from the hash. */
 const SIG_CACHE_BYTES = 64_000_000;
 
-/** The company signature of node `id` — the halo's pour unit (see above). */
-export function companySignature(space: Space, id: number): Vec {
+/** The company signature of the bytes that hash to `content` (`hashOf`) — the
+ *  halo's pour unit (see above). */
+export function companySignature(space: Space, content: number): Vec {
   const cache = _sigCache.of(space);
-  const hit = cache.get(id);
+  const hit = cache.get(content);
   if (hit) return hit;
-  const v = randomUnit(space.D, rng((id ^ 0x9e3779b9) >>> 0));
+  const v = randomUnit(space.D, rng((content ^ 0x9e3779b9) >>> 0));
   if (cache.size * space.D * 4 >= SIG_CACHE_BYTES) cache.clear();
-  cache.set(id, v);
+  cache.set(content, v);
   return v;
 }

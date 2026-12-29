@@ -15,7 +15,7 @@ import {
 } from "./primitives.js";
 import { canonicalWindows, flatId } from "./canonical.js";
 import { formsHolding } from "./traverse.js";
-import { latin1, SpanHashes } from "../bytes.js";
+import { hashOf, latin1, SpanHashes } from "../bytes.js";
 import { flatBytesKids } from "../store.js";
 import { rItem, rNode } from "./trace.js";
 import { readAllowance } from "./scale.js";
@@ -308,7 +308,9 @@ export function constituents(
  *  each by LIMITed reads, so a pour's probes do not grow with the partner. */
 function companyProfile(ctx: MindContext, id: number): Vec {
   const acc = zeros(ctx.space.D);
-  addInto(acc, companySignature(ctx.space, id));
+  const sign = (n: number): Vec =>
+    addInto(acc, companySignature(ctx.space, hashOf(ctx.store.bytes(n))));
+  sign(id);
   const bound = readAllowance(ctx);
   const k = profileCapacity(ctx.space.D);
   const whole = Math.max(1, ctx.store.contentLen(id));
@@ -327,7 +329,7 @@ function companyProfile(ctx: MindContext, id: number): Vec {
       hubDropped++;
       continue;
     }
-    addInto(acc, companySignature(ctx.space, n));
+    sign(n);
     accepted++;
   }
 

@@ -33,7 +33,7 @@ import {
 import { longestRun } from "./align.js";
 import { gistOf, read, resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
-import { windowAt } from "./canonical.js";
+import { flatId, learntAt, windowAt } from "./canonical.js";
 import {
   contentAt,
   edgeAncestors,
@@ -41,11 +41,10 @@ import {
   sharedReachMemo,
 } from "./traverse.js";
 import { corpusN, hubBound } from "./scale.js";
-import { cachedRead, walkCache } from "./holders.js";
+import { cachedRead, formsNear, walkCache } from "./holders.js";
 import {
   type Junction,
-  junctionContainersFrom,
-  junctionSeeds,
+  junctionContainers,
   junctionSynonyms,
   type JunctionSynonymSides,
   licensedVariants,
@@ -673,17 +672,17 @@ const NOWHERE: Readonly<AncestorReach> = {
  *  is common is still the name of one. */
 export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
   if (query.length === 0) return [];
-  const id = resolve(ctx, query);
+  const W = ctx.space.maxGroup;
+  const form = resolve(ctx, query);
+  // Of a window or less, the store says as much of any deposit's.
+  const id = form ?? (query.length <= W ? flatId(ctx, query) : null);
   const itself: Region = {
     start: 0,
     end: query.length,
     known: id !== null,
     ...(id !== null ? { id } : {}),
   };
-  const W = ctx.space.maxGroup;
-  // A form is one learnt whole: a piece the cut left is a stretch like any other.
-  const whole = id !== null && ctx.store.learntWhole(id);
-  if (whole || query.length <= W) return [itself];
+  if (form !== null || query.length <= W) return [itself];
   const regions: Region[] = [];
   const N = corpusN(ctx);
   const reachMemo = sharedReachMemo(ctx);
@@ -890,10 +889,7 @@ export async function voteRegions(
         hits = said(
           ctx,
           query.subarray(start, end),
-          await ctx.store.resonate(
-            gistOf(ctx, query.subarray(start, end)),
-            k,
-          ),
+          await formsNear(ctx, gistOf(ctx, query.subarray(start, end)), k),
         );
         annQueried = true;
       }
@@ -1225,7 +1221,8 @@ export function commitVotes(
     }))
     // With equal evidence the order decides which overlapping point is placed
     // first: the first taught (determinism.md).
-    .sort((a, b) => b.vote - a.vote || a.anchor - b.anchor);
+    .sort((a, b) => b.vote - a.vote ||
+      learntAt(ctx, a.anchor) - learntAt(ctx, b.anchor));
   const floor = consensusFloor(N);
   const roots: Attention[] = [];
   for (const [rank, point] of ranked.entries()) {
@@ -1337,7 +1334,9 @@ export function said(
     const node = contentAt(ctx, h.id, cap);
     const [held, back] = node !== null ? shares(span, node) : beyond(h);
     return { ...h, held, mutual: held * back };
-  }).sort((a, b) => b.mutual - a.mutual || a.id - b.id);
+  }).sort((a, b) => b.mutual - a.mutual ||
+    learntAt(ctx, a.id) - learntAt(ctx, b.id)
+  );
 }
 
 /** THE CONTRASTIVE ELECTION — the one admission of every APPROXIMATE
@@ -1621,17 +1620,17 @@ export function buildStructuralVariants(
   return variants;
 }
 
-/** Best first: what the two explain of one another; of a tie, the lowest id,
- *  then the variant: its confidence, its kind, its siblings. */
+/** Best first: what the two explain of one another; of a tie, the first
+ *  learnt, then the variant: its confidence, its kind. */
 function byProposal(
+  ctx: MindContext,
   a: StructuralResonanceProposal,
   b: StructuralResonanceProposal,
 ): number {
-  return b.mutual - a.mutual || a.id - b.id ||
+  return b.mutual - a.mutual ||
+    learntAt(ctx, a.id) - learntAt(ctx, b.id) ||
     b.semanticConfidence - a.semanticConfidence ||
-    VARIANT_KIND_ORDER[a.variant] - VARIANT_KIND_ORDER[b.variant] ||
-    (a.leftSiblingId ?? -1) - (b.leftSiblingId ?? -1) ||
-    (a.rightSiblingId ?? -1) - (b.rightSiblingId ?? -1);
+    VARIANT_KIND_ORDER[a.variant] - VARIANT_KIND_ORDER[b.variant];
 }
 
 /** {@link structuralResonance}, charged to its own profiling phase — it is
@@ -1694,7 +1693,7 @@ export async function structuralResonance(
     const hits = said(
       ctx,
       spelled,
-      await ctx.store.resonate(gistOf(ctx, spelled), k),
+      await formsNear(ctx, gistOf(ctx, spelled), k),
     );
     if (trace) {
       trace.variants.push({
@@ -1730,7 +1729,7 @@ export async function structuralResonance(
     return null;
   }
 
-  proposals.sort(byProposal);
+  proposals.sort((a, b) => byProposal(ctx, a, b));
 
   // One shared shape for every `examined` entry: only `outcome`
   // varies across the six exit points below, so build it once instead of
@@ -1909,19 +1908,6 @@ async function crossRegionVotes(
   const dec = (b: Uint8Array): string =>
     decodeText(b).replace(/\s+/g, " ").trim();
   const cache = walkCache(ctx);
-  // One junctionSeeds per candidate for the WHOLE pairing loop — a candidate
-  // recurs in up to |cand|−1 pairs, and its seeds are a pure function of its
-  // bytes.
-  const seedsMemo = new Map<number, number[]>();
-  const seedsOf = (ri: number): number[] => {
-    let s = seedsMemo.get(ri);
-    if (s === undefined) {
-      const r = regions[ri];
-      s = junctionSeeds(ctx, query.subarray(r.start, r.end));
-      seedsMemo.set(ri, s);
-    }
-    return s;
-  };
   const overlapsSpan = (
     e: Region,
     s: { start: number; end: number },
@@ -1938,16 +1924,15 @@ async function crossRegionVotes(
   // contexts, bounded-reads.md's own predicate), the corpus is large enough
   // that the cross-region junction walks are dominated by the drift through
   // common content's ancestry. Each of k candidate pairs otherwise spends its
-  // own √N·W budget (profiled: 160,210 junction pops, 31% of think at N =
-  // 325,608), and a cumulative dialogue multiplies bounded work into tens of
+  // own budget (profiled at N = 325,608: 31% of think), and a cumulative dialogue multiplies bounded work into tens of
   // seconds. The structural walk is therefore given ONE k·W allowance per
-  // evidence tier, shared across every pair — k pairs × W phrase-scale levels,
+  // evidence tier, shared across every pair — W forms a pair,
   // the minimal exact check; a pair whose container is not reached within it
   // falls through to the resonance tier (the ANN proposes what the shallow walk
   // does not scan, exact-vs-approximate.md).
   //
   // Below atomIsHub the store is small and atoms still discriminate, so the
-  // walks keep exhaustive exact traversal (per-walk √N·W) — the shared budget
+  // walks keep each its own net — the shared budget
   // would otherwise be smaller than the structures the tests deliberately
   // build.  The gate is the SAME derived predicate the climb already uses for
   // byte atoms, not a separate corpus-size knob.
@@ -2063,16 +2048,7 @@ async function crossRegionVotes(
 
       let tier: CrossRegionTier = "exact";
       let containers: Array<Junction | SynonymJunction> =
-        junctionContainersFrom(
-          ctx,
-          left,
-          right,
-          cap,
-          seedsOf(cand[a]),
-          seedsOf(cand[b]),
-          exactBudget,
-          true,
-        );
+        junctionContainers(ctx, left, right, cap, true, exactBudget);
       if (probe) {
         probe.exact = {
           attempted: true,

@@ -8,14 +8,14 @@ import { mutual } from "../kernel.js";
 import { LifeMemo } from "../memo.js";
 import { phraseCap } from "../geometry.js";
 import { bytesEqual, concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
-import { windowIds } from "./canonical.js";
+import { learntAt, windowIds } from "./canonical.js";
 import { unexplainedSpans } from "./derivation.js";
 import { isWrittenAs } from "./align.js";
 import type { MindContext } from "./types.js";
 import { gistOf, read, resolve } from "./primitives.js";
 import { contentAt } from "./traverse.js";
 import { hubBound } from "./scale.js";
-import { cachedRead, walkCache } from "./holders.js";
+import { cachedRead, formsNear, walkCache } from "./holders.js";
 import {
   type Junction,
   junctionContainers,
@@ -72,7 +72,7 @@ function pickJunction(
   scored.sort((a, b) =>
     b.score - a.score ||
     a.interior.length - b.interior.length ||
-    a.id - b.id
+    learntAt(ctx, a.id) - learntAt(ctx, b.id)
   );
   return scored[0];
 }
@@ -240,7 +240,8 @@ async function bridgeUncached(
   }
 
   // Tier 4 — resonance (approximate, last resort).
-  const hits = await ctx.store.resonate(
+  const hits = await formsNear(
+    ctx,
     gistOf(ctx, joined),
     ctx.cfg.recallQueryK * 2,
   );

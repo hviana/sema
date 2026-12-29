@@ -6,10 +6,10 @@ import { bytesEqual, indexOf } from "../bytes.js";
 import { corpusN, hubBound } from "./scale.js";
 import { decodeText } from "./rationale.js";
 import { discriminates } from "./substitution.js";
-import { edgeAncestors, sharedReachMemo } from "./traverse.js";
+import { edgeAncestors, rarestWindow, sharedReachMemo } from "./traverse.js";
 import { explainsMost } from "./evidence.js";
 import { instanceCap } from "../geometry.js";
-import { oldestContexts, rarestWindow } from "./windows.js";
+import { oldestContexts } from "./windows.js";
 import { rNode } from "./trace.js";
 import { read } from "./primitives.js";
 

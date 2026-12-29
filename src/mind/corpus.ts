@@ -31,7 +31,7 @@
 // turns it into words).
 
 import { spanBytes, unionSpans } from "./derivation.js";
-import { windowIds } from "./canonical.js";
+import { learntAt, windowIds } from "./canonical.js";
 import {
   evidenceOf,
   indexedSpans,
@@ -39,12 +39,12 @@ import {
   saysIn,
   windowIndex,
 } from "./evidence.js";
+import { exactNode } from "./primitives.js";
 import { recognise } from "./recognition.js";
 import { corpusN, hubBound } from "./scale.js";
-import { edgeAncestors, idfOf } from "./traverse.js";
+import { edgeAncestors, idfOf, oldest, rarestWindows } from "./traverse.js";
 import { guidedFirst } from "./choice.js";
 import { offsetCanon } from "./align.js";
-import { rarestWindows } from "./windows.js";
 import type { MindContext } from "./types.js";
 
 /** One stored experience pair, as bytes. */
@@ -128,12 +128,14 @@ export function searchCorpus(
       span: [start, end] as const,
     }))
     .filter(({ span: [start, end] }) => end - start >= floor);
-  // What says most first, lowest id breaking ties: a clause is evidence, a
+  // What says most first, the first learnt breaking ties: a clause is evidence, a
   // character is noise, and equal evidence must not be decided by iteration
   // order.
   const says = saysIn(offsetCanon(ctx, queryBytes));
   const sites = resolved
-    .sort((a, b) => says([b.span]) - says([a.span]) || a.id - b.id)
+    .sort((a, b) => says([b.span]) - says([a.span]) ||
+      learntAt(ctx, a.id) - learntAt(ctx, b.id)
+    )
     .slice(0, ctx.cfg.corpusClimbs)
     .map(({ id, span }) => ({ id, parts: [span] }));
   // …and the windows that single the query out: a form it writes in part is none
@@ -158,7 +160,7 @@ export function searchCorpus(
   for (const { id, parts } of climbed) {
     const reach = edgeAncestors(ctx, id, N), { roots } = reach;
     const weight = reach.saturated ? 0 : idfOf(reach, N);
-    for (const root of roots.slice(0, ctx.cfg.corpusContextsPerClimb)) {
+    for (const root of oldest(ctx, roots, ctx.cfg.corpusContextsPerClimb)) {
       reachedBy.set(root, [...reachedBy.get(root) ?? [], {
         parts,
         weight,
@@ -189,7 +191,8 @@ export function searchCorpus(
       ),
     ),
   })).sort((a, b) =>
-    b.vote - a.vote || writes(b.id) - writes(a.id) || a.id - b.id
+    b.vote - a.vote || writes(b.id) - writes(a.id) ||
+    learntAt(ctx, a.id) - learntAt(ctx, b.id)
   );
   for (const { id, matched } of ranked) {
     if (pairs.length >= want) break;
@@ -210,8 +213,9 @@ export function searchCorpus(
   };
 }
 
-/** Browse real pairs, striding the id space so the sample is spread rather than
- *  one local cluster.  DETERMINISTIC: `from` is the caller's own offset, so
+/** Browse real pairs, striding the hashes of the stored forms so the sample is
+ *  spread rather than one local cluster: a form stands there by its content,
+ *  where the id space is as wide as the pieces the cut left.  DETERMINISTIC: `from` is the caller's own offset, so
  *  browsing twice with different offsets shows different notes without a random
  *  draw (determinism.md). */
 export function sampleCorpus(
@@ -224,20 +228,22 @@ export function sampleCorpus(
     1,
     Math.min(limit ?? ctx.cfg.corpusContextsPerClimb, ctx.cfg.corpusLimitMax),
   );
-  const total = store.nodeCount();
   const probes = ctx.cfg.corpusSampleProbes;
-  const floorBytes = ctx.cfg.corpusSampleFloorBytes;
+  // Longer than a window, a flat node is a form learnt whole.
+  const floorBytes = Math.max(
+    ctx.cfg.corpusSampleFloorBytes,
+    ctx.space.maxGroup + 1,
+  );
   const pairs: CorpusPair[] = [];
-  // EACH CONTEXT AT MOST ONCE.  Striding the id space revisits ids when the
-  // store is small relative to the probe budget, and a browse that repeats itself is
+  // EACH CONTEXT AT MOST ONCE.  Striding revisits forms when the store is small
+  // relative to the probe budget, and a browse that repeats itself is
   // not a browse.
   const seen = new Set<number>();
-  for (let i = 0; i < probes && pairs.length < want && total > 0; i++) {
-    const slot = (i / probes + from) % 1;
-    const id = Math.floor(slot * total);
-    if (seen.has(id)) continue;
-    if (!store.has(id) || !store.hasNext(id)) continue;
-    if (store.contentLen(id, floorBytes) < floorBytes) continue;
+  for (let i = 0; i < probes && pairs.length < want; i++) {
+    const form = store.flatFrom((i / probes + from) % 1, floorBytes);
+    if (form === null) break;
+    const id = exactNode(ctx, form);
+    if (id === null || seen.has(id) || !store.hasNext(id)) continue;
     const pair = pairOf(ctx, id, 0);
     if (pair) {
       seen.add(id);

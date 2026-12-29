@@ -30,13 +30,13 @@ import { addInto, cosine, Vec } from "../vec.js";
 import { LifeMemo } from "../memo.js";
 import { bindSeat, companySignature } from "../sema.js";
 import { chainReach, phraseCap, significanceBar } from "../geometry.js";
-import { bytesEqual, indexOf } from "../bytes.js";
+import { bytesEqual, hashOf, indexOf } from "../bytes.js";
 import { windowIds } from "./canonical.js";
 import { holdersFrom } from "./holders.js";
 import { read } from "./primitives.js";
 import { offsetCanon } from "./align.js";
-import { oldestContexts, rarestWindow, rarestWindows } from "./windows.js";
-import { formsHolding } from "./traverse.js";
+import { oldestContexts } from "./windows.js";
+import { formsHolding, rarestWindow, rarestWindows } from "./traverse.js";
 import { rItem } from "./trace.js";
 import type { MindContext } from "./types.js";
 
@@ -62,14 +62,14 @@ function roleIn(
   const W = ctx.space.maxGroup;
   const half = ctx.space.seats.length >> 1;
   const role: Role = [null, null];
-  for (const [o, id] of windowIds(ctx, bytes)) {
+  for (const o of windowIds(ctx, bytes).keys()) {
     const side = o + W <= from ? 0 : o >= to ? 1 : null;
     if (side === null) continue;
     const d = Math.floor((side === 0 ? from - o - W : o - to) / W);
     if (d >= half) continue;
     const term = bindSeat(
       ctx.space,
-      companySignature(ctx.space, id),
+      companySignature(ctx.space, hashOf(bytes.subarray(o, o + W))),
       side * half + d,
     );
     role[side] = role[side] === null ? term : addInto(role[side]!, term);
@@ -81,15 +81,13 @@ function roleIn(
 }
 
 /** The role a stored form plays in the corpus: {@link roleIn} over the
- *  deposits that write its bytes, at most `chainReach(W)` of them.  The tops
- *  above the form's own node hold it by construction and are read first; the
- *  form written under other cuts is reached through its windows, the `W`
- *  rarest — a window's holders need not hold the form (`othe` is held by
- *  `Rothes` as much as by `Mother`), so those are decided by their bytes.
- *  Every top is taken, whether or not it leads on (`oldestContexts`): a
+ *  deposits that write its bytes, at most `chainReach(W)` of them, reached
+ *  through its windows, the `W` rarest — a window's holders need not hold the
+ *  form (`othe` is held by `Rothes` as much as by `Mother`), so they are decided
+ *  by their bytes.  Every one is taken, whether or not it leads on (`oldestContexts`): a
  *  continuation writes a form as much as a context does.  A holder is read
  *  only as far as a role can look past one occurrence near its start, so the
- *  reads are constant in the corpus: at most `W + 1` climbs of `chainReach(W)`.
+ *  reads are constant in the corpus: at most `W` climbs of `chainReach(W)`.
  *  A pure function of the read-only store, kept for the response's lifetime,
  *  as the climb is (`climbMemo`). */
 function roleOf(ctx: MindContext, id: number): Role {
@@ -106,9 +104,9 @@ function roleOf(ctx: MindContext, id: number): Role {
   const windows = rarestWindows(ctx, form, Infinity).slice(0, W);
   const reach = roleReach(ctx, form.length);
   const role: Role = [null, null];
-  const seen = new Set<number>();
+  const seen = new Set<number>([id]);
   let held = 0;
-  for (const seed of [id, ...windows]) {
+  for (const seed of windows.length > 0 ? windows : [id]) {
     for (const c of oldestContexts(ctx, seed, allowance, false)) {
       if (held >= allowance) break;
       if (seen.has(c)) continue;
@@ -148,7 +146,7 @@ function roleReach(ctx: MindContext, len: number): number {
  *  rarest window of the span's spelling and of its canonical one, and decided
  *  by their bytes (`holdersFrom`).  THREE ANSWERS: `held`; `apart`, every
  *  holder the climb reaches read and none writing another spelling;
- *  `saturated`, a spelling too common to enumerate, a page left unread, or a
+ *  `saturated`, a spelling too common to enumerate, or a
  *  holder longer than a role reads — which shows no exemption, so the role's
  *  own reading stands. */
 function spelledOtherwise(
@@ -170,7 +168,6 @@ function spelledOtherwise(
     if (!seeds.includes(seed)) seeds.push(seed);
   }
   const reach = roleReach(ctx, span.length);
-  const cut = { n: 0 };
   let unread = false;
   const { found, exhausted } = holdersFrom(
     ctx,
@@ -185,22 +182,15 @@ function spelledOtherwise(
       return null;
     },
     {
-      containers: true,
-      order: "bfs",
-      maxDepth: Infinity,
       maxBytes: reach + 1,
-      prune: false,
-      fan: allowance,
-      hub: false,
       budget: { n: allowance * W },
       limit: 1,
       visits: "holderVisits",
-      cut,
     },
   );
   return found.length > 0
     ? "held"
-    : exhausted || unread || cut.n > 0
+    : exhausted || unread
     ? "saturated"
     : "apart";
 }

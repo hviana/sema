@@ -172,7 +172,11 @@ test("3/4. a junction names the regions it stands on and those it explains away"
   assert.ok(anchors.length > 0, "expected ranked anchor traces");
   for (const a of anchors) {
     assert.equal(typeof a.candidateBreadth, "number");
-    assert.ok(a.candidateBreadth >= a.contributingVotes);
+    // A region votes once, and a junction, which is no region, once more.
+    assert.ok(
+      a.candidateBreadth + step.data.crossRegion.junctionVotes.length >=
+        a.contributingVotes,
+    );
   }
 
   // A region the junction explained away must be marked superseded on the

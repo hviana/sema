@@ -27,7 +27,6 @@ import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import {
-  exactNaming,
   exactNode,
   foldTree,
   perceive,
@@ -132,9 +131,9 @@ test("152.4 a name found only through the bytes still asks the canonical class",
   const mind = await byteOnly();
   mind.beginResponse(undefined, textCanon);
   try {
-    const named = exactNaming(mind, enc("somewhere tonight"));
-    assert.notEqual(named.id, null, "the flat entry names the bytes");
-    assert.equal(named.byBytes, true, "…and nothing but the bytes names them");
+    const named = exactNode(mind, enc("somewhere tonight"));
+    assert.notEqual(named, null, "the flat entry names the bytes");
+    assert.ok(!mind.store.learntWhole(named), "…and no deposit learnt them");
     const id = resolve(mind, enc("somewhere tonight"));
     assert.equal(dec(mind.store.bytes(id)), "Somewhere Tonight");
     assert.ok(mind.store.hasNext(id), "the class member that continues");

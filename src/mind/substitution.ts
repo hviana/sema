@@ -21,9 +21,9 @@ import {
   twoQuanta,
 } from "../geometry.js";
 import { contextCap, hubBound } from "./scale.js";
-import { derivedTable } from "./traverse.js";
+import { derivedTable, rarestWindow, seedsOf } from "./traverse.js";
 import { flatId, keyEnds, windowAt, windowIds } from "./canonical.js";
-import { hubWindows, oldestContexts, rarestWindow } from "./windows.js";
+import { hubWindows, oldestContexts } from "./windows.js";
 import { isWrittenAs, offsetCanon, orderedRuns } from "./align.js";
 
 const questionUses = new LifeMemo<Map<string, Vec | null>>(() => new Map());
@@ -382,25 +382,15 @@ function minimalPairs(
   to: Uint8Array,
 ): "shown" | "refuted" | "unread" {
   const W = ctx.space.maxGroup;
-  // The climb proposes holders from `from` itself when it is a stored form,
-  // and from its RAREST sampled window (`windowRarity`) — a form's node reaches
-  // the holders whose fold reuses it, a window the ones holding its bytes
-  // under another cut.  A PAIR IS A FRAME AROUND THE SWAP: the two bare forms
+  // The climb proposes holders from the window of `from` that singles it out
+  // (`seedsOf`), and every one it reads is weighed: a pair that shows does not
+  // excuse from reading the one that refutes.  A PAIR IS A FRAME AROUND THE SWAP: the two bare forms
   // leading to the same fact (`blue` and `crimson` → `is a color`) share a
   // category, and to different facts (a synonym's own definition) refute
   // nothing — so a holder that is the span itself is no pair.
   const bound = hubBound(ctx);
   if (ctx.meter) ctx.meter.substitutionLicences++;
   let shown = false;
-  const read_ = new Set<number>();
-  // One climb's holders, each read with `to` in `from`'s place.
-  const pairs = (start: number): "refuted" | undefined => {
-    for (const c of oldestContexts(ctx, start, chainReach(W))) {
-      if (read_.has(c)) continue;
-      read_.add(c);
-      if (pairOf(c) === "refuted") return "refuted";
-    }
-  };
   const pairOf = (c: number): "refuted" | "shown" | undefined => {
     if (!ctx.store.hasNext(c)) return;
     const h = licenceBytes(ctx, c, false);
@@ -434,15 +424,9 @@ function minimalPairs(
     if (ctx.meter) ctx.meter.substitutionsRefuted++;
     return "refuted";
   };
-  // From the form itself first; where that decides nothing, from its rarest
-  // window — a common first window (`John`) is held by more contexts than
-  // one climb reads.
-  const self = resolve(ctx, from);
-  if (self !== null && pairs(self) === "refuted") return "refuted";
-  if (!shown) {
-    const win = rarestWindow(ctx, from, Infinity);
-    if (win !== null && win !== self && pairs(win) === "refuted") {
-      return "refuted";
+  for (const seed of seedsOf(ctx, [from])) {
+    for (const c of oldestContexts(ctx, seed, chainReach(W))) {
+      if (pairOf(c) === "refuted") return "refuted";
     }
   }
   return shown ? "shown" : "unread";

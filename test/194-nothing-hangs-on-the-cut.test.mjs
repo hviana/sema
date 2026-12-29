@@ -31,6 +31,7 @@ import {
   collectRegions,
   computeAttention,
 } from "../dist/src/mind/attention.js";
+import { exactNode } from "../dist/src/mind/primitives.js";
 import { rng } from "../dist/src/vec.js";
 
 const enc = (s) => new TextEncoder().encode(s);
@@ -228,7 +229,7 @@ test("194.6 a stretch weighs the same whether or not the cut left it as a piece"
         asked.has(key) || !cores.some((x) => `,${x},`.includes(`,${key},`))
       ) continue;
       asked.add(key);
-      const [a, b] = minds.map((x) => x.resolve(q) !== null);
+      const [a, b] = minds.map((x) => exactNode(x, q) !== null);
       if (a === b) continue;
       moved++;
       const [x, y] = [await weighed(minds[0], q), await weighed(minds[1], q)];

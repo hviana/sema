@@ -12,6 +12,9 @@ import { COUNT_BYTES, LifeMemo, MemoMap, RECORD_BYTES } from "../memo.js";
 import { boundFor, chainReach } from "../geometry.js";
 import { corpusN, hubBound, readAllowance } from "./scale.js";
 import { read } from "./primitives.js";
+import { canonicalWindows, flatId, learntAt, windowAt, windowIds } from "./canonical.js";
+import { holdersFrom } from "./holders.js";
+import { concatBytes, indexOf } from "../bytes.js";
 
 // ── Session structural memo ─────────────────────────────────────────────
 //
@@ -351,6 +354,8 @@ export function edgeAncestors(
   }
 
   const bound = boundFor(contextCount);
+  // Read before this climb begins: it makes one of its own.
+  const above = isLinked(ctx, id) ? null : formsWriting(ctx, id, bound);
   let rooted = 0;
   const ctxSeen = reached.clear();
   // The node first: taught whole, it is an experience too, whoever holds it.
@@ -427,11 +432,18 @@ export function edgeAncestors(
       }
       if (ctxSeen.size > most) return !(over = true);
     }
-    up.rise(ctx, x, curDepth + 1);
+    if (above === null) up.rise(ctx, x, curDepth + 1);
     return true;
   };
 
-  while (up.more(ctx)) {
+  for (const x of above === null ? [] : [id, ...above]) {
+    if (!visit(x)) {
+      saturated = !over;
+      break;
+    }
+    curDepth = 1;
+  }
+  while (above === null && up.more(ctx)) {
     let x = up.nodes[--up.top];
     if (depths) curDepth = depths.pop()!;
     // TRANSPARENT-CHAIN HOP: a node with no edges in or out and exactly one
@@ -463,7 +475,9 @@ export function edgeAncestors(
   // budget held a few thousand of the forms every question climbs again; without
   // them it holds them all.  A traced climb gives what it reports.
   const reach: AncestorReach = {
-    roots: saturated && !ctx.trace ? [] : bearing.slice(0, rooted),
+    roots: saturated && !ctx.trace
+      ? []
+      : [...oldest(ctx, bearing.slice(0, rooted), Infinity)],
     contextsReached: ctxSeen.size,
     saturated,
     ...(saturated && satStop ? { saturation: satStop } : {}),
@@ -471,25 +485,6 @@ export function edgeAncestors(
   };
   memo?.set(id, reach);
   return reach;
-}
-
-/** Cached "does this node bear a continuation edge?" — the CHEAP half of
- *  {@link leadsSomewhere}, exported for hot paths that must PRE-FILTER a
- *  candidate before paying for a fold and cannot afford the halo tier.
- *
- *  `leadsSomewhere`'s second tier (`hasHalo`) is deliberately uncached — one
- *  indexed point probe per candidate, which is right where candidates are
- *  already few.  On recognition's off-boundary chain pass they are not few:
- *  using the full predicate there took haloProbes from 922 to 9,144 on a
- *  nine-query battery over the trained store.  The edge tier alone is memoised
- *  for the response, so it is ~free, and a node bearing an edge is exactly the
- *  "deposited whole, not an interned fragment" claim that pass needs.
- *
- *  Strictly NARROWER than `leadsSomewhere` — a halo-only node reads false — so
- *  it is sound as a pre-filter before a consumer that applies the full
- *  predicate, and never as a replacement for it. */
-export function bearsEdge(ctx: MindContext, id: number): boolean {
-  return cachedHasNext(ctx, id, getStructCache(ctx));
 }
 
 /** Whether a node LEADS SOMEWHERE — the store's admission predicate
@@ -557,6 +552,10 @@ export function formsHolding(
   id: number,
   most: number,
 ): number {
+  if (!isLinked(ctx, id)) {
+    return formsWriting(ctx, id, most, false).length +
+      (ctx.store.learntWhole(id) ? 1 : 0);
+  }
   let n = 0;
   for (up.begin(id, most); n <= most && up.more(ctx);) {
     const x = up.nodes[--up.top];
@@ -564,6 +563,138 @@ export function formsHolding(
     up.rise(ctx, x, 0);
   }
   return n;
+}
+
+/** Whether all that holds a node stands above it.  Every window of a deposit is
+ *  linked to what holds it ({@link canonicalWindows}).  Any other node stands
+ *  under another only where a fold happened to leave it there. */
+function isLinked(ctx: MindContext, id: number): boolean {
+  const [least, W] = canonicalWindows(ctx.space.maxGroup);
+  const n = ctx.store.contentLen(id, W + 1);
+  return least <= n && n <= W;
+}
+
+/** THE OTHER FORMS THAT WRITE a node that is no window, none where it is less
+ *  than one: who holds so little no index says.  Whatever holds a longer one
+ *  holds each of its windows, so the one fewest experiences hold proposes and
+ *  the bytes decide.  Those that bear an edge, unless `!bearing`; to one past
+ *  `most`, and where every window of it is common the oldest forms alone are
+ *  read, as many as a hub may have. */
+function formsWriting(
+  ctx: MindContext,
+  id: number,
+  most: number,
+  bearing = true,
+): number[] {
+  const form = read(ctx, id);
+  // No window of it is held by fewer contexts than it has.
+  const least = bearing
+    ? cachedPrevCount(ctx, id, getStructCache(ctx)) +
+      (ctx.store.hasNext(id) ? 1 : 0)
+    : 0;
+  const window = rarestWindow(ctx, form, Infinity, undefined, undefined, least);
+  if (window === null) return [];
+  // What the form alone led to tells of no experience but its own.
+  const own = (x: number): boolean =>
+    bearing && !ctx.store.hasNext(x) &&
+    ctx.store.prevFirst(x, 2).every((c) => c === id);
+  const holds = (x: number): boolean =>
+    x !== id && ctx.store.contentLen(x, form.length + 1) > form.length &&
+    indexOf(read(ctx, x), form, 0) >= 0 && !own(x);
+  if (bearing) {
+    const N = corpusN(ctx);
+    const reach = edgeAncestors(ctx, window, N, sharedReachMemo(ctx));
+    if (!reach.saturated) return reach.roots.filter(holds);
+  }
+  return holdersFrom(
+    ctx,
+    [window],
+    (_bytes, x) =>
+      holds(x) &&
+        (!bearing || ctx.store.hasNext(x) || ctx.store.prevCount(x, 1) > 0)
+        ? x
+        : null,
+    {
+      maxBytes: Infinity,
+      budget: { n: readAllowance(ctx) },
+      limit: most + 1,
+      visits: "holderVisits",
+    },
+  ).found;
+}
+
+/** THE WINDOW OF `bytes` THAT SINGLES THEM OUT: the one fewest experiences
+ *  hold, the first of equals — or null where each reaches more than `most`.
+ *  Every reader that climbs from one window of a span climbs from this one.
+ *  Read inside `spans`, at the offsets `free` admits; one that no more than
+ *  `enough` hold ends the search. */
+export function rarestWindow(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  most: number,
+  spans: ReadonlyArray<readonly [number, number]> = [[0, bytes.length]],
+  free: (offset: number) => boolean = () => true,
+  enough = 0,
+): number | null {
+  const W = ctx.space.maxGroup, cap = Math.min(most, hubBound(ctx)) + 1;
+  let best: number | null = null, least = cap + 1;
+  for (const [s, e] of spans) {
+    for (let o = s; o + W <= Math.min(e, bytes.length); o++) {
+      if (least <= enough) return best;
+      const wid = free(o) ? windowAt(ctx, bytes, o) : null;
+      if (wid === null) continue;
+      const held = Math.min(cap, contextsOf(ctx, wid, least - 1));
+      if (held > most || held >= least || !heldWithin(ctx, wid)) continue;
+      [best, least] = [wid, held];
+    }
+  }
+  return best;
+}
+
+/** The windows of `bytes`, the one that singles them out best first
+ *  ({@link rarestWindow}). */
+export function rarestWindows(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  most: number,
+): number[] {
+  const cap = Math.min(most, hubBound(ctx)) + 1;
+  return [...new Set(windowIds(ctx, bytes).values())]
+    .map((wid) => ({ wid, held: Math.min(cap, contextsOf(ctx, wid)) }))
+    .filter(({ wid, held }) => held <= most && heldWithin(ctx, wid))
+    .sort((a, b) => a.held - b.held)
+    .map(({ wid }) => wid);
+}
+
+/** THE NODES BY WHICH THE FORMS THAT HOLD ALL OF `parts` ARE CLIMBED TO: the
+ *  window of them all that singles out most, for whatever holds the parts holds
+ *  it; where none is a window long, the node each is. */
+export function seedsOf(
+  ctx: MindContext,
+  parts: readonly Uint8Array[],
+): number[] {
+  let end = 0;
+  const window = rarestWindow(
+    ctx,
+    concatBytes([...parts]),
+    Infinity,
+    parts.map((p): [number, number] => [end, end += p.length]),
+  );
+  if (window !== null) return [window];
+  const W = ctx.space.maxGroup;
+  return parts.flatMap((p) => p.length < W ? flatId(ctx, p) ?? [] : []);
+}
+
+/** The oldest of `ids`, `most` of them: what a reader takes that reads no more
+ *  ({@link learntAt}). */
+export function oldest(
+  ctx: MindContext,
+  ids: readonly number[],
+  most: number,
+): readonly number[] {
+  if (ids.length <= 1) return ids.slice(0, most);
+  return ids.map((id) => ({ id, at: learntAt(ctx, id) }))
+    .sort((a, b) => a.at - b.at).slice(0, most).map(({ id }) => id);
 }
 
 /** Whether more than `readAllowance` forms hold a node: SCAFFOLDING, which tells

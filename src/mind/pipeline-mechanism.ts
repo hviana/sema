@@ -24,7 +24,7 @@ import {
   twoQuanta,
 } from "../geometry.js";
 import { type Content, likeness, placed, WINDOW_MASS } from "../kernel.js";
-import { windowIds } from "./canonical.js";
+import { learntAt, windowIds } from "./canonical.js";
 import { Held } from "./held.js";
 import { type Licence, licence, licenceOfQuestion } from "./licence.js";
 import { type Span } from "./derivation.js";
@@ -161,7 +161,8 @@ export class Precomputed {
     return hits.map((h) => {
       const c = contentAt(this.ctx, h.id, cap);
       return c === null ? h : { ...h, score: likeness(this.content, c) };
-    }).sort((a, b) => b.score - a.score || a.id - b.id);
+    }).sort((a, b) => b.score - a.score ||
+      learntAt(this.ctx, a.id) - learntAt(this.ctx, b.id));
   }
 
   private _resonance?: Promise<ReadonlyArray<Hit>>;
