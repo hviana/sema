@@ -10,8 +10,8 @@ import type { MindContext, Recognition } from "./types.js";
 import { resolve } from "./primitives.js";
 import {
   edgeAncestors,
-  rarestWindow,
   leadsSomewhere,
+  rarestWindow,
   sharedReachMemo,
 } from "./traverse.js";
 import { corpusN, hubBound } from "./scale.js";

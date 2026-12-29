@@ -1221,8 +1221,10 @@ export function commitVotes(
     }))
     // With equal evidence the order decides which overlapping point is placed
     // first: the first taught (determinism.md).
-    .sort((a, b) => b.vote - a.vote ||
-      learntAt(ctx, a.anchor) - learntAt(ctx, b.anchor));
+    .sort((a, b) =>
+      b.vote - a.vote ||
+      learntAt(ctx, a.anchor) - learntAt(ctx, b.anchor)
+    );
   const floor = consensusFloor(N);
   const roots: Attention[] = [];
   for (const [rank, point] of ranked.entries()) {
@@ -1334,7 +1336,8 @@ export function said(
     const node = contentAt(ctx, h.id, cap);
     const [held, back] = node !== null ? shares(span, node) : beyond(h);
     return { ...h, held, mutual: held * back };
-  }).sort((a, b) => b.mutual - a.mutual ||
+  }).sort((a, b) =>
+    b.mutual - a.mutual ||
     learntAt(ctx, a.id) - learntAt(ctx, b.id)
   );
 }
@@ -1468,7 +1471,7 @@ function within(a: readonly number[], b: readonly number[]): boolean {
 //  • ORDER-FREE — a junction is evidence the forms were LEARNT TOGETHER;
 //    which one the query mentioned first is a fact about the query, not the
 //    learnt whole.  The walk tests both byte orders at no extra walk cost
-//    (see junctionContainersFrom's `unordered`).
+//    (see junctionContainers' `unordered`).
 //  • N-ARY — binding is not intrinsically pairwise.  A pair's containers are
 //    FILTERED by the remaining candidate forms: the container covering the
 //    MOST of the query's composable forms wins, so three cross-cutting
@@ -2047,8 +2050,14 @@ async function crossRegionVotes(
       const sides = await loadJunctionSynonymSides(ctx, left, right);
 
       let tier: CrossRegionTier = "exact";
-      let containers: Array<Junction | SynonymJunction> =
-        junctionContainers(ctx, left, right, cap, true, exactBudget);
+      let containers: Array<Junction | SynonymJunction> = junctionContainers(
+        ctx,
+        left,
+        right,
+        cap,
+        true,
+        exactBudget,
+      );
       if (probe) {
         probe.exact = {
           attempted: true,
@@ -2292,7 +2301,8 @@ async function crossRegionVotes(
             said > bestSaid ||
             (said === bestSaid && best !== null &&
               (c.interior.length < best.interior.length ||
-                (c.interior.length === best.interior.length && c.id < best.id)))
+                (c.interior.length === best.interior.length &&
+                  learntAt(ctx, c.id) < learntAt(ctx, best.id))))
           ) {
             best = c;
             bestExtras = extras;

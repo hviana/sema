@@ -133,7 +133,8 @@ export function searchCorpus(
   // order.
   const says = saysIn(offsetCanon(ctx, queryBytes));
   const sites = resolved
-    .sort((a, b) => says([b.span]) - says([a.span]) ||
+    .sort((a, b) =>
+      says([b.span]) - says([a.span]) ||
       learntAt(ctx, a.id) - learntAt(ctx, b.id)
     )
     .slice(0, ctx.cfg.corpusClimbs)

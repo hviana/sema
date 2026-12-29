@@ -12,7 +12,13 @@ import { COUNT_BYTES, LifeMemo, MemoMap, RECORD_BYTES } from "../memo.js";
 import { boundFor, chainReach } from "../geometry.js";
 import { corpusN, hubBound, readAllowance } from "./scale.js";
 import { read } from "./primitives.js";
-import { canonicalWindows, flatId, learntAt, windowAt, windowIds } from "./canonical.js";
+import {
+  canonicalWindows,
+  flatId,
+  learntAt,
+  windowAt,
+  windowIds,
+} from "./canonical.js";
 import { holdersFrom } from "./holders.js";
 import { concatBytes, indexOf } from "../bytes.js";
 

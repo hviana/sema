@@ -127,7 +127,6 @@ test("196.1 a form is what was learnt, wherever it was cut", async () => {
           forms.map((form) => engine.resolve(mind, form)).sort((a, b) => b - a),
           Infinity,
         ).map(text),
-        order: undefined,
       };
     });
     const said = lived(seed).pairs.flat().map(latin);
@@ -177,7 +176,9 @@ test("196.3 what is browsed and searched is the same, wherever the memory was cu
   await memories(6, (mind, _engine, { things }) => {
     const contexts = (r) => r.pairs.map((p) => latin(p.context));
     return {
-      browsed: [0, 0.3, 0.7].map((from) => contexts(mind.sampleCorpus(4, from))),
+      browsed: [0, 0.3, 0.7].map((from) =>
+        contexts(mind.sampleCorpus(4, from))
+      ),
       searched: things.map((t) => contexts(mind.searchCorpus(joined(t), 5))),
     };
   });

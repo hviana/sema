@@ -905,7 +905,8 @@ export class Held {
       if (form.length > cap) return [];
       const { spans } = witness(offsetCanon(ctx, form), index, W);
       return { id, said: sum(weight, spans), length: form.length };
-    }).sort((a, b) => b.said - a.said || a.length - b.length ||
+    }).sort((a, b) =>
+      b.said - a.said || a.length - b.length ||
       learntAt(ctx, a.id) - learntAt(ctx, b.id)
     ).map(({ id }) => id);
   }

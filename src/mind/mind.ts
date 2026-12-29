@@ -1083,8 +1083,10 @@ export class Mind implements MindContext {
         const gist = gistOf(this, bytes);
         return { id, bytes, gist, near: cosine(idOrV, gist) };
       })
-      .sort((a, b) => b.near - a.near ||
-        learntAt(this, a.id) - learntAt(this, b.id));
+      .sort((a, b) =>
+        b.near - a.near ||
+        learntAt(this, a.id) - learntAt(this, b.id)
+      );
     if (said.length === 0) return silence;
     const [x, ...others] = said;
     const { maxGroup: W } = this.space;
