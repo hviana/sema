@@ -42,8 +42,6 @@ export interface GraphSearchHost {
   recogniseSpan?(bytes: Uint8Array): {
     sites: ReadonlyArray<Site>;
     leaves: ReadonlyArray<Leaf>;
-    splits: ReadonlySet<number>;
-    starts: ReadonlySet<number>;
   };
   chooseNext?(node: number): number | undefined;
   /** The next link of a chain, where the question names it (choice.ts,
@@ -95,15 +93,6 @@ export interface Recognition {
   sites: Site[];
   /** The query's perceived leaves (the search's covering axioms). */
   leaves: Leaf[];
-  /** Sub-leaf positions where a form boundary falls between leaf edges. */
-  splits: Set<number>;
-  /** Leaf-parent (chunk) start positions from the query's OWN perceived
-   *  fold — the positions the fold itself chose as a grouping boundary, as
-   *  opposed to an offset a byte-level scan merely happens to land on.  The
-   *  one boundary signal opportunistic cross-leaf recovery (recognition's
-   *  own canonical chains, the search's `fuse`) can lean on instead of
-   *  ASCII/word heuristics: see the `boundary` gate in recognition.ts. */
-  starts: Set<number>;
 }
 
 /** One POINT OF ATTENTION the consensus climb resolved. */
@@ -121,10 +110,8 @@ export interface Attention {
    *  degraded to a RETRIEVED one, test/24 3.2 and test/04 1). */
   start: number;
   end: number;
-  /** The largest SINGLE region's contribution to this point's pooled vote —
-   *  the weight of the very region `start`..`end` delimits (both are the
-   *  argmax over `w`), so the two fields describe one region: its
-   *  strength and its place.
+  /** What one place of the strongest region says for this point — the region
+   *  `start`..`end` delimits (both are the argmax over `w`).
    *  `vote` is a sum over every region that agreed, so it grows with how many
    *  places corroborated; `peak` is what the strongest one of them said on its
    *  own: a read-out, never a gate.  `consensusFloor` prices corroboration
@@ -154,32 +141,21 @@ export interface AttentionRead {
   ranked: Attention[];
 }
 
-/** A span of a byte stream the geometry groups. */
-export interface Segment {
-  start: number;
-  end: number;
-}
-
-/** A region of the query's perceived tree for the consensus climb. */
+/** A span of the question the consensus climb weighs. */
 export interface Region {
-  v: Vec;
   start: number;
   end: number;
-  chunk: boolean;
   /** Whether the region's bytes resolve to a KNOWN node (content-addressed,
    *  exact).  Exact regions vote with full weight; approximate ones pay the
    *  contrastive margin (see voteRegions): what a node holds of the region is
    *  evidence only in excess of what its best rival conclusion holds. */
   known: boolean;
-  /** The stored node this region's bytes ARE, when the region came from a
-   *  recognised SITE — content-addressed and exact, so the climb has no
-   *  reason to re-derive it approximately.  A perceived sub-tree leaves this
-   *  undefined; chunks and spans of windows get the same thing from the window
-   *  that singles them out. */
+  /** The node that addresses the region: the one its bytes are, or the window
+   *  of it that singles it out. */
   id?: number;
-  /** A FOLD region's own content-addressed node, when the store holds it: the
-   *  exact anchor it votes through first (`voteRegions`). */
-  node?: number;
+  /** The contexts that hold all of the region, where more than its address says
+   *  which: a span of windows. */
+  roots?: readonly number[];
 }
 
 /** Per-region vote data from the consensus climb's resonance pass. */
@@ -188,6 +164,8 @@ export interface RegionVote {
   end: number;
   roots: readonly number[];
   w: number;
+  /** How many separate places of the question `w` counts, where it is several. */
+  places?: number;
   /** The SEPARATE query places this vote's evidence occupies, when that is
    *  more than the one contiguous run [start, end].  A cross-region junction
    *  vote is pooled as a single synthetic region spanning its endpoints and
@@ -225,7 +203,7 @@ export interface SaturationStop {
 
 /** The edge-bearing contexts reached by climbing from a node, plus saturation info. */
 export interface AncestorReach {
-  roots: number[];
+  roots: readonly number[];
   contextsReached: number;
   saturated: boolean;
   /** The saturation gate that stopped this climb, when {@link saturated} is

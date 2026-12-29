@@ -96,7 +96,7 @@ const NO_BRIDGE_CORPUS = [
 test("1. an approximate region with a genuine rival reports contrastiveRival, and the margin is what one holds of the region less what the other does", async () => {
   const m = mk(1);
   await m.ingest(ATTR_CORPUS);
-  const { steps } = await trace(m, "blue then circle then square");
+  const { steps } = await trace(m, "blu,cir");
   await m.store.close();
 
   const step = climbStep(steps);
@@ -309,7 +309,7 @@ test("7. resonance outcomes: ineligible reasons are named and a margin-rejected 
   await mIneligible.ingest(NO_BRIDGE_CORPUS);
   const { steps: ineligibleSteps } = await trace(
     mIneligible,
-    "red and then later on a square",
+    "red and then blue and a square",
   );
   await mIneligible.store.close();
 

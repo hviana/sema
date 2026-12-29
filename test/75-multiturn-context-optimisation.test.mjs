@@ -851,7 +851,7 @@ test("F3: the conversation API is never WORSE than respond() on the same bytes",
 // The quadrant is where every real conversation lives: the incremental fold shares
 // prefix segment OBJECTS across turns, so a conversation's prefix is warm from its
 // second turn on, while recogniseMemo and climbMemo are keyed on exact query BYTES,
-// which a GROWING context never repeats.  G1-G3 pin the observation; G4 pins that
+// which a GROWING context never repeats.  G1 pins the observation; G4 pins that
 // the elision itself survives, and G5 the behaviour the whole machine exists for.
 // ═══════════════════════════════════════════════════════════════════════
 
@@ -920,80 +920,11 @@ test("G1: foldTree's visit set is identical warm and cold", async () => {
   assert.deepEqual(observe(mind, tree), cold, "third walk diverged");
 });
 
-test("G2: a warm PREFIX cannot change recognition of a GROWN context", async () => {
-  // The unprotected quadrant, stated exactly: the query BYTES differ between
-  // turns (so recogniseMemo misses) while the prefix SUBTREES are shared (so
-  // the identity-keyed cache hits).  This is the real multi-turn shape.
-  const mind = newMind();
-  await teach(mind, CONV, "");
-  const prefix = enc(CONV.slice(0, 3).join(""));
-  const full = enc(CONV.join(""));
-  const f1 = contentFoldIncremental(mind.alphabet, prefix);
-  // grown from f1 — prefix segments are the SAME objects in both trees
-  const f2 = contentFoldIncremental(mind.alphabet, full, f1.fold);
-
-  const shape = (r) => ({
-    sites: r.sites.map((s) => `${s.start}:${s.end}`),
-    leaves: r.leaves.length,
-    splits: r.splits.size,
-    starts: r.starts.size,
-  });
-
-  // COLD: nothing seen before.
-  mind._resolvedSubtrees = new WeakMap();
-  mind.recogniseMemo = new Map();
-  mind.perceiveMemo = new Map([[l1(full), f2.tree]]);
-  const cold = shape(recognise(mind, full));
-
-  // WARM: an earlier turn already recognised the prefix.
-  mind._resolvedSubtrees = new WeakMap();
-  mind.recogniseMemo = new Map();
-  mind.perceiveMemo = new Map([[l1(prefix), f1.tree]]);
-  recognise(mind, prefix);
-  const warmedBranches = cachedBranches(mind, f2.tree);
-  assert.ok(
-    warmedBranches >= 3,
-    `recognising the prefix warmed only ${warmedBranches} branches of the grown ` +
-      `tree — the two folds are not sharing objects and this test is vacuous`,
-  );
-  mind.recogniseMemo = new Map(); // the query GREW: the byte-keyed memo misses
-  mind.perceiveMemo.set(l1(full), f2.tree);
-  const warm = shape(recognise(mind, full));
-
-  assert.deepEqual(
-    warm,
-    cold,
-    "recognition of the same context depended on whether its prefix was seen first",
-  );
-});
-
-test("G3: recognise() is idempotent under a warm cache, memo bypassed", async () => {
-  // The memo is an accelerator only while a second call on the SAME bytes, with it
-  // bypassed, finds the same sites as the first.
-  const mind = newMind();
-  await teach(mind, CONV, "");
-  const bytes = enc(CONV.join(""));
-  const tree = contentFoldIncremental(mind.alphabet, bytes).tree;
-  mind._resolvedSubtrees = new WeakMap();
-  mind.recogniseMemo = null; // bypassed: nothing is hiding the walk
-  mind.perceiveMemo = new Map([[l1(bytes), tree]]);
-
-  const shape = (r) =>
-    `${r.sites.map((s) => `${s.start}:${s.end}`).join(",")}|${r.leaves.length}`;
-  const first = shape(recognise(mind, bytes));
-  assert.ok(
-    cachedBranches(mind, tree) >= 5,
-    "the first call left no branch entries — nothing would be skipped",
-  );
-  assert.equal(shape(recognise(mind, bytes)), first, "second call diverged");
-  assert.equal(shape(recognise(mind, bytes)), first, "third call diverged");
-});
-
 test("G4: the cache still ELIDES STORE PROBES — completeness is not a rollback", async () => {
   // The other half of the contract.  Making the walk complete must not be
   // achieved by neutering the cache: a warm visiting walk must still cost
   // strictly fewer findLeaf/findBranch probes than a cold one.  Without this,
-  // deleting `_resolvedSubtrees` outright would pass G1-G3.
+  // deleting `_resolvedSubtrees` outright would pass G1.
   const mind = newMind();
   await teach(mind, CONV, "");
   const bytes = enc(CONV.join(""));

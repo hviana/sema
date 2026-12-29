@@ -121,16 +121,17 @@ export function profileCapacity(D: number): number {
  *  The POOLED-vote significance floor, and the derivation lives here because
  *  its PREMISE is a property of the caller's weighting.
  *
- *  DERIVATION (docs/architecture/thresholds.md): a maximally-specific region
- *  contributes at most `ln N` to a pooled vote, so `ln(N) + 1/2` sits half a
- *  unit above ONE region's ceiling — it demands corroboration BEYOND a single
- *  region, which is what makes it a consensus bar rather than a resonance bar.
+ *  DERIVATION (docs/architecture/thresholds.md): a maximally-specific place of
+ *  the question contributes at most `ln N` to a pooled vote, so `ln(N) + 1/2`
+ *  sits half a unit above ONE place's ceiling — it demands corroboration BEYOND
+ *  a single place, which is what makes it a consensus bar rather than a
+ *  resonance bar.
  *
- *  PREMISE: that per-region ceiling is an IDF, `ln(N/c)` (traverse.ts,
- *  `idfOf`).
+ *  PREMISE: that per-place ceiling is an IDF, `ln(N/c)` (traverse.ts, `idfOf`).
+ *  A span the store holds is as many places as whole windows stand apart in it.
  *
  *  Every point after the strongest is held to it, by its pooled vote
- *  (attention.ts, `commitVotes`): no single region's peak can clear it.
+ *  (attention.ts, `commitVotes`): no single place's peak can clear it.
  */
 export function consensusFloor(N: number): number {
   return Math.log(N) + 1 / 2;

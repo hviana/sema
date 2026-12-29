@@ -1323,7 +1323,7 @@ test("every window of a deposit is found again, those of a one-byte segment too"
   await m.store.close();
 });
 
-test("what leads to a node, and what a bare text leads through, is read in the order taught", async () => {
+test("what leads to a node is read in the order taught", async () => {
   const m = new Mind({
     seed: 7,
     store: new SQliteStore({ path: ":memory:", D }),
@@ -1333,15 +1333,6 @@ test("what leads to a node, and what a bare text leads through, is read in the o
   await m.ingest(asks.map((q) => [q, "William Shakespeare"]));
   const said = m.store.prevFirst(node(m, "William Shakespeare"), 9);
   assert.deepEqual(said, asks.map((q) => node(m, q)));
-
-  // The parts of a bare experience, each leading to the one lived next.
-  const text = "the crystal river rose two feet by noon and the gate held";
-  await m.ingest(text);
-  const parts = m.store.get(node(m, text)).kids.filter((k) => k >= 0);
-  assert.ok(parts.length > 1);
-  for (let i = 1; i < parts.length; i++) {
-    assert.ok(m.store.nextFirst(parts[i - 1], 9).includes(parts[i]));
-  }
   await m.store.close();
 });
 

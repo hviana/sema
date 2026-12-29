@@ -184,21 +184,16 @@ export async function deposit(
   return { tree, rootId, ids };
 }
 
-/** Ingest a single input (a bare experience, no continuation). */
+/** Ingest a single input: a bare experience, which nothing followed.  It is
+ *  learnt whole, and nothing in it leads on: where the fold cut it is no order
+ *  anything was lived in. */
 export async function ingestOne(
   ctx: MindContext,
   input: Input,
 ): Promise<Sema & { id: number }> {
-  const { tree, rootId, ids } = await deposit(ctx, input, true);
-  ctx.store.indexTarget(rootId);
+  const { tree, rootId } = await deposit(ctx, input, true);
+  await ctx.store.indexTarget(rootId);
   await ctx.store.markWhole(rootId);
-  // The parts are chained in the order they were lived.  A byte is no
-  // experience: a text of one segment has no parts.
-  const parts = (tree.kids ?? []).map((k) => ids.get(k)!)
-    .filter((id) => id >= 0);
-  for (let i = 1; i < parts.length; i++) {
-    await ctx.store.link(parts[i - 1], parts[i]);
-  }
   return Object.assign(tree, { id: rootId });
 }
 

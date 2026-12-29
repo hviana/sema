@@ -80,6 +80,12 @@ test("spaced arithmetic is the same as packed — the separator is bridged, not 
   // (whitespace), exactly as the cover bridges the space in "ice fire".  No
   // spelling is privileged — recognising 3+3 but not 3 + 3 was the absurd lexer.
   assert.equal(await m.respondText("3 + 3"), "6");
+  // However wide, and of whatever spacing.
+  for (let n = 1; n <= 40; n += 3) {
+    const gap = " \t\n  \t \n".repeat(5).slice(0, n);
+    assert.equal(await m.respondText(`2${gap}+${gap}3`), "5", `${n} wide`);
+    assert.equal(await m.respondText(`(2${gap}+${gap}3)*4`), "20", `${n} wide`);
+  }
   assert.equal(await m.respondText("2 + 3 * 4"), "14");
   assert.equal(await m.respondText("10 - 3"), "7");
   await m.store.close();

@@ -74,14 +74,13 @@ each `{ i, j, bytes }`: a half-open byte range and its result. `aluMechanism`
 explains, one move, and a piece (a function of its span alone, which the host
 may compose). Sema registers it like any mechanism (`docs/mechanisms/alu.md`).
 
-**The host port.** At construction the ALU receives its `AluHost`, four neutral
+**The host port.** At construction the ALU receives its `AluHost`, three neutral
 capabilities, and gives each its own reading:
 
 - `meaningOf(bytes, anchors)`: which of these labelled forms does a span write?
   The ALU lends its operations' names (`conceptAnchors`), so `multipy` is
   `multiply`.
 - `continuation(bytes)`: where does this form lead? The opposite of a symbol.
-- `segment(bytes)`: is the gap between two tokens one separator?
 - `reach`: how far, in bytes, an operation may look for its operand.
 
 It may also take `spent`, told the kernel steps each computation took; the

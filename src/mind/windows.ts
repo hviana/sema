@@ -245,11 +245,9 @@ function oldestContextsOf(
  *  context that is neither `point` nor `voiced`, holds neither, lies in neither
  *  and leads to neither.  No index says who holds a span longer
  *  than a window, so holders are proposed by climbing and decided by their
- *  bytes, under the response's equivalence.  The climb starts from the smallest
- *  node of `point`'s own tree that holds the span (every context
- *  above it does too) and from the rarest window of each spelling — the
- *  question's, its canonical form, `point`'s own — since the holders under
- *  the equivalence are their union.  Breadth first, at most
+ *  bytes, under the response's equivalence.  The climb starts from the rarest
+ *  window of each spelling — the question's, its canonical form, `point`'s own —
+ *  since the holders under the equivalence are their union.  Breadth first, at most
  *  `max(√N, W²)·W` nodes: a frontier left unread past them is commonness past
  *  the hub, which singles nothing out (saturation.md).
  *
@@ -285,18 +283,6 @@ export function heldElsewhere(
       frontier.push(x);
     }
   };
-  let x = point;
-  for (;;) {
-    const next = ctx.store.get(x)?.kids?.find((k) =>
-      indexOf(form(k), sp, 0) >= 0
-    );
-    if (next === undefined) break;
-    x = next;
-  }
-  if (indexOf(form(x), sp, 0) >= 0) {
-    seen.add(x);
-    for (const p of ctx.store.parentsFirst(x, budget)) push(p);
-  }
   const pRaw = read(ctx, point, cap);
   const own = all.map((sp) => {
     const at = indexOf(pB, sp, 0);

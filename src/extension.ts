@@ -18,9 +18,7 @@
  *     form leads nowhere.  The mind answers only "where does this form lead?";
  *     what that continuation MEANS is the extension's business.
  *
- *  GEOMETRY (the perception tree's own structure):
- *   • segment — coherent runs by the alphabet-space merge the perception tree
- *     uses, so an extension's notion of "separator" is the learnt geometry's.
+ *  GEOMETRY:
  *   • reach — the perceptual window (maxGroup), bounding how far apart
  *     two spans may sit and still be read as one construction. */
 export interface ExtensionHost {
@@ -29,7 +27,6 @@ export interface ExtensionHost {
     anchors: ReadonlyArray<{ name: string; form: Uint8Array }>,
   ): Promise<string | null>;
   continuation(bytes: Uint8Array): Promise<Uint8Array | null>;
-  segment(bytes: Uint8Array): Array<{ i: number; j: number }>;
   reach: number;
   /** The price of one move on the decider's cost scale (`STEP`,
    *  cost-model.md): what a mechanism reports its work in. */

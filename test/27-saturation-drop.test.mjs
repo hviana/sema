@@ -324,13 +324,9 @@ test("B — single-topic query is not fragmented", async () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // A SHARED OPENING DOES NOT TAKE THE FOCUS — by identity alone.
 //
-// A query with a shared SYS opening must return roots whose focus is PAST the
-// opening (in distinctive content): the opening's regions resolve to their
-// position-independent flat branches, whose corpus-wide reach saturates or
-// carries an honest (low) IDF.
-//
-// REMOVAL INDICATOR: a query with a shared opening returns a root whose focus
-// is deep within it.
+// What every deposit opens with names none of them: a query with a shared SYS
+// opening returns the fact its distinctive content names, one root for one topic
+// and one for each of two, wherever the opening stands in the span that names it.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 test("shared opening — the focus lies past it", async () => {
@@ -346,21 +342,20 @@ test("shared opening — the focus lies past it", async () => {
     ],
   ]);
 
-  // Query with SYS + a distinctive word.  The distinctive word ("gender")
-  // must have its focus PAST the SYS opening.
-  const q = SYS + "gender equality";
-  const forest = await m.climbAttention(enc(q), 16);
-
-  assert.equal(forest.length, 1, "must return 1 root for single-topic query");
-
-  // The root's focus must lie past the shared opening's first window: the
-  // opening's regions resolve to flat branches every deposit shares, so they
-  // saturate or carry a low IDF, and the distinctive content out-votes them.
-  const focusStart = forest[0].start;
-  assert.ok(
-    focusStart >= 4,
-    `root focus at byte ${focusStart} must be ≥ maxGroup (4). ` +
-      "a shared opening's regions must not out-vote the distinctive content.",
+  const read = async (q) =>
+    (await m.climbAttention(enc(SYS + q), 16)).map(({ anchor, end }) => {
+      assert.ok(end > SYSLen, "a root stands on what lies past the opening");
+      return dec(m.store.bytes(anchor)).slice(SYS.length);
+    });
+  assert.deepEqual(await read("gender equality"), [
+    "Describe gender equality in the workplace.",
+  ]);
+  assert.deepEqual(
+    (await read("the causes of the fall, and gender equality")).sort(),
+    [
+      "Describe gender equality in the workplace.",
+      "Summarize the causes of the fall of Rome.",
+    ],
   );
 
   await m.store.close();

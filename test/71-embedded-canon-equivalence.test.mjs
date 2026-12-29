@@ -340,3 +340,28 @@ test("the asker's wording that holds a form under the equivalence is no re-voici
   assert.equal(await m.respondText("ashoka country of citizenship"), exact);
   await m.store.close();
 });
+
+test("a form written canonically is recognised at every offset, whatever case it is asked in", async () => {
+  // A form that IS its canonical form is in no canon index; its flat twin is
+  // the member the sweep asks for.
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  const forms = ["ice", "what is ice?", "a long canonical form, in full"];
+  await m.ingest(forms.map((f, i) => [f, `it leads to ${i}`]));
+  await m.buildCanonIndex();
+  for (const form of forms) {
+    const id = resolve(m, enc(form));
+    for (
+      const said of [form.toUpperCase(), form[0].toUpperCase() + form.slice(1)]
+    ) {
+      for (let k = 0; k <= 9; k++) {
+        const at = "tell me: ".slice(0, k);
+        assert.ok(
+          sitesFor(recogniseAsText(m, `${at}${said} now`), id)
+            .some((s) => s.start === k && s.end === k + form.length),
+          `${JSON.stringify(said)} at ${k}`,
+        );
+      }
+    }
+  }
+  await m.store.close();
+});

@@ -78,12 +78,12 @@ one symbol of it or a `DAMAGE` share is missing, or its grams survive at
 `damageLeaves`, and no whole window is (`survives`, `Held.is`).
 
 **A bar is priced for one quantity only.** `consensusFloor` is calibrated for
-pooled climb votes, where each region contributes at most `ln(N/c) ≤ ln N`, so
-`ln N + ½` asks for corroboration beyond one maximally specific region.
-`chooseNext`'s support count is different: it is bounded by retellings of one
-fact and does not grow with `N`. Gating that count by `consensusFloor` must
-eventually fail: at N≈325K it refuses a 2-against-1-1-1 corroboration, falling
-back to a noisy concept hop.
+pooled climb votes, where each place of the question contributes at most
+`ln(N/c) ≤ ln N`, so `ln N + ½` asks for corroboration beyond one maximally
+specific place. `chooseNext`'s support count is different: it is bounded by
+retellings of one fact and does not grow with `N`. Gating that count by
+`consensusFloor` must eventually fail: at N≈325K it refuses a 2-against-1-1-1
+corroboration, falling back to a noisy concept hop.
 
 ## Pins
 

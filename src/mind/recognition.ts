@@ -1,13 +1,13 @@
 // recognition.ts — decompose a byte stream into its known forms.
 //
-//   recognise — structural + canonical decomposition into every stored form
-//               that leads somewhere (has a continuation edge or a halo).
-//   segment   — leaf-parent segmentation using the geometry's own groupings.
+//   recognise — every stored form a stream writes that leads somewhere (has a
+//               continuation edge or a halo), wherever the fold cut either.
+//   thingsIn  — those a deposit learnt whole.
 import { rItem } from "./trace.js";
 import { writesForm } from "./role.js";
 
-import type { MindContext, Recognition, Segment } from "./types.js";
-import { canonResolve, foldTree, perceive, resolve } from "./primitives.js";
+import type { MindContext, Recognition } from "./types.js";
+import { resolve } from "./primitives.js";
 import {
   bearsEdge,
   edgeAncestors,
@@ -21,7 +21,6 @@ import { rarestWindow } from "./windows.js";
 import { atomIsHub } from "../geometry.js";
 import { flatId, sweepReach } from "./canonical.js";
 import { bytesEqual, indexOf, latin1, SpanHashes } from "../bytes.js";
-import { isChunk, type Sema } from "../sema.js";
 import { spansWithin } from "./derivation.js";
 import type { Leaf, Site } from "./graph-search.js";
 
@@ -29,15 +28,17 @@ import type { Leaf, Site } from "./graph-search.js";
  *  (has a continuation edge or a halo).  Three readings of ONE question —
  *  "which spans of these bytes are stored forms?":
  *
- *   • structural — the query's own perceived tree, each subtree named as the
- *     write side named it (and, where that misses, by its canonical class);
  *   • the exact sweep — every span within one reach of every start, and the
  *     stream's edges beyond it, probed by its flat twin (one hash extended a
  *     byte at a time) and resolved where it hits.  Every form that leads
  *     somewhere HAS a flat twin, so this names a stored form at whatever
- *     offset it sits — no fold cut needs to fall on its borders;
+ *     offset it sits;
  *   • the canonical sweep — the same sweep over the stream's canonical bytes,
- *     against the canon index.
+ *     against the canon index;
+ *   • the climb, for a form longer than the reach inside the stream.
+ *
+ *  None reads where the fold cut the stream: that says the last bytes ranked
+ *  high, and nothing about what a form is.
  *
  *  Probes are content-addressed and filtered (bloom) — never a scan of the
  *  corpus.
@@ -57,9 +58,7 @@ export function recognise(
   //
   // This memo is only an accelerator: recognising one query again is ordinary
   // within a response (cover, reason and articulate all do), and each time is
-  // O(n · reach) probes.  recognise() is idempotent without it: foldTree takes
-  // its subtree fast path only when no `visit` is supplied, so a walk that emits
-  // sites walks in full.
+  // O(n · reach) probes.
   //
   // Tracing must not change what the pipeline computes, so the trace flag touches
   // nothing but the trace: a cache hit is not silent, and its step is emitted
@@ -90,38 +89,29 @@ export function recognise(
   return recogniseImpl(ctx, bytes);
 }
 
+/** The atoms of a stream, one per byte: the search's covering axioms. */
+function atoms(bytes: Uint8Array): Leaf[] {
+  return Array.from(bytes, (b, at) => ({
+    start: at,
+    end: at + 1,
+    bytes: bytes.subarray(at, at + 1),
+    node: -(b + 1),
+  }));
+}
+
 /** A RUN'S FORMS ARE THE QUESTION'S, within it: `rec` (the recognition of
- *  `query`) read over `[a, b)` in the run's own coordinates — the sites wholly
- *  inside, the leaves cut at the run's edges (a cut leaf is the node its bytes
- *  resolve to, if any), the boundaries inside.  A run of the question is read
- *  once, with the question (`MindContext.groundStretch`). */
+ *  `query`) read over `[a, b)` in the run's own coordinates.  A run of the
+ *  question is read once, with the question (`MindContext.groundStretch`). */
 export function recognitionWithin(
-  ctx: MindContext,
   rec: Recognition,
   query: Uint8Array,
   a: number,
   b: number,
 ): Recognition {
-  const inside = (p: number) => p >= a && p < b;
-  const sites = spansWithin(rec.sites, a, b);
-  const leaves: Leaf[] = [];
-  for (const lf of rec.leaves) {
-    const start = Math.max(lf.start, a), end = Math.min(lf.end, b);
-    if (start >= end) continue;
-    const whole = start === lf.start && end === lf.end;
-    const bytes = whole ? lf.bytes : query.subarray(start, end);
-    leaves.push({
-      start: start - a,
-      end: end - a,
-      bytes,
-      node: whole ? lf.node : resolve(ctx, bytes),
-    });
-  }
-  const shift = (ps: Set<number>) =>
-    new Set([...ps].filter(inside).map((p) => p - a));
-  const starts = shift(rec.starts);
-  starts.add(0);
-  return { sites, leaves, splits: shift(rec.splits), starts };
+  return {
+    sites: spansWithin(rec.sites, a, b),
+    leaves: atoms(query.subarray(a, b)),
+  };
 }
 
 function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
@@ -131,32 +121,8 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
   }
   const store = ctx.store;
   const sites: Site[] = [];
-  const leaves: Leaf[] = [];
-  const splits = new Set<number>();
-  const starts = new Set<number>();
-  // The same cuts in ASCENDING order.  The post-order walk below visits
-  // leaf-parents left to right, so appending as they are added keeps this
-  // sorted with no comparison — which is what lets the composite search find
-  // its candidates by binary search instead of rescanning the whole set.
-  const startList: number[] = [];
-  if (bytes.length === 0) return { sites, leaves, splits, starts };
-
-  // Span-resolve memo for THIS call: the structural pass (sub-runs inside
-  // leaf-parents) and the canonical pass (leaf-id chains) probe overlapping
-  // spans, and each resolve() is a full fold of the sub-span (fresh subarray
-  // objects — the per-response perceive memo cannot see them).  Keyed
-  // numerically by (start, end); resolve is pure and the store is read-only
-  // here, so a hit is exact.
-  const spanIds = new Map<number, number | null>();
-  const resolveSpan = (start: number, end: number): number | null => {
-    const key = start * (bytes.length + 1) + end;
-    let id = spanIds.get(key);
-    if (id === undefined) {
-      id = resolve(ctx, bytes.subarray(start, end));
-      spanIds.set(key, id);
-    }
-    return id;
-  };
+  const leaves = atoms(bytes);
+  if (bytes.length === 0) return { sites, leaves };
 
   // Byte atoms (implicit negative-id single-byte leaves) are admitted as
   // recognised sites only while atoms can still DISCRIMINATE at this corpus
@@ -169,10 +135,10 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
   // silence.  Atoms stay available as leaves (PASS-carried literals) and
   // through exact tier-0 resolution regardless.
   const atomsAreHubs = atomIsHub(corpusN(ctx), ctx.space.maxGroup);
-  // The structural and sweep readings can legitimately re-derive the SAME
-  // (start, end, id) site.  Duplicate site entries are not wrong evidence,
-  // but they double the weight cover's derivation search gives that span,
-  // distorting its cost model — the same span must count once.
+  // The sweeps and the climb can legitimately re-derive the SAME (start, end,
+  // id) site.  Duplicate site entries are not wrong evidence, but they double
+  // the weight cover's derivation search gives that span, distorting its cost
+  // model — the same span must count once.
   const seen = new Set<string>();
   // The question itself is never a fragment of something longer: a span
   // covering the WHOLE question is exempt from both scale gates below.
@@ -182,9 +148,6 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     if (id < 0 && atomsAreHubs && !whole(start, end)) return;
     // A SITE MUST SPAN ONE WINDOW.  Below W, byte overlap is chance, not
     // evidence (evidence.ts).
-    //
-    // A fold boundary is none either: it says the last bytes hashed to a cut,
-    // and nothing about what a word is.
     //
     // A span covering the WHOLE query is exempt: then it is not a fragment of
     // something longer, it is the question ("hi" asked on its own).
@@ -198,31 +161,6 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     if (!writesForm(ctx, bytes, [start, end], id)) return;
     sites.push({ start, end, payload: id });
   };
-
-  // ── structural: the query's own perceived tree ──────────────────────
-  starts.add(0);
-  startList.push(0);
-  foldTree(ctx, perceive(ctx, bytes), 0, (n, start, end, node) => {
-    if (n.kids === null) {
-      leaves.push({ start, end, bytes: n.leaf ?? new Uint8Array(0), node });
-    }
-    if (node !== null) emit(start, end, node);
-    // Canonical fallback: a subtree whose exact content-addressed lookup
-    // missed may still be a stored form under the response's equivalence
-    // (case, width, whitespace — whatever the injected canonicalizer says).
-    // O(subtree bytes) per miss, memoised per response; a no-op when no
-    // canonicalizer was injected or the store has no canon index.  A raw
-    // leaf (n.kids === null) is single-byte and handled by the byte-atom
-    // path above instead — canon equivalence only applies to composites.
-    else if (n.kids !== null) {
-      const cid = canonResolve(ctx, bytes.subarray(start, end));
-      if (cid !== null) emit(start, end, cid);
-    }
-    if (isChunk(n)) {
-      starts.add(start);
-      if (startList[startList.length - 1] !== start) startList.push(start);
-    }
-  });
 
   // ── THE ONE EXACT SWEEP ──────────────────────────────────────────────
   // Every form that leads somewhere has a FLAT twin (a deposit is interned
@@ -263,16 +201,18 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
       missed.add(p, e);
       return false;
     }
-    // At the scale where atoms are hubs, a stored run starting off the fold's
-    // own cuts is read only when it can lead somewhere: it bears an edge
-    // itself, or it is a whole deposit's flat twin — a flat node no larger
-    // form holds (a window or a chunk always is held).  Existence probes,
-    // paid before the fold `resolve` would cost.
+    // At the scale where atoms are hubs, a stored run is read only when it can
+    // lead somewhere: it bears an edge itself, or it is a whole deposit's flat
+    // twin — a flat node no larger form holds (a window or a piece always is
+    // held).  Existence probes, paid before the fold `resolve` would cost; the
+    // canonical sweep asks for the member of its class that leads on.
     if (
-      chained && atomsAreHubs && !starts.has(p) && !bearsEdge(ctx, flat) &&
-      heldWithin(ctx, flat)
-    ) return false;
-    const id = resolveSpan(p, e);
+      chained && atomsAreHubs && !bearsEdge(ctx, flat) && heldWithin(ctx, flat)
+    ) {
+      missed.add(p, e);
+      return false;
+    }
+    const id = resolve(ctx, bytes.subarray(p, e));
     if (id === null) {
       if (ctx.meter) ctx.meter.bloomFalsePositives++;
       missed.add(p, e);
@@ -296,44 +236,74 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
     if (!exact(s0, n, false)) exact(s0, n - 1, false);
   }
   // THE CANONICAL SWEEP — the same sweep over the question's canonical
-  // bytes.  Where the canonicalizer keeps every offset (case, width), the
-  // canonical key of a span IS that span of the canonical question, so its
-  // index hash extends a byte at a time exactly as the exact one does, and
-  // the canon index's negative filter answers most spans with no I/O.  A hit
-  // only proposes: `resolve` re-canonicalizes and verifies.
-  // The edges beyond the reach are asked as the exact sweep asks them: the
-  // whole prefix, and every suffix that starts on a cut the fold drew.
-  const canon = ctx.canon;
+  // bytes.  They keep every offset ({@link offsetCanon}), so the canonical key
+  // of a span IS that span of them, its hashes extend a byte at a time exactly
+  // as the exact one's does, and the negative filters answer most spans with no
+  // I/O.  A member of its class is in the canon index, or is canonical itself
+  // and has a flat twin.  A hit only proposes: `resolve` re-canonicalizes and
+  // verifies.
   const canonFind = store.canonFind?.bind(store);
-  if (canon !== null && canonFind !== undefined) {
-    const qc = canon(bytes);
-    if (qc.length === n) {
-      const hashes = new SpanHashes(qc);
-      const ask = (p: number, e: number): void => {
-        if (e - p < 2 || !missed.has(p, e)) return;
-        if (ctx.meter) ctx.meter.recogniseCanonSpans++;
-        if (canonFind(hashes.of(p, e), 1).length === 0) return;
-        const id = resolveSpan(p, e);
-        if (id !== null) emit(p, e, id);
-        else if (ctx.meter) ctx.meter.canonProbesDenied++;
-      };
-      for (let p = 0; p < n; p++) {
-        const last = p === 0 ? n : Math.min(n, p + reach);
-        for (let e = p + 1; e <= last; e++) ask(p, e);
-      }
-      for (const s0 of startList) {
-        if (s0 === 0 || n - s0 <= reach) continue;
-        for (let e = Math.max(s0 + 1, n - 1); e <= n; e++) ask(s0, e);
-      }
+  if (ctx.canon !== null && canonFind !== undefined) {
+    const canonical = offsetCanon(ctx, bytes);
+    const hashes = new SpanHashes(canonical);
+    const twin = store.flatSpans?.(canonical) ??
+      ((s: number, e: number) => flatId(ctx, canonical.subarray(s, e)));
+    // Where the last byte the canonicalizer changed before each place stands.
+    const changed = new Int32Array(n + 1).fill(-1);
+    for (let i = 0; i < n; i++) {
+      changed[i + 1] = canonical[i] === bytes[i] ? changed[i] : i;
     }
+    const ask = (p: number, e: number): void => {
+      if (e - p < 2 || !missed.has(p, e)) return;
+      if (ctx.meter) ctx.meter.recogniseCanonSpans++;
+      if (
+        canonFind(hashes.of(p, e), 1).length === 0 &&
+        (changed[e] < p || twin(p, e) === null)
+      ) return;
+      const id = resolve(ctx, bytes.subarray(p, e));
+      if (id !== null) emit(p, e, id);
+      else if (ctx.meter) ctx.meter.canonProbesDenied++;
+    };
+    for (let p = 0; p < n; p++) {
+      const last = p === 0 ? n : Math.min(n, p + reach);
+      for (let e = p + 1; e <= last; e++) ask(p, e);
+    }
+    for (let s0 = 1; s0 < n - reach; s0++) {
+      ask(s0, n - 1);
+      ask(s0, n);
+    }
+    // The question itself, where its canonical form keeps no offset.
+    const itself = resolve(ctx, bytes);
+    if (itself !== null) emit(0, n, itself);
   }
-
-  // ── splits: a form boundary that does not fall on a leaf edge ────────
-  const leafEdges = new Set<number>([bytes.length]);
-  for (const lf of leaves) leafEdges.add(lf.start);
-  for (const s of sites) {
-    if (!leafEdges.has(s.start)) splits.add(s.start);
-    if (!leafEdges.has(s.end)) splits.add(s.end);
+  // A FORM LONGER THAN THE REACH, inside the stream (a deposited paragraph
+  // quoted mid-question) is found by structure.  Every stretch of half the
+  // reach lies whole inside such a form, so its rarest stored window is the
+  // form's own; the contexts that window climbs to are proposed, and the bytes
+  // decide (the stream holds the form).
+  const half = Math.ceil(reach / 2);
+  const climbed = new Set<number>();
+  for (let p = 0; n > reach && p + half <= n; p += half) {
+    const best = rarestWindow(ctx, bytes, hubBound(ctx), [[p, p + half]]);
+    if (best === null) continue;
+    const { roots } = edgeAncestors(
+      ctx,
+      best,
+      corpusN(ctx),
+      sharedReachMemo(ctx),
+    );
+    for (const root of roots) {
+      if (climbed.has(root)) continue;
+      climbed.add(root);
+      // The form's first `reach + 1` bytes decide most roots: shorter, it is no
+      // long form; absent from the bytes, the bytes do not hold it.
+      const head = store.bytesPrefix(root, reach + 1);
+      if (head.length <= reach || indexOf(bytes, head, 0) < 0) continue;
+      const len = store.contentLen(root, n + 1);
+      if (len > n) continue;
+      const at = indexOf(bytes, store.bytes(root), 0);
+      if (at >= 0) emit(at, at + len, root);
+    }
   }
 
   ctx.trace?.step(
@@ -349,51 +319,7 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
       ` (over ${leaves.length} perceived leaves)`,
   );
 
-  return { sites, leaves, splits, starts };
-}
-
-/** Segment bytes using the geometry's own groupings — leaf-parent
- *  nodes from the perceived tree, with consecutive bare leaves merged
- *  into one segment. */
-export function segment(ctx: MindContext, bytes: Uint8Array): Segment[] {
-  const tree = perceive(ctx, bytes);
-  const out: Segment[] = [];
-  let pendingStart = -1;
-  let pendingEnd = -1;
-
-  const flush = () => {
-    if (pendingStart >= 0 && pendingEnd > pendingStart) {
-      out.push({
-        start: pendingStart,
-        end: pendingEnd,
-      });
-    }
-    pendingStart = -1;
-    pendingEnd = -1;
-  };
-
-  const walk = (n: Sema, start: number): number => {
-    if (n.kids === null) {
-      const end = start + (n.leaf?.length ?? 0);
-      if (pendingStart < 0) pendingStart = start;
-      pendingEnd = end;
-      return end;
-    }
-    if (isChunk(n)) {
-      flush();
-      let end = start;
-      for (const c of n.kids) end += c.leaf?.length ?? 0;
-      out.push({ start, end });
-      return end;
-    }
-    flush();
-    let pos = start;
-    for (const c of n.kids) pos = walk(c, pos);
-    return pos;
-  };
-  walk(tree, 0);
-  flush();
-  return out;
+  return { sites, leaves };
 }
 
 /** THE THINGS a span of bytes holds — the one entity reader of the walk's
@@ -425,35 +351,5 @@ export function thingsIn(
   take(bytes, false);
   const c = offsetCanon(ctx, bytes);
   if (!bytesEqual(c, bytes)) take(c, true);
-  // A THING LONGER THAN THE SWEEP'S REACH, inside the bytes: recognition reads
-  // such a form only at the stream's edges, so one held in the interior (a
-  // deposited paragraph quoted mid-answer) is found by structure instead.
-  // Every stretch of half the reach lies whole inside such a thing, so its
-  // rarest stored window is the thing's own; the contexts that window climbs
-  // to are proposed, and the bytes decide (the answer holds the thing).
-  const reach = sweepReach(ctx);
-  const n = bytes.length;
-  if (n > reach) {
-    const half = Math.ceil(reach / 2);
-    const N = corpusN(ctx);
-    for (let p = 0; p + half <= n; p += half) {
-      const best = rarestWindow(ctx, bytes, hubBound(ctx), [[p, p + half]]);
-      if (best === null) continue;
-      const climb = edgeAncestors(ctx, best, N, sharedReachMemo(ctx));
-      for (const root of climb.roots) {
-        if (seen.has(root)) continue;
-        // The thing's first `reach + 1` bytes decide most roots: shorter, it
-        // is no long thing; absent from the bytes, the bytes do not hold it.
-        const head = ctx.store.bytesPrefix(root, reach + 1);
-        if (head.length <= reach || indexOf(bytes, head, 0) < 0) continue;
-        const len = ctx.store.contentLen(root, n + 1);
-        if (len <= reach || len > n || !ctx.store.learntWhole(root)) continue;
-        const at = indexOf(bytes, ctx.store.bytes(root), 0);
-        if (at < 0) continue;
-        seen.add(root);
-        out.push({ id: root, span: [at, at + len], canonical: false });
-      }
-    }
-  }
   return out;
 }

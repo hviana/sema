@@ -224,17 +224,8 @@ test("153.5 a mechanism run ahead of the climb is run again when the climb shows
 test("153.6 no result costs less than its mechanism's floor", async () => {
   const instances = (fact) =>
     ["alpha", "beta", "delta"].map((x) => [`What is the type of ${x}?`, fact]);
-  const painted = [
-    ["The Mona Lisa was painted by Leonardo da Vinci.", "Leonardo da Vinci"],
-    ["The Starry Night was painted by Vincent van Gogh.", "Vincent van Gogh"],
-    [
-      "The Night Watch was painted by Rembrandt van Rijn.",
-      "Rembrandt van Rijn",
-    ],
-    ["Pablo Picasso", "Pablo Picasso co-founded the Cubist movement"],
-  ];
   // Each is the cheapest shape its mechanism has: a frame whose answer carries
-  // nothing, a substitution no edge follows, a redirection.
+  // nothing, a redirection.
   const shapes = [
     ["reference", instances("It is a variable."), "What is the type of gamma?"],
     ["cast", [
@@ -243,7 +234,6 @@ test("153.6 no result costs less than its mechanism's floor", async () => {
       ["Steel is hard", "hard"],
       ["If ice were hot, it would melt", "melt"],
     ], "What if steel were hot?"],
-    ["cast", painted, "The Weeping Woman was painted by Pablo Picaso."],
   ];
   for (const [name, corpus, query] of shapes) {
     const mind = new Mind({

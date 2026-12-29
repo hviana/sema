@@ -167,7 +167,6 @@ test("151.5 the lightest cover is found however long the span", async () => {
       asked: new Set(),
     },
     [],
-    new Set(),
   );
   assert.equal(solved.segs.length, 2);
   assert.ok(solved.cost < 3, `the two halves cost ${solved.cost}`);

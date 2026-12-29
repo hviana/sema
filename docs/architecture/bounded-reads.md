@@ -61,8 +61,8 @@ nothing in `src/` calls them.
 
 - `test/14` — inference is sublinear in corpus size and linear in input length;
   recall stays exact at scale.
-- `test/89` — completion recursion is output-sensitive: the _number_ of reads is
-  bounded, not just their size.
+- `test/89` — a question that meets a hub is output-sensitive: the _number_ of
+  reads is bounded, not just their size.
 - `test/90` — the connector probe reads by the query's length, not by the learnt
   continuation's.
 - `test/119` — the derivation's work is flat in `N` for a byte-identical answer.

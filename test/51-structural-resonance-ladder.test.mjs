@@ -298,10 +298,8 @@ test("21. the full ladder (attention) is deterministic across repeated calls and
 function regionFor(m, text, start) {
   const b = enc(text);
   return {
-    v: gistOf(m, b),
     start,
     end: start + b.length,
-    chunk: true,
     known: true,
   };
 }
@@ -411,17 +409,13 @@ test("13/18. structuralResonance composes the real middle query bytes and applie
   await m.ingest(SYN_ATTR_CORPUS);
   const query = enc("crimson then square");
   const ra = {
-    v: gistOf(m, enc("crimson")),
     start: 0,
     end: 7,
-    chunk: true,
     known: true,
   };
   const rb = {
-    v: gistOf(m, enc("square")),
     start: 13,
     end: 19,
-    chunk: true,
     known: true,
   };
   const sides = await loadJunctionSynonymSides(

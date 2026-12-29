@@ -465,14 +465,6 @@ export async function compose(
       node: resolve(ctx, p.bytes) ?? undefined,
       cost: p.moves,
     }));
-    let splits = rec.splits;
-    if (grounded.length > 0) {
-      splits = new Set(rec.splits);
-      for (const p of grounded) {
-        splits.add(p.i);
-        splits.add(p.j);
-      }
-    }
     const recognised = ctx.trace?.lastIndex("recognise");
     const tCover = ctx.trace?.enter(
       scope,
@@ -500,7 +492,6 @@ export async function compose(
         sites,
         concepts,
         rec.leaves,
-        splits,
         undefined,
         connectors,
         ctx.trace ? (steps) => derivations.push(steps) : undefined,

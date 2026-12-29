@@ -87,10 +87,10 @@ grid. And since recurrence happens at every scale, a word, a phrase, a sentence,
 every scale has its nodes.
 
 What is guaranteed is that the same stream folds to the same tree. That the same
-piece of two streams does is a strong tendency. Within eight bytes of its ends it
-may be cut otherwise, and an edit may add or remove a cut there, which the rows
-above then group otherwise. So beyond the path from the change to the root most
-of the tree stays as it was, and some neighbours may be regrouped.
+piece of two streams does is a strong tendency. Within eight bytes of its ends
+it may be cut otherwise, and an edit may add or remove a cut there, which the
+rows above then group otherwise. So beyond the path from the change to the root
+most of the tree stays as it was, and some neighbours may be regrouped.
 
 **Equal content is one node.** Every subtree becomes a node named by what it
 contains: a branch by its children, a short run by its bytes. The same subtree
@@ -104,8 +104,8 @@ around it.
 
 **Linked by succession.** The context gets an edge to what followed it. If the
 end of the context is a form in its own right, it gets the same edge, so a
-question that holds only that ending finds it too. Inside a bare experience the
-parts are chained in order. An edge is a unique pair, so how many contexts lead
+question that holds only that ending finds it too. A bare experience gives no
+edge: nothing followed it. An edge is a unique pair, so how many contexts lead
 to a continuation counts distinct contexts, not repetitions.
 
 **What this makes possible** is that a question about the world becomes a read
@@ -194,11 +194,11 @@ measures are read off the same deposits. So when the two agree, the agreement
 was not put there by the measure, but neither is it the word of two separate
 witnesses. The example shows them come apart:
 
-| `Where was Peter Jackson born?` beside | form | use   |                                          |
-| -------------------------------------- | ---- | ----- | ---------------------------------------- |
-| `Where was Taika Waititi born?`        | 0.49 | 0.27  | written alike, led elsewhere             |
-| `Peter Jackson place of birth`         | 0.31 | 1.00  | written otherwise, led to the same place |
-| `Beat Girl director`                   | 0.02 | 0.06  | a stranger to both                       |
+| `Where was Peter Jackson born?` beside | form | use  |                                          |
+| -------------------------------------- | ---- | ---- | ---------------------------------------- |
+| `Where was Taika Waititi born?`        | 0.49 | 0.27 | written alike, led elsewhere             |
+| `Peter Jackson place of birth`         | 0.31 | 1.00 | written otherwise, led to the same place |
+| `Beat Girl director`                   | 0.02 | 0.06 | a stranger to both                       |
 
 **Two memories.** Only in the halo does repetition count. Taught twice, a fact
 is still one edge between two nodes; their halos receive one unit for each
@@ -300,20 +300,21 @@ That is attention's job, the consensus climb (`attention.ts`). It asks every
 part of the question which stored contexts it belongs to, and keeps those where
 independent parts agree.
 
-1. **Regions.** Every part of the question has a voice: each node of its tree,
-   except one that wraps most of it, and each stored form in it, even one its
-   cuts split.
-2. **Lookup.** A region that is a stored form looks itself up exactly. Any other
-   is read by its rarest stored window, or searches by gist, and is weighed on
+1. **Regions.** Every part of the question has a voice: each longest span of it
+   whose windows one stored context holds. What is stored draws the borders, not
+   the question's own cuts.
+2. **Lookup.** Such a span votes for the contexts that hold all of it. Where the
+   question has none, it is read whole: it searches by gist, and is weighed on
    the bytes of what it finds. What it finds is only alike, so it votes only
    when one conclusion fits it better than every other, by more than is put down
    to chance.
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
    stored contexts it reaches, and abstains where they are more than `√N`.
 4. **Weigh by rarity.** A region that reaches `c` of `N` contexts weighs
-   `ln(N/c)`, shared among those it votes for. The fewer contexts a part belongs
-   to, the more it says about which one is meant. This is inverse document
-   frequency, read over structure, at every scale and with no list of words.
+   `ln(N/c)`, shared among those it votes for, once for each separate place it
+   covers. The fewer contexts a part belongs to, the more it says about which
+   one is meant. This is inverse document frequency, read over structure, at
+   every scale and with no list of words.
 5. **Agree.** Independent regions add, each part of the question counted once,
    by the vote that weighs it most. Overlapping regions are not several
    witnesses. Independent here means saying different parts of the question;

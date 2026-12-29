@@ -152,12 +152,7 @@ import {
   leadsSomewhere,
 } from "./traverse.js";
 import { follow } from "./match.js";
-import {
-  recognise,
-  recognitionWithin,
-  segment,
-  thingsIn,
-} from "./recognition.js";
+import { recognise, recognitionWithin, thingsIn } from "./recognition.js";
 import { meaningOf } from "./resonance.js";
 import {
   attentionWithin,
@@ -419,15 +414,11 @@ export class Mind implements MindContext {
   recogniseSpan(bytes: Uint8Array): {
     sites: ReadonlyArray<Site>;
     leaves: ReadonlyArray<Leaf>;
-    splits: ReadonlySet<number>;
-    starts: ReadonlySet<number>;
   } {
     const r = recognise(this, bytes);
     return {
       sites: r.sites,
       leaves: r.leaves,
-      splits: r.splits,
-      starts: r.starts,
     };
   }
 
@@ -729,7 +720,7 @@ export class Mind implements MindContext {
     if (recognised !== undefined) {
       this.recogniseMemo.set(
         key,
-        recognitionWithin(this, recognised, query, a, b),
+        recognitionWithin(recognised, query, a, b),
       );
     }
     this._resolvedSubtrees = null;
@@ -1172,8 +1163,6 @@ export class Mind implements MindContext {
     return {
       meaningOf: async (bytes, anchors) => meaningOf(this, bytes, anchors),
       continuation: (bytes) => this.groundedContinuation(bytes),
-      segment: (bytes) =>
-        segment(this, bytes).map((s) => ({ i: s.start, j: s.end })),
       get reach() {
         return mind.space.maxGroup;
       },
@@ -1268,8 +1257,8 @@ export class Mind implements MindContext {
    *  - the structural reverse index and the dedup filter, from the nodes;
    *  - containment, from every whole's stored tree (`reindexContainment`);
    *  - the content index, by the rule ingestion follows with no budget: every
-   *    edge endpoint's subtree, every whole, its parts, every halo holder and
-   *    every bridge, under gists folded from the stored nodes (`storedGist`);
+   *    edge endpoint, every halo holder and every whole, each with its subtree,
+   *    and every bridge, under gists folded from the stored nodes (`storedGist`);
    *  - the halo index, from the accumulators;
    *  - the canonical-form index, from scratch.
    *
@@ -1291,8 +1280,8 @@ export class Mind implements MindContext {
     store.markDerivedCurrent();
   }
 
-  /** Put into the vector indexes what they lack of the base: every target with
-   *  its subtree, every whole with its children, every bridge, every halo. */
+  /** Put into the vector indexes what they lack of the base: every target and
+   *  every whole with its subtree, every bridge, every halo. */
   private async reindex(wholes: readonly number[]): Promise<void> {
     const store = this.store;
     const memo = new BoundedMap<number, Vec>(
@@ -1301,7 +1290,7 @@ export class Mind implements MindContext {
     );
     const put = (id: number): boolean =>
       store.reindexGist(id, () => storedGist(this, id, memo));
-    store.eachTarget((root) => {
+    const putSubtree = (root: number): void => {
       const stack = [root], seen = new Set<number>(stack);
       while (stack.length > 0) {
         const id = stack.pop()!;
@@ -1315,11 +1304,9 @@ export class Mind implements MindContext {
           }
         }
       }
-    });
-    for (const id of wholes) {
-      put(id);
-      for (const k of store.get(id)?.kids ?? []) if (k >= 0) put(k);
-    }
+    };
+    store.eachTarget(putSubtree);
+    for (const id of wholes) putSubtree(id);
     store.eachBridge(put);
     await store.reindexHalos();
   }

@@ -726,20 +726,6 @@ test("a symbol's opposite is asked of the host only when the operation reads it"
       asked.push(dec(b));
       return dec(b) === "large" ? enc("small") : null;
     },
-    segment: (bytes) => {
-      const runs: Array<{ i: number; j: number }> = [];
-      for (let i = 0; i < bytes.length;) {
-        if (bytes[i] === 32) {
-          i++;
-          continue;
-        }
-        let j = i;
-        while (j < bytes.length && bytes[j] !== 32) j++;
-        runs.push({ i, j });
-        i = j;
-      }
-      return runs;
-    },
     reach: Number.POSITIVE_INFINITY,
   };
   const u = new Alu({}, host);

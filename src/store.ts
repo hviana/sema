@@ -406,15 +406,15 @@ export interface Store {
   // ── soft resonance over node gists ─────────────────────────────────────
   /** The k nodes whose gist resonates most with v. */
   resonate(v: Vec, k: number): Promise<Hit[]>;
-  /** Mark a node as a RESONANCE TARGET — promote its gist into the content
-   *  index so {@link resonate} can find it.  A node's gist is captured at intern
-   *  but indexed LAZILY (only targets are indexed; the ~99.5% intermediate DAG
-   *  is not — that is the store's compression).  A node becomes a target
-   *  implicitly via {@link link}/{@link pourHalo}; this is the EXPLICIT hook for
-   *  the one target those do not cover — a DEPOSIT ROOT, the node `express`,
-   *  `bridge`, and whole-query recall resonate the input to.  Idempotent; a
+  /** Mark a node as a RESONANCE TARGET — promote its gist, and its interior's,
+   *  into the content index so {@link resonate} can find it or a part of it.  A
+   *  node's gist is captured at intern but indexed LAZILY (only targets are
+   *  indexed; the ~99.5% intermediate DAG is not — that is the store's
+   *  compression).  A node becomes a target implicitly via {@link link}/
+   *  {@link pourHalo}; this is the EXPLICIT hook for the one target those do not
+   *  cover — a BARE EXPERIENCE, which bears no edge and no halo.  Idempotent; a
    *  no-op once a node is indexed. */
-  indexTarget(id: NodeId): void;
+  indexTarget(id: NodeId): Promise<void>;
   /** Where a node's gist is re-derived when the pending capture is gone — the
    *  caller's perception over the node's stored structure (the store holds no
    *  alphabet).  With it the pending gists are a cache: a miss re-derives the
@@ -1797,14 +1797,15 @@ export abstract class AbstractStore implements Store {
     this._gistSource = source;
   }
 
-  /** {@link Store.indexTarget} — the public hook for marking a deposit root a
-   *  resonance target, the one target `link`/`pourHalo` do not cover. */
-  indexTarget(id: NodeId): void {
-    this.indexGist(id);
+  /** {@link Store.indexTarget} */
+  async indexTarget(id: NodeId): Promise<void> {
+    await this._ensureReady();
+    this.indexSubtree(id);
+    await this.maybeFlush();
   }
 
-  /** Index a node and its interior forms as resonance targets.  A node that
-   *  gains an edge is a learnt EXPERIENCE, and the consensus climb
+  /** Index a node and its interior forms as resonance targets.  A node learnt
+   *  whole is an EXPERIENCE, and the consensus climb
    *  ({@link Mind.climbAttention}) answers a query naming only a PORTION of it by
    *  resonating its SUB-REGIONS — branch nodes within the experience — and
    *  climbing their parents back to it.

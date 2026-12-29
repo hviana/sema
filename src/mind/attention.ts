@@ -7,7 +7,6 @@
 // not a hand-rolled tally.  The result is one or more independent points of
 // attention for the rest of the pipeline to follow.
 
-import { isChunk } from "../sema.js";
 import type { Hit } from "../store.js";
 import {
   type DeductionSystem,
@@ -29,22 +28,19 @@ import {
   AGREEMENT,
   atomIsHub,
   consensusFloor,
-  dominates,
   phraseCap,
 } from "../geometry.js";
 import { longestRun } from "./align.js";
-import { foldTree, gistOf, perceive, read } from "./primitives.js";
+import { gistOf, read, resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
-import { flatId, windowAt } from "./canonical.js";
+import { windowAt } from "./canonical.js";
 import {
   contentAt,
   edgeAncestors,
-  heldWithin,
   idfOf,
   sharedReachMemo,
 } from "./traverse.js";
 import { corpusN, hubBound } from "./scale.js";
-import { rarestWindow } from "./windows.js";
 import { cachedRead, walkCache } from "./holders.js";
 import {
   type Junction,
@@ -66,13 +62,7 @@ import {
 } from "../kernel.js";
 import { concatBytes, indexOf, latin1, sharedEnds } from "../bytes.js";
 import { evidenceOf, type Reading } from "./evidence.js";
-import {
-  restates,
-  type Span,
-  spansWithin,
-  unionSpans,
-  windowSpans,
-} from "./derivation.js";
+import { restates, type Span, spansWithin, unionSpans } from "./derivation.js";
 import { decodeText, type RationaleItem } from "./rationale.js";
 import { rItem, rNode, traceDerivation } from "./trace.js";
 
@@ -119,7 +109,6 @@ export interface ConsensusRegionTrace {
   index: number;
   source: "perceived" | "recognised";
   span: [number, number];
-  chunk: boolean;
   known: boolean;
 
   canonicalId?: number;
@@ -525,38 +514,13 @@ export async function computeAttention(
   const regions = collectRegions(ctx, query);
   const perceivedCount = regions.length;
 
-  // Recognised sites carry structural evidence that perceived sub-regions
-  // miss: a word crossing a W-boundary is split into chunks whose partial
-  // gists may not resonate distinctively, but the SITE (content-addressed,
-  // exact) names the whole form.  Adding sites as climb regions lets the
-  // consensus vote with the full word, at zero cost — recognition is already
-  // memoised per response (ctx.recogniseMemo), and gistOf for short sites is
-  // O(|span|·D).  Sites that overlap perceived regions add corroborating
-  // evidence; sites in gaps (like cross-boundary words) fill them.
+  // A recognised site names a whole stored form, exactly: it votes as that form
+  // beside the spans of windows, and at no cost, for recognition is memoised
+  // per response (ctx.recogniseMemo).
   const rec = recognise(ctx, query);
   for (const s of rec.sites) {
-    regions.push({
-      v: gistOf(ctx, query.subarray(s.start, s.end)),
-      start: s.start,
-      end: s.end,
-      // NOT a chunk — a precondition, not a judgement about the evidence.
-      // `chunk` admits a region into the saturated-INTERVAL builder (see
-      // crossRegionVotes), which walks regions as a SEQUENCE and merges
-      // neighbouring saturated ones into runs.  Its own contract requires the
-      // regions it reads to be DISJOINT and in byte order — true of
-      // leaf-parents, false of sites, which overlap each other and the chunks
-      // ("red", "circle" and "red circle" are all present at once).
-      //
-      // Inside a run, a site would extend it or break it by where an overlapping
-      // span happens to fall in the array.
-      chunk: false,
-      known: true, // a recognised site IS a stored form
-      // …and CARRY WHICH ONE, so that the site votes with the stored form it is,
-      // not with the one its gist ranks first.  This is the same exact-first economy chunks
-      // already get from their anchor window, and it REMOVES an ANN query
-      // rather than adding one.
-      id: s.payload,
-    });
+    const { start, end, payload } = s;
+    regions.push({ start, end, known: true, id: payload });
   }
 
   // The trace draft: allocated ONLY when a trace was requested —
@@ -577,9 +541,8 @@ export async function computeAttention(
   }
 
   const N = corpusN(ctx);
-  // One climb per distinct anchor for the WHOLE query: regions sharing a
-  // chunk, and the windows a region is read by, all hit this memo instead of
-  // re-reading the anchor's full edge fan-out from the store.  The memo is
+  // One climb per distinct anchor for the WHOLE query: every reader of one
+  // hits this memo instead of re-reading the anchor's full edge fan-out from the store.  The memo is
   // the SHARED one (traverse.ts) — response-scoped for respond(),
   // conversation-scoped across turns, and the same map confluence prices
   // commonality against.  A traced response still gets a fresh one — see sharedReachMemo.
@@ -603,7 +566,7 @@ export async function computeAttention(
     ? await ctx.meter.time("climb.crossRegion", crossArgs)
     : await crossArgs();
   // A vote SUPERSEDED by exact joint evidence (its bytes literally live
-  // inside the joint container, yet it climbed elsewhere — grid aliasing)
+  // inside the joint container, yet it climbed elsewhere)
   // is dropped, not down-weighted: the joint container explains it away.
   const allVotes = cross.votes.length > 0
     ? [
@@ -639,8 +602,14 @@ export async function computeAttention(
   let pooled = poolVotes(ctx, says, allVotes);
   const opening = sharedOpening(ctx, query, [...pooled.anchors.keys()]);
   if (opening > 0) {
-    const kept = allVotes.filter((v) => v.end > opening);
-    if (kept.length < allVotes.length) pooled = poolVotes(ctx, says, kept);
+    pooled = poolVotes(
+      ctx,
+      says,
+      allVotes.filter((v) => v.end > opening).map((v) => ({
+        ...v,
+        start: Math.max(v.start, opening),
+      })),
+    );
   }
   return commitVotes(
     ctx,
@@ -688,118 +657,82 @@ function farthestEnds(
   return ends;
 }
 
-export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
-  const regions: Region[] = [];
-  // A region that DOMINATES the query (covers more than half — the shared
-  // {@link dominates} test the cover's answer uses for a span that swallows its
-  // surroundings) can never itself discriminate between several topics the
-  // query weaves; voting with it only when it is the sole structure (no
-  // narrower region exists) keeps a flat/short query's single point of
-  // attention intact without letting a broad, non-discriminative wrapper
-  // dilute a multi-topic query's vote or masquerade as a genuine second
-  // point of attention.
-  // foldTree (not walkTree): the same post-order walk, but each node also
-  // resolves content-addressed against the store — `known` is what lets the
-  // climb keep exact evidence at full weight while margin-damping the
-  // approximate kind (see voteRegions).  One findLeaf/findBranch per tree
-  // node, the same lookups a deposit pays.
-  foldTree(ctx, perceive(ctx, query), 0, (n, start, end, node) => {
-    if (n.kids === null) return;
-    // The dominance filter is about WRAPPERS, not about size.  A chunk is the
-    // smallest grouped unit — it wraps no other region — so it can never be the
-    // "broad, non-discriminative wrapper" this rule exists to exclude, however
-    // much of a short query it happens to cover.  A content-defined segment runs
-    // up to `FOLD_ARITY` bytes, so on a 15-byte query the 8-byte `is frigi`
-    // covers half of it, and discarding it would leave CAST one point of
-    // attention where it needs two (test/29 D1/D2).
-    if (
-      isChunk(n) || !dominates(end - start, query.length) ||
-      regions.length === 0
-    ) {
-      regions.push({
-        v: n.v,
-        start,
-        end,
-        chunk: isChunk(n),
-        known: node !== null,
-        ...(node !== null ? { node } : {}),
-      });
-    }
-    // A region comes from the fold, never from a stride over a segment: tiles
-    // would vote by where a byte stands, not by what it is.
-  });
+/** The reach of what the store never saw. */
+const NOWHERE: Readonly<AncestorReach> = {
+  roots: [],
+  contextsReached: 0,
+  saturated: false,
+};
 
-  // ─── FORMS THE QUERY'S OWN CUT SPLIT ────────────────────────────────────
-  // The walk above enumerates FOLD NODES ONLY, so a stored form the query's
-  // content-defined cut happens to split is not addressable at all — however
-  // discriminative it is: of `request_id=1042`, cut `...uest_id=|10|42`, the
-  // scaffolding `=10` would vote and `1042`, which one record holds, would not.
-  //
-  // The WRITE path already made these reachable: canonicalWindows interns a
-  // form at both lengths precisely so one straddling a cut resolves from
-  // either side. It is
-  // recovered here by lookup — the fold, its invariants and the write path
-  // are untouched.
-  //
-  // Windows that overlap are ONE piece of evidence, however rare each reads
-  // (` pai` `pain` `aint` are one word), so the admitted ones are COALESCED
-  // into maximal spans: the log query then yields the two disjoint records it
-  // names, and the 17 fragments yield the one span " painted the Mona Lisa".
+/** WHAT OF THE QUESTION THE CLIMB WEIGHS: every maximal span of it whose windows
+ *  ONE context holds, and the question itself where the store holds it or it has
+ *  no such span.  The evidence draws the borders, never the fold, and two spans
+ *  may overlap (`steel is ` of one fact and ` is frigid` of another).  A span
+ *  votes for the contexts that hold ALL of it: a name every window of which is
+ *  common is still the name of one. */
+export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
+  if (query.length === 0) return [];
+  const id = resolve(ctx, query);
+  const itself: Region = {
+    start: 0,
+    end: query.length,
+    known: id !== null,
+    ...(id !== null ? { id } : {}),
+  };
   const W = ctx.space.maxGroup;
-  if (query.length > W) {
-    const N = corpusN(ctx);
-    const reachMemo = sharedReachMemo(ctx);
-    // Coalesce while sweeping left to right: a window overlapping (or just
-    // touching) the span under construction extends it.  Merging cannot
-    // inflate what the climb pays for this evidence — the merged span votes
-    // as ITSELF, and a longer span is at least as discriminative as its most
-    // discriminative part, i.e. its reach is bounded by the MIN over the
-    // windows that built it.
-    const offsets: number[] = [];
-    const windows = new Map<number, { id: number; roots: readonly number[] }>();
-    const farthest = farthestEnds(regions.filter((r) => r.known), query.length);
-    for (let o = 0; o + W <= query.length; o++) {
-      // A window inside a fold region the store holds offers no address the walk
-      // above did not already offer.  Inside one it does not hold — a name
-      // written with a slip, `Gone Mad` beside `Wolrd` — it is the only one.
-      if (farthest[o] >= o + W) continue;
-      const wid = windowAt(ctx, query, o);
-      if (wid === null) continue;
-      const reach = edgeAncestors(ctx, wid, N, reachMemo);
-      // Saturated = the climb ABSTAINED; no roots = it reached nothing that
-      // could corroborate anything.  Neither is evidence.
-      if (reach.saturated || reach.roots.length === 0) continue;
-      offsets.push(o);
-      windows.set(o, { id: wid, roots: reach.roots });
+  if (id !== null || query.length <= W) return [itself];
+  const regions: Region[] = [];
+  const N = corpusN(ctx);
+  const reachMemo = sharedReachMemo(ctx);
+  // Every run of one context's windows, each a span.  A window more than √N
+  // contexts hold tells none of them: it is no evidence, and ends no run.
+  const windows: Array<{ o: number; id: number; roots: readonly number[] }> =
+    [];
+  const runs: Array<[number, number]> = [];
+  let open = new Map<number, number>();
+  let end = 0;
+  const close = (still?: ReadonlyMap<number, number>) => {
+    for (const [root, start] of open) {
+      if (still?.get(root) !== start) runs.push([start, end]);
     }
-    for (const [start, end] of unionSpans(windowSpans(offsets, W))) {
-      // The same wrapper filter the fold regions pass through.
-      if (dominates(end - start, query.length) && regions.length > 0) continue;
-      // Where one context holds every window of it, the span is read by the one
-      // that singles out most, an exact address: no estimate of its gist may say
-      // otherwise.  Windows no context holds together are of several forms, and
-      // none of them speaks for the span.
-      const inside = offsets.filter((o) => start <= o && o + W <= end)
-        .map((o) => windows.get(o)!);
-      const rarest = inside.reduce((least, w) =>
-        w.roots.length < least.roots.length ? w : least
-      );
-      const together = rarest.roots.some((root) =>
-        inside.every(({ roots }) => roots.includes(root))
-      );
-      regions.push({
-        ...(together ? { id: rarest.id } : {}),
-        v: gistOf(ctx, query.subarray(start, end)),
-        start,
-        end,
-        // NOT a chunk: `chunk` means "a smallest grouped unit the FOLD
-        // produced", and this span was assembled here.
-        chunk: false,
-        known: true,
-      });
-    }
+  };
+  for (let o = 0; o + W <= query.length; o++) {
+    const id = windowAt(ctx, query, o);
+    const { roots, saturated } = id === null
+      ? NOWHERE
+      : edgeAncestors(ctx, id, N, reachMemo);
+    if (saturated) continue;
+    const still = new Map(
+      roots.map((r) => [r, o <= end ? open.get(r) ?? o : o]),
+    );
+    close(still);
+    open = still;
+    if (id === null || roots.length === 0) continue;
+    windows.push({ o, id, roots });
+    end = o + W;
   }
-  return regions;
+  close();
+  // The maximal ones, each addressed by the window of it that singles out most.
+  runs.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  let farthest = 0;
+  let from = 0;
+  for (const [start, end] of runs) {
+    if (end <= farthest) continue;
+    farthest = end;
+    while (windows[from].o < start) from++;
+    let rarest = windows[from];
+    let to = from;
+    for (; to < windows.length && windows[to].o + W <= end; to++) {
+      if (windows[to].roots.length < rarest.roots.length) rarest = windows[to];
+    }
+    let { roots } = rarest;
+    for (let i = from; i < to && roots.length > 1; i++) {
+      const held = new Set(windows[i].roots);
+      roots = roots.filter((r) => held.has(r));
+    }
+    regions.push({ start, end, known: true, id: rarest.id, roots });
+  }
+  return regions.length > 0 ? regions : [itself];
 }
 
 export async function voteRegions(
@@ -821,15 +754,12 @@ export async function voteRegions(
 
   const W = ctx.space.maxGroup;
   for (let ri = 0; ri < regions.length; ri++) {
-    // `v`/`start`/`end` are rebindable: a long approximate segment may vote
-    // with the sub-span that actually carries its evidence — see below.
-    const { v, start, end } = regions[ri];
-    const { chunk } = regions[ri];
+    const { start, end } = regions[ri];
     // BELOW ONE WINDOW, BYTE IDENTITY IS NOT EVIDENCE.  The same
     // principle recognition's own `emit` enforces on sites ("below one
     // window, byte overlap is chance"),
-    // applied to what the climb calls EXACT.  Two cuts may fall less than a window
-    // apart, and a string that short is interned by triviality rather than by evidence.
+    // applied to what the climb calls EXACT: a string that short is interned by
+    // triviality rather than by evidence.
     //
     // Such a region is NOT dropped: it still votes on its gist, through the
     // contrastive-margin gate every approximate region pays.  What it
@@ -862,7 +792,6 @@ export async function voteRegions(
         index: ri,
         source: ri < td.perceivedCount ? "perceived" : "recognised",
         span: [start, end],
-        chunk,
         known,
         canonicalId: canonicalId ?? undefined,
         canonicalUsable,
@@ -876,50 +805,34 @@ export async function voteRegions(
       };
     };
 
-    // EXACT-FIRST: a chunk whose canonical anchor is content-addressed needs
-    // no estimator — identity is exact, so its score is 1 BY DEFINITION (the
-    // estimated cosine of a form with itself, minus quantisation noise, and
-    // the caveat atop geometry.ts forbids trusting the estimate over the
-    // exact resolution anyway).  The ANN query is deferred behind
-    // `ensureHits` and paid only when actually consulted: the orphan
-    // fallback, the contrastive margin (approximate regions only), or a
-    // region with no usable canonical.  On chunk-heavy queries this removes
-    // the resonate() call for most exact regions — the single largest
-    // remaining inference sink — with the anchor choice unchanged (the
-    // canonical branch already ignored hits[0]).
-    //
-    // A REGION THE STORE HOLDS IS READ BY ITS OWN NODE.  The fold node of
-    // these bytes is content-addressed too (`collectRegions` resolved it), and
-    // its own climb — up its structural parents — is the exact reading of
-    // which contexts hold the region.  A W-window inside it is the coarser
-    // anchor: past a few thousand contexts nearly every window is a hub and
-    // abstains, so a region that names one context exactly would fall to the
-    // estimator to find the very node the store can address.  What the node
-    // says stands either way: it votes for the contexts it names, and where
-    // more than √N hold it the region is common and abstains — no window
-    // inside it, and no estimate, may say otherwise (tempting-but-wrong 12).
-    // The window anchor stands only where no context leading anywhere holds
-    // the node at all.
-    const own = subWindow ? undefined : regions[ri].node;
-    const ownReach = own === undefined
+    // EXACT-FIRST: a region that carries an address needs no estimator —
+    // identity is exact, so its score is 1 BY DEFINITION (the estimated cosine
+    // of a form with itself, minus quantisation noise, and the caveat atop
+    // geometry.ts forbids trusting the estimate over the exact resolution
+    // anyway).  What the address says stands either way: it votes for the
+    // contexts it names, and where more than √N hold it the region is common
+    // and abstains — no estimate may say otherwise (tempting-but-wrong 12).
+    // Only where no context leading anywhere holds it is the ANN query, deferred
+    // behind `ensureHits`, paid: so too by the contrastive margin.
+    const canonicalId = subWindow ? null : regions[ri].id ?? null;
+    const { roots: held } = regions[ri];
+    const own: AncestorReach | null = canonicalId === null
       ? null
-      : edgeAncestors(ctx, own, N, reachMemo);
-    const ownDecides = ownReach !== null &&
-      (ownReach.saturated || ownReach.roots.length > 0);
-    const canonicalId = subWindow
-      ? null
-      : ownDecides
-      ? own!
-      : (chunk ? anchorOf(ctx, query, start, end) : (regions[ri].id ?? null));
-    const canonicalUsable = canonicalId !== null &&
-      (ownDecides || heldWithin(ctx, canonicalId));
+      : held !== undefined
+      ? { roots: held, contextsReached: held.length, saturated: false }
+      : edgeAncestors(ctx, canonicalId, N, reachMemo);
+    const canonicalUsable = own !== null &&
+      (own.saturated || own.roots.length > 0);
     let hits: readonly Said[] | null = null;
     const ensureHits = async (): Promise<readonly Said[]> => {
       if (hits === null) {
         hits = said(
           ctx,
           query.subarray(start, end),
-          await ctx.store.resonate(v, k),
+          await ctx.store.resonate(
+            gistOf(ctx, query.subarray(start, end)),
+            k,
+          ),
         );
         annQueried = true;
       }
@@ -929,9 +842,7 @@ export async function voteRegions(
     let voter: Said;
     let selectedSource: "canonical" | "ann";
     if (canonicalUsable) {
-      [voter] = said(ctx, query.subarray(start, end), [
-        { id: canonicalId!, score: 1 },
-      ]);
+      voter = { id: canonicalId!, score: 1, held: 1, mutual: 1 };
       selectedSource = "canonical";
     } else {
       const h = await ensureHits();
@@ -944,7 +855,9 @@ export async function voteRegions(
       examinedIds?.add(voter.id);
     }
 
-    let reach = edgeAncestors(ctx, voter.id, N, reachMemo);
+    let reach = canonicalUsable
+      ? own
+      : edgeAncestors(ctx, voter.id, N, reachMemo);
     // A REGION'S VOTE DOES NOT DIE WITH ITS TOP HIT.  An anchor that climbs to no
     // context (an orphan) is no sign the region relates to nothing: the next
     // hit that climbs votes instead.  A SATURATED top hit (a hub, whose reach
@@ -1070,12 +983,18 @@ export async function voteRegions(
       }
     }
 
-    const w = (voter.mutual * idf) / reach.roots.length;
+    // A span is as much evidence as it has separate places, and no separate unit
+    // fits between two less than one window apart (`Attention.clusters`): one
+    // word is one, whatever its length in windows, and a phrase corroborates
+    // itself.
+    const places = Math.max(1, Math.floor((end - start + W) / (2 * W)));
+    const w = (voter.mutual * idf * places) / reach.roots.length;
     regionVotes.push({
       start,
       end,
       roots: reach.roots,
       w,
+      places,
     });
     if (ctx.trace) {
       regionVoter[ri] = { id: voter.id, score: voter.score, w: idf };
@@ -1237,7 +1156,7 @@ export function commitVotes(
     .map(([anchor, { votes, vote }]): Attention => ({
       anchor,
       vote,
-      peak: votes[0].rv.w,
+      peak: votes[0].rv.w / (votes[0].rv.places ?? 1),
       start: votes[0].rv.start,
       end: votes[0].rv.end,
       // Two regions are one cluster iff the gap between them is strictly
@@ -1461,21 +1380,6 @@ function within(a: readonly number[], b: readonly number[]): boolean {
   return a.every((r) => own.has(r));
 }
 
-/** The stored form a span the store does not hold is read by: the window of it
- *  that singles it out ({@link rarestWindow}), or its own flat form below one
- *  window.  Null where every window is a hub: common pieces name no context,
- *  and the span is read by its gist. */
-function anchorOf(
-  ctx: MindContext,
-  query: Uint8Array,
-  start: number,
-  end: number,
-): number | null {
-  return end - start < ctx.space.maxGroup
-    ? flatId(ctx, query.subarray(start, end))
-    : rarestWindow(ctx, query, hubBound(ctx), [[start, end]]);
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // Cross-region attention — DIRECT region-to-region interaction.
 //
@@ -1492,13 +1396,13 @@ function anchorOf(
 // region A then region B?" is a bounded DAG ascent from the two forms'
 // canonical identities — NOT a resonance guess on a synthesised gist.  Folding
 // two region vectors cannot even reconstruct the stored joint form: Sema builds
-// a multi-word gist from BYTE-chunk folds, so isolated word vectors superpose
+// a multi-word gist from its pieces' folds, so isolated word vectors superpose
 // into a different direction and resonate to `red circle` and `red square`
 // indistinguishably.  The ascent sidesteps this by matching BYTES, not vectors.
 //
 // A joint container is EXACT evidence (it literally holds both forms), so it
 // votes at full strength — the exact-first discipline voteRegions gives a
-// content-addressed chunk.  Each junction search is a bounded walk with NO
+// content-addressed form.  Each junction search is a bounded walk with NO
 // ANN query, and searches are capped at k.  Three further disciplines make
 // the composition ORDER-FREE, N-ARY, and CORPUS-INDEPENDENT:
 //
@@ -1513,23 +1417,22 @@ function anchorOf(
 //    at the cost of one cached byte read + indexOf per (container, extra),
 //    never an extra walk.
 //  • CORPUS-INDEPENDENT — candidates are ANY voted region, not just
-//    recognised sites.  A word never learnt standalone has no site, but its
-//    stored chunks still vote and their BYTES still compose: the ascent
+//    recognised sites.  A word never learnt standalone has no site, but the
+//    longest spans the store holds of it still vote and their BYTES compose: the ascent
 //    matches byte containment, so a fragment pair evidences the same joint
 //    container the whole word would.  Contiguous shards of one word cannot
 //    pair (the adjacency skip), and a pair covered by a single KNOWN region
 //    is skipped — that whole form already votes directly, and re-deriving it
 //    from its own pieces would only double-count.
 //
-// EXPLAINING AWAY (the aliasing complement of corpus independence): a chunk
-// of the query can straddle the byte grid so that it exists verbatim in the
-// WRONG deposit (" cir" of "red then circle" is a stored chunk of `blue
-// circle`, never of `red circle` — a pure alignment accident) and its
+// EXPLAINING AWAY (the complement of corpus independence): a span of the query
+// can stand verbatim in the WRONG deposit alone (` circle` of "red then circle"
+// where only `blue circle` writes that space) and its
 // independent climb then votes for a context the query gives no reason to
 // believe.  When a junction binds, any individual vote whose bytes the joint
 // container LITERALLY CONTAINS yet whose climb disagrees with the junction's
 // is superseded: the exact joint evidence explains those bytes, so their
-// disagreeing vote is grid aliasing, not signal.  Votes whose bytes the
+// disagreeing vote is an accident of spelling, not signal.  Votes whose bytes the
 // container does not hold (a genuine second topic) are untouched.
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -1888,13 +1791,12 @@ async function crossRegionVotes(
   // Only MAXIMAL spans compose: a span contained in another candidate is a
   // fragment of that candidate's evidence, never independent of it — but
   // containment alone does not establish that relation.  An APPROXIMATE
-  // container (a fold segment whose gist merely resonated) does not hold the
+  // container (a span whose gist merely resonated) does not hold the
   // evidence of an EXACT one (a recognised site, content-addressed): its
   // bytes straddle the site rather than explain it, so calling the site a
   // fragment of it discards the only exact reading of those bytes: on
-  // `blue then square` the segment `blue t` would swallow the site `blue`,
-  // leaving one candidate and no pair, and the outcome would turn on where a
-  // cut fell.  This is the same
+  // `blue then square` the span `blue t` would swallow the site `blue`,
+  // leaving one candidate and no pair.  This is the same
   // discipline the between-region gate below already states: an approximate
   // region climbing "somewhere" is ordinary noise, not evidence.
   //
@@ -2163,7 +2065,7 @@ async function crossRegionVotes(
         // byte-containment truth backs it, unlike the DAG tiers) — so, unlike
         // the DAG ladder (which tolerates one approximate side because byte
         // containment cannot lie), the ANN tier requires BOTH sides to be
-        // KNOWN (content-addressed, exact identities): an approximate chunk
+        // KNOWN (content-addressed, exact identities): an approximate
         // fragment's own resonance is noise at any tier, and composing noise
         // into an imagined whole only manufactures a plausible-looking but
         // spurious ANN neighbour, not evidence of a genuine joint whole.
@@ -2175,7 +2077,7 @@ async function crossRegionVotes(
         // dominated query and manufacture a plausible-looking ANN neighbour
         // for a "gap" that never was a phrase.
         // BOTH sides must be independently DISCRIMINATIVE (individually
-        // voted — `strong`, not merely a content-addressed `known` chunk):
+        // voted — `strong`, not merely content-addressed, `known`):
         // a shared, non-discriminative scaffolding run (a repeated system
         // preamble) can be `known` without ever being distinctive evidence
         // of anything, and spelling an imagined whole with it
@@ -2297,8 +2199,8 @@ async function crossRegionVotes(
         // container joins forms the query mentions APART.  When the container's
         // own joined occurrence (left..right including its interior) is a
         // literal substring of the query, the query already spells that phrase
-        // out contiguously — perception already voted with it, and grid shards
-        // of one phrase pairing "around" a gap chunk would merely rediscover
+        // out contiguously — it already voted, and shards
+        // of one phrase pairing "around" a gap would merely rediscover
         // the phrase they are shards of, then explain away its rivals.
         for (const c of containers) {
           const bytes = cachedRead(ctx, cache, c.id, cap);

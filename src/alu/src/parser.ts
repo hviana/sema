@@ -9,13 +9,9 @@
 //   • MEMORY — which operation a span names when it spells none exactly, and
 //     what the opposite of a symbol is.  Both are async and both are resolved
 //     here, before any synchronous computation.
-//   • GEOMETRY (segmentation) — where coherent runs begin and end.  The parser
-//     never decides for itself whether the bytes between two tokens are "just a
-//     separator": it asks the host's geometric segmenter (the same one the
-//     perception tree uses), so what counts as spacing is a property of the
-//     learnt alphabet space, not a hardcoded character class.  `reach` bounds
-//     how far an operator may look for its operand — the host's own grouping
-//     capacity, so "not … 4" across prose stays silent while "not 4" fires.
+//   • GEOMETRY — `reach` bounds how far an operator may look for its operand:
+//     the host's own grouping capacity, so "not … 4" across prose stays silent
+//     while "not 4" fires.
 //
 // Everything else — what a numeral is, which symbols are operators, how infix
 // binds, which ops act on expressions — is read off the operation registry via
@@ -79,9 +75,6 @@ export interface ComputedSpan extends Span {
  *     answers "where does this form lead?".
  *
  *  GEOMETRY (perception):
- *   • segment — coherent runs by the host's own geometric perception.  The
- *     parser uses this to ask "is this gap pure separator?" (one segment or
- *     none) — never a character class of its own.
  *   • reach — how far (in bytes) an operator may look for its operand: the
  *     host's own grouping capacity, so adjacency is judged by the same
  *     geometry that groups the host's perception. */
@@ -91,20 +84,17 @@ export interface AluHost {
     anchors: ReadonlyArray<ConceptAnchor>,
   ): Promise<string | null>;
   continuation(bytes: Uint8Array): Promise<Uint8Array | null>;
-  segment(bytes: Uint8Array): Span[];
   reach: number;
   /** Told the kernel steps a computation took: the host's own accounting. */
   spent?(steps: number): void;
 }
 
-/** A host that knows nothing beyond structure: no resonance, whitespace-run
- *  segmentation, unbounded reach.  This is what "the ALU runs fully decoupled"
+/** A host that knows nothing beyond structure: no resonance, unbounded reach.  This is what "the ALU runs fully decoupled"
  *  means — the parser still reads literal notation, and only the meaning-based
  *  paths stay silent. */
 export const STRUCTURAL_HOST: AluHost = {
   meaningOf: async () => null,
   continuation: async () => null,
-  segment: (bytes) => nonSpaceRuns(bytes),
   reach: Number.POSITIVE_INFINITY,
 };
 
@@ -245,10 +235,8 @@ export class QueryParser {
    *  scanner claims numeric OPERANDS and symbolic OPERATORS, and every maximal
    *  unclaimed run between spacing bytes is a TERM — a word, glyph, or opaque
    *  fragment that may name an operation.  Terms are deliberately bounded by
-   *  the spacing floor, not the host's geometric segmentation: perception may
-   *  cut mid-word (its segments are grouping capacity, not word boundaries),
-   *  while an operation NAME is a notation-level token.  Geometry still
-   *  governs what happens BETWEEN tokens (gap bridging, operand reach).
+   *  the spacing floor: an operation NAME is a notation-level token.  Geometry
+   *  governs how far an operator looks for its operand.
    *
    *  Tokens are disjoint, ascending, and cover every non-spacing byte — so
    *  the gap between consecutive tokens is pure spacing BY CONSTRUCTION, a
@@ -297,17 +285,13 @@ export class QueryParser {
    *  operands and SYMBOLIC operators (e.g. "2+3*4"), returned as [start, end)
    *  ranges that begin and end on an operand.
    *
-   *  Consecutive tokens may be SEPARATED — "3 + 3" is the same run as "3+3".
-   *  The gap between two tokens is a bridgeable separator exactly when the
-   *  host's geometric segmenter reads it as at most one coherent run — the
-   *  same judgement the perception tree makes about spacing — so no character
-   *  is privileged as "the" separator. */
+   *  Consecutive tokens may be SEPARATED — "3 + 3" is the same run as "3+3",
+   *  however wide the gap: what stands between two tokens is spacing alone, or
+   *  it would be a term ({@link lex}). */
   private arithmeticRuns(
     query: Uint8Array,
     tokens: Token[],
   ): Array<[number, number]> {
-    const bridged = (from: number, to: number): boolean =>
-      from >= to || this.host.segment(query.subarray(from, to)).length <= 1;
     // An operand bound past its run to a term — the "2" of "x^2+1", the "3" of
     // "2+3*x" — is part of an expression no run of numerals evaluates.
     const open = (at: number, step: 1 | -1): boolean => {
@@ -333,8 +317,7 @@ export class QueryParser {
       while (
         end + 1 < tokens.length &&
         tokens[end + 1].kind !== "term" && // a term breaks the notation
-        tokens[end + 1].kind !== tokens[end].kind && // alternates
-        bridged(tokens[end].j, tokens[end + 1].i) // pure-spacing gap coheres
+        tokens[end + 1].kind !== tokens[end].kind // alternates
       ) end++;
       while (end > k && tokens[end].kind === "operator") end--; // end on operand
       if (end > k && !open(k, -1) && !open(end, 1)) {
@@ -365,8 +348,6 @@ export class QueryParser {
     };
     const allOf = (t: Token, b: number): boolean =>
       bracketPrefix(t, b) === t.j - t.i;
-    const bridged = (from: number, to: number): boolean =>
-      from >= to || this.host.segment(query.subarray(from, to)).length <= 1;
     const runs: Array<[number, number]> = [];
     let k = 0;
     while (k < tokens.length) {
@@ -382,10 +363,8 @@ export class QueryParser {
       let end = -1; // byte end of the last VALID run state (balanced, after operand/close)
       let endTok = k; // token index just past the accepted prefix
       let m = k;
-      let prevJ = -1;
       while (m < tokens.length) {
         const t = tokens[m];
-        if (prevJ >= 0 && !bridged(prevJ, t.i)) break;
         if (expectOperand) {
           if (allOf(t, PAREN_OPEN)) {
             depth += t.j - t.i;
@@ -415,7 +394,6 @@ export class QueryParser {
             ops++;
           } else break;
         }
-        prevJ = t.j;
         m++;
       }
       if (end >= 0 && ops > 0 && brackets > 0) {

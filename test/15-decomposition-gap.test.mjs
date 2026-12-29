@@ -139,32 +139,36 @@ test("facts recall through continuation edges", async () => {
   await m.store.close();
 });
 
-// ── 6. DECOMPOSE → RECOMPOSE, alternating to a fixpoint ──────────────────
-// Completion must not dead-end at a node boundary. A context "seed" leads to the
-// composite "p1 p2"; that whole bears no further edge, but its PARTS each
-// continue (p1→R1, p2→R2) and their continuations RECOMPOSE into a learned form
-// that itself leads on ("R1 R2"→FINAL). The search must alternate decomposition
-// and recomposition until it settles — answering "FINAL", not the intermediate
-// "p1 p2". This exercises the deep re-completion of a terminal node.
-test("completion alternates decompose and recompose to a fixpoint", async () => {
-  const m = mk();
-  await m.ingest([
-    ["seed", "p1 p2"], // one edge to a composite that bears no further whole-edge
-    ["p1", "R1"], // …but each part continues…
-    ["p2", "R2"],
-    ["R1 R2", "FINAL"], // …and their recomposition leads on
-  ]);
-  assert.equal(await m.respondText("seed"), "FINAL");
-  await m.store.close();
+// ── 6. AN ANSWER IS WHAT WAS LED TO, whatever its parts lead to ──────────
+// "seed" leads to a composite, each part of which leads on, and what they lead
+// to is learnt too: nobody asked of the parts. Asked of, the same composite
+// goes there, however long its parts are.
+test("an answer is not rewritten by what its own parts lead to", async () => {
+  for (let n = 1; n <= 12; n++) {
+    const [p, q, r, s] = ["klmnopqrstuv", "bcdfghjklmnp", "RSTUVWXYZABC"]
+      .map((x) => x.slice(0, n)).concat("DEFGHJKLMNPQ".slice(0, n));
+    const m = mk();
+    await m.ingest([
+      ["seed", `${p} ${q}`],
+      [p, r],
+      [q, s],
+      [`${r} ${s}`, "9"],
+    ]);
+    assert.equal(await m.respondText("seed"), `${p} ${q}`, `${n} bytes`);
+    await m.store.close();
+    const asked = mk();
+    await asked.ingest([[p, r], [q, s], [`${r} ${s}`, "9"]]);
+    assert.equal(await asked.respondText(`${p} ${q}`), "9", `${n} bytes asked`);
+    await asked.store.close();
+  }
 });
 
-// ── 7. Re-completion fires ONLY into a learned whole, never an over-expansion ─
-// The decomposition step must not re-fire a contained form's own edge inside an
-// already-complete answer. "hielo"→"ice" (concept), "ice"→"ice is cold": the
-// answer "ice is cold" CONTAINS "ice", whose edge, re-applied, would balloon it
-// to "ice is cold is cold". Re-completion is gated on the recomposition naming a
-// LEARNED node, which the over-expansion does not — so the answer stays clean.
-test("re-completion does not over-expand a contained form", async () => {
+// ── 7. Never an over-expansion ───────────────────────────────────────────
+// A contained form's own edge is not re-fired inside a complete answer.
+// "hielo"→"ice" (concept), "ice"→"ice is cold": the answer "ice is cold"
+// CONTAINS "ice", whose edge, re-applied, would balloon it to "ice is cold is
+// cold".
+test("an answer does not over-expand a contained form", async () => {
   const m = mk();
   await m.ingest([["ice", "ice is cold"], ["hielo", "ice"]]);
   assert.equal(await m.respondText("hielo"), "ice");
