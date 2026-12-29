@@ -5,7 +5,7 @@ import type { MindContext } from "./types.js";
 import { unexplainedSpans, unionSpans, windowSpans } from "./derivation.js";
 import { chainReach, phraseCap } from "../geometry.js";
 import { indexOf } from "../bytes.js";
-import { corpusN, holdersNet, hubBound, readAllowance } from "./scale.js";
+import { corpusN, hubBound, readAllowance } from "./scale.js";
 import {
   contextsOf,
   edgeAncestors,
@@ -136,8 +136,9 @@ function oldestContextsOf(
  *  bytes, under the response's equivalence.  The climb starts from the rarest
  *  window of each spelling — the question's, its canonical form, `point`'s own —
  *  since the holders under the equivalence are their union.  At most
- *  `holdersNet` forms, the oldest: any left unread past them are commonness
- *  past the hub, which singles nothing out (saturation.md).
+ *  `max(√N, W²)` forms to each window climbed from, the oldest: any left unread
+ *  past them are commonness past the hub, which singles nothing out
+ *  (saturation.md); shared, two windows below it would exhaust one net.
  *
  *  `told` asks who SAYS it instead: a holder is what somebody else led to, for
  *  what is told is told of something.
@@ -190,7 +191,7 @@ export function heldElsewhere(
     },
     {
       maxBytes: cap,
-      budget: { n: holdersNet(ctx) },
+      budget: { n: seeds.size * readAllowance(ctx) },
       limit: 1,
       visits: "holderVisits",
     },

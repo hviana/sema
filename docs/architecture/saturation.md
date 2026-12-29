@@ -64,7 +64,7 @@ them out: `junctionContainers` climbs from that one, and ends at `bound`
 containers found.
 
 - **Phrase-scale reads.** `maxContainer + 1` bytes a form; a longer one is none.
-- **The net.** At most `readAllowance · W` forms (`holdersNet`) a walk, or
+- **The net.** At most `readAllowance` forms to each window climbed from, or
   shared across a synonym tier's walks, and `k · W` per tier of the cross-region
   binding past the atom-hub scale. Running out is an abstention
   (`junctionBudgetExhausted`), and the search falls through to the resonance

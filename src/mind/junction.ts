@@ -16,7 +16,7 @@ import type { Hit } from "../store.js";
 import type { MindContext } from "./types.js";
 import { haloSiblings } from "./match.js";
 import { holdersFrom } from "./holders.js";
-import { holdersNet, hubBound } from "./scale.js";
+import { hubBound, readAllowance } from "./scale.js";
 import { indexOf } from "../bytes.js";
 import { seedsOf } from "./traverse.js";
 import { read, resolve } from "./primitives.js";
@@ -173,7 +173,7 @@ export function licensedVariants(
  *   • PHRASE-SCALE READS — a junction container is by contract a whole the
  *     pair nearly exhausts (glue from a period to a phrase), so every form is
  *     read to `maxContainer + 1` bytes, and one longer is none.
- *   • THE NET — at most `holdersNet` forms are read, the oldest that hold that
+ *   • THE NET — at most `max(√N, W²)` forms are read, the oldest that hold that
  *     window.  A pair whose every window is commoner abstains here and falls
  *     through to the resonance tier (the climb's own saturation semantics).
  *     √N containers decide. */
@@ -191,7 +191,7 @@ export function junctionContainers(
   /** Shared net — a TIER's, not each walk's, when one tier issues several
    *  walks (synonym junctions try up to 2·haloQueryK siblings; without a shared
    *  budget each sibling would spend its own). */
-  budget: { n: number } = { n: holdersNet(ctx) },
+  budget: { n: number } = { n: readAllowance(ctx) },
 ): Junction[] {
   const joinedLength = left.length + right.length;
   const seeds = seedsOf(ctx, [left, right]);
@@ -249,7 +249,7 @@ export function junctionContainers(
  *  distributional sibling rather than the exact form.
  *
  *  ONE expansion budget is shared by every sibling walk of a rung, so its cost
- *  is bounded (`holdersNet` forms) however many siblings are tried.  A
+ *  is bounded (`readAllowance` forms) however many siblings are tried.  A
  *  sibling whose bytes exceed `maxInterior` is skipped (it cannot be
  *  junction-sized). */
 export async function junctionSynonyms(
@@ -267,7 +267,7 @@ export async function junctionSynonyms(
   // ── Single-synonym — one side replaced by a halo sibling ─────────────────
   // ONE shared expansion budget across BOTH directions.
   const singleBudget = sharedBudget ??
-    { n: holdersNet(ctx) };
+    { n: readAllowance(ctx) };
   const singleOut = new Map<number, SynonymJunction>();
   const keepBest = (
     map: Map<number, SynonymJunction>,
@@ -310,7 +310,7 @@ export async function junctionSynonyms(
   // At most haloQueryK pairs, one fresh shared budget for the tier.
   const doubleOut = new Map<number, SynonymJunction>();
   const budget = sharedBudget ??
-    { n: holdersNet(ctx) };
+    { n: readAllowance(ctx) };
   let tries = 0;
   for (const v of variants) {
     if (v.kind !== "double-synonym") continue;
