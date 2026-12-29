@@ -493,6 +493,23 @@ export class Held {
       : again;
   }
 
+  /** What the question says of a form, what it says of it at `by` too. */
+  private saidAt(x: Experience, by: readonly Span[] = []): Span[] {
+    const { asked, W } = this;
+    return unionSpans([
+      ...x.said,
+      ...by.flatMap((at) =>
+        indexedSpans(x.form, windowIndex(asked.subarray(...at), W), W)
+      ),
+    ]);
+  }
+
+  /** Whether the question says something of what a form is told of. */
+  toldOf(id: number, by?: readonly Span[]): boolean {
+    const x = this.at(id);
+    return x !== null && clipped(this.told(x), this.saidAt(x, by)).length > 0;
+  }
+
   /** What a form is about: what it is told of past the frame of its cohort; all
    *  that is its own, where its fact says none of it. */
   private about(x: Experience, proposed: readonly number[]): Span[] {
@@ -838,15 +855,9 @@ export class Held {
   ): boolean {
     const x = this.at(id);
     if (x === null || !this.quotes(id, by)) return false;
-    const { asked, W } = this;
-    const said = unionSpans([
-      ...x.said,
-      ...(by ?? []).flatMap((at) =>
-        indexedSpans(x.form, windowIndex(asked.subarray(...at), W), W)
-      ),
-    ]);
+    const about = this.about(x, proposed);
     return net(
-      this.balance(x, this.about(x, proposed), { said, put: x.put }),
+      this.balance(x, about, { said: this.saidAt(x, by), put: x.put }),
     ) >= 0;
   }
 
