@@ -1,7 +1,7 @@
 // substitution.ts — when one form may stand for another: shown in context before company alone.
 
 import { LifeMemo, RECORD_BYTES } from "../memo.js";
-import type { Span } from "./derivation.js";
+import { type Span, unexplainedSpans } from "./derivation.js";
 import type { MindContext } from "./types.js";
 import { addInto, cosine, dot, normalize, Vec, zeros } from "../vec.js";
 import {
@@ -198,7 +198,7 @@ function licenceOf(
   const two = minimalPairs(ctx, asked, stored);
   if (two === "refuted") return two;
   if (one === "shown" || two === "shown") return "shown";
-  return convergent(ctx, asked, stored) ? "shown" : "unread";
+  return convergent(ctx, asked, stored).next().done ? "unread" : "shown";
 }
 
 /** A holder's bytes as the licence reads them — raw, or under the response's
@@ -260,17 +260,18 @@ const licenceEdgeMemo = new LifeMemo<Map<string, number[]>>(() => new Map());
  *  continuation.)  Holders of `asked` proposed by the climb from its rarest
  *  window and decided by their bytes; each continuation's establishing
  *  contexts read for `stored`, all at the hub bound; each a frame around its
- *  span, as for minimal pairs. */
-function convergent(
+ *  span, as for minimal pairs.  Yields each context holding `asked` with the
+ *  continuation it shares. */
+function* convergent(
   ctx: MindContext,
   asked: Uint8Array,
   stored: Uint8Array,
-): boolean {
+): Generator<readonly [context: number, to: number]> {
   const W = ctx.space.maxGroup;
-  if (asked.length < W || stored.length < W) return false;
+  if (asked.length < W || stored.length < W) return;
   const bound = hubBound(ctx);
   const win = rarestWindow(ctx, asked, Infinity);
-  if (win === null) return false;
+  if (win === null) return;
   // A context is a frame around its span — the bare form leading to its own
   // fact (`blue`, `crimson` → `is a color`) shows a category, not a role.
   for (const c of oldestContexts(ctx, win, chainReach(W))) {
@@ -281,6 +282,7 @@ function convergent(
     const cb = licenceBytes(ctx, c, true);
     if (cb.length <= asked.length || indexOf(cb, asked, 0) < 0) continue;
     if (indexOf(cb, stored, 0) >= 0) continue;
+    reading:
     for (const n of licenceEdges(ctx, "n", c, bound)) {
       for (const p of licenceEdges(ctx, "p", n, bound)) {
         if (p === c) continue;
@@ -311,10 +313,63 @@ function convergent(
           x >= 0;
           x = indexOf(cb, asked, x + 1)
         ) {
-          if (x + asked.length <= to) return true;
+          if (x + asked.length > to) continue;
+          yield [c, n];
+          continue reading;
         }
       }
     }
+  }
+}
+
+/** THE LICENCE OF A USE that names a step of `question`: the corpus shows it
+ *  (`licensedSubstitution`), and where two frames do, of two things at least —
+ *  one alone agrees with nothing — in contexts the question does not write
+ *  otherwise. */
+export function useShown(
+  ctx: MindContext,
+  stored: Uint8Array,
+  asked: Uint8Array,
+  question: Uint8Array,
+): boolean {
+  if (licensedSubstitution(ctx, stored, asked) !== "shown") return false;
+  let first: number | undefined, framed = false;
+  for (const [c, to] of convergent(ctx, asked, stored)) {
+    framed = true;
+    if (to === first || writtenOtherwise(ctx, question, c, to)) continue;
+    if (first !== undefined) return true;
+    first = to;
+  }
+  return !framed;
+}
+
+/** Whether `question` writes something else in the place of what the context `c`
+ *  says besides what it is about, which its continuation `to` says again:
+ *  `When was · born?` in the place of `Where was · born?`. */
+function writtenOtherwise(
+  ctx: MindContext,
+  question: Uint8Array,
+  c: number,
+  to: number,
+): boolean {
+  const W = ctx.space.maxGroup;
+  const form = licenceBytes(ctx, c, true), fact = licenceBytes(ctx, to, true);
+  let [q, f] = [0, 0];
+  for (
+    const { qs, qe, cs } of [
+      ...orderedRuns(ctx, question, form),
+      { qs: question.length, qe: 0, cs: form.length },
+    ]
+  ) {
+    const part = form.subarray(f, cs);
+    if (
+      qs - q >= W && part.length >= W &&
+      unexplainedSpans(
+        part.length,
+        orderedRuns(ctx, part, fact).map(({ qs, qe }): Span => [qs, qe]),
+      ).some(([s, e]) => e - s >= W)
+    ) return true;
+    [q, f] = [qe, cs + qe - qs];
   }
   return false;
 }

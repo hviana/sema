@@ -14,7 +14,7 @@ import { cosine } from "../vec.js";
 import { decodeText } from "./rationale.js";
 import { heldEntity } from "./entities.js";
 import { hubBound, readAllowance } from "./scale.js";
-import { substitutionGrade, useOf } from "./substitution.js";
+import { useOf, useShown } from "./substitution.js";
 import { offsetCanon } from "./align.js";
 import { rNode } from "./trace.js";
 import { read } from "./primitives.js";
@@ -80,7 +80,7 @@ export interface AskedEntry {
   several?: boolean;
   /** No context names one: the facts, read themselves, tell it from the rest. */
   byFacts?: true;
-  /** The use is licensed as an equivalence (`substitutionGrade`). */
+  /** The use is licensed as an equivalence (`useShown`). */
   licensed?: true;
 }
 
@@ -97,7 +97,7 @@ export const none = (): AskedEntry => ({ named: null, spans: new Map() });
  *  answer; the use only RANKS them, below both exact readings:
  *  - the question's own bytes, whole or as what no product has restated yet
  *    (the walk's material) — and in the walk only a use the corpus licenses
- *    (`substitutionGrade`) names a step;
+ *    (`useShown`) names a step;
  *  - `id` the question's own thing (`heldEntity`, learnt whole, once the climb
  *    has shown its points), so it stands as the filler of those contexts —
  *    never a shorter name inside it, nor a fragment it inherited from;
@@ -111,7 +111,7 @@ export const none = (): AskedEntry => ({ named: null, spans: new Map() });
  *    bundles of halos that share the corpus's common company (of
  *    four unrelated continuations the best clears the floor and the margin on a
  *    few percent of single contexts, and on more than one in ten of bundles).  So the use is
- *    evidence only where the corpus licenses it (`substitutionGrade` 2). */
+ *    evidence only where the corpus licenses it (`useShown`). */
 export function byUse(
   ctx: MindContext,
   id: number,
@@ -220,7 +220,7 @@ export function byUse(
     const ranked = [...perRun[k].entries()].sort((x, y) => y[1] - x[1]);
     if (ranked.length < (alone ? 1 : 2)) return [];
     const [n, top] = ranked[0], next = alone ? 0 : ranked[1][1];
-    return alone || (top >= bar && top - next >= bar)
+    return top >= bar && (alone || top - next >= bar)
       ? [{ run: r, best: n, top, next, stored: spanOf[k].get(n)! }]
       : [];
   }).sort((x, y) => (y.top - y.next) - (x.top - x.next));
@@ -232,10 +232,9 @@ export function byUse(
   // them apart is put to the corpus: how far one leads another is chance.
   // A use is a reading of COMPANY, so company cannot license it again: only
   // the corpus's relations can — a minimal pair, or two contexts, one holding
-  // each, that lead to the same continuation (`substitutionGrade` 2).
-  const shown = told.find(({ run: [s, e], stored, top }) =>
-    substitutionGrade(ctx, stored, offsetCanon(ctx, q.subarray(s, e)), top) ===
-      2
+  // each, that lead to the same continuation (`useShown`).
+  const shown = told.find(({ run: [s, e], stored }) =>
+    useShown(ctx, stored, offsetCanon(ctx, q.subarray(s, e)), q)
   );
   const licensed = shown !== undefined;
   const { run, best, top, next } = shown ?? told[0];

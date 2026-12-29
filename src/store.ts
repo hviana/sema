@@ -385,15 +385,13 @@ export interface Store {
    *  transparency: a node gaining a structural parent (fresh mint) or a
    *  continuation edge (link). */
   above(id: NodeId): NodeId | undefined;
-  /** Record a CONTAINMENT edge: `parent` is a chunk the flat window `child`
-   *  OVERLAPS in some deposit — inside it or across its boundary — though
-   *  `child` is not among its kids.  A climb through these rows reaches the
-   *  window's NEIGHBOURHOOD, every context holding such a chunk, not only the
-   *  contexts holding the window (saturation.md).  Kept apart from
-   *  {@link parents} — the
-   *  structural climb is untouched; {@link containersSlice} serves the climbing
-   *  surface of orphan flat branches durably, where a session-local side
-   *  table would be lost on restart.  Idempotent. */
+  /** Record a CONTAINMENT edge: `parent` is the smallest node of some deposit
+   *  that holds the flat window `child` whole, though `child` is not among its
+   *  kids: whatever holds `parent` holds the window.  Kept apart from
+   *  {@link parents} — the structural climb is untouched;
+   *  {@link containersSlice} serves the climbing surface of orphan flat
+   *  branches durably, where a session-local side table would be lost on
+   *  restart.  Idempotent. */
   addContainer(child: NodeId, parent: NodeId): void;
   /** Whether `child` has ANY containment parent — an EXISTS probe that never
    *  unpacks the (occurrence-proportional) packed parents blob. */
@@ -564,30 +562,6 @@ export interface Store {
     cb: (id: NodeId, bytes: Uint8Array) => void,
     fromId?: NodeId,
   ): void;
-
-  // ── constituent sketch (optional capability) ───────────────────────────
-  // The bottom-k MINIMAL CONSTITUENTS of a node's subtree, k derived from the
-  // representation's own capacity (√D — see companyProfile in mind/learning.ts),
-  // selected by identity hash so the choice is a property of each constituent
-  // and never of where it sits in the fold.
-  //
-  // DURABLE DERIVED STATE: computed once, kept, never budgeted. Soundness rests
-  // on the set being INTRINSIC — minimality, `len ≥ W` and non-domination are
-  // properties of the node's own subtree and do not move as the corpus grows, so
-  // a missing sketch is recomputed the same. The one corpus-dependent reading, the hub
-  // exclusion, is deliberately NOT stored: it is applied by the caller at pour
-  // time over the ≤ k candidates.
-  //
-  // Backends that do not implement the pair leave both absent; companyProfile
-  // then recomputes the sketch per pour and simply loses the amortisation.
-
-  /** The stored sketch of `id`, or null when it has never been computed.
-   *  An empty array is a REAL answer (a minimal unit has no constituents) and
-   *  must be distinguished from null. */
-  sketchGet?(id: NodeId): NodeId[] | null;
-  /** Record `ids` as the sketch of `id`.  Idempotent; ids are already sorted
-   *  by the caller's identity hash. */
-  sketchPut?(id: NodeId, ids: readonly NodeId[]): void;
 
   // ── the record and what is derived from it (store.md) ─────────────────
   //
@@ -973,7 +947,7 @@ export abstract class AbstractStore implements Store {
 
   // -- The derived layer (store.md): what the base alone rebuilds --
   /** Delete every derived row — structural reverse index, containment,
-   *  canonical index, sketches, persisted filters — and the derived cursors
+   *  canonical index, persisted filters — and the derived cursors
    *  in the metadata, and empty both vector indexes.  Base rows untouched. */
   protected abstract _dbClearDerived(): void;
   /** Every node stored with a kids list, ascending: (id, kids). */

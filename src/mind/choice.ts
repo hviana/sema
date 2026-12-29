@@ -33,9 +33,10 @@ import {
   heldWithin,
   leadsTo,
 } from "./traverse.js";
-import { damageLeaves, phraseCap } from "../geometry.js";
+import { chainReach, damageLeaves, phraseCap } from "../geometry.js";
 import { hubBound, hubCap, readAllowance } from "./scale.js";
 import { hubWindows, scaffoldSpans } from "./windows.js";
+import { indexOf } from "../bytes.js";
 import { offsetCanon, orderedRuns } from "./align.js";
 import { rNode } from "./trace.js";
 import { read, resolve } from "./primitives.js";
@@ -270,7 +271,8 @@ export function chainNext(ctx: MindContext, id: number): number | undefined {
  *  fact of a thing is asked, and what a piece inherits is of several — `here` in
  *  `Where was the director of …?` is no `The Gentleman from Nowhere`.  A form
  *  learnt whole (`Tell me about X`'s `X`, a defined term) keeps its one
- *  continuation.  A form that is (nearly) the whole question — not a stretch of
+ *  continuation, and of several the best supported, unless the question holds
+ *  what led to it ({@link toldInside}).  A form that is (nearly) the whole question — not a stretch of
  *  it — is not a piece of it: the question says nothing beyond it, so its
  *  continuations answer THIS question. */
 export function answersOtherQuestions(
@@ -282,7 +284,10 @@ export function answersOtherQuestions(
   if (asked === null || asked.of - siteLen < ctx.space.maxGroup) return false;
   const nx = ctx.store.nextFirst(id, 2);
   if (nx.length === 0) return false;
-  if (!heldWithin(ctx, id) && !subjectOfSeveral(ctx, id)) return false;
+  if (
+    !heldWithin(ctx, id) && !subjectOfSeveral(ctx, id) &&
+    !(nx.length > 1 && toldInside(ctx, id, asked.bytes))
+  ) return false;
   if (
     nx.length < 2 && ctx.store.learntWhole(id) &&
     !scaffoldingForm(ctx, id, siteLen)
@@ -300,6 +305,21 @@ export function answersOtherQuestions(
       named.every((fact) =>
         inherits(ctx, id, fact, phraseCap(asked.of, ctx.space.maxGroup))
       );
+}
+
+/** Whether the question writes what leads to `id` beside it: `id` is then what
+ *  the question was told already, and what follows it a hop past that
+ *  ({@link chainNext}). */
+function toldInside(
+  ctx: MindContext,
+  id: number,
+  question: Uint8Array,
+): boolean {
+  return ctx.store.prevFirst(id, chainReach(ctx.space.maxGroup)).some((p) =>
+    p !== id &&
+    ctx.store.contentLen(p, question.length + 1) <= question.length &&
+    indexOf(question, offsetCanon(ctx, read(ctx, p)), 0) >= 0
+  );
 }
 
 /** AN ANSWER TO ANOTHER QUESTION, VOICED BY ANOTHER ROAD: `answer` is a

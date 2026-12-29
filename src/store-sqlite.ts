@@ -147,9 +147,8 @@ CREATE TABLE IF NOT EXISTS kid (
   parent INTEGER NOT NULL,
   PRIMARY KEY (child, parent)
 ) WITHOUT ROWID;
--- CONTAINMENT: the chunks a sub-span flat branch OVERLAPS (inside one, or across
--- a boundary), for children that are not among any parent's kids list.  The
--- climb through them reads a window's neighbourhood.  Kept SEPARATE from kid so
+-- CONTAINMENT: the smallest nodes that HOLD a sub-span flat branch whole, for
+-- children that are not among any parent's kids list.  Kept SEPARATE from kid so
 -- parents() — the structural climb — is untouched; containersSlice() serves the climbing surface of orphan flat
 -- branches durably (a session-local map would be lost on restart).
 -- LOG-STRUCTURED PACKED PAGES: a child's parents are int32-packed blobs split
@@ -195,20 +194,6 @@ CREATE TABLE IF NOT EXISTS canon_bloom (
   bits BLOB NOT NULL,
   n    INTEGER NOT NULL,
   upto TEXT NOT NULL
-);
--- CONSTITUENT SKETCH (Store.sketchGet/sketchPut): the bottom-k minimal
--- constituents of a node's subtree, k = √D, chosen by identity hash.  The blob is
--- a packed int32 little-endian run, already in hash order; an EMPTY blob is a
--- real answer (a minimal unit has no constituents) and a MISSING ROW means
--- "not yet computed" — the two must stay distinguishable, which is why absence
--- is a missing row rather than an empty blob sentinel.  (node:sqlite binds a
--- zero-length Uint8Array as NULL, so the column is nullable and a NULL blob
--- reads back as the empty sketch — the ROW is what records "computed".)
--- Measured on the trained
--- store: 80.8% of nodes sketch EMPTY, mean 1.14 ids, ~72 MB over 15.7M nodes.
-CREATE TABLE IF NOT EXISTS sketch (
-  id  INTEGER PRIMARY KEY,
-  ids BLOB
 );
 -- The derived layer's own cursors (canon.upto, the compaction watermark) and
 -- 'derived.base': the base's next node id and last commit when this layer
@@ -345,8 +330,6 @@ export class SQliteStore extends AbstractStore implements Store {
   private _insCanon: any = null;
   private _selCanon: any = null;
   private _cntCanon: any = null;
-  private _insSketch: any = null;
-  private _selSketch: any = null;
   private _selContentFrom: any = null;
   private _insSnapshot: any = null;
   private _selSnapshot: any = null;
@@ -1333,43 +1316,6 @@ export class SQliteStore extends AbstractStore implements Store {
     );
   }
 
-  // -- Constituent sketch (Store optional capability) --
-
-  sketchGet(id: number): number[] | null {
-    if (!this._selSketch) {
-      this._selSketch = this.derived!.prepare(
-        "SELECT ids FROM sketch WHERE id = ?",
-      );
-    }
-    const row = this._selSketch.get(id) as
-      | { ids: Uint8Array | null }
-      | undefined;
-    if (row === undefined) return null; // never computed — NOT the same as []
-    const b = row.ids;
-    if (b === null || b.byteLength === 0) return []; // computed, no constituents
-    const out: number[] = [];
-    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-    for (let i = 0; i + 4 <= b.byteLength; i += 4) {
-      out.push(dv.getInt32(i, true));
-    }
-    return out;
-  }
-
-  sketchPut(id: number, ids: readonly number[]): void {
-    if (!this._insSketch) {
-      this._insSketch = this.derived!.prepare(
-        "INSERT OR REPLACE INTO sketch (id, ids) VALUES (?, ?)",
-      );
-    }
-    const b = new Uint8Array(ids.length * 4);
-    const dv = new DataView(b.buffer);
-    for (let i = 0; i < ids.length; i++) dv.setInt32(i * 4, ids[i], true);
-    // Join the deferred write transaction (committed by flush/commit), like
-    // canonAdd — a training run writes these in bulk.
-    this._dbBeginTx();
-    this._insSketch.run(id, b);
-  }
-
   canonCount(): number {
     if (!this._cntCanon) {
       this._cntCanon = this.derived!.prepare(
@@ -1503,7 +1449,7 @@ export class SQliteStore extends AbstractStore implements Store {
     this.derived!.exec(
       "DELETE FROM kid; DELETE FROM contain; " +
         "DELETE FROM bloom; " +
-        "DELETE FROM canon; DELETE FROM canon_bloom; DELETE FROM sketch;",
+        "DELETE FROM canon; DELETE FROM canon_bloom;",
     );
     for (const key of DERIVED_META_KEYS) this._dbDeleteMeta(key);
     this._canonBloom = null;

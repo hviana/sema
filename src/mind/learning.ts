@@ -17,7 +17,7 @@ import { windowRarity } from "./windows.js";
 import { SpanHashes } from "../bytes.js";
 import { flatBytesKids } from "../store.js";
 import { rItem, rNode } from "./trace.js";
-import { readAllowance } from "./scale.js";
+import { hubBound } from "./scale.js";
 import {
   dominates,
   estimatorNoise,
@@ -318,7 +318,7 @@ function constituents(ctx: MindContext, id: number, k: number): number[] {
 function companyProfile(ctx: MindContext, id: number): Vec {
   const acc = zeros(ctx.space.D);
   addInto(acc, companySignature(ctx.space, id));
-  const bound = readAllowance(ctx);
+  const bound = hubBound(ctx);
   const k = profileCapacity(ctx.space.D);
   const whole = Math.max(1, ctx.store.contentLen(id));
   const sketch = constituents(ctx, id, k);
