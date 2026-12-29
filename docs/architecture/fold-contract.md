@@ -41,7 +41,8 @@ and the two bytes of a rank; appending moves no cut (`test/194`). A length
 counted from the previous cut, least or most, a rank with a longer memory, or a
 stride inside a segment would carry the phase of what stands before. Nor does
 anything the memory says of a form read where the cut fell: a form is one learnt
-whole (`learntWhole`), and a piece the cut left inherits no edge. Nor does the
+whole (`learntWhole`), and a piece the cut left inherits no edge and, past one
+window, is read by its windows first, like any other stretch. Nor does the
 reading of a question: recognition and the climb's regions sweep its bytes, and
 what is stored draws their borders (`test/194`). A second copy of the rule lets
 the write side and the read side drift without a type error.

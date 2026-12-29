@@ -87,6 +87,9 @@ with two layers (`src/mind/reasoning.ts`):
 
 ## Where the law stops
 
+- **An answer is not rewritten by its parts.** That `good` and `morning` lead on
+  is no ground to say other than the `good morning` taught. Parts are recomposed
+  where the question writes them (`test/15`).
 - **The chart does not carry accounting per item.** It reads the law off its
   items: identity is the key, continuation is a rule existing, closure is the
   goal test.

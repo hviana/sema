@@ -1,11 +1,11 @@
 // attention.ts — Consensus climb / attention pipeline.
 //
-// Every region of the query's perceived tree casts a resonance vote for the
-// context (learnt fact) it best climbs to.  Votes are pooled through the very
-// deduction engine (lightestDerivation) that GraphSearch covers with — so a
-// pooled-evidence decision is one weighted rule of the SAME deduction system,
-// not a hand-rolled tally.  The result is one or more independent points of
-// attention for the rest of the pipeline to follow.
+// Every region of the query — a span one context holds, a form recognised in
+// it — votes for the contexts (learnt facts) that hold it.  Votes are pooled
+// through the very deduction engine (lightestDerivation) that GraphSearch covers
+// with — so a pooled-evidence decision is one weighted rule of the SAME
+// deduction system, not a hand-rolled tally.  The result is one or more
+// independent points of attention for the rest of the pipeline to follow.
 
 import type { Hit } from "../store.js";
 import {
@@ -417,9 +417,10 @@ function serialiseReaches(
 
 // ── Public entry points ───────────────────────────────────────────────────
 
-/** Climb the query's perceived byte regions up the structural DAG via
- *  resonance, pool the evidence, and return only the ROOT points of
- *  attention — those that cleared commitVotes' significance floor. */
+/** Climb the query's regions ({@link collectRegions}, recognised forms) up the
+ *  structural DAG, by resonance where no context holds one, pool the evidence,
+ *  and return only the ROOT points of attention — those that cleared
+ *  commitVotes' significance floor. */
 export async function climbAttention(
   ctx: MindContext,
   query: Uint8Array,
@@ -607,7 +608,8 @@ export async function computeAttention(
       ctx,
       says,
       allVotes.filter((v) => v.end > opening)
-        .map((v) => past(v, opening, ctx.space.maxGroup)),
+        .map((v) => past(v, opening, ctx.space.maxGroup))
+        .filter((v) => v.w > 0),
     );
   }
   return commitVotes(
@@ -664,11 +666,11 @@ const NOWHERE: Readonly<AncestorReach> = {
 };
 
 /** WHAT OF THE QUESTION THE CLIMB WEIGHS: every maximal span of it whose windows
- *  ONE context holds, and the question itself where the store holds it or it has
- *  no such span.  The evidence draws the borders, never the fold, and two spans
- *  may overlap (`steel is ` of one fact and ` is frigid` of another).  A span
- *  votes for the contexts that hold ALL of it: a name every window of which is
- *  common is still the name of one. */
+ *  ONE context holds, or the question itself where a deposit learnt it whole or
+ *  it has no such span.  The evidence draws the borders, never the fold, and two
+ *  spans may overlap (`steel is ` of one fact and ` is frigid` of another).  A
+ *  span votes for the contexts that hold ALL of it: a name every window of which
+ *  is common is still the name of one. */
 export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
   if (query.length === 0) return [];
   const id = resolve(ctx, query);
@@ -679,7 +681,9 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
     ...(id !== null ? { id } : {}),
   };
   const W = ctx.space.maxGroup;
-  if (id !== null || query.length <= W) return [itself];
+  // A form is one learnt whole: a piece the cut left is a stretch like any other.
+  const whole = id !== null && ctx.store.learntWhole(id);
+  if (whole || query.length <= W) return [itself];
   const regions: Region[] = [];
   const N = corpusN(ctx);
   const reachMemo = sharedReachMemo(ctx);
@@ -687,6 +691,7 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
   // contexts hold tells none of them: it is no evidence, and ends no run.
   const windows: Array<{ o: number; id: number; roots: readonly number[] }> =
     [];
+  const rarity = new Float64Array(query.length - W + 2);
   const runs: Array<[number, number]> = [];
   let open = new Map<number, number>();
   let end = 0;
@@ -697,9 +702,9 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
   };
   for (let o = 0; o + W <= query.length; o++) {
     const id = windowAt(ctx, query, o);
-    const { roots, saturated } = id === null
-      ? NOWHERE
-      : edgeAncestors(ctx, id, N, reachMemo);
+    const reach = id === null ? NOWHERE : edgeAncestors(ctx, id, N, reachMemo);
+    const { roots, saturated } = reach;
+    rarity[o + 1] = rarity[o];
     if (saturated) continue;
     const still = new Map(
       roots.map((r) => [r, o <= end ? open.get(r) ?? o : o]),
@@ -708,6 +713,7 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
     open = still;
     if (id === null || roots.length === 0) continue;
     windows.push({ o, id, roots });
+    rarity[o + 1] += idfOf(reach, N);
     end = o + W;
   }
   close();
@@ -729,7 +735,14 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
       const held = new Set(windows[i].roots);
       roots = roots.filter((r) => held.has(r));
     }
-    regions.push({ start, end: stop, known: true, id: rarest.id, roots });
+    regions.push({
+      start,
+      end: stop,
+      known: true,
+      id: rarest.id,
+      roots,
+      rarity,
+    });
   }
   return regions.length > 0 ? regions : [itself];
 }
@@ -742,21 +755,43 @@ function separatePlaces(length: number, W: number): number {
   return Math.max(1, Math.floor((length + W) / (2 * W)));
 }
 
+/** WHAT A SPAN SAYS, in places: of one the store holds whole, the separate ones
+ *  it is.  Of one read by its windows, what they do: each byte the mean rarity of
+ *  those that stand on it, the measure the licence weighs a form by (`held.ts`),
+ *  so a common phrase is no rarer for one chance byte beside it; and `W` of them,
+ *  as many as stand on a byte, make a place, so one that agrees alone is little. */
+function saidOver(
+  start: number,
+  end: number,
+  W: number,
+  rarity?: Float64Array,
+): number {
+  const places = separatePlaces(end - start, W);
+  if (rarity === undefined) return places;
+  const windows = end - start - W + 1;
+  return windows <= 0 ? 0 : (rarity[start + windows] - rarity[start]) *
+    Math.min(1 / W, places / windows);
+}
+
 /** What a vote still says past the opening every anchor shares: what straddles
- *  its end stands past it alone, and weighs the places it has there. */
+ *  its end stands past it alone, and says what it does there. */
 function past(vote: RegionVote, opening: number, W: number): RegionVote {
   const beyond = ([s, e]: readonly [number, number]): [number, number] => [
     e > opening ? Math.max(s, opening) : s,
     e,
   ];
   const [start, end] = beyond([vote.start, vote.end]);
-  const was = vote.places ?? 1;
-  const places = Math.min(was, separatePlaces(end - start, W));
+  const { places, rarity } = vote;
   return {
     ...vote,
     start,
-    places,
-    w: vote.w * places / was,
+    ...(places !== undefined
+      ? {
+        places: separatePlaces(end - start, W),
+        w: vote.w * saidOver(start, end, W, rarity) /
+          saidOver(vote.start, end, W, rarity),
+      }
+      : {}),
     ...(vote.parts !== undefined ? { parts: vote.parts.map(beyond) } : {}),
   };
 }
@@ -949,7 +984,10 @@ export async function voteRegions(
     }
 
     const idf = idfOf(reach, N);
-    if (idf <= 0) {
+    const rarity = canonicalUsable ? regions[ri].rarity : undefined;
+    const says = saidOver(start, end, W, rarity) *
+      (rarity === undefined ? idf : 1);
+    if (idf <= 0 || says <= 0) {
       recordRegion("nonpositive-idf", {
         selected,
         reachNode: voter.id,
@@ -1009,14 +1047,14 @@ export async function voteRegions(
       }
     }
 
-    const places = separatePlaces(end - start, W);
-    const w = (voter.mutual * idf * places) / reach.roots.length;
+    const w = (voter.mutual * says) / reach.roots.length;
     regionVotes.push({
       start,
       end,
       roots: reach.roots,
       w,
-      places,
+      places: separatePlaces(end - start, W),
+      rarity,
     });
     if (ctx.trace) {
       regionVoter[ri] = { id: voter.id, score: voter.score, w: idf };

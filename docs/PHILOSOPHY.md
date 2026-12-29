@@ -300,21 +300,23 @@ That is attention's job, the consensus climb (`attention.ts`). It asks every
 part of the question which stored contexts it belongs to, and keeps those where
 independent parts agree.
 
-1. **Regions.** Every part of the question has a voice: each longest span of it
-   whose windows one stored context holds. What is stored draws the borders, not
-   the question's own cuts.
-2. **Lookup.** Such a span votes for the contexts that hold all of it. Where the
-   question has none, it is read whole: it searches by gist, and is weighed on
-   the bytes of what it finds. What it finds is only alike, so it votes only
-   when one conclusion fits it better than every other, by more than is put down
-   to chance.
+1. **Regions.** Every part of the question has a voice: each site, and each
+   longest span of it whose windows one stored context holds. What is stored
+   draws the borders, not the question's own cuts.
+2. **Lookup.** Each votes for the contexts that hold all of it. A question
+   learnt whole, or with no such span, is read whole, and where no context is
+   known to hold it, searches by gist and is weighed on the bytes of what it
+   finds. That is only alike, so it votes only when one conclusion fits it
+   better than every other, by more than is put down to chance.
 3. **Climb.** Each region climbs the DAG, through parents and containers, to the
    stored contexts it reaches, and abstains where they are more than `√N`.
 4. **Weigh by rarity.** A region that reaches `c` of `N` contexts weighs
    `ln(N/c)`, shared among those it votes for, once for each separate place it
-   covers. The fewer contexts a part belongs to, the more it says about which
-   one is meant. This is inverse document frequency, read over structure, at
-   every scale and with no list of words.
+   covers. A span says only what its windows do, so a common phrase is no rarer
+   for a chance byte beside it, and one window agreeing alone says little. The
+   fewer contexts a part belongs to, the more it says about which one is meant.
+   This is inverse document frequency, read over structure, at every scale and
+   with no list of words.
 5. **Agree.** Independent regions add, each part of the question counted once,
    by the vote that weighs it most. Overlapping regions are not several
    witnesses. Independent here means saying different parts of the question;

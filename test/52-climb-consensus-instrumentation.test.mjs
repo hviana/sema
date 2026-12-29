@@ -15,6 +15,7 @@ import { climbAttentionAll } from "../dist/src/mind/attention.js";
 import { Rationale } from "../dist/src/mind/rationale.js";
 
 const enc = (s) => new TextEncoder().encode(s);
+const latin = (b) => String.fromCharCode(...b);
 const mk = (seed = 1) =>
   new Mind({ seed, store: new SQliteStore({ path: ":memory:" }) });
 
@@ -354,6 +355,44 @@ test("a region's vote does not die with an orphan top hit", async () => {
   assert.ok(fb, "the orphan top hit hands the vote on");
   assert.equal(fb.inputs[0].role, "orphan-anchor");
   await m.store.close();
+});
+
+test("what a question names outweighs its common frame and what matches by chance", async () => {
+  // Bytes of no text, few enough values that a window of the question often
+  // stands somewhere by chance: beside the frame many contexts share, it makes a
+  // stretch only one of them holds; alone, it is held by one that says nothing
+  // else of the question.
+  let s = 20;
+  const next = (n) => (s = (s * 48271) % 2147483647) % n;
+  const some = (n) => Array.from({ length: n }, () => 200 + next(12));
+  const frame = Array.from({ length: 13 }, (_, i) => 100 + i);
+  const bytes = (...parts) => Uint8Array.from(parts.flat());
+  for (const others of [0, 800]) {
+    const mind = mk();
+    const names = Array.from({ length: 30 }, () => some(6 + next(3)));
+    await mind.ingest([
+      ...Array.from({ length: 60 }, () => {
+        const thing = some(7);
+        return [bytes(some(4), frame, thing), bytes(thing)];
+      }),
+      ...names.map((n) => [bytes(n), bytes(some(9), n)]),
+      ...Array.from(
+        { length: others },
+        () => [bytes(some(20)), bytes(some(6))],
+      ),
+    ]);
+    let first = 0;
+    for (const name of names) {
+      const asked = bytes(some(4), frame, name);
+      const [point] = await mind.climbAttention(asked, 16);
+      if (latin(mind.store.bytes(point.anchor)) === latin(bytes(name))) first++;
+    }
+    assert.ok(
+      first >= names.length * 0.9,
+      `the thing named comes first: ${first} of ${names.length}, ${others} others`,
+    );
+    await mind.store.close();
+  }
 });
 
 test("a span of the question is one form's, and two forms' are two", async () => {

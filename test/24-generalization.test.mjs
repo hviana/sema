@@ -167,19 +167,15 @@ const SYS =
 
 /** A two-topic query that measures the MECHANISM, not a tiling coincidence.
  *
- *  Consensus counts one vote per REGION, and regions are the perceived tree's
- *  interior nodes — so how many votes a topic raises depends on how many
- *  pieces the content cuts happen to split its text into.  The previous query
- *  ("...gender equality at work, and also the 1992 Dream Team.") referred to
- *  each topic by a PARAPHRASE, and the two paraphrases tiled unequally: the
- *  first raised 9 regions, the second 2, for evidence that is otherwise
- *  comparable.  It committed two roots under one fold and one under another —
- *  it was measuring segmentation luck, and passing by it.
+ *  Consensus counts what each REGION says, and a region is a span of the query
+ *  one stored context holds — so a PARAPHRASE of a topic ("gender equality at
+ *  work") says less than its trained phrase, for evidence that is otherwise
+ *  comparable.
  *
  *  This query names both topics with their TRAINED phrases, in the same
  *  grammatical frame, so each contributes comparable evidence by
  *  construction.  {@link assertComparableEvidence} then checks that premise
- *  explicitly: if a future change unbalances the tiling, these tests say so
+ *  explicitly: if a future change unbalances the two, these tests say so
  *  in as many words instead of failing as a mysterious root count. */
 const TWO_TOPIC_QUERY = SYS +
   "Tell me about gender equality in the workplace and about the 1992 " +
