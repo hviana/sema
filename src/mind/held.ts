@@ -995,17 +995,24 @@ export class Held {
     });
   }
 
-  /** Whether the memory holds most of what a part of the question says. */
-  private isHeld([s, e]: Span): boolean {
-    const { ctx, W, question, weight } = this, held: Span[] = [];
+  /** What of a part of the question the memory holds. */
+  private heldOf([s, e]: Span): Span[] {
+    const { ctx, W, question } = this, held: Span[] = [];
     for (let o = s; o + W <= e; o++) {
       if (windowAt(ctx, question, o) !== null) held.push([o, o + W]);
     }
-    return 2 * sum(weight, unionSpans(held)) > sum(weight, [[s, e]]);
+    return unionSpans(held);
+  }
+
+  /** Whether the memory holds most of what a part of the question says. */
+  private isHeld(part: Span): boolean {
+    const { weight } = this;
+    return 2 * sum(weight, this.heldOf(part)) > sum(weight, [part]);
   }
 
   /** Whether a step that says `said` pays what is owed past `told`: most of what a
-   *  part of it says, two windows at least. */
+   *  part of it says that the memory holds, two windows at least: what it never
+   *  met no step could say. */
   tellsPast(
     said: Uint8Array,
     told: readonly Uint8Array[],
@@ -1017,7 +1024,7 @@ export class Held {
       .some((part) => {
         const paid = clipped([part], by(said));
         return spanBytes(paid) >= twoQuanta(this.W) &&
-          2 * sum(weight, paid) >= sum(weight, [part]);
+          2 * sum(weight, paid) >= sum(weight, this.heldOf(part));
       });
   }
 
