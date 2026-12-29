@@ -8,7 +8,7 @@ import { concatBytes, indexOf } from "../bytes.js";
 import type { MindContext } from "./types.js";
 import { resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
-import { answers, contains } from "./traverse.js";
+import { answers } from "./traverse.js";
 import { offsetCanon } from "./align.js";
 import { bestHaloMate } from "./match.js";
 import { hubBound } from "./scale.js";
@@ -24,7 +24,7 @@ interface Voice {
 
 /** Whether what the asker wrote already holds the form `id`. */
 function holds(ctx: MindContext, voice: Voice, id: number): boolean {
-  if (voice.node === id || contains(ctx, voice.node, id)) return true;
+  if (voice.node === id) return true;
   const form = ctx.store.bytesPrefix(id, voice.bytes.length + 1);
   return form.length <= voice.bytes.length &&
     indexOf(offsetCanon(ctx, voice.bytes), offsetCanon(ctx, form), 0) >= 0;
@@ -150,7 +150,6 @@ export async function articulate(
     voicedSites,
     noLicence(),
     ans.leaves,
-    ans.splits,
     substitutions,
     undefined,
     ctx.trace ? (steps) => traceDerivation(ctx, steps) : undefined,

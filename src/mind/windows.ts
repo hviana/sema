@@ -245,13 +245,11 @@ function oldestContextsOf(
  *  context that is neither `point` nor `voiced`, holds neither, lies in neither
  *  and leads to neither.  No index says who holds a span longer
  *  than a window, so holders are proposed by climbing and decided by their
- *  bytes, under the response's equivalence.  The climb starts from the smallest
- *  node of `point`'s own tree that holds the span (every context
- *  above it does too) and from the rarest window of each spelling — the
- *  question's, its canonical form, `point`'s own — since the holders under
- *  the equivalence are their union.  Breadth first, at most
- *  `max(√N, W²)·W` nodes: a frontier left unread past them is commonness past
- *  the hub, which singles nothing out (saturation.md).
+ *  bytes, under the response's equivalence.  The climb starts from the rarest
+ *  window of each spelling — the question's, its canonical form, `point`'s own —
+ *  since the holders under the equivalence are their union.  Breadth first, at
+ *  most `max(√N, W²)·W` nodes: a frontier left unread past them is commonness
+ *  past the hub, which singles nothing out (saturation.md).
  *
  *  `told` asks who SAYS it instead: a holder is what somebody else led to, for
  *  what is told is told of something.
@@ -276,7 +274,7 @@ export function heldElsewhere(
   const pB = form(point);
   const vB = form(voiced);
   const raws = [span, ...beside].map(([s, e]) => question.subarray(s, e));
-  const all = raws.map((raw) => offsetCanon(ctx, raw)), [sp] = all;
+  const all = raws.map((raw) => offsetCanon(ctx, raw));
   const seen = new Set<number>();
   const frontier: number[] = [];
   const push = (x: number): void => {
@@ -285,18 +283,6 @@ export function heldElsewhere(
       frontier.push(x);
     }
   };
-  let x = point;
-  for (;;) {
-    const next = ctx.store.get(x)?.kids?.find((k) =>
-      indexOf(form(k), sp, 0) >= 0
-    );
-    if (next === undefined) break;
-    x = next;
-  }
-  if (indexOf(form(x), sp, 0) >= 0) {
-    seen.add(x);
-    for (const p of ctx.store.parentsFirst(x, budget)) push(p);
-  }
   const pRaw = read(ctx, point, cap);
   const own = all.map((sp) => {
     const at = indexOf(pB, sp, 0);

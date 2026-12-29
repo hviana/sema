@@ -7,7 +7,7 @@
 // grammar's delimiters — collected HERE, once, so no other module hardcodes a
 // character class of its own.  Everything above this floor (which spans name
 // operations, where terms begin and end, what an expression means) is resolved
-// from the operation registry, the host's geometric segmentation, or resonance.
+// from the operation registry or resonance.
 
 /** An ASCII decimal digit. */
 export const isDigitByte = (c: number): boolean => c >= 0x30 && c <= 0x39;
@@ -106,8 +106,7 @@ export function matchBracket(
 }
 
 /** The maximal non-whitespace runs of `bytes` within [from, to) — the spacing
- *  floor's reading of "the tokens", shared by the structural host's segmenter
- *  and the parser's term lexing so neither re-implements the walk. */
+ *  floor's reading of "the tokens". */
 export function nonSpaceRuns(
   bytes: Uint8Array,
   from = 0,

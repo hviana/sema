@@ -90,28 +90,14 @@ export interface Conversation {
  *
  *  Memos persist across turns so the inference pipeline does not
  *  re-process the prefix.  Content-keyed (latin1) — each turn's fresh
- *  {@code Uint8Array} would never hit an object-identity key.
- *
- *  {@link resolvedSubtrees} caches foldTree resolutions at the Sema-node
- *  level.  When the pyramid reuses prefix subtrees (identical objects),
- *  foldTree recovers their ids without touching the store.  A walk that
- *  passes no `visit` callback can stop at a cached subtree outright and is
- *  O(suffix); a walk that DOES pass one — recognition and attention both do —
- *  still descends in full and spends O(context), banking the elided store
- *  probes rather than an elided traversal.  That asymmetry is deliberate and
- *  load-bearing: see foldTree in primitives.ts. */
+ *  {@code Uint8Array} would never hit an object-identity key. */
 interface ConversationData {
   tree: Sema;
   bytes: Uint8Array;
   boundaries: number[];
   /** The plain fold's reusable segment state (see {@link ContentFold}).  A
    *  grown context reuses every content segment it already folded and folds
-   *  only the new turn — O(turn) instead of O(context) — and, because the
-   *  reused segments are the SAME Sema objects, `resolvedSubtrees` (keyed by
-   *  node identity) hits across turns, so recognition recovers the prefix's
-   *  ids without re-probing the store for any of them.  It still WALKS the
-   *  prefix — it must, or it would emit fewer sites on a warm cache than a
-   *  cold one (see foldTree) — so the saving is in probes, not in traversal.
+   *  only the new turn: O(turn) instead of O(context).
    *  Undefined until the first grow.
    *
    *  No turn boundaries are involved: reuse comes from content cuts being
@@ -123,7 +109,6 @@ interface ConversationData {
   perceiveMemo: Map<string, Sema>;
   recogniseMemo: Map<string, Recognition>;
   climbMemo: Map<string, Map<string, AttentionRead>>;
-  resolvedSubtrees: WeakMap<Sema, { id: number; len: number }>;
   /** The store state and the canonicalizer the recognition and attention
    *  memos were read under: a write between turns, or a turn of another
    *  modality, makes them a cache of another reading, so they are dropped
@@ -152,12 +137,7 @@ import {
   leadsSomewhere,
 } from "./traverse.js";
 import { follow } from "./match.js";
-import {
-  recognise,
-  recognitionWithin,
-  segment,
-  thingsIn,
-} from "./recognition.js";
+import { recognise, recognitionWithin, thingsIn } from "./recognition.js";
 import { meaningOf } from "./resonance.js";
 import {
   attentionWithin,
@@ -327,13 +307,6 @@ export class Mind implements MindContext {
   /** Memo of perceive() — content-keyed.  See {@link MindContext.perceiveMemo}. */
   perceiveMemo: Map<string, import("../sema.js").Sema> | null = null;
 
-  /** Subtree-resolution cache.  See {@link MindContext._resolvedSubtrees}. */
-  _resolvedSubtrees:
-    | WeakMap<
-      import("../sema.js").Sema,
-      { id: number; len: number }
-    >
-    | null = null;
   answeredSpans: ReadonlyArray<readonly [number, number]> = [];
   currentTurnStart = 0;
 
@@ -419,15 +392,11 @@ export class Mind implements MindContext {
   recogniseSpan(bytes: Uint8Array): {
     sites: ReadonlyArray<Site>;
     leaves: ReadonlyArray<Leaf>;
-    splits: ReadonlySet<number>;
-    starts: ReadonlySet<number>;
   } {
     const r = recognise(this, bytes);
     return {
       sites: r.sites,
       leaves: r.leaves,
-      splits: r.splits,
-      starts: r.starts,
     };
   }
 
@@ -541,10 +510,7 @@ export class Mind implements MindContext {
    *  serves BOTH entry points: `respond` takes fresh per-response memos,
    *  `respondTurn` passes its conversation, whose memos persist across turns
    *  (content-keyed, so the previous turn's results are found by this turn's
-   *  sub-span calls) and whose `resolvedSubtrees` spares foldTree the store
-   *  probes for every prefix subtree — and, for walks that pass no visitor,
-   *  the descent as well.  One pair for
-   *  both, so a memo added serves both. */
+   *  sub-span calls).  One pair for both, so a memo added serves both. */
   private beginResponse(
     inspectRationale?: InspectRationale,
     canon?: Canon | null,
@@ -564,7 +530,6 @@ export class Mind implements MindContext {
     this.climbMemo = conv ? conv.climbMemo : new Map();
     this.recogniseMemo = conv ? conv.recogniseMemo : new Map();
     this.perceiveMemo = conv ? conv.perceiveMemo : new Map();
-    this._resolvedSubtrees = conv ? conv.resolvedSubtrees : null;
     // Inference is a pure function of cumulative bytes. Conversation
     // boundaries remain persistence/API metadata and must not select a
     // different mechanism path than respond() on the identical byte stream.
@@ -623,7 +588,6 @@ export class Mind implements MindContext {
     this.climbMemo = null;
     this.recogniseMemo = null;
     this.perceiveMemo = null;
-    this._resolvedSubtrees = null;
     this.answeredSpans = [];
     this.currentTurnStart = 0;
     this.canon = null;
@@ -706,7 +670,6 @@ export class Mind implements MindContext {
     const outer = {
       climbMemo: this.climbMemo,
       recogniseMemo: this.recogniseMemo,
-      _resolvedSubtrees: this._resolvedSubtrees,
       answeredSpans: this.answeredSpans,
       currentTurnStart: this.currentTurnStart,
       _edgeGuide: this._edgeGuide,
@@ -729,10 +692,9 @@ export class Mind implements MindContext {
     if (recognised !== undefined) {
       this.recogniseMemo.set(
         key,
-        recognitionWithin(this, recognised, query, a, b),
+        recognitionWithin(recognised, query, a, b),
       );
     }
-    this._resolvedSubtrees = null;
     this.answeredSpans = [];
     this.currentTurnStart = 0;
     this._edgeGuide = null;
@@ -913,7 +875,6 @@ export class Mind implements MindContext {
       perceiveMemo: new Map(),
       recogniseMemo: new Map(),
       climbMemo: new Map(),
-      resolvedSubtrees: new WeakMap(),
       memoKey: this._structMemoKey,
       memoCanon: null,
     });
@@ -1001,8 +962,7 @@ export class Mind implements MindContext {
     // The tree `perceive(grown)` builds, and the one the DEPOSIT path folded when
     // it learnt these bytes: what lets a cumulative context resolve to its
     // trained node.  Content cuts are stable under append, so the fold reuses
-    // every segment left of the new turn as the SAME object, and that object
-    // identity is what `resolvedSubtrees` needs in order to hit at all.
+    // every segment left of the new turn.
     // `data.boundaries` is API metadata, never a fold instruction.
     const folded = contentFoldIncremental(
       this.alphabet,
@@ -1172,8 +1132,6 @@ export class Mind implements MindContext {
     return {
       meaningOf: async (bytes, anchors) => meaningOf(this, bytes, anchors),
       continuation: (bytes) => this.groundedContinuation(bytes),
-      segment: (bytes) =>
-        segment(this, bytes).map((s) => ({ i: s.start, j: s.end })),
       get reach() {
         return mind.space.maxGroup;
       },
@@ -1268,8 +1226,8 @@ export class Mind implements MindContext {
    *  - the structural reverse index and the dedup filter, from the nodes;
    *  - containment, from every whole's stored tree (`reindexContainment`);
    *  - the content index, by the rule ingestion follows with no budget: every
-   *    edge endpoint's subtree, every whole, its parts, every halo holder and
-   *    every bridge, under gists folded from the stored nodes (`storedGist`);
+   *    edge endpoint, every halo holder and every whole, each with its subtree,
+   *    and every bridge, under gists folded from the stored nodes (`storedGist`);
    *  - the halo index, from the accumulators;
    *  - the canonical-form index, from scratch.
    *
@@ -1291,8 +1249,8 @@ export class Mind implements MindContext {
     store.markDerivedCurrent();
   }
 
-  /** Put into the vector indexes what they lack of the base: every target with
-   *  its subtree, every whole with its children, every bridge, every halo. */
+  /** Put into the vector indexes what they lack of the base: every target and
+   *  every whole with its subtree, every bridge, every halo. */
   private async reindex(wholes: readonly number[]): Promise<void> {
     const store = this.store;
     const memo = new BoundedMap<number, Vec>(
@@ -1301,7 +1259,7 @@ export class Mind implements MindContext {
     );
     const put = (id: number): boolean =>
       store.reindexGist(id, () => storedGist(this, id, memo));
-    store.eachTarget((root) => {
+    const putSubtree = (root: number): void => {
       const stack = [root], seen = new Set<number>(stack);
       while (stack.length > 0) {
         const id = stack.pop()!;
@@ -1315,11 +1273,9 @@ export class Mind implements MindContext {
           }
         }
       }
-    });
-    for (const id of wholes) {
-      put(id);
-      for (const k of store.get(id)?.kids ?? []) if (k >= 0) put(k);
-    }
+    };
+    store.eachTarget(putSubtree);
+    for (const id of wholes) putSubtree(id);
     store.eachBridge(put);
     await store.reindexHalos();
   }

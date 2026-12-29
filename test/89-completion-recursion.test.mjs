@@ -1,12 +1,10 @@
-// 89-completion-recursion.test.mjs — the completion recursion must be
-// OUTPUT-SENSITIVE.
+// 89-completion-recursion.test.mjs — a question that enters the graph at a hub
+// must be OUTPUT-SENSITIVE.
 //
 // bounded-reads.md: no per-query read grows with the corpus.  Each read is
 // capped (nextFirst, bytesPrefix, …); this file pins their NUMBER.
-// `recompleteNode` (src/mind/graph-search.ts) re-covers a produced node by
-// calling `solve` recursively, and each nested solve builds its own agenda and
-// chart.  "Distinct node ids are finite" would bound that by the corpus, which
-// is the bound the law forbids: a short hub (`hi`) would re-enter itself through
+// "Distinct node ids are finite" would bound the search by the corpus, which is
+// the bound the law forbids: a short hub (`hi`) would re-enter itself through
 // every opener that begins with it.
 //
 // 14-scaling.test.mjs asserts the same law, over disjoint corpora and a query
@@ -16,7 +14,7 @@
 // THE CORPUS.  Real English fragments taken from the repo's own code comments
 // and recombined, plus the query deposited as a standalone context with several
 // continuations (what makes a greeting a hub in real dialogue).  Synthetic
-// generators do not reach the recursion: chains stop after two rungs, and dense
+// generators do not reach that shape: chains stop after two rungs, and dense
 // graphs never reach a fixpoint.  Nothing is added to the tree for it.
 //
 // MEASURED on the deterministic public counters (mind.lastCost).
@@ -119,12 +117,12 @@ function logLogSlope(sizes, ys) {
 // `corpus(n)` emits two pairs per turn plus the eight hub pairs.
 const SIZES = [750, 1000, 1500];
 
-test("completion recursion: per-query work does not grow with the corpus", async () => {
+test("a question at a hub: per-query work does not grow with the corpus", async () => {
   assert.ok(
     FRAG.length > 4000,
     `only ${FRAG.length} prose fragments found in the source comments — this ` +
       `test draws its corpus from src/**/*.ts and test/**/*.mjs; with the ` +
-      `comments gone it can no longer exercise the completion recursion at all`,
+      `comments gone it can no longer exercise a hub at all`,
   );
 
   const searches = [], pops = [], answers = [], secs = [];
@@ -145,7 +143,7 @@ test("completion recursion: per-query work does not grow with the corpus", async
     await store.close();
   }
 
-  console.log("    completion recursion vs corpus size (fixed 3-byte query):");
+  console.log("    a hub vs corpus size (fixed 3-byte query):");
   SIZES.forEach((n, i) =>
     console.log(
       `      pairs=${String(n * 2 + 8).padStart(5)}  searches=${
@@ -154,7 +152,7 @@ test("completion recursion: per-query work does not grow with the corpus", async
     )
   );
 
-  // NON-VACUITY.  If the corpus stopped reaching the recursion, every counter
+  // NON-VACUITY.  If the corpus stopped reaching the search, every counter
   // would be flat at zero and the growth assertions below would pass while
   // proving nothing.  A test that can go green by not exercising the code is
   // worse than no test, so this fails loudly instead.
@@ -197,14 +195,14 @@ test("completion recursion: per-query work does not grow with the corpus", async
 
   // THE LAW.  k ≈ 0 is flat, k ≈ 1 is linear in the corpus — the bound
   // bounded-reads.md forbids outright.  `searches` counts nested solve() calls,
-  // which is the recursion itself and nothing else, so it gets
+  // which is the search itself and nothing else, so it gets
   // 14-scaling.test.mjs's stricter 0.6 bar.
   assert.ok(
     kSearches < 0.6,
     `nested searches grew with exponent k=${kSearches.toFixed(2)} in corpus ` +
       `size (${searches.join(" → ")}) — each ` +
       `nested solve() builds its own agenda and chart, so this is the ` +
-      `completion recursion doing work the answer never asked for`,
+      `the search doing work the answer never asked for`,
   );
   // A LOOSER BAR, FOR A REASON. `searchPops` aggregates the TOP-LEVEL cover's
   // agenda too, and that one legitimately carries some corpus sensitivity: a

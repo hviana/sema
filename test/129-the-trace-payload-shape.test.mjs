@@ -85,7 +85,6 @@ const REGION = [
   "annQueried",
   "canonicalId",
   "canonicalUsable",
-  "chunk",
   "idf",
   "index",
   "known",

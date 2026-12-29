@@ -56,7 +56,7 @@ const FIVE = [
     query: "eva director country capital mayor party",
   },
   {
-    name: "nested completion (test/98)",
+    name: "a completion whose parts lead on",
     pairs: [["a", "p q"], ["p", "r"], ["q", "s"], ["r s", "m n"]],
     query: "a",
   },

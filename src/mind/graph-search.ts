@@ -23,12 +23,10 @@ import {
   type Rule,
 } from "../derive/src/index.js";
 import type { Store } from "../store.js";
-import { atomIsHub } from "../geometry.js";
-import { bytesEqual, concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
+import { concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
 import type { GraphSearchHost } from "./types.js";
 
 import { ALL } from "./types.js";
-import { corpusN } from "./scale.js";
 
 /** A recognised form: a span of the query that names a node already in the
  *  store. `payload` is that node id. */
@@ -105,13 +103,6 @@ export type GItem =
     cover: boolean;
     rec: boolean;
     node?: number;
-    /** Set on the out emitted at a chain's GENUINE FIXPOINT — the one span kind a
-     *  recursive re-cover ({@link GraphSearch.recompleteNode}) may deepen.  The
-     *  re-cover does NOT run here: this marks the span as eligible, and
-     *  {@link GraphSearch.deepen} runs it afterwards on the spans the lightest
-     *  derivation actually CHOSE.  Part of {@link key}, because it decides
-     *  whether the span's final bytes may still change. */
-    fix?: boolean;
     /** Set on the out DERIVE-THROUGH produced: a produced fact's own contained
      *  entity (the subject the query never named) combined with the query's tail
      *  named a learned key, and that key's continuation is this out.  Part of
@@ -170,10 +161,6 @@ export interface Seg {
   bytes: Uint8Array;
   rec: boolean;
   node?: number;
-  /** See the `fix` field of the "out" {@link GItem} — this span ended a chain at
-   *  a genuine fixpoint, so it is the one span kind a recursive re-cover may
-   *  still deepen.  Consumed by {@link GraphSearch.deepen}. */
-  fix?: boolean;
 }
 
 /** The BYTE TERM of a derivation's cost: how many bytes its bridge rule charged
@@ -215,7 +202,6 @@ function readCover(derivation: Derivation<GItem>): Seg[] {
         bytes: out.bytes,
         rec: out.rec,
         node: out.node,
-        fix: out.fix,
       });
     }
     node = node.premises[0];
@@ -278,7 +264,6 @@ export type DerivationMove =
   | "voice" // form→out emitting an asker-voice substitute (articulation)
   | "ground" // form→out: a chain reached its terminal answer
   | "splice-connector" // out+out→out joined by a learnt connector (the in-search bridge)
-  | "split" // out→out cut at a sub-leaf form boundary
   | "fuse" // out+out→out: adjacent fragments recomposed toward a learned form
   | "recompose" // out+out→form: a fused pair that names an edge-bearing node
   | "derive-through" // out→out: a produced fact's own contained subject + the query's tail names a learned key (derive the answer through the fact)
@@ -288,7 +273,7 @@ export type DerivationMove =
 
 /** The chart's canonical key — an item's boundary signature (see
  *  {@link DeductionSystem.key}).  Module-level because the join license
- *  ({@link GraphSearch.solve}) names facts by the same key the chart does. */
+ *  ({@link GraphSearch.cover}) names facts by the same key the chart does. */
 function chartKey(it: GItem): string {
   if (it.kind === "cover") return "c" + it.p;
   if (it.kind === "form") {
@@ -297,8 +282,8 @@ function chartKey(it: GItem): string {
     }`;
   }
   return `o${it.i}.${it.j}.${it.cover ? 1 : 0}.${it.rec ? 1 : 0}.${
-    it.fix ? 1 : 0
-  }.${it.throughFact ? 1 : 0}.${it.node ?? -1}.${latin1(it.bytes)}`;
+    it.throughFact ? 1 : 0
+  }.${it.node ?? -1}.${latin1(it.bytes)}`;
 }
 
 /** The facts a derivation STANDS ON — every node-bearing `out` in its proof
@@ -419,9 +404,8 @@ function classifyMove(
       return articulating ? "voice" : "ground";
     }
     if (p.kind === "out" && conclusion.kind === "out") {
-      // A JOIN derives through a produced fact's own contained subject; a plain
-      // single-premise out→out is the byte-level split.
-      return conclusion.throughFact ? "derive-through" : "split";
+      // A JOIN derives through a produced fact's own contained subject.
+      return "derive-through";
     }
     return "step";
   }
@@ -499,19 +483,16 @@ export class GraphSearch {
     private readonly store: Store,
     private readonly maxGroup: number,
     /** The host whose capabilities the search consults: resolve (canonical node
-     *  id of a byte span), recogniseSpan (content-addressed graph lookup for
-     *  recursive completion), and chooseNext (distributional-evidence edge
+     *  id of a byte span), recogniseSpan (the forms a produced fact holds, for
+     *  the join), and chooseNext (distributional-evidence edge
      *  disambiguation when a recognised form has multiple continuations). */
     private readonly host: GraphSearchHost,
   ) {}
 
   /** What a form the question holds leads to: of several continuations, the one
    *  the evidence prefers (choice.ts, `chooseNext`). */
-  private nextOf(node: number, reached: boolean): number | undefined {
+  private nextOf(node: number): number | undefined {
     const nx = this.store.nextFirst(node, 2);
-    // A form of what was reached is a link of a chain: at a fork the question
-    // names nothing of, nothing says which way.
-    if (reached && nx.length > 1) return this.host.chainNext?.(node);
     return (nx.length > 1 ? this.host.chooseNext?.(node) : undefined) ?? nx[0];
   }
 
@@ -521,12 +502,11 @@ export class GraphSearch {
    *  grounding decider compares against the other mechanisms' candidates —
    *  or null if the query cannot be covered.
    *
-   *  The search runs on the query's tree leaves, not flat bytes — leaf-level
-   *  cover axioms, recognised forms as graph entry points — and discovers
-   *  cross-leaf forms by fusing adjacent fragments on demand (the only
-   *  byte-processing it does, and only where a derivation needs it).  When
-   *  `substitutions` is given, recognised forms emit substitute bytes directly
-   *  (cost 0) — articulation splicing the asker's wording in.
+   *  The search enters the graph at the recognised forms, over cover axioms of
+   *  the query's atoms, and finds the forms that rewritten parts write together
+   *  by fusing adjacent fragments on demand.  When `substitutions` is given,
+   *  recognised forms emit substitute bytes directly (cost 0) — articulation
+   *  splicing the asker's wording in.
    *
    *  Any learnt connector between two rewrites is spliced IN by the in-search
    *  connector rule (see {@link outRules}), so the returned spans already carry
@@ -538,90 +518,27 @@ export class GraphSearch {
     sites: ReadonlyArray<Site>,
     concepts: ConceptLicence,
     leaves: ReadonlyArray<Leaf>,
-    splits: ReadonlySet<number>,
     substitutions?: ReadonlyMap<number, Uint8Array>,
     connectors?: ConnectorLicence,
-    /** When given, receives each solved span's lightest derivation — the full
-     *  adapted A*LD proof tree as classified {@link DerivationStep}s — for the
-     *  TOP cover AND every nested completion the sink is threaded into (see
-     *  {@link recompleteNode}), so a produced form's own recompositions reach
-     *  the rationale instead of stopping at the first layer.  Off by default, so
-     *  the search pays nothing when no one inspects. */
+    /** When given, receives the lightest derivation — the full adapted A*LD proof
+     *  tree as classified {@link DerivationStep}s.  Off by default, so the
+     *  search pays nothing when no one inspects. */
     onDerivation?: (steps: DerivationStep[]) => void,
-    /** Stretches of the query already grounded (see {@link Piece}): axioms of
-     *  the top cover only, never of a nested completion. */
+    /** Stretches of the query already grounded (see {@link Piece}). */
     pieces?: ReadonlyArray<Piece>,
   ): { segs: Seg[]; cost: number; moves: number } | null {
-    // Top-level entry: reset the per-call recursion state, then run the one
-    // {@link solve} routine that both the query and any produced composite go
-    // through (completion is cover, recursively — see {@link recompleteNode}).
-    this.recompleteOpen.clear();
-    this.recompleteMemo = new Map<number, Uint8Array | null>();
     this.entityMemo = new Map<string, EntityProposals>();
-    // The top cover's derivation sink is threaded into every nested completion
-    // so the recompositions a produced form needs are reported in the same
-    // trace instead of vanishing after the first layer.
-    this.derivationSink = onDerivation;
     concepts.asked.clear();
     if (connectors) connectors.asked.clear();
-    const solved = this.solve(
-      queryLen,
-      { sites, leaves, splits, pieces },
-      concepts,
-      substitutions,
-      connectors,
-      onDerivation,
-    );
-    // Deepening runs HERE, once, on the derivation the top cover CHOSE — never
-    // inside the nested solve a completion runs, where every re-cover would fan
-    // out into the whole corpus's continuations instead of following the chain
-    // the answer itself licensed.  `recompleteNode` walks the accepted chain
-    // one link at a time (its own memo and stack), so the work is the answer's.
-    // A provisional cover is not deepened: it is about to be re-covered.
-    if (solved === null || asked(concepts, connectors)) return solved;
-    return {
-      segs: this.deepen(solved.segs),
-      cost: solved.cost,
-      moves: solved.moves,
-    };
-  }
-  /** Build the deduction system for one span and return its lightest cover's
-   *  chosen spans — the SINGLE routine the query and every produced composite
-   *  run through.  `recognition` carries the span's recognised forms; the query
-   *  brings its own (with pre-resolved concepts/connectors), a recursive
-   *  completion re-recognises the produced bytes (edge/fuse only).
-   *
-   *  No depth limit governs nesting — convergence is INTRINSIC, exactly as in the
-   *  adapted A*LD chart and {@link completeForward}: a completion only recurses into a
-   *  node it has not already entered ({@link recompleteNode}'s cycle guard), and
-   *  the node ids are finite, so the recursion must terminate on its own.  A
-   *  decomposition may therefore run as deep as the graph licenses — three
-   *  decomposes, two recomposes, any mix — and stops only when it reaches a node
-   *  that leads nowhere new, never at an arbitrary count. */
-  private solve(
-    spanLen: number,
-    recognition: {
-      sites: ReadonlyArray<Site>;
-      leaves: ReadonlyArray<Leaf>;
-      splits: ReadonlySet<number>;
-      pieces?: ReadonlyArray<Piece>;
-      /** The span was reached, not asked: its sites are links of a chain. */
-      reached?: boolean;
-    },
-    concepts: ConceptLicence,
-    substitutions?: ReadonlyMap<number, Uint8Array>,
-    connectors?: ConnectorLicence,
-    onDerivation?: (steps: DerivationStep[]) => void,
-  ): { segs: Seg[]; cost: number; moves: number } | null {
-    // The query's own bytes, tiled from its perceived leaves.  A JOIN reads the
+    // The query's own bytes, tiled from its atoms.  A JOIN reads the
     // tail a produced fact's contained entity has to combine with, and the
     // search otherwise only ever sees positions, never the bytes behind them.
-    const queryBytes = new Uint8Array(spanLen);
-    for (const lf of recognition.leaves) {
+    const queryBytes = new Uint8Array(queryLen);
+    for (const lf of leaves) {
       queryBytes.set(lf.bytes.subarray(0, lf.end - lf.start), lf.start);
     }
-    // The nodes this span's recognition names — read ONCE per solve, on the first
-    // join that asks, instead of re-reading the memo per fact.
+    // The nodes the query's recognition names — read ONCE, on the first join
+    // that asks, instead of re-reading the memo per fact.
     let queryNodeSet: ReadonlySet<number> | undefined;
     const queryNodes = (): ReadonlySet<number> =>
       queryNodeSet ??= new Set<number>(
@@ -634,8 +551,8 @@ export class GraphSearch {
     // reaches is set by how densely the corpus interconnects the forms on the
     // way (a dialogue hub's continuations, walked to their fixpoints, are
     // thousands), and pricing a join from each of them would make the work track
-    // the corpus instead of the answer.  As in {@link deepen}, the expensive step
-    // runs on what the lightest derivation CHOSE.
+    // the corpus instead of the answer.  The expensive step runs on what the
+    // lightest derivation CHOSE.
     //
     // So the search runs to its lightest derivation, the facts that derivation
     // stands on are LICENSED — their joins computed once — and it runs again
@@ -659,16 +576,14 @@ export class GraphSearch {
     let derivation: Derivation<GItem> | null;
     for (;;) {
       const system = this.buildSearch(
-        spanLen,
-        recognition.sites,
+        queryLen,
+        sites,
         concepts,
-        recognition.leaves,
-        recognition.splits,
+        leaves,
         joins,
         substitutions,
         connectors,
-        recognition.pieces,
-        recognition.reached,
+        pieces,
       );
       const stats = meter ? { pops: 0, pushes: 0 } : undefined;
       derivation = lightestDerivation(system, stats);
@@ -686,7 +601,7 @@ export class GraphSearch {
         if (joins.has(k)) continue;
         if (meter) meter.joinFacts++;
         const granted = [
-          ...this.deriveThrough(fact, queryBytes, spanLen, queryNodes),
+          ...this.deriveThrough(fact, queryBytes, queryLen, queryNodes),
         ].map((r) => ({ conclusion: r.conclusion, cost: r.cost }));
         joins.set(k, granted);
         if (granted.length > 0) joined = true;
@@ -708,53 +623,25 @@ export class GraphSearch {
       : null;
   }
 
-  /** Re-cover the CHOSEN fixpoint spans, in place.
-   *
-   *  Completion is still "cover, recursively" — it just runs on the answer
-   *  instead of on the exploration.  A cover chooses O(segs) spans, so a level
-   *  pays O(answer) re-covers however densely the corpus interconnects the forms
-   *  the search passed through on the way.
-   *
-   *  Deepening cannot change which cover won: the derivation is already final
-   *  and every span keeps its i..j and its cost.  It replaces a chosen span's
-   *  bytes with the deeper learnt form they rewrite to: an extension of the
-   *  answer that won, which the market does not price (closure.md). */
-  private deepen(segs: Seg[]): Seg[] {
-    for (const s of segs) {
-      if (!s.fix || s.node === undefined) continue;
-      const deeper = this.recompleteNode(s.node);
-      if (deeper !== null) s.bytes = deeper;
-    }
-    return segs;
-  }
-
   /** The weighted deduction system the graph exploration solves (the four
    *  reductions of adapted A*LD live in {@link lightestDerivation}; this only states the
    *  items, axioms, goal, and rules — see {@link GItem} for the item kinds).
    *
    *  Forms that span across leaves are discovered BY the rules, which fuse
-   *  adjacent fragments toward a known leaf (findLeaf) or branch (findBranch);
-   *  a completion fused with its neighbour may spell a deeper learned form the
-   *  flat probes can't name, recovered canonically by {@link resolve}. */
+   *  adjacent fragments: a completion with its neighbour may spell a deeper
+   *  learned form, recovered canonically by {@link resolve}. */
   private buildSearch(
     queryLen: number,
     sites: ReadonlyArray<Site>,
     concepts: ConceptLicence,
     leaves: ReadonlyArray<Leaf>,
-    splits: ReadonlySet<number>,
     joins: JoinLicense,
     substitutions?: ReadonlyMap<number, Uint8Array>,
     connectors?: ConnectorLicence,
     pieces?: ReadonlyArray<Piece>,
-    reached = false,
   ): DeductionSystem<GItem> {
     const W = this.maxGroup; // fusible span ceiling (shortest composite bound)
-    const atomsAreHubs = atomIsHub(corpusN({ store: this.store }), W);
     const nodeBytes = (n: number) => this.store.bytesPrefix(n, ALL);
-    // Content-addressed probes over the store's hash-cons maps — the same keys
-    // training filled.  No byte-by-byte trie walk.
-    const findLeafU = (b: Uint8Array) => this.store.findLeaf(b) ?? undefined;
-    const findBranchU = (k: number[]) => this.store.findBranch(k) ?? undefined;
 
     // Finalised `out` items, indexed for the binary (bridge, fuse) rules.
     const coversDone = new Set<number>();
@@ -786,9 +673,9 @@ export class GraphSearch {
     // completion can do turns on its BYTES — fuse it with a neighbour, splice a
     // connector, join through it — and those rules fire from the completion the
     // search would stand on for that span, never from every alternative it
-    // reached, as {@link deepen} and the join license do: a greeting's thousands
-    // of replies are each a fixpoint at the same depth, and would each be fused
-    // with its neighbours and canonically resolved.
+    // reached, as the join license does: a greeting's thousands of replies are
+    // each a fixpoint at the same depth, and would each be fused with its
+    // neighbours and canonically resolved.
     //
     // So a form or completion of [i, j) whose cost has reached that of a
     // completion of [i, j) already yielded is DOMINATED and fires nothing: every
@@ -843,9 +730,7 @@ export class GraphSearch {
       key: chartKey,
       *axioms() {
         yield { item: { kind: "cover", p: 0 }, cost: 0 };
-        // One out per tree leaf — content-defined chunks, far fewer than bytes.
-        // Each carries the node id it resolves to (when known) so it can compose
-        // toward a known branch by findBranch.
+        // One out per atom, with the node it is.
         for (const lf of leaves) {
           yield {
             item: {
@@ -903,22 +788,18 @@ export class GraphSearch {
         }
         if (it.kind === "form") {
           return completing(
-            this.formRules(it, concepts, substitutions, nodeBytes, reached),
+            this.formRules(it, concepts, substitutions, nodeBytes),
             costOf,
           );
         }
         return completing(
           this.outRules(it, {
             W,
-            splits,
-            atomsAreHubs,
             coversDone,
             outsByStart,
             outsByEnd,
             outsByNode,
             coverableByStart,
-            findLeafU,
-            findBranchU,
             linksByLeft,
             linksByRight,
             connectors,
@@ -1017,7 +898,6 @@ export class GraphSearch {
     concepts: ConceptLicence,
     substitutions: ReadonlyMap<number, Uint8Array> | undefined,
     nodeBytes: (n: number) => Uint8Array,
-    reached: boolean,
   ): Iterable<Rule<GItem>> {
     // An asking form reached the agenda's front: the hop it stands for is due.
     if (it.ask) {
@@ -1074,9 +954,6 @@ export class GraphSearch {
         };
         // Stopping before what the question names is dearer than one more hop:
         // it wins only where going on dead-ends in what was already reached.
-        // It emits the node's own bytes; {@link recompleteNode} is for the
-        // chain's actual end, or a query would cost what the corpus happens to
-        // interconnect on the way there.
         yield stop(CONCEPT);
         return;
       }
@@ -1100,19 +977,10 @@ export class GraphSearch {
         }
         return;
       }
-      // The chain reached a node with no WHOLE-node continuation anywhere
-      // — a genuine fixpoint.  It may still go on through its own structure: a
-      // composite answer like "p1 p2" leads nowhere as a whole, yet recognising
-      // it surfaces p1, p2 — each of which continues (→ R1, R2) and recomposes
-      // into a deeper learnt form (→ FINAL).
-      //
-      // MARK the fixpoint; do not re-cover it here.  A {@link recompleteNode} is
-      // a recognition of the node's whole bytes, and how many fixpoints the
-      // exploration REACHES is set by how densely the corpus interconnects the
-      // forms passed through.  {@link deepen} runs it on the spans the lightest
-      // derivation CHOSE, so its cost tracks the ANSWER's own structure.  This
-      // out costs 0, so a genuine fixpoint beats any premature stop at the same
-      // depth.
+      // The chain reached a node nothing follows: a genuine fixpoint, and what
+      // was reached.  Its parts may lead on, but the question holds none of them:
+      // a hop from one is a step nobody asked, like any past the first.  This out
+      // costs 0, so a fixpoint beats any premature stop at the same depth.
       yield {
         premises: [it],
         conclusion: {
@@ -1123,13 +991,12 @@ export class GraphSearch {
           cover: !it.unasked,
           rec: true,
           node: it.node,
-          fix: true,
         },
         cost: 0,
       };
     } else {
       // The FIRST hop out of a recognised site.
-      const next = this.nextOf(it.node, reached);
+      const next = this.nextOf(it.node);
       if (next !== undefined) {
         yield {
           premises: [it],
@@ -1187,169 +1054,13 @@ export class GraphSearch {
     }
   }
 
-  /** Complete a node that an edge produced but that bears no further whole-edge,
-   *  by COVERING ITS OWN BYTES — the very same operation the top query runs.
-   *  Completion is not a special pass: a produced composite ("p1 p2") is just
-   *  another span to cover, and covering it re-applies recognition, edge-follow,
-   *  fusion and recomposition to discover that its parts continue (p1→R1, p2→R2)
-   *  and recompose into a deeper learnt form (→ FINAL).  This is why a single
-   *  edge-target needs no bespoke logic — it routes back through {@link solve}.
-   *
-   *  The produced bytes are decomposed by the machinery that owns their shape:
-   *  the span's LEAVES and SPLITS drive the split rule, which resolves each half
-   *  through findLeaf — so a part that straddles a content-defined cut is still
-   *  recovered even though the node's tree children need not align with the
-   *  learnt parts (the fold cuts "p1 p2" as "p1 p"|"2").  Recognised SITES are
-   *  filtered to the node's own kids: a produced form is completed out of what
-   *  it was built from, never by re-recognising arbitrary forms inside it: a
-   *  dialogue sentence carries several hub openers, and re-covering them would
-   *  chain through the corpus's whole continuation population.
-   *
-   *  The recovered answer is accepted only when it MOVED and names a LEARNT node
-   *  ({@link resolve}) — the graph itself gates against re-expanding a contained
-   *  form ("ice is cold" ⊅→ "ice is cold is cold").  An ACCEPTED completion is
-   *  then re-covered in turn, so a chain runs as deep as the graph licenses; a
-   *  rejected one ends its branch, so no work is spent past it.
-   *
-   *  Termination and cost are STRUCTURAL: {@link recompleteOpen} is the chain's
-   *  stack (membership is the cycle guard), {@link recompleteMemo} re-covers each
-   *  node at most once, only accepted completions recurse, and every level
-   *  deepens only the top derivation — so a cover pays for the chain it finds,
-   *  not for how densely the corpus interconnects the forms it passes through.
-   *  Guard: test/89-completion-recursion.test.mjs. */
-  private recompleteNode(node: number): Uint8Array | null {
-    if (!this.host.recogniseSpan) return null;
-    const memo = this.recompleteMemo;
-    if (memo.has(node)) return memo.get(node) ?? null;
-    // Re-covering is how a PRODUCED node's bytes enter the search at all: the
-    // cover machinery otherwise only ever sees the QUERY's spans. The recursion
-    // is allowed to nest — a chain IS nested completions — but it is bounded so
-    // the work stays the ANSWER's (bounded-reads.md): the stack below is the
-    // cycle guard, only ACCEPTED completions recurse, and the nested solve
-    // decomposes the form by its own shape instead of re-recognising the
-    // corpus's hub forms inside it.
-    //
-    // `recompleteOpen` IS the stack of the chain being built, so MEMBERSHIP is
-    // the cycle guard: a node already open on this chain cannot re-enter it.
-    // Testing the NODE — not the stack's size — is what lets a completion
-    // recurse as deep as the graph licenses, exactly the intrinsic convergence
-    // {@link solve}'s contract states.  Work stays the answer's because the
-    // recursion only ever advances through an ACCEPTED completion (below) and
-    // {@link cover} deepens only the top derivation.
-    if (this.recompleteOpen.has(node)) return null;
-
-    // A leaf or single-child node has no parts to recompose; skip before the
-    // costly recognition so a plain terminal answer pays nothing.
-    const nrec = this.store.get(node);
-    if (!nrec || nrec.kids === null || nrec.kids.length < 2) {
-      memo.set(node, null);
-      return null;
-    }
-
-    const bytes = this.store.bytesPrefix(node, ALL);
-    this.recompleteOpen.add(node);
-    try {
-      // Completion is cover, but the produced form is decomposed by its own
-      // shape (see above).  No concepts/connectors (those need the caller's async
-      // reads): the recursion follows edges and fusion, which is what a deeper
-      // rewrite chain is made of.
-      if (this.host.meter) this.host.meter.recompletes++;
-      const rec = this.host.recogniseSpan(bytes);
-      const kids = new Set(nrec.kids);
-      // THE NODE'S OWN KIDS ARE SITES BY STRUCTURE — recognition cannot be the
-      // only source.  A produced composite is decomposed by ITS OWN SHAPE, and
-      // at hub scale the recognition of a produced span returns the WHOLE while
-      // deliberately suppressing its atoms (the off-boundary suppression), so
-      // the kid filter below would admit nothing at all and the chain would end
-      // at the intermediate composite.
-      //
-      // Laying the node's kids out over its own bytes gives the decomposition the
-      // node's tree already states; a kid recognition ALREADY offers is skipped.
-      // Nothing beyond the node's own kids may enter.
-      const recognised = rec.sites.filter((s) => kids.has(s.payload));
-      // DEDUPED BY SPAN, not by payload.  A node whose kids repeat (`"abab"`
-      // folds as ["ab","ab"]) has TWO occurrences of the same node at different
-      // offsets, and each needs its site.  The set holds the spans recognition
-      // already covers, and a structural site is added exactly when nothing
-      // covers that PLACE.
-      const seenSpans = new Set(recognised.map((s) => `${s.start}:${s.end}`));
-      const structural: Site[] = [];
-      {
-        let off = 0;
-        for (const k of nrec.kids) {
-          const len = this.store.contentLen(k);
-          if (!seenSpans.has(`${off}:${off + len}`) && len > 0) {
-            structural.push({
-              start: off,
-              end: Math.min(off + len, bytes.length),
-              payload: k,
-            });
-          }
-          off += len;
-        }
-      }
-      const solved = this.solve(
-        bytes.length,
-        {
-          sites: [...recognised, ...structural],
-          leaves: rec.leaves,
-          splits: rec.splits,
-          reached: true,
-        },
-        noLicence(),
-        undefined,
-        undefined,
-        this.derivationSink,
-      );
-      const answer = solved && concatBytes(solved.segs.map((s) => s.bytes));
-      // ACCEPT, then CONTINUE THE CHAIN — but only along an accepted
-      // completion.  A re-cover whose result is not itself a learnt node ends
-      // its branch here, and an accepted one names a node that is re-covered in
-      // turn: a deep chain stays possible while the work stays proportional to
-      // the chain.
-      const composed = answer !== null && !bytesEqual(answer, bytes)
-        ? this.host.resolve(answer)
-        : null;
-      if (composed === null) {
-        memo.set(node, null);
-        return null;
-      }
-      const deeper = this.recompleteNode(composed);
-      const out = deeper ?? answer!;
-      memo.set(node, out);
-      return out;
-    } finally {
-      this.recompleteOpen.delete(node);
-    }
-  }
-
-  /** Per-cover memo of each produced node's completion (so the many terminal
-   *  outs of a long query re-cover each distinct node at most once); reset at the
-   *  top of {@link cover}. */
-  private recompleteMemo = new Map<number, Uint8Array | null>();
   /** {@link entityProposals}, per fact BYTES — a pure function of them while
    *  the store is read-only (one response), so a fact the chart reaches as
-   *  several items (cover/fix variants, nested completions) is scanned once.
-   *  Reset at the top of {@link cover}, like {@link recompleteMemo}. */
+   *  several items is scanned once.  Reset at the top of {@link cover}. */
   private entityMemo = new Map<string, EntityProposals>();
   /** The joins licensed under one cover's {@link Licence}, kept across its
-   *  re-covers (see {@link solve}). */
+   *  re-covers (see {@link cover}). */
   private readonly joinsKept = new WeakMap<ConceptLicence, JoinLicense>();
-  /** The derivation sink of the TOP cover, threaded into every nested
-   *  completion so a produced form's own recompositions are reported in the
-   *  same trace instead of vanishing after the first layer.  Undefined when
-   *  nothing is inspecting, so an uninspected response pays nothing. */
-  private derivationSink?: (steps: DerivationStep[]) => void;
-  /** The chain of nodes currently being re-completed — the recursion STACK.
-   *  MEMBERSHIP is the cycle guard ({@link recompleteNode} refuses a node
-   *  already open on this chain), which is what lets a completion recurse as
-   *  deep as the graph licenses while the work stays the answer's: the
-   *  recursion only advances through an ACCEPTED completion, every produced
-   *  form is decomposed into its own kids, and the memo re-covers each node at
-   *  most once per cover.  A Set, not a flag, because it states WHICH node is
-   *  open — the invariant a reader needs to check the guard. */
-  private recompleteOpen = new Set<number>();
-
   /** The ENTITIES a produced fact's bytes hold — the candidates a join may
    *  travel through: the THINGS (`thingsIn`, lent by the host), the same set
    *  the walk's pivot reads.  The SOURCE of each proposal (exact or canonical
@@ -1394,7 +1105,7 @@ export class GraphSearch {
    *  exactly as following a literal continuation is.  Deterministic and
    *  point-probed (`resolve` + `nextFirst`, no scan), so it adds no read that
    *  grows with the corpus.  Asked ONCE per fact a lightest derivation stood on
-   *  (the join license, {@link solve}) — never per fact the exploration merely
+   *  (the join license, {@link cover}) — never per fact the exploration merely
    *  reached — so the number of facts it prices is the answer's, not the
    *  corpus's.  The move is visible in the rationale as its own act
    *  (`classifyMove` reports `derive-through`), distinct from the
@@ -1427,7 +1138,7 @@ export class GraphSearch {
     // THE QUERY'S OWN SUBJECT, CANONICALLY: the store's nodes are canonical, so
     // `Eiffel Tower country` in the query is the deposited `eiffel tower
     // country`.  Read from the recognition the response already computed
-    // (`queryNodes`, once per solve), never from a second offset scan.
+    // (`queryNodes`, once per cover), never from a second offset scan.
     const leading = [...proposed]
       .filter(([payload]) =>
         payload !== fact.node && !queryNodes().has(payload)
@@ -1514,7 +1225,7 @@ export class GraphSearch {
           this.host.canonResolve?.(keyBytes) ??
           null;
         if (k === null) continue;
-        const chosen = this.nextOf(k, false);
+        const chosen = this.nextOf(k);
         if (chosen === undefined) continue;
         key = k;
         used = len;
@@ -1554,31 +1265,26 @@ export class GraphSearch {
   }
 
   /** out(i,j,bytes,…): index it for the binary rules, then offer splicing a
-   *  learnt connector (the in-search bridge), splitting (at a sub-leaf form
-   *  boundary), bridging (cover(i) ∧ this → cover(j)), fusing with an adjacent
-   *  finalised out, and — for a LICENSED fact — JOINING the entity it contains
-   *  with the query's tail ({@link deriveThrough}, granted in {@link solve}). */
+   *  learnt connector (the in-search bridge), bridging (cover(i) ∧ this →
+   *  cover(j)), fusing with an adjacent finalised out, and — for a LICENSED
+   *  fact — JOINING the entity it contains with the query's tail
+   *  ({@link deriveThrough}, granted in {@link cover}). */
   private *outRules(
     it: OutItem,
     ctx: {
       W: number;
-      splits: ReadonlySet<number>;
-      atomsAreHubs: boolean;
       coversDone: Set<number>;
       outsByStart: Map<number, OutItem[]>;
       outsByEnd: Map<number, OutItem[]>;
       outsByNode: Map<number, OutItem[]>;
       coverableByStart: Map<number, OutItem[]>;
-      findLeafU: (b: Uint8Array) => number | undefined;
-      findBranchU: (k: number[]) => number | undefined;
       linksByLeft: ReadonlyMap<number, Array<[number, string]>>;
       linksByRight: ReadonlyMap<number, Array<[number, string]>>;
       connectors?: ConnectorLicence;
       joins: JoinLicense;
     },
   ): Iterable<Rule<GItem>> {
-    const { splits, coversDone, outsByStart, outsByEnd, coverableByStart } =
-      ctx;
+    const { coversDone, outsByStart, outsByEnd, coverableByStart } = ctx;
     const outsByNode = ctx.outsByNode;
     const byRight = ctx.linksByRight;
     pushInto(outsByStart, it.i, it);
@@ -1622,44 +1328,6 @@ export class GraphSearch {
       }
     }
 
-    // Split an unrecognised out at a sub-leaf form boundary — demand-driven,
-    // only when a split point sits inside this out's range.  Each half carries
-    // its own resolved node id so it can still anchor a fusion.
-    if (it.cover && !it.rec && it.j - it.i > 1) {
-      for (const k of splits) {
-        if (k > it.i && k < it.j) {
-          const lb = it.bytes.subarray(0, k - it.i);
-          const rb = it.bytes.subarray(k - it.i);
-          yield {
-            premises: [it],
-            conclusion: {
-              kind: "out",
-              i: it.i,
-              j: k,
-              bytes: lb,
-              cover: true,
-              rec: false,
-              node: ctx.findLeafU(lb),
-            },
-            cost: 0,
-          };
-          yield {
-            premises: [it],
-            conclusion: {
-              kind: "out",
-              i: k,
-              j: it.j,
-              bytes: rb,
-              cover: true,
-              rec: false,
-              node: ctx.findLeafU(rb),
-            },
-            cost: 0,
-          };
-        }
-      }
-    }
-
     // The BRIDGE, fired from the out side: cover(i) ∧ this → cover(j).  Same
     // rule as coverRules, the other order of arrival — an out finalised after
     // its start was already covered.  Either way the connective (this out, when
@@ -1669,8 +1337,9 @@ export class GraphSearch {
       yield this.bridgeRule({ kind: "cover", p: it.i }, it);
     }
 
-    for (const r of outsByStart.get(it.j) ?? []) yield* this.fuse(it, r, ctx);
-    for (const l of outsByEnd.get(it.i) ?? []) yield* this.fuse(l, it, ctx);
+    for (const r of outsByStart.get(it.j) ?? []) yield* this.fuse(it, r, ctx.W);
+
+    for (const l of outsByEnd.get(it.i) ?? []) yield* this.fuse(l, it, ctx.W);
 
     // ── DERIVE-THROUGH (one more rule of the DeductionSystem this module builds)
     // A produced fact may CONTAIN the subject the query never named; the query's
@@ -1680,8 +1349,8 @@ export class GraphSearch {
     // from the confluence mechanism's `join` PROVENANCE — and not the
     // juxtaposition the cover produces when the intermediate key IS named.
     // On the ladder and memoised by {@link key} like every rule, but fired only
-    // for a fact the solve has LICENSED (a fact a lightest derivation stood on —
-    // see {@link solve}), from the joins computed for it once.
+    // for a fact the cover has LICENSED (a fact a lightest derivation stood on —
+    // see {@link cover}), from the joins computed for it once.
     for (const g of ctx.joins.get(chartKey(it)) ?? []) {
       yield { premises: [it], conclusion: g.conclusion, cost: g.cost };
     }
@@ -1717,82 +1386,25 @@ export class GraphSearch {
     return true;
   }
 
-  /** Fuse two adjacent finalised outs — the search's own discovery of forms
-   *  that cross leaf boundaries.  The concatenation may be a known leaf
-   *  (findLeaf, when short enough), or — when both sides resolved — their pair a
-   *  known branch (findBranch); a completion fused with its neighbour may spell
-   *  a deeper learned form, recovered canonically by {@link resolve} (gated on a
-   *  completion being present, so it only runs along chains).  The fused span
-   *  lives on as an intermediate out while it could still grow into a form, and
-   *  enters the graph as a form the moment it names a node. */
-  private *fuse(
-    l: OutItem,
-    r: OutItem,
-    ctx: {
-      W: number;
-      atomsAreHubs: boolean;
-      findLeafU: (b: Uint8Array) => number | undefined;
-      findBranchU: (k: number[]) => number | undefined;
-    },
-  ): Iterable<Rule<GItem>> {
+  /** Fuse two adjacent finalised outs — the search's own discovery of forms the
+   *  question does not write: a completion and its neighbour may spell a form a
+   *  deposit learnt whole.  The forms the question writes are no discovery here:
+   *  recognition read every one, wherever it was cut, and the gates chose among
+   *  them.  The fused span enters the graph as a form the moment it names one,
+   *  and lives on as an intermediate out while no wider than a window, so that a
+   *  completion fuses with a neighbour of several bytes and not only of one. */
+  private *fuse(l: OutItem, r: OutItem, W: number): Iterable<Rule<GItem>> {
     const bytes = concat2(l.bytes, r.bytes);
-    // A PURE leaf-leaf fuse (neither side already a recognised completion)
-    // is opportunistic cross-leaf recovery — findLeaf/findBranch here have no idea
-    // WHY these two leaves are adjacent, only that their concatenation happens to spell a
-    // trained form ("hi" recovered from "W[hi]ch").  At hub scale, where
-    // atoms themselves no longer discriminate, that coincidence is noise.
-    //
-    // Where the fold cuts is no evidence for it: it says the last bytes hashed to
-    // a cut.  Genuine cross-leaf forms are not lost — recognition.ts probes EVERY
-    // byte offset for the write side's interned windows and emits them as sites,
-    // which arrive here as `l.rec`/`r.rec` and stay exempt.
-    //
-    // Below hub scale nothing changes (`!atomsAreHubs`): on a small store
-    // coincidence is rare and every chain is real evidence.
-    const trusted = l.rec || r.rec || !ctx.atomsAreHubs;
-    let node = (trusted && bytes.length <= ctx.W)
-      ? ctx.findLeafU(bytes)
+    // A completed rewrite (rec) must not be absorbed into an INTERIOR piece of a
+    // one-shot phrase: that lets the piece's continuation swallow the inter-part
+    // gap and corrupt the answer ("cold"+" " → "cold " ⊂ "cold or hot").  So a
+    // completion fuses into a node only where a deposit learnt it whole (`4+3`,
+    // a fact's context).
+    const named = l.rec || r.rec ? this.host.resolve(bytes) : null;
+    const node = named !== null && this.store.learntWhole(named)
+      ? named
       : undefined;
-    // Whether this pair ACTUALLY forms a 2-child branch — the hard evidence
-    // that the fused bytes are a learned form worth keeping alive.  Derived
-    // from the same findBranchU probe that sets `node`; when false, the pair
-    // is structurally unrecognised and an intermediate span that carries no
-    // node cannot contribute to any further fusion (findBranch needs two
-    // nodes, resolve needs a completion, and findLeaf already had its chance).
-    let pairFormsBranch = false;
-    if (
-      trusted && node === undefined && l.node !== undefined &&
-      r.node !== undefined
-    ) {
-      node = ctx.findBranchU([l.node, r.node]);
-      pairFormsBranch = node !== undefined;
-    }
-    if (node === undefined && (l.rec || r.rec)) {
-      // Canonical recovery of a deeper learned form fused from a completion and
-      // its neighbour.
-      const id = this.host.resolve(bytes);
-      if (id !== null) node = id;
-    }
-    // A completed rewrite (rec) must not be absorbed into an unrelated INTERIOR
-    // chunk of a one-shot phrase: that lets the chunk's continuation swallow the
-    // inter-part gap and corrupt the answer ("cold"+" " → "cold " ⊂ "cold or
-    // hot"; "Y"+" " → "Y " ⊂ "X then Y then Z").  So a completion fuses into a
-    // node only where a deposit learnt it whole (`4+3`, a fact's context).
-    if (
-      node !== undefined && (l.rec || r.rec) && !this.store.learntWhole(node)
-    ) {
-      node = undefined;
-    }
-    // A node-less fused span is kept alive ONLY while it can still grow INTO a
-    // learned form: it's still ≤ W bytes (so a wider fuse might yet name it via
-    // findLeaf), or the pair ACTUALLY forms a branch (so the fused bytes are
-    // a real learned form, even if the halo gate cleared its node above).  It is
-    // NOT kept merely because both sides carry a node, which would generate O(N²)
-    // chart items for N abutted forms where only O(N) pairs form branches; a
-    // completion that genuinely deepens names a node via findBranch or resolve
-    // and is yielded as a form regardless.
-    const couldGrow = bytes.length <= ctx.W || pairFormsBranch;
-    if (node === undefined && !couldGrow) return;
+    if (node === undefined && bytes.length > W) return;
     yield {
       premises: [l, r],
       conclusion: {
@@ -1811,8 +1423,7 @@ export class GraphSearch {
       // fused into a node that itself CONTINUES.  Tag the form so its onward
       // step is free (see formRules) — the graph learned this whole,
       // so following it to its grounded answer must win over leaving the parts
-      // split.  An ordinary cross-leaf fuse (not from rewrites) is not tagged and
-      // keeps the normal STEP cost.
+      // apart.  One side rewritten alone keeps the normal STEP cost.
       const recomposed = l.rec && r.rec && this.store.hasNext(node);
       yield {
         premises: [l, r],

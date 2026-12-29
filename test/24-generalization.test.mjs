@@ -428,6 +428,39 @@ test("3.1 — the number of topics is read from the question, not a constant", a
   await m.store.close();
 });
 
+test("3.1 — a topic is what the question spells out: two are two, a stray word is none", async () => {
+  // Names share no part, so a word of one is a word of one context.
+  const syl = "bar cel dor fen gul hap jin kor lum mav nis pol".split(" ");
+  const name = (i) =>
+    [0, 5].map((d) => syl[(i + d) % 12] + syl[(i * 5 + d + 3) % 12] + (i % 7))
+      .join(" ");
+  const facts = Array.from({ length: 60 }, (_, i) => [
+    `Who is the keeper of ${name(i)}?`,
+    `answer ${i}`,
+  ]);
+  const m = mk();
+  await m.ingest(facts);
+  const topics = async (q) =>
+    (await m.climbAttention(new TextEncoder().encode(q), 16)).map((r) =>
+      new TextDecoder().decode(m.store.bytes(r.anchor))
+    );
+  const holds = (found, i) => found.some((t) => t.includes(name(i)));
+  let both = 0, stray = 0;
+  for (let i = 0; i < 24; i++) {
+    const j = i + 24;
+    const two = await topics(`keeper of ${name(i)}, and that of ${name(j)}`);
+    if (holds(two, i) && holds(two, j)) both++;
+    const one = await topics(
+      `about ${name(i)} and its keeper, ${name(j).split(" ")[0]}`,
+    );
+    assert.ok(one[0].includes(name(i)), `${name(i)} is the topic`);
+    if (one.length > 1) stray++;
+  }
+  assert.ok(both >= 22, `both topics found in ${both} of 24`);
+  assert.ok(stray <= 2, `a stray word became a topic in ${stray} of 24`);
+  await m.store.close();
+});
+
 // ─────────────────────────────────────────────────────────────────────────
 // GAP 1 — the reasoner is PRIMARY: the produced answer is DERIVED, not recalled.
 // The generated list is not any stored node — retrieval literally cannot return

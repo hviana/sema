@@ -89,9 +89,10 @@ Two stops that are sound elsewhere are not here:
 A preamble every deposit carries (a system prompt) is hash-consed into one
 structure, so structural counts miss it, but the climb sees it: bytes every
 ranked anchor begins with distinguish none (`sharedOpening`). The votes of
-regions inside it are dropped, and a further point focused there is no root
-(`leading-scaffolding`; the dominant is exempt). Confluence, likewise, refuses a
-meet whose every window saturates: that is where all forms meet, not these two.
+regions inside it are dropped, one that straddles its end weighs only the places
+past it, and a further point focused there is no root (`leading-scaffolding`;
+the dominant is exempt). Confluence, likewise, refuses a meet whose every window
+saturates: that is where all forms meet, not these two.
 
 ## What the question says is evidence once
 
@@ -107,20 +108,21 @@ attention by what it says that no point before it does, held to
 
 ## The ranking is an estimate
 
-A region the store holds is read by its own node: it votes for the contexts the
-node names, or abstains past `√N` of them. Else it votes through its nearest
-resonance hit: an orphan top hit hands the vote to the nearest hit that climbs;
-a saturated one abstains unless a hit that climbs explains the region as well
-(`anchorFallback`), and only by a margin over what concludes otherwise
-(`electByMargin`, `exact-vs-approximate.md`).
+A region the store holds votes for the contexts that hold all of it, or abstains
+past `√N` of them, once for each separate place it covers. Else it votes through
+its nearest resonance hit: an orphan top hit hands the vote to the nearest hit
+that climbs; a saturated one abstains unless a hit that climbs explains the
+region as well (`anchorFallback`), and only by a margin over what concludes
+otherwise (`electByMargin`, `exact-vs-approximate.md`).
 
 ## Pins
 
 - `test/52` — every reported stop names its reason, node and limit; a region the
-  store holds votes through its own node; a vote outlives an orphan top hit.
+  store holds votes for the contexts that hold all of it; a vote outlives an
+  orphan top hit.
 - `test/35-attention-confidence` — single-byte regions commit no point.
 - `test/27` — a saturated climb is remembered by its verdict alone; a shared
-  opening does not take the climb's focus.
+  opening takes neither focus nor weight, however few share it.
 - `test/17` — a shared opening fuses no other fact into the answer.
 - `test/16`, `test/34` — a junction one side alone reaches is found, in the
   bridge and in n-ary binding; `test/94` — the cross-region budget is shared.

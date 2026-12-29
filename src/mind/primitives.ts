@@ -141,38 +141,20 @@ export function storedGist(
 
 /** Fold a perceived tree bottom-up against the store's content-addressed maps:
  *  every leaf is named by findLeaf, every branch by {@link branchNaming}: its
- *  kids' ids first, its bytes when they name nothing.  `visit`, when given, sees each
- *  node with its byte span and resolved id.  Returns the node's byte end and
- *  resolved id. */
+ *  kids' ids first, its bytes when they name nothing.  `visit`, when given, sees
+ *  each node with its byte span and resolved id.  Returns the node's byte end
+ *  and resolved id. */
 export function foldTree(
   ctx: MindContext,
   n: Sema,
   start: number,
   visit?: (n: Sema, start: number, end: number, node: number | null) => void,
 ): { end: number; node: number | null } {
-  // Subtree already resolved, by an earlier turn or recognition pass: turns of
-  // one conversation share their prefix's segment objects.
-  //
-  // An entry records this subtree's id and byte length, and nothing of its
-  // DESCENDANTS' spans.  `visit` is not instrumentation: recognition emits its
-  // sites from it and attention votes over what it yields, so a skipped descent
-  // would shrink their evidence because a cache was warm (on trained
-  // conversations, by 67-92% of the leaves).  The descent is skipped only when
-  // nobody watches; with a visitor the cache spares the store probes at each
-  // node, so a warm walk is cheaper than a cold one, never different from it.
-  const cached = ctx._resolvedSubtrees?.get(n);
-  if (cached !== undefined && visit === undefined) {
-    return { end: start + cached.len, node: cached.id };
-  }
-
   if (n.kids === null) {
     const b = n.leaf ?? new Uint8Array(0);
     const end = start + b.length;
-    const node = cached !== undefined ? cached.id : ctx.store.findLeaf(b);
+    const node = ctx.store.findLeaf(b);
     visit?.(n, start, end, node);
-    if (node !== null && ctx._resolvedSubtrees) {
-      ctx._resolvedSubtrees.set(n, { id: node, len: b.length });
-    }
     return { end, node };
   }
   let pos = start;
@@ -182,19 +164,8 @@ export function foldTree(
     kids.push(r.node);
     pos = r.end;
   }
-  // Same store-probe elision as the leaf case: a cached entry already names
-  // this subtree, so the descent above was for `visit`'s benefit alone and the
-  // id need not be re-derived.  Using it also keeps a warm walk's ids
-  // bit-identical to a cold walk's rather than re-deriving them from children
-  // that may themselves have come from cache.
-  const named = cached !== undefined
-    ? { id: cached.id, byBytes: false }
-    : branchNaming(ctx, kids, treeBytes(n));
-  const node = named.id;
+  const node = branchNaming(ctx, kids, treeBytes(n)).id;
   visit?.(n, start, pos, node);
-  if (node !== null && ctx._resolvedSubtrees) {
-    ctx._resolvedSubtrees.set(n, { id: node, len: pos - start });
-  }
   return { end: pos, node };
 }
 
@@ -351,30 +322,6 @@ export function canonResolve(
     }
   }
   return set(best);
-}
-
-/** Walk a perceived tree in POST-ORDER with byte offsets — children before
- *  their parent, `visit(node, start, end)` for every node including leaves.
- *  Returns the byte end.  The one shared traversal the offset-carrying tree
- *  readers (recognition via foldTree's richer variant, attention's region
- *  collection, resonance's branch counting) build on, so each does not
- *  re-derive the offset bookkeeping.  (recognition.segment keeps its own
- *  walk: its flush semantics need PRE-order decisions at leaf-parents, which
- *  a post-order visitor cannot express.) */
-export function walkTree(
-  n: Sema,
-  start: number,
-  visit: (node: Sema, start: number, end: number) => void,
-): number {
-  if (n.kids === null) {
-    const end = start + (n.leaf?.length ?? 0);
-    visit(n, start, end);
-    return end;
-  }
-  let pos = start;
-  for (const k of n.kids) pos = walkTree(k, pos, visit);
-  visit(n, start, pos);
-  return pos;
 }
 
 // ── Read: node → bytes ──────────────────────────────────────────────────

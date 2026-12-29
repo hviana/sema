@@ -73,7 +73,6 @@ export const MOVE_NOTE: Record<string, string> = {
   "voice": "emit the asker's own wording for this form (articulation)",
   "ground": "a chain reached its terminal answer",
   "splice-connector": "splice a learnt connector between two rewrites",
-  "split": "cut a span at a sub-leaf form boundary so a form can be reached",
   "fuse": "fuse adjacent fragments toward a deeper learned form",
   "recompose": "recompose fused parts into a learned whole that leads on",
   "derive-through":

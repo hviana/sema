@@ -12,11 +12,8 @@
 // reading agree — what would break first if `cachedHasNext` ever outlived a
 // store write.
 //
-// THE REACH OF THIS PIN: this small corpus carries no halo, so the halo clause of
-// the pair is not exercised here, and the last guard asserts that zero, so that a
-// corpus which does carry halos says that the pin should cover them.  What IS
-// exercised is the agreement itself, node by node, over every node the corpus
-// mints, with guards so an all-false walk cannot pass.
+// Every node the corpus mints is read, and the guards say that some have an edge
+// and some a halo, so an all-false walk cannot pass.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -24,16 +21,11 @@ import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 
 const CORPUS = [
-  "birds fly in the sky",
-  "planes fly in the sky",
-  "kites fly in the sky",
-  "arrows fly in the sky",
-  "the sky is blue",
-  "the sea is blue",
-  "ice is cold",
-  "steel is cold",
-  "water boils at one hundred degrees",
-  "iron melts at one thousand degrees",
+  ["birds fly in the sky", "planes fly in the sky"],
+  ["kites fly in the sky", "arrows fly in the sky"],
+  ["the sky is blue", "the sea is blue"],
+  ["ice is cold", "steel is cold"],
+  ["water boils at one hundred degrees", "iron melts at one thousand degrees"],
 ];
 
 test("the two homes of 'leads somewhere' agree, node by node", async () => {
@@ -68,17 +60,7 @@ test("the two homes of 'leads somewhere' agree, node by node", async () => {
     withEdge > 0,
     "no node in this corpus has a continuation: the edge side of the pair is untested",
   );
-  // The halo side, measured: `withHalo` is 0 on these corpora (a 6-fact and a
-  // 10-fact one), so the halo clause of the pair cannot be exercised by a
-  // synthetic corpus of this shape — halos are poured on the WRITE side.  This
-  // is the pin's declared edge, not a hidden one: the agreement is pinned over
-  // every node the corpus mints, and the halo clause needs a store that
-  // carries halos to be pinned at all.
-  assert.equal(
-    withHalo,
-    0,
-    "these corpora now carry halos: extend this pin to exercise the halo clause",
-  );
+  assert.ok(withHalo > 0, "no node keeps company: the halo side is untested");
 
   await m.store.close();
 });

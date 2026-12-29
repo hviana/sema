@@ -6,7 +6,10 @@
 //         count — no node is longer than the reach;
 //   194.2 a window reaches the forms learnt that write it, all and only,
 //         wherever each was cut;
-//   194.3 what no deposit learnt whole inherits nothing.
+//   194.3 what no deposit learnt whole inherits nothing;
+//   194.4 a bare experience leads nowhere, nor does any piece of it;
+//   194.5 what the climb weighs of a question is every longest span of it that
+//         one context holds, and nothing else.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -16,6 +19,7 @@ import { contentBoundaries } from "../dist/src/geometry.js";
 import { edgeAncestors } from "../dist/src/mind/traverse.js";
 import { windowIds } from "../dist/src/mind/canonical.js";
 import { corpusN } from "../dist/src/mind/scale.js";
+import { collectRegions } from "../dist/src/mind/attention.js";
 import { rng } from "../dist/src/vec.js";
 
 const enc = (s) => new TextEncoder().encode(s);
@@ -108,4 +112,71 @@ test("194.3 what no deposit learnt whole inherits nothing", async () => {
   const ended = PAIRS.filter(([x]) => x.endsWith("the lamp of Ravenmoor"));
   assert.equal(led.length, 1 + ended.length);
   await m.store.close();
+});
+
+test("194.4 a bare experience leads nowhere, nor does any piece of it", async () => {
+  const next = rng(5);
+  const m = newMind();
+  for (const n of [1, 3, 9, 40, 300]) {
+    await m.ingest(Uint8Array.from({ length: n }, () => next() * 256));
+  }
+  await m.ingest("the crystal river rose two feet by noon and the gate held");
+  assert.ok(m.store.nodeCount() > 60, `${m.store.nodeCount()} nodes`);
+  for (let id = 0; id < m.store.nodeCount(); id++) {
+    assert.ok(!m.store.hasNext(id), `node ${id}`);
+  }
+  await m.store.close();
+});
+
+test("194.5 the climb weighs every longest span one context holds, all and only", async () => {
+  const next = rng(11);
+  const drawn = (n, of) => Array.from({ length: n }, () => next() * of | 0);
+  for (const of of [256, 26]) {
+    const m = newMind();
+    const W = m.space.maxGroup;
+    const facts = Array.from({ length: 40 }, () => drawn(30, of));
+    await m.ingest(
+      facts.map((x, i) => [Uint8Array.from(x), `answer ${i}`]),
+    );
+    const holds = (fact, q, s, e) => {
+      const text = fact.join(), last = e - W;
+      for (let o = s; o <= last; o++) {
+        if (!`,${text},`.includes(`,${q.slice(o, o + W).join()},`)) {
+          return false;
+        }
+      }
+      return true;
+    };
+    let read = 0;
+    for (let i = 0; i < 40; i++) {
+      // Stretches of three facts, unknown bytes between two of them.
+      const cut = () => {
+        const at = next() * 12 | 0;
+        return facts[next() * 40 | 0].slice(at, at + 5 + (next() * 13 | 0));
+      };
+      const q = [...cut(), ...cut(), ...drawn(5, of), ...cut()];
+      const spans = new Set();
+      for (const fact of facts) {
+        for (let s = 0; s + W <= q.length; s++) {
+          if (!holds(fact, q, s, s + W)) continue;
+          let e = s + W;
+          while (e < q.length && holds(fact, q, e + 1 - W, e + 1)) e++;
+          spans.add(`${s}:${e}`);
+          s = e - W;
+        }
+      }
+      const longest = [...spans].map((x) => x.split(":").map(Number))
+        .filter(([s, e], _, all) =>
+          !all.some(([a, b]) => a <= s && e <= b && b - a > e - s)
+        );
+      const regions = collectRegions(m, Uint8Array.from(q));
+      assert.deepEqual(
+        regions.map(({ start, end }) => [start, end]),
+        longest.sort(([a], [b]) => a - b),
+      );
+      read += regions.length;
+    }
+    assert.ok(read >= 100, `${read} spans read`);
+    await m.store.close();
+  }
 });

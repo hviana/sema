@@ -62,9 +62,7 @@ how densely the corpus interconnects the forms on the way:
   question never wrote: an entity the fact holds, with the shortest prefix of
   the question's tail that spells a learnt key leading somewhere. It is priced
   for the facts the derivation stands on, one `STEP`, and the search runs again
-  until none joins, so a chain is as long as the question asks;
-- an answer that is itself a composite is covered in turn by the same rules
-  (`recompleteNode`) after the cover was chosen, and changes no price.
+  until none joins, so a chain is as long as the question asks.
 
 ## Policy is not cost
 
@@ -81,5 +79,4 @@ the ladder has, its order.
   search gets.
 - `test/106`, `test/108`, `test/150` — the join: it fires, it chains, and it
   prices only the derivation's facts.
-- `test/89` — a composite answer is covered as deep as the graph leads, and
-  ends.
+- `test/89` — a question that meets a hub ends, whatever the corpus holds.

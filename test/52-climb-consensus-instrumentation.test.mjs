@@ -129,38 +129,27 @@ test("2. an exact chunk region is selected canonically, without an ANN query", a
 //      masked votes never inflate contributingEvidence.
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("2b. a region the store holds votes through its own node, not a window inside it", async () => {
-  // On a trained store nearly every W-window is held by more than √N contexts and
-  // abstains, so a region that names ONE context exactly can say so only through
-  // the fold node of its own bytes: that node is the anchor.
+test("2b. a span votes for the contexts that hold all of it, however common its windows", async () => {
+  // Every window of a name is some other name's too; the whole of it is one's.
   const m = mk();
-  await m.ingest([
-    ["The harbour master of Port Elowen keeps the tide ledger.", "Yes."],
-    ["The lighthouse keeper of Cape Varrow trims the wick.", "At dusk."],
-    ["The ferry captain of Lake Imber counts the lanterns.", "Twice."],
-  ]);
-  const asked = "The harbour master of Port Elowen keeps the tide ledger";
-  const { steps, ans } = await trace(m, asked);
-  assert.equal(ans, "Yes.");
-  const W = m.space.maxGroup;
-  // A region whose own node decides nothing (a hub, or held by no context)
-  // keeps the window anchor; one whose node names contexts votes as itself.
-  const held = climbStep(steps).data.regions.filter((r) =>
-    r && r.chunk && r.known && r.span[1] - r.span[0] > W &&
-    r.canonicalId !== undefined
+  const names = ["Port", "Cape", "Lake"].flatMap((a) =>
+    ["Elowen", "Varrow", "Imbery"].map((b) => `${a} ${b}`)
   );
-  const own = held.filter((r) =>
-    new TextDecoder().decode(m.store.bytes(r.canonicalId)) ===
-      asked.slice(r.span[0], r.span[1])
-  );
-  assert.ok(
-    own.length > 0,
-    "no region longer than a window is anchored on its own node",
-  );
-  for (const r of own) {
-    assert.equal(r.outcome, "voted");
-    assert.equal(r.annQueried, false, "and no estimator was asked");
+  await m.ingest(names.map((x, i) => [`The keeper of ${x} rests.`, `at ${i}`]));
+  for (const name of names) {
+    const { steps } = await trace(m, `${name}, who keeps it?`);
+    const said = climbStep(steps).data.regions.find((r) =>
+      `${name}, who keeps it?`.slice(...r.span).includes(name)
+    );
+    assert.equal(said?.outcome, "voted", name);
+    assert.equal(said.annQueried, false, "and no estimator was asked");
+    const [top] = climbStep(steps).data.anchors;
+    assert.ok(
+      new TextDecoder().decode(m.store.bytes(top.anchor)).includes(name),
+      name,
+    );
   }
+  await m.store.close();
 });
 
 test("3/4. a junction names the regions it stands on and those it explains away", async () => {
@@ -367,31 +356,25 @@ test("a region's vote does not die with an orphan top hit", async () => {
   await m.store.close();
 });
 
-test("a span of the question reads as one address where one form holds all its windows", async () => {
-  const { Mind } = await import("../dist/src/index.js");
-  const { SQliteStore } = await import("../dist/src/store-sqlite.js");
+test("a span of the question is one form's, and two forms' are two", async () => {
   const { collectRegions } = await import("../dist/src/mind/attention.js");
-  const store = new SQliteStore({ path: ":memory:" });
-  const mind = new Mind({ seed: 1, store });
+  const mind = mk();
   await mind.ingest([
     ["The World Gone Mad director", "Christy Cabanne made it."],
     ["a wondered thing", "it was seen"],
     ["say how paid", "by the hour"],
     ["he offered, how", "as a gift"],
   ]);
-  const read = (question, span) => {
-    const bytes = new TextEncoder().encode(question);
-    return collectRegions(mind, bytes).find((r) =>
-      new TextDecoder().decode(bytes.subarray(r.start, r.end)) === span
-    );
-  };
+  const read = (question) =>
+    collectRegions(mind, enc(question)).map((r) => {
+      assert.notEqual(r.id, undefined, "a span addresses its form");
+      return question.slice(r.start, r.end);
+    });
   // The slip is in one word; the rest of the name stands in a stretch the store
   // does not hold, and still names the one form that has it.
-  const name = read("the director of The Wolrd Gone Mad", "d Gone Mad");
-  assert.notEqual(name?.id, undefined, "the name addresses its form");
-  // `ondered` is of one form and `ered, how` of another: neither speaks for both.
-  const mixed = read("I pondered, how does it go", "ondered, how ");
-  assert.notEqual(mixed, undefined, "the span is gathered");
-  assert.equal(mixed.id, undefined, "windows of several forms address none");
-  await store.close();
+  assert.ok(read("the director of The Wolrd Gone Mad").includes("d Gone Mad"));
+  // `ondered` is of one form and `ered, how` of another.
+  const mixed = read("I pondered, how does it go");
+  assert.ok(mixed.includes("ondered") && mixed.includes("ered, how"));
+  await mind.store.close();
 });

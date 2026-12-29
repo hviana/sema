@@ -107,7 +107,6 @@ test("5. every layer of the stack reports", async () => {
   const c = mind.lastCost.counters;
 
   // Store layer — identity, content, structure.
-  assert.ok(c.leafLookups > 0, "content-addressed leaf lookups counted");
   assert.ok(c.branchLookups > 0, "content-addressed branch lookups counted");
   assert.ok(c.byteReads > 0, "node byte reads counted");
   assert.ok(c.bytesRead > 0, "read VOLUME counted, not just call count");
@@ -280,50 +279,6 @@ test("10. sumReports and formatReport aggregate a battery", async () => {
   assert.match(text, /^cost: /);
   assert.match(text, /perceptions/);
   await mind.store.close();
-});
-
-test("10. the recompose descent is counted, and its zero is omitted", async () => {
-  // `recompleteNode` decomposes a completion by ITS OWN kids, and that descent
-  // was invisible: a caller could read the chain's result but not whether the
-  // recomposition ran, so "the recursion stopped" and "it never ran" looked the
-  // same from the counters alone.
-  //
-  // Measured on this fixture: the simple queries deepen (recompletes = 1) while
-  // "eva director country" is answered by the JOIN and never descends — the same
-  // store, one counter, both directions.
-  const store = new SQliteStore({ path: ":memory:" });
-  const mind = new Mind({ seed: 7, store, profile: true });
-  const F1 = "The director of Eva is Gustaf Molander.";
-  const F2 = "The country of Gustaf Molander is Sweden.";
-  await mind.ingest([
-    ["eva", F1],
-    ["eva director", F1],
-    ["gustaf molander", F2],
-    ["gustaf molander country", F2],
-  ]);
-
-  await mind.respondText("eva director");
-  const descended = mind.lastCost.counters.recompletes ?? 0;
-
-  await mind.respondText("eva director country");
-  const joined = mind.lastCost.counters;
-
-  await store.close();
-
-  assert.ok(
-    descended >= 1,
-    `the recompose descent must be counted (got ${descended}) — without it the ` +
-      `recursion is unobservable`,
-  );
-  assert.ok(
-    (joined.joinFired ?? 0) >= 1,
-    `the control query must be the join's, not the descent's (joinFired=${joined.joinFired})`,
-  );
-  assert.equal(
-    joined.recompletes,
-    undefined,
-    "a response that never descends must omit the counter (test 6's convention)",
-  );
 });
 
 test("11. the pivot is read exactly: recognition alone finds the context a long answer holds", async () => {
@@ -804,39 +759,20 @@ test("22. the trace publishes the bar the margin gate ACTUALLY applied", async (
   };
   const store = new SQliteStore({ path: ":memory:" });
   const mind = new Mind({ seed: 7, store, profile: true });
-  const P = [
-    "France",
-    "Sweden",
-    "Japan",
-    "Peru",
-    "Kenya",
-    "Nepal",
-    "Chile",
-    "Oman",
-    "Fiji",
-    "Malta",
-    "Cuba",
-    "Laos",
-  ];
-  const CORPUS = [];
-  for (const p of P) {
-    CORPUS.push([
-      `What is the capital of ${p}`,
-      `The capital of ${p} is the city of ${p}town`,
-    ]);
-    CORPUS.push([
-      `The capital of ${p} is the city of ${p}town`,
-      `The ${p}town parliament sits by the river`,
-    ]);
-  }
-  CORPUS.push([
-    "What is the tallest tower in Paris",
-    "The tallest tower in Paris is the Eiffel Tower",
-  ]);
-  CORPUS.push(["2+2", "2+2 equals 4"]);
-  await mind.ingest(CORPUS);
-  const q =
-    "how do you say thank you in the language of Nepal and in the language of Oman";
+  await mind.ingest(
+    [
+      ["red", "is a color"],
+      ["blue", "is a color"],
+      ["circle", "is a shape"],
+      ["square", "is a shape"],
+      ["red circle", "answer alpha"],
+      ["red square", "answer beta"],
+      ["blue circle", "answer gamma"],
+      ["blue square", "answer delta"],
+    ],
+  );
+  // No window of it is stored: an estimate speaks for the whole.
+  const q = "blu,cir";
   const steps = [];
   await mind.respondText(q, (x) => steps.push(x));
   const st = steps.find((x) => achar(x.data ?? x) !== null);

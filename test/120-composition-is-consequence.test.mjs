@@ -15,7 +15,6 @@
 //     fact → completion     a produced form's continuation is charged MICRO (rcmp)
 //     completion → join     VALID for a completion that IS a stored node
 //     join → completion     the join concludes a `form` carrying its own node
-//     completion → recompletion   the recursion itself (recompleteOpen, memo)
 //     recomposition → completion  rcmp: following the fused whole completes it
 //     recompose → join      `fuse` names the FUSED whole's node (concat of both)
 //     entity → join         deriveThrough's premise IS the entity's node

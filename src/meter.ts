@@ -267,14 +267,10 @@ export class Meter {
   /** Refused: the fact contains no entity that leads anywhere. */
   joinNoEntity = 0;
   /** Facts the join was priced for — the facts a lightest derivation stood on
-   *  (graph-search.ts `solve`), each once.  The output-sensitivity of the join
+   *  (graph-search.ts `cover`), each once.  The output-sensitivity of the join
    *  in one number: it tracks the answer's facts, never how many facts the
    *  exploration reached (`test/150`). */
   joinFacts = 0;
-  /** `recompleteNode` re-covered a produced form — the descent that decomposes
-   *  a completion by ITS OWN kids.  It tells "the recursion stopped" from "the
-   *  recursion never ran". */
-  recompletes = 0;
 
   // ── Mind: the multi-hop pivot (EXTENSION) ───────────────────────────────
   /** Times the reasoner pivoted on a span its answer contains and stepped

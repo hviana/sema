@@ -324,13 +324,9 @@ test("B — single-topic query is not fragmented", async () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // A SHARED OPENING DOES NOT TAKE THE FOCUS — by identity alone.
 //
-// A query with a shared SYS opening must return roots whose focus is PAST the
-// opening (in distinctive content): the opening's regions resolve to their
-// position-independent flat branches, whose corpus-wide reach saturates or
-// carries an honest (low) IDF.
-//
-// REMOVAL INDICATOR: a query with a shared opening returns a root whose focus
-// is deep within it.
+// What every deposit opens with names none of them: a query with a shared SYS
+// opening returns the fact its distinctive content names, one root for one topic
+// and one for each of two, wherever the opening stands in the span that names it.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 test("shared opening — the focus lies past it", async () => {
@@ -346,24 +342,56 @@ test("shared opening — the focus lies past it", async () => {
     ],
   ]);
 
-  // Query with SYS + a distinctive word.  The distinctive word ("gender")
-  // must have its focus PAST the SYS opening.
-  const q = SYS + "gender equality";
-  const forest = await m.climbAttention(enc(q), 16);
-
-  assert.equal(forest.length, 1, "must return 1 root for single-topic query");
-
-  // The root's focus must lie past the shared opening's first window: the
-  // opening's regions resolve to flat branches every deposit shares, so they
-  // saturate or carry a low IDF, and the distinctive content out-votes them.
-  const focusStart = forest[0].start;
-  assert.ok(
-    focusStart >= 4,
-    `root focus at byte ${focusStart} must be ≥ maxGroup (4). ` +
-      "a shared opening's regions must not out-vote the distinctive content.",
+  const read = async (q) =>
+    (await m.climbAttention(enc(SYS + q), 16)).map(({ anchor, end }) => {
+      assert.ok(end > SYSLen, "a root stands on what lies past the opening");
+      return dec(m.store.bytes(anchor)).slice(SYS.length);
+    });
+  assert.deepEqual(await read("gender equality"), [
+    "Describe gender equality in the workplace.",
+  ]);
+  assert.deepEqual(
+    (await read("the causes of the fall, and gender equality")).sort(),
+    [
+      "Describe gender equality in the workplace.",
+      "Summarize the causes of the fall of Rome.",
+    ],
   );
 
   await m.store.close();
+});
+
+test("shared opening — it weighs for no one, however few share it", async () => {
+  // Few enough that no window of it is common: what one of them says next still
+  // brings that one no weight of the opening's.
+  const syl = "bar cel dor fen gul hap jin kor lum mav nis pol".split(" ");
+  const name = (i) =>
+    [0, 5].map((d) => syl[(i + d) % 12] + syl[(i * 5 + d + 3) % 12] + (i % 7))
+      .join(" ");
+  for (const [sharing, others] of [[3, 60], [12, 400], [50, 400]]) {
+    const m = mk();
+    await m.ingest([
+      ...Array.from({ length: sharing }, (_, i) => [
+        `${SYS}${name(i)} is kept where?`,
+        `answer ${i}`,
+      ]),
+      ...Array.from({ length: others }, (_, i) => [
+        `plain ${i * 7919} note`,
+        `n ${i}`,
+      ]),
+    ]);
+    for (let i = 0; i < Math.min(sharing, 12); i++) {
+      const other = name((i + 5) % sharing).slice(0, 5);
+      const q = `${SYS}${other}, where is ${name(i)} kept`;
+      const roots = await m.climbAttention(enc(q), 16);
+      assert.deepEqual(
+        roots.map((r) => dec(m.store.bytes(r.anchor)).slice(SYS.length)),
+        [`${name(i)} is kept where?`],
+        `${sharing} share it: ${other}`,
+      );
+    }
+    await m.store.close();
+  }
 });
 
 test("no shared opening — the focus may start at byte 0", async () => {

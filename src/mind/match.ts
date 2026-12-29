@@ -205,7 +205,7 @@ export function alignGraded(
 
   // Recognise sites in the exemplar context — structural positions for halo
   // matching.  (Circular import with recognition.ts is safe: recognise() is
-  // called lazily, never at module load — the same pattern `segment` uses.)
+  // called lazily, never at module load.)
   const ctxSites = recognise(ctx, contextBytes).sites;
   if (ctxSites.length === 0) return out;
 

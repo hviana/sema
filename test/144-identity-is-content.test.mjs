@@ -19,16 +19,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Mind, SQliteStore } from "../dist/src/index.js";
 
-test("144.1 depositing the same text twice adds no structure", async () => {
+test("144.1 depositing the same pair twice adds no structure", async () => {
   const dir = mkdtempSync(join(tmpdir(), "sema-144-"));
   const stem = join(dir, "store");
   const store = new SQliteStore({ path: stem });
   try {
     const mind = new Mind({ seed: 7, store });
     const before = store.edgeSourceCount();
-    await mind.ingest("a b c d e f g h i");
+    await mind.ingest([["a b c d", "e f g h i"]]);
     const once = store.edgeSourceCount();
-    await mind.ingest("a b c d e f g h i");
+    await mind.ingest([["a b c d", "e f g h i"]]);
     const twice = store.edgeSourceCount();
 
     // SANITY FIRST: the quantity has to be one the deposit moves, otherwise the
@@ -41,7 +41,7 @@ test("144.1 depositing the same text twice adds no structure", async () => {
     assert.equal(
       twice,
       once,
-      "the same text deposited twice must not add structure: identity IS content",
+      "the same pair deposited twice must not add structure: identity IS content",
     );
   } finally {
     await store.close();
