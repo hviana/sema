@@ -65,9 +65,6 @@ export interface StoreConfig {
    *  at 0 they are not.  A PURE latency knob — correctness and result identical
    *  at any value. */
   sqliteCacheMb: number;
-  /** Max entries of the walked-subtree record: a subtree a completed
-   *  `indexSubtree` walk indexed whole is pruned.  A miss re-walks. */
-  coveredIdsMax: number;
   /** Max bytes of transparent-chain steps ({@link Store.above}) cached for the
    *  store's lifetime (~32 bytes per node asked).  Valid until any write
    *  could break a node's transparency (a new structural parent or a new
@@ -141,7 +138,6 @@ export const DEFAULT_CONFIG: MindConfig = {
     pendingGistBytes: 16_000_000,
     vectorCacheMb: 64,
     sqliteCacheMb: 64,
-    coveredIdsMax: 100_000,
     chainCacheBytes: 16_000_000,
     graphCacheBytes: 512_000_000,
   },
@@ -192,8 +188,6 @@ export function resolveConfig(
         DEFAULT_CONFIG.store.vectorCacheMb,
       sqliteCacheMb: opts.store?.sqliteCacheMb ??
         DEFAULT_CONFIG.store.sqliteCacheMb,
-      coveredIdsMax: opts.store?.coveredIdsMax ??
-        DEFAULT_CONFIG.store.coveredIdsMax,
       chainCacheBytes: opts.store?.chainCacheBytes ??
         DEFAULT_CONFIG.store.chainCacheBytes,
       graphCacheBytes: opts.store?.graphCacheBytes ??

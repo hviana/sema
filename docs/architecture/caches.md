@@ -37,7 +37,6 @@ O(1) over a persistent cursor. It has two settings:
 | node records        | `_recCache`    | `recCacheBytes`, 10 MB    | lru + clock      | a row read                             |
 | the graph's nodes   | `_records`     | what the links leave      | none             | a row read                             |
 | pending gists       | `_pendingGist` | `pendingGistBytes`, 16 MB | lru              | a re-fold of the stored node           |
-| walked subtrees     | `_walkedIds`   | `coveredIdsMax`, 100K     | lru              | a re-walk                              |
 | transparent chains  | `_aboveMemo`   | `chainCacheBytes`, 16 MB  | lru + clock      | probes; dropped when a write breaks it |
 | the graph's links   | `_topology`    | `graphCacheBytes`, 512 MB | all or none      | a point read per link                  |
 
