@@ -232,86 +232,48 @@ export interface Grid {
 
 // ---- public API ----
 
-/** How far each way a place must stand out to close a segment. */
-const REACH = 2;
-
 /** Where a row of items closes, by the RANK of each place in it: the one rule of
  *  the fold, for bytes and for the groups above them alike.  `ranks[i]` is the
  *  rank of the place after item `i`, so a row of `n` items has its places at 1 to
  *  `n - 1`.
  *
- *  A PEAK CLOSES.  A place that nothing within {@link REACH} outranks is one, the
- *  first of those that tie, so two peaks stand REACH + 1 apart or more and the
- *  mean row is 2·REACH + 1.  Only the order of ranks is read, never their size:
- *  there is no rate to set, and what the ranks are distributed like is not asked.
- *  Rows of any length are rare, because a long one needs its ranks in order.
+ *  THE HIGHEST PLACE OF EVERY NODE'S LENGTH CLOSES.  Of any {@link FOLD_ARITY}
+ *  places in a row one is then a cut, so no node is longer and no cut is owed to a
+ *  count: whether a place closes is read off the places within a node of it, and
+ *  what stands further off, before or after, moves nothing.  Appending adds cuts
+ *  and takes none away.  Only the order of ranks is read, never their size.
  *
- *  WHERE TWO PEAKS STAND FURTHER APART THAN A NODE HOLDS, the highest place
- *  between them closes, and the highest of what is left on either side of it:
- *  the same reading, of a stretch that has fewer neighbours to outrank.  No cut
- *  is owed to a count, so what changes moves the cuts of its own stretch alone.
- *  Only among places that tie does distance tell, the last a node reaches: a run
- *  of one byte folds in full groups. */
+ *  Places that tie close alike, so what recurs is cut where it recurs, whatever
+ *  it began with.  Only in a run, where a place repeats the one next to it, does
+ *  distance tell, the last a node reaches: one byte repeated folds in full
+ *  groups. */
 function closings(ranks: ArrayLike<number>, n: number): number[] {
   const cuts: number[] = [];
-  let from = 0;
-  for (let at = REACH + 1; at <= n - REACH; at++) {
-    let peak = true;
-    for (let d = 1; d <= REACH && peak; d++) {
-      peak = ranks[at - d] < ranks[at] && ranks[at + d] <= ranks[at];
+  let high = 0;
+  for (let end = FOLD_ARITY; end < n; end++) {
+    if (high > end - FOLD_ARITY) {
+      if (ranks[end] < ranks[high] || ranks[end] === ranks[end - 1]) continue;
+      high = end;
+    } else {
+      high = end;
+      for (let at = end - 1; at > end - FOLD_ARITY; at--) {
+        if (ranks[at] > ranks[high]) high = at;
+      }
     }
-    if (!peak) continue;
-    closeWithin(ranks, from, at, cuts);
-    cuts.push(from = at);
+    cuts.push(high);
   }
-  closeWithin(ranks, from, n, cuts);
   return cuts;
 }
 
-/** The cuts of a stretch that holds no peak, so that no row in it is longer than a
- *  node ({@link closings}). */
-function closeWithin(
-  ranks: ArrayLike<number>,
-  from: number,
-  to: number,
-  cuts: number[],
-): void {
-  const left = [to];
-  while (left.length > 0) {
-    const end = left[left.length - 1];
-    if (end - from <= FOLD_ARITY) {
-      left.pop();
-      if (end < to) cuts.push(end);
-      from = end;
-      continue;
-    }
-    let high = 0;
-    for (let at = from + REACH + 1; at < end - REACH; at++) {
-      high = Math.max(high, ranks[at]);
-    }
-    const highest: number[] = [];
-    let row = from, last = 0;
-    for (let at = from + REACH + 1; at < end - REACH; at++) {
-      if (ranks[at] !== high) continue;
-      if (last > 0 && at > row + FOLD_ARITY) {
-        highest.push(row = last);
-        last = 0;
-      }
-      if (at > row + REACH) last = at;
-    }
-    if (last > 0) highest.push(last);
-    while (highest.length > 0) left.push(highest.pop()!);
-  }
-}
-
-/** The rank of every place of a stream: the two bytes that close it, scattered by
- *  one multiplication (the golden ratio's, whose multiples keep apart), since only
- *  their order is read. */
+/** The rank of every place of a stream: the two bytes that close it, scattered so
+ *  that neither an order nor a step among them shows in the ranks, since only
+ *  their order is read.  No two pairs tie. */
 function placeRanks(bytes: Uint8Array): Uint32Array {
   const ranks = new Uint32Array(bytes.length + 1);
   for (let i = 0, pair = 0; i < bytes.length; i++) {
     pair = ((pair << 8) | bytes[i]) & 0xffff;
-    ranks[i + 1] = Math.imul(pair + 1, 0x9e3779b1);
+    const once = Math.imul(pair + 1, 0x9e3779b1);
+    ranks[i + 1] = Math.imul(once ^ (once >>> 15), 0x9e3779b1);
   }
   return ranks;
 }
