@@ -165,8 +165,8 @@ export class Precomputed {
 
   private _resonance?: Promise<ReadonlyArray<Hit>>;
   /** The response's ONE top-k content-index read: the k learnt forms nearest
-   *  the whole-query gist, ranked by the exact kernel ({@link decided}).  What a
-   *  piece of a form is near, the form is ({@link formsNear}).
+   *  the whole-query gist, ranked by the exact kernel ({@link decided}).  Of
+   *  forms learnt whole alone ({@link formsNear}).
    *  Recall's every gist tier is built on it, and {@link frames} assembles the
    *  frame inventory from it.
    *

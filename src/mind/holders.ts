@@ -191,30 +191,22 @@ export function holdersFrom<T>(
 
 /** THE FORMS A VECTOR PROPOSES, nearest first, `k` of them.
  *
- *  The index holds every piece the cut left, for a question that writes a part
- *  of a form is near that part and not the form.  But a piece is only the way
- *  to what was learnt: standing for itself, it would be a rival, or a voter, or
- *  an answer, in one store and not in another that learnt the same.  So it
- *  proposes the forms that hold it, as near as it is; and one that more than `k`
- *  hold tells none of them. */
+ *  The index holds every piece the cut left beside the forms learnt whole.  A
+ *  piece says where the fold cut a form, and how near it stands is the cut's to
+ *  say too: standing for itself it would be a rival, a voter or an answer in one
+ *  store and not in another that learnt the same, and lent to the forms that
+ *  hold it, its nearness would rank them.  So it is passed over, and as many are
+ *  read as a form has pieces that hold one window ({@link chainReach}). */
 export async function formsNear(
   ctx: MindContext,
   v: Vec,
   k: number,
 ): Promise<Hit[]> {
-  const { store } = ctx, near = new Map<number, Hit>();
-  const hits = await store.resonate(v, k * chainReach(ctx.space.maxGroup));
-  for (const { id, score } of hits) {
-    const forms: number[] = [];
-    if (store.learntWhole(id)) forms.push(id);
-    else {for (const x of formsAbove(ctx, [id])) {
-        if (forms.push(x) > k) break;
-      }}
-    if (forms.length > k) continue;
-    for (const x of forms) {
-      if (!near.has(x)) near.set(x, { id: x, score });
-      if (near.size === k) return [...near.values()];
-    }
+  const { store } = ctx, forms: Hit[] = [];
+  for (
+    const hit of await store.resonate(v, k * chainReach(ctx.space.maxGroup))
+  ) {
+    if (store.learntWhole(hit.id) && forms.push(hit) === k) break;
   }
-  return [...near.values()];
+  return forms;
 }
