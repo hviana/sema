@@ -4,11 +4,7 @@ import { LifeMemo } from "../memo.js";
 import type { MindContext } from "./types.js";
 import { saysIn, type WindowIndex, windowIndex, witness } from "./evidence.js";
 import { bytesEqual, indexOf, latin1 } from "../bytes.js";
-import {
-  cachedHasParents,
-  cachedPrevCount,
-  getStructCache,
-} from "./traverse.js";
+import { cachedPrevCount, getStructCache } from "./traverse.js";
 import { chainReach, phraseCap, significanceBar } from "../geometry.js";
 import { cosine } from "../vec.js";
 import { decodeText } from "./rationale.js";
@@ -351,25 +347,19 @@ export function witnessedEntry(
     let spans: Array<[number, number]> = [];
     for (const c of ctx.store.prevFirst(n, support)) {
       if (c === id) continue;
-      // The form's FIRST window decides most refusals: one short prefix read
-      // before the whole form is reconstructed (a conversation-length
-      // predecessor would otherwise be read in full to fail on its opening).
-      // It is the context's own, whichever node is asked about: read once
-      // per question (`contextHeads`).
+      // AN ESTABLISHING CONTEXT IS A DEPOSITED ONE, learnt whole, whatever
+      // larger form holds it too: a mere piece would name every stranger's
+      // birthplace.  The form's FIRST window decides most refusals: one short
+      // prefix read before the whole form is reconstructed (a
+      // conversation-length predecessor would otherwise be read in full to fail
+      // on its opening).  It is the context's own, whichever node is asked
+      // about: read once per question (`contextHeads`).
       let head = heads.get(c);
       if (head === undefined) {
-        heads.set(c, head = cachedHasParents(ctx, c, cache) ? null : opens(c));
+        heads.set(c, head = ctx.store.learntWhole(c) ? opens(c) : null);
       }
       if (head === null) continue;
       if (!indexes.some((ix) => ix.has(head))) continue;
-      // AN ESTABLISHING CONTEXT IS A DEPOSITED ONE.  A span interned inside
-      // bigger forms inherits their edges (the fragment ` born?` leads to the
-      // fact of every `Where was … born?` question), so witnessing it would
-      // name every stranger's birthplace.  The
-      // structural predicate pivotsOf already reads: a form with parents or
-      // containers was never a context on its own.  Whether it has parents is
-      // the cheaper to tell, so it is told before its opening is read.
-      if (ctx.store.hasContainers(c)) continue;
       const form = read(ctx, c, formCap + 1);
       if (form.length < W || form.length > formCap) continue;
       const w = witness(offsetCanon(ctx, form), indexes, W);

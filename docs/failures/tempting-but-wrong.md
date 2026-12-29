@@ -72,12 +72,13 @@ shortcuts that pass review and fail the evidence.
 
 ### 5. Stopping a junction walk early
 
-- **Tempting:** stop when one side's upward cone is exhausted, or borrow
-  `edgeAncestors`' lateral-cone limit.
+- **Tempting:** stop when one side's upward cone is exhausted, or once it is
+  wide.
 - **Refuted:** a junction can be reachable from one side only (`cold or hot`
-  from `cold`), and the lateral limit discarded half the successful junctions.
-- **Instead:** per-node hub guards, plus the shared `bound·W` net
-  (`saturation.md`; `test/16`, `test/34`).
+  from `cold`), and a limit on its width discarded half the successful
+  junctions.
+- **Instead:** climb from the pair's rarest window under one shared net, counted
+  in forms (`saturation.md`; `test/16`, `test/34`, `test/196`).
 
 ### 6. Reading company by token
 

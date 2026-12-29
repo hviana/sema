@@ -8,14 +8,14 @@ import { mutual } from "../kernel.js";
 import { LifeMemo } from "../memo.js";
 import { phraseCap } from "../geometry.js";
 import { bytesEqual, concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
-import { windowIds } from "./canonical.js";
+import { learntAt, windowIds } from "./canonical.js";
 import { unexplainedSpans } from "./derivation.js";
 import { isWrittenAs } from "./align.js";
 import type { MindContext } from "./types.js";
 import { gistOf, read, resolve } from "./primitives.js";
 import { contentAt } from "./traverse.js";
 import { hubBound } from "./scale.js";
-import { cachedRead, walkCache } from "./holders.js";
+import { cachedRead, formsNear, walkCache } from "./holders.js";
 import {
   type Junction,
   junctionContainers,
@@ -72,7 +72,7 @@ function pickJunction(
   scored.sort((a, b) =>
     b.score - a.score ||
     a.interior.length - b.interior.length ||
-    a.id - b.id
+    learntAt(ctx, a.id) - learntAt(ctx, b.id)
   );
   return scored[0];
 }
@@ -240,7 +240,8 @@ async function bridgeUncached(
   }
 
   // Tier 4 — resonance (approximate, last resort).
-  const hits = await ctx.store.resonate(
+  const hits = await formsNear(
+    ctx,
     gistOf(ctx, joined),
     ctx.cfg.recallQueryK * 2,
   );
@@ -313,7 +314,7 @@ export function pivotsOf(
   answer: Uint8Array,
   consumed: ReadonlySet<number>,
   voiced: readonly Uint8Array[] = [],
-): number[] {
+): Array<{ id: number; span: [number, number] }> {
   // THE THINGS THE ANSWER HOLDS (`thingsIn`): the stored forms recognition
   // reads in it and in its canonical spelling, each a thing — learnt WHOLE by
   // a deposit, leading on — with the span where the answer holds it.  The one
@@ -335,8 +336,7 @@ export function pivotsOf(
     )
     .sort((a, b) =>
       (b.span[1] - b.span[0]) - (a.span[1] - a.span[0]) || a.index - b.index
-    )
-    .map((t) => t.id);
+    );
 }
 
 /** Which of the given labelled forms a span IS: the one it spells exactly, else

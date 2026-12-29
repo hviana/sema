@@ -21,7 +21,8 @@ import {
   Grid,
   reachThreshold,
 } from "../geometry.js";
-import { keyEnds } from "./canonical.js";
+import { formsNear } from "./holders.js";
+import { keyEnds, learntAt } from "./canonical.js";
 import type { ContentFold } from "../geometry.js";
 import { BoundedMap, type Store } from "../store.js";
 import { SQliteStore } from "../store-sqlite.js";
@@ -1076,13 +1077,16 @@ export class Mind implements MindContext {
   async express(idOrV: number | Vec): Promise<Uint8Array> {
     if (typeof idOrV === "number") return this.store.bytes(idOrV);
     const silence = new Uint8Array(0);
-    const said = (await this.store.resonate(idOrV, this.cfg.recallQueryK))
+    const said = (await formsNear(this, idOrV, this.cfg.recallQueryK))
       .map(({ id }) => {
         const bytes = this.store.bytes(id);
         const gist = gistOf(this, bytes);
         return { id, bytes, gist, near: cosine(idOrV, gist) };
       })
-      .sort((a, b) => b.near - a.near || a.id - b.id);
+      .sort((a, b) =>
+        b.near - a.near ||
+        learntAt(this, a.id) - learntAt(this, b.id)
+      );
     if (said.length === 0) return silence;
     const [x, ...others] = said;
     const { maxGroup: W } = this.space;

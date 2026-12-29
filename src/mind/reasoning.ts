@@ -110,6 +110,13 @@ export function spokenFor(
   };
 }
 
+/** A fact a product tells, and what stands before it there. */
+interface Told {
+  readonly bytes: Uint8Array;
+  readonly joint: Uint8Array;
+}
+const NOTHING = new Uint8Array(0);
+
 /** The multi-hop walk as a {@link ClosureLayer}: it OFFERS a forward absorb or a
  *  pivot — the longest unconsumed learnt context the answer contains, and its
  *  continuation — and the law admits.  The chain ends where it stops (no pivot, no
@@ -147,6 +154,9 @@ export function walkLayer(
    *  question material none of them said. */
   const spoken: WindowIndex[] = [];
   const products: Uint8Array[] = [];
+  /** The facts the product tells, several where a step was taken from several
+   *  parts of an answer, and what the answer writes before each. */
+  let facts: Told[] = [];
   /** What of the question no product has restated yet. */
   let unsaid: { bytes: Uint8Array; index: WindowIndex } | null = null;
   const speak = (product: Uint8Array) => {
@@ -173,6 +183,7 @@ export function walkLayer(
   const begin = async (d0: DerivationState): Promise<boolean> => {
     const answer = d0.product;
     startedFrom = answer;
+    facts = [{ bytes: answer, joint: NOTHING }];
     speak(answer);
     // Echo guard: a query that is ITSELF a learnt continuation (some context's
     // answer) is being asked back at the system — hopping forward from it would
@@ -225,7 +236,12 @@ export function walkLayer(
   // admitted.
   let pending:
     | { kind: "absorb"; cur: Uint8Array; curId: number | null; fwd: Uint8Array }
-    | { kind: "pivot"; cur: Uint8Array; pivot: number; fc: Uint8Array }
+    | {
+      kind: "pivot";
+      cur: Uint8Array;
+      pivots: number[];
+      told: Told[];
+    }
     | null = null;
 
   /** The continuations of `id` that it names. */
@@ -243,6 +259,40 @@ export function walkLayer(
     const to = names?.length === 1 ? names[0] : guidedFirst(ctx, id);
     return { to, named: to !== undefined && (names?.includes(to) ?? false) };
   };
+
+  /** THE PARTS OF AN ANSWER A NAMED STEP IS TAKEN FROM.  `Mira Osk and Tomas
+   *  Vell` answers with two things, and what the question names next it asks of
+   *  both, together: once told of one it is said, and names no more.  In each
+   *  fact they are the thing the step is named from and the things side by side
+   *  with it, less than two windows between neighbours; one it names no step from
+   *  only stands between.  Each with what joins it to the one before, which joins
+   *  what the two lead to. */
+  const partsOf = (): Array<{ id: number; joint: Uint8Array }> =>
+    facts.flatMap(({ bytes: fact, joint }) => {
+      const things = pivotsOf(ctx, fact, consumed, withheld);
+      const lead = things.find(({ id }) => stepFrom(id).named);
+      if (lead === undefined) return [];
+      const parts = [lead];
+      let [from, to] = lead.span;
+      const beside = ({ span: [s, e] }: { span: [number, number] }) =>
+        Math.max(s - to, from - e);
+      for (;;) {
+        const next = things.find((t) =>
+          beside(t) >= 0 && beside(t) < twoQuanta(ctx.space.maxGroup)
+        );
+        if (next === undefined) break;
+        parts.push(next);
+        from = Math.min(from, next.span[0]);
+        to = Math.max(to, next.span[1]);
+      }
+      parts.sort((a, b) => a.span[0] - b.span[0]);
+      return parts
+        .map(({ id, span }, i) => ({
+          id,
+          joint: i === 0 ? joint : fact.subarray(parts[i - 1].span[1], span[0]),
+        }))
+        .filter(({ id }) => stepFrom(id).named);
+    });
 
   /** Whether the law admits a step the question does not name: which of several
    *  to offer is chosen by it, and never decided here. */
@@ -276,7 +326,8 @@ export function walkLayer(
     // Forward-absorb: the answer is itself a learnt form, and what it leads to
     // is a step like any other: named by the question, or paid for by what it
     // still owes.  What leads on and nothing leads to is a context, no answer
-    // yet: what follows it is the first the question is told.
+    // yet: what follows it is the first the question is told.  One made of what
+    // several parts led to was told by them.
     //
     // A read that came back full may have been cut off, one that came back short
     // was not.
@@ -296,7 +347,7 @@ export function walkLayer(
     }
     if (curId !== null && outs.some((n) => !consumed.has(n))) {
       const names = namesOf(curId);
-      const untold = ctx.store.prevCount(curId, 1) === 0;
+      const untold = facts.length === 1 && ctx.store.prevCount(curId, 1) === 0;
       const next = names?.length === 1
         ? names[0]
         : names === null && (untold || outs.length === 1)
@@ -354,7 +405,7 @@ export function walkLayer(
     // pays from what is owed, by the law's own measure.
     consumeAll(curId);
     for (;;) {
-      const pivots = pivotsOf(ctx, cur, consumed, withheld);
+      const pivots = pivotsOf(ctx, cur, consumed, withheld).map((t) => t.id);
       const asks = (id: number): boolean => stepFrom(id).named;
       const tells = (id: number): boolean => {
         const { to } = stepFrom(id);
@@ -388,35 +439,60 @@ export function walkLayer(
         );
         return null;
       }
-      const hop = await follow(ctx, pivot, qv, stepFrom(pivot).to);
-      const fc = hop?.bytes;
-      consumeAll(pivot);
-      const why = fc === undefined
-        ? "the pivot's context carried no continuation"
-        : bytesEqual(fc, cur)
-        ? "the continuation reached was the product already in hand"
-        : echoes(fc)
-        ? "this continuation only restates the question"
-        : null;
-      // Refused with others left to offer, a step is no end of the walk.
-      const owes = asked === undefined && pivots.length > 1 &&
-        fc !== undefined &&
-        !pays(d, fc);
-      if (hop === null || fc === undefined || why !== null || owes) {
-        ctx.trace?.step(
-          "pivotCandidateRefused",
-          [rItem(cur, "answer"), rNode(ctx, pivot, "pivot")],
-          [],
-          `${why ?? "it pays nothing the question still owes"} — refused`,
+      const parts = named === undefined ? [] : partsOf();
+      const steps = (parts.length > 0 ? parts : [{ id: pivot, joint: NOTHING }])
+        .map((part) => ({ ...part, to: stepFrom(part.id).to }));
+      const reached = steps.length === 1
+        ? []
+        : steps.flatMap(({ to }) =>
+          to === undefined || consumed.has(to) ? [] : [to]
         );
-        continue;
+      const taken: number[] = [], told: Told[] = [];
+      let moves = 0;
+      for (const { id, to, joint } of steps) {
+        const hop = await follow(ctx, id, qv, to);
+        const fc = hop?.bytes;
+        consumeAll(id);
+        const why = fc === undefined
+          ? "the pivot's context carried no continuation"
+          : bytesEqual(fc, cur)
+          ? "the continuation reached was the product already in hand"
+          : told.some((o) => bytesEqual(fc, o.bytes))
+          ? "another part of the answer led to the same continuation"
+          : echoes(fc)
+          ? "this continuation only restates the question"
+          : null;
+        // Refused with others left to offer, a step is no end of the walk.
+        const owes = asked === undefined && pivots.length > 1 &&
+          fc !== undefined &&
+          !pays(d, fc);
+        if (hop === null || fc === undefined || why !== null || owes) {
+          ctx.trace?.step(
+            "pivotCandidateRefused",
+            [rItem(cur, "answer"), rNode(ctx, id, "pivot")],
+            [],
+            `${why ?? "it pays nothing the question still owes"} — refused`,
+          );
+          continue;
+        }
+        taken.push(id);
+        told.push({ bytes: fc, joint });
+        moves += hop.moves;
       }
-      pending = { kind: "pivot", cur, pivot, fc };
+      if (told.length === 0) continue;
+      // Of several, none is the product, whose own steps are the absorb's: what
+      // each leads to is the next pivot's.
+      for (const to of reached) consumed.delete(to);
+      pending = { kind: "pivot", cur, pivots: taken, told };
       return {
-        product: fc,
+        product: concatBytes(
+          told.flatMap(({ bytes, joint }, i) =>
+            i === 0 ? [bytes] : [joint, bytes]
+          ),
+        ),
         contains: true,
         reaches: asked !== undefined,
-        cost: hop.moves,
+        cost: moves,
       };
     }
   };
@@ -432,6 +508,7 @@ export function walkLayer(
     pending = null;
     if (p === null) return;
     t ??= ctx.trace?.enter("reason", [rItem(startedFrom, "grounded")]);
+    facts = p.kind === "absorb" ? [{ bytes: p.fwd, joint: NOTHING }] : p.told;
     if (p.kind === "absorb") {
       ctx.trace?.step(
         "absorbForward",
@@ -440,12 +517,19 @@ export function walkLayer(
         "the answer is itself a learnt fact — take the step past it the question asks",
       );
     } else {
-      if (ctx.meter) ctx.meter.pivotSteps++;
+      if (ctx.meter) ctx.meter.pivotSteps += p.pivots.length;
       ctx.trace?.step(
         "pivotStep",
-        [rItem(p.cur, "answer"), rNode(ctx, p.pivot, "pivot")],
-        [rItem(p.fc, "answer", resolve(ctx, p.fc) ?? undefined)],
-        "pivot on the shared span this answer contains, then step forward across that fact",
+        [
+          rItem(p.cur, "answer"),
+          ...p.pivots.map((id) => rNode(ctx, id, "pivot")),
+        ],
+        [rItem(
+          after.product,
+          "answer",
+          resolve(ctx, after.product) ?? undefined,
+        )],
+        "pivot on what this answer contains, then step forward across the fact of each part the step is asked of",
       );
     }
   };

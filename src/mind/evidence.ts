@@ -3,7 +3,7 @@
 // A stored form is WITNESSED by some material when every one of its bytes lies
 // inside a W-window that occurs literally in that material — in any order, at
 // any place.  It is the order-free reading of correspondence (`alignRuns` is
-// its run-producing sibling, `junctionContainersFrom(…, unordered)` its
+// its run-producing sibling, `junctionContainers(…, unordered)` its
 // container-finding one): a learnt form is evidenced by bytes that hold all of
 // its windows, whichever way the asker happened to arrange them.
 //

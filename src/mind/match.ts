@@ -44,7 +44,7 @@ import { hubBound, hubCap } from "./scale.js";
 import { recognise } from "./recognition.js";
 import { sharedStretches } from "./align.js";
 import { substitutionGrade } from "./substitution.js";
-import { windowAt } from "./canonical.js";
+import { learntAt, windowAt } from "./canonical.js";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // MATCHERS — locating learned structure in/against bytes, by graded strictness
@@ -783,7 +783,9 @@ export async function haloSiblings(
       const score = sh === null ? -1 : cosine(h, sh);
       if (score >= bar) out.push({ id: sib.id, score });
     }
-    out.sort((x, y) => y.score - x.score);
+    out.sort((x, y) =>
+      y.score - x.score || learntAt(ctx, x.id) - learntAt(ctx, y.id)
+    );
   }
   if (memo !== undefined) memo.set(id, out);
   return out;

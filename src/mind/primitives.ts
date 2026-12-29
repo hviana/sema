@@ -18,7 +18,7 @@ import {
 } from "../geometry.js";
 import { bytesEqual, concatBytes, hashOf, latin1 } from "../bytes.js";
 import { ALL } from "./types.js";
-import { flatId } from "./canonical.js";
+import { flatId, learntAt } from "./canonical.js";
 import { hubBound } from "./scale.js";
 import type { Input, MindContext } from "./types.js";
 import type { ContentFold } from "../geometry.js";
@@ -164,7 +164,7 @@ export function foldTree(
     kids.push(r.node);
     pos = r.end;
   }
-  const node = branchNaming(ctx, kids, treeBytes(n)).id;
+  const node = branchNaming(ctx, kids, treeBytes(n));
   visit?.(n, start, pos, node);
   return { end: pos, node };
 }
@@ -191,37 +191,16 @@ function treeBytes(n: Sema): Uint8Array {
  *  way the store's write side names it ({@link branchNaming}).  `test/148` pins
  *  the agreement with the full fold over random and corpus spans. */
 export function exactNode(ctx: MindContext, bytes: Uint8Array): number | null {
-  return exactNaming(ctx, bytes).id;
-}
-
-/** {@link exactNode}, with whether the span's own name was found only through
- *  its BYTES — its children named no branch, and the flat node over the same
- *  bytes did ({@link branchNaming}).  There {@link resolve} asks the canonical
- *  class too: the class may hold the learnt member that leads somewhere, which a
- *  flat index entry need not (`tonight` names an edge-less window, the
- *  case-folded `Tonight` leads on). */
-export function exactNaming(
-  ctx: MindContext,
-  bytes: Uint8Array,
-): { id: number | null; byBytes: boolean } {
-  if (bytes.length === 0) {
-    return { id: foldTree(ctx, perceive(ctx, bytes), 0).node, byBytes: false };
-  }
+  if (bytes.length === 0) return foldTree(ctx, perceive(ctx, bytes), 0).node;
   if (ctx.meter) ctx.meter.identityBytes += bytes.length;
-  let byBytes = false;
-  const id = contentIdentity(
+  return contentIdentity(
     bytes,
     (from, to) =>
       to - from === 1
         ? ctx.store.findLeaf(bytes.subarray(from, to))
         : flatId(ctx, bytes.subarray(from, to)),
-    (kids, from, to) => {
-      const named = branchNaming(ctx, kids, bytes.subarray(from, to));
-      if (from === 0 && to === bytes.length) byBytes = named.byBytes;
-      return named.id;
-    },
+    (kids, from, to) => branchNaming(ctx, kids, bytes.subarray(from, to)),
   );
-  return { id, byBytes };
 }
 
 /** THE READ SIDE NAMES A BRANCH EXACTLY AS THE WRITE SIDE DID.  `intern`
@@ -229,43 +208,47 @@ export function exactNaming(
  *  the flat node over the same bytes and REUSES it (step 1b, "same bytes, same
  *  node") — so a deposit whose fold grouped `ver` + `!` may be stored with the
  *  window `ver!` as that child, and reading by the children alone could not name
- *  it again.  Same order as the write side: the children first, the bytes when they name nothing — and an unnamed
- *  child does not settle it, since the write side minted that child and still
+ *  it again.  Same order as the write side: the children first, the bytes when they
+ *  name nothing — and an unnamed child does not settle it, since the write side minted that child and still
  *  reached step 1b. */
 function branchNaming(
   ctx: MindContext,
   kids: ReadonlyArray<number | null>,
   span: Uint8Array,
-): { id: number | null; byBytes: boolean } {
+): number | null {
   if (kids.every((k) => k !== null)) {
     const id = ctx.store.findBranch(kids as number[]);
-    if (id !== null) return { id, byBytes: false };
+    if (id !== null) return id;
   }
-  if (kids.length < 2) return { id: null, byBytes: false };
+  if (kids.length < 2) return null;
   const id = flatId(ctx, span);
   if (id !== null && ctx.meter) ctx.meter.flatBranchNames++;
-  return { id, byBytes: id !== null };
+  return id;
 }
 
-/** The canonical node id of a byte span: perceive it in isolation — the way
- *  training did — and recover its root bottom-up.  Returns null if any part is
- *  unknown. */
+/** THE FORM THESE BYTES ARE: the node a deposit learnt whole for them, or for
+ *  another member of their canonical class, or null.
+ *
+ *  A node the store merely holds is no form.  Whether a stretch of some deposit
+ *  has one is where the fold cut it, and read as knowledge it made facts of
+ *  pieces, silenced mechanisms and hid the member the corpus did learn.  Who
+ *  asks for the node itself asks {@link exactNode}; for a window, which every
+ *  deposit writes wherever it is cut, `windowAt`. */
 export function resolve(ctx: MindContext, bytes: Uint8Array): number | null {
   if (bytes.length === 0) return null;
   if (ctx.meter) ctx.meter.resolves++;
-  const { id: exact, byBytes } = exactNaming(ctx, bytes);
-  if (exact !== null && !byBytes) return exact;
-  return canonResolve(ctx, bytes) ?? exact;
+  const exact = exactNode(ctx, bytes);
+  if (exact !== null && ctx.store.learntWhole(exact)) return exact;
+  return canonResolve(ctx, bytes);
 }
 
-/** Equivalence-class resolution: when the exact content-addressed lookup
- *  misses, find a stored node whose CANONICAL key equals the span's — the
+/** Equivalence-class resolution: where the bytes themselves are no form, find
+ *  one learnt whole whose CANONICAL key equals the span's — the
  *  store's canon index proposes candidates by key hash, and each is verified
  *  by re-canonicalizing its bytes (hash-then-verify, like every content
  *  lookup).  Among verified candidates, one that leads somewhere (has a
- *  continuation edge) is preferred; ties break to the lowest id — a corpus
- *  property, not a seed property.  Null when the response carries no
- *  canonicalizer, the store has no canon index, or nothing verifies. */
+ *  continuation edge) is preferred; ties break to the first learnt.  Null when
+ *  the response carries no canonicalizer, the store has no canon index, or nothing verifies. */
 export function canonResolve(
   ctx: MindContext,
   bytes: Uint8Array,
@@ -293,6 +276,7 @@ export function canonResolve(
   let bestLeads = false;
   if (key.length !== bytes.length || !bytesEqual(key, bytes)) {
     best = exactNode(ctx, key);
+    if (best !== null && !store.learntWhole(best)) best = null;
     bestLeads = best !== null && store.leadsSomewhere(best);
     if (bestLeads) return set(best);
   }
@@ -309,13 +293,13 @@ export function canonResolve(
     // resolved for these bytes is their FOLD — the deposit-shaped node that
     // carries the edges and halos.  Re-folding the candidate's bytes lands
     // on exactly the node the canonical-case query would have found.
-    const folded = exactNode(ctx, bytesOf);
-    const use = folded ?? id;
+    const use = exactNode(ctx, bytesOf) ?? id;
+    if (!store.learntWhole(use)) continue;
     // THE ADMISSION PREDICATE, asked of the store that owns it (edge or halo).
     const leads = store.leadsSomewhere(use);
     if (
       best === null || (leads && !bestLeads) ||
-      (leads === bestLeads && use < best)
+      (leads === bestLeads && learntAt(ctx, use) < learntAt(ctx, best))
     ) {
       best = use;
       bestLeads = leads;

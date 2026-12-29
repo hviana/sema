@@ -321,6 +321,7 @@ export class SQliteStore extends AbstractStore implements Store {
   private _upHalo: any = null;
   private _selLeaf: any = null;
   private _selFlat: any = null;
+  private _selFlatFrom: any = null;
   private _selKids: any = null;
   private _selNode: any = null;
   private _selBlock: any = null;
@@ -835,6 +836,17 @@ export class SQliteStore extends AbstractStore implements Store {
     return row ? row.id : null;
   }
 
+  protected _dbFlatFrom(h: number, least: number): Uint8Array | null {
+    this._selFlatFrom ??= this.sqlite!.prepare(
+      "SELECT leaf FROM node WHERE h >= ? AND length(kids) = 0 " +
+        "AND length(leaf) >= ? ORDER BY h LIMIT 1",
+    );
+    const row = this._selFlatFrom.get(h, least) as
+      | { leaf: Uint8Array }
+      | undefined;
+    return row ? row.leaf : null;
+  }
+
   protected _dbFindBranchByLeaf(
     h: number,
     bytes: Uint8Array,
@@ -1101,6 +1113,21 @@ export class SQliteStore extends AbstractStore implements Store {
       );
     }
     return (this._selPrev.all(id) as Array<{ src: number }>).map((r) => r.src);
+  }
+
+  private _selFirstEdges: any = null;
+  protected _dbFirstEdges(
+    id: NodeId,
+  ): readonly [next: number | null, prev: number | null] {
+    this._selFirstEdges ??= this.sqlite!.prepare(
+      "SELECT (SELECT seq FROM edge WHERE src = ?1 ORDER BY seq LIMIT 1) AS n, " +
+        "(SELECT seq FROM edge WHERE dst = ?1 ORDER BY seq LIMIT 1) AS p",
+    );
+    const { n, p } = this._selFirstEdges.get(id) as {
+      n: number | null;
+      p: number | null;
+    };
+    return [n, p];
   }
 
   private _selNextFirst: any = null;

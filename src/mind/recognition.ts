@@ -9,15 +9,13 @@ import { writesForm } from "./role.js";
 import type { MindContext, Recognition } from "./types.js";
 import { resolve } from "./primitives.js";
 import {
-  bearsEdge,
   edgeAncestors,
-  heldWithin,
   leadsSomewhere,
+  rarestWindow,
   sharedReachMemo,
 } from "./traverse.js";
 import { corpusN, hubBound } from "./scale.js";
 import { offsetCanon } from "./align.js";
-import { rarestWindow } from "./windows.js";
 import { atomIsHub } from "../geometry.js";
 import { flatId, sweepReach } from "./canonical.js";
 import { bytesEqual, indexOf, latin1, SpanHashes } from "../bytes.js";
@@ -201,13 +199,13 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
       missed.add(p, e);
       return false;
     }
-    // At the scale where atoms are hubs, a stored run is read only when it can
-    // lead somewhere: it bears an edge itself, or it is a whole deposit's flat
-    // twin — a flat node no larger form holds (a window or a piece always is
-    // held).  Existence probes, paid before the fold `resolve` would cost; the
-    // canonical sweep asks for the member of its class that leads on.
+    // At the scale where atoms are hubs a window is read only where a deposit
+    // learnt it whole (a longer flat node is the twin of a form that was): one
+    // probe, paid before the fold `resolve` would cost; the canonical sweep asks
+    // for the member of its class that leads on.
     if (
-      chained && atomsAreHubs && !bearsEdge(ctx, flat) && heldWithin(ctx, flat)
+      chained && atomsAreHubs && e - p <= ctx.space.maxGroup &&
+      !ctx.store.learntWhole(flat)
     ) {
       missed.add(p, e);
       return false;

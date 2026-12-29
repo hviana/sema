@@ -11,20 +11,27 @@
 //   194.5 what the climb weighs of a question is every longest span of it that
 //         one context holds, and nothing else;
 //   194.6 a stretch no deposit learnt whole weighs the same whether or not the
-//         cut left it as a piece.
+//         cut left it as a piece;
+//   194.7 how many contexts and forms hold a window is what the bytes say, in
+//         however many places each writes it;
+//   194.8 what a training keeps of those counts is what it would count again.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { contentBoundaries } from "../dist/src/geometry.js";
-import { edgeAncestors } from "../dist/src/mind/traverse.js";
+import { edgeAncestors, formsHolding } from "../dist/src/mind/traverse.js";
 import { windowIds } from "../dist/src/mind/canonical.js";
-import { corpusN } from "../dist/src/mind/scale.js";
+import { corpusN, hubBound } from "../dist/src/mind/scale.js";
 import {
   collectRegions,
   computeAttention,
 } from "../dist/src/mind/attention.js";
+import { exactNode } from "../dist/src/mind/primitives.js";
 import { rng } from "../dist/src/vec.js";
 
 const enc = (s) => new TextEncoder().encode(s);
@@ -222,7 +229,7 @@ test("194.6 a stretch weighs the same whether or not the cut left it as a piece"
         asked.has(key) || !cores.some((x) => `,${x},`.includes(`,${key},`))
       ) continue;
       asked.add(key);
-      const [a, b] = minds.map((x) => x.resolve(q) !== null);
+      const [a, b] = minds.map((x) => exactNode(x, q) !== null);
       if (a === b) continue;
       moved++;
       const [x, y] = [await weighed(minds[0], q), await weighed(minds[1], q)];
@@ -232,4 +239,77 @@ test("194.6 a stretch weighs the same whether or not the cut left it as a piece"
   }
   assert.ok(moved > 20, `${moved} pieces of one memory and not of the other`);
   for (const m of minds) await m.store.close();
+});
+
+/** Facts of 12 things and 14 others, each told of a pair of them, that context
+ *  and answer both name. */
+const shared = (next) => {
+  const drawn = (n) => Array.from({ length: n }, () => next() * 256 | 0);
+  const some = (n) =>
+    Array.from({ length: n }, () => drawn(4 + (next() * 3 | 0)));
+  const [things, others, last] = [some(12), some(14), some(10)];
+  const [between, frame, told] = [drawn(1), drawn(13), drawn(12)];
+  return things.flatMap((x, i) =>
+    others.map((y, j) => {
+      const named = [...x, ...between, ...y];
+      return [
+        Uint8Array.from([...named, ...frame, ...last[(3 * i + 7 * j) % 10]]),
+        Uint8Array.from([...named, ...told, i, j]),
+      ];
+    })
+  );
+};
+
+test("194.7 the contexts and forms a window reaches are the bytes' to say", async () => {
+  const pairs = shared(rng(33)), m = newMind();
+  await m.ingest(pairs);
+  const said = (x) => `,${x.join()},`;
+  const facts = pairs.map((p) => p.map(said));
+  const forms = [...new Set(facts.flat())];
+  const N = corpusN(m), bound = hubBound(m), asked = new Set();
+  let rare = 0, common = 0, crowded = 0;
+  for (const x of pairs.flat()) {
+    for (const [at, id] of windowIds(m, x)) {
+      if (asked.has(id)) continue;
+      asked.add(id);
+      const w = said(x.subarray(at, at + 4));
+      const contexts = new Set(
+        facts.filter((p) => p.some((y) => y.includes(w)))
+          .map(([c]) => c),
+      ).size;
+      const reach = edgeAncestors(m, id, N);
+      assert.equal(reach.saturated, contexts > bound, w);
+      if (!reach.saturated) assert.equal(reach.contextsReached, contexts, w);
+      const holding = forms.filter((y) => y.includes(w)).length;
+      assert.equal(formsHolding(m, id, Infinity), holding, w);
+      if (contexts > bound) common++;
+      else rare++;
+      const places = m.store.containersSlice(id, 0, 400).length +
+        m.store.parentsFirst(id, 400).length;
+      if (contexts <= bound && places > bound) crowded++;
+    }
+  }
+  assert.ok(rare > 50 && common > 10, `${rare} rare, ${common} common`);
+  assert.ok(crowded > 5, `${crowded} rare in many places`);
+  await m.store.close();
+});
+
+test("194.8 a training keeps the counts it would climb to again", async () => {
+  const pairs = shared(rng(34)).slice(0, 120);
+  const dir = mkdtempSync(join(tmpdir(), "sema-194-"));
+  const halos = [];
+  // In one session, and in many: each begins with no count kept.
+  for (const step of [120, 5]) {
+    const path = join(dir, `${step}.sqlite`);
+    for (let i = 0; i < pairs.length; i += step) {
+      const m = new Mind({ seed: 7, store: new SQliteStore({ path }) });
+      await m.ingest(pairs.slice(i, i + step));
+      if (i + step >= pairs.length) {
+        halos.push(pairs.flat().map((x) => [...m.store.halo(m.resolve(x))]));
+      }
+      await m.store.close();
+    }
+  }
+  assert.deepEqual(halos[0], halos[1]);
+  rmSync(dir, { recursive: true });
 });

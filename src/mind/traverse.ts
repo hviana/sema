@@ -9,9 +9,18 @@ import type { AncestorReach, MindContext, SaturationStop } from "./types.js";
 import { type Content, contentOf } from "../kernel.js";
 import { IdSet } from "../idset.js";
 import { COUNT_BYTES, LifeMemo, MemoMap, RECORD_BYTES } from "../memo.js";
-import { boundFor } from "../geometry.js";
+import { boundFor, chainReach } from "../geometry.js";
 import { corpusN, hubBound, readAllowance } from "./scale.js";
 import { read } from "./primitives.js";
+import {
+  canonicalWindows,
+  flatId,
+  learntAt,
+  windowAt,
+  windowIds,
+} from "./canonical.js";
+import { holdersFrom } from "./holders.js";
+import { concatBytes, indexOf } from "../bytes.js";
 
 // ── Session structural memo ─────────────────────────────────────────────
 //
@@ -208,18 +217,94 @@ export const OVER: AncestorReach = {
   saturated: true,
 };
 
-/** What one climb has met, the contexts it reached, the nodes it has still to
- *  visit and those that bear an edge: a climb ends before another begins, so all
- *  share them. */
-const met = new IdSet(), reached = new IdSet();
-const climbing: number[] = [], bearing: number[] = [];
+/** The way up from one node: the chunks it is a part of and the smallest nodes
+ *  that hold it, then what holds those, each node met once and to the end.
+ *
+ *  BOTH SURFACES ARE STREAMED, in pages that double.  A page left unread waits
+ *  until all below it was visited, so a climb that is decided early never reads
+ *  it, and one that is not reads each row twice at most. */
+class Ascent {
+  /** The nodes still to visit, up to `top`: what stands past it is scratch. */
+  readonly nodes: number[] = [];
+  top = 0;
+  /** How far above the start each of them stands, where a trace asks. */
+  depths: number[] | null = null;
+  private readonly met = new IdSet();
+  private readonly wide: Array<{ x: number; read: number; depth: number }> = [];
+  private start = 0;
+  private page = 0;
+  private rows = 0;
+  private held = true;
+
+  begin(id: number, page: number, traced = false): void {
+    this.met.clear().add(id);
+    this.wide.length = 0;
+    this.nodes[0] = this.start = id;
+    this.top = 1;
+    this.depths = traced ? [0] : null;
+    this.page = page;
+    this.rows = 0;
+    this.held = true;
+  }
+
+  /** Whether `x` was not met yet. */
+  meet(x: number): boolean {
+    return this.met.add(x);
+  }
+
+  /** Put what holds `x` among the nodes to visit. */
+  rise(
+    ctx: MindContext,
+    x: number,
+    depth: number,
+    // One deposit's own fold gives a node up to `W²` parents.
+    most = this.page + chainReach(ctx.space.maxGroup),
+  ): void {
+    // Read where they will wait, and what was met is left out.
+    const held = ctx.store.parentsInto(x, most, this.nodes, this.top);
+    if (held === most) this.wide.push({ x, read: most, depth });
+    this.enter(this.nodes, this.top, held, depth);
+  }
+
+  /** Whether a node is left to visit, reading a page more where none is. */
+  more(ctx: MindContext): boolean {
+    while (this.top === 0) {
+      const left = this.wide.pop();
+      if (left !== undefined) {
+        this.rise(ctx, left.x, left.depth, 2 * left.read);
+      } else if (this.held) {
+        // The store reads the rows before a page again, to count distinct ones.
+        const size = Math.max(this.page, this.rows);
+        const rows = ctx.store.containersSlice(this.start, this.rows, size);
+        this.rows += rows.length;
+        this.held = rows.length === size;
+        this.enter(rows, 0, rows.length, 1);
+      } else return false;
+    }
+    return true;
+  }
+
+  private enter(from: number[], at: number, n: number, depth: number): void {
+    for (let i = at; i < at + n; i++) {
+      const x = from[i];
+      if (!this.met.add(x)) continue;
+      this.nodes[this.top++] = x;
+      this.depths?.push(depth);
+    }
+  }
+}
+
+/** The climb under way, the contexts it reached and the nodes that bear an edge:
+ *  one ends before another begins, so all share them. */
+const up = new Ascent(), reached = new IdSet();
+const bearing: number[] = [];
 
 /** Climb the structural DAG from a node to its edge-bearing ancestor contexts.
- *  Ascent stops at hub nodes ({@link readAllowance}) — their reach is
- *  non-discriminative.  It climbs from the start node, its structural parents and
- *  the smallest nodes that hold it (its containment rows): how many places hold a
- *  window says nothing of how many experiences do, so only these are counted,
- *  and they are the ones that write it, wherever each was cut (saturation.md).
+ *  It climbs from the start node, its structural parents and the smallest nodes
+ *  that hold it (its containment rows): how many places hold a window, or how
+ *  many parents a node has, is the cut's to say and tells nothing of how many
+ *  experiences do, so only these are counted, and they are the ones that write
+ *  it, wherever each was cut (saturation.md).
  *
  *  `memo`, when given, caches whole climbs by start id for the duration of ONE
  *  query (the store is read-only while a query is in flight, so a climb is a
@@ -230,7 +315,7 @@ const climbing: number[] = [], bearing: number[] = [];
  *
  *  A caller that only asks whether it reaches more than `most` contexts gets
  *  {@link OVER} once it does, which is no reach and is not remembered. */
-export function edgeAncestors(
+export function climbOf(
   ctx: MindContext,
   id: number,
   contextCount: number,
@@ -275,14 +360,12 @@ export function edgeAncestors(
   }
 
   const bound = boundFor(contextCount);
-  // Structure is counted past what one deposit's own fold gives a node.
-  const places = readAllowance(ctx);
+  // Read before this climb begins: it makes one of its own.
+  const above = isLinked(ctx, id) ? null : formsWriting(ctx, id, bound);
   let rooted = 0;
-  const seen = met.clear(), ctxSeen = reached.clear();
-  seen.add(id);
+  const ctxSeen = reached.clear();
   // The node first: taught whole, it is an experience too, whoever holds it.
-  climbing[0] = id;
-  let top = 1;
+  up.begin(id, bound, !!ctx.trace);
   let saturated = false, over = false;
   // Provenance of the FIRST decision that saturated this climb — allocated
   // only when a trace is requested (see AncestorReach.saturation's doc); the
@@ -297,39 +380,18 @@ export function edgeAncestors(
   //   • a node whose prev fan-in alone exceeds √N decides it (its
   //     predecessors are √N+ distinct contexts) — no read needed, prevCount
   //     is an indexed O(1);
-  //   • distinct contexts crossing √N decides it;
-  //   • a node with more parents than one deposit's fold and √N allow
-  //     (`readAllowance`) decides its own expansion (the classic hub guard;
-  //     the walk aborts rather than continue, which no
-  //     consumer can distinguish — saturated reaches are never voted).
+  //   • distinct contexts crossing √N decides it.
   // Below every decision threshold the walk is EXACT — identical roots and
   // contexts to the unbounded climb — because prevInto(√N) IS the full prev
-  // list and the capped parent read IS the full parent list whenever they do not
-  // decide.  Work is bounded by √N contexts × the climb's local structure,
+  // list whenever it does not decide, and the parents of a node are read to
+  // their end.  Work is bounded by √N contexts × the climb's local structure,
   // never by the corpus.
 
-  // LATERAL-BRANCH ACCOUNT — the cumulative dual of the per-node hub guard.
-  // Within one deposit the ascent is a CHAIN (each node's first parent);
-  // every parent BEYOND a node's first is an entry into another containing
-  // structure (hash-consing: a shared subtree's extra parents are other
-  // deposits' chunks).  The per-node guard already declares a node with more
-  // parents than that non-discriminative; a climb whose ACCUMULATED lateral
-  // entries exceed as many has spread across just as many distinct containing
-  // structures — the same commonness, distributed along the cone instead of
-  // concentrated at one node — and is decided: saturated.  A deep chain in
-  // ONE structure accrues no laterals, so legitimate deep scaffolding (a
-  // fragment far down a long cumulative context) still climbs to its root
-  // at any depth; what dies is the cross-structure drift that visited tens
-  // of thousands of edge-free interiors (profiled on a 17.7M-node store:
-  // ~20K distinct nodes per climb family, >95% unique — not memoisable)
-  // while the context account never decided.
-  let lateral = 0;
-
   // CLIMB READ-OUT (pure instrumentation, same contract as satStop): the
-  // parallel `depths` stack mirrors every push/pop of `climbing`, so a node's
-  // ascent distance is known at its pop.  Allocated only when a trace is
-  // requested; the climb itself never reads any of these back.
-  const depths: number[] | null = ctx.trace ? [] : null;
+  // parallel `depths` stack mirrors the nodes to visit, so a node's ascent
+  // distance is known at its pop.  Allocated only when a trace is requested;
+  // the climb itself never reads any of these back.
+  const depths = up.depths;
   let curDepth = 0;
   let visitedCount = 0;
   let maxDepth = 0;
@@ -360,8 +422,8 @@ export function edgeAncestors(
       }
       if (pc > most) return !(over = true);
       // Read past the nodes to visit, which are not touched.
-      const n = pc > 0 ? ctx.store.prevInto(x, bound, climbing, top) : 0;
-      for (let i = 0; i < n; i++) ctxSeen.add(climbing[top + i]);
+      const n = pc > 0 ? ctx.store.prevInto(x, bound, up.nodes, up.top) : 0;
+      for (let i = 0; i < n; i++) ctxSeen.add(up.nodes[up.top + i]);
       if (ctxSeen.size > bound) {
         // decided
         if (ctx.trace) {
@@ -376,100 +438,38 @@ export function edgeAncestors(
       }
       if (ctxSeen.size > most) return !(over = true);
     }
-    // The parents are read where they will wait, and what was met is left out.
-    const held = ctx.store.parentsInto(x, places + 1, climbing, top);
-    if (held > places) {
-      // decided: hub
-      if (ctx.trace) {
-        satStop = {
-          reason: "parent-fan-out",
-          node: x,
-          observed: held,
-          limit: places,
-        };
-      }
-      return false;
-    }
-    const first = top;
-    for (let i = 0; i < held; i++) {
-      const p = climbing[first + i];
-      if (seen.add(p)) {
-        climbing[top++] = p;
-        depths?.push(curDepth + 1);
-      }
-    }
-    const fresh = top - first;
-    if (fresh > 1) {
-      lateral += fresh - 1;
-      if (lateral > places) {
-        // decided: cone-wide hub
-        if (ctx.trace) {
-          satStop = {
-            reason: "lateral-cone-limit",
-            node: x,
-            observed: lateral,
-            limit: places,
-          };
-        }
-        return false;
-      }
-    }
+    if (above === null) up.rise(ctx, x, curDepth + 1);
     return true;
   };
 
-  depths?.push(0);
-
-  // The containment seed is STREAMED in pages from √N up: a distinctive window's
-  // containers (which converge on one or two contexts, however many chunks
-  // of one deposit repeat it) are walked IN FULL — exact — while a common
-  // window's corpus-sized container list is abandoned at the first decision
-  // above (each page adds containers whose climbs add contexts; √N distinct
-  // contexts decide).
-  let containerOff = 0;
-  let containersExhausted = false;
-  climb:
-  while (!saturated) {
-    if (top === 0) {
-      if (containersExhausted) break;
-      // A page starts past the rows before it, which the store reads again to
-      // count distinct ones: pages that double read them once more in all.
-      const size = Math.max(bound, containerOff);
-      const page = ctx.store.containersSlice(id, containerOff, size);
-      containerOff += page.length;
-      if (page.length < size) containersExhausted = true;
-      for (const c of page) {
-        if (seen.add(c)) {
-          climbing[top++] = c;
-          depths?.push(1);
-        }
-      }
-      if (top === 0) break;
+  for (const x of above === null ? [] : [id, ...above]) {
+    if (!visit(x)) {
+      saturated = !over;
+      break;
     }
-    while (top > 0) {
-      let x = climbing[--top];
-      if (depths) curDepth = depths.pop()!;
-      // TRANSPARENT-CHAIN HOP: a node with no edges in or out and exactly one
-      // parent contributes nothing here — no root, no context, no lateral
-      // entry — so the climb goes up through a run of them to the first that is
-      // not (Store.above), three probes a node spared.  The run still enters
-      // `seen`, and counts as ascent, exactly as a node-at-a-time climb would
-      // have it, so sibling entries into the same chain keep identical
-      // fresh/lateral accounting; and if its end was already seen (another
-      // chain merged into this one first), it is not visited twice.
-      let fresh = true;
-      for (
-        let up = ctx.store.above(x);
-        up !== undefined;
-        up = ctx.store.above(x)
-      ) {
-        fresh = seen.add(x = up);
-        curDepth++;
-      }
-      if (!fresh) continue;
-      if (!visit(x)) {
-        saturated = true;
-        break climb;
-      }
+    curDepth = 1;
+  }
+  while (above === null && up.more(ctx)) {
+    let x = up.nodes[--up.top];
+    if (depths) curDepth = depths.pop()!;
+    // TRANSPARENT-CHAIN HOP: a node with no edges in or out and exactly one
+    // parent contributes nothing here — no root, no context — so the climb goes
+    // up through a run of them to the first that is not (Store.above), three
+    // probes a node spared.  The run is still met, and counts as ascent; and if
+    // its end was already met (another chain merged into this one first), it is
+    // not visited twice.
+    let fresh = true;
+    for (
+      let next = ctx.store.above(x);
+      next !== undefined;
+      next = ctx.store.above(x)
+    ) {
+      fresh = up.meet(x = next);
+      curDepth++;
+    }
+    if (fresh && !visit(x)) {
+      saturated = !over;
+      break;
     }
   }
 
@@ -489,25 +489,6 @@ export function edgeAncestors(
   };
   memo?.set(id, reach);
   return reach;
-}
-
-/** Cached "does this node bear a continuation edge?" — the CHEAP half of
- *  {@link leadsSomewhere}, exported for hot paths that must PRE-FILTER a
- *  candidate before paying for a fold and cannot afford the halo tier.
- *
- *  `leadsSomewhere`'s second tier (`hasHalo`) is deliberately uncached — one
- *  indexed point probe per candidate, which is right where candidates are
- *  already few.  On recognition's off-boundary chain pass they are not few:
- *  using the full predicate there took haloProbes from 922 to 9,144 on a
- *  nine-query battery over the trained store.  The edge tier alone is memoised
- *  for the response, so it is ~free, and a node bearing an edge is exactly the
- *  "deposited whole, not an interned fragment" claim that pass needs.
- *
- *  Strictly NARROWER than `leadsSomewhere` — a halo-only node reads false — so
- *  it is sound as a pre-filter before a consumer that applies the full
- *  predicate, and never as a replacement for it. */
-export function bearsEdge(ctx: MindContext, id: number): boolean {
-  return cachedHasNext(ctx, id, getStructCache(ctx));
 }
 
 /** Whether a node LEADS SOMEWHERE — the store's admission predicate
@@ -538,7 +519,7 @@ export function reachOf(
   contextCount: number,
   memo?: Map<number, AncestorReach>,
 ): number {
-  const r = edgeAncestors(ctx, id, contextCount, memo);
+  const r = climbOf(ctx, id, contextCount, memo);
   if (r.saturated || r.roots.length === 0) return Infinity;
   return Math.max(1, r.contextsReached);
 }
@@ -556,12 +537,196 @@ export function contextsOf(
   const memo = contextCounts(ctx);
   let n = memo?.get(id);
   if (n === undefined) {
-    const r = edgeAncestors(ctx, id, corpusN(ctx), sharedReachMemo(ctx), most);
+    const r = climbOf(ctx, id, corpusN(ctx), sharedReachMemo(ctx), most);
     if (r === OVER) return Infinity;
     n = r.saturated ? Infinity : r.contextsReached;
     memo?.set(id, n);
   }
   return n;
+}
+
+const formCounts = derivedTable<number, number>(() => COUNT_BYTES, true);
+
+/** HOW MANY FORMS LEARNT WHOLE hold a node, itself among them, counted to one
+ *  past `most`: what a unit is common to.  A form is one however often it writes
+ *  the unit and wherever the cut fell in it, and what many lead to but one form
+ *  alone holds is common to nobody. */
+export function formsHolding(
+  ctx: MindContext,
+  id: number,
+  most: number,
+): number {
+  if (!isLinked(ctx, id)) {
+    return formsWriting(ctx, id, most, false).length +
+      (ctx.store.learntWhole(id) ? 1 : 0);
+  }
+  let n = 0;
+  for (up.begin(id, most); n <= most && up.more(ctx);) {
+    const x = up.nodes[--up.top];
+    if (ctx.store.learntWhole(x)) n++;
+    up.rise(ctx, x, 0);
+  }
+  return n;
+}
+
+/** Whether all that holds a node stands above it.  Every window of a deposit is
+ *  linked to what holds it ({@link canonicalWindows}).  Any other node stands
+ *  under another only where a fold happened to leave it there. */
+function isLinked(ctx: MindContext, id: number): boolean {
+  const [least, W] = canonicalWindows(ctx.space.maxGroup);
+  const n = ctx.store.contentLen(id, W + 1);
+  return least <= n && n <= W;
+}
+
+/** THE OTHER FORMS THAT WRITE a node that is no window, none where it is less
+ *  than one: who holds so little no index says.  Whatever holds a longer one
+ *  holds each of its windows, so the one fewest experiences hold proposes and
+ *  the bytes decide.  Those that bear an edge, unless `!bearing`; to one past
+ *  `most`, and where every window of it is common the oldest forms alone are
+ *  read, as many as a hub may have. */
+function formsWriting(
+  ctx: MindContext,
+  id: number,
+  most: number,
+  bearing = true,
+): number[] {
+  const form = read(ctx, id);
+  // No window of it is held by fewer contexts than it has.
+  const least = bearing
+    ? cachedPrevCount(ctx, id, getStructCache(ctx)) +
+      (ctx.store.hasNext(id) ? 1 : 0)
+    : 0;
+  const window = rarestWindow(ctx, form, Infinity, undefined, undefined, least);
+  if (window === null) return [];
+  // What the form alone led to tells of no experience but its own.
+  const own = (x: number): boolean =>
+    bearing && !ctx.store.hasNext(x) &&
+    ctx.store.prevFirst(x, 2).every((c) => c === id);
+  const holds = (x: number): boolean =>
+    x !== id && ctx.store.contentLen(x, form.length + 1) > form.length &&
+    indexOf(read(ctx, x), form, 0) >= 0 && !own(x);
+  if (bearing) {
+    const N = corpusN(ctx);
+    const reach = climbOf(ctx, window, N, sharedReachMemo(ctx));
+    if (!reach.saturated) return reach.roots.filter(holds);
+  }
+  return holdersFrom(
+    ctx,
+    [window],
+    (_bytes, x) =>
+      holds(x) &&
+        (!bearing || ctx.store.hasNext(x) || ctx.store.prevCount(x, 1) > 0)
+        ? x
+        : null,
+    {
+      maxBytes: Infinity,
+      budget: { n: readAllowance(ctx) },
+      limit: most + 1,
+      visits: "holderVisits",
+    },
+  ).found;
+}
+
+/** THE WINDOW OF `bytes` THAT SINGLES THEM OUT: the one fewest experiences
+ *  hold, the first of equals — or null where each reaches more than `most`.
+ *  Every reader that climbs from one window of a span climbs from this one.
+ *  Read inside `spans`, at the offsets `free` admits; one that no more than
+ *  `enough` hold ends the search. */
+export function rarestWindow(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  most: number,
+  spans: ReadonlyArray<readonly [number, number]> = [[0, bytes.length]],
+  free: (offset: number) => boolean = () => true,
+  enough = 0,
+): number | null {
+  const W = ctx.space.maxGroup, cap = Math.min(most, hubBound(ctx)) + 1;
+  let best: number | null = null, least = cap + 1;
+  for (const [s, e] of spans) {
+    for (let o = s; o + W <= Math.min(e, bytes.length); o++) {
+      if (least <= enough) return best;
+      const wid = free(o) ? windowAt(ctx, bytes, o) : null;
+      if (wid === null) continue;
+      const held = Math.min(cap, contextsOf(ctx, wid, least - 1));
+      if (held > most || held >= least || !heldWithin(ctx, wid)) continue;
+      [best, least] = [wid, held];
+    }
+  }
+  return best;
+}
+
+/** The windows of `bytes`, the one that singles them out best first
+ *  ({@link rarestWindow}). */
+export function rarestWindows(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  most: number,
+): number[] {
+  const cap = Math.min(most, hubBound(ctx)) + 1;
+  return [...new Set(windowIds(ctx, bytes).values())]
+    .map((wid) => ({ wid, held: Math.min(cap, contextsOf(ctx, wid)) }))
+    .filter(({ wid, held }) => held <= most && heldWithin(ctx, wid))
+    .sort((a, b) => a.held - b.held)
+    .map(({ wid }) => wid);
+}
+
+/** THE NODES BY WHICH THE FORMS THAT HOLD ALL OF `parts` ARE CLIMBED TO: the
+ *  window of them all that singles out most, for whatever holds the parts holds
+ *  it; where none is a window long, the node each is. */
+export function seedsOf(
+  ctx: MindContext,
+  parts: readonly Uint8Array[],
+): number[] {
+  let end = 0;
+  const window = rarestWindow(
+    ctx,
+    concatBytes([...parts]),
+    Infinity,
+    parts.map((p): [number, number] => [end, end += p.length]),
+  );
+  if (window !== null) return [window];
+  const W = ctx.space.maxGroup;
+  return parts.flatMap((p) => p.length < W ? flatId(ctx, p) ?? [] : []);
+}
+
+/** {@link climbOf} with its contexts in the order they were learnt, for a reader
+ *  that may stop before their end: the order they are met in is the cut's.  One
+ *  that adds them all up has no use for it, and it is read from the disk. */
+export function edgeAncestors(
+  ctx: MindContext,
+  id: number,
+  contextCount: number,
+  memo?: Map<number, AncestorReach>,
+): AncestorReach {
+  const reach = climbOf(ctx, id, contextCount, memo);
+  return reach.roots.length <= 1
+    ? reach
+    : { ...reach, roots: [...oldest(ctx, reach.roots, Infinity)] };
+}
+
+/** The oldest of `ids`, `most` of them: what a reader takes that reads no more
+ *  ({@link learntAt}). */
+export function oldest(
+  ctx: MindContext,
+  ids: readonly number[],
+  most: number,
+): readonly number[] {
+  if (ids.length <= 1) return ids.slice(0, most);
+  return ids.map((id) => ({ id, at: learntAt(ctx, id) }))
+    .sort((a, b) => a.at - b.at).slice(0, most).map(({ id }) => id);
+}
+
+/** Whether more than `readAllowance` forms hold a node: SCAFFOLDING, which tells
+ *  none of them (commonality.md).  Floored, for on a store of a few facts √N
+ *  alone would call their every window so. */
+export function scaffolds(ctx: MindContext, id: number): boolean {
+  const most = readAllowance(ctx), memo = formCounts(ctx);
+  let n = memo?.get(id);
+  if (n === undefined) {
+    n = formsHolding(ctx, id, most);
+    memo?.set(id, n);
+  }
+  return n > most;
 }
 
 /** THE RARITY of a reach: `ln(N/c)` for a climb that reached `c` of `N`

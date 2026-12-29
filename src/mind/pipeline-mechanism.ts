@@ -17,15 +17,11 @@ import type { AncestorReach, MindContext, Recognition } from "./types.js";
 import type { AttentionRead } from "./types.js";
 import type { ExtensionHost } from "../extension.js";
 import type { Hit } from "../store.js";
-import {
-  chainReach,
-  phraseCap,
-  significanceBar,
-  twoQuanta,
-} from "../geometry.js";
+import { phraseCap, significanceBar, twoQuanta } from "../geometry.js";
 import { type Content, likeness, placed, WINDOW_MASS } from "../kernel.js";
-import { windowIds } from "./canonical.js";
+import { learntAt, windowIds } from "./canonical.js";
 import { Held } from "./held.js";
+import { formsNear } from "./holders.js";
 import { type Licence, licence, licenceOfQuestion } from "./licence.js";
 import { type Span } from "./derivation.js";
 import { gistOf, read, resolve } from "./primitives.js";
@@ -161,15 +157,16 @@ export class Precomputed {
     return hits.map((h) => {
       const c = contentAt(this.ctx, h.id, cap);
       return c === null ? h : { ...h, score: likeness(this.content, c) };
-    }).sort((a, b) => b.score - a.score || a.id - b.id);
+    }).sort((a, b) =>
+      b.score - a.score ||
+      learntAt(this.ctx, a.id) - learntAt(this.ctx, b.id)
+    );
   }
 
   private _resonance?: Promise<ReadonlyArray<Hit>>;
   /** The response's ONE top-k content-index read: the k learnt forms nearest
-   *  the whole-query gist, ranked by the exact kernel ({@link decided}).  A form
-   *  is what was learnt whole: a piece of one says where the fold cut it, and
-   *  stands as near as the form it is of, so as many are read as a form has
-   *  pieces that hold one window ({@link chainReach}).
+   *  the whole-query gist, ranked by the exact kernel ({@link decided}).  Of
+   *  forms learnt whole alone ({@link formsNear}).
    *  Recall's every gist tier is built on it, and {@link frames} assembles the
    *  frame inventory from it.
    *
@@ -181,15 +178,8 @@ export class Precomputed {
     return this._resonance ??= this.shared(
       "resonance",
       async () => {
-        const { ctx: { store, space }, k } = this;
-        const near = await store.resonate(
-          gistOf(this.ctx, this.query),
-          k * chainReach(space.maxGroup),
-        );
-        const forms: Hit[] = [];
-        for (const hit of near) {
-          if (store.learntWhole(hit.id) && forms.push(hit) === k) break;
-        }
+        const { ctx, k } = this;
+        const forms = await formsNear(ctx, gistOf(ctx, this.query), k);
         return this.decided(forms);
       },
     );

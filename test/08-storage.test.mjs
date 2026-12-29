@@ -46,6 +46,7 @@ import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { existsSync, rmSync, statSync } from "node:fs";
 import { normalize, randomUnit, rng } from "../dist/src/vec.js";
+import { exactNode } from "../dist/src/mind/primitives.js";
 
 const D = 1024;
 const enc = (s) => new TextEncoder().encode(s);
@@ -947,7 +948,7 @@ test("an episode's halos are kept by its two wholes, not by their parts", async 
   let parts = 0;
   for (let i = 0; i < ctx.length; i++) {
     for (let j = i + 4; j < ctx.length - (i === 0 ? 1 : 0); j++) {
-      const id = m.resolve(enc.encode(ctx.slice(i, j)));
+      const id = exactNode(m, enc.encode(ctx.slice(i, j)));
       if (id === null || id === root) continue;
       parts++;
       assert.equal(m.store.haloMass(id), 0, `part "${ctx.slice(i, j)}"`);
@@ -982,7 +983,8 @@ test("a deposit records what it learnt whole, apart from the company the halo ke
       let pieces = 0;
       for (let i = 0; i < ctx.length; i++) {
         for (let e = i + 1; e <= ctx.length; e++) {
-          const part = ctx.slice(i, e), piece = id(part);
+          const part = ctx.slice(i, e);
+          const piece = exactNode(m, enc.encode(part));
           if (piece === null || part === ctx) continue;
           pieces++;
           assert.ok(!store.learntWhole(piece), `a piece is not: ${part}`);

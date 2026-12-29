@@ -33,19 +33,13 @@ import {
 import { longestRun } from "./align.js";
 import { gistOf, read, resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
-import { windowAt } from "./canonical.js";
-import {
-  contentAt,
-  edgeAncestors,
-  idfOf,
-  sharedReachMemo,
-} from "./traverse.js";
+import { flatId, learntAt, windowAt } from "./canonical.js";
+import { climbOf, contentAt, idfOf, sharedReachMemo } from "./traverse.js";
 import { corpusN, hubBound } from "./scale.js";
-import { cachedRead, walkCache } from "./holders.js";
+import { cachedRead, formsNear, walkCache } from "./holders.js";
 import {
   type Junction,
-  junctionContainersFrom,
-  junctionSeeds,
+  junctionContainers,
   junctionSynonyms,
   type JunctionSynonymSides,
   licensedVariants,
@@ -245,7 +239,7 @@ export interface StructuralResonanceVariantTrace {
 }
 
 /** One structural-resonance proposal actually examined via
- *  edgeAncestors.  Retains node/variant/scores, but NOT
+ *  climbOf.  Retains node/variant/scores, but NOT
  *  roots/saturation/contextsReached/idf (already in `reaches`). */
 export interface StructuralResonanceCandidateTrace {
   node: number;
@@ -394,7 +388,7 @@ function newTraceDraft(perceivedCount: number): TraceDraft {
 }
 
 /** Serialise the shared `reachMemo` into the plain, authoritative saturation
- *  profile — every distinct node any tier's `edgeAncestors` call
+ *  profile — every distinct node any tier's `climbOf` call
  *  climbed from during this response, in insertion (first-consulted) order. */
 function serialiseReaches(
   reachMemo: ReadonlyMap<number, AncestorReach>,
@@ -673,17 +667,17 @@ const NOWHERE: Readonly<AncestorReach> = {
  *  is common is still the name of one. */
 export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
   if (query.length === 0) return [];
-  const id = resolve(ctx, query);
+  const W = ctx.space.maxGroup;
+  const form = resolve(ctx, query);
+  // Of a window or less, the store says as much of any deposit's.
+  const id = form ?? (query.length <= W ? flatId(ctx, query) : null);
   const itself: Region = {
     start: 0,
     end: query.length,
     known: id !== null,
     ...(id !== null ? { id } : {}),
   };
-  const W = ctx.space.maxGroup;
-  // A form is one learnt whole: a piece the cut left is a stretch like any other.
-  const whole = id !== null && ctx.store.learntWhole(id);
-  if (whole || query.length <= W) return [itself];
+  if (form !== null || query.length <= W) return [itself];
   const regions: Region[] = [];
   const N = corpusN(ctx);
   const reachMemo = sharedReachMemo(ctx);
@@ -702,7 +696,7 @@ export function collectRegions(ctx: MindContext, query: Uint8Array): Region[] {
   };
   for (let o = 0; o + W <= query.length; o++) {
     const id = windowAt(ctx, query, o);
-    const reach = id === null ? NOWHERE : edgeAncestors(ctx, id, N, reachMemo);
+    const reach = id === null ? NOWHERE : climbOf(ctx, id, N, reachMemo);
     const { roots, saturated } = reach;
     rarity[o + 1] = rarity[o];
     if (saturated) continue;
@@ -840,7 +834,7 @@ export async function voteRegions(
     // Trace-only bookkeeping for this region — allocated only under `td`
     // (i.e. only when ctx.trace is set); see ConsensusRegionTrace/
     // RegionOutcome.  `examinedIds` tracks distinct ANN hits
-    // whose edgeAncestors reach was actually CONSULTED here (not merely
+    // whose climbOf reach was actually CONSULTED here (not merely
     // returned by resonate) — the margin loop below adds to it.
     const examinedIds = td ? new Set<number>() : undefined;
     let annQueried = false;
@@ -881,7 +875,7 @@ export async function voteRegions(
       ? null
       : held !== undefined
       ? { roots: held, contextsReached: held.length, saturated: false }
-      : edgeAncestors(ctx, canonicalId, N, reachMemo);
+      : climbOf(ctx, canonicalId, N, reachMemo);
     const canonicalUsable = own !== null &&
       (own.saturated || own.roots.length > 0);
     let hits: readonly Said[] | null = null;
@@ -890,10 +884,7 @@ export async function voteRegions(
         hits = said(
           ctx,
           query.subarray(start, end),
-          await ctx.store.resonate(
-            gistOf(ctx, query.subarray(start, end)),
-            k,
-          ),
+          await formsNear(ctx, gistOf(ctx, query.subarray(start, end)), k),
         );
         annQueried = true;
       }
@@ -916,9 +907,7 @@ export async function voteRegions(
       examinedIds?.add(voter.id);
     }
 
-    let reach = canonicalUsable
-      ? own
-      : edgeAncestors(ctx, voter.id, N, reachMemo);
+    let reach = canonicalUsable ? own : climbOf(ctx, voter.id, N, reachMemo);
     // A REGION'S VOTE DOES NOT DIE WITH ITS TOP HIT.  An anchor that climbs to no
     // context (an orphan) is no sign the region relates to nothing: the next
     // hit that climbs votes instead.  A SATURATED top hit (a hub, whose reach
@@ -927,7 +916,7 @@ export async function voteRegions(
     if (reach.roots.length === 0 && !reach.saturated) {
       for (const h of await ensureHits()) {
         if (h.id === voter.id) continue;
-        const r2 = edgeAncestors(ctx, h.id, N, reachMemo);
+        const r2 = climbOf(ctx, h.id, N, reachMemo);
         examinedIds?.add(h.id);
         if (r2.saturated || r2.roots.length > 0) {
           ctx.trace?.step(
@@ -944,7 +933,7 @@ export async function voteRegions(
       for (const h of await ensureHits()) {
         if (h.id === voter.id) continue;
         if (h.mutual < voter.mutual) break;
-        const r2 = edgeAncestors(ctx, h.id, N, reachMemo);
+        const r2 = climbOf(ctx, h.id, N, reachMemo);
         examinedIds?.add(h.id);
         if (!r2.saturated && r2.roots.length > 0) {
           ctx.trace?.step(
@@ -1225,7 +1214,10 @@ export function commitVotes(
     }))
     // With equal evidence the order decides which overlapping point is placed
     // first: the first taught (determinism.md).
-    .sort((a, b) => b.vote - a.vote || a.anchor - b.anchor);
+    .sort((a, b) =>
+      b.vote - a.vote ||
+      learntAt(ctx, a.anchor) - learntAt(ctx, b.anchor)
+    );
   const floor = consensusFloor(N);
   const roots: Attention[] = [];
   for (const [rank, point] of ranked.entries()) {
@@ -1337,7 +1329,10 @@ export function said(
     const node = contentAt(ctx, h.id, cap);
     const [held, back] = node !== null ? shares(span, node) : beyond(h);
     return { ...h, held, mutual: held * back };
-  }).sort((a, b) => b.mutual - a.mutual || a.id - b.id);
+  }).sort((a, b) =>
+    b.mutual - a.mutual ||
+    learntAt(ctx, a.id) - learntAt(ctx, b.id)
+  );
 }
 
 /** THE CONTRASTIVE ELECTION — the one admission of every APPROXIMATE
@@ -1381,7 +1376,7 @@ export function electByMargin(
   elected: boolean;
 } {
   const climb = (i: number): AncestorReach => {
-    const r = edgeAncestors(ctx, proposals[i].id, N, reachMemo);
+    const r = climbOf(ctx, proposals[i].id, N, reachMemo);
     opts.examined?.(i, r);
     return r;
   };
@@ -1469,7 +1464,7 @@ function within(a: readonly number[], b: readonly number[]): boolean {
 //  • ORDER-FREE — a junction is evidence the forms were LEARNT TOGETHER;
 //    which one the query mentioned first is a fact about the query, not the
 //    learnt whole.  The walk tests both byte orders at no extra walk cost
-//    (see junctionContainersFrom's `unordered`).
+//    (see junctionContainers' `unordered`).
 //  • N-ARY — binding is not intrinsically pairwise.  A pair's containers are
 //    FILTERED by the remaining candidate forms: the container covering the
 //    MOST of the query's composable forms wins, so three cross-cutting
@@ -1621,17 +1616,17 @@ export function buildStructuralVariants(
   return variants;
 }
 
-/** Best first: what the two explain of one another; of a tie, the lowest id,
- *  then the variant: its confidence, its kind, its siblings. */
+/** Best first: what the two explain of one another; of a tie, the first
+ *  learnt, then the variant: its confidence, its kind. */
 function byProposal(
+  ctx: MindContext,
   a: StructuralResonanceProposal,
   b: StructuralResonanceProposal,
 ): number {
-  return b.mutual - a.mutual || a.id - b.id ||
+  return b.mutual - a.mutual ||
+    learntAt(ctx, a.id) - learntAt(ctx, b.id) ||
     b.semanticConfidence - a.semanticConfidence ||
-    VARIANT_KIND_ORDER[a.variant] - VARIANT_KIND_ORDER[b.variant] ||
-    (a.leftSiblingId ?? -1) - (b.leftSiblingId ?? -1) ||
-    (a.rightSiblingId ?? -1) - (b.rightSiblingId ?? -1);
+    VARIANT_KIND_ORDER[a.variant] - VARIANT_KIND_ORDER[b.variant];
 }
 
 /** {@link structuralResonance}, charged to its own profiling phase — it is
@@ -1683,6 +1678,10 @@ export async function structuralResonance(
   }
   | null
 > {
+  // NOTHING IS IMAGINED WHERE SOMETHING IS KNOWN.  A context both sides climbed
+  // to holds both, exactly, and has both votes already; that the bounded walk
+  // for a container ran out before it is no sign that there is none.
+  if (ownRootsA?.some((r) => ownRootsB?.includes(r))) return null;
   const floor = gramShare(rb.end - ra.start);
   const variants = buildStructuralVariants(ctx, ra, rb, sides, query);
   if (trace) trace.variantBudget = ctx.cfg.haloQueryK;
@@ -1694,7 +1693,7 @@ export async function structuralResonance(
     const hits = said(
       ctx,
       spelled,
-      await ctx.store.resonate(gistOf(ctx, spelled), k),
+      await formsNear(ctx, gistOf(ctx, spelled), k),
     );
     if (trace) {
       trace.variants.push({
@@ -1730,7 +1729,7 @@ export async function structuralResonance(
     return null;
   }
 
-  proposals.sort(byProposal);
+  proposals.sort((a, b) => byProposal(ctx, a, b));
 
   // One shared shape for every `examined` entry: only `outcome`
   // varies across the six exit points below, so build it once instead of
@@ -1909,19 +1908,6 @@ async function crossRegionVotes(
   const dec = (b: Uint8Array): string =>
     decodeText(b).replace(/\s+/g, " ").trim();
   const cache = walkCache(ctx);
-  // One junctionSeeds per candidate for the WHOLE pairing loop — a candidate
-  // recurs in up to |cand|−1 pairs, and its seeds are a pure function of its
-  // bytes.
-  const seedsMemo = new Map<number, number[]>();
-  const seedsOf = (ri: number): number[] => {
-    let s = seedsMemo.get(ri);
-    if (s === undefined) {
-      const r = regions[ri];
-      s = junctionSeeds(ctx, query.subarray(r.start, r.end));
-      seedsMemo.set(ri, s);
-    }
-    return s;
-  };
   const overlapsSpan = (
     e: Region,
     s: { start: number; end: number },
@@ -1938,16 +1924,15 @@ async function crossRegionVotes(
   // contexts, bounded-reads.md's own predicate), the corpus is large enough
   // that the cross-region junction walks are dominated by the drift through
   // common content's ancestry. Each of k candidate pairs otherwise spends its
-  // own √N·W budget (profiled: 160,210 junction pops, 31% of think at N =
-  // 325,608), and a cumulative dialogue multiplies bounded work into tens of
+  // own budget (profiled at N = 325,608: 31% of think), and a cumulative dialogue multiplies bounded work into tens of
   // seconds. The structural walk is therefore given ONE k·W allowance per
-  // evidence tier, shared across every pair — k pairs × W phrase-scale levels,
+  // evidence tier, shared across every pair — W forms a pair,
   // the minimal exact check; a pair whose container is not reached within it
   // falls through to the resonance tier (the ANN proposes what the shallow walk
   // does not scan, exact-vs-approximate.md).
   //
   // Below atomIsHub the store is small and atoms still discriminate, so the
-  // walks keep exhaustive exact traversal (per-walk √N·W) — the shared budget
+  // walks keep each its own net — the shared budget
   // would otherwise be smaller than the structures the tests deliberately
   // build.  The gate is the SAME derived predicate the climb already uses for
   // byte atoms, not a separate corpus-size knob.
@@ -2062,17 +2047,14 @@ async function crossRegionVotes(
       const sides = await loadJunctionSynonymSides(ctx, left, right);
 
       let tier: CrossRegionTier = "exact";
-      let containers: Array<Junction | SynonymJunction> =
-        junctionContainersFrom(
-          ctx,
-          left,
-          right,
-          cap,
-          seedsOf(cand[a]),
-          seedsOf(cand[b]),
-          exactBudget,
-          true,
-        );
+      let containers: Array<Junction | SynonymJunction> = junctionContainers(
+        ctx,
+        left,
+        right,
+        cap,
+        true,
+        exactBudget,
+      );
       if (probe) {
         probe.exact = {
           attempted: true,
@@ -2316,7 +2298,8 @@ async function crossRegionVotes(
             said > bestSaid ||
             (said === bestSaid && best !== null &&
               (c.interior.length < best.interior.length ||
-                (c.interior.length === best.interior.length && c.id < best.id)))
+                (c.interior.length === best.interior.length &&
+                  learntAt(ctx, c.id) < learntAt(ctx, best.id))))
           ) {
             best = c;
             bestExtras = extras;
@@ -2331,7 +2314,7 @@ async function crossRegionVotes(
           continue;
         }
 
-        const r = edgeAncestors(ctx, best.id, N, reachMemo);
+        const r = climbOf(ctx, best.id, N, reachMemo);
         if (r.saturated || r.roots.length === 0) {
           if (structuralTrace) {
             structuralTrace.outcome = r.saturated ? "saturated" : "no-roots";

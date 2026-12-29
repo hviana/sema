@@ -20,6 +20,11 @@ export class MinHeap<T> {
     return this.keys.length;
   }
 
+  /** The least priority held, Infinity where none is. */
+  get first(): number {
+    return this.keys[0] ?? Infinity;
+  }
+
   push(priority: number, value: T): void {
     let i = this.keys.length;
     this.keys.push(priority);

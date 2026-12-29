@@ -356,6 +356,10 @@ export interface Store {
    *  any order, instead of O(span).  The buffer must not change while the
    *  prober is used.  Optional, like the probe it accelerates. */
   flatSpans?(bytes: Uint8Array): (start: number, end: number) => NodeId | null;
+  /** The bytes of the first flat node of `least` bytes or more met from `share`
+   *  (0 to 1) of the way through the order of their hashes, round to its start;
+   *  null where there is none.  A stride over it spreads by content. */
+  flatFrom(share: number, least: number): Uint8Array | null;
   /** The branch nodes that list `id` among their children — the reverse of
    *  `get(id).kids`. Lets the structural DAG be climbed upward, from a
    *  recognised fragment to the larger learned forms that contain it. */
@@ -378,7 +382,7 @@ export interface Store {
   /** The one node above a TRANSPARENT `id` — no continuation edge in or out and
    *  exactly ONE structural parent — and undefined where it is not.  Transparent
    *  nodes are invisible to the edge climb (they contribute no roots, no
-   *  contexts and no lateral branching), so a climber goes up through a run of
+   *  contexts and no branching), so a climber goes up through a run of
    *  them without visiting any, where each visit is three probes.  Read in memory
    *  where the links are ({@link Topology}); else kept for the store's LIFETIME
    *  (reads are pure between writes), and dropped whenever a write could break
@@ -470,6 +474,11 @@ export interface Store {
   link(from: NodeId, to: NodeId): Promise<void>;
   /** What follows `id` (in insertion order). */
   next(id: NodeId): NodeId[];
+  /** WHEN `id` WAS FIRST TOLD OF, as a number that orders forms: the place of its
+   *  first edge among all of them, the context's before the continuation's; null
+   *  where it has none.  Ids do not tell: one is as old as the first deposit
+   *  whose fold left those bytes as a piece. */
+  learntAt(id: NodeId): number | null;
   /** Whether ANY edge leaves `id` — the EXISTENCE probe for the forward
    *  relation.  Decision points that only ask "does this lead anywhere?"
    *  must use this instead of materialising {@link next} (a context's edge
@@ -791,6 +800,13 @@ export abstract class AbstractStore implements Store {
     h: number,
     bytes: Uint8Array,
   ): NodeId | null;
+  /** The place of the first edge that leaves `id`, and of the first that
+   *  reaches it, null where none does. */
+  protected abstract _dbFirstEdges(
+    id: NodeId,
+  ): readonly [next: number | null, prev: number | null];
+  /** The bytes of the first flat node of `least` bytes at hash `h` or past it. */
+  protected abstract _dbFlatFrom(h: number, least: number): Uint8Array | null;
   protected abstract _dbFindBranchByLeaf(
     h: number,
     bytes: Uint8Array,
@@ -1433,6 +1449,12 @@ export abstract class AbstractStore implements Store {
     return this._findFlatHashed(hashOf(bytes), bytes);
   }
 
+  /** {@link Store.flatFrom} */
+  flatFrom(share: number, least: number): Uint8Array | null {
+    return this._dbFlatFrom(Math.floor(share * 2 ** 32), least) ??
+      this._dbFlatFrom(0, least);
+  }
+
   /** {@link Store.flatSpans} */
   flatSpans(bytes: Uint8Array): (start: number, end: number) => NodeId | null {
     const hashes = new SpanHashes(bytes);
@@ -1520,7 +1542,13 @@ export abstract class AbstractStore implements Store {
     const room = this.graphCacheBytes - Topology.bytes(top, kids, edges);
     if (room < 0) return null;
     this._records ??= new Records((first) => this._dbNodeBlock(first), room);
-    return new Topology(top, this._dbKidRows(kids), this._dbEdgeRows(edges));
+    const links = new Topology(
+      top,
+      this._dbKidRows(kids),
+      this._dbEdgeRows(edges),
+    );
+    this._dbEachWhole((id) => links.learn(id));
+    return links;
   }
 
   above(id: NodeId): NodeId | undefined {
@@ -2228,6 +2256,12 @@ export abstract class AbstractStore implements Store {
       this._dbGetNextEdgesFirst(id, limit);
   }
 
+  learntAt(id: NodeId): number | null {
+    const [next, prev] = this._dbFirstEdges(id);
+    if (next === null && prev === null) return null;
+    return Math.min(2 * (next ?? Infinity), 2 * (prev ?? Infinity) + 1);
+  }
+
   prevFirst(id: NodeId, limit: number): NodeId[] {
     if (this.meter) this.meter.prevReads++;
     return this._topology?.prev.first(id, limit) ??
@@ -2265,13 +2299,14 @@ export abstract class AbstractStore implements Store {
 
   learntWhole(id: NodeId): boolean {
     if (this.meter) this.meter.wholeProbes++;
-    return this._dbIsWhole(id);
+    return this._topology?.whole(id) ?? this._dbIsWhole(id);
   }
 
   async markWhole(id: NodeId): Promise<void> {
     await this._ensureReady();
     this._dbBeginTx();
     this._dbMarkWhole(id);
+    this._topology?.learn(id);
   }
 
   halo(id: NodeId): Vec | null {

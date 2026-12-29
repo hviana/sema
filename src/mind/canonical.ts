@@ -24,6 +24,7 @@
 import type { MindContext } from "./types.js";
 import { LifeMemo } from "../memo.js";
 import { chainReach, FOLD_ARITY } from "../geometry.js";
+import { hashOf } from "../bytes.js";
 import { flatBytesKids } from "../store.js";
 
 /** The two sliding-window lengths the WRITE side interns over a stream's leaf
@@ -52,6 +53,61 @@ export function flatId(ctx: MindContext, span: Uint8Array): number | null {
   return store.findFlatBranch
     ? store.findFlatBranch(span)
     : store.findBranch(flatBytesKids(span));
+}
+
+/** WHEN A FORM WAS LEARNT, as a number that orders forms: every "oldest first"
+ *  and every tie is by it (determinism.md).  A form with an edge stands where its
+ *  first one does ({@link Store.learntAt}).  A bare experience has none and
+ *  stands after them, by the flat node its deposit minted ({@link mintedAt}) or,
+ *  as short as one the fold itself may have left, by its content. */
+export function learntAt(ctx: MindContext, id: number): number {
+  const memo = learntTables.of(ctx._structMemoKey);
+  let at = memo.get(id);
+  if (at === undefined) {
+    memo.set(
+      id,
+      at = ctx.store.learntAt(id) ??
+        BARE + (mintedAt(ctx, id) ??
+            BARE + hashOf(ctx.store.bytes(id))),
+    );
+  }
+  return at;
+}
+
+/** Past the place of any edge, and of any node. */
+export const BARE = 2 ** 50;
+
+/** The id of the flat node of a form, which the first deposit that learnt it
+ *  minted last, whatever ids the fold's own nodes over those bytes have; null for
+ *  one no longer than such a node may be ({@link FOLD_ARITY}). */
+export function mintedAt(ctx: MindContext, id: number): number | null {
+  const memo = mintedTables.of(ctx._structMemoKey);
+  let at = memo.get(id);
+  if (at === undefined) {
+    at = ctx.store.contentLen(id, FOLD_ARITY + 1) > FOLD_ARITY
+      ? flatId(ctx, ctx.store.bytes(id))
+      : null;
+    memo.set(id, at);
+  }
+  return at;
+}
+
+const mintedTables = new LifeMemo<Map<number, number | null>>(
+  () => new Map(),
+  (m) => m.size >= LEARNT_MAX,
+);
+const learntTables = new LifeMemo<Map<number, number>>(
+  () => new Map(),
+  (m) => m.size >= LEARNT_MAX,
+);
+const LEARNT_MAX = 100_000;
+
+/** Whether every form that holds a node is above it: true of a window, and of
+ *  whatever is longer than one, whose windows are.  What holds less is linked
+ *  only where the cut left it as a chunk, which says nothing of who holds it. */
+export function isIndexed(ctx: MindContext, id: number): boolean {
+  const [least] = canonicalWindows(ctx.space.maxGroup);
+  return id >= 0 && ctx.store.contentLen(id, least) >= least;
 }
 
 /** Which prefixes of `prefix ‖ tail` are STORED NODES — as lengths in the
@@ -85,8 +141,8 @@ export function keyEnds(
 
 /** The content-addressed id of the W-window of `bytes` at offset `o`, or
  *  null when none was interned — THE window identity every W-window reading
- *  of the engine asks (commonness, scaffolding, anchors, shared content).  Memoised per byte array and store state, offset by
- *  offset, so a reader that stops early pays only for what it read and a
+ *  of the engine asks (commonness, scaffolding, anchors, shared content).
+ *  Memoised per byte array and store state, offset by offset, so a reader that stops early pays only for what it read and a
  *  second reader of the same bytes pays nothing. */
 export function windowAt(
   ctx: MindContext,

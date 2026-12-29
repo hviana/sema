@@ -149,7 +149,7 @@ test("a pivot longer than recognition's sweep, held mid-answer, is still a pivot
   ]);
   const answer = "Here is what the archive says about it. " + long +
     " That is the whole story as it was told.";
-  const [id] = pivotsOf(m, enc(answer), new Set());
+  const [{ id }] = pivotsOf(m, enc(answer), new Set());
   assert.notEqual(id, undefined, "the paragraph is a pivot");
   assert.equal(new TextDecoder().decode(m.store.bytes(id)), long);
   await m.store.close();

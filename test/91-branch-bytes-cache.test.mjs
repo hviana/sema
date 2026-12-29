@@ -120,12 +120,11 @@ test("a branch's bytes are reconstructed once, not re-walked", async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-test("a walk's cached parents never change what a later walk reaches", async () => {
-  // The holders engine caches each node's parents and containers for the
-  // session.  Cached by id alone, a list read under one walk's small fan was
-  // handed, truncated, to a later walk with a larger one — so what a question
-  // reached depended on what had been asked before it.  A cache may cost speed,
-  // never reach (caches.md).
+test("a walk's cached reads never change what a later walk reaches", async () => {
+  // The holders engine caches what it read of each form for the session.  A
+  // prefix read under one walk's small cap, handed to a later walk with a larger
+  // one, would make what a question reached depend on what had been asked before
+  // it.  A cache may cost speed, never reach (caches.md).
   const { Mind, SQliteStore } = await import("../dist/src/index.js");
   const { holdersFrom } = await import("../dist/src/mind/holders.js");
   const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
@@ -145,29 +144,21 @@ test("a walk's cached parents never change what a later walk reaches", async () 
     pairs.push([`${p} squad holds the zorblax relay`, `${p} out`]);
   }
   await m.ingest(pairs);
-  let seed = 0, most = 0;
-  for (let id = 0; id < m.store.nodeCount(); id++) {
-    const n = m.store.parentsFirst(id, 99).length;
-    if (n > most) [most, seed] = [n, id];
-  }
-  const walk = (fan) =>
-    holdersFrom(m, [seed], (_b, x) => x, {
-      containers: true,
-      order: "bfs",
-      maxDepth: Infinity,
-      maxBytes: Infinity,
-      fan,
-      hub: false,
+  const seed = m.store.findFlatBranch(new TextEncoder().encode("squa"));
+  const relay = (b) => new TextDecoder().decode(b).includes("relay");
+  const walk = (maxBytes) =>
+    holdersFrom(m, [seed], (bytes, x) => relay(bytes()) ? x : null, {
+      maxBytes,
       budget: { n: 1000 },
       limit: Infinity,
     }).found.length;
-  const cold = { small: walk(2), large: walk(16) }; // no response: no cache
-  assert.ok(cold.large > cold.small, "the fixture must tell the fans apart");
+  const cold = { small: walk(9), large: walk(99) }; // no response: no cache
+  assert.ok(cold.large > cold.small, "the fixture must tell the caps apart");
   m.beginResponse(undefined, null);
-  const warm = { small: walk(2), large: walk(16) };
+  const warm = { small: walk(9), large: walk(99) };
   m.endResponse(0);
   m.beginResponse(undefined, null);
-  const later = { large: walk(16), small: walk(2) };
+  const later = { large: walk(99), small: walk(9) };
   m.endResponse(0);
   assert.deepEqual(warm, cold);
   assert.deepEqual(later, cold);
@@ -550,6 +541,7 @@ test("the graph in memory is the graph in the store, whatever was written since"
           ]),
           s.hasNext(id),
           s.hasParents(id),
+          s.learntWhole(id),
           s.above(id),
           s.get(id).leaf,
           s.get(id).kids,

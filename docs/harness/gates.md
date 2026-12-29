@@ -49,11 +49,13 @@ node --test test/88-dependency-footprint.test.mjs
 
 ```bash
 node --test test/59-fold-invariance.test.mjs test/63-fold-invariants.test.mjs
+node --test test/196-another-cut-the-same-memory.test.mjs
 node --test test/14-scaling.test.mjs
 ```
 
 - `test/59` and `test/63`: segmentation is content-defined, so the grid's 14.3%
-  shift survival cannot pass (`fold-contract.md`).
+  shift survival cannot pass (`fold-contract.md`). `test/196`: one training
+  under several cuts is one memory.
 - `test/14`: inference is sublinear in corpus size, measured as a log–log slope
   over independent corpora, and about linear in input length
   (`bounded-reads.md`). It measures time, so run it on an idle machine.

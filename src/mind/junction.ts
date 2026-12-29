@@ -18,7 +18,7 @@ import { haloSiblings } from "./match.js";
 import { holdersFrom } from "./holders.js";
 import { hubBound, readAllowance } from "./scale.js";
 import { indexOf } from "../bytes.js";
-import { rarestWindow } from "./windows.js";
+import { seedsOf } from "./traverse.js";
 import { read, resolve } from "./primitives.js";
 import { substitutionGrade } from "./substitution.js";
 
@@ -93,7 +93,7 @@ const VARIANT_ORDER: Record<PairVariant["kind"], number> = {
  *  "the pair up to attested synonyms" takes (the synonym junctions, the
  *  structural-resonance composition): each side replaced by a halo sibling,
  *  and, with `double`, both.  Ordered by confidence, then kind (left, right,
- *  double), then sibling ids — the corpus's order on a tie.  Cost-free: no
+ *  double), then the order the siblings came in.  Cost-free: no
  *  sibling is read here. */
 export function pairVariants(
   sides: JunctionSynonymSides,
@@ -120,9 +120,7 @@ export function pairVariants(
   }
   return out.sort((a, b) =>
     b.confidence - a.confidence ||
-    VARIANT_ORDER[a.kind] - VARIANT_ORDER[b.kind] ||
-    (a.leftId ?? -1) - (b.leftId ?? -1) ||
-    (a.rightId ?? -1) - (b.rightId ?? -1)
+    VARIANT_ORDER[a.kind] - VARIANT_ORDER[b.kind]
   );
 }
 
@@ -165,72 +163,38 @@ export function licensedVariants(
   );
 }
 
-/** Seed node ids to ascend from for one side of a junction: the side's own
- *  node when it is a stored form, and the window that singles the side out —
- *  a holder that wrote the side under another cut is not above its node, and
- *  holds every window of it.  Exported for callers (synonym junctions) that
- *  hold one side FIXED across several calls and so compute its seeds once
- *  instead of per call. */
-export function junctionSeeds(ctx: MindContext, b: Uint8Array): number[] {
-  const seeds = [resolve(ctx, b), rarestWindow(ctx, b, Infinity)];
-  return [...new Set(seeds.filter((x) => x !== null))];
-}
-
-/** Tier 1 body, parameterised on already-resolved seed lists so a caller
- *  holding one side FIXED across several calls (synonym junctions) pays for
- *  that side's seeds once, not once per call.  The byte-containment check
- *  below ensures only genuine containers are returned regardless of seeds.
+/** Tier 1: every learnt whole that literally contains left-then-right.
  *
- *  BOUNDED at corpus scale by three disciplines (saturation.md):
+ *  A container holds both sides, so it holds the window of the two that singles
+ *  them out, and the ascent starts there ({@link seedsOf}).  The byte check
+ *  decides.
+ *
+ *  BOUNDED at corpus scale by two disciplines (saturation.md):
  *   • PHRASE-SCALE READS — a junction container is by contract a whole the
- *     pair nearly exhausts (glue from a period to a phrase), so every visit
- *     reads at most `maxContainer + 1` bytes (`bytesPrefix` stops early).
- *     A node whose bytes exceed the cap cannot be a junction container, and
- *     its ancestors are strictly larger — the branch is PRUNED, never
- *     reconstructing a corpus-sized deposit (an oasst2 conversation) just
- *     to reject it.
- *   • EXPANSION BUDGET — at most √N·W nodes are popped in total: a √N-wide
- *     frontier (the one fan-out convention) through the ~W structural
- *     levels that separate phrase-scale content from its containers
- *     (perception trees are W-ary, so a junction container lies within a
- *     few levels of its parts).  A side too common to decide within the
- *     budget abstains here and falls through to the resonance tier (the
- *     climb's own saturation semantics).
- *
- *     NOT edgeAncestors' cumulative LATERAL-CONE limit: a junction container
- *     is legitimately reached across many containing structures, its
- *     lateral spread often past twice √N.
- *
- *     NOR one side's upward cone EMPTIED: the junction test is a BYTE
- *     containment over the UNION of the two cones, and a junction can be
- *     reachable from only ONE side — the side whose seed is a FOLD sub-node of
- *     the container (test/16: "cold or hot" is reached from the window "cold",
- *     but the 3-byte answer "hot" is not a 4-byte window of it).  "One cone
- *     exhausted" never proves "no junction left".
- *   • per-node hub guards — parent fan-outs beyond √N are hubs (not
- *     expanded); each node contributes at most one √N page of containers;
- *     √N collected candidates decide. */
-export function junctionContainersFrom(
+ *     pair nearly exhausts (glue from a period to a phrase), so every form is
+ *     read to `maxContainer + 1` bytes, and one longer is none.
+ *   • THE NET — at most `max(√N, W²)` forms are read, the oldest that hold that
+ *     window.  A pair whose every window is commoner abstains here and falls
+ *     through to the resonance tier (the climb's own saturation semantics).
+ *     √N containers decide. */
+export function junctionContainers(
   ctx: MindContext,
   left: Uint8Array,
   right: Uint8Array,
   maxContainer: number,
-  leftSeeds: number[],
-  rightSeeds: number[],
-  /** Shared expansion budget — a TIER's √N pops, not each walk's, when one
-   *  tier issues several walks (synonym junctions try up to 2·haloQueryK
-   *  siblings; without a shared budget each sibling would spend its own √N). */
-  budget?: { n: number },
   /** ORDER-FREE containment: also accept containers holding right-then-left.
    *  A junction is evidence that the two forms were LEARNT TOGETHER; which
    *  one the query happened to mention first is a fact about the query, not
    *  about the learnt whole.  Only the byte-containment test gains a second
    *  probe. */
   unordered = false,
+  /** Shared net — a TIER's, not each walk's, when one tier issues several
+   *  walks (synonym junctions try up to 2·haloQueryK siblings; without a shared
+   *  budget each sibling would spend its own). */
+  budget: { n: number } = { n: readAllowance(ctx) },
 ): Junction[] {
-  const bound = hubBound(ctx);
   const joinedLength = left.length + right.length;
-  const seeds = [...new Set([...leftSeeds, ...rightSeeds])];
+  const seeds = seedsOf(ctx, [left, right]);
   if (seeds.length === 0) return [];
   if (ctx.meter) ctx.meter.junctionWalks++;
   const { found, exhausted } = holdersFrom(
@@ -238,6 +202,7 @@ export function junctionContainersFrom(
     seeds,
     (bytes, x): Junction | null => {
       const f = bytes();
+      if (f.length > maxContainer) return null;
       if (unordered) {
         // Order-free containment does NOT require disjoint occurrences: two
         // grid-aligned fragments of the same whole legitimately OVERLAP inside
@@ -266,55 +231,25 @@ export function junctionContainersFrom(
         : { id: x, interior: f.subarray(li + left.length, ri) };
     },
     {
-      containers: true,
-      order: "dfs",
-      // a junction container is phrase-scale: within ~W levels of its parts
-      maxDepth: ctx.space.maxGroup,
       maxBytes: maxContainer,
-      fan: bound,
-      hub: true,
-      budget: budget ?? { n: bound * ctx.space.maxGroup },
-      limit: bound,
+      budget,
+      limit: hubBound(ctx),
     },
   );
   if (exhausted && ctx.meter) ctx.meter.junctionBudgetExhausted++;
   return found;
 }
 
-/** Tier 1 entry point: every learnt whole that literally contains
- *  left-then-right, found by ascending the structural DAG (parents +
- *  containment links) from the two sides' content-addressed identities.
- *  Both sides' seeds resolved fresh, one call. */
-export function junctionContainers(
-  ctx: MindContext,
-  left: Uint8Array,
-  right: Uint8Array,
-  maxContainer: number,
-  unordered = false,
-): Junction[] {
-  return junctionContainersFrom(
-    ctx,
-    left,
-    right,
-    maxContainer,
-    junctionSeeds(ctx, left),
-    junctionSeeds(ctx, right),
-    undefined,
-    unordered,
-  );
-}
-
 /** SYNONYM JUNCTIONS — the container ascent applied to halo siblings of left
  *  and right: one side replaced first, both only where no single one is held.
  *  When a distributional synonym of one form participates in a learnt whole
  *  with the other form, the container between the synonym and the other side is
- *  valid evidence for the original pair.  The container evidence is exact (content-addressed DAG
- *  ascent, with window-id-enhanced seeds so non-W-aligned siblings still
- *  ascend); the relaxation is only in which form occupies one side — a
+ *  valid evidence for the original pair.  The container evidence is exact (the same
+ *  content-addressed ascent); the relaxation is only in which form occupies one side — a
  *  distributional sibling rather than the exact form.
  *
  *  ONE expansion budget is shared by every sibling walk of a rung, so its cost
- *  is bounded (`readAllowance`·W pops) however many siblings are tried.  A
+ *  is bounded (`readAllowance` forms) however many siblings are tried.  A
  *  sibling whose bytes exceed `maxInterior` is skipped (it cannot be
  *  junction-sized). */
 export async function junctionSynonyms(
@@ -332,7 +267,7 @@ export async function junctionSynonyms(
   // ── Single-synonym — one side replaced by a halo sibling ─────────────────
   // ONE shared expansion budget across BOTH directions.
   const singleBudget = sharedBudget ??
-    { n: readAllowance(ctx) * ctx.space.maxGroup };
+    { n: readAllowance(ctx) };
   const singleOut = new Map<number, SynonymJunction>();
   const keepBest = (
     map: Map<number, SynonymJunction>,
@@ -347,16 +282,6 @@ export async function junctionSynonyms(
     }
   };
 
-  // Each single-synonym variant: the container ascent over the sibling and
-  // the other side, whose seeds are computed once.
-  const fixed = new Map<"left" | "right", number[]>();
-  const seedsOfSide = (side: "left" | "right"): number[] => {
-    let v = fixed.get(side);
-    if (v === undefined) {
-      fixed.set(side, v = junctionSeeds(ctx, side === "left" ? left : right));
-    }
-    return v;
-  };
   const variants = licensedVariants(ctx, s, left, right, true, maxInterior);
   for (const v of variants) {
     if (v.kind === "double-synonym") continue;
@@ -364,15 +289,13 @@ export async function junctionSynonyms(
     const sibBytes = read(ctx, sib, maxInterior + 1);
     const onLeft = v.leftId !== undefined;
     const [l, r] = onLeft ? [sibBytes, right] : [left, sibBytes];
-    const containers = junctionContainersFrom(
+    const containers = junctionContainers(
       ctx,
       l,
       r,
       l.length + r.length + maxInterior,
-      onLeft ? junctionSeeds(ctx, sibBytes) : seedsOfSide("left"),
-      onLeft ? seedsOfSide("right") : junctionSeeds(ctx, sibBytes),
-      singleBudget,
       unordered,
+      singleBudget,
     );
     for (const c of containers) {
       keepBest(singleOut, c, "single-synonym", v.confidence, [l, r]);
@@ -387,22 +310,20 @@ export async function junctionSynonyms(
   // At most haloQueryK pairs, one fresh shared budget for the tier.
   const doubleOut = new Map<number, SynonymJunction>();
   const budget = sharedBudget ??
-    { n: readAllowance(ctx) * ctx.space.maxGroup };
+    { n: readAllowance(ctx) };
   let tries = 0;
   for (const v of variants) {
     if (v.kind !== "double-synonym") continue;
     if (tries++ >= ctx.cfg.haloQueryK) break;
     const l = read(ctx, v.leftId!, maxInterior + 1);
     const r = read(ctx, v.rightId!, maxInterior + 1);
-    const containers = junctionContainersFrom(
+    const containers = junctionContainers(
       ctx,
       l,
       r,
       l.length + r.length + maxInterior,
-      junctionSeeds(ctx, l),
-      junctionSeeds(ctx, r),
-      budget,
       unordered,
+      budget,
     );
     for (const c of containers) {
       keepBest(doubleOut, c, "double-synonym", v.confidence, [l, r]);

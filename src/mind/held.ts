@@ -24,7 +24,7 @@ import {
 import { contentOf } from "../kernel.js";
 import { SCALES } from "../position.js";
 import { offsetCanon, orderedRuns, sharedStretches } from "./align.js";
-import { windowAt } from "./canonical.js";
+import { learntAt, windowAt } from "./canonical.js";
 import { guidedFirst, namedContinuations } from "./choice.js";
 import {
   clipped,
@@ -905,8 +905,10 @@ export class Held {
       if (form.length > cap) return [];
       const { spans } = witness(offsetCanon(ctx, form), index, W);
       return { id, said: sum(weight, spans), length: form.length };
-    }).sort((a, b) => b.said - a.said || a.length - b.length || a.id - b.id)
-      .map(({ id }) => id);
+    }).sort((a, b) =>
+      b.said - a.said || a.length - b.length ||
+      learntAt(ctx, a.id) - learntAt(ctx, b.id)
+    ).map(({ id }) => id);
   }
 
   /** How many times over `spans` explain what they leave of `parts` of the

@@ -191,11 +191,11 @@ export class Meter {
   /** Σ (query bytes × context bytes) over those alignments — the alignment
    *  family is quadratic, so this is the honest unit. */
   alignCells = 0;
-  /** `junctionContainersFrom` ascents started — the cross-region ladder's
+  /** `junctionContainers` ascents started — the cross-region ladder's
    *  and the bridge's shared "which learnt whole contains these two forms?"
    *  walk. */
   junctionWalks = 0;
-  /** Nodes popped by those ascents, against their √N·W budget — the counter
+  /** Forms read by those ascents, against their `readAllowance` — the counter
    *  that shows whether the walks are deciding early or burning the budget. */
   junctionPops = 0;
   /** Ascents that ended by EXHAUSTING the expansion budget rather than by
@@ -356,7 +356,7 @@ export class Meter {
   /** Frames whose window was a hub, read as a sample of the oldest contexts
    *  holding their narrowest window (windows.ts, `siblingInstances`). */
   siblingsSampled = 0;
-  /** Nodes read to tell whether another context holds a span of the question
+  /** Forms read to tell whether another context holds a span of the question
    *  (windows.ts, `heldElsewhere`). */
   holderVisits = 0;
   /** Cover sites dropped as FRAGMENTS whose several continuations the question
@@ -366,15 +366,11 @@ export class Meter {
    *  those that won (pipeline.ts, `compose`). */
   compositions = 0;
   composedGroundings = 0;
-  /** Canon probes REFUSED because the canon budget ran out.  The budget is derived
-   *  (`bytes.length · chainReach(W)²`, recognition.ts), and the cheap exact route
-   *  is deliberately unbudgeted, so this counter says exactly when the expensive
-   *  route was priced out.  Counted where the fact happens (the `!canonBudget`
-   *  refusal), not where the probe is called. */
+  /** Spans the canonical index claimed and whose bytes then named no form
+   *  (recognition.ts). */
   canonProbesDenied = 0;
-  /** Spans the BLOOM claimed and the exact identity then refused: the filter's
-   *  answer means MAYBE, so the canon route still sees them.  Counted where the
-   *  fact happens (a non-null probe whose `resolveSpan` is null). */
+  /** Spans the flat probe claimed that {@link resolve} then refused: the filter's
+   *  answer means MAYBE, and a node may be a piece no deposit learnt whole. */
   bloomFalsePositives = 0;
   /** The pipeline's remainder AT THE DECISION POINT, in bytes: what the grounded
    *  answer plus the pre-computed spans left unexplained, after the same W floor

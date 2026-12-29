@@ -57,7 +57,7 @@ Six invariants. Violate one and the system degrades silently — tests pin them.
 
 | # | Invariant                           | Rule                                                                                                                                                        | Where it lives                                                                              |
 | - | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 1 | Determinism                         | No `Math.random`/`Date.now` in behaviour; all randomness from `seed`; tie-breaks are corpus-determined (insertion order / lowest id)                        | `docs/architecture/determinism.md` → `src/config.ts`, `src/alphabet.ts`                     |
+| 1 | Determinism                         | No `Math.random`/`Date.now` in behaviour; all randomness from `seed`; tie-breaks are corpus-determined (what was learnt first)                              | `docs/architecture/determinism.md` → `src/config.ts`, `src/alphabet.ts`                     |
 | 2 | Derived thresholds                  | Every cutoff is a formula over D/W/N in `geometry.ts`; `config.ts` holds capacities and budgets only — no tunable thresholds                                | `docs/architecture/thresholds.md` → `src/geometry.ts`                                       |
 | 3 | Exact decides, approximate proposes | Vector scores (`resonate`) rank only; identity via content-addressed lookup (`resolve`/`findLeaf`/`canonResolve`); graded ladders are exact tier first      | `docs/architecture/exact-vs-approximate.md` → `src/mind/primitives.ts`, `src/mind/match.ts` |
 | 4 | One cost currency                   | Single ladder `MICRO`/`STEP`/`CONCEPT`/`PASS`; `weight = moves + PASS·unaccounted`; compare at `STEP` grade                                                 | `docs/architecture/cost-model.md` → `src/mind/graph-search.ts`, `src/derive/`               |
@@ -92,9 +92,9 @@ corpus-determined, not interchangeable (`determinism.md`).
 | Grounding mechanisms (one file each) | `src/mind/mechanisms/*.ts`; the ALU's own in `src/alu/src/mechanism.ts`; registered in `src/mechanisms.ts`            |
 | Weighted deduction + cost ladder     | `src/mind/graph-search.ts` (engine in `src/derive/`)                                                                  |
 | Match/project family                 | `src/mind/match.ts`                                                                                                   |
-| Graph climb and session memos        | `src/mind/traverse.ts`                                                                                                |
+| Graph climb, window rarity, memos    | `src/mind/traverse.ts`                                                                                                |
 | Corpus scale and its caps            | `src/mind/scale.ts`                                                                                                   |
-| Window rarity, scaffolding, frames   | `src/mind/windows.ts`                                                                                                 |
+| Scaffolding, frames, held spans      | `src/mind/windows.ts`                                                                                                 |
 | Which continuation to follow         | `src/mind/choice.ts`, `src/mind/asked.ts` (what the question's words name)                                            |
 | Who may stand for whom               | `src/mind/substitution.ts`                                                                                            |
 | A question as an instance of others  | `src/mind/instances.ts`, `src/mind/points.ts`, `src/mind/convergence.ts`                                              |

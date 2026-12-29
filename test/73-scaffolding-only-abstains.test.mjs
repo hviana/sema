@@ -32,11 +32,10 @@ test("a question of nothing but the shared frame names no form", async () => {
   await m.store.close();
 });
 
-test("a window's places are counted on both surfaces: a shared opening is scaffolding", async () => {
+test("a shared opening is scaffolding, though one chunk holds it", async () => {
   // `Wher` opens 54 questions, each folding it as its first chunk: ONE chunk
-  // overlaps it, and it is the child of 54 forms.  The places a
-  // window is held are both surfaces, as `windowRarity` counts them, so it is
-  // frame.
+  // overlaps it, and it is the child of 54 forms.  The forms that hold it are
+  // counted, not the chunks, so it is frame.
   const { hubWindows } = await import("../dist/src/mind/windows.js");
   const towns = ["Ashgrove", "Brindle", "Coldmere", "Dunmarsh", "Elmstead"];
   const items = [];

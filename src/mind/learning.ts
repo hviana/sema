@@ -3,6 +3,7 @@
 //   Learning is DEPOSITION: perceive a stream into a tree and intern every
 //   node.  A fact is an EDGE between node ids; recall traverses edges.
 
+import { LifeMemo } from "../memo.js";
 import { addInto, normalize, Vec, zeros } from "../vec.js";
 import { bindSeat, companySignature, Sema } from "../sema.js";
 import type { Input, MindContext } from "./types.js";
@@ -13,8 +14,8 @@ import {
   resolve,
 } from "./primitives.js";
 import { canonicalWindows, flatId } from "./canonical.js";
-import { windowRarity } from "./windows.js";
-import { SpanHashes } from "../bytes.js";
+import { formsHolding } from "./traverse.js";
+import { hashOf, latin1, SpanHashes } from "../bytes.js";
 import { flatBytesKids } from "../store.js";
 import { rItem, rNode } from "./trace.js";
 import { readAllowance } from "./scale.js";
@@ -193,7 +194,7 @@ export async function ingestOne(
 ): Promise<Sema & { id: number }> {
   const { tree, rootId } = await deposit(ctx, input, true);
   await ctx.store.indexTarget(rootId);
-  await ctx.store.markWhole(rootId);
+  await learnWhole(ctx, rootId);
   return Object.assign(tree, { id: rootId });
 }
 
@@ -281,8 +282,8 @@ export function constituents(
  *  was trained first.  A partner's own unique chunks dilute but never mislead;
  *  the shared units are the signal.
  *
- *  HUBS ARE THE ONE EXCLUSION, read as {@link windowRarity}: a constituent in
- *  more than `readAllowance` places (" is ", "the ") is scaffolding
+ *  HUBS ARE THE ONE EXCLUSION, read as {@link formsHolding}: a constituent more
+ *  than `readAllowance` forms hold (" is ", "the ") is scaffolding
  *  (commonality.md).  Superposed, it would put a term shared by every deposit
  *  into every profile and collapse the concept threshold's null model (unrelated
  *  halos at 0 ± 1/√D, halo-sketch.md).  It is still read: which unit is a hub
@@ -290,7 +291,7 @@ export function constituents(
  *
  *  A FUNCTION OF THE NODE AND THE CORPUS STATE.  The constituents are read from
  *  the STORE, never from the depositing tree's id map, which holds only what
- *  THIS deposit newly interned.  The hub test reads places against √N, and both
+ *  THIS deposit newly interned.  The hub test reads forms against √N, and both
  *  grow with training, so a partner poured early and again late can profile
  *  differently: in which terms are dropped as scaffolding, never in which units
  *  are found.  Replay of a fixed training
@@ -307,7 +308,9 @@ export function constituents(
  *  each by LIMITed reads, so a pour's probes do not grow with the partner. */
 function companyProfile(ctx: MindContext, id: number): Vec {
   const acc = zeros(ctx.space.D);
-  addInto(acc, companySignature(ctx.space, id));
+  const sign = (n: number): Vec =>
+    addInto(acc, companySignature(ctx.space, hashOf(ctx.store.bytes(n))));
+  sign(id);
   const bound = readAllowance(ctx);
   const k = profileCapacity(ctx.space.D);
   const whole = Math.max(1, ctx.store.contentLen(id));
@@ -322,11 +325,11 @@ function companyProfile(ctx: MindContext, id: number): Vec {
       dominating++;
       continue;
     }
-    if (windowRarity(ctx, n, bound + 1) > bound) {
+    if (common(ctx, n, bound)) {
       hubDropped++;
       continue;
     }
-    addInto(acc, companySignature(ctx.space, n));
+    sign(n);
     accepted++;
   }
 
@@ -366,6 +369,49 @@ function companyProfile(ctx: MindContext, id: number): Vec {
   return normalize(acc);
 }
 
+const COUNTS_MAX = 1_000_000;
+
+/** How many forms hold a unit: `all` of them, or at least so many, where the
+ *  count ended at a bound. */
+interface Holding {
+  forms: number;
+  all: boolean;
+}
+
+/** That count of each unit a profile asked about, per store: climbed on the
+ *  first ask ({@link formsHolding}) and kept by every form learnt after ({@link
+ *  learnWhole}), so a training climbs once a unit, not once a pour.  Past the
+ *  budget they are climbed again (caches.md). */
+const holding = new LifeMemo<Map<string, Holding>>(
+  () => new Map(),
+  (counts) => counts.size >= COUNTS_MAX,
+);
+
+/** Record that a deposit learnt `id` whole, one form more for its windows. */
+async function learnWhole(ctx: MindContext, id: number): Promise<void> {
+  if (ctx.store.learntWhole(id)) return;
+  await ctx.store.markWhole(id);
+  const counts = holding.of(ctx.store), W = ctx.space.maxGroup;
+  const text = latin1(ctx.store.bytes(id)), met = new Set<string>();
+  for (let o = 0; o + W <= text.length; o++) {
+    const unit = text.slice(o, o + W), known = counts.get(unit);
+    if (known === undefined || met.has(unit)) continue;
+    met.add(unit);
+    known.forms++;
+  }
+}
+
+/** Whether more than `bound` forms hold the unit `id`. */
+function common(ctx: MindContext, id: number, bound: number): boolean {
+  const counts = holding.of(ctx.store), unit = latin1(ctx.store.bytes(id));
+  let known = counts.get(unit);
+  if (known === undefined || (!known.all && known.forms <= bound)) {
+    const forms = formsHolding(ctx, id, bound);
+    counts.set(unit, known = { forms, all: forms <= bound });
+  }
+  return known.forms > bound;
+}
+
 /** Ingest a pair (context, continuation) — learn an edge and pour halos.
  *  Returns the deposited root ids (context, continuation).  `rootOf` deposits the
  *  continuation (untracked: it must not break the tracked deposit chain); the ingest cache passes its memo of the same deposit, so
@@ -381,8 +427,8 @@ export async function ingestPair(
   const ctxId = c.rootId, contId = await rootOf(cont);
 
   await ctx.store.link(ctxId, contId);
-  await ctx.store.markWhole(ctxId);
-  await ctx.store.markWhole(contId);
+  await learnWhole(ctx, ctxId);
+  await learnWhole(ctx, contId);
   await propagateSuffixes(ctx, ctxId, contId);
 
   // Halos pour company SIGNATURES (identity), not gists (content) — see

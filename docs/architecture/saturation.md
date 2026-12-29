@@ -14,40 +14,37 @@ The trace records the first stop that decides as
 `SaturationStop { reason, node, observed, limit }`, together with `visited` and
 `maxDepth`.
 
-## `edgeAncestors` — expand until decided (`mind/traverse.ts`)
+## `climbOf` — expand until decided (`mind/traverse.ts`)
 
 The model walk climbs from the node itself, its parents, and the smallest nodes
-that hold a window, to the contexts it reaches, and stops at the first of five
-saturations, each exact below its threshold (`bound = √N` for contexts; for
-structure `readAllowance = max(√N, W²)`, since one deposit's own fold gives a
-node up to `W²` parents):
+that hold a window, to the contexts it reaches, and stops at the first of three
+saturations, each exact below its threshold (`bound = √N` contexts):
 
 1. **Predecessor fan-in.** `prevCount(node, bound + 1) > bound`: one LIMITed
    count proves more than `bound` contexts.
 2. **Distinct contexts.** `ctxSeen.size > bound` after `prevInto(node, bound)`.
-3. **Parent fan-out.** The node has more than `readAllowance` parents.
-4. **Lateral cone.** The extra parents summed over every expanded node exceed
-   `readAllowance`. Commonness spread across the cone is caught as surely as
-   commonness concentrated at one node, while a deep chain inside one structure
-   accrues no laterals and reaches its root at any depth.
-5. **Byte atoms.** Atoms carry no parent or containment rows, so their reach is
+3. **Byte atoms.** Atoms carry no parent or containment rows, so their reach is
    UNKNOWN, and unknown is neither rare nor common: an atom never votes, at any
    corpus size (`byte-atom-unobservable`), though its edges remain traversable.
    A query whose only regions are single bytes commits no point of attention.
 
-A wide list of containers is no stop: it counts the _places_ of a window, not
-the _contexts_ it reaches, and a window one experience repeats stands in many
-places and is common to nobody. The contexts it reaches are those that hold it,
-wherever each was cut (`test/194`). A reader that needs holders of a longer span
-checks their bytes (`heldElsewhere`: `held`, `apart`, or `saturated`, on which
-the caller abstains).
+A wide list of parents or containers is no stop: it counts the _places_ of a
+window, which are the cut's, not the _contexts_ it reaches, and a window one
+experience repeats stands in many places and is common to nobody. The contexts
+it reaches are those that hold it, wherever each was cut (`test/194`). Who holds
+a node longer than a window no link says: its rarest window proposes and the
+bytes decide, over the oldest `readAllowance` forms alone where its every window
+is common (`formsWriting`; `heldElsewhere`: `held`, `apart`, or `saturated`, on
+which the caller abstains).
 
 Below every stop, the walk equals the unbounded climb, and its work is
-`O(bound)` contexts, containers streamed in pages that double from `bound`. A
-climb that saturates gives its verdict and no roots, and one asked only whether
-it reaches more than `most` contexts ends where it does, which is no saturation
-and is not remembered (`OVER`). A stop ends a VOTE; an enumerator whose members
-are checked exactly reads a sample past it (a frame's instances, `evidence.md`).
+`O(bound)` contexts, parents and containers read in pages that double. A climb
+that saturates gives its verdict and no roots, and one asked only whether it
+reaches more than `most` contexts ends where it does, which is no saturation and
+is not remembered (`OVER`). Its contexts come in no order; who may stop before
+their end asks for them as learnt (`edgeAncestors`). A stop ends a VOTE; an
+enumerator whose members are checked exactly reads a sample past it (a frame's
+instances, `evidence.md`).
 
 ## `pivotsOf` — the longest first (`mind/resonance.ts`)
 
@@ -64,25 +61,21 @@ name's subtree inside its own contexts.
 
 ## Junction ascent — guards against a budget (`mind/junction.ts`)
 
-`junctionContainersFrom` keeps three disciplines apart, and ends at `bound`
-containers found:
+A container holds both sides, so it holds the window of the two that singles
+them out: `junctionContainers` climbs from that one, and ends at `bound`
+containers found.
 
-- **Phrase-scale reads.** `maxContainer + 1` bytes per visit, a node past the
-  cap pruning its branch, and `W` levels above the seeds.
-- **Hub guards, which are true saturations.** A node is not expanded through its
-  parents, or its containers, where they are more than `bound`.
-- **The expansion budget, a net.** At most `bound · W` pops a walk,
-  `readAllowance · W` shared across a synonym tier's walks, and `k · W` per tier
-  of the cross-region binding past the atom-hub scale. Running out is an
-  abstention (`junctionBudgetExhausted`), and the search falls through to the
-  resonance tier.
+- **Phrase-scale reads.** `maxContainer + 1` bytes a form; a longer one is none.
+- **The net.** At most `readAllowance` forms to each window climbed from, or
+  shared across a synonym tier's walks, and `k · W` per tier of the cross-region
+  binding past the atom-hub scale. Running out is an abstention
+  (`junctionBudgetExhausted`), and the search falls through to the resonance
+  tier.
 
-Two stops that are sound elsewhere are not here:
-
-- **The lateral cone**, since a junction's container is legitimately reached
-  across many structures.
-- **One side's cone exhausted**, since a seed that is a fold sub-node of the
-  container reaches it alone (`cold or hot` from `cold`).
+Every net is counted in **forms, the oldest first** (`formsAbove`,
+`mind/holders.ts`), never in nodes, levels or a node's rows: how many nodes
+stand between a window and a form is where the fold cut it, and by it one memory
+would abstain where another, taught the same, answers (`test/196`).
 
 ## A shared opening is nobody's evidence
 
