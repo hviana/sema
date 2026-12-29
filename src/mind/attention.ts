@@ -36,7 +36,7 @@ import { recognise } from "./recognition.js";
 import { flatId, learntAt, windowAt } from "./canonical.js";
 import { climbOf, contentAt, idfOf, sharedReachMemo } from "./traverse.js";
 import { corpusN, hubBound } from "./scale.js";
-import { cachedRead, formsNear, walkCache } from "./holders.js";
+import { cachedRead, walkCache } from "./holders.js";
 import {
   type Junction,
   junctionContainers,
@@ -884,7 +884,7 @@ export async function voteRegions(
         hits = said(
           ctx,
           query.subarray(start, end),
-          await formsNear(ctx, gistOf(ctx, query.subarray(start, end)), k),
+          await ctx.store.resonate(gistOf(ctx, query.subarray(start, end)), k),
         );
         annQueried = true;
       }
@@ -1693,7 +1693,7 @@ export async function structuralResonance(
     const hits = said(
       ctx,
       spelled,
-      await formsNear(ctx, gistOf(ctx, spelled), k),
+      await ctx.store.resonate(gistOf(ctx, spelled), k),
     );
     if (trace) {
       trace.variants.push({

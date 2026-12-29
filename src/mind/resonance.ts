@@ -15,7 +15,7 @@ import type { MindContext } from "./types.js";
 import { gistOf, read, resolve } from "./primitives.js";
 import { contentAt } from "./traverse.js";
 import { hubBound } from "./scale.js";
-import { cachedRead, formsNear, walkCache } from "./holders.js";
+import { cachedRead, walkCache } from "./holders.js";
 import {
   type Junction,
   junctionContainers,
@@ -240,8 +240,7 @@ async function bridgeUncached(
   }
 
   // Tier 4 — resonance (approximate, last resort).
-  const hits = await formsNear(
-    ctx,
+  const hits = await ctx.store.resonate(
     gistOf(ctx, joined),
     ctx.cfg.recallQueryK * 2,
   );

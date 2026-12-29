@@ -21,7 +21,6 @@ import {
   Grid,
   reachThreshold,
 } from "../geometry.js";
-import { formsNear } from "./holders.js";
 import { keyEnds, learntAt } from "./canonical.js";
 import type { ContentFold } from "../geometry.js";
 import { BoundedMap, type Store } from "../store.js";
@@ -136,6 +135,7 @@ import {
   edgeAncestors as edgeAncestorsFn,
   invalidateStructuralCaches,
   leadsSomewhere,
+  oldest,
 } from "./traverse.js";
 import { follow } from "./match.js";
 import { recognise, recognitionWithin, thingsIn } from "./recognition.js";
@@ -1077,7 +1077,7 @@ export class Mind implements MindContext {
   async express(idOrV: number | Vec): Promise<Uint8Array> {
     if (typeof idOrV === "number") return this.store.bytes(idOrV);
     const silence = new Uint8Array(0);
-    const said = (await formsNear(this, idOrV, this.cfg.recallQueryK))
+    const said = (await this.store.resonate(idOrV, this.cfg.recallQueryK))
       .map(({ id }) => {
         const bytes = this.store.bytes(id);
         const gist = gistOf(this, bytes);
@@ -1158,28 +1158,13 @@ export class Mind implements MindContext {
 
   // ── Content-index repair ───────────────────────────────────────────────
 
-  /** Index the resonance targets the content index lacks.  See {@link
-   *  Store.repairContentIndex} for the contract; this method wires the
-   *  Mind's perception into the store's repair walk.
-   *
-   *  Run this after training or at checkpoints to restore recall reach for
-   *  nodes that bridge experiences but were never indexed.  A pure interior
-   *  node (no edges, no halo) is deliberately skipped — it is scaffolding,
-   *  not an experience root or bridge, and regenerating its gist would waste
-   *  I/O and index space for no recall benefit.
-   *
-   *  @param minParents  only repair nodes with ≥ this many structural parents
-   *                     (default 2 — structural bridges)
-   *  @returns number of nodes added to the content index */
-  async repairContentIndex(minParents = 2): Promise<number> {
-    return this.store.repairContentIndex(
-      async (id) => {
-        const bytes = this.store.bytes(id);
-        if (bytes.length === 0) return null;
-        return gistOf(this, bytes);
-      },
-      minParents,
-    );
+  /** Put into the content index the forms it lacks: what a gist nobody could
+   *  re-derive (`Store.setGistSource`) left out.  A batch over the store, after
+   *  training.  Returns how many were added. */
+  async repairContentIndex(): Promise<number> {
+    const added = this.reindexForms();
+    this.store.commit();
+    return added;
   }
 
   // ── Canonical-form index ───────────────────────────────────────────────
@@ -1229,15 +1214,13 @@ export class Mind implements MindContext {
    *
    *  - the structural reverse index and the dedup filter, from the nodes;
    *  - containment, from every whole's stored tree (`reindexContainment`);
-   *  - the content index, by the rule ingestion follows with no budget: every
-   *    edge endpoint, every halo holder and every whole, each with its subtree,
-   *    and every bridge, under gists folded from the stored nodes (`storedGist`);
+   *  - the content index, from every whole, under gists folded from the stored
+   *    nodes (`storedGist`);
    *  - the halo index, from the accumulators;
    *  - the canonical-form index, from scratch.
    *
    *  Exact structures come back identical; the approximate vector indexes
-   *  come back with the same vectors per id — never fewer ids than a budgeted
-   *  ingestion indexed — not the same clusters.  A batch over the whole store:
+   *  come back with the same vectors per id, not always the same clusters.  A batch over the whole store:
    *  run after training, never while answering. */
   async rebuildDerived(): Promise<void> {
     const store = this.store;
@@ -1247,41 +1230,27 @@ export class Mind implements MindContext {
     store.eachWhole((id) => wholes.push(id));
     for (const id of wholes) await reindexContainment(this, id);
     store.commit();
-    await this.reindex(wholes);
+    this.reindexForms();
+    await store.reindexHalos();
     await this.buildCanonIndex();
     store.commit();
     store.markDerivedCurrent();
   }
 
-  /** Put into the vector indexes what they lack of the base: every target and
-   *  every whole with its subtree, every bridge, every halo. */
-  private async reindex(wholes: readonly number[]): Promise<void> {
-    const store = this.store;
+  /** Put every form the content index lacks into it, in the order they were
+   *  learnt, as training did: the clusters follow it, and ids are the cut's. */
+  private reindexForms(): number {
+    const { store } = this, forms: number[] = [];
+    store.eachWhole((id) => forms.push(id));
     const memo = new BoundedMap<number, Vec>(
       STORED_GIST_BYTES,
       (v) => v.byteLength,
     );
-    const put = (id: number): boolean =>
-      store.reindexGist(id, () => storedGist(this, id, memo));
-    const putSubtree = (root: number): void => {
-      const stack = [root], seen = new Set<number>(stack);
-      while (stack.length > 0) {
-        const id = stack.pop()!;
-        const kids = id < 0 ? null : store.get(id)?.kids;
-        // A target is indexed with its subtree, or not at all.
-        if (!kids || !put(id) && id === root) continue;
-        for (const k of kids) {
-          if (!seen.has(k)) {
-            seen.add(k);
-            stack.push(k);
-          }
-        }
-      }
-    };
-    store.eachTarget(putSubtree);
-    for (const id of wholes) putSubtree(id);
-    store.eachBridge(put);
-    await store.reindexHalos();
+    let added = 0;
+    for (const id of oldest(this, forms, Infinity)) {
+      if (store.reindexGist(id, () => storedGist(this, id, memo))) added++;
+    }
+    return added;
   }
 
   /** CATCH THE DERIVED LAYER UP WITH THE BASE.  The layers commit base first,
@@ -1302,7 +1271,8 @@ export class Mind implements MindContext {
     });
     for (const id of behind) await reindexContainment(this, id);
     this.store.commit();
-    await this.reindex(behind);
+    this.reindexForms();
+    await this.store.reindexHalos();
     this.store.commit();
     this.store.markDerivedCurrent();
   }

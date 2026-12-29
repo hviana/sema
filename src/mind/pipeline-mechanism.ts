@@ -21,7 +21,6 @@ import { phraseCap, significanceBar, twoQuanta } from "../geometry.js";
 import { type Content, likeness, placed, WINDOW_MASS } from "../kernel.js";
 import { learntAt, windowIds } from "./canonical.js";
 import { Held } from "./held.js";
-import { formsNear } from "./holders.js";
 import { type Licence, licence, licenceOfQuestion } from "./licence.js";
 import { type Span } from "./derivation.js";
 import { gistOf, read, resolve } from "./primitives.js";
@@ -166,7 +165,7 @@ export class Precomputed {
   private _resonance?: Promise<ReadonlyArray<Hit>>;
   /** The response's ONE top-k content-index read: the k learnt forms nearest
    *  the whole-query gist, ranked by the exact kernel ({@link decided}).  Of
-   *  forms learnt whole alone ({@link formsNear}).
+   *  forms learnt whole alone ({@link Store.resonate}).
    *  Recall's every gist tier is built on it, and {@link frames} assembles the
    *  frame inventory from it.
    *
@@ -179,7 +178,7 @@ export class Precomputed {
       "resonance",
       async () => {
         const { ctx, k } = this;
-        const forms = await formsNear(ctx, gistOf(ctx, this.query), k);
+        const forms = await ctx.store.resonate(gistOf(ctx, this.query), k);
         return this.decided(forms);
       },
     );

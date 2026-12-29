@@ -347,7 +347,6 @@ export class SQliteStore extends AbstractStore implements Store {
       pendingGistBytes: opts.pendingGistBytes ?? d.pendingGistBytes,
       vectorCacheMb: opts.vectorCacheMb ?? d.vectorCacheMb,
       sqliteCacheMb: opts.sqliteCacheMb ?? d.sqliteCacheMb,
-      coveredIdsMax: opts.coveredIdsMax ?? d.coveredIdsMax,
       chainCacheBytes: opts.chainCacheBytes ?? d.chainCacheBytes,
       graphCacheBytes: opts.graphCacheBytes ?? d.graphCacheBytes,
     };
@@ -1445,16 +1444,6 @@ export class SQliteStore extends AbstractStore implements Store {
     this.content!.compact();
   }
 
-  protected _vecContentDeleteMany(ids: NodeId[]): void {
-    this.content!.deleteMany(ids);
-  }
-
-  protected *_vecContentEntriesSince(
-    after: number,
-  ): IterableIterator<{ ext: NodeId; internal: number }> {
-    if (this.content) yield* this.content.keysSince(after);
-  }
-
   // -- The derived layer --
 
   /** {@link Store.clearDerived}, the vector files being replaced: the WAL
@@ -1603,15 +1592,6 @@ export class SQliteStore extends AbstractStore implements Store {
     for (const [id] of scan.iterate() as IterableIterator<[number]>) cb(id);
   }
 
-  /** {@link AbstractStore._dbEachBridge} */
-  protected _dbEachBridge(cb: (id: NodeId) => void): void {
-    const scan = this.derived!.prepare(
-      "SELECT child FROM kid GROUP BY child HAVING count(*) >= 2 ORDER BY child",
-    );
-    scan.setReturnArrays(true);
-    for (const [id] of scan.iterate() as IterableIterator<[number]>) cb(id);
-  }
-
   /** {@link AbstractStore._dbEachHalo} */
   protected _dbEachHalo(cb: (id: NodeId, vec: Uint8Array) => void): void {
     const scan = this.sqlite!.prepare("SELECT id, vec FROM halo ORDER BY id");
@@ -1628,19 +1608,6 @@ export class SQliteStore extends AbstractStore implements Store {
   /** {@link AbstractStore._dbRebuildFilter} */
   protected _dbRebuildFilter(): void {
     this._bloomRebuild();
-  }
-
-  /** {@link AbstractStore._dbEdgeOrHaloIds} — one C-side scan; UNION dedups
-   *  and (with the ORDER BY) sorts, so the result is ready for the binary-
-   *  search membership probes and the ascending-id maintenance walks. */
-  protected _dbEdgeOrHaloIds(): NodeId[] {
-    const rows = this.sqlite!.prepare(
-      "SELECT src AS id FROM edge UNION SELECT dst FROM edge " +
-        "UNION SELECT id FROM halo ORDER BY 1",
-    ).all() as Array<{ id: number }>;
-    const out = new Array<NodeId>(rows.length);
-    for (let i = 0; i < rows.length; i++) out[i] = rows[i].id;
-    return out;
   }
 
   // -- Vector DB: halo index --

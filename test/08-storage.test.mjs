@@ -813,12 +813,10 @@ test("compression: on-disk footprint is the four files, bounded in input", async
 });
 
 // STORAGE-AMPLIFICATION GUARD.  Folding text into a Merkle DAG makes many more
-// nodes than experiences, most of them interior branches that recall reaches by
-// climbing the structure.  Compaction is what keeps an archived store small: it
-// leaves in the content index the targets and the nodes several experiences
-// share.  Both halves are pinned on disk: the footprint per learned byte, and
-// the index's selectivity (indexed vectors against total nodes).
-test("compression: post-hoc compaction bounds content-index footprint", async () => {
+// nodes than experiences, most of them pieces the cut left, which recall reaches by
+// climbing the structure and no vector stands for.  Both are pinned: the footprint
+// on disk per learned byte, and one vector a form in the content index.
+test("compression: the content index holds the forms and no piece", async () => {
   const stem = tmpStem("ampl");
   try {
     const store = new SQliteStore({ path: stem, D });
@@ -833,45 +831,22 @@ test("compression: post-hoc compaction bounds content-index footprint", async ()
     }
     await m.save();
 
-    // Post-hoc compaction: remove structurally-isolated interior nodes.
-    const nodes = await store.size();
-    const rawIndexed = store.indexedVectorCount();
-    const rawRatio = (statSync(`${stem}.sqlite`).size +
-      statSync(`${stem}.content.vec`).size +
-      statSync(`${stem}.halo.vec`).size) / contentBytes;
-    console.log(
-      `    pre-compact: ${contentBytes}B → ${nodes} nodes, ${rawIndexed} indexed ` +
-        `(${(rawIndexed / nodes * 100).toFixed(1)}%), ${rawRatio.toFixed(1)}×`,
-    );
-
-    const removed = await store.compactContentIndex(2);
-    const indexed = store.indexedVectorCount();
+    const nodes = await store.size(), indexed = store.indexedVectorCount();
+    let forms = 0;
+    store.eachWhole(() => forms++);
     await store.close();
-
-    const main = statSync(`${stem}.sqlite`).size;
-    const vecContent = statSync(`${stem}.content.vec`).size;
-    const halo = statSync(`${stem}.halo.vec`).size;
-    const total = main + vecContent + halo;
+    const total = [".sqlite", ".content.vec", ".halo.vec"]
+      .reduce((n, end) => n + statSync(stem + end).size, 0);
     const ratio = total / contentBytes;
-    const selectivity = indexed / nodes;
     console.log(
-      `    post-compact: removed ${removed}, ${indexed} indexed ` +
-        `(${(selectivity * 100).toFixed(1)}% selectivity), ${total}B on disk (${
-          ratio.toFixed(1)
-        }×)`,
+      `    ${contentBytes}B → ${nodes} nodes, ${indexed} indexed, ` +
+        `${total}B on disk (${ratio.toFixed(1)}×)`,
     );
-
-    // What is left holds two parents or more, an edge, or a halo.
-    assert.ok(
-      selectivity < 0.55,
-      `content index holds ${(selectivity * 100).toFixed(1)}% of nodes — ` +
-        `expected a minority after structural compaction`,
-    );
-    // Footprint: a bounded multiple of the learned content after compaction.
+    assert.equal(indexed, forms, "one vector a form, and none a piece");
     assert.ok(
       ratio < 45,
       `on-disk footprint is ${ratio.toFixed(1)}× the learned content — ` +
-        `expected < 45× after compaction`,
+        `expected < 45×`,
     );
   } finally {
     cleanup(stem);

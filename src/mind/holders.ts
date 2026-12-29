@@ -188,25 +188,3 @@ export function holdersFrom<T>(
   }
   return { found, exhausted: false };
 }
-
-/** THE FORMS A VECTOR PROPOSES, nearest first, `k` of them.
- *
- *  The index holds every piece the cut left beside the forms learnt whole.  A
- *  piece says where the fold cut a form, and how near it stands is the cut's to
- *  say too: standing for itself it would be a rival, a voter or an answer in one
- *  store and not in another that learnt the same, and lent to the forms that
- *  hold it, its nearness would rank them.  So it is passed over, and as many are
- *  read as a form has pieces that hold one window ({@link chainReach}). */
-export async function formsNear(
-  ctx: MindContext,
-  v: Vec,
-  k: number,
-): Promise<Hit[]> {
-  const { store } = ctx, forms: Hit[] = [];
-  for (
-    const hit of await store.resonate(v, k * chainReach(ctx.space.maxGroup))
-  ) {
-    if (store.learntWhole(hit.id) && forms.push(hit) === k) break;
-  }
-  return forms;
-}

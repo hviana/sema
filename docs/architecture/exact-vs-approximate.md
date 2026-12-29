@@ -9,14 +9,14 @@ query, never re-ranked by the index (`geometry.ts`). A decision taken on a score
 inherits the estimator's error, and an identity minted from one corrupts every
 count built on it; a content address cannot be near-but-wrong. So vectors (gists
 and halos) say where to look, and bytes say what is there. The index holds the
-pieces the cut left beside the forms, and how near a piece stands is the cut's
-to say, so every reader passes them over (`formsNear`). The one read of the
-whole question (`Precomputed.resonance`) puts the forms it proposes in the order
-of the exact kernel on their bytes (`src/kernel.ts`); only a form too long to be
-read keeps its estimate. The climb lets the proposal speak that a region and it
-explain most of one another, and elects it where its conclusion holds more of
-the region than any other's does (`electByMargin`, `attention.ts`). Recall
-answers by a stored form only where the question asks it (`Held.asks`,
+forms learnt whole and no piece the cut left: one there would take a form's
+place among the nearest, and draw the clusters a search probes. The one read of
+the whole question (`Precomputed.resonance`) puts the forms it proposes in the
+order of the exact kernel on their bytes (`src/kernel.ts`); only a form too long
+to be read keeps its estimate. The climb lets the proposal speak that a region
+and it explain most of one another, and elects it where its conclusion holds
+more of the region than any other's does (`electByMargin`, `attention.ts`).
+Recall answers by a stored form only where the question asks it (`Held.asks`,
 `licence.md`).
 
 Two different contents never share an id (`store.md`). Thresholds gate breadth,

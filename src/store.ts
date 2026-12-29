@@ -408,66 +408,20 @@ export interface Store {
   nodeCount(): number;
 
   // ── soft resonance over node gists ─────────────────────────────────────
-  /** The k nodes whose gist resonates most with v. */
+  /** The k forms whose gist resonates most with v. */
   resonate(v: Vec, k: number): Promise<Hit[]>;
-  /** Mark a node as a RESONANCE TARGET — promote its gist, and its interior's,
-   *  into the content index so {@link resonate} can find it or a part of it.  A
-   *  node's gist is captured at intern but indexed LAZILY (only targets are
-   *  indexed; the ~99.5% intermediate DAG is not — that is the store's
-   *  compression).  A node becomes a target implicitly via {@link link}/
-   *  {@link pourHalo}; this is the EXPLICIT hook for the one target those do not
-   *  cover — a BARE EXPERIENCE, which bears no edge and no halo.  Idempotent; a
-   *  no-op once a node is indexed. */
+  /** Put the gist of a form into the content index, so {@link resonate} can find
+   *  it.  ONLY FORMS ARE THERE: a piece says where the fold cut one, and in the
+   *  index it would take a form's place among the nearest, and draw the clusters.
+   *  {@link link} and {@link pourHalo} do it for what they are given; this is for
+   *  the one form they do not cover, a BARE EXPERIENCE, which bears no edge and no
+   *  halo.  Idempotent. */
   indexTarget(id: NodeId): Promise<void>;
   /** Where a node's gist is re-derived when the pending capture is gone — the
    *  caller's perception over the node's stored structure (the store holds no
    *  alphabet).  With it the pending gists are a cache: a miss re-derives the
    *  same vector (caches.md). */
   setGistSource?(source: (id: NodeId) => Vec | null): void;
-
-  /** Remove content-index entries for nodes that are structurally isolated
-   *  (fewer than `minParents` structural parents) and are not roots of any
-   *  experience (no edges, no halo).
-   *
-   *  IT TRADES RECALL FOR SPACE: such a node is what a question naming a piece
-   *  of ONE experience resonates to, and without it that question may find
-   *  nothing.  For an archived store, never a step of training;
-   *  `Mind.rebuildDerived` puts them back.  The underlying vector DB is
-   *  compacted after deletion to physically free the space.
-   *
-   *  INCREMENTAL: keep decisions are monotone (parents, edges and halos only
-   *  ever grow), so entries examined by a previous pass are settled; each
-   *  pass scans only entries indexed since the last one (a durable watermark
-   *  over the index's monotone internal ids), making the checkpoint-cadence
-   *  call cheap on a large trained store.
-   *
-   *  @param minParents  keep only nodes with ≥ this many structural parents
-   *                     (default 2 — keep nodes that bridge ≥2 experiences)
-   *  @returns number of entries removed */
-  compactContentIndex(minParents?: number): Promise<number>;
-
-  /** Index the resonance targets the content index lacks: what a gist nobody
-   *  could re-derive ({@link setGistSource}) left out.  Walks the
-   *  edge/halo-bearing id set (a repairable
-   *  node must carry edges or a halo, so that set IS the candidate set —
-   *  corpus-of-experiences-sized, not node-count-sized); for each candidate
-   *  that (a) has ≥ `minParents` structural parents and (b) is NOT already
-   *  in the content index, regenerates its gist via `regenerateGist` and adds
-   *  it.  Intended as a post-training batch operation, not on the hot path.
-   *
-   *  `regenerateGist` receives a node id and must return its perceived gist
-   *  vector (or `null` to skip).  The store has no access to the
-   *  {@link Space}/{@link Alphabet} needed for perception — the caller (the
-   *  {@link Mind}) wires those in.
-   *
-   *  @param regenerateGist  async callback that regenerates a node's gist
-   *  @param minParents      only repair nodes with ≥ this many parents
-   *                         (default 2 — structural bridges)
-   *  @returns number of nodes added to the index */
-  repairContentIndex(
-    regenerateGist: (id: NodeId) => Promise<Vec | null>,
-    minParents?: number,
-  ): Promise<number>;
 
   // ── continuation edges (associations) ──────────────────────────────────
   /** Learn that `to` follows `from`. Idempotent. */
@@ -586,10 +540,6 @@ export interface Store {
   rebuildStructure(): Promise<void>;
   /** Every whole root, ascending. */
   eachWhole(cb: (id: NodeId) => void): void;
-  /** Every node that bears or receives an edge, or holds a halo, ascending. */
-  eachTarget(cb: (id: NodeId) => void): void;
-  /** Every node with two structural parents or more, ascending. */
-  eachBridge(cb: (id: NodeId) => void): void;
   /** Put `id` into the content index under `gist`, once — the base holds no
    *  gist, so the rebuilder supplies it. */
   reindexGist(id: NodeId, gist: () => Vec): boolean;
@@ -925,25 +875,6 @@ export abstract class AbstractStore implements Store {
   protected abstract _vecContentPhysicalSize(): number;
   protected abstract _vecContentClusterCount(): number;
   protected abstract _vecContentCompact(): void;
-  /** Live content-index entries whose INTERNAL id is > `after`, as
-   *  {ext, internal} pairs in internal-id order.  Internal ids are monotone
-   *  at insert and preserved by the index's tombstone-splice compaction, so
-   *  the largest internal id a scan has seen is a durable watermark for
-   *  incremental maintenance ({@link compactContentIndex}). */
-  protected abstract _vecContentEntriesSince(
-    after: number,
-  ): IterableIterator<{ ext: NodeId; internal: number }>;
-  /** Every node id that carries a continuation edge (as source OR target) or
-   *  a halo row — the RESONANCE-TARGET id set, sorted ascending and deduped.
-   *  This is the exact keep/repair criterion of index maintenance, and driving
-   *  its loops from this (corpus-of-experiences-sized) set walks candidates
-   *  only, never every node. */
-  protected abstract _dbEdgeOrHaloIds(): NodeId[];
-  /** Remove a batch of entries from the content index by external id, under
-   *  ONE storage transaction (a tombstone per implicit transaction is one WAL
-   *  commit per id — the dominant cost of a bulk prune).  Idempotent per id —
-   *  already-deleted or non-existent ids are skipped. */
-  protected abstract _vecContentDeleteMany(ids: NodeId[]): void;
 
   // -- Vector DB: halo index --
   protected abstract _vecHaloUpsert(
@@ -972,8 +903,6 @@ export abstract class AbstractStore implements Store {
   ): void;
   /** Every whole root, ascending. */
   protected abstract _dbEachWhole(cb: (id: NodeId) => void): void;
-  /** Every node with at least two structural parents, ascending. */
-  protected abstract _dbEachBridge(cb: (id: NodeId) => void): void;
   /** Every halo row, ascending: (id, encoded accumulator). */
   protected abstract _dbEachHalo(
     cb: (id: NodeId, vec: Uint8Array) => void,
@@ -1036,11 +965,6 @@ export abstract class AbstractStore implements Store {
    *  deposit's nodes — a small budget captures ~all of it, and an evicted gist
    *  is folded again from the stored node ({@link gistOf}). */
   protected _pendingGist!: BoundedMap<NodeId, Vec>;
-  /** Nodes whose whole subtree an {@link indexSubtree} walk has indexed: the
-   *  walk prunes there.  Only a completed walk records a node, so a miss
-   *  re-walks and costs time only; an indexed node is NOT a walked one (a halo
-   *  or a bridge indexes the node alone). */
-  protected _walkedIds!: BoundedMap<NodeId, true>;
   /** The caller's gist re-derivation ({@link Store.setGistSource}). */
   protected _gistSource: ((id: NodeId) => Vec | null) | null = null;
 
@@ -1137,9 +1061,6 @@ export abstract class AbstractStore implements Store {
     this._pendingGist = new BoundedMap<NodeId, Vec>(
       config.pendingGistBytes,
       (v) => v.byteLength,
-    );
-    this._walkedIds = new BoundedMap<NodeId, true>(
-      config.coveredIdsMax,
     );
     this._shortIds = new BoundedMap<number, NodeId>(
       SHORT_IDS,
@@ -1649,28 +1570,6 @@ export abstract class AbstractStore implements Store {
   private captureIfUnindexed(id: NodeId, gist: Vec): void {
     if (this._pendingGist.has(id) || this.indexed(id)) return;
     this._pendingGist.set(id, normalize(copy(gist)));
-    // A node that ALREADY bridges experiences but was never indexed (it had no
-    // gist to be had at its 1→2 transition) is promoted on this re-encounter:
-    // the recapture above makes its gist available.  Byte leaves (negative
-    // ids) never have kid rows, so skip their parent probe.
-    if (id >= 0) this.promoteBridge(id);
-  }
-
-  /** If `id` structurally bridges ≥2 experiences (the post-hoc compaction
-   *  criterion), promote its gist into the content index NOW — the exact
-   *  moment it becomes useful for multi-experience recall.  The 1→2 parent
-   *  transition fires on {@link _dbInsertKid} during mint, and nodes that
-   *  were already bridges but missed indexing are recaptured in {@link
-   *  captureIfUnindexed}.
-   *
-   *  A no-op when the node is already indexed or has no gist to be had
-   *  ({@link gistOf}) — a future re-encounter will retry. */
-  private promoteBridge(id: NodeId): void {
-    // One point probe past the first parent: this runs once per kid insert
-    // on the MINT hot path, and a shared child's parent set grows with the
-    // corpus.
-    if (!this._dbParentsExceed(id, 1)) return;
-    this.indexGist(id);
   }
 
   // ── Core interning: dedup → mint ───────────────────────────────────────
@@ -1748,12 +1647,6 @@ export abstract class AbstractStore implements Store {
         if (this._dbInsertKid(c, id) && this._topology?.hold(c, id) === false) {
           this._topology = undefined;
         }
-        // The 1→2 parent TRANSITION happens here and only here (hash-cons
-        // means an existing branch never re-inserts kid rows, so parent sets
-        // grow exclusively through fresh mints): the child just became a
-        // structural bridge between experiences — the exact set post-hoc
-        // compaction keeps — so its gist enters the reach index NOW.
-        this.promoteBridge(c);
       }
     }
     if (leaf) this._bytesCache.set(id, new Uint8Array(leaf));
@@ -1828,56 +1721,8 @@ export abstract class AbstractStore implements Store {
   /** {@link Store.indexTarget} */
   async indexTarget(id: NodeId): Promise<void> {
     await this._ensureReady();
-    this.indexSubtree(id);
+    this.indexGist(id);
     await this.maybeFlush();
-  }
-
-  /** Index a node and its interior forms as resonance targets.  A node learnt
-   *  whole is an EXPERIENCE, and the consensus climb
-   *  ({@link Mind.climbAttention}) answers a query naming only a PORTION of it by
-   *  resonating its SUB-REGIONS — branch nodes within the experience — and
-   *  climbing their parents back to it.
-   *
-   *  EVERY interior branch is indexed, not only the structural bridges (≥2
-   *  parents): a part nobody else shares is what a question that names only that
-   *  part resonates to, and it is what tells its experience from the others.
-   *  Post-hoc structural compaction
-   *  ({@link compactContentIndex}) may still remove them, but that is a
-   *  storage/recall trade-off for archived stores, not a free optimisation.
-   *  The store's hash-cons bounds the index by the number of DISTINCT byte
-   *  patterns in the corpus — not by the number of deposits.
-   *
-   *  Iterative explicit-queue walk: the call stack never sees tree depth. */
-  protected indexSubtree(root: NodeId): void {
-    if (this._walkedIds.has(root)) return;
-    // The root is the whole experience.
-    let complete = this.indexGist(root);
-    const seen = new Set<NodeId>([root]);
-    const walked: NodeId[] = [root];
-    const stack: NodeId[] = [root];
-    while (stack.length > 0) {
-      const id = stack.pop()!;
-      const kids = this.get(id)?.kids;
-      if (!kids) continue; // leaf — never a resonance anchor
-      const isRoot = id === root;
-      // A subtree a completed walk already indexed is pruned — a saving, not
-      // a decision: a forgotten record only re-walks.  An INDEXED node is not
-      // one (a halo or a bridge indexes the node alone), so it does not prune.
-      if (!isRoot && this._walkedIds.has(id)) continue;
-      for (const k of kids) {
-        if (!seen.has(k)) {
-          seen.add(k);
-          stack.push(k);
-        }
-      }
-      if (isRoot) continue;
-      // Index unconditionally — every interior node is a valid resonance
-      // anchor for partial-query recall.  indexGist adds a node once however
-      // many encounters of a shared subtree reach it.
-      if (!this.indexGist(id)) complete = false;
-      walked.push(id);
-    }
-    if (complete) { for (const id of walked) this._walkedIds.set(id, true); }
   }
 
   // ── Soft resonance ─────────────────────────────────────────────────────
@@ -1942,113 +1787,6 @@ export abstract class AbstractStore implements Store {
    *  index query cost is drifting up (the first failure also warns once). */
   compactFailures = 0;
 
-  /** Meta key holding the incremental scan watermark of
-   *  {@link compactContentIndex}: "minParents:maxInternalIdScanned".  KEEP
-   *  decisions are MONOTONE — parents, edges and halos only ever grow, so an
-   *  entry once kept can never become removable — and removed entries are
-   *  gone, so a pass only ever needs to examine entries indexed AFTER the
-   *  previous pass.  Internal ids are monotone, never reused, and survive
-   *  compaction. */
-  protected static readonly COMPACT_WATERMARK_KEY = "contentCompact.watermark";
-
-  /** {@link Store.compactContentIndex} */
-  async compactContentIndex(minParents = 2): Promise<number> {
-    await this._ensureReady();
-    this.flush(); // commit any pending writes first
-
-    // Incremental scan: resume from the last pass's watermark when its
-    // minParents matches; a changed criterion forces a full rescan.
-    let after = 0;
-    {
-      const raw = this._dbGetMeta(AbstractStore.COMPACT_WATERMARK_KEY);
-      if (raw !== null) {
-        const sep = raw.indexOf(":");
-        const mp = Number(raw.slice(0, sep));
-        const wm = Number(raw.slice(sep + 1));
-        if (mp === minParents && Number.isFinite(wm) && wm > 0) after = wm;
-      }
-    }
-
-    // The keep criterion "has edges or a halo" as ONE sorted id set (edge
-    // sources ∪ edge targets ∪ halo rows), materialised by a single C-side
-    // scan and probed by binary search: three point queries per entry would
-    // take minutes on a trained store.
-    const targets = this._dbEdgeOrHaloIds();
-    const isTarget = (id: NodeId): boolean => {
-      let lo = 0, hi = targets.length - 1;
-      while (lo <= hi) {
-        const mid = (lo + hi) >> 1;
-        const v = targets[mid];
-        if (v === id) return true;
-        if (v < id) lo = mid + 1;
-        else hi = mid - 1;
-      }
-      return false;
-    };
-
-    // Collect ids to remove: nodes that are structurally isolated (few
-    // parents), not edge-bearing, and not halo-bearing — unique to one
-    // experience tree.
-    const toRemove: NodeId[] = [];
-    let scanned = 0;
-    let watermark = after;
-    for (const { ext: id, internal } of this._vecContentEntriesSince(after)) {
-      // Yield a real event-loop turn on a fixed cadence: this scan runs over
-      // every unexamined indexed entry, and point probes alone pin the
-      // thread otherwise (the "frozen" symptom).
-      if (++scanned % 8192 === 0) await yieldToEventLoop();
-      watermark = internal;
-      if (isTarget(id)) continue;
-      if (this._dbGetParentsFirst(id, minParents).length >= minParents) {
-        continue;
-      }
-      toRemove.push(id);
-    }
-
-    // Delete in batches — each batch is ONE vector-store transaction (one WAL
-    // commit), with an event-loop turn between batches.
-    const BATCH = 1000;
-    for (let i = 0; i < toRemove.length; i += BATCH) {
-      const batch = toRemove.slice(i, i + BATCH);
-      this._vecContentDeleteMany(batch);
-      await yieldToEventLoop();
-    }
-    // Persist the scan watermark so the next pass starts where this one
-    // ended (kept beside the criterion that produced it).
-    this._dbBeginTx();
-    this._dbSetMeta(
-      AbstractStore.COMPACT_WATERMARK_KEY,
-      minParents + ":" + watermark,
-    );
-    this._dbCommitTx();
-
-    if (toRemove.length > 0) {
-      // What a walk indexed is no longer all there.
-      this._walkedIds.clear();
-      // Compact to physically reclaim space from tombstones.
-      try {
-        if (this._vecContentPhysicalSize() > this._vecContentSize() * 1.5) {
-          this._vecContentCompact();
-        }
-      } catch (e) {
-        // Best-effort, but never SILENT: a persistently failing compaction
-        // lets tombstones accumulate and query cost grow with no signal.
-        this.compactFailures++;
-        if (this.compactFailures === 1) {
-          console.warn(
-            "sema: content-index compaction failed (will keep " +
-              "counting in store.compactFailures):",
-            e,
-          );
-        }
-      }
-      // Index mutations (delete, compact) invalidate the ANN read cache.
-      this._resonateCache = null;
-    }
-
-    return toRemove.length;
-  }
-
   // ── The record and what is derived from it ────────────────────────────
   //
   // THE BASE is what only ingestion can write, because it records what
@@ -2069,7 +1807,6 @@ export abstract class AbstractStore implements Store {
     this._dbClearDerived();
     this._dbCommitTx();
     // The in-memory mirrors of derived state.
-    this._walkedIds.clear();
     this._pendingGist.clear();
     this._aboveMemo.clear();
     this._topology = undefined;
@@ -2103,16 +1840,6 @@ export abstract class AbstractStore implements Store {
     this._dbEachWhole(cb);
   }
 
-  /** {@link Store.eachTarget} */
-  eachTarget(cb: (id: NodeId) => void): void {
-    for (const id of this._dbEdgeOrHaloIds()) cb(id);
-  }
-
-  /** {@link Store.eachBridge} */
-  eachBridge(cb: (id: NodeId) => void): void {
-    this._dbEachBridge(cb);
-  }
-
   /** {@link Store.reindexGist} */
   reindexGist(id: NodeId, gist: () => Vec): boolean {
     if (this.indexed(id)) return false;
@@ -2141,73 +1868,14 @@ export abstract class AbstractStore implements Store {
   /** {@link Store.markDerivedCurrent} */
   markDerivedCurrent(): void {}
 
-  /** {@link Store.repairContentIndex} */
-  async repairContentIndex(
-    regenerateGist: (id: NodeId) => Promise<Vec | null>,
-    minParents = 2,
-  ): Promise<number> {
-    await this._ensureReady();
-    this.flush(); // commit any pending writes first
-
-    if (this._nextId === 0) return 0;
-
-    let added = 0;
-
-    // A repairable node MUST carry edges or a halo, so the candidate set IS
-    // the edge/halo id set — corpus-of-experiences-sized (hundreds of
-    // thousands), not node-count-sized (tens of millions), visited in ascending
-    // id order (the set is sorted).  Byte leaves (negative ids) are skipped.
-    const targets = this._dbEdgeOrHaloIds();
-    let scanned = 0;
-    for (const id of targets) {
-      // Yield a real event-loop turn on a fixed cadence so the scan never
-      // pins the thread for its whole duration.
-      if (++scanned % 8192 === 0) await yieldToEventLoop();
-
-      if (id < 0) continue; // byte leaves: implicit, never repaired
-
-      // Must be a structural bridge: ≥ minParents parents in the DAG.
-      // One LIMITed probe per candidate.
-      if (this._dbGetParentsFirst(id, minParents).length < minParents) {
-        continue;
-      }
-
-      // Probed AFTER the structural filters: candidates are few, so this
-      // point query runs rarely instead of once per node in the store.
-      if (this.indexed(id)) continue;
-
-      // Regenerate the gist from bytes.  The callback is async (the Mind's
-      // perception is synchronous, but the interface allows a disk-backed
-      // regenerator that yields).
-      const gist = await regenerateGist(id);
-      if (!gist) continue;
-
-      // Index it — as indexGist does, under the vector the caller supplies.
-      this._contentBuffer.push({ id, vector: gist });
-      this._bufferedIds.add(id);
-      added++;
-
-      // Flush periodically to bound the write-transaction size and yield to
-      // the event loop, same cadence compactContentIndex uses.
-      if (added % 1000 === 0) await this.maybeFlush();
-    }
-
-    // Final flush for the last partial batch.
-    if (added > 0) await this.maybeFlush();
-
-    return added;
-  }
-
   // ── Continuation edges ─────────────────────────────────────────────────
 
   async link(from: NodeId, to: NodeId): Promise<void> {
     await this._ensureReady();
-    // Both endpoints become learnt EXPERIENCES whose whole subtree is REACH-
-    // indexed, because the seat is symmetric — a query may name only a PORTION of
-    // either side and must still resonate to its interior and climb to the whole.
-    this.indexSubtree(from);
-    this.indexSubtree(to);
-    // Flush the vectors indexSubtree just added to the buffer.
+    // Both endpoints are forms, and the seat is symmetric: a query may name either.
+    this.indexGist(from);
+    this.indexGist(to);
+    // Flush the vectors just added to the buffer.
     // This keeps the buffer bounded and yields to the event loop.
     await this.maybeFlush();
     this._dbBeginTx();

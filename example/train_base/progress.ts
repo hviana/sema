@@ -67,22 +67,8 @@ export async function saveProgress(
 
 /** Run index maintenance: repair (fill gaps), then refresh the
  *  canonical-form index (see below).  Both are idempotent — running twice
- *  produces the same result as once.  Repair adds back every edge/halo-bearing
- *  node whose gist was evicted from the pending cache before it reached the
- *  content index.  The index is never compacted here: that would drop what a
- *  question naming a piece of one experience resonates to.
- *
- *  repair runs with minParents = 0, NOT the library default of 2.  The
- *  default repairs only structural BRIDGES (≥2 parents), but this
- *  trainer's fact deposits also leave answer-side DEPOSIT ROOTS with 0
- *  structural parents ("The capital of France is Paris." as the dst of a
- *  Q→A edge is a root of its own tree, contained in nothing).  Those are
- *  resonance targets recall depends on — a trained store shipped without
- *  them cannot ground statement-shaped queries against its own answers
- *  (observed: 33 such roots missing after a full curriculum, including
- *  high-traffic conversation replies).  minParents = 0 admits every
- *  edge/halo bearer; the candidate set is still corpus-of-experiences-
- *  sized, so the pass stays cheap.
+ *  produces the same result as once.  Repair adds back every form whose
+ *  gist was evicted from the pending cache before it reached the content index.
  *
  *  Logs the number of entries added so a run that silently degrades
  *  (repair never recovering anything) is visible in the training log. */
@@ -92,7 +78,7 @@ export async function runIndexMaintenance(
 ): Promise<void> {
   if (!INDEX_MAINTENANCE) return;
   try {
-    const added = await mind.repairContentIndex(0);
+    const added = await mind.repairContentIndex();
     if (added > 0) {
       log(
         `  ${GRN}index repair: added ${

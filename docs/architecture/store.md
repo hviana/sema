@@ -124,11 +124,8 @@ The store never blocks on the thread: what needs its files (`close`,
 
 Maintenance is incremental:
 
-- `compactContentIndex` removes isolated index entries written since its last
-  watermark. It trades recall of a piece of one experience for space: for an
-  archived store, never while training.
-- `repairContentIndex` inserts the nodes with an edge or a halo that the content
-  index lacks, by default those with two parents.
+- `repairContentIndex` puts into the content index the forms it lacks. Only what
+  was learnt whole is there, one vector a form.
 - `buildCanonIndex` extends the canonical index from a given id.
 - `rebuildDerived` derives the whole derived layer from the base;
   `repairDerived` catches it up when it is behind.
