@@ -18,8 +18,8 @@ reach many contexts (`saturation.md`).
 - Measure: `reachOf(id, N)`, the learnt contexts its climb reaches
   (`saturation.md`), capped and memoized in `sharedReachMemo`.
 - Cut: `dominates(reach, N)`. A majority is scaffolding, and a minority
-  discriminates. The climb reads the graded form of the same cut, weighing a
-  region by `ln(N/c)`.
+  discriminates. The climb reads the graded form of the same cut, `ln(N/c)`, of
+  a form or of each window of a span.
 - Past the climb's bound the count is not known, and the node says nothing in
   particular (`saturation.md`): a stretch whose every window is stored and such
   tells nothing (`framing`), unless one form alone holds it. A span is looked up

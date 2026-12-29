@@ -109,13 +109,13 @@ attention by what it says that no point before it does, held to
 ## The ranking is an estimate
 
 A region the store holds votes for the contexts that hold all of it, or abstains
-past `√N` of them. It weighs the mean rarity of its windows, the licence's
-measure (`commonality.md`), once for each separate place it covers, `W` windows
-making one (`saidOver`). Else it votes through its nearest resonance hit: an
-orphan top hit hands the vote to the nearest hit that climbs; a saturated one
-abstains unless a hit that climbs explains the region as well
-(`anchorFallback`), and only by a margin over what concludes otherwise
-(`electByMargin`, `exact-vs-approximate.md`).
+past `√N` of them. It weighs its rarity once for each separate place it covers;
+a span read by its windows, their mean rarity, the licence's measure
+(`commonality.md`), `W` of them making a place (`saidOver`). Else it votes
+through its nearest resonance hit: an orphan top hit hands the vote to the
+nearest hit that climbs; a saturated one abstains unless a hit that climbs
+explains the region as well (`anchorFallback`), and only by a margin over what
+concludes otherwise (`electByMargin`, `exact-vs-approximate.md`).
 
 ## Pins
 

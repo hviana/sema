@@ -1,11 +1,11 @@
 // attention.ts — Consensus climb / attention pipeline.
 //
-// Every region of the query's perceived tree casts a resonance vote for the
-// context (learnt fact) it best climbs to.  Votes are pooled through the very
-// deduction engine (lightestDerivation) that GraphSearch covers with — so a
-// pooled-evidence decision is one weighted rule of the SAME deduction system,
-// not a hand-rolled tally.  The result is one or more independent points of
-// attention for the rest of the pipeline to follow.
+// Every region of the query — a span one context holds, a form recognised in
+// it — votes for the contexts (learnt facts) that hold it.  Votes are pooled
+// through the very deduction engine (lightestDerivation) that GraphSearch covers
+// with — so a pooled-evidence decision is one weighted rule of the SAME
+// deduction system, not a hand-rolled tally.  The result is one or more
+// independent points of attention for the rest of the pipeline to follow.
 
 import type { Hit } from "../store.js";
 import {
@@ -417,9 +417,10 @@ function serialiseReaches(
 
 // ── Public entry points ───────────────────────────────────────────────────
 
-/** Climb the query's perceived byte regions up the structural DAG via
- *  resonance, pool the evidence, and return only the ROOT points of
- *  attention — those that cleared commitVotes' significance floor. */
+/** Climb the query's regions ({@link collectRegions}, recognised forms) up the
+ *  structural DAG, by resonance where no context holds one, pool the evidence,
+ *  and return only the ROOT points of attention — those that cleared
+ *  commitVotes' significance floor. */
 export async function climbAttention(
   ctx: MindContext,
   query: Uint8Array,
