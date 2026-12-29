@@ -203,8 +203,8 @@ export async function ingestOne(
 }
 
 /** A form the context ENDS with leads where the context leads, where it is a form
- *  in its own right: several wholes hold it (two parents), or a deposit learnt
- *  it whole and it already leads somewhere. */
+ *  in its own right: a deposit learnt it whole and it already leads somewhere.  A
+ *  piece the cut left is none, however many wholes hold it. */
 async function propagateSuffixes(
   ctx: MindContext,
   src: number,
@@ -277,29 +277,25 @@ export function constituents(
  *  synonyms are quasi-orthogonal: 0.146 for the best sibling of a name whose
  *  translations the corpus attests, against a concept threshold of 0.516.
  *
- *  EVERY DEPTH CONTRIBUTES.  A cut depends on the bytes AROUND a unit: "The
- *  Eiffel Tower is in Paris" folds to "The Eiffel " + "Tower is in Paris", and
- *  "Tour Eiffel dia any Paris" to "Tour Eiffel " + "dia any Paris", so what the
- *  two share (" Paris", "ffel ") is a top-level node of neither.  Nor may the
- *  descent stop at the first unit already attested twice: recurrence is a
+ *  THE CONSTITUENTS ARE WINDOWS, no pieces of the fold.  A cut depends on the
+ *  bytes AROUND a unit, so what "The Eiffel Tower is in Paris" and "Tour Eiffel
+ *  dia any Paris" share (" Paris", "ffel ") may be a node of neither.  Nor may
+ *  units be told by being already attested twice: recurrence is a
  *  property of the corpus SO FAR, the first of a pair would run past the unit
  *  the second stops at, and whether two synonyms ever meet would depend on which
  *  was trained first.  A partner's own unique chunks dilute but never mislead;
  *  the shared units are the signal.
  *
- *  HUBS ARE THE ONE EXCLUSION, read as `parentsExceed(n, bound)`: a constituent
- *  with more than √N structural parents (" is ", "the ") is scaffolding
- *  (bounded-reads.md).  Superposed, it would put a term shared by every deposit
+ *  HUBS ARE THE ONE EXCLUSION, read as {@link windowRarity}: a constituent in
+ *  more than `readAllowance` places (" is ", "the ") is scaffolding
+ *  (commonality.md).  Superposed, it would put a term shared by every deposit
  *  into every profile and collapse the concept threshold's null model (unrelated
- *  halos at 0 ± 1/√D, halo-sketch.md).  The sketch keeps it: which unit is a hub
+ *  halos at 0 ± 1/√D, halo-sketch.md).  It is still read: which unit is a hub
  *  moves with the corpus.
- *
- *  Byte atoms are skipped: an atom's fan-in is the alphabet's, so it can only
- *  read as a hub.
  *
  *  A FUNCTION OF THE NODE AND THE CORPUS STATE.  The constituents are read from
  *  the STORE, never from the depositing tree's id map, which holds only what
- *  THIS deposit newly interned.  The hub test reads fan-in against √N, and both
+ *  THIS deposit newly interned.  The hub test reads places against √N, and both
  *  grow with training, so a partner poured early and again late can profile
  *  differently: in which terms are dropped as scaffolding, never in which units
  *  are found.  Replay of a fixed training
@@ -312,8 +308,7 @@ export function constituents(
  *  constituents meet at j/(1+k): above the noise floor, and below
  *  conceptThreshold until the overlap is most of the content.
  *
- *  Bounded: the sketch's √D constituents are classified, each by ONE LIMITed
- *  structural-parent read, so a pour costs O(1) reads in the partner's size. */
+ *  Bounded: the √D constituents are classified, each by LIMITed reads, so a pour costs O(1) reads in the partner's size. */
 function companyProfile(ctx: MindContext, id: number): Vec {
   const acc = zeros(ctx.space.D);
   addInto(acc, companySignature(ctx.space, id));

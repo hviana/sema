@@ -215,9 +215,8 @@ export function thingIn(
 /** Per start offset of `bytes`, the LONGEST span of at least one window that
  *  the corpus learnt WHOLE as a context leading on — in start order; `first`
  *  stops at the first.  `whole` admits the span that is all of `bytes`.
- *  LEARNT WHOLE, not inherited: a piece of other forms (`mother`, the tail of
- *  every `… mother` context) holds continuations by suffix inheritance but
- *  was never learnt whole (answersOtherQuestions).  A span is probed by content
+ *  LEARNT WHOLE: a piece of other forms (`mother`, the tail of every `… mother`
+ *  context) is none, whatever the cut made of it.  A span is probed by content
  *  hash first (its flat twin), so only a stored run pays the fold. */
 function learntWholeSpans(
   ctx: MindContext,

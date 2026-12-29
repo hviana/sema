@@ -16,8 +16,8 @@ The trace records the first stop that decides as
 
 ## `edgeAncestors` — expand until decided (`mind/traverse.ts`)
 
-The model walk climbs from the node itself, its parents, and the chunks a window
-overlaps (its neighbourhood), to the contexts it reaches, and stops at the first
+The model walk climbs from the node itself, its parents, and the smallest nodes
+that hold a window, to the contexts it reaches, and stops at the first
 of five saturations, each exact below its threshold (`bound = √N` for contexts;
 for structure `readAllowance = max(√N, W²)`, since one deposit's own fold gives
 a node up to `W²` parents):
@@ -37,11 +37,10 @@ a node up to `W²` parents):
 
 A wide list of containers is no stop: it counts the _places_ of a window, not
 the _contexts_ it reaches, and a window one experience repeats stands in many
-places and is common to nobody. Nor are only the contexts that hold the window
-counted: one beside a common chunk inherits its commonness, which is what
-silences the windows of a frame. A reader that needs holders checks their bytes
-(`heldElsewhere`: `held`, `apart`, or `saturated`, on which the caller
-abstains).
+places and is common to nobody. The contexts it reaches are those that hold it,
+wherever each was cut (`test/194`). A reader that needs holders of a longer span
+checks their bytes (`heldElsewhere`: `held`, `apart`, or `saturated`, on which
+the caller abstains).
 
 Below every stop, the walk equals the unbounded climb, and its work is
 `O(bound)` contexts, containers streamed in pages that double from `bound`. A

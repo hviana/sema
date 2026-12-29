@@ -8,7 +8,7 @@
 // question is answered moves with its phase.  Semantic identity must not depend
 // on W at all.
 //
-// `contentBoundaries` decides cuts with a rolling hash, so a change upstream
+// `contentBoundaries` reads cuts off the bytes beside them, so a change upstream
 // moves only the cut it falls inside.  These are the properties that buys, and
 // they are cheap to lose by accident — capping the segment length at W, for
 // instance, makes forced cuts dominate and silently restores the grid.  That is

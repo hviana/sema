@@ -22,25 +22,26 @@ against byte instead. Conversation state (`ConversationState`, `answeredSpans`,
 
 - **Rank.** A place ranks by the two bytes that close it (`placeRanks`). Only the
   order of ranks is read, so there is no rate to set.
-- **A peak closes.** A row closes at a place no place within `REACH` outranks:
-  3 items apart or more, about 5 on average.
-- **A full node closes too,** at the highest place it reaches, the latest of
-  those that tie: at most `FOLD_ARITY` items, the longest gram a vector reads. A
-  peak is never passed over.
+- **The highest closes.** Of any `FOLD_ARITY` places in a row, the longest gram a
+  vector reads, the highest is a cut (_winnowing_): no node is longer, none is
+  closed by a count, and one holds 4.5 items on average.
+- **Places that tie close alike,** so what recurs is cut where it recurs. Only
+  in a run of one repeated byte does distance tell.
 - **Grouping.** `contentTree` reads the ranks of the cuts that remain by the same
   rule, row after row, never by count.
 
 **Why content, not position.** A change moves only the cut it falls inside.
-After shifts of 1–7 bytes over 99% of the cuts survive, in prose and in random
-bytes alike, against 14.3% for a fixed grid. Grouping by index (a stride, a
+After shifts of 1–7 bytes 99.8% of the cuts survive in prose, all in random and
+in periodic bytes, against 14.3% for a fixed grid. Grouping by index (a stride, a
 tile, a fixed-arity row) makes the same run a different subtree at a different
 offset.
 
-**What the rule chooses is how far a change reaches,** `REACH` places each way
-and the two bytes of a rank. A least length counted from the previous cut, a
-rank with a longer memory, or a stride inside a segment would carry the phase of
-what stands before. The cut of a full node does read where the last one fell; it
-ends at the next peak. The scale of a segment is the flat unit of recognition
+**What the rule chooses is how far a change reaches,** a node's length each way
+and the two bytes of a rank; appending moves no cut (`test/194`). A length
+counted from the previous cut, least or most, a rank with a longer memory, or a
+stride inside a segment would carry the phase of what stands before. Nor does
+anything the memory says of a form read where the cut fell: a form is one learnt
+whole (`learntWhole`), and a piece the cut left inherits no edge. The scale of a segment is the flat unit of recognition
 and of the climb's regions, so a change of it is a change of what they read. A
 second copy of the rule lets the write side and the read side drift without a
 type error.
@@ -114,8 +115,8 @@ for the member that leads somewhere. That class is an optional capability
 Besides its tree, every deposit interns flat nodes:
 
 - its whole stream;
-- each window of `W−1` and `W` bytes, contained by the chunks it overlaps
-  (`canonicalWindows`, `indexSubSpans`).
+- each window of `W−1` and `W` bytes, held by the smallest node that spells
+  it (`canonicalWindows`, `indexSubSpans`).
 
 Recognition's sweep probes every span within `W⁴ + 2·FOLD_ARITY` of every start
 as a flat branch (`flatId`). This write/read pair finds a form embedded at an

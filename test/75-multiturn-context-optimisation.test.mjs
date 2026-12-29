@@ -31,7 +31,7 @@
 // answeredSpans and currentTurnStart all need them — but they are API metadata
 // and never reach the fold.  Incremental reuse does not come from them: it
 // comes from content cuts being stable under append, which is a property of
-// the rolling hash and holds with no boundary set at all (A5).
+// the cut rule and holds with no boundary set at all (A5).
 //
 // NUMBERS HERE ARE CEILINGS AND FLOORS WITH SLACK, never equalities, except
 // where the property IS an exact identity (fold equivalence, determinism).
@@ -143,8 +143,8 @@ test("A5: contentFoldIncremental ≡ the plain fold, cold and warm", () => {
 });
 
 test("A6: content cuts are stable under append — the reuse this rests on", () => {
-  // Why a PLAIN fold is incrementally reusable at all: cuts are decided by a
-  // rolling hash over a local window, so bytes appended at the right edge
+  // Why a PLAIN fold is incrementally reusable at all: a cut is read
+  // off the places within a node's length of it, so bytes appended at the right edge
   // cannot move a cut to their left. If this ever stops holding, the
   // incremental fold silently degrades to a full refold every turn.
   const mind = newMind();

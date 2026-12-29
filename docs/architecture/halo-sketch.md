@@ -20,7 +20,7 @@ Each deposited fact `(context → continuation)` makes two pours (`ingestPair`):
 Pours add. Each profile is normalized, so one episode pours one unit of mass
 (`haloMass` counts episodes). Addition forgets order and keeps proportion: a
 statistic, not a record. The two wholes alone are poured, and parts keep company
-through the profile's sketch: poured into the parts, company would measure
+through the profile's constituents: poured into the parts, company would measure
 collocation (parts of one context at 0.74) over use (0.19).
 
 ## Company by type, not by token — the profile
@@ -32,30 +32,27 @@ the best distributional sibling of `Eiffel Tower` scores 0.146 against a bar of
 0.516.
 
 So `companyProfile` superposes the partner's own signature with the signatures
-of its **bottom-k constituent sketch**: the `k = profileCapacity(D) = ⌊√D⌋`
-minimal units of its subtree (nodes of `W` bytes or more with no child that
-wide) with the smallest identity-keyed priority.
+of its **bottom-k constituents**: the `k = profileCapacity(D) = ⌊√D⌋` windows of
+`W` bytes it writes whose hashes are smallest (`constituents`).
 
-- **The sketch descends to every depth.** Content-defined cuts depend on the
-  surrounding bytes, so a shared unit such as `Paris` is often not a top-level
-  chunk of either partner. A depth-1 read gives 0.0319 where an unrelated
-  control gives 0.0416: no signal.
-- **The sketch is independent of arrival order.** A stop rule like "descend
+- **Windows, not pieces of the fold.** A cut depends on the surrounding bytes, so
+  a shared unit such as `Paris` is often no node of either partner. A read of the
+  top-level pieces gives 0.0319 where an unrelated control gives 0.0416: no
+  signal.
+- **Independent of arrival order.** A stop rule like "descend
   until a unit is attested twice" depends on which partner was trained first,
   and its pairs never meet (0.0165 against 0.0375). The priority is a hash of
-  the unit's id, so a unit shared by two partners is kept by both or by neither.
-- **Hubs are sketched, but not superposed.** A unit with more than `√N` parents
+  the unit's bytes, so a unit shared by two partners is kept by both or by neither.
+- **Hubs are read, but not superposed.** A unit in more than `readAllowance` places
   (`is`, `the`) would put one shared term into every profile, all halos would
   correlate, and the concept bar's null model would collapse. Nor is a unit that
   dominates the partner, because that unit is the partner itself. A byte atom is
   no unit.
-- **Composable and durable.** Bottom-k of a union is bottom-k of the children's;
-  stored sketches (`sketchGet`/`sketchPut`) make a partner met again `O(k)`.
 
 Every term is a seeded function of a node identity, never of a gist, so spelling
 cannot leak into use. Two partners sharing `j` of `k` superposed constituents
 meet at `j/(1+k)`. As `N` grows, which terms are excluded as hubs may change,
-never which units are sketched.
+never which units are read.
 
 `k = √D` is a correctness limit, not a budget. Beyond it, one more term
 contributes less than `1/√D`, the estimator's noise, and dilutes every accepted

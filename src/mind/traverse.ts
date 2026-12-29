@@ -217,11 +217,9 @@ const climbing: number[] = [], bearing: number[] = [];
 /** Climb the structural DAG from a node to its edge-bearing ancestor contexts.
  *  Ascent stops at hub nodes ({@link readAllowance}) — their reach is
  *  non-discriminative.  It climbs from the start node, its structural parents and
- *  from the chunks it overlaps (its containment rows): how many places hold a
+ *  the smallest nodes that hold it (its containment rows): how many places hold a
  *  window says nothing of how many experiences do, so only these are counted,
- *  and a window's reach is its NEIGHBOURHOOD's:
- *  a window beside a common chunk inherits that commonness, and the climb relies
- *  on it (saturation.md).
+ *  and they are the ones that write it, wherever each was cut (saturation.md).
  *
  *  `memo`, when given, caches whole climbs by start id for the duration of ONE
  *  query (the store is read-only while a query is in flight, so a climb is a

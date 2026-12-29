@@ -6,7 +6,7 @@
 //         count — no node is longer than the reach;
 //   194.2 a window reaches the forms learnt that write it, all and only,
 //         wherever each was cut;
-//   194.3 what no deposit learnt whole leads nowhere.
+//   194.3 what no deposit learnt whole inherits nothing.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -93,7 +93,7 @@ test("194.2 a window reaches the forms learnt that write it, all and only", asyn
   await m.store.close();
 });
 
-test("194.3 what no deposit learnt whole leads nowhere", async () => {
+test("194.3 what no deposit learnt whole inherits nothing", async () => {
   const m = newMind();
   await m.ingest([["the lamp of Ravenmoor", "a beacon"], ...PAIRS]);
   let pieces = 0;

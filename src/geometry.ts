@@ -111,8 +111,8 @@ export function cohortFrame(depth: number, aligned: number): boolean {
  *  {@link significanceBar} (3/√D) as it should — three shared units of √D is
  *  exactly the significance bar.
  *
- *  Consumer: `companyProfile` (mind/learning.ts), which sizes its constituent
- *  sketch at this capacity instead of a visit budget. */
+ *  Consumer: `companyProfile` (mind/learning.ts), which reads as many
+ *  constituents, instead of a visit budget. */
 export function profileCapacity(D: number): number {
   return Math.max(1, Math.floor(Math.sqrt(D)));
 }
@@ -285,7 +285,7 @@ function placeRanks(bytes: Uint8Array): Uint32Array {
  *  function of its ABSOLUTE OFFSET: the same content is a different SUBTREE at a
  *  different position, whatever the modulus.
  *
- *  Here the cut lands where a place outranks its neighbours ({@link closings}),
+ *  Here the cut lands at the highest place of a node's length ({@link closings}),
  *  so a change upstream moves only the cut it falls inside: every downstream
  *  boundary, and therefore every downstream segment, is unchanged.
  *  Byte-identical content then produces byte-identical subtrees, and
@@ -296,8 +296,8 @@ function placeRanks(bytes: Uint8Array): Uint32Array {
  *  Measured over shifts of 1..7 bytes, downstream cuts preserved / segments
  *  byte-identical:
  *
- *      343 paragraphs of prose        99.9% / 99.9%   mean segment 4.8 B
- *      400 streams of random bytes    99.8% / 99.7%   mean segment 4.7 B
+ *      prose                          99.8% / 99.8%   mean segment 4.5 B
+ *      random and periodic bytes       100% /  100%   mean segment 4.5 B
  *      the arithmetic grid            14.3%           (only k ≡ 0 mod W survives)
  *
  *  The two content-defined rows agreeing is the load-bearing part: this reads
@@ -366,7 +366,7 @@ export type ContentFold = Array<{ from: number; to: number; tree: Sema }>;
  *  WHY THIS IS SOUND.  A level-0 segment is a pure function of its own bytes
  *  ({@link flatFold} reads nothing else), so reusing one whose [start,end) is
  *  unchanged is bit-identical to refolding it: the cache can never change the
- *  tree, only skip work.  And a peak stands under APPEND: bytes
+ *  tree, only skip work.  And a cut stands under APPEND: bytes
  *  added at the right edge move no cut before the last ({@link closings}), so a
  *  grown stream refolds only the segments at its right edge.
  *

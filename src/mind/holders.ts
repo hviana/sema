@@ -137,8 +137,8 @@ export interface HolderWalk {
 }
 
 /** THE HOLDERS of byte material — the one exploration of the content-addressed
- *  ascent.  No index says who holds a span: a window's containment rows are
- *  the chunks it OVERLAPS, so holders are PROPOSED by climbing from content-
+ *  ascent.  No index says who holds a span longer than a window, so holders
+ *  are PROPOSED by climbing from content-
  *  addressed seeds through parents and containers, and DECIDED by their own
  *  bytes (`decide`, which reads the node's bytes and returns a holder or
  *  null) — exact decides, the climb proposes.  Returns the holders found and

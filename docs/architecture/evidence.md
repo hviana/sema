@@ -32,9 +32,8 @@ question nor `Edmond T. Gréville` alone holds
 `Edmond T. Gréville place of
 death`; both do.
 
-Two contexts name nothing. A **piece** of other forms (it has parents or
-containers) inherits their continuations, so `born?` would name every stranger's
-birthplace. A **subject of several questions** (`eachMoreSpecific`: each
+Two contexts name nothing. A form learnt whole that others end in **inherits**
+their continuations, so `director` would name every stranger's. A **subject of several questions** (`eachMoreSpecific`: each
 continuation is also established by a context that writes it and more) says
 whose fact it is, not which.
 
@@ -176,10 +175,9 @@ walk, or of a single continuation, it names nothing.
 A form that is only a stretch of the question leads somewhere only if the
 question names a continuation of it, when it is:
 
-- a **fragment**, inside other forms: `director` holds the answer of every
-  `… director` question. One with a single continuation is no safer unless it
-  was learnt whole (`learntWhole`): suffix inheritance gives `ther` a stranger's
-  `… mother` fact;
+- a **fragment**, which others end in: `director`, learnt whole, holds the answer
+  of every `… director` question told after it. So is what no deposit learnt
+  whole (`learntWhole`);
 - a **learnt whole made only of scaffolding**: the song `What` names nothing in
   `What country is Jerry Bock a citizen of?`;
 - a **subject of several questions**.

@@ -44,8 +44,6 @@ with distinct content, and every span the fold produced is addressable.
   (`halo-sketch.md`).
 - **Wholes.** A deposit records what it learnt whole (`markWhole`): context,
   continuation, bare experience; `learntWhole` probes it.
-- **Sketches.** `sketchGet`/`sketchPut` hold derived state: a miss costs time,
-  never correctness.
 
 `leadsSomewhere(id) = hasNext || hasHalo` is the one raw admission predicate: a
 form is knowledge only if it continues somewhere or keeps company.
@@ -59,12 +57,12 @@ form is knowledge only if it continues somewhere or keeps company.
   deposited and suffix-inherited; the wholes; the halos, one sum of episodes per
   node; the metadata and the snapshot of the configuration.
 - **Derived** — rebuilt from the base: the reverse index (`kid`), containment,
-  the canonical index, the sketches, the filters, and the gist and halo indexes.
+  the canonical index, the filters, and the gist and halo indexes.
 
 The base is what nothing else can replay: the halo counts the repetition of
 episodes, and the edges' order breaks ties, so neither is derived. Nor is an
-inherited edge: a suffix inherits what followed only if it was known when the
-deposit was made, which is that moment's to say. Each layer has its own file:
+inherited edge: a suffix inherits what followed only if it was learnt whole and
+led somewhere when the deposit was made, which is that moment's to say. Each layer has its own file:
 `<stem>.sqlite` (the base alone) and `<stem>.derived.sqlite`, beside the two
 `.vec` indexes. `Mind.rebuildDerived` drops the derived layer and derives it
 again: exact structures come back identical (containment as every whole's

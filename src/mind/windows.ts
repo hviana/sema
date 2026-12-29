@@ -177,9 +177,7 @@ export function siblingInstances(
  *  stop reading once two instances agree. */
 export const pastHub = new WeakSet<number[]>();
 
-/** The oldest contexts `id` reaches — through the chunks it overlaps, so its
- *  neighbourhood; a reader that needs holders checks their bytes
- *  (`heldElsewhere`): its parents and containers climbed by
+/** The oldest contexts `id` reaches: its parents and containers climbed by
  *  LIMITed reads (bounded-reads.md), at most `allowance` of them, reading at
  *  most `allowance · W` rows in all — the junction walk's net.  Depth first,
  *  oldest first: each place is climbed to the contexts above it before the
@@ -245,10 +243,8 @@ function oldestContextsOf(
 
 /** Whether a span of the question is HELD ELSEWHERE, with all of `beside`: by a
  *  context that is neither `point` nor `voiced`, holds neither, lies in neither
- *  and leads to neither.  No index says who holds a span — a window's
- *  containment rows are the chunks it OVERLAPS (`indexSubSpans`), so a climb
- *  from it proposes contexts that may not hold it — so holders are proposed by
- *  climbing and decided by their bytes, under the response's equivalence.  The climb starts from the
+ *  and leads to neither.  No index says who holds a span longer
+ *  than a window, so holders are proposed by climbing and decided by their bytes, under the response's equivalence.  The climb starts from the
  *  smallest node of `point`'s own tree that holds the span (every context
  *  above it does too) and from the rarest window of each spelling — the
  *  question's, its canonical form, `point`'s own — since the holders under
