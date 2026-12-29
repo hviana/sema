@@ -77,7 +77,7 @@ async function indexWindows(
   const W = ctx.space.maxGroup; // write side of the canonical contract
   const leafIds: number[] = [], vecs: Vec[] = [];
   let stored = true;
-  // The windows [off, off + len) that no kid of the node holds, by offset.
+  // The windows [off, off + len) that no stored kid of the node holds, by offset.
   const held: Array<{ off: number; len: number; by: number }> = [];
   const walk = (n: Sema, seen: boolean): void => {
     const by = idOf(n), from = leafIds.length;
@@ -95,6 +95,14 @@ async function indexWindows(
     }
     if (old || by === undefined) return;
     const to = leafIds.length;
+    // Named by its bytes' flat twin, it is no parent of these kids, and what one
+    // of them holds does not lead to it: it holds every window for itself.
+    if (
+      cuts.length < to - from - 1 && (ctx.store.get(by)?.kids?.[0] ?? 0) < 0
+    ) {
+      cuts.length = 0;
+      for (let at = from + 1; at < to; at++) cuts.push(at);
+    }
     for (const len of canonicalWindows(W)) {
       let off = from;
       for (const cut of cuts) {
