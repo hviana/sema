@@ -378,7 +378,7 @@ export interface Store {
   /** The one node above a TRANSPARENT `id` — no continuation edge in or out and
    *  exactly ONE structural parent — and undefined where it is not.  Transparent
    *  nodes are invisible to the edge climb (they contribute no roots, no
-   *  contexts and no lateral branching), so a climber goes up through a run of
+   *  contexts and no branching), so a climber goes up through a run of
    *  them without visiting any, where each visit is three probes.  Read in memory
    *  where the links are ({@link Topology}); else kept for the store's LIFETIME
    *  (reads are pure between writes), and dropped whenever a write could break
@@ -1520,7 +1520,13 @@ export abstract class AbstractStore implements Store {
     const room = this.graphCacheBytes - Topology.bytes(top, kids, edges);
     if (room < 0) return null;
     this._records ??= new Records((first) => this._dbNodeBlock(first), room);
-    return new Topology(top, this._dbKidRows(kids), this._dbEdgeRows(edges));
+    const links = new Topology(
+      top,
+      this._dbKidRows(kids),
+      this._dbEdgeRows(edges),
+    );
+    this._dbEachWhole((id) => links.learn(id));
+    return links;
   }
 
   above(id: NodeId): NodeId | undefined {
@@ -2265,13 +2271,14 @@ export abstract class AbstractStore implements Store {
 
   learntWhole(id: NodeId): boolean {
     if (this.meter) this.meter.wholeProbes++;
-    return this._dbIsWhole(id);
+    return this._topology?.whole(id) ?? this._dbIsWhole(id);
   }
 
   async markWhole(id: NodeId): Promise<void> {
     await this._ensureReady();
     this._dbBeginTx();
     this._dbMarkWhole(id);
+    this._topology?.learn(id);
   }
 
   halo(id: NodeId): Vec | null {

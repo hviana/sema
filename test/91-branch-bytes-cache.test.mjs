@@ -550,6 +550,7 @@ test("the graph in memory is the graph in the store, whatever was written since"
           ]),
           s.hasNext(id),
           s.hasParents(id),
+          s.learntWhole(id),
           s.above(id),
           s.get(id).leaf,
           s.get(id).kids,

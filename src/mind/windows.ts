@@ -10,6 +10,8 @@ import {
   contextsOf,
   derivedTable,
   edgeAncestors,
+  formsHolding,
+  scaffolds,
   sharedReachMemo,
 } from "./traverse.js";
 import { holdersFrom } from "./holders.js";
@@ -24,8 +26,9 @@ import { windowAt, windowIds } from "./canonical.js";
  *  under-counts (`'s dad` reached one of the two forms that spell it,
  *  test/157).  What one node alone holds stands wherever that node does: the
  *  opening `Wher` is one chunk's, `Where wa`, and that chunk is in every question
- *  that opens so.  The one reading behind every "rarest window" choice: the
- *  forms a question opens, a frame's siblings. */
+ *  that opens so.  It orders what is read behind every "rarest window" choice
+ *  (the forms a question opens, a frame's siblings), and judges nothing: places
+ *  are the cut's ({@link formsHolding}). */
 export function windowRarity(
   ctx: MindContext,
   id: number,
@@ -336,23 +339,17 @@ export function heldElsewhere(
   return found.length > 0 ? "held" : exhausted ? "saturated" : "apart";
 }
 
-/** Per offset of `bytes`: 1 when the W-window there is a stored form in more
- *  than `readAllowance` places — its {@link windowRarity}, both surfaces, as
- *  every "places" reading counts them (scaffolding) — else 0.  Memoised
- *  per byte array while the store is unwritten. */
+/** Per offset of `bytes`: 1 when the W-window there is one more than
+ *  `readAllowance` learnt forms hold ({@link scaffolds}), else 0.  Memoised per
+ *  byte array while the store is unwritten. */
 export function hubWindows(ctx: MindContext, bytes: Uint8Array): Uint8Array {
   const memo = hubWindowMemo.of(ctx._structMemoKey);
   const hit = memo.get(bytes);
   if (hit !== undefined) return hit;
   const W = ctx.space.maxGroup;
-  // Floored at the write side's arity: inside ONE deposit's fold a window is
-  // already contained by up to `chainReach(W)` chunks and branches, so on a
-  // store of a few facts the √N reading would call every window frame — that
-  // is fold structure, not corpus commonality.
-  const bound = readAllowance(ctx);
   const hub = new Uint8Array(Math.max(0, bytes.length - W + 1));
   for (const [o, id] of windowIds(ctx, bytes)) {
-    if (windowRarity(ctx, id, bound + 1) > bound) hub[o] = 1;
+    if (scaffolds(ctx, id)) hub[o] = 1;
   }
   memo.set(bytes, hub);
   return hub;
@@ -381,7 +378,7 @@ export function framing(
 function commonWindows(ctx: MindContext, bytes: Uint8Array): number[] {
   return [...windowIds(ctx, bytes)]
     .filter(([, id]) =>
-      contextsOf(ctx, id) === Infinity && windowRarity(ctx, id, 2) > 1
+      contextsOf(ctx, id) === Infinity && formsHolding(ctx, id, 1) > 1
     )
     .map(([at]) => at);
 }

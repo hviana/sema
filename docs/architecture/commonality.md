@@ -8,8 +8,8 @@
 Commonality and discrimination are the two sides of one cut, and the cut has no
 absolute answer. `the importance of` is frame among the essay prompts aligned to
 a question and filler across the corpus. One population's cut read with
-another's measure answers another question: a window in many places need not
-reach many contexts (`saturation.md`).
+another's measure answers another question: a window many contexts lead to may
+be one form's alone.
 
 ## The three populations
 
@@ -44,16 +44,15 @@ reach many contexts (`saturation.md`).
 - `reference` cuts its precedents by answer (`readParts`): a part is of the
   answer that `dominates` among those saying it, and of none where they differ.
 
-**Places: where a window occurs.**
+**Forms: which learnt wholes hold a window.**
 
-- Measure: `windowRarity`, the chunks that contain the window plus the forms it
-  is a child of, each read up to a cap; what one node alone holds stands
-  wherever that node does (a shared opening: one chunk, 54 parents). Reuse, not
-  holders (read by bytes, `heldElsewhere`).
-- Cut (`hubWindows`): more than `readAllowance = max(√N, W²)` places is
-  scaffolding, the floor being the chunks and branches one deposit's own fold
-  gives a window: on a store of a few facts `√N` alone would call every window
-  scaffolding. A window the store never saw is none.
+- Measure: `formsHolding`, the forms learnt whole above the window, each once
+  however often it writes it and wherever its cuts fell. The places it stands in
+  (`windowRarity`: chunks and parents) are the fold's reuse: they order what is
+  read, and say nothing of who shares it.
+- Cut (`scaffolds`, `hubWindows`): more than `readAllowance = max(√N, W²)` forms
+  is scaffolding: on a store of a few facts `√N` alone would call every window
+  so. A window the store never saw is none.
 - Read as spans two ways: the _core_, the bytes only scaffolding windows stand
   on (`scaffoldSpans`), and the _extent_, every byte one reaches
   (`scaffoldExtents`).
@@ -71,7 +70,7 @@ discriminates nothing and abstracts nothing.
 
 - `test/17`, `test/29` B3, `test/160` (160.8) — the cohort's cut: without it a
   frame neighbour answers.
-- `test/73` — a question made only of scaffolding is abstained from; places are
-  counted on both surfaces.
-- `test/155` (155.12), `test/160` (160.4, 160.5) — the floor of the places cut
-  on small stores.
+- `test/73` — a question made only of scaffolding is abstained from; a shared
+  opening is scaffolding, though one chunk holds it.
+- `test/155` (155.12), `test/160` (160.4, 160.5) — the floor of the forms cut on
+  small stores.

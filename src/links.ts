@@ -13,6 +13,9 @@ const LEAVES = 256;
  *  what each says of it is one place in memory. */
 const RELATIONS = 3;
 
+/** A bit for each id under `top`. */
+const wholeBytes = (top: number): number => (top + LEAVES >> 3) + 1;
+
 /** ONE RELATION, read by id: `at` says where each id's rows begin in `to`, in
  *  the relation's own `lane` of it. */
 class Links {
@@ -89,7 +92,8 @@ class Links {
   }
 }
 
-/** THE LINKS OF A GRAPH: what holds a node, what follows it, what it follows. */
+/** THE LINKS OF A GRAPH: what holds a node, what follows it, what it follows,
+ *  and which nodes a deposit learnt whole, a bit each. */
 export class Topology {
   readonly parents: Links;
   readonly next: Links;
@@ -98,8 +102,12 @@ export class Topology {
   private since = 0;
 
   private readonly at: Uint32Array;
+  private readonly learnt: Uint8Array;
+  /** The wholes minted since. */
+  private readonly late = new Set<number>();
 
   constructor(top: number, kids: LinkRows, edges: LinkRows) {
+    this.learnt = new Uint8Array(wholeBytes(top));
     const at = new Uint32Array(RELATIONS * (top + LEAVES + 1));
     this.at = at;
     this.parents = new Links(at, 0, kids);
@@ -123,9 +131,25 @@ export class Topology {
       : undefined;
   }
 
+  /** `id` was learnt whole. */
+  learn(id: number): void {
+    const i = id + LEAVES;
+    if (i >> 3 < this.learnt.length) this.learnt[i >> 3] |= 1 << (i & 7);
+    else this.late.add(id);
+  }
+
+  /** Whether `id` was learnt whole. */
+  whole(id: number): boolean {
+    const i = id + LEAVES;
+    return i >> 3 < this.learnt.length
+      ? (this.learnt[i >> 3] & 1 << (i & 7)) !== 0
+      : this.late.has(id);
+  }
+
   /** What one takes, packed. */
   static bytes(top: number, kids: number, edges: number): number {
-    return 4 * (RELATIONS * (top + LEAVES + 1) + kids + 2 * edges);
+    return 4 * (RELATIONS * (top + LEAVES + 1) + kids + 2 * edges) +
+      wholeBytes(top);
   }
 
   /** `parent` was written holding `child`; whether there is room for more. */

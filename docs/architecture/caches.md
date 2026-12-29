@@ -46,11 +46,11 @@ O(1) over a persistent cursor. It has two settings:
   climbs from hundreds of windows, and hardly two climbs visit the same node, so
   a memo of nodes never hits (on a 9.4M-node store, 200K to 350K visits a
   question, each some six point reads). Packed, that store's links take 200 MB
-  (12 bytes a node, 4 a parent, 8 an edge) and a climb under a millisecond. The
-  first climb packs them, in seconds; a store being trained never climbs, and
-  never does. What is written since is kept beside them, and past 100K rows they
-  are packed again. Rows stand in the store's own order, so the walk is the same
-  walk.
+  (12 bytes a node, 4 a parent, 8 an edge, and a bit a node for the forms learnt
+  whole) and a climb under a millisecond. The first climb packs them, in
+  seconds; a store being trained never climbs, and never does. What is written
+  since is kept beside them, and past 100K rows they are packed again. Rows
+  stand in the store's own order, so the walk is the same walk.
 - **The nodes are kept by blocks of ids** (`src/records.ts`), in what the links
   leave of the budget: 60K to 90K are read a question, 5 µs each as rows, and a
   node never changes, so a block is read once, when one of it is first asked,
@@ -86,9 +86,12 @@ O(1) over a persistent cursor. It has two settings:
   past the budget (`test/137.8`). The climb's reach (32 MB; a saturated climb
   gives its verdict and no roots, `test/27`) and what is read off the store
   alone, whatever the question (`derivedTable`, 16 MB), charge an entry when set
-  (`MemoMap`). How many contexts a window reaches and in how many places it
-  stands are kept there under a trace too: whoever asks reports no climb. Probe
-  entries and the junction walk's reads (`walkCache`) drop at 100K entries.
+  (`MemoMap`). How many contexts a window reaches, how many forms hold it and in
+  how many places it stands are kept there under a trace too: whoever asks
+  reports no climb. One outlives writes: the forms holding each unit a profile
+  asked about (`holding`), kept exact by every form learnt after (`test/194.8`),
+  and climbed again past a million units. Probe entries and the junction walk's
+  reads (`walkCache`) drop at 100K entries.
 
 Per-response memos are in `memoization.md`.
 

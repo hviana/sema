@@ -354,10 +354,9 @@ it, the _filler_. The two are sides of one cut, and the cut has no answer until
 the population is named: `the importance of` is frame among the essay prompts
 that resemble a question, and filler in the memory at large. Sema reads three
 populations and never confuses them (`commonality.md`). Over the contexts
-learnt, rarity is the graded form of the cut. Over the places where a window
-stands, what stands everywhere is _scaffolding_, nobody's evidence. Over the
-structures aligned to this question, what they share is this question's own
-frame.
+learnt, rarity is the graded form of the cut. Over the forms that hold a window,
+what nearly all hold is _scaffolding_, nobody's evidence. Over the structures
+aligned to this question, what they share is this question's own frame.
 
 Evidence therefore lives between two silences. Below lies chance, where a
 likeness cannot be told from an accident: `D` and `W` guard that edge. Above

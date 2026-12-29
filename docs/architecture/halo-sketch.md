@@ -43,8 +43,8 @@ of its **bottom-k constituents**: the `k = profileCapacity(D) = ⌊√D⌋` wind
   attested twice" depends on which partner was trained first, and its pairs
   never meet (0.0165 against 0.0375). The priority is a hash of the unit's
   bytes, so a unit shared by two partners is kept by both or by neither.
-- **Hubs are read, but not superposed.** A unit in more than `readAllowance`
-  places (`is`, `the`) would put one shared term into every profile, all halos
+- **Hubs are read, but not superposed.** A unit more than `readAllowance` forms
+  hold (`is`, `the`) would put one shared term into every profile, all halos
   would correlate, and the concept bar's null model would collapse. Nor is a
   unit that dominates the partner, because that unit is the partner itself. A
   byte atom is no unit.

@@ -35,12 +35,8 @@ import { windowIds } from "./canonical.js";
 import { holdersFrom } from "./holders.js";
 import { read } from "./primitives.js";
 import { offsetCanon } from "./align.js";
-import {
-  oldestContexts,
-  rarestWindow,
-  rarestWindows,
-  windowRarity,
-} from "./windows.js";
+import { oldestContexts, rarestWindow, rarestWindows } from "./windows.js";
+import { formsHolding } from "./traverse.js";
 import { rItem } from "./trace.js";
 import type { MindContext } from "./types.js";
 
@@ -170,7 +166,7 @@ function spelledOtherwise(
     if (windowIds(ctx, bytes).size < bytes.length - W + 1) continue;
     const seed = rarestWindow(ctx, bytes, Infinity);
     if (seed === null) continue;
-    if (windowRarity(ctx, seed, allowance + 1) > allowance) return "saturated";
+    if (formsHolding(ctx, seed, allowance) > allowance) return "saturated";
     if (!seeds.includes(seed)) seeds.push(seed);
   }
   const reach = roleReach(ctx, span.length);

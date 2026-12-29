@@ -202,12 +202,14 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
       return false;
     }
     // At the scale where atoms are hubs, a stored run is read only when it can
-    // lead somewhere: it bears an edge itself, or it is a whole deposit's flat
-    // twin — a flat node no larger form holds (a window or a piece always is
-    // held).  Existence probes, paid before the fold `resolve` would cost; the
-    // canonical sweep asks for the member of its class that leads on.
+    // lead somewhere: it bears an edge itself, a deposit learnt it whole, or it
+    // is the flat twin of one that was — a flat node no larger form holds (a
+    // window or a piece always is held).  Existence probes, paid before the
+    // fold `resolve` would cost; the canonical sweep asks for the member of its
+    // class that leads on.
     if (
-      chained && atomsAreHubs && !bearsEdge(ctx, flat) && heldWithin(ctx, flat)
+      chained && atomsAreHubs && !bearsEdge(ctx, flat) &&
+      heldWithin(ctx, flat) && !ctx.store.learntWhole(flat)
     ) {
       missed.add(p, e);
       return false;

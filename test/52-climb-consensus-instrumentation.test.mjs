@@ -37,8 +37,6 @@ const SATURATION_REASONS = new Set([
   "byte-atom-unobservable",
   "predecessor-fan-in",
   "distinct-context-limit",
-  "parent-fan-out",
-  "lateral-cone-limit",
 ]);
 
 const ATTR_CORPUS = [

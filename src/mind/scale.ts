@@ -19,11 +19,9 @@ export function hubBound(ctx: MindContext): number {
   return boundFor(corpusN(ctx));
 }
 
-/** THE HUB BOUND FLOORED AT ONE DEPOSIT'S FOLD: `max(√N, W²)`.  Inside one
- *  deposit's fold a window is already held by up to `chainReach(W) = W²`
- *  chunks and branches, so on a store of a few facts √N alone would call every
- *  window scaffolding and could not read even one fact's questions.  It is the
- *  window-hub bar ({@link hubWindows}) and the read allowance of every decision
+/** THE HUB BOUND, FLOORED: `max(√N, W²)`.  On a store of a few facts √N alone
+ *  would call every window scaffolding and could not read even one fact's
+ *  questions.  It is the window-hub bar ({@link hubWindows}) and the read allowance of every decision
  *  made over a question's instances. */
 export function readAllowance(ctx: MindContext): number {
   return Math.max(hubBound(ctx), chainReach(ctx.space.maxGroup));
