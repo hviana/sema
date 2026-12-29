@@ -1685,6 +1685,10 @@ export async function structuralResonance(
   }
   | null
 > {
+  // NOTHING IS IMAGINED WHERE SOMETHING IS KNOWN.  A context both sides climbed
+  // to holds both, exactly, and has both votes already; that the bounded walk
+  // for a container ran out before it is no sign that there is none.
+  if (ownRootsA?.some((r) => ownRootsB?.includes(r))) return null;
   const floor = gramShare(rb.end - ra.start);
   const variants = buildStructuralVariants(ctx, ra, rb, sides, query);
   if (trace) trace.variantBudget = ctx.cfg.haloQueryK;

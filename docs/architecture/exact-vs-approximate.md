@@ -75,8 +75,8 @@ preferred and never overridden. A new matcher is a tier of the shared family
 - junction `bridge` (`mind/resonance.ts`): containers by DAG ascent →
   continuation edges → halo-synonym containers → resonance.
 - `crossRegionVotes` (`mind/attention.ts`): exact joint containers → one synonym
-  → two synonyms → `structuralResonance` (an imagined whole: hardest gate, no
-  byte containment).
+  → two synonyms → `structuralResonance` (an imagined whole, only of sides that
+  climbed to no context in common: hardest gate, no byte containment).
 - `chooseNext` (`mind/choice.ts`): a continuation the question names
   (`evidence.md`) → distributional support (`prevCount`, then halo mass) → first
   learnt.
