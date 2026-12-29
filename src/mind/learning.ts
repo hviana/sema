@@ -222,9 +222,7 @@ async function propagateSuffixes(
     if (probe && probe(i, n) === null) continue;
     const id = resolve(ctx, bytes.subarray(i));
     if (id === null || id === src) continue;
-    const known = ctx.store.parentsExceed(id, 1) ||
-      (ctx.store.learntWhole(id) && ctx.store.hasNext(id));
-    if (!known) continue;
+    if (!ctx.store.learntWhole(id) || !ctx.store.hasNext(id)) continue;
     await ctx.store.link(id, dst);
   }
 }
