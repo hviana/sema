@@ -64,10 +64,11 @@ them out: `junctionContainers` climbs from that one, and ends at `bound`
 containers found.
 
 - **Phrase-scale reads.** `maxContainer + 1` bytes a form; a longer one is none.
-- **The net.** At most `readAllowance` forms a walk, or shared across a synonym
-  tier's walks, and `k · W` per tier of the cross-region binding past the
-  atom-hub scale. Running out is an abstention (`junctionBudgetExhausted`), and
-  the search falls through to the resonance tier.
+- **The net.** At most `readAllowance · W` forms (`holdersNet`) a walk, or
+  shared across a synonym tier's walks, and `k · W` per tier of the cross-region
+  binding past the atom-hub scale. Running out is an abstention
+  (`junctionBudgetExhausted`), and the search falls through to the resonance
+  tier.
 
 Every net is counted in **forms, the oldest first** (`formsAbove`,
 `mind/holders.ts`), never in nodes, levels or a node's rows: how many nodes

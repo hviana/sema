@@ -27,6 +27,7 @@ hubBound(ctx)    = ⌈√corpusN⌉                        // the store cap
 hubCap(ctx, ids) = ids.slice(0, hubBound(ctx))       // the list-side reading
 boundFor(n)      = ⌈√max(2, n)⌉                      // geometry.ts, any n
 readAllowance    = max(hubBound, chainReach(W))      // hub bar and read allowance
+holdersNet       = readAllowance · W                 // forms one holders walk reads
 searchReads      = max(hubBound, chainReach(W)²)     // contexts one derivation search reads
 contextCap       = D·chainReach(W)                   // bytes of a form that is only evidence
 ```

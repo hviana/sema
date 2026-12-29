@@ -481,9 +481,7 @@ export function edgeAncestors(
   // budget held a few thousand of the forms every question climbs again; without
   // them it holds them all.  A traced climb gives what it reports.
   const reach: AncestorReach = {
-    roots: saturated && !ctx.trace
-      ? []
-      : [...oldest(ctx, bearing.slice(0, rooted), Infinity)],
+    roots: saturated && !ctx.trace ? [] : bearing.slice(0, rooted),
     contextsReached: ctxSeen.size,
     saturated,
     ...(saturated && satStop ? { saturation: satStop } : {}),

@@ -21,11 +21,18 @@ export function hubBound(ctx: MindContext): number {
 
 /** THE HUB BOUND, FLOORED: `max(√N, W²)`.  On a store of a few facts √N alone
  *  would call every window scaffolding and could not read even one fact's
- *  questions.  It is the window-hub bar ({@link hubWindows}), the net of a holders
- *  walk and the read allowance of every decision made over a question's
- *  instances. */
+ *  questions.  It is the window-hub bar ({@link hubWindows}) and the read allowance of
+ *  every decision made over a question's instances. */
 export function readAllowance(ctx: MindContext): number {
   return Math.max(hubBound(ctx), chainReach(ctx.space.maxGroup));
+}
+
+/** THE NET OF A HOLDERS WALK, in forms: `W` to each context a hub may have.  A
+ *  walk starts from every spelling of a span, and what holds one is a context,
+ *  what followed it, or a deposit that leads nowhere: with one form to a context
+ *  it ran out below the hub bound, and abstained where nothing was common. */
+export function holdersNet(ctx: MindContext): number {
+  return readAllowance(ctx) * ctx.space.maxGroup;
 }
 
 /** THE MOST READ OF A STORED FORM that is only evidence, never voiced: `D` times
