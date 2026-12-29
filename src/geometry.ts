@@ -8,6 +8,7 @@
 //      row, until one root remains.
 
 import { normalize } from "./vec.js";
+import { SpanHashes } from "./bytes.js";
 import { Sema, sema } from "./sema.js";
 import { bindRow, sameNode, SCALES } from "./position.js";
 import { Alphabet } from "./alphabet.js";
@@ -223,7 +224,7 @@ export interface Grid {
 //
 // THE SHAPE IS WRITTEN ONCE ({@link contentTree}).  Which items group under
 // which parent is decided by the rank of the places between them
-// ({@link closings}), never by what an item IS.  So it runs unchanged over the
+// ({@link closings}), read off the bytes and never off what a node IS.  So it runs unchanged over the
 // vector fold (perception) and over the identity fold ({@link contentIdentity}),
 // which can therefore never disagree about the tree.
 //
@@ -318,21 +319,31 @@ export function contentBoundaries(bytes: Uint8Array): number[] {
  *  makes the node of one segment, `join` the parent of two or more.
  *
  *  A segment is ONE FLAT NODE, every byte its child: the smallest thing the cuts
- *  claim is a unit.  Above the segments the SAME RULE reads the ranks of the
- *  cuts that remain, row after row until one root does.  Grouping segments by
- *  count from index 0 would tie the tree to offsets one level up: a form
- *  spanning segments 12..17 straddles the [12-15] and [16-17] groups and is no
- *  node at all. */
+ *  claim is a unit.  Above the segments the SAME RULE runs row after row until one
+ *  root does, and there a place ranks by the ITEM it closes, all the bytes of it.
+ *  The highest survive, so a rank read off less is spent as the rows rise: every
+ *  cut left ends in the same few bytes, items that differ tie, and a row that ties
+ *  is closed by distance ({@link closings}), which is a count.  Read off the whole
+ *  item, two places tie where the items are the same, and nothing in them could
+ *  tell one from the other.
+ *
+ *  Grouping segments by count from index 0 would tie the tree to offsets one level
+ *  up: a form spanning segments 12..17 straddles the [12-15] and [16-17] groups
+ *  and is no node at all. */
 function contentTree<T>(
   bytes: Uint8Array,
   segment: (from: number, to: number) => T,
   join: (kids: T[], from: number, to: number) => T,
 ): T {
-  const ranks = placeRanks(bytes);
-  let ends = [...closings(ranks, bytes.length), bytes.length];
+  let ends = [...contentBoundaries(bytes), bytes.length];
   let row = ends.map((to, i) => segment(ends[i - 1] ?? 0, to));
+  if (row.length === 1) return row[0];
+  const said = new SpanHashes(bytes);
   while (row.length > 1) {
-    const cuts = closings([0, ...ends.map((to) => ranks[to])], row.length);
+    const cuts = closings(
+      [0, ...ends.map((to, i) => said.of(ends[i - 1] ?? 0, to))],
+      row.length,
+    );
     cuts.push(row.length);
     row = cuts.map((to, i) => {
       const from = cuts[i - 1] ?? 0;

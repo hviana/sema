@@ -26,9 +26,12 @@ against byte instead. Conversation state (`ConversationState`, `answeredSpans`,
   a vector reads, the highest is a cut (_winnowing_): no node is longer, none is
   closed by a count, and one holds 4.5 items on average.
 - **Places that tie close alike,** so what recurs is cut where it recurs. Only
-  in a run of one repeated byte does distance tell.
-- **Grouping.** `contentTree` reads the ranks of the cuts that remain by the
-  same rule, row after row, never by count.
+  in a run of one repeated item, where nothing else could, does distance tell.
+- **Grouping.** `contentTree` applies the same rule row after row, never by
+  count, and there a place ranks by all the bytes of the item it closes
+  (`SpanHashes`). The two that end it would not do: the highest survive, so the
+  cuts left come to end alike, items that differ tie, and a row that ties is
+  closed by distance.
 
 **Why content, not position.** A change moves only the cut it falls inside.
 After shifts of 1–7 bytes 99.8% of the cuts survive in prose, all in random and
@@ -37,15 +40,16 @@ a tile, a fixed-arity row) makes the same run a different subtree at a different
 offset.
 
 **What the rule chooses is how far a change reaches,** a node's length each way
-and the two bytes of a rank; appending moves no cut (`test/194`). A length
-counted from the previous cut, least or most, a rank with a longer memory, or a
-stride inside a segment would carry the phase of what stands before. Nor does
-anything the memory says of a form read where the cut fell: a form is one learnt
-whole (`learntWhole`), and a piece the cut left inherits no edge and, past one
-window, is read by its windows first, like any other stretch. Nor does the
-reading of a question: recognition and the climb's regions sweep its bytes, and
-what is stored draws their borders (`test/194`). A second copy of the rule lets
-the write side and the read side drift without a type error.
+and what a rank reads, in every row; a byte changed in 20,000 costs a node or
+two of each, and appending moves no cut (`test/194`). A length counted from the
+previous cut, least or most, a rank with a longer memory, or a stride inside a
+segment would carry the phase of what stands before. Nor does anything the
+memory says of a form read where the cut fell: a form is one learnt whole
+(`learntWhole`), and a piece the cut left inherits no edge and, past one window,
+is read by its windows first, like any other stretch. Nor does the reading of a
+question: recognition and the climb's regions sweep its bytes, and what is
+stored draws their borders (`test/194`). A second copy of the rule lets the
+write side and the read side drift without a type error.
 
 ## The vector is a function of the bytes too
 

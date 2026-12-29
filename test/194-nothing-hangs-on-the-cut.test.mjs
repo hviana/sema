@@ -14,7 +14,9 @@
 //         cut left it as a piece;
 //   194.7 how many contexts and forms hold a window is what the bytes say, in
 //         however many places each writes it;
-//   194.8 what a training keeps of those counts is what it would count again.
+//   194.8 what a training keeps of those counts is what it would count again;
+//   194.9 a change costs a few nodes of each row, up to the root, whatever the
+//         stream is made of.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -23,7 +25,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
-import { contentBoundaries } from "../dist/src/geometry.js";
+import { contentBoundaries, contentIdentity } from "../dist/src/geometry.js";
+import { latin1 } from "../dist/src/bytes.js";
 import { edgeAncestors, formsHolding } from "../dist/src/mind/traverse.js";
 import { windowIds } from "../dist/src/mind/canonical.js";
 import { corpusN, hubBound } from "../dist/src/mind/scale.js";
@@ -70,6 +73,49 @@ test("194.1 a cut is its neighbourhood's, and none is owed to a count", () => {
         `${kind}: ${n} more bytes around`,
       );
     }
+  }
+});
+
+/** Every node a stream folds to, by what it holds. */
+function nodesOf(data) {
+  const nodes = [];
+  const keep = (from, to) => nodes.push(latin1(data.subarray(from, to)));
+  contentIdentity(data, keep, (_kids, from, to) => keep(from, to));
+  return nodes;
+}
+
+test("194.9 a change costs a few nodes of each row, whatever the stream is made of", () => {
+  const LONG = 20000;
+  const next = rng(5), below = (n) => next() * n | 0;
+  const stream = (of) => Uint8Array.from({ length: LONG }, (_, i) => of(i));
+  const cycle = Array.from({ length: 37 }, () => below(256));
+  const kinds = {
+    bytes: stream(() => below(256)),
+    // Most segments end in the same two bytes, and differ in what stands before.
+    framed: stream((i) => i % 3 < 2 ? i % 3 : 3 + below(17)),
+    records: stream((i) => i % 4 === 3 ? below(256) : 0),
+    four: stream(() => below(4)),
+    two: stream(() => below(2)),
+    sparse: stream(() => below(20) ? 0 : 1 + below(255)),
+    periodic: stream((i) => cycle[i % 37]),
+    one: stream(() => 7),
+  };
+  for (const [kind, data] of Object.entries(kinds)) {
+    const nodes = nodesOf(data);
+    for (let edit = 0; edit < 12; edit++) {
+      const at = edit < 3 ? 0 : 500 + below(LONG - 1000);
+      const kept = new Set(nodesOf(Uint8Array.from([
+        ...data.subarray(0, at),
+        ...Array.from({ length: 1 + edit % 3 }, () => below(256)),
+        ...data.subarray(at + (edit & 1)),
+      ])));
+      const lost = nodes.filter((node) => !kept.has(node)).length;
+      assert.ok(lost <= 24, `${kind}: ${lost} of ${nodes.length} nodes lost`);
+    }
+    // And what is added at the end takes nothing but the right edge.
+    const longer = new Set(nodesOf(Uint8Array.from([...data, 1, 2, 3])));
+    const lost = nodes.filter((node) => !longer.has(node)).length;
+    assert.ok(lost <= 16, `${kind}: ${lost} nodes lost to what follows`);
   }
 });
 
