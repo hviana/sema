@@ -12,10 +12,12 @@ import {
   perceiveDeposit,
   resolve,
 } from "./primitives.js";
-import { canonicalWindows } from "./canonical.js";
+import { canonicalWindows, flatId } from "./canonical.js";
+import { windowRarity } from "./windows.js";
+import { SpanHashes } from "../bytes.js";
 import { flatBytesKids } from "../store.js";
 import { rItem, rNode } from "./trace.js";
-import { hubBound } from "./scale.js";
+import { readAllowance } from "./scale.js";
 import {
   dominates,
   estimatorNoise,
@@ -58,99 +60,84 @@ export async function internTreeIds(
   return id;
 }
 
-/** A deposit's byte stream as the containment index reads it: every byte's leaf
- *  id, its leaf vector (null when the stream is read back from the store), and
- *  the node that holds it — its chunk, or the branch above a segment of one
- *  byte, which folds to a bare leaf. */
-interface ChunkStream {
-  leafIds: number[];
-  vecs: Vec[] | null;
-  chunkOf: Array<number | undefined>;
-}
-
-/** The stream of a freshly perceived deposit tree, or null when a leaf is
- *  not stored. */
-function perceivedStream(
-  ctx: MindContext,
-  tree: Sema,
-  ids: Map<Sema, number>,
-): ChunkStream | null {
-  const st: ChunkStream = { leafIds: [], vecs: [], chunkOf: [] };
-  const collect = (n: Sema): boolean => {
-    for (const k of n.kids ?? []) {
-      if (k.kids) {
-        if (!collect(k)) return false;
-        continue;
-      }
-      const lid = k.leaf ? ctx.store.findLeaf(k.leaf) : null;
-      if (lid === null) return false;
-      st.leafIds.push(lid);
-      st.vecs!.push(k.v);
-      // A node inside a memo-skipped shared subtree is absent from `ids`; the
-      // intern memo still knows it (same object).  A miss on both (the WeakMap
-      // entry was collected) only forfeits the seenBefore skip.
-      st.chunkOf.push(ids.get(n) ?? ctx._internIds.get(n));
-    }
-    return true;
-  };
-  return collect(tree) ? st : null;
-}
-
-/** Index flat branches for the sub-spans of a stream, linked to their chunks
- *  by durable CONTAINMENT edges: every canonical window, contained by each
- *  chunk it overlaps.  A deposit mints the windows it does not find; a
- *  rebuild reads a store that already holds them, and mints nothing. */
+/** Index flat branches for the windows of a deposit's byte stream, each linked by
+ *  a durable CONTAINMENT edge to the SMALLEST node of the tree that holds it
+ *  whole: whatever holds that node holds the window, wherever the fold cut.
+ *  A deposit mints the windows it does not find; a rebuild reads a store that
+ *  already holds them, and mints nothing.  `known` names the nodes whose windows
+ *  are linked already.  False where a leaf is not stored. */
 async function indexWindows(
   ctx: MindContext,
-  st: ChunkStream,
-  seenBefore: (off: number, len: number) => boolean,
-): Promise<void> {
+  tree: Sema,
+  idOf: (n: Sema) => number | undefined,
+  mint: boolean,
+  known?: ReadonlySet<number>,
+): Promise<boolean> {
   const W = ctx.space.maxGroup; // write side of the canonical contract
-  const n = st.leafIds.length;
-  const lens = n >= W ? canonicalWindows(W) : [n];
-  for (const len of lens) {
-    if (len < 1) continue;
-    for (let off = 0; off + len <= n; off++) {
-      if (seenBefore(off, len)) continue;
-      const winIds = st.leafIds.slice(off, off + len);
-      const flatId = ctx.store.findBranch(winIds) ??
-        (st.vecs === null ? null : await ctx.store.putBranch(
-          winIds,
-          normalize(bindRow(st.vecs.slice(off, off + len))),
-        ));
-      if (flatId === null) continue;
-      for (let i = off; i < off + len; i++) {
-        const c = st.chunkOf[i];
-        if (c !== undefined) ctx.store.addContainer(flatId, c);
+  const leafIds: number[] = [], vecs: Vec[] = [];
+  let stored = true;
+  // The windows [off, off + len) that no kid of the node holds, by offset.
+  const held: Array<{ off: number; len: number; by: number }> = [];
+  const walk = (n: Sema, seen: boolean): void => {
+    const by = idOf(n), from = leafIds.length;
+    const old = seen || (by !== undefined && known?.has(by) === true);
+    const cuts: number[] = [];
+    for (const k of n.kids ?? []) {
+      if (leafIds.length > from) cuts.push(leafIds.length);
+      if (k.kids) walk(k, old);
+      else {
+        const lid = k.leaf ? ctx.store.findLeaf(k.leaf) : null;
+        if (lid === null) stored = false;
+        leafIds.push(lid ?? 0);
+        vecs.push(k.v);
       }
     }
+    if (old || by === undefined) return;
+    const to = leafIds.length;
+    for (const len of canonicalWindows(W)) {
+      let off = from;
+      for (const cut of cuts) {
+        off = Math.max(off, cut - len + 1);
+        for (; off < cut && off + len <= to; off++) held.push({ off, len, by });
+      }
+    }
+  };
+  walk(tree, false);
+  if (!stored) return false;
+  for (const { off, len, by } of held) {
+    const kids = leafIds.slice(off, off + len);
+    const id = ctx.store.findBranch(kids) ??
+      (mint
+        ? await ctx.store.putBranch(
+          kids,
+          normalize(bindRow(vecs.slice(off, off + len))),
+        )
+        : null);
+    if (id !== null && id !== by) ctx.store.addContainer(id, by);
   }
+  return true;
 }
 
-/** Index flat branches for sub-spans of a deposit's byte stream, linked to
- *  their structural chunks via durable CONTAINMENT edges. */
-export async function indexSubSpans(
+/** Index the windows of a deposit just interned. */
+export function indexSubSpans(
   ctx: MindContext,
   tree: Sema,
   ids: Map<Sema, number>,
 ): Promise<boolean> {
-  const st = perceivedStream(ctx, tree, ids);
-  if (st === null) return false;
-  const prev = ctx._prevSeen;
-  await indexWindows(ctx, st, (off, len) => {
-    if (!prev) return false;
-    for (let i = off; i < off + len; i++) {
-      const c = st.chunkOf[i];
-      if (c === undefined || !prev.has(c)) return false;
-    }
-    return true;
-  });
-  return true;
+  // A node inside a memo-skipped shared subtree is absent from `ids`; the
+  // intern memo still knows it (same object).
+  return indexWindows(
+    ctx,
+    tree,
+    (n) => ids.get(n) ?? ctx._internIds.get(n),
+    true,
+    ctx._prevSeen ?? undefined,
+  );
 }
 
 /** Re-derive a stored deposit's containment rows (`Mind.rebuildDerived`).
  *  The same bytes fold to the same tree (fold-contract.md), so the deposit's
- *  tree is perceived again from its bytes, and its chunks are named as the
+ *  tree is perceived again from its bytes, and its nodes are named as the
  *  read side names them (`foldTree`) — the nodes the deposit interned.  Its
  *  stored kids would not do: a root named by its bytes' flat twin keeps no
  *  tree below it. */
@@ -163,9 +150,7 @@ export async function reindexContainment(
   foldTree(ctx, tree, 0, (n, _start, _end, node) => {
     if (node !== null) ids.set(n, node);
   });
-  const st = perceivedStream(ctx, tree, ids);
-  if (st === null) return;
-  await indexWindows(ctx, { ...st, vecs: null }, () => false);
+  await indexWindows(ctx, tree, (n) => ids.get(n), false);
 }
 
 /** Perceive, intern, and index a single input.  Returns the perceived tree,
@@ -262,88 +247,25 @@ export interface DepositReport {
   continuationId?: number;
 }
 
-/** Deterministic priority of a node for bottom-k selection — a fixed integer
- *  mix of the node id, NOT a function of the config seed.
+/** The CONSTITUENTS of a partner: the `k` of its W-windows whose bytes hash
+ *  lowest.
  *
- *  Seed-independence is the point: the sketch is a property of the STORE, so
- *  two Minds over one store must agree on it, and a rebuilt sketch must match
- *  a stored one.  ({@link companySignature} is the VECTOR of a node; this is
- *  only the CHOICE of which vectors to superpose.)
- *
- *  Selecting the k smallest priorities makes the sketch a bottom-k sample keyed
- *  on each constituent's own identity, so a unit shared by two partners is kept
- *  by BOTH or neither, whatever its depth or position in either fold.  A
- *  visit budget would keep whichever the traversal met first. */
-function unitPriority(id: number): number {
-  let h = (id ^ 0x9e3779b9) >>> 0;
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
-/** Whether `n` is a MINIMAL UNIT: a stored branch, at least one fold window
- *  wide, no constituent of its own at or above W.  Every clause is INTRINSIC —
- *  a property of the node's own subtree — which is what lets a sketch be stored
- *  once and stay valid as the corpus grows.  The two corpus-relative readings
- *  (half-dominance of the PARTNER, and the hub test) are deliberately excluded
- *  and applied by {@link companyProfile} at pour time. */
-function isMinimalUnit(ctx: MindContext, n: number, W: number): boolean {
-  if (n < 0) return false; // byte atom — fan-in is the alphabet's
-  const kids = ctx.store.get(n)?.kids;
-  if (kids == null) return false; // stored kid-less node: also an atom
-  if (ctx.store.contentLen(n, W) < W) return false;
-  for (const kid of kids) {
-    if (kid >= 0 && ctx.store.contentLen(kid, W) >= W) return false; // composite
-  }
-  return true;
-}
-
-/** The BOTTOM-K CONSTITUENT SKETCH of a node: the `k = profileCapacity(D)`
- *  minimal units of its subtree with the smallest {@link unitPriority}.
- *
- *  COMPOSABLE, WHICH IS WHY IT COSTS NOTHING TWICE.  Bottom-k of a union is
- *  the bottom-k of the children's bottom-k sets, so a node's sketch is built
- *  from its kids' sketches and each recursive result is stored on the way out.
- *  A partner met again reads O(k); an accumulated conversation, where turn k's
- *  context is a prefix of turn k+1's, reuses every unchanged child and pays
- *  O(changed) instead of O(context).
- *
- *  It is DURABLE DERIVED STATE (see Store.sketchGet): a backend without the
- *  capability recomputes per pour and loses only the amortisation.
- *
- *  Recursion depth is the fold's, O(log_W len), and each level does O(k·arity)
- *  work, so construction is one pass over the subtree — the same pass the
- *  deposit that interned it already performed. */
-function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
-  const stored = ctx.store.sketchGet?.(id);
-  if (stored != null) return stored; // [] is a real answer; null is "unknown"
+ *  A window is a unit wherever the fold cut, so two partners that write one
+ *  thing share its windows whatever stands around it.  The choice is of the
+ *  window's own bytes: a window two partners share is kept by both or by
+ *  neither, whatever was trained first (halo-sketch.md). */
+function constituents(ctx: MindContext, id: number, k: number): number[] {
   const W = ctx.space.maxGroup;
-  const kids = id < 0 ? null : ctx.store.get(id)?.kids;
-  let out: number[];
-  if (kids == null) {
-    out = [];
-  } else {
-    const pool: number[] = [];
-    for (const kid of kids) {
-      if (isMinimalUnit(ctx, kid, W)) pool.push(kid);
-      else if (kid >= 0) {
-        for (const g of constituentSketch(ctx, kid, k)) pool.push(g);
-      }
-    }
-    // Bottom-k by identity, then by id so ties are corpus-determined
-    // (determinism.md).
-    pool.sort((a, b) => (unitPriority(a) - unitPriority(b)) || (a - b));
-    const seen = new Set<number>();
-    out = [];
-    for (const n of pool) {
-      if (seen.has(n)) continue;
-      seen.add(n);
-      out.push(n);
-      if (out.length >= k) break;
-    }
+  const bytes = ctx.store.bytes(id);
+  const hashes = new SpanHashes(bytes);
+  const at = new Map<number, number>();
+  for (let o = 0; o + W <= bytes.length; o++) {
+    const h = hashes.of(o, o + W);
+    if (!at.has(h)) at.set(h, o);
   }
-  ctx.store.sketchPut?.(id, out);
-  return out;
+  return [...at].sort(([a], [b]) => a - b).slice(0, k)
+    .map(([, o]) => flatId(ctx, bytes.subarray(o, o + W)))
+    .filter((unit): unit is number => unit !== null);
 }
 
 /** The COMPANY PROFILE of a partner: its own identity signature superposed
@@ -396,10 +318,10 @@ function constituentSketch(ctx: MindContext, id: number, k: number): number[] {
 function companyProfile(ctx: MindContext, id: number): Vec {
   const acc = zeros(ctx.space.D);
   addInto(acc, companySignature(ctx.space, id));
-  const bound = hubBound(ctx);
+  const bound = readAllowance(ctx);
   const k = profileCapacity(ctx.space.D);
   const whole = Math.max(1, ctx.store.contentLen(id));
-  const sketch = constituentSketch(ctx, id, k);
+  const sketch = constituents(ctx, id, k);
 
   // The two CORPUS-RELATIVE readings, applied here and never stored: which
   // terms count as scaffolding moves as N grows, while the sketch itself must
@@ -411,7 +333,7 @@ function companyProfile(ctx: MindContext, id: number): Vec {
       dominating++;
       continue;
     }
-    if (ctx.store.parentsExceed(n, bound)) {
+    if (windowRarity(ctx, n, bound + 1) > bound) {
       hubDropped++;
       continue;
     }

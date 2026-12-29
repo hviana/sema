@@ -215,33 +215,30 @@ export function byUse(
   // it so: `Where did the presenter of Tim Russert (Talk Show) die?` reaches
   // `Tim Russert`, whose one fact is established by `Tim Russert place of
   // death` — ` die` used as ` place of death` is the step the walk owes.
-  let best = -1, top = 0, next = 0, run = uses[0].r, bestRun = 0;
-  uses.forEach(({ r }, k) => {
-    const ranked = [...perRun[k].entries()].sort((x, y) => y[1] - x[1]);
-    if (ranked.length < (alone ? 1 : 2)) return;
-    const second = alone ? 0 : ranked[1][1];
-    if (best < 0 || ranked[0][1] - second > top - next) {
-      [best, top, next, run] = [ranked[0][0], ranked[0][1], second, r];
-      bestRun = k;
-    }
-  });
   const bar = significanceBar(ctx.store.D);
-  if (best < 0 || (!alone && (top < bar || top - next < bar))) return none();
+  const told = uses.flatMap(({ r }, k) => {
+    const ranked = [...perRun[k].entries()].sort((x, y) => y[1] - x[1]);
+    if (ranked.length < (alone ? 1 : 2)) return [];
+    const [n, top] = ranked[0], next = alone ? 0 : ranked[1][1];
+    return alone || (top >= bar && top - next >= bar)
+      ? [{ run: r, best: n, top, next, stored: spanOf[k].get(n)! }]
+      : [];
+  }).sort((x, y) => (y.top - y.next) - (x.top - x.next));
+  if (told.length === 0) return none();
   // THE USE PROPOSES; THE CORPUS DECIDES.  Licensed, the run is the
   // question's evidence for the step (`askedEvidence`, and the walk's
   // naming); unlicensed, it only ranks the continuations, for the whole
-  // question alone — a walk names no step on a proposal.
+  // question alone — a walk names no step on a proposal.  Every run that tells
+  // them apart is put to the corpus: how far one leads another is chance.
   // A use is a reading of COMPANY, so company cannot license it again: only
   // the corpus's relations can — a minimal pair, or two contexts, one holding
   // each, that lead to the same continuation (`substitutionGrade` 2).
-  const stored = spanOf[bestRun].get(best);
-  const licensed = stored !== undefined &&
-    substitutionGrade(
-        ctx,
-        stored,
-        offsetCanon(ctx, q.subarray(run[0], run[1])),
-        top,
-      ) === 2;
+  const shown = told.find(({ run: [s, e], stored, top }) =>
+    substitutionGrade(ctx, stored, offsetCanon(ctx, q.subarray(s, e)), top) ===
+      2
+  );
+  const licensed = shown !== undefined;
+  const { run, best, top, next } = shown ?? told[0];
   if (!licensed && (asked !== whole || alone)) return none();
   if (ctx.meter) ctx.meter.useNamings++;
   if (ctx.trace) {

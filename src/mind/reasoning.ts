@@ -236,6 +236,14 @@ export function walkLayer(
     return namedContinuations(ctx, id, unsaid);
   };
 
+  /** The step out of `id`, and whether the question names it.  What it names
+   *  alone is the step, whichever one the guide leans to. */
+  const stepFrom = (id: number): { to: number | undefined; named: boolean } => {
+    const names = namesOf(id);
+    const to = names?.length === 1 ? names[0] : guidedFirst(ctx, id);
+    return { to, named: to !== undefined && (names?.includes(to) ?? false) };
+  };
+
   /** Whether the law admits a step the question does not name: which of several
    *  to offer is chosen by it, and never decided here. */
   const pays = (d: DerivationState, product: Uint8Array): boolean =>
@@ -347,14 +355,11 @@ export function walkLayer(
     consumeAll(curId);
     for (;;) {
       const pivots = pivotsOf(ctx, cur, consumed, withheld);
-      const asks = (id: number): boolean => {
-        const hop = guidedFirst(ctx, id);
-        return hop !== undefined && (namesOf(id)?.includes(hop) ?? false);
-      };
+      const asks = (id: number): boolean => stepFrom(id).named;
       const tells = (id: number): boolean => {
-        const hop = guidedFirst(ctx, id);
-        return hop !== undefined && pre.held.tellsPast(
-          read(ctx, hop, phraseCap(query.length, ctx.space.maxGroup)),
+        const { to } = stepFrom(id);
+        return to !== undefined && pre.held.tellsPast(
+          read(ctx, to, phraseCap(query.length, ctx.space.maxGroup)),
           products,
           d.accounted,
         );
@@ -383,7 +388,7 @@ export function walkLayer(
         );
         return null;
       }
-      const hop = await follow(ctx, pivot, qv);
+      const hop = await follow(ctx, pivot, qv, stepFrom(pivot).to);
       const fc = hop?.bytes;
       consumeAll(pivot);
       const why = fc === undefined
