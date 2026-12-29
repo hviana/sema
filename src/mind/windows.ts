@@ -496,12 +496,12 @@ export function formsOpenedBy(
   const best = rarestWindow(ctx, query, bound);
   if (best === null) return [];
 
-  // The forms above the rarest window, proposed by the one ascent
+  // The forms learnt whole above the rarest window, proposed by the one ascent
   // (`holdersFrom`); the prefix guards decide them by their bytes.
   return holdersFrom(
     ctx,
     [best],
-    (_bytes, id) => id,
+    (_bytes, id) => ctx.store.learntWhole(id) ? id : null,
     {
       containers: true,
       order: "bfs",
