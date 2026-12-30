@@ -4,10 +4,9 @@
 // When a context node has MULTIPLE learnt continuations (e.g. the same question
 // was answered differently across training samples), chooseNext resolves the
 // conflict by comparing each candidate's distributional evidence: the number of
-// distinct contexts that predict it (prevOf count).  This is the structural
-// manifestation of the candidate's halo — each prevOf entry corresponds to a
-// context whose signature was poured into the candidate's halo via pourHalo
-// during ingestPair.
+// distinct contexts told it (toldCount).  This is the structural manifestation
+// of the candidate's halo — each of them is a context whose signature was poured
+// into the candidate's halo via pourHalo during ingestPair.
 //
 // A candidate predicted by more distinct contexts carries stronger support and
 // wins regardless of insertion order.  When evidence is equal, first-inserted
@@ -19,10 +18,12 @@
 //   • a single continuation still works (the common case — no overhead);
 //   • equal evidence keeps first-inserted (backward compatible);
 //   • MORE distributional evidence overrides insertion order;
+//   • what a form inherits never displaces what it was told, nor is it a witness;
 //   • the tiebreak is deterministic and seed-stable.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rng } from "../dist/src/vec.js";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 
@@ -163,4 +164,79 @@ test("a conflict at the middle of a chain is resolved by corroboration", async (
   // The more corroborated middle answers, and leads on when it is asked itself.
   assert.equal(await m.respondText("start"), "correct middle");
   assert.equal(await m.respondText("correct middle"), "final answer");
+});
+
+// ── §9  What a form was told, and what it inherits ─────────────────────────
+
+const orders = (facts) =>
+  facts.length < 2 ? [facts] : facts.flatMap((fact, i) =>
+    orders(facts.toSpliced(i, 1)).map((rest) => [fact, ...rest])
+  );
+const drawing = (seed) => {
+  const next = rng(seed);
+  return (n) => Uint8Array.from({ length: n }, () => Math.floor(next() * 256));
+};
+const join = (...parts) => Uint8Array.from(parts.flatMap((p) => [...p]));
+
+test("what a form was told stands before what it inherits, whatever the order", async () => {
+  // A deposit hands its continuation down to the forms it ends with.  However
+  // many contexts lead to that continuation, none of them was told of the form:
+  // popularity chooses among what the form itself was told, and nothing else.
+  // What it was told is a matter of the deposits, never of the order they came
+  // in or of how often.  Drawn bytes, so nothing else tells the two apart; the
+  // crowd grows far past any bounded read of who leads to an answer.
+  for (const crowd of [30, 1000]) {
+    const draw = drawing(crowd), popular = draw(9);
+    const m = new Mind({ seed: 7 });
+    await m.ingest(Array.from({ length: crowd }, () => [draw(18), popular]));
+    const histories = [];
+    // The lengths: too short to inherit, or from too short a context, too.
+    for (const [part, whole] of [[12, 22], [3, 12], [4, 7]]) {
+      for (const told of [false, true]) {
+        const deposits = told ? ["own", "longer", "popular"] : ["own", "longer"];
+        for (const order of orders(deposits)) {
+          for (const times of [1, 2]) {
+            const form = draw(part), own = draw(9);
+            const facts = {
+              own: [form, own],
+              popular: [form, popular],
+              longer: [join(draw(whole - part), form), popular],
+            };
+            for (let t = 0; t < times; t++) {
+              await m.ingest(order.map((name) => facts[name]));
+            }
+            histories.push([form, told ? popular : own, `${order} x${times}`]);
+          }
+        }
+      }
+    }
+    for (const [form, expected, history] of histories) {
+      const { bytes } = await m.respond(form);
+      assert.deepEqual([...bytes], [...expected], `${form.length}: ${history}`);
+    }
+    await m.store.close();
+  }
+});
+
+test("one deposit is one witness, however many forms inherit what it told", async () => {
+  // Two contexts were told each answer, so the first taught stands.  Whether the
+  // ends of one of those contexts were forms already is no evidence of its
+  // answer: they were told something else.
+  for (const seed of [1, 2, 3]) {
+    const draw = drawing(seed);
+    const form = draw(12), first = draw(9), second = draw(9), other = draw(9);
+    const ends = [draw(8)];
+    for (let i = 0; i < 3; i++) ends.push(join(draw(5), ends[i]));
+    const m = new Mind({ seed: 7 });
+    await m.ingest([
+      ...ends.map((end) => [end, other]),
+      [form, first],
+      [draw(12), first],
+      [form, second],
+      [join(draw(5), ends[3]), second],
+    ]);
+    const { bytes } = await m.respond(form);
+    assert.deepEqual([...bytes], [...first]);
+    await m.store.close();
+  }
 });

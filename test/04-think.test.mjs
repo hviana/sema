@@ -161,7 +161,7 @@ test("interspersed known and unknown", async () => {
 });
 
 // =========================================================================
-// 5 — Punctuation and formatting preserved
+// 5 — What stands around the facts
 // =========================================================================
 
 test("comma between facts preserved", async () => {
@@ -173,20 +173,20 @@ test("comma between facts preserved", async () => {
   assert.ok(r.includes("cold") && r.includes("hot"));
 });
 
-test("period preserved", async () => {
+test("a period beside the one answer is the question's", async () => {
   const m = new Mind({
     seed: 7,
   });
   await m.ingest([["2+2", "4"]]);
-  assert.equal(await m.respondText("2+2."), "4.");
+  assert.equal(await m.respondText("2+2."), "4");
 });
 
-test("question mark preserved", async () => {
+test("a question mark beside the one answer is the question's", async () => {
   const m = new Mind({
     seed: 7,
   });
   await m.ingest([["2+2", "4"]]);
-  assert.equal(await m.respondText("2+2?"), "4?");
+  assert.equal(await m.respondText("2+2?"), "4");
 });
 
 // =========================================================================

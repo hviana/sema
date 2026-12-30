@@ -78,8 +78,8 @@ preferred and never overridden. A new matcher is a tier of the shared family
   → two synonyms → `structuralResonance` (an imagined whole, only of sides that
   climbed to no context in common: hardest gate, no byte containment).
 - `chooseNext` (`mind/choice.ts`): a continuation the question names
-  (`evidence.md`) → distributional support (`prevCount`, then halo mass) → first
-  learnt.
+  (`evidence.md`) → of what the form itself was told, distributional support
+  (`toldCount`, then halo mass) → first learnt.
 
 ## Asymmetries in attention
 

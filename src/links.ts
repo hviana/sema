@@ -16,6 +16,21 @@ const RELATIONS = 3;
 /** A bit for each id under `top`. */
 const wholeBytes = (top: number): number => (top + LEAVES >> 3) + 1;
 
+/** How many of `rows` are `ahead`, where all that are stand before the rest. */
+export function countAhead(
+  rows: readonly number[],
+  ahead: (row: number) => boolean,
+): number {
+  let at = rows.length;
+  if (at === 0 || ahead(rows[at - 1])) return at;
+  for (let least = 0; least < at;) {
+    const mid = (least + at) >> 1;
+    if (ahead(rows[mid])) least = mid + 1;
+    else at = mid;
+  }
+  return at;
+}
+
 /** ONE RELATION, read by id: `at` says where each id's rows begin in `to`, in
  *  the relation's own `lane` of it. */
 class Links {
@@ -82,13 +97,26 @@ class Links {
     return this.grown.get(id)?.[0] ?? this.to[this.at[this.place(id)]];
   }
 
-  /** A row just written, the last of `id`'s. */
-  add(id: number, to: number): void {
+  /** All the rows of `id`, to be written. */
+  private growing(id: number): number[] {
     let rows = this.grown.get(id);
     if (rows === undefined) {
       this.grown.set(id, rows = this.first(id, Infinity));
     }
-    rows.push(to);
+    return rows;
+  }
+
+  /** A row just written: the last of `id`'s, or of those that are `ahead`, which
+   *  stand before the rest. */
+  add(id: number, to: number, ahead?: (row: number) => boolean): void {
+    const rows = this.growing(id);
+    rows.splice(ahead ? countAhead(rows, ahead) : rows.length, 0, to);
+  }
+
+  /** A row no longer where it was. */
+  drop(id: number, to: number): void {
+    const rows = this.growing(id);
+    rows.splice(rows.lastIndexOf(to), 1);
   }
 }
 
@@ -158,11 +186,22 @@ export class Topology {
     return ++this.since < SINCE_MAX;
   }
 
-  /** `to` was written following `from`; whether there is room for more. */
-  link(from: number, to: number): boolean {
-    this.next.add(from, to);
-    this.prev.add(to, from);
+  /** `to` was written following `from`, before what is not `told` where that is
+   *  given; whether there is room for more. */
+  link(
+    from: number,
+    to: number,
+    told?: (from: number, to: number) => boolean,
+  ): boolean {
+    this.next.add(from, to, told && ((n) => told(from, n)));
+    this.prev.add(to, from, told && ((p) => told(p, to)));
     return ++this.since < SINCE_MAX;
+  }
+
+  /** That `to` follows `from` is to be written anew. */
+  unlink(from: number, to: number): void {
+    this.next.drop(from, to);
+    this.prev.drop(to, from);
   }
 }
 

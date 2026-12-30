@@ -27,6 +27,7 @@
 //         question names one;
 //   154.6 …and neither does recall's argument binding, when the fragment is the
 //         query's sole argument;
+//   154.6g …whatever else it was told itself, and in whatever order;
 //   154.7 a comparison needs the question to name two things: an analog
 //         evidenced only by windows the dominant holds, or by scaffolding, is
 //         not compared;
@@ -437,6 +438,38 @@ test("154.6e a piece is measured by the whole question, not by the stretch it is
   assert.equal(asked(raw.length), false);
   assert.equal(asked(57), true);
   await mind.store.close();
+});
+
+test("154.6g what a form inherits is seen however much it was told, in any order", async () => {
+  // `director` was told two things itself and inherits a third: it answers
+  // another question, whichever deposit came when.  Told the two alone, it does
+  // not; nor where the longer one came before it led anywhere.
+  const enc = (t) => new TextEncoder().encode(t);
+  const own = [["director", "One who leads"], ["director", "A film's maker"]];
+  const longer = ["Vasantha Sena (1967 film) director", "B. S. Ranga"];
+  const [one, two] = own;
+  for (const [facts, expected] of [
+    [[one, two, longer], true],
+    [[one, longer, two], true],
+    [[two, one, longer], true],
+    [[two, longer, one], true],
+    [[longer, one, two], false],
+    [[one, two], false],
+  ]) {
+    const mind = new Mind({ seed: 7 });
+    await mind.ingest(facts);
+    const raw = enc("Where did the director of film Beat Girl die?");
+    mind._edgeAsked = {
+      raw,
+      of: raw.length,
+      bytes: raw,
+      index: windowIndex(raw, mind.space.maxGroup),
+    };
+    const id = resolve(mind, enc("director"));
+    const answers = answersOtherQuestions(mind, id, "director".length);
+    assert.equal(answers, expected, facts.map(([c]) => c).join(" | "));
+    await mind.store.close();
+  }
 });
 
 test("154.6f a piece of what a premise explains does not answer in its place", async () => {

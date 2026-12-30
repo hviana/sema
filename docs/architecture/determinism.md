@@ -40,8 +40,8 @@ that would make an answer depend on recency instead of evidence. The order of
 teaching is part of what was taught, and a correction prevails only by evidence.
 
 - **`chooseNext` / `guidedFirst`** (`choice.ts`) try three things in turn: a
-  continuation the question names (`evidence.md`); then distributional support,
-  `prevCount` and then halo mass; then first learnt.
+  continuation the question names (`evidence.md`); then, of what the form itself
+  was told, distributional support, `toldCount` and halo mass; then first learnt.
 - **`chooseAmong`** takes what the candidate and the question explain of one
   another (`mutual`), over at most `hubCap`, and resolves ties by stable scan.
 - **The junction bridge** takes the container the question explains best, then
@@ -63,6 +63,7 @@ why the pick memo is cleared when the climb publishes its points, is
   training give the same answers and row-for-row the same store.
 - `test/42`, `test/75` (F1b), `test/155.4` — a trace changes neither what is
   recognised nor what is answered; `test/55` — nor does the meter.
-- `test/30` — equal evidence goes to the first learnt, and corroboration
-  outranks the order of learning.
+- `test/30` — equal evidence goes to the first learnt, corroboration outranks
+  the order of learning, and what a form was told outranks what it inherits,
+  whatever the order of the deposits.
 - `test/196` — what was learnt first is the same wherever the fold cut it.

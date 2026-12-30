@@ -103,10 +103,10 @@ it. Through them a run of a window or more can be found whatever the fold did
 around it.
 
 **Linked by succession.** The context gets an edge to what followed it. If the
-end of the context is a form in its own right, it gets the same edge, so a
-question that holds only that ending finds it too. A bare experience gives no
-edge: nothing followed it. An edge is a unique pair, so how many contexts lead
-to a continuation counts distinct contexts, not repetitions.
+end of the context is a form in its own right, it inherits that edge, so a
+question that holds only that ending finds it too; but it was not told so, and
+the edge says which. A bare experience gives none: nothing followed it. An edge
+is a unique pair, so support counts the distinct contexts told, not repetitions.
 
 **What this makes possible** is that a question about the world becomes a read
 of the graph:
@@ -462,9 +462,9 @@ named one step cannot name the next, so the question is spent as it is answered.
 A film of two directors has one step to take and two to take it from: it is
 taken from both at once, and the two towns stand joined as the two names were.
 
-Where the question names none, the first step falls back on what the most
-distinct contexts support, then on the weight of the halo, then on what was
-taught first. All the facts it chooses among were deposited; the halo only
+Where the question names none, the first step falls back, among what the form
+itself was told, on what the most distinct contexts support, then on the weight
+of the halo, then on what was taught first. All were deposited; the halo only
 orders them. Later steps get no such credit. Each is named, or tells some part
 of the question that nothing has told yet, or pays what is still owed, or is not
 taken. The question owns the inference.

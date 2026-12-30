@@ -37,23 +37,30 @@ import { concatBytes, indexOf } from "../bytes.js";
 export interface StructCache {
   hasNext: Map<number, boolean>;
   prevCount: Map<number, number>;
+  toldCount: Map<number, number>;
   hasParents: Map<number, boolean>;
 }
 
 //
-// Budgeted (caches.md): these three maps are cleared on every write, but a
+// Budgeted (caches.md): these maps are cleared on every write, but a
 // long read-only session over a large store converges on one entry per node
 // per map with nothing to bound it.  Every entry is one number or boolean, so
-// a count of entries is their byte budget: past it all three are dropped
+// a count of entries is their byte budget: past it they are all dropped
 // together and re-derived, costing cold structural probes and never a wrong
 // answer.
 const STRUCT_MEMO_MAX = 100_000;
 
 const structCaches = new LifeMemo<StructCache>(
-  () => ({ hasNext: new Map(), prevCount: new Map(), hasParents: new Map() }),
+  () => ({
+    hasNext: new Map(),
+    prevCount: new Map(),
+    toldCount: new Map(),
+    hasParents: new Map(),
+  }),
   (c) =>
     c.hasNext.size >= STRUCT_MEMO_MAX ||
     c.prevCount.size >= STRUCT_MEMO_MAX ||
+    c.toldCount.size >= STRUCT_MEMO_MAX ||
     c.hasParents.size >= STRUCT_MEMO_MAX,
 );
 
@@ -180,6 +187,22 @@ export function cachedPrevCount(
   if (v === undefined) {
     v = ctx.store.prevCount(id, most);
     cache.prevCount.set(id, v);
+  }
+  return v;
+}
+
+/** Cached {@link Store.toldCount}, up to where {@link cachedPrevCount} counts. */
+export function cachedToldCount(
+  ctx: MindContext,
+  id: number,
+  cache: StructCache | null,
+): number {
+  const most = hubBound(ctx) + 1;
+  if (cache === null) return ctx.store.toldCount(id, most);
+  let v = cache.toldCount.get(id);
+  if (v === undefined) {
+    v = ctx.store.toldCount(id, most);
+    cache.toldCount.set(id, v);
   }
   return v;
 }
