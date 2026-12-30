@@ -24,6 +24,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rng } from "../dist/src/vec.js";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 
@@ -293,4 +294,24 @@ test("37.10 a topic other instances answer leaves the next one to be told", asyn
     }
     await m.store.close();
   }
+});
+
+test("one answer is said as it was told, whatever stands around its form", async () => {
+  // What the question writes beside the one form it holds is the question's: no
+  // deposit said it with the answer.  Drawn bytes, on either side and of every
+  // length up to a window, so nothing but that decides.
+  const next = rng(37);
+  const draw = (n) =>
+    Uint8Array.from({ length: n }, () => Math.floor(next() * 256));
+  const facts = Array.from({ length: 40 }, () => [draw(18), draw(9)]);
+  const m = new Mind({ seed: 7 });
+  await m.ingest(facts);
+  for (let n = 1; n <= 4; n++) {
+    const [form, answer] = facts[n], beside = draw(n);
+    for (const q of [[...form, ...beside], [...beside, ...form]]) {
+      const { bytes } = await m.respond(Uint8Array.from(q));
+      assert.deepEqual([...bytes], [...answer], `${n} byte(s) beside`);
+    }
+  }
+  await m.store.close();
 });

@@ -19,7 +19,7 @@ import type {
   Site,
 } from "./graph-search.js";
 import { canonResolve, read, resolve } from "./primitives.js";
-import { dominates, twoQuanta } from "../geometry.js";
+import { twoQuanta } from "../geometry.js";
 import { bytesEqual, concatBytes, indexOf } from "../bytes.js";
 import { answersOtherQuestions, guidedFirst } from "./choice.js";
 import { heldPoints } from "./points.js";
@@ -381,22 +381,10 @@ function voicedParts(
   const first = said.indexOf(recognised[0]);
   const last = said.lastIndexOf(recognised[recognised.length - 1]);
   if (first < last) return { restated, parts: said.slice(first, last + 1) };
-  // THE PRODUCT DOES NOT VOICE THE ASK.  Around a dominating form, an edge run
-  // of scaffolding a window long is the question's ASK (`Why did … 's wife
-  // die?`): the answer is the form's replacement alone — voicing the ask would
-  // also make the walk read it as said.  Shorter runs are glue (`2+2.` → `4.`),
-  // and the question's own punctuation is the rewrite's.
-  const [form] = recognised;
-  const long = (run: readonly Seg[]): boolean =>
-    run.reduce((n, s) => n + s.bytes.length, 0) >= W;
-  const at = segs.indexOf(form);
-  return {
-    restated,
-    parts: !dominates(form.j - form.i, query.length) ||
-        long(segs.slice(0, at)) || long(segs.slice(at + 1))
-      ? [form]
-      : said,
-  };
+  // ONE ANSWER IS SAID AS IT WAS TOLD.  What stands around it is the question's,
+  // however short: voiced, it would be claimed with the answer, and nothing told
+  // it.
+  return { restated, parts: recognised };
 }
 
 /** The SCAFFOLDING an answer carries: the runs of the question nothing

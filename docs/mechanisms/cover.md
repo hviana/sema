@@ -70,9 +70,8 @@ Halo siblings and connectors need async reads: `offerConcepts` and
   only leads to it. The two facts of a comparison both stay.
 - **Nothing is said twice.**
 - **The ask is not voiced.** Several answers keep what the question writes
-  between them. One answer stands alone where its form does not dominate the
-  question or a window or more stands beside it (`Why did … 's wife die?`);
-  shorter runs are glue (`2+2.` → `4.`).
+  between them. One is said as it was told: what stands around it is the
+  question's, however short (`capital of France?` → `Paris`, `test/37`).
 
 The candidate declares the forms it read (`reads`), the facts it composed
 (`used`) and the runs of the question it carries unexplained (`scaffolding`).
