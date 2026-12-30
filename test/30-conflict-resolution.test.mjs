@@ -4,10 +4,9 @@
 // When a context node has MULTIPLE learnt continuations (e.g. the same question
 // was answered differently across training samples), chooseNext resolves the
 // conflict by comparing each candidate's distributional evidence: the number of
-// distinct contexts told it (toldCount).  This is the structural
-// manifestation of the candidate's halo — each of them is a
-// context whose signature was poured into the candidate's halo via pourHalo
-// during ingestPair.
+// distinct contexts told it (toldCount).  This is the structural manifestation
+// of the candidate's halo — each of them is a context whose signature was poured
+// into the candidate's halo via pourHalo during ingestPair.
 //
 // A candidate predicted by more distinct contexts carries stronger support and
 // wins regardless of insertion order.  When evidence is equal, first-inserted

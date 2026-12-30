@@ -1811,8 +1811,8 @@ export abstract class AbstractStore implements Store {
   //
   // THE BASE is what only ingestion can write, because it records what
   // happened: the nodes (content), the edges in the order they were learnt
-  // (deposited and suffix-inherited alike: both are the deposit law, and the
-  // order breaks ties), the wholes, the halos (one sum per node, of every
+  // (told and inherited alike: both are the deposit law, each edge says which,
+  // and the order breaks ties), the wholes, the halos (one sum per node, of every
   // episode with its repetitions — nothing else in the store can replay them),
   // the training metadata and the snapshot.  EVERYTHING ELSE IS DERIVED: a function of
   // the base alone, kept to make reading cheap.  Dropping it loses speed, never

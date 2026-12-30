@@ -103,10 +103,10 @@ it. Through them a run of a window or more can be found whatever the fold did
 around it.
 
 **Linked by succession.** The context gets an edge to what followed it. If the
-end of the context is a form in its own right, it gets the same edge, so a
-question that holds only that ending finds it too. A bare experience gives no
-edge: nothing followed it. An edge is a unique pair, so how many contexts lead
-to a continuation counts distinct contexts, not repetitions.
+end of the context is a form in its own right, it inherits that edge, so a
+question that holds only that ending finds it too; but it was not told so, and
+the edge says which. A bare experience gives none: nothing followed it. An edge
+is a unique pair, so support counts the distinct contexts told, not repetitions.
 
 **What this makes possible** is that a question about the world becomes a read
 of the graph:

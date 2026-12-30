@@ -106,9 +106,9 @@ export class Meter {
   // ── Store: learned edges ────────────────────────────────────────────────
   /** `next` + `nextFirst`. */
   edgeReads = 0;
-  /** `hasNext` — indexed existence probe. */
+  /** `hasNext` + `inherited` — indexed existence probes. */
   edgeProbes = 0;
-  /** `prev` + `prevFirst` + `prevInto`. */
+  /** `prev` + `prevFirst` + `prevInto`, and what `toldCount` reads. */
   prevReads = 0;
   /** `prevCount` — indexed count probe. */
   prevProbes = 0;

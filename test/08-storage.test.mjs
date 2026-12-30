@@ -21,7 +21,8 @@
 //   3. Identity rules    — exact dedup (everywhere); different bytes are
 //                          different nodes.
 //   4. Gist index        — a node is findable by its own meaning (resonate).
-//   5. Continuation edges— link / next / prev / edgeSourceCount, order & dedup.
+//   5. Continuation edges— link / next / prev / edgeSourceCount, order & dedup,
+//                          and what was told kept apart from what is inherited.
 //   6. Halos             — pour accumulates, mass gates visibility, the halo
 //                          index resonates concept siblings, geometric re-index.
 //   7. Metadata & snapshot — key/value provenance and the config blob.
