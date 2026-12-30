@@ -1129,6 +1129,18 @@ export class SQliteStore extends AbstractStore implements Store {
     return [n, p];
   }
 
+  private _selJustBefore: any = null;
+  protected _dbLinkedJustBefore(from: NodeId, to: NodeId): NodeId | null {
+    this._selJustBefore ??= this.sqlite!.prepare(
+      "SELECT src FROM edge WHERE dst = ?2 AND seq = " +
+        "(SELECT seq FROM edge WHERE src = ?1 AND dst = ?2) - 1",
+    );
+    const row = this._selJustBefore.get(from, to) as
+      | { src: number }
+      | undefined;
+    return row?.src ?? null;
+  }
+
   private _selNextFirst: any = null;
   protected _dbGetNextEdgesFirst(id: NodeId, limit: number): NodeId[] {
     if (!this._selNextFirst) {

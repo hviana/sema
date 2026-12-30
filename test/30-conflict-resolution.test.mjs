@@ -23,6 +23,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rng } from "../dist/src/vec.js";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 
@@ -163,4 +164,36 @@ test("a conflict at the middle of a chain is resolved by corroboration", async (
   // The more corroborated middle answers, and leads on when it is asked itself.
   assert.equal(await m.respondText("start"), "correct middle");
   assert.equal(await m.respondText("correct middle"), "final answer");
+});
+
+// ── §9  What a form was told, and what it was handed ───────────────────────
+
+test("what a form was told of itself stands before what a longer one handed it", async () => {
+  // A deposit hands its continuation down to the forms it ends with.  However
+  // many contexts lead to that continuation, none of them was told of the form:
+  // popularity chooses among what the form itself was told, and nothing else.
+  // Drawn bytes, so nothing but the order of teaching can tell the two apart;
+  // the crowd grows far past any bounded read of who leads to an answer.
+  for (const crowd of [30, 1000]) {
+    const next = rng(crowd);
+    const draw = (n) =>
+      Uint8Array.from({ length: n }, () => Math.floor(next() * 256));
+    const join = (a, b) => Uint8Array.from([...a, ...b]);
+    const [form, own, popular] = [draw(12), draw(9), draw(9)];
+    const others = Array.from({ length: crowd }, () => [draw(18), popular]);
+    const says = async (facts) => {
+      const m = new Mind({ seed: 7 });
+      await m.ingest([...others, ...facts]);
+      const { bytes } = await m.respond(form);
+      await m.store.close();
+      return [...bytes];
+    };
+    const handed = [join(draw(10), form), popular];
+    assert.deepEqual(await says([[form, own], handed]), [...own]);
+    // The control: told of the form too, the same support decides.
+    assert.deepEqual(
+      await says([[form, own], [form, popular], handed]),
+      [...popular],
+    );
+  }
 });

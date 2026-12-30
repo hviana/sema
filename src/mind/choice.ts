@@ -144,17 +144,24 @@ export function chooseNext(
   //      that — consulting only the structural count would leave poured
   //      evidence on the table.
   // When both are equal, the first inserted wins.
-  let best = capped[0];
+  // Support chooses among what THIS form was told.  What a longer context handed
+  // it ({@link inherits}) is told of another, however many lead there: that many
+  // do is the answer's commonness, no evidence of whose it is.
+  const own = capped.find((c) => !inherits(ctx, id, c));
+  let best = own ?? capped[0];
   // Past the hub bound the first tells no more than the second.
   const supportOf = (id: number) =>
     cachedPrevCount(ctx, id, getStructCache(ctx));
   let bestSupport = supportOf(best);
   let bestMass = ctx.store.haloMass(best);
-  for (let i = 1; i < capped.length; i++) {
+  for (let i = 0; i < capped.length; i++) {
     const support = supportOf(capped[i]);
-    if (support < bestSupport) continue;
+    if (support < bestSupport || capped[i] === best) continue;
     const mass = ctx.store.haloMass(capped[i]);
-    if (support > bestSupport || mass > bestMass) {
+    if (
+      (support > bestSupport || mass > bestMass) &&
+      (own === undefined || !inherits(ctx, id, capped[i]))
+    ) {
       best = capped[i];
       bestSupport = support;
       bestMass = mass;
@@ -280,23 +287,20 @@ export function answersOtherQuestions(
   if (asked === null || asked.of - siteLen < ctx.space.maxGroup) return false;
   const nx = ctx.store.nextFirst(id, 2);
   if (nx.length === 0) return false;
-  const cap = phraseCap(asked.of, ctx.space.maxGroup);
   if (
     ctx.store.learntWhole(id) &&
     (nx.length < 2
       ? !scaffoldingForm(ctx, id, siteLen)
-      : !nx.some((fact) => inherits(ctx, id, fact, cap)) &&
+      : !nx.some((fact) => inherits(ctx, id, fact)) &&
         !subjectOfSeveral(ctx, id) && !toldInside(ctx, id, asked.bytes))
   ) return false;
-  const { named, several, byFacts } = askedEntry(
+  const { named, several } = askedEntry(
     ctx,
     id,
     ctx.store.nextFirst(id, hubBound(ctx)),
     asked,
   );
-  return named === null || several === true ||
-    byFacts === true &&
-      named.every((fact) => inherits(ctx, id, fact, cap));
+  return named === null || several === true;
 }
 
 /** Whether the question writes what leads to `id` beside it: `id` is then what
@@ -472,11 +476,14 @@ function askedEntry(
   const alike = entry.named === null || entry.byUse ? nx : entry.named;
   if (alike.length > 1) {
     const named = saidApart(ctx, alike, asked);
-    if (named.size < alike.length) {
+    // By the facts alone the question names nothing `id` only inherits: they
+    // tell what was told of others apart, and it writes none of those.
+    const names = entry.named !== null ||
+      [...named.keys()].some((fact) => !inherits(ctx, id, fact));
+    if (named.size < alike.length && names) {
       entry = {
         named: [...named.keys()],
         several: entry.named === null && named.size > 1,
-        ...(entry.named === null ? { byFacts: true as const } : {}),
         spans: new Map([...named].map(([n, spans]) => [n, [
           ...entry.spans.get(n) ?? [],
           ...spans.map(([s, e]): [number, number] => [s, e]),

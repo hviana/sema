@@ -447,6 +447,10 @@ export interface Store {
    *  hub convention.  A LIMITed statement, never a full materialisation: no
    *  read through this may grow with the corpus. */
   nextFirst(id: NodeId, limit: number): NodeId[];
+  /** The context whose link to `to` was written just before that of `from`, or
+   *  null where another link was, or none: a deposit hands its continuation down
+   *  right after linking it, so this is who handed it.  Two point probes. */
+  linkedJustBefore(from: NodeId, to: NodeId): NodeId | null;
   /** The first `limit` predecessors of `id`, in the SAME order {@link prev}
    *  returns — the capped read for reverse fan-ins, which are corpus-sized on a
    *  common continuation. */
@@ -755,6 +759,11 @@ export abstract class AbstractStore implements Store {
   protected abstract _dbFirstEdges(
     id: NodeId,
   ): readonly [next: number | null, prev: number | null];
+  /** {@link Store.linkedJustBefore} */
+  protected abstract _dbLinkedJustBefore(
+    from: NodeId,
+    to: NodeId,
+  ): NodeId | null;
   /** The bytes of the first flat node of `least` bytes at hash `h` or past it. */
   protected abstract _dbFlatFrom(h: number, least: number): Uint8Array | null;
   protected abstract _dbFindBranchByLeaf(
@@ -1928,6 +1937,11 @@ export abstract class AbstractStore implements Store {
     const [next, prev] = this._dbFirstEdges(id);
     if (next === null && prev === null) return null;
     return Math.min(2 * (next ?? Infinity), 2 * (prev ?? Infinity) + 1);
+  }
+
+  linkedJustBefore(from: NodeId, to: NodeId): NodeId | null {
+    if (this.meter) this.meter.prevProbes++;
+    return this._dbLinkedJustBefore(from, to);
   }
 
   prevFirst(id: NodeId, limit: number): NodeId[] {

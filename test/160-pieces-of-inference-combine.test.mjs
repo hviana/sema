@@ -97,9 +97,9 @@ test("160.4 a further topic is the market's answer to its own run of the questio
   const first = await m.respondText(q);
   assert.deepEqual(asked, [[
     " and the Eiffel Tower",
-    "The tallest tower in Paris is the Eiffel Tower",
+    "Paris is famous for the Eiffel Tower",
   ]]);
-  assert.ok(first.endsWith("The tallest tower in Paris is the Eiffel Tower"));
+  assert.ok(first.endsWith("Paris is famous for the Eiffel Tower"));
   // The nested question leaves the outer one's state as it found it.
   assert.equal(await m.respondText(q), first);
   await m.store.close();
@@ -137,7 +137,7 @@ test("160.5 a further topic is read with the question: no second climb", async (
   const [withTopic, without] = [await run(true), await run(false)];
   assert.equal(
     withTopic.a,
-    "2+2 equals 4The tallest tower in Paris is the Eiffel Tower",
+    "2+2 equals 4Paris is famous for the Eiffel Tower",
   );
   assert.equal(withTopic.topics, 1);
   assert.equal(withTopic.fused, 1);

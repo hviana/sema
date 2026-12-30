@@ -46,22 +46,20 @@ export function eachMoreSpecific(
   );
 }
 
-/** Whether `id` only INHERITS the continuation `to`: a longer context that leads
- *  there ends in it, and a deposit hands what a context leads to down to the
- *  forms it ends with (learning.ts, `propagateSuffixes`).  Read off the
- *  `chainReach(W)` oldest contexts of `to`, those of up to `cap` bytes. */
-export function inherits(
-  ctx: MindContext,
-  id: number,
-  to: number,
-  cap: number,
-): boolean {
-  const form = read(ctx, id, cap + 1);
-  return ctx.store.prevFirst(to, chainReach(ctx.space.maxGroup)).some((p) => {
-    const context = read(ctx, p, cap + 1);
-    return context.length > form.length && context.length <= cap &&
-      bytesEqual(context.subarray(context.length - form.length), form);
-  });
+/** Whether `id` only INHERITS the continuation `to`: a deposit hands what a
+ *  context leads to down to the forms it ends with, right after learning it
+ *  (learning.ts, `propagateSuffixes`), so the link before it is that of a longer
+ *  context that ends in it.  Only a form that already leads somewhere is handed
+ *  anything: what it led to first is its own.  A longer context told again after
+ *  the form leaves the same links as the form told of `to` too: nothing tells
+ *  those apart, and `to` is taken for its own. */
+export function inherits(ctx: MindContext, id: number, to: number): boolean {
+  if (ctx.store.nextFirst(id, 1)[0] === to) return false;
+  const by = ctx.store.linkedJustBefore(id, to);
+  if (by === null) return false;
+  const longer = ctx.store.contentLen(by) - ctx.store.contentLen(id);
+  return longer > 0 &&
+    bytesEqual(read(ctx, by).subarray(longer), read(ctx, id));
 }
 
 export interface AskedEntry {
@@ -74,8 +72,6 @@ export interface AskedEntry {
   byUse?: true;
   /** No context names one, and the facts read themselves leave several. */
   several?: boolean;
-  /** No context names one: the facts, read themselves, tell it from the rest. */
-  byFacts?: true;
   /** The use is licensed as an equivalence (`useShown`). */
   licensed?: true;
 }

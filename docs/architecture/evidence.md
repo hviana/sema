@@ -33,7 +33,9 @@ question nor `Edmond T. Gréville` alone holds
 death`; both do.
 
 Two contexts name nothing. A form learnt whole that others end in **inherits**
-their continuations, so `director` would name every stranger's. A **subject of
+their continuations, so `director` would name every stranger's. The order of
+teaching tells them from its own: each was linked right after the longer
+context that handed it down (`inherits`, `linkedJustBefore`). A **subject of
 several questions** (`eachMoreSpecific`: each continuation is also established
 by a context that writes it and more) says whose fact it is, not which.
 
@@ -49,7 +51,8 @@ the question names, by the first of these that names any:
 3. **use** (`byUse`), below.
 
 Where none does, or several are named alike, distributional support decides
-(distinct contexts, then halo mass, then the first taught).
+(distinct contexts, then halo mass, then the first taught), among what the form
+itself was told: an answer many lead to is not more its own (`test/30`).
 `In which country was
 the paternal grandmother of Z born?` witnesses `Z mother`
 with the `mother` inside `grandmother`; three instances of the whole frame spell
