@@ -69,10 +69,10 @@ Halo siblings and connectors need async reads: `offerConcepts` and
 - **A step is not voiced.** A fact that voices another composed fact's subject
   only leads to it. The two facts of a comparison both stay.
 - **Nothing is said twice.**
-- **The ask is not voiced.** Several answers keep what the question writes
-  between them. One answer stands alone where its form does not dominate the
-  question or a window or more stands beside it (`Why did … 's wife die?`);
-  shorter runs are glue (`2+2.` → `4.`).
+- **The ask is not voiced.** Shorter than a window, what the question writes
+  between or beside answers is glue (`2+2.` → `4.`). A window or more nobody
+  recognised parts them: the run that explains most answers, and the rest is
+  owed, for the fusion to ask (`closure.md`), unless a piece is among them.
 
 The candidate declares the forms it read (`reads`), the facts it composed
 (`used`) and the runs of the question it carries unexplained (`scaffolding`).
@@ -84,6 +84,7 @@ The candidate declares the forms it read (`reads`), the facts it composed
 - `test/58`, `test/78` — sites under a window, and interior forms, once atoms
   are hubs; `test/71` — sites under the equivalence, and what a role refuses.
 - `test/188` — a form with a span left out.
+- `test/37` — two answers are told without what nobody recognised between them.
 - `test/151` — connectors and halo siblings only where the search gets.
 - `test/154` — an unasked fragment voices nothing (`154.6`), and an argument
   held under the equivalence binds, from any climb point (`154.8`, `154.12`).

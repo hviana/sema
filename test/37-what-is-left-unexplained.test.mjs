@@ -20,12 +20,14 @@
 //   37.6 an answer is told though the question names what it speaks of;
 //   37.7 a fact the asker states is not asked, and neither is what it answers;
 //   37.8 an answer is already said only where the bytes shared are evidence;
-//   37.9 a stretch may leave to the rest of the question what it shares of it.
+//   37.9 a stretch may leave to the rest of the question what it shares of it;
+//   37.11 what nobody recognised between two topics is said by neither answer.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
+import { rng } from "../dist/src/vec.js";
 
 const CORPUS = [
   ["What is the capital of France?", "The capital of France is Paris."],
@@ -292,5 +294,69 @@ test("37.10 a topic other instances answer leaves the next one to be told", asyn
       );
     }
     await m.store.close();
+  }
+});
+
+/** A drawn memory: things told by name and with an attribute, each of one
+ *  answer, and attributes that lead somewhere of their own.  Every byte is drawn,
+ *  so no language, script or separator can carry an answer. */
+function drawnThings(seed, count, { symbols, joint }) {
+  const next = rng(seed);
+  const draw = (n) =>
+    Array.from({ length: n }, () => symbols[Math.floor(next() * symbols.length)]);
+  const join = (...parts) =>
+    Uint8Array.from(parts.flatMap((p, i) => i > 0 ? [...joint, ...p] : p));
+  const things = Array.from({ length: count }, () => ({
+    name: draw(11),
+    answer: draw(9),
+  }));
+  const [alone, beside, other] = [draw(9), draw(9), draw(9)];
+  return {
+    things,
+    alone,
+    join,
+    unknown: draw(8),
+    facts: [
+      ...things.map(({ name, answer }) => [join(name), join(answer)]),
+      [join(alone), join(draw(9))],
+      // The memory tells the first thing together with that attribute.
+      ...[beside, other].map((x) => [
+        join(things[0].name, x, alone),
+        join(things[0].answer),
+      ]),
+    ],
+  };
+}
+
+test("37.11 what nobody recognised between two topics is said by neither answer", async () => {
+  const letters = Array.from({ length: 26 }, (_, i) => 97 + i);
+  const bytes = Array.from({ length: 256 }, (_, i) => i);
+  for (
+    const alphabet of [
+      { symbols: letters, joint: [32] },
+      { symbols: bytes, joint: [] },
+    ]
+  ) {
+    for (const [seed, count] of [[3, 20], [11, 20], [29, 400]]) {
+      const w = drawnThings(seed, count, alphabet);
+      const m = await mindOf(w.facts);
+      const [told, first, second] = w.things;
+      const says = async (...parts) => [
+        ...(await m.respond(w.join(...parts))).bytes,
+      ];
+      const which = `${alphabet.symbols.length} symbols, ${count} things`;
+      assert.deepEqual(
+        await says(first.name, w.unknown, second.name),
+        [...first.answer, ...second.answer],
+        `two topics, and nothing of what stands between them (${which})`,
+      );
+      // The control: what the memory tells together is one topic, answered once.
+      assert.deepEqual(
+        await says(told.name, w.unknown, w.alone),
+        told.answer,
+        `one topic (${which})`,
+      );
+      await m.store.close();
+    }
   }
 });

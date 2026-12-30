@@ -21,7 +21,7 @@ import type {
 import { canonResolve, read, resolve } from "./primitives.js";
 import { dominates, twoQuanta } from "../geometry.js";
 import { bytesEqual, concatBytes, indexOf } from "../bytes.js";
-import { answersOtherQuestions, guidedFirst } from "./choice.js";
+import { answersOtherQuestions, argmaxBy, guidedFirst } from "./choice.js";
 import { heldPoints } from "./points.js";
 import { hubBound } from "./scale.js";
 import { offsetCanon } from "./align.js";
@@ -29,9 +29,11 @@ import { conceptHop } from "./match.js";
 import { bridge } from "./resonance.js";
 import { decodeText } from "./rationale.js";
 import {
+  clipped,
   insideAnsweredTurn,
   restates,
   type Span,
+  spanBytes,
   unionSpans,
 } from "./derivation.js";
 import type { RationaleItem } from "./rationale.js";
@@ -311,10 +313,10 @@ export interface GroundedPiece {
   moves: number;
 }
 
-/** WHAT A COVER VOICES of the spans it chose, and those it leaves out because
- *  they only restate the question.  The one selection: the answer is these parts
- *  joined, and what it is said to carry of the asker's own words
- *  ({@link scaffoldingOf}) is read off the same ones.
+/** WHAT A COVER VOICES of the spans it chose, those it leaves out because they
+ *  only restate the question, and those it leaves owed, for they stand `apart`.
+ *  The one selection: the answer is these parts joined, and what it is said to
+ *  carry of the asker's own words ({@link scaffoldingOf}) is read off the same.
  *
  *  What is left out is stale or a step, never evidence against the rest: the
  *  other spans a derivation chose stand on their own. */
@@ -322,7 +324,8 @@ function voicedParts(
   ctx: MindContext,
   query: Uint8Array,
   segs: readonly Seg[],
-): { restated: Seg[]; parts: Seg[] } {
+  pieces: ReadonlyArray<GroundedPiece>,
+): { restated: Seg[]; apart: Seg[]; parts: Seg[] } {
   const W = ctx.space.maxGroup;
   // A substitution (an edge followed from a site, never the site's own text read
   // back) the question already holds elsewhere is no answer: a recognised PRIOR
@@ -377,21 +380,35 @@ function voicedParts(
     );
   const said = told.filter((x) => !x.rec || !again(x));
   const recognised = said.filter((s) => s.rec);
-  if (recognised.length === 0) return { restated, parts: [] };
-  const first = said.indexOf(recognised[0]);
-  const last = said.lastIndexOf(recognised[recognised.length - 1]);
-  if (first < last) return { restated, parts: said.slice(first, last + 1) };
+  if (recognised.length === 0) return { restated, apart: [], parts: [] };
+  // WHAT A WINDOW NOBODY RECOGNISED PARTS IS NO ONE ANSWER.  Voiced, the window
+  // would be the asker's words told back between two, as if they joined them.
+  // The run that explains most answers, and what stands apart from it is owed:
+  // whether that is a topic of its own is the fusion's to ask (reasoning.ts).
+  // A piece answers its own stretch, whatever stands beside it.
+  const spans = recognised.map((s): Span => [s.i, s.j]);
+  const alone = recognised.every((s) =>
+    !pieces.some((p) => p.i === s.i && p.j === s.j)
+  );
+  const [from, to] = argmaxBy(
+    unionSpans(spans, alone ? W - 1 : query.length),
+    (run) => spanBytes(clipped(spans, [run])),
+  )!.item;
+  const joined = said.filter((s) => from <= s.i && s.j <= to);
+  const apart = recognised.filter((s) => !joined.includes(s));
+  if (joined.length > 1) return { restated, apart, parts: joined };
   // THE PRODUCT DOES NOT VOICE THE ASK.  Around a dominating form, an edge run
   // of scaffolding a window long is the question's ASK (`Why did … 's wife
   // die?`): the answer is the form's replacement alone — voicing the ask would
   // also make the walk read it as said.  Shorter runs are glue (`2+2.` → `4.`),
   // and the question's own punctuation is the rewrite's.
-  const [form] = recognised;
+  const [form] = joined;
   const long = (run: readonly Seg[]): boolean =>
     run.reduce((n, s) => n + s.bytes.length, 0) >= W;
   const at = segs.indexOf(form);
   return {
     restated,
+    apart,
     parts: !dominates(form.j - form.i, query.length) ||
         long(segs.slice(0, at)) || long(segs.slice(at + 1))
       ? [form]
@@ -520,13 +537,21 @@ export async function compose(
 
     if (segs === null) return [];
 
-    const { restated, parts } = voicedParts(ctx, query, segs);
+    const { restated, apart, parts } = voicedParts(ctx, query, segs, pieces);
     if (restated.length > 0) {
       ctx.trace?.step(
         "restatedSpan",
         restated.map((s) => rItem(s.bytes, "substituted", s.node, [s.i, s.j])),
         [],
         "the chosen span's substitution already occurs elsewhere in the query — trimmed from the answer, not an answer itself",
+      );
+    }
+    if (apart.length > 0) {
+      ctx.trace?.step(
+        "standsApart",
+        apart.map((s) => rItem(s.bytes, "substituted", s.node, [s.i, s.j])),
+        [],
+        "a window or more nobody recognised parts it from the answer — left owed, for the fusion to ask",
       );
     }
     if (parts.length === 0) return [];
@@ -546,11 +571,12 @@ export async function compose(
     // restated span contributes nothing to the composed answer, so it must
     // not be priced as if it did (PASS-carried bytes are priced already;
     // the diagnostic label reflects the same distinction).
-    const accounted: Array<[number, number]> = segs
-      .filter((s) => s.rec && !restated.includes(s))
+    const told = segs.filter((s) => s.rec && !apart.includes(s));
+    const accounted: Array<[number, number]> = told
+      .filter((s) => !restated.includes(s))
       .map((s) => [s.i, s.j]);
-    const reads = segs.flatMap((x) => {
-      if (!x.rec || x.node === undefined) return [];
+    const reads = told.flatMap((x) => {
+      if (x.node === undefined) return [];
       const at = sites.find((s) => s.start === x.i && s.end === x.j);
       // A form written anew stands on those it was written from.
       return (at !== undefined
@@ -567,7 +593,7 @@ export async function compose(
       // inferred from the forms of the answer the question witnesses: an
       // order-free window witness takes `John II` for the question's `John III`.
       used: new Set<number>(
-        segs.flatMap((s) => s.rec && s.node !== undefined ? [s.node] : []),
+        told.flatMap((s) => s.node !== undefined ? [s.node] : []),
       ),
       // The derivation's DISCRETE work.  The bytes the chart could not
       // recognise are NOT priced here: they are exactly the spans `accounted`
