@@ -1016,9 +1016,9 @@ export function reverseContext(
   return g.length > 0 ? g : null;
 }
 
-/** The most-corroborated candidate by poured halo mass (first-seen wins a
- *  tie).  Capped at √N candidates by insertion order — the same hub bound
- *  every fan-out walk uses. */
+/** The most-corroborated candidate by poured halo mass (the first wins a tie).
+ *  Capped at √N candidates in the order read — the same hub bound every
+ *  fan-out walk uses. */
 function pickByMass(ctx: MindContext, ids: readonly number[]): number {
   const capped = hubCap(ctx, ids);
   let best = capped[0];

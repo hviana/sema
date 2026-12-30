@@ -46,22 +46,6 @@ export function eachMoreSpecific(
   );
 }
 
-/** Whether `id` only INHERITS the continuation `to`: a deposit hands what a
- *  context leads to down to the forms it ends with, right after learning it
- *  (learning.ts, `propagateSuffixes`), so the link before it is that of a longer
- *  context that ends in it.  Only a form that already leads somewhere is handed
- *  anything: what it led to first is its own.  A longer context told again after
- *  the form leaves the same links as the form told of `to` too: nothing tells
- *  those apart, and `to` is taken for its own. */
-export function inherits(ctx: MindContext, id: number, to: number): boolean {
-  if (ctx.store.nextFirst(id, 1)[0] === to) return false;
-  const by = ctx.store.linkedJustBefore(id, to);
-  if (by === null) return false;
-  const longer = ctx.store.contentLen(by) - ctx.store.contentLen(id);
-  return longer > 0 &&
-    bytesEqual(read(ctx, by).subarray(longer), read(ctx, id));
-}
-
 export interface AskedEntry {
   named: number[] | null;
   /** Per named continuation, the question spans that witnessed it. */

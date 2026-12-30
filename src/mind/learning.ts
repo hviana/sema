@@ -208,7 +208,8 @@ export async function ingestOne(
 
 /** A form the context ENDS with leads where the context leads, where it is a form
  *  in its own right: a deposit learnt it whole and it already leads somewhere.  A
- *  piece the cut left is none, however many wholes hold it. */
+ *  piece the cut left is none, however many wholes hold it.  It INHERITS that,
+ *  and is recorded so: the deposit told it of the context, not of the form. */
 async function propagateSuffixes(
   ctx: MindContext,
   src: number,
@@ -227,7 +228,7 @@ async function propagateSuffixes(
     const id = resolve(ctx, bytes.subarray(i));
     if (id === null || id === src) continue;
     if (!ctx.store.learntWhole(id) || !ctx.store.hasNext(id)) continue;
-    await ctx.store.link(id, dst);
+    await ctx.store.inherit(id, dst);
   }
 }
 

@@ -86,16 +86,17 @@ CREATE TABLE IF NOT EXISTS node (
   h    INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_node_h ON node(h);
--- seq is a plain INTEGER PRIMARY KEY: rowids are assigned max+1 and edges are
--- never deleted, so insertion order is preserved without AUTOINCREMENT's
--- sqlite_sequence bookkeeping table.
+-- seq is (inherited, n) packed into the INTEGER PRIMARY KEY, n the edge's place
+-- in the order of learning: what a deposit told counts from 1, what a form
+-- inherited from INHERITED on.  An edge is never deleted; one inherited and then
+-- told moves to the end of what was told.
 CREATE TABLE IF NOT EXISTS edge (
   src INTEGER NOT NULL,
   dst INTEGER NOT NULL,
   seq INTEGER PRIMARY KEY
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_edge ON edge(src, dst);
--- Each holds its rows in learnt order (an index entry ends in the rowid, and
+-- Each holds its rows in the order of seq (an index entry ends in the rowid, and
 -- seq is the rowid), so the first rows of a fan-out are the first read.
 CREATE INDEX IF NOT EXISTS idx_edge_src ON edge(src);
 CREATE INDEX IF NOT EXISTS idx_edge_dst ON edge(dst);
@@ -270,6 +271,10 @@ const BLOOM_PERSIST_MIN_NODES = 65_536;
 /** Keys read at once where a relation is read whole. */
 const LINK_BLOCK = 1024;
 
+/** Where the edges a form inherited start in `edge.seq`: past as many as the
+ *  packed links can number (links.ts). */
+const INHERITED = 2 ** 32;
+
 /** How large a write-ahead log may grow before the writer ends it, under a
  *  WAL thread ({@link SQliteStore.boundWal}): transient disk, gone at close. */
 const WAL_BOUND_BYTES = 256 * 1024 * 1024;
@@ -326,6 +331,7 @@ export class SQliteStore extends AbstractStore implements Store {
   private _selNode: any = null;
   private _selBlock: any = null;
   private _insertEdge: any = null;
+  private _insertInherited: any = null;
   private _selNext: any = null;
   private _selPrev: any = null;
   private _insCanon: any = null;
@@ -1087,13 +1093,27 @@ export class SQliteStore extends AbstractStore implements Store {
 
   // -- Continuation edges --
 
-  protected _dbInsertEdge(src: NodeId, dst: NodeId): boolean {
-    if (!this._insertEdge) {
-      this._insertEdge = this.sqlite!.prepare(
-        "INSERT OR IGNORE INTO edge (src, dst) VALUES (?, ?)",
+  protected _dbInsertEdge(
+    src: NodeId,
+    dst: NodeId,
+    inherited: boolean,
+  ): boolean {
+    const insert = (last: string, met: string) =>
+      this.sqlite!.prepare(
+        `INSERT INTO edge (src, dst, seq) VALUES (?, ?, (SELECT ${last} + 1 ` +
+          `FROM edge WHERE seq ${inherited ? ">=" : "<"} ${INHERITED})) ` +
+          `ON CONFLICT (src, dst) DO ${met}`,
       );
-    }
-    return this._insertEdge.run(src, dst).changes > 0;
+    const write = inherited
+      ? this._insertInherited ??= insert(
+        `COALESCE(MAX(seq), ${INHERITED - 1})`,
+        "NOTHING",
+      )
+      : this._insertEdge ??= insert(
+        "COALESCE(MAX(seq), 0)",
+        `UPDATE SET seq = excluded.seq WHERE seq >= ${INHERITED}`,
+      );
+    return write.run(src, dst).changes > 0;
   }
 
   protected _dbGetNextEdges(id: NodeId): NodeId[] {
@@ -1129,16 +1149,18 @@ export class SQliteStore extends AbstractStore implements Store {
     return [n, p];
   }
 
-  private _selJustBefore: any = null;
-  protected _dbLinkedJustBefore(from: NodeId, to: NodeId): NodeId | null {
-    this._selJustBefore ??= this.sqlite!.prepare(
-      "SELECT src FROM edge WHERE dst = ?2 AND seq = " +
-        "(SELECT seq FROM edge WHERE src = ?1 AND dst = ?2) - 1",
-    );
-    const row = this._selJustBefore.get(from, to) as
-      | { src: number }
-      | undefined;
-    return row?.src ?? null;
+  private _selInherited: any = null;
+  private _selInheritsAny: any = null;
+  protected _dbInherited(src: NodeId, dst?: NodeId): boolean {
+    const probe = (which: string) =>
+      this.sqlite!.prepare(
+        `SELECT 1 AS one FROM edge WHERE ${which} AND seq >= ${INHERITED} ` +
+          "LIMIT 1",
+      );
+    const row = dst === undefined
+      ? (this._selInheritsAny ??= probe("src = ?")).get(src)
+      : (this._selInherited ??= probe("src = ? AND dst = ?")).get(src, dst);
+    return row !== undefined;
   }
 
   private _selNextFirst: any = null;
@@ -1587,9 +1609,14 @@ export class SQliteStore extends AbstractStore implements Store {
         `ORDER BY ${key}, ${to})`,
     );
     block.setReturnArrays(true);
+    const onward = db.prepare(
+      `SELECT MIN(${key}) AS k FROM ${table} WHERE ${key} >= ?`,
+    );
     for (let at = 0, k = 0; at < count; k += LINK_BLOCK) {
       const [a, b] = (block.get(k, k + LINK_BLOCK) as unknown as string[])
         .map((ids) => JSON.parse(ids) as number[]);
+      // An empty block: the keys go on further along.
+      if (a.length === 0) k = (onward.get(k) as { k: number }).k - LINK_BLOCK;
       rows.from.set(a, at);
       rows.to.set(b, at);
       at += a.length;

@@ -462,9 +462,9 @@ named one step cannot name the next, so the question is spent as it is answered.
 A film of two directors has one step to take and two to take it from: it is
 taken from both at once, and the two towns stand joined as the two names were.
 
-Where the question names none, the first step falls back on what the most
-distinct contexts support, then on the weight of the halo, then on what was
-taught first. All the facts it chooses among were deposited; the halo only
+Where the question names none, the first step falls back, among what the form
+itself was told, on what the most distinct contexts support, then on the weight
+of the halo, then on what was taught first. All were deposited; the halo only
 orders them. Later steps get no such credit. Each is named, or tells some part
 of the question that nothing has told yet, or pays what is still owed, or is not
 taken. The question owns the inference.

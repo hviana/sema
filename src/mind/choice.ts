@@ -4,7 +4,6 @@ import {
   type AskedEntry,
   byUse,
   eachMoreSpecific,
-  inherits,
   none,
   witnessedEntry,
 } from "./asked.js";
@@ -27,7 +26,7 @@ import {
 } from "./evidence.js";
 import { byCoInstance, relationFrames } from "./instances.js";
 import {
-  cachedPrevCount,
+  cachedToldCount,
   contentAt,
   getStructCache,
   leadsTo,
@@ -132,37 +131,34 @@ export function chooseNext(
 
   // Distributional-evidence disambiguation, consulting BOTH read-outs of the
   // evidence the training poured:
-  //   1. prevCount — how many DISTINCT contexts predict this candidate (one
-  //      indexed COUNT; never a materialisation — a common continuation's
-  //      reverse fan-in is corpus-sized).  Diversity of independent evidence
-  //      is the primary signal: three different formulations agreeing beat
-  //      one formulation repeated.
+  //   1. toldCount — how many DISTINCT contexts were told this candidate
+  //      (LIMITed; a common continuation's reverse fan-in is corpus-sized).
+  //      Diversity of independent evidence is the primary signal: three
+  //      different formulations agreeing beat one formulation repeated.
   //   2. haloMass — how many episode signatures were poured into the
   //      candidate's halo (repetition counts).  The tie-break among equally
   //      diverse candidates: a fact reinforced across many episodes is more
   //      corroborated than one seen once, and this is the DIRECT measure of
   //      that — consulting only the structural count would leave poured
   //      evidence on the table.
-  // When both are equal, the first inserted wins.
-  // Support chooses among what THIS form was told.  What a longer context handed
-  // it ({@link inherits}) is told of another, however many lead there: that many
-  // do is the answer's commonness, no evidence of whose it is.
-  const own = capped.find((c) => !inherits(ctx, id, c));
-  let best = own ?? capped[0];
+  // When both are equal, the first told wins.
+  // Support chooses among what THIS form was told.  What it inherits was told
+  // of another, however many lead there: that many do is the answer's
+  // commonness, no evidence of whose it is.
+  const told = capped.filter((c) => !ctx.store.inherited(id, c));
+  const field = told.length > 0 ? told : capped;
+  let best = field[0];
   // Past the hub bound the first tells no more than the second.
   const supportOf = (id: number) =>
-    cachedPrevCount(ctx, id, getStructCache(ctx));
+    cachedToldCount(ctx, id, getStructCache(ctx));
   let bestSupport = supportOf(best);
   let bestMass = ctx.store.haloMass(best);
-  for (let i = 0; i < capped.length; i++) {
-    const support = supportOf(capped[i]);
-    if (support < bestSupport || capped[i] === best) continue;
-    const mass = ctx.store.haloMass(capped[i]);
-    if (
-      (support > bestSupport || mass > bestMass) &&
-      (own === undefined || !inherits(ctx, id, capped[i]))
-    ) {
-      best = capped[i];
+  for (let i = 1; i < field.length; i++) {
+    const support = supportOf(field[i]);
+    if (support < bestSupport) continue;
+    const mass = ctx.store.haloMass(field[i]);
+    if (support > bestSupport || mass > bestMass) {
+      best = field[i];
       bestSupport = support;
       bestMass = mass;
     }
@@ -174,15 +170,16 @@ export function chooseNext(
   if (ctx.trace && !quiet) {
     // A bounded sample, and the count: the rationale explains the CHOICE, and
     // the count says how wide the field was.
-    const others = capped
+    const others = field
       .filter((c) => c !== best)
       .slice(0, ctx.cfg.rationaleSampleK);
     ctx.trace.step(
       "disambiguate",
       [rNode(ctx, best, "halo-evidence", bestSupport)],
       others.map((c) => rNode(ctx, c, "candidate", supportOf(c))),
-      `${capped.length} continuations — distributional evidence selects ` +
-        `the most corroborated (distinct contexts ${bestSupport}, ` +
+      `${capped.length} continuations, ${told.length} told of this form — ` +
+        `distributional evidence selects the most corroborated ` +
+        `(distinct contexts ${bestSupport}, ` +
         `poured mass ${bestMass})`,
     );
   }
@@ -263,7 +260,7 @@ export function chainNext(ctx: MindContext, id: number): number | undefined {
 }
 
 /** A FRAGMENT ANSWERS OTHER QUESTIONS.  A form learnt whole that others end in
- *  holds their continuations beside its own ({@link inherits}): `director` has
+ *  holds their continuations beside its own (`Store.inherited`): `director` has
  *  the answer of every `… director` question told after it.  Choosing one of
  *  several such continuations by popularity voices some other question's answer,
  *  so it leads somewhere FOR THIS QUESTION only when the question names one (the
@@ -291,7 +288,7 @@ export function answersOtherQuestions(
     ctx.store.learntWhole(id) &&
     (nx.length < 2
       ? !scaffoldingForm(ctx, id, siteLen)
-      : !nx.some((fact) => inherits(ctx, id, fact)) &&
+      : !ctx.store.inherited(id) &&
         !subjectOfSeveral(ctx, id) && !toldInside(ctx, id, asked.bytes))
   ) return false;
   const { named, several } = askedEntry(
@@ -479,7 +476,7 @@ function askedEntry(
     // By the facts alone the question names nothing `id` only inherits: they
     // tell what was told of others apart, and it writes none of those.
     const names = entry.named !== null ||
-      [...named.keys()].some((fact) => !inherits(ctx, id, fact));
+      [...named.keys()].some((fact) => !ctx.store.inherited(id, fact));
     if (named.size < alike.length && names) {
       entry = {
         named: [...named.keys()],

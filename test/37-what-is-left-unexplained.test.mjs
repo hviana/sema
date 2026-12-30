@@ -20,7 +20,8 @@
 //   37.6 an answer is told though the question names what it speaks of;
 //   37.7 a fact the asker states is not asked, and neither is what it answers;
 //   37.8 an answer is already said only where the bytes shared are evidence;
-//   37.9 a stretch may leave to the rest of the question what it shares of it.
+//   37.9 a stretch may leave to the rest of the question what it shares of it;
+//   37.11 what is left beside the one answer is not said with it.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -296,7 +297,7 @@ test("37.10 a topic other instances answer leaves the next one to be told", asyn
   }
 });
 
-test("one answer is said as it was told, whatever stands around its form", async () => {
+test("37.11 one answer is said as it was told, whatever stands around its form", async () => {
   // What the question writes beside the one form it holds is the question's: no
   // deposit said it with the answer.  Drawn bytes, on either side and of every
   // length up to a window, so nothing but that decides.

@@ -88,7 +88,7 @@ halos of the oldest contexts that hold it whole and lead on.
 | every other substitution (`exact-vs-approximate.md`)                                                    | `significanceBar`, licence  |
 | concept hops: an edge-less form borrows a halo sibling's continuation (`CONCEPT`)                       | `conceptThreshold`, licence |
 | CAST's analogy strength                                                                                 | `conceptThreshold`          |
-| `chooseNext`: halo mass breaks ties after `prevCount`; a reverse projection with no guide picks by it   | ordering only               |
+| `chooseNext`: halo mass breaks ties after `toldCount`; a reverse projection with no guide picks by it   | ordering only               |
 | a step named by its use: halos rank, the licence decides (`evidence.md`)                                | `significanceBar`, licence  |
 | articulation: an answer's form (never the whole) voiced as the asker's synonym, never as another answer | `conceptThreshold`, licence |
 

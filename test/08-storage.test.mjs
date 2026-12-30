@@ -348,6 +348,57 @@ test("edges record what follows what, ordered and de-duplicated", async () => {
   await s.close();
 });
 
+test("what was told and what is inherited stay apart, told first, however written", async () => {
+  // The rows are read from SQL, from the packed links they were written into, and
+  // from a reopened file: one relation, one order.
+  const stem = tmpStem("told");
+  try {
+    for (const packed of [false, true]) {
+      const path = `${stem}-${packed}`;
+      let s = new SQliteStore({ path, D });
+      const next = vecs(8);
+      const ids = [];
+      for (const c of "abcdef") ids.push(await s.putLeaf(enc(c + c), next()));
+      const [a, b, c, d, e, f] = ids;
+      if (packed) s.above(a);
+      await s.link(a, b);
+      await s.inherit(a, c);
+      await s.inherit(a, d);
+      await s.link(a, e);
+      await s.link(f, d);
+      const check = (rows, inherited) => {
+        assert.deepEqual(s.next(a), rows);
+        assert.deepEqual(s.nextFirst(a, 3), rows.slice(0, 3));
+        assert.deepEqual(rows.filter((to) => s.inherited(a, to)), inherited);
+        assert.deepEqual([s.inherited(a), s.inherited(f)], [true, false]);
+      };
+      check([b, e, c, d], [c, d]);
+      assert.deepEqual(s.prev(d), [f, a]);
+      assert.deepEqual([s.prevCount(d, 9), s.toldCount(d, 9)], [2, 1]);
+      // Told of what it inherited, it has it as its own from then on; told or
+      // inherited again, nothing changes.
+      await s.link(a, d);
+      for (const again of [b, d]) await s.inherit(a, again);
+      await s.inherit(a, c);
+      await s.link(a, b);
+      for (const reopened of [false, true]) {
+        if (reopened) {
+          await s.close();
+          s = new SQliteStore({ path, D });
+          if (packed) s.above(a);
+        }
+        check([b, e, d, c], [c]);
+        assert.deepEqual(s.prev(d), [f, a]);
+        assert.deepEqual([s.prevCount(d, 9), s.toldCount(d, 9)], [2, 2]);
+      }
+      await s.close();
+      cleanup(path);
+    }
+  } finally {
+    for (const packed of [false, true]) cleanup(`${stem}-${packed}`);
+  }
+});
+
 // =========================================================================
 // 6 — HALOS: accumulation, mass gating, concept-sibling resonance
 // =========================================================================

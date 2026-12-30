@@ -42,7 +42,7 @@ export function searchReads(ctx: MindContext): number {
   return Math.max(hubBound(ctx), chainReach(ctx.space.maxGroup) ** 2);
 }
 
-/** Cap a candidate list at the hub bound √N (insertion order) — the ONE
+/** Cap a candidate list at the hub bound √N (in the order read) — the ONE
  * fan-out convention every walk and disambiguation uses (see bounded-reads.md).
  * A node connected to more than √N others is a hub whose individual connections
  * carry ~no discriminative information; materialising or scoring them all would

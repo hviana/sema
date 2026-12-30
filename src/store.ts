@@ -33,7 +33,7 @@ import type { StoreConfig } from "./config.js";
 import type { Meter } from "./meter.js";
 import { concatBytes, hashOf, latin1, SpanHashes } from "./bytes.js";
 import { IdSet } from "./idset.js";
-import { type LinkRows, Topology } from "./links.js";
+import { countAhead, type LinkRows, Topology } from "./links.js";
 import { type NodeBlock, Records } from "./records.js";
 
 /** A node id: a dense, non-negative integer assigned in creation order, or a
@@ -424,9 +424,18 @@ export interface Store {
   setGistSource?(source: (id: NodeId) => Vec | null): void;
 
   // ── continuation edges (associations) ──────────────────────────────────
-  /** Learn that `to` follows `from`. Idempotent. */
+  /** Learn that `to` follows `from`: a deposit told so.  Idempotent; told of
+   *  what it had only inherited, a form has it from then on as its own. */
   link(from: NodeId, to: NodeId): Promise<void>;
-  /** What follows `id` (in insertion order). */
+  /** Record that `from` INHERITS `to`: a deposit told it of a longer context
+   *  that ends in `from`.  Idempotent, and nothing where `from` was told it. */
+  inherit(from: NodeId, to: NodeId): Promise<void>;
+  /** Whether `from` has `to`, or anything where none is given, by inheritance
+   *  alone.  One indexed point probe. */
+  inherited(from: NodeId, to?: NodeId): boolean;
+  /** What follows `id`: what it was told, then what it inherits, each in the
+   *  order it was learnt.  Every read of an edge is in that order, so what a cap
+   *  leaves out is inherited first. */
   next(id: NodeId): NodeId[];
   /** WHEN `id` WAS FIRST TOLD OF, as a number that orders forms: the place of its
    *  first edge among all of them, the context's before the continuation's; null
@@ -440,17 +449,13 @@ export interface Store {
    *  count-instead-of-materialise principle {@link prevCount} serves for the
    *  reverse relation.  One indexed point probe. */
   hasNext(id: NodeId): boolean;
-  /** What `id` follows (for reverse recall), in insertion order. */
+  /** What `id` follows (for reverse recall), in the order of {@link next}. */
   prev(id: NodeId): NodeId[];
   /** The first `limit` continuations of `id`, in the SAME order {@link next}
-   *  returns (insertion order) — the CAPPED read for consumers bounded by the
+   *  returns — the CAPPED read for consumers bounded by the
    *  hub convention.  A LIMITed statement, never a full materialisation: no
    *  read through this may grow with the corpus. */
   nextFirst(id: NodeId, limit: number): NodeId[];
-  /** The context whose link to `to` was written just before that of `from`, or
-   *  null where another link was, or none: a deposit hands its continuation down
-   *  right after linking it, so this is who handed it.  Two point probes. */
-  linkedJustBefore(from: NodeId, to: NodeId): NodeId | null;
   /** The first `limit` predecessors of `id`, in the SAME order {@link prev}
    *  returns — the capped read for reverse fan-ins, which are corpus-sized on a
    *  common continuation. */
@@ -463,6 +468,10 @@ export interface Store {
    *  common continuation ("Yes.").  A LIMITed indexed count: it steps no more
    *  than `limit` entries. */
   prevCount(id: NodeId, limit: number): number;
+  /** How many nodes were TOLD what `id` says, up to `limit`: those of {@link
+   *  prevCount} that do not merely inherit it, for one deposit told of a form is
+   *  one witness, however many known forms that form ends in. */
+  toldCount(id: NodeId, limit: number): number;
   /** How many DISTINCT nodes bear a continuation edge — the number of learnt
    *  contexts (the document count for inverse-document-frequency weighting in
    *  the consensus climb).  O(1) from an index; a coarse count is fine. */
@@ -759,11 +768,6 @@ export abstract class AbstractStore implements Store {
   protected abstract _dbFirstEdges(
     id: NodeId,
   ): readonly [next: number | null, prev: number | null];
-  /** {@link Store.linkedJustBefore} */
-  protected abstract _dbLinkedJustBefore(
-    from: NodeId,
-    to: NodeId,
-  ): NodeId | null;
   /** The bytes of the first flat node of `least` bytes at hash `h` or past it. */
   protected abstract _dbFlatFrom(h: number, least: number): Uint8Array | null;
   protected abstract _dbFindBranchByLeaf(
@@ -807,8 +811,15 @@ export abstract class AbstractStore implements Store {
   ): void;
 
   // -- Continuation edges --
-  /** Record that `dst` follows `src`; whether that is new. */
-  protected abstract _dbInsertEdge(src: NodeId, dst: NodeId): boolean;
+  /** Record that `dst` follows `src`, told or `inherited`; whether that changed
+   *  anything.  What was inherited and is now told is told from now. */
+  protected abstract _dbInsertEdge(
+    src: NodeId,
+    dst: NodeId,
+    inherited: boolean,
+  ): boolean;
+  /** {@link Store.inherited} */
+  protected abstract _dbInherited(src: NodeId, dst?: NodeId): boolean;
   protected abstract _dbGetNextEdges(id: NodeId): NodeId[];
   protected abstract _dbGetPrevEdges(id: NodeId): NodeId[];
   /** LIMITed variants of the two edge reads — same ORDER BY, `LIMIT ?`.
@@ -835,7 +846,7 @@ export abstract class AbstractStore implements Store {
   protected abstract _dbLinkCounts(): { kids: number; edges: number };
   /** Every (child, parent), each child's in the order its parents are read. */
   protected abstract _dbKidRows(count: number): LinkRows;
-  /** Every (src, dst), in learnt order. */
+  /** Every (src, dst), in the order edges are read. */
   protected abstract _dbEdgeRows(count: number): LinkRows;
   /** The block of nodes from `first` on, or null where one of them is missing. */
   protected abstract _dbNodeBlock(first: NodeId): NodeBlock | null;
@@ -1879,7 +1890,24 @@ export abstract class AbstractStore implements Store {
 
   // ── Continuation edges ─────────────────────────────────────────────────
 
-  async link(from: NodeId, to: NodeId): Promise<void> {
+  link(from: NodeId, to: NodeId): Promise<void> {
+    return this._learnEdge(from, to, false);
+  }
+
+  inherit(from: NodeId, to: NodeId): Promise<void> {
+    return this._learnEdge(from, to, true);
+  }
+
+  inherited(from: NodeId, to?: NodeId): boolean {
+    if (this.meter) this.meter.edgeProbes++;
+    return this._dbInherited(from, to);
+  }
+
+  private async _learnEdge(
+    from: NodeId,
+    to: NodeId,
+    inherited: boolean,
+  ): Promise<void> {
     await this._ensureReady();
     // Both endpoints are forms, and the seat is symmetric: a query may name either.
     this.indexGist(from);
@@ -1898,8 +1926,14 @@ export abstract class AbstractStore implements Store {
     // An edge breaks the transparency of both endpoints — drop cached chains
     // (same reasoning as the kid-row invalidation in put).
     this._aboveMemo.clear();
+    const links = this._topology;
+    if (links && !inherited && this._dbInherited(from, to)) {
+      links.unlink(from, to);
+    }
+    const told = (a: NodeId, b: NodeId) => !this._dbInherited(a, b);
     if (
-      this._dbInsertEdge(from, to) && this._topology?.link(from, to) === false
+      this._dbInsertEdge(from, to, inherited) &&
+      links?.link(from, to, inherited ? undefined : told) === false
     ) {
       this._topology = undefined;
     }
@@ -1939,11 +1973,6 @@ export abstract class AbstractStore implements Store {
     return Math.min(2 * (next ?? Infinity), 2 * (prev ?? Infinity) + 1);
   }
 
-  linkedJustBefore(from: NodeId, to: NodeId): NodeId | null {
-    if (this.meter) this.meter.prevProbes++;
-    return this._dbLinkedJustBefore(from, to);
-  }
-
   prevFirst(id: NodeId, limit: number): NodeId[] {
     if (this.meter) this.meter.prevReads++;
     return this._topology?.prev.first(id, limit) ??
@@ -1960,6 +1989,13 @@ export abstract class AbstractStore implements Store {
     if (this.meter) this.meter.prevProbes++;
     return this._topology?.prev.count(id, limit) ??
       this._dbPrevCount(id, limit);
+  }
+
+  toldCount(id: NodeId, limit: number): number {
+    return countAhead(
+      this.prevFirst(id, limit),
+      (from) => !this.inherited(from, id),
+    );
   }
 
   edgeSourceCount(): number {

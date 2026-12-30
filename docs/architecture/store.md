@@ -32,8 +32,12 @@ with distinct content, and every span the fold produced is addressable.
 
 ## Relations on the nodes
 
-- **Continuation edges.** An edge is a unique `(src, dst)` pair, so
-  `prevCount(dst)` counts distinct contexts, never repetitions.
+- **Continuation edges.** An edge is a unique `(src, dst)` pair, told by a
+  deposit (`link`) or only inherited by a form its context ends in (`inherit`),
+  until a deposit tells it too. Its key says which (one written before it did
+  reads as told), so every read gives what was told first, each kind in learnt
+  order. `prevCount(dst)` counts distinct contexts, never repetitions;
+  `toldCount`, those told it.
 - **Containment.** `addContainer(child, parent)` buffers per child, and the
   flush appends packed pages (`_dbAppendContain`) without rewriting the list.
   `containersSlice` pages its distinct parents.
@@ -54,8 +58,8 @@ form is knowledge only if it continues somewhere or keeps company.
 > from it alone, and never testifies.**
 
 - **Base** — written by ingestion alone: the nodes; the edges in learnt order,
-  deposited and suffix-inherited; the wholes; the halos, one sum of episodes per
-  node; the metadata and the snapshot of the configuration.
+  told and inherited; the wholes; the halos, one sum of episodes per node; the
+  metadata and the snapshot of the configuration.
 - **Derived** — rebuilt from the base: the reverse index (`kid`), containment,
   the canonical index, the filters, and the gist and halo indexes.
 
@@ -146,9 +150,9 @@ Maintenance is incremental:
 - `test/02` — the exact round trip.
 - `test/08` — storage: the node layout, halo persistence and its exact sum, the
   `haloMass`/`hasHalo` contract, survival across a reopen, what a deposit learnt
-  whole, that facts one window apart stay two, and the layers: the derived one
-  rebuilt from the base answers byte for byte, and catches up when behind or
-  lost.
+  whole, that facts one window apart stay two, what was told apart from what is
+  inherited, and the layers: the derived one rebuilt from the base answers byte
+  for byte, and catches up when behind or lost.
 - `test/36-bloom` — the filters' exactness and persistence; their positions read
   the whole hash.
 - `test/153.4` — the span prober answers exactly what `findFlatBranch` answers.
