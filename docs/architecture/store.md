@@ -34,10 +34,9 @@ with distinct content, and every span the fold produced is addressable.
 
 - **Continuation edges.** An edge is a unique `(src, dst)` pair, told by a
   deposit (`link`) or only inherited by a form its context ends in (`inherit`),
-  until a deposit tells it too. Its key says which (one written before it did
-  reads as told), so every read gives what was told first, each kind in learnt
-  order. `prevCount(dst)` counts distinct contexts, never repetitions;
-  `toldCount`, those told it.
+  until a deposit tells it too. Its key says which, so every read gives what was
+  told first, each kind in learnt order. `prevCount(dst)` counts distinct
+  contexts, never repetitions; `toldCount`, those told it.
 - **Containment.** `addContainer(child, parent)` buffers per child, and the
   flush appends packed pages (`_dbAppendContain`) without rewriting the list.
   `containersSlice` pages its distinct parents.
