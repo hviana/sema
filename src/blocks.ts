@@ -54,6 +54,12 @@ export class Blocks<B extends Held> {
     return this.last = block;
   }
 
+  /** Whether the block of `id` is in memory. */
+  has(id: NodeId): boolean {
+    const at = Math.floor(id / this.size);
+    return at === this.at || this.room.has(at * KINDS + this.kind);
+  }
+
   /** What a node says was written: its block is to be read anew. */
   drop(id: NodeId): void {
     const at = Math.floor(id / this.size);

@@ -245,7 +245,14 @@ export const OVER: AncestorReach = {
  *
  *  BOTH SURFACES ARE STREAMED, in pages that double.  A page left unread waits
  *  until all below it was visited, so a climb that is decided early never reads
- *  it, and one that is not reads each row twice at most. */
+ *  it, and one that is not reads each row twice at most.
+ *
+ *  WHAT IS IN MEMORY IS VISITED FIRST.  No reader minds the order: any `√N`
+ *  contexts prove a window common, and where there are fewer all are met.  A node
+ *  whose links are to be read from the backend waits, and while the rows read are
+ *  fewer than one deposit's own fold would give those that wait (`W²` each), so
+ *  does it for a page more.  A traced climb reports whom it visits, which is the
+ *  store's to say and not the memory's: it takes them as they are read. */
 class Ascent {
   /** The nodes still to visit, up to `top`: what stands past it is scratch. */
   readonly nodes: number[] = [];
@@ -253,6 +260,10 @@ class Ascent {
   /** How far above the start each of them stands, where a trace asks. */
   depths: number[] | null = null;
   private readonly met = new IdSet();
+  /** Those that wait for a read of the backend. */
+  private readonly far: number[] = [];
+  /** The rows read to find them all. */
+  private sought = 0;
   private readonly wide: Array<{ x: number; read: number; depth: number }> = [];
   private start = 0;
   private page = 0;
@@ -261,7 +272,8 @@ class Ascent {
 
   begin(id: number, page: number, traced = false): void {
     this.met.clear().add(id);
-    this.wide.length = 0;
+    this.wide.length = this.far.length = 0;
+    this.sought = 0;
     this.nodes[0] = this.start = id;
     this.top = 1;
     this.depths = traced ? [0] : null;
@@ -275,6 +287,13 @@ class Ascent {
     return this.met.add(x);
   }
 
+  /** Whether `x` waits for a read of the backend, and is visited then. */
+  waits(ctx: MindContext, x: number): boolean {
+    if (this.depths !== null || ctx.store.atHand(x)) return false;
+    this.far.push(x);
+    return true;
+  }
+
   /** Put what holds `x` among the nodes to visit. */
   rise(
     ctx: MindContext,
@@ -286,31 +305,52 @@ class Ascent {
     // Read where they will wait, and what was met is left out.
     const held = ctx.store.parentsInto(x, most, this.nodes, this.top);
     if (held === most) this.wide.push({ x, read: most, depth });
-    this.enter(this.nodes, this.top, held, depth);
+    this.enter(ctx, this.nodes, this.top, held, depth);
   }
 
-  /** Whether a node is left to visit, reading a page more where none is. */
+  /** Whether a node is left to visit, reading a page more where none is, or one
+   *  that waits. */
   more(ctx: MindContext): boolean {
+    const each = chainReach(ctx.space.maxGroup);
     while (this.top === 0) {
-      const left = this.wide.pop();
-      if (left !== undefined) {
-        this.rise(ctx, left.x, left.depth, 2 * left.read);
-      } else if (this.held) {
-        // The store reads the rows before a page again, to count distinct ones.
-        const size = Math.max(this.page, this.rows);
-        const rows = ctx.store.containersSlice(this.start, this.rows, size);
-        this.rows += rows.length;
-        this.held = rows.length === size;
-        this.enter(rows, 0, rows.length, 1);
-      } else return false;
+      const waiting = this.far.length;
+      if (
+        (waiting === 0 || this.sought < waiting * each) && this.turn(ctx)
+      ) continue;
+      if (waiting === 0) return false;
+      this.nodes[this.top++] = this.far.pop()!;
     }
     return true;
   }
 
-  private enter(from: number[], at: number, n: number, depth: number): void {
+  /** Read a page more; false where none is left. */
+  private turn(ctx: MindContext): boolean {
+    const left = this.wide.pop();
+    if (left !== undefined) {
+      this.rise(ctx, left.x, left.depth, 2 * left.read);
+      return true;
+    }
+    if (!this.held) return false;
+    // The store reads the rows before a page again, to count distinct ones.
+    const size = Math.max(this.page, this.rows);
+    const rows = ctx.store.containersSlice(this.start, this.rows, size);
+    this.rows += rows.length;
+    this.held = rows.length === size;
+    this.enter(ctx, rows, 0, rows.length, 1);
+    return true;
+  }
+
+  private enter(
+    ctx: MindContext,
+    from: number[],
+    at: number,
+    n: number,
+    depth: number,
+  ): void {
+    this.sought += n;
     for (let i = at; i < at + n; i++) {
       const x = from[i];
-      if (!this.met.add(x)) continue;
+      if (!this.met.add(x) || this.waits(ctx, x)) continue;
       this.nodes[this.top++] = x;
       this.depths?.push(depth);
     }
@@ -479,9 +519,9 @@ export function climbOf(
     // TRANSPARENT-CHAIN HOP: a node with no edges in or out and exactly one
     // parent contributes nothing here — no root, no context — so the climb goes
     // up through a run of them to the first that is not (Store.above), three
-    // probes a node spared.  The run is still met, and counts as ascent; and if
-    // its end was already met (another chain merged into this one first), it is
-    // not visited twice.
+    // probes a node spared.  The run is still met, and counts as ascent; where it
+    // comes to one that was (another chain merged into it first), that one leads
+    // on, and where to one that is not in memory, the rest waits with it.
     let fresh = true;
     for (
       let next = ctx.store.above(x);
@@ -490,6 +530,9 @@ export function climbOf(
     ) {
       fresh = up.meet(x = next);
       curDepth++;
+      if (fresh && !up.waits(ctx, x)) continue;
+      fresh = false;
+      break;
     }
     if (fresh && !visit(x)) {
       saturated = !over;

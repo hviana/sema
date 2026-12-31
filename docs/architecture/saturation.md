@@ -41,10 +41,11 @@ Below every stop, the walk equals the unbounded climb, and its work is
 `O(bound)` contexts, parents and containers read in pages that double. A climb
 that saturates gives its verdict and no roots, and one asked only whether it
 reaches more than `most` contexts ends where it does, which is no saturation and
-is not remembered (`OVER`). Its contexts come in no order; who may stop before
-their end asks for them as learnt (`edgeAncestors`). A stop ends a VOTE; an
-enumerator whose members are checked exactly reads a sample past it (a frame's
-instances, `evidence.md`).
+is not remembered (`OVER`). Its contexts come in no order: any `√N` prove a
+window common, so those in memory are visited first and the rest wait
+(`Ascent`); who may stop before their end asks for them as learnt
+(`edgeAncestors`). A stop ends a VOTE; an enumerator whose members are checked
+exactly reads a sample past it (a frame's instances, `evidence.md`).
 
 ## `pivotsOf` — the longest first (`mind/resonance.ts`)
 

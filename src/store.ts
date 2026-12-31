@@ -376,6 +376,9 @@ export interface Store {
   /** {@link parentsFirst}, its rows written over `out` from `from` on, and how
    *  many: a climb asks it of thousands of nodes, and keeps the one list. */
   parentsInto(id: NodeId, limit: number, out: NodeId[], from: number): number;
+  /** Whether the links of `id` are in memory, or a read of the backend away: what
+   *  a climb free of order visits first. */
+  atHand(id: NodeId): boolean;
   /** Whether `id` has MORE than `n` structural parents — the hub question
    *  `parentsFirst(id, n + 1).length > n` asks, answered without reading the
    *  parents out. */
@@ -1448,6 +1451,10 @@ export abstract class AbstractStore implements Store {
   parentsInto(id: NodeId, limit: number, out: NodeId[], from: number): number {
     if (this.meter) this.meter.parentReads++;
     return this._climbed().into(PARENTS, id, limit, out, from);
+  }
+
+  atHand(id: NodeId): boolean {
+    return this._climbed().has(id);
   }
 
   parentsExceed(id: NodeId, n: number): boolean {

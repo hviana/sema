@@ -48,10 +48,11 @@ O(1) over a persistent cursor. It has two settings:
   deposit mints stands together. A block of links is 64 nodes, where the calls
   that read it cost what its rows do: a visit that strays pays at most twice what
   it would alone. About 18 bytes a node; on a store that does not fit, the blocks
-  least used make room, and a store being trained never climbs, and holds none.
+  least used make room, a climb visits last what is not held (`saturation.md`),
+  and a store being trained never climbs, and holds none.
 - What is written of a node drops its block, and nothing else. Rows stand in the
-  store's own order, so the walk is the same walk; a node with more than 64 rows
-  of a kind keeps those, and past them is read from the backend.
+  store's own order, and a traced climb takes them so; a node with more than 64
+  rows of a kind keeps those, and past them is read from the backend.
 - `_bytesCache` never caches a truncated prefix.
 - The ANN read caches (`_resonateCache`, `_resonateHaloCache`) are keyed by
   `vecKey(v):k`, dropped on any index mutation, and cleared at

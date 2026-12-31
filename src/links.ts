@@ -125,6 +125,11 @@ export class Links {
     return (block.data[i >> 5] & 1 << (i & 31)) !== 0;
   }
 
+  /** Whether the links of `id` are in memory. */
+  has(id: NodeId): boolean {
+    return this.blocks.has(id);
+  }
+
   /** What `id` says was written. */
   drop(id: NodeId): void {
     this.blocks.drop(id);

@@ -156,7 +156,7 @@ test("a graph that outgrows its memory is still climbed in it", async () => {
   let seed = 1;
   const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
   const name = () => says[pick(12)] + says[pick(12)] + says[pick(12)];
-  const facts = Array.from({ length: 1000 }, () => {
+  const facts = Array.from({ length: 2000 }, () => {
     const who = `${name()} ${name()}`;
     return [who, `Where was ${who} born?`, `${who} was born in ${name()}.`];
   });
@@ -165,7 +165,7 @@ test("a graph that outgrows its memory is still climbed in it", async () => {
     const mind = new Mind({ seed: 7, store, profile: true });
     await mind.ingest(facts.map(([, ask, told]) => [ask, told]));
     const answers = [];
-    let asked = 0, read = 0;
+    let asked = 0, read = 0, visits = 0, climbs = 0, common = 0;
     for (
       const q of [
         facts[3][1],
@@ -189,17 +189,29 @@ test("a graph that outgrows its memory is still climbed in it", async () => {
         ]
       ) asked += c[links] ?? 0;
       read += (c.linkReads ?? 0) + (c.linkPages ?? 0);
+      visits += c.ancestorVisits ?? 0;
+      climbs += c.reaches ?? 0;
+      common += c.reachesSaturated ?? 0;
     }
     await store.close();
-    return { answers, asked, read };
+    return { answers, asked, read, visits, climbs, common };
   };
-  const [all, part] = await Promise.all([cost(512_000_000), cost(80_000)]);
+  const [all, part] = await Promise.all([cost(512_000_000), cost(140_000)]);
   assert.deepEqual(part.answers, all.answers);
-  assert.equal(part.asked, all.asked, "the same climbs");
+  assert.deepEqual(
+    [part.climbs, part.common],
+    [all.climbs, all.common],
+    "the same climbs, of the same verdicts",
+  );
   assert.ok(part.read > all.read, "the graph is more than the smaller room");
   assert.ok(
     part.read < part.asked / 2,
     `${part.asked} links asked for, ${part.read} reads of the backend`,
+  );
+  // Whichever contexts prove a window common, those in memory do.
+  assert.ok(
+    part.read < part.visits / 2,
+    `${part.visits} nodes visited, ${part.read} reads of the backend`,
   );
 });
 
