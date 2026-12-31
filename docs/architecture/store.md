@@ -123,7 +123,8 @@ held whole or by blocks under one budget (`caches.md`).
 same files (`test/08`), and the writer ends a log grown past 256 MiB; a failed
 pass is retried, and a thread that ends hands consolidation back to the commits.
 The store never blocks on the thread: what needs its files (`close`,
-`clearDerived`) awaits its answer or its end.
+`clearDerived`) awaits its answer or its end. A session that only asks writes
+nothing, opening or closing, so several may stand on one store (`test/08`).
 
 Maintenance is incremental:
 

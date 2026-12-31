@@ -470,6 +470,11 @@ export class SQliteStore extends AbstractStore implements Store {
       if (row) {
         const g = Number(row.val);
         if (Number.isInteger(g) && g > 0) this._maxGroup = g;
+      } else {
+        // …kept from the first opening, with or without a Mind over it.
+        this.sqlite.prepare(
+          "INSERT INTO meta (key, val) VALUES ('geometry.maxGroup', ?)",
+        ).run(String(this._maxGroup));
       }
     }
 
@@ -491,11 +496,6 @@ export class SQliteStore extends AbstractStore implements Store {
         if (Number.isInteger(s) && s >= 0) this._trainSeed = s;
       }
     }
-
-    // …and kept from the first opening, with or without a Mind over it.
-    this.sqlite.prepare(
-      "INSERT OR IGNORE INTO meta (key, val) VALUES ('geometry.maxGroup', ?)",
-    ).run(String(this._maxGroup));
 
     this.content = this.openVectorDB("content");
     this.halos = this.openVectorDB("halo");
@@ -561,7 +561,9 @@ export class SQliteStore extends AbstractStore implements Store {
     this._commits = Number(this._dbGetMeta("base.commits") ?? 0);
     const held = this._dbGetMeta("derived.base");
     if (held === this.baseMark()) {
-      this._edgeSrcCount = Number(this._dbGetMeta("derived.sources") ?? -1);
+      const sources = this._dbGetMeta("derived.sources");
+      this._edgeSrcCount = Number(sources ?? -1);
+      if (sources !== null) this._stamped = held;
       return;
     }
     const [nodes, commits] = (held ?? "0:0").split(":").map(Number);
@@ -621,6 +623,7 @@ export class SQliteStore extends AbstractStore implements Store {
       b.bits.set(row.bits);
       b.n = row.n;
       this._bloom = b;
+      this._bloomUpto = row.upto;
       this._bloomTopUp(row.upto);
     } else {
       this._bloomRebuild();
@@ -655,6 +658,7 @@ export class SQliteStore extends AbstractStore implements Store {
       }
     }
     this._bloom = b;
+    this._bloomUpto = 0;
   }
 
   /** Persist the filter with its coverage watermark.  Runs inside the
@@ -663,12 +667,17 @@ export class SQliteStore extends AbstractStore implements Store {
   private _bloomPersist(): void {
     if (!this._bloom || !this.derived) return;
     if (this._nextId < BLOOM_PERSIST_MIN_NODES) return;
+    if (this._bloomUpto === this._nextId) return; // the stored one says as much
     this.derived.prepare(
       "INSERT INTO bloom (id, bits, n, upto) VALUES (1, ?, ?, ?) " +
         "ON CONFLICT(id) DO UPDATE SET bits = excluded.bits, " +
         "n = excluded.n, upto = excluded.upto",
     ).run(this._bloom.bits, this._bloom.n, this._nextId);
+    this._bloomUpto = this._nextId;
   }
+
+  /** The first id the stored filter does not cover. */
+  private _bloomUpto = 0;
 
   protected _dbClose(): void {
     if (this.sqlite) {
@@ -1500,6 +1509,7 @@ export class SQliteStore extends AbstractStore implements Store {
     for (const key of DERIVED_META_KEYS) this._dbDeleteMeta(key);
     this._canonBloom = null;
     this._canonBloomDirty = false;
+    this._bloomUpto = 0;
     for (const name of ["content", "halo"] as const) {
       (name === "content" ? this.content : this.halos)?.close();
       const path = this.vectorDbPath(name);

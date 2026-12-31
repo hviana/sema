@@ -1424,3 +1424,40 @@ test("the first of a fan-out are read in learnt order, never sorted", async () =
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// A session that only asks leaves nothing to be written, so any number of them
+// may stand on one store, beside the one that teaches it.
+test("a store nobody writes to is opened, asked and closed without a write", async () => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { DatabaseSync } = await import("node:sqlite");
+  const dir = mkdtempSync(join(tmpdir(), "sema-08-"));
+  try {
+    const stem = join(dir, "s");
+    let mind = new Mind({ seed: 7, store: new SQliteStore({ path: stem }) });
+    await mind.ingest([["who wrote the odyssey?", "homer wrote it"]]);
+    // As many nodes as have their filter stored, and what is derived of them.
+    const gist = normalize(randomUnit(mind.store.D, rng(1)));
+    for (let i = 0; i < 70_000; i++) {
+      await mind.store.putLeaf(enc(`leaf ${i}`), gist);
+    }
+    await mind.store.close();
+    mind = new Mind({ seed: 7, store: new SQliteStore({ path: stem }) });
+    await mind.respondText("who wrote the odyssey?");
+    await mind.store.close();
+    // Whoever writes holds each file, and a second writer is refused at once.
+    const held = [".sqlite", ".derived.sqlite", ".content.vec", ".halo.vec"]
+      .map((file) => new DatabaseSync(stem + file));
+    for (const db of held) db.exec("BEGIN IMMEDIATE");
+    mind = new Mind({ seed: 7, store: new SQliteStore({ path: stem }) });
+    assert.equal(
+      await mind.respondText("who wrote the odyssey?"),
+      "homer wrote it",
+    );
+    await mind.store.close();
+    for (const db of held) db.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
