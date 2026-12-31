@@ -49,8 +49,8 @@ as for every candidate.
 ## Projection
 
 - An edge costs `STEP`. The first hop takes the continuation the evidence
-  prefers (`chooseNext`), and a later one only what the question names
-  (`chainNext`).
+  prefers (`chooseNext`), a later one only what the question names and does not
+  itself write (`chainNext`).
 - A form with no edge may take a halo sibling's, at `CONCEPT`.
 - An answer and what stands beside it fuse toward a form learnt whole, and two
   answers take the connector learnt between them.
@@ -85,4 +85,5 @@ The candidate declares the forms it read (`reads`), the facts it composed
 - `test/188` — a form with a span left out.
 - `test/151` — connectors and halo siblings only where the search gets.
 - `test/154` — an unasked fragment voices nothing (`154.6`), and an argument
-  held under the equivalence binds, from any climb point (`154.8`, `154.12`).
+  held under the equivalence binds, from any climb point (`154.8`, `154.12`); a
+  pair told both ways does not lead back to the question (`154.27`).

@@ -1346,3 +1346,22 @@ test("154.26 of several facts of one subject, the question's own is told, whiche
     await m.store.close();
   }
 });
+
+test("154.27 what the question writes itself is no step of its chain", async () => {
+  // Each group tells one thing in several forms, the first with every other and
+  // back: whatever leads on from an answer leads to what was asked, too.
+  const groups = [
+    ["the river rises", "o rio sobe", "der Fluss steigt"],
+    ["we travel home", "Мы едем домой", "viajamos para casa"],
+    ["0f9a77c2e1b4", "9941-2207-1183", "QQ/xx/81/zz"],
+  ];
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  await m.ingest(groups.flatMap(([hub, ...rest]) =>
+    rest.flatMap((form) => [[hub, form], [form, hub]])
+  ));
+  for (const [hub, ...rest] of groups) {
+    assert.ok(rest.includes(await m.respondText(hub)), hub);
+    for (const form of rest) assert.equal(await m.respondText(form), hub);
+  }
+  await m.store.close();
+});

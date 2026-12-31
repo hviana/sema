@@ -254,12 +254,17 @@ function saidApart(
  *  question holds is its own answer, and the corpus's support may choose it
  *  ({@link chooseNext}); a hop past it is a step nobody asked, however few the
  *  corpus leaves to choose from — a greeting's reply to the reply, what a
- *  capital is famous for.  undefined ends the chain there: the node is what it
- *  reached, and what the question still owes pays for more (closure.md). */
+ *  capital is famous for.  Nor is one the question itself writes a step: a pair
+ *  told both ways leads back to what was asked.  undefined ends the chain there:
+ *  the node is what it reached, and what the question still owes pays for more
+ *  (closure.md). */
 export function chainNext(ctx: MindContext, id: number): number | undefined {
-  const named = ctx._edgeAsked === null
+  const asked = ctx._edgeAsked;
+  const named = asked === null
     ? null
-    : namedContinuations(ctx, id, ctx._edgeAsked);
+    : namedContinuations(ctx, id, asked)?.filter((n) =>
+      !writtenIn(ctx, n, asked.bytes)
+    );
   if (named?.length === 1) return named[0];
   if (ctx.meter && ctx.store.hasNext(id)) ctx.meter.chainsEnded++;
   return undefined;
@@ -315,10 +320,18 @@ function toldInside(
   question: Uint8Array,
 ): boolean {
   return ctx.store.prevFirst(id, chainReach(ctx.space.maxGroup)).some((p) =>
-    p !== id &&
-    ctx.store.contentLen(p, question.length + 1) <= question.length &&
-    indexOf(question, offsetCanon(ctx, read(ctx, p)), 0) >= 0
+    p !== id && writtenIn(ctx, p, question)
   );
+}
+
+/** Whether the question writes the form `id` whole. */
+function writtenIn(
+  ctx: MindContext,
+  id: number,
+  question: Uint8Array,
+): boolean {
+  return ctx.store.contentLen(id, question.length + 1) <= question.length &&
+    indexOf(question, offsetCanon(ctx, read(ctx, id)), 0) >= 0;
 }
 
 /** AN ANSWER TO ANOTHER QUESTION, VOICED BY ANOTHER ROAD: `answer` is a
