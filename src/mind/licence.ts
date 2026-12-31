@@ -19,8 +19,8 @@ import { rItem, rNode } from "./trace.js";
 import {
   answersOtherQuestions,
   answersUnasked,
-  askedEvidence,
   guidedFirst,
+  stepEvidence,
 } from "./choice.js";
 import { hubBound } from "./scale.js";
 import { leadsTo } from "./traverse.js";
@@ -342,15 +342,15 @@ export async function judge(
   // a window names none.
   const left = unexplainedSpans(query.length, r.accounted)
     .some(([s, e]) => e - s >= ctx.space.maxGroup);
-  const evidence = !left ? [] : told.flatMap(({ id }) => {
-    const next = guidedFirst(ctx, id);
-    return next === undefined ? [] : askedEvidence(ctx, id, next);
-  });
+  const evidence = left ? told.flatMap(({ id }) => stepEvidence(ctx, id)) : [];
   const accounted = [...r.accounted, ...evidence];
-  // A form that is all frame (`What`) is any question's: read off nothing else,
-  // the answer is this one's as what stands on no form is.
+  // A form of which the question writes frame alone (`What`, or the song `He` in
+  // `the performer of …`) is any question's: read off nothing else, the answer is
+  // this one's as what stands on no form is.
   if (
-    forms.every((id) => framing(ctx, read(ctx, id, most))) &&
+    forms.every((id) =>
+      pre.held.spans(id).every(([s, e]) => framing(ctx, query.subarray(s, e)))
+    ) &&
     leavesMost(ctx, query, r.bytes, accounted)
   ) return null;
   const ids = [...told.map((l) => l.id), ...cited];

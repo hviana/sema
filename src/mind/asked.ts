@@ -243,6 +243,22 @@ export function byUse(
   };
 }
 
+/** Whether `form` goes on into the `own` it ends in where the question, by its
+ *  windows, does. */
+function writesOnto(
+  form: Uint8Array,
+  own: Uint8Array,
+  asked: WindowIndex,
+  W: number,
+): boolean {
+  const at = form.length - own.length;
+  if (at <= 0 || !bytesEqual(form.subarray(at), own)) return false;
+  for (let o = Math.max(0, at - W + 1); o < at && o + W <= form.length; o++) {
+    if (!asked.has(latin1(form, o, o + W))) return false;
+  }
+  return true;
+}
+
 /** The witnessing reading alone: the continuations of `id` one of whose
  *  establishing contexts the question (plus `id`'s bytes) holds whole, with
  *  the question bytes that witnessed the best — or null when the tier
@@ -256,7 +272,7 @@ export function witnessedEntry(
 ): { entry: AskedEntry; score: number } | null {
   const none: AskedEntry = { named: null, spans: new Map() };
   const W = ctx.space.maxGroup;
-  const says = saysIn(asked.bytes);
+  const saying = saysIn(asked.bytes);
   // A SATURATED READ IS NOT A CANDIDATE SET.  When the continuations came back
   // at the √N cap the read may have cut the named one off, so "none of these is
   // named" and "this is the named one" are both unfounded — and this is exactly
@@ -325,6 +341,10 @@ export function witnessedEntry(
     let score = 0;
     let by = -1;
     let spans: Array<[number, number]> = [];
+    // What the node inherits was told of a longer context that ends in it, and is
+    // asked where the question writes that one: bytes from two places of it make
+    // up `The Honeymoon director`, and it asks of `Honeymoon`.
+    let told = !ctx.store.inherited(id, n);
     for (const c of ctx.store.prevFirst(n, support)) {
       if (c === id) continue;
       // AN ESTABLISHING CONTEXT IS A DEPOSITED ONE, learnt whole, whatever
@@ -342,8 +362,10 @@ export function witnessedEntry(
       if (!indexes.some((ix) => ix.has(head))) continue;
       const form = read(ctx, c, formCap + 1);
       if (form.length < W || form.length > formCap) continue;
-      const w = witness(offsetCanon(ctx, form), indexes, W);
+      const stream = offsetCanon(ctx, form);
+      const w = witness(stream, indexes, W);
       if (!w.complete || w.spans.length === 0) continue;
+      told ||= writesOnto(stream, own, asked.index, W);
       // …AND A SUBJECT OF SEVERAL QUESTIONS NAMES NONE OF THEM.  `Webster
       // Campbell` establishes his birth date and his death date, each also
       // established by a context that says which (`… date of birth`); the
@@ -351,14 +373,14 @@ export function witnessedEntry(
       // Through the fragment `bell`, which inherited only the birth date,
       // witnessing the subject named it for `When did Webster Campbell die?`.
       if (eachMoreSpecific(ctx, c, ctx.store.nextFirst(c, 2))) continue;
-      const said = says(w.spans);
+      const said = saying(w.spans);
       if (said > score) {
         score = said;
         by = c;
         spans = w.spans;
       }
     }
-    if (score > 0) scored.push({ n, at, score, by, spans });
+    if (told && score > 0) scored.push({ n, at, score, by, spans });
   }
   scored.sort((a, b) => a.at - b.at);
   let best: number[] = [];

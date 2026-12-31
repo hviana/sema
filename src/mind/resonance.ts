@@ -325,10 +325,21 @@ export function pivotsOf(
   // length but what the deposit RECORDED: `Paris` was learnt whole, `s=70` only
   // as a piece.
   //
+  // NOR A PIECE OF WHAT WAS ALREADY SPOKEN FOR where it stands: `Lith` was learnt
+  // whole, and in `The date of death of Danutė of Lithuania is 1424.` it is not
+  // there.  The answer itself holds all it says, and is no thing it names.
+  //
   // LONGEST FIRST, the corpus's order on a tie (recognition's, exact spelling
   // first): the span IS the thing's length.
-  return thingsIn(ctx, answer)
+  const things = thingsIn(ctx, answer);
+  const spoken = things.filter(({ id, span: [s, e] }) =>
+    consumed.has(id) && e - s < answer.length
+  );
+  return things
     .filter((t) => !consumed.has(t.id))
+    .filter(({ span: [s, e] }) =>
+      !spoken.some(({ span: [a, b] }) => a <= s && e <= b)
+    )
     .map((t, index) => ({ ...t, index }))
     .filter(({ span: [s, e] }) =>
       !voiced.some((v) => indexOf(v, answer.subarray(s, e), 0) >= 0)

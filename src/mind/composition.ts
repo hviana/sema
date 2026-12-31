@@ -21,7 +21,11 @@ import type {
 import { canonResolve, read, resolve } from "./primitives.js";
 import { twoQuanta } from "../geometry.js";
 import { bytesEqual, concatBytes, indexOf } from "../bytes.js";
-import { answersOtherQuestions, guidedFirst } from "./choice.js";
+import {
+  answersOtherQuestions,
+  guidedFirst,
+  stepEvidence,
+} from "./choice.js";
 import { heldPoints } from "./points.js";
 import { hubBound } from "./scale.js";
 import { offsetCanon } from "./align.js";
@@ -32,6 +36,8 @@ import {
   insideAnsweredTurn,
   restates,
   type Span,
+  spanBytes,
+  unexplainedSpans,
   unionSpans,
 } from "./derivation.js";
 import type { RationaleItem } from "./rationale.js";
@@ -300,6 +306,40 @@ export function heldSites(
   return out;
 }
 
+/** The sites that are things the question asks of.  WHAT NAMES THE STEP FROM ONE
+ *  TO ITS FACT IS NO OTHER THING: `the director` of `… the director of film
+ *  Honeymoon` chose what is said of `Honeymoon`, and is not the film `The`.  Two
+ *  that name each other's step are both asked of; less than a window past what
+ *  names it is no thing either. */
+function topics<S extends Site>(
+  ctx: MindContext,
+  sites: readonly S[],
+): S[] {
+  const steps = sites.map((s) =>
+    s.payload < 0 ? [] : stepEvidence(ctx, s.payload)
+  );
+  const names = (by: number, s: Site): boolean =>
+    spanBytes(unexplainedSpans(s.end - s.start, steps[by].map(
+      ([a, b]): Span => [a - s.start, b - s.start],
+    ))) < Math.min(ctx.space.maxGroup, s.end - s.start);
+  const kept = sites.filter((s, i) =>
+    !sites.some((t, j) =>
+      (t.end <= s.start || s.end <= t.start) && names(j, s) && !names(i, t)
+    )
+  );
+  if (kept.length < sites.length) {
+    ctx.trace?.step(
+      "namesAStep",
+      sites.filter((s) => !kept.includes(s)).map((s) =>
+        rNode(ctx, s.payload, "form")
+      ),
+      [],
+      "what names the step from another thing to its fact is no thing asked of",
+    );
+  }
+  return kept;
+}
+
 // ── The composition ─────────────────────────────────────────────────────────
 
 /** A stretch of the question an inference grounded, offered to the
@@ -426,7 +466,7 @@ export async function compose(
         await pre.licence(s.payload) !== null
       ) licensed.push(s);
     }
-    sites = licensed;
+    sites = topics(ctx, licensed);
 
     if (sites.length === 0 && pieces.length === 0) return [];
 

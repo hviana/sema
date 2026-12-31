@@ -57,8 +57,8 @@ descending, recognition's order breaking ties. The walk takes the first with a
 step the question names, else the first whose step tells a part of the question
 nothing told yet, else, while something is owed, the first that pays it: a
 refused one is no end of the walk. A thing is a learnt whole (`s=70`, learnt
-only inside `latency_ms=70`, is none), not a structural top: the fold reuses a
-name's subtree inside its own contexts.
+only inside `latency_ms=70`, is none), not a structural top, and none where it
+stands in one already spoken for (`Lith` in `Danutė of Lithuania`).
 
 ## Junction ascent — guards against a budget (`mind/junction.ts`)
 

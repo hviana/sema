@@ -458,7 +458,7 @@ function askedContinuations(
  *  account for what the question said about it (mechanism-market.md:
  *  evidence travels).  Empty when the question names no continuation of `id`
  *  or names others. */
-export function askedEvidence(
+function askedEvidence(
   ctx: MindContext,
   id: number,
   pick: number,
@@ -471,6 +471,15 @@ export function askedEvidence(
   // question's evidence for it only when the corpus licenses the use.
   if (entry.byUse && !entry.licensed) return [];
   return entry.named?.includes(pick) ? entry.spans.get(pick) ?? [] : [];
+}
+
+/** The question spans that named the step from `id` to what it leads to. */
+export function stepEvidence(
+  ctx: MindContext,
+  id: number,
+): Array<[number, number]> {
+  const next = guidedFirst(ctx, id);
+  return next === undefined ? [] : askedEvidence(ctx, id, next);
 }
 
 function askedEntry(

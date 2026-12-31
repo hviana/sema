@@ -117,6 +117,17 @@ class Weights {
     return sum / (last - first + 1);
   }
 
+  /** How many bytes of `spans` stand in nothing but what is past the hub bound. */
+  common(spans: readonly Span[]): number {
+    let n = 0;
+    for (const [s, e] of spans) {
+      for (let i = s; i < e; i++) {
+        if (this.at(i) <= this.least * (1 + ROUNDING)) n++;
+      }
+    }
+    return n;
+  }
+
   private rarityAt(o: number): number {
     const { ctx } = this, id = windowAt(ctx, this.bytes, o);
     const reached = id === null ? 0 : contextsOf(ctx, id);
@@ -179,6 +190,18 @@ class Balance {
     if (low > sure) return low;
     const high = said * most - silent * least - against;
     return high < -sure ? high : this.said - this.silent - against;
+  }
+
+  /** Whether it says some of what is its own: not mostly what the memory holds in
+   *  common, or else no less past that than it leaves out.  However many bytes
+   *  ` country` is, it tells `Obot country` from nothing. */
+  get isOwn(): boolean {
+    const { weight, spoken, unspoken } = this;
+    const said = spanBytes(spoken), silent = spanBytes(unspoken);
+    return silent === 0 || !dominates(weight.common(spoken), said) ||
+      this.said - said * weight.least >=
+        this.silent - silent * weight.least -
+          ROUNDING * (said + silent) * weight.most;
   }
 }
 
@@ -414,7 +437,9 @@ export class Held {
    *  round it: the question says more of the form than against it, or is a piece
    *  of it. */
   private touches(x: Experience, proposed: readonly number[]): boolean {
-    return this.tells(x, this.ownOf(x, proposed), (b) => b.past() > 0) ||
+    const own = this.ownOf(x, proposed);
+    return this.tells(x, own, (b) => b.past() > 0) &&
+        this.balance(x, clipped(own, this.told(x))).isOwn ||
       this.isPieceOf(x) &&
         (this.within === undefined || x.fact === undefined);
   }
@@ -469,6 +494,20 @@ export class Held {
     );
   }
 
+  /** Whether all that the question writes of `x` is a piece of `y`, which it
+   *  writes whole, in order and in one place: `Feel` is not asked in `I'm Sorry
+   *  You Feel That Way`, and `red` is, in `red then circle`, whatever `red circle`
+   *  leads to. */
+  private isPartOf(x: Experience, y: Experience): boolean {
+    if (
+      x.form.length >= y.form.length || indexOf(y.form, x.form, 0) < 0 ||
+      !this.isWhole(y.form, unionSpans(y.line.map((r) => r.form)))
+    ) return false;
+    const at = unionSpans(y.line.map((r) => r.asked), this.W - 1);
+    return at.length === 1 &&
+      clipped(x.written, unexplainedSpans(this.length, at)).length === 0;
+  }
+
   /** What `x` says and `y` does not, of what is asked for. */
   private beside(x: Experience, y: Experience): Span[] {
     return unexplainedSpans(
@@ -485,9 +524,9 @@ export class Held {
   /** What a form is told of: what its fact says again; or, where the form says all
    *  of its fact, the rest of it (`Steel is · hard`). */
   private told(x: Experience): Span[] {
-    const runs = this.runs(x.form, x.followed).flat();
-    const again = unionSpans(runs.map((r) => r.asked));
-    const news = unexplainedSpans(x.followed.length, runs.map((r) => r.form));
+    const runs = this.runs(x.followed, x.form).flat();
+    const again = unionSpans(runs.map((r) => r.form));
+    const news = unexplainedSpans(x.followed.length, runs.map((r) => r.asked));
     return again.length > 0 && news.length === 0
       ? unexplainedSpans(x.form.length, again)
       : again;
@@ -528,13 +567,20 @@ export class Held {
    *  elsewhere.  Two facts that each write all of it are both told of it. */
   private rivals(x: Experience, proposed: readonly number[]): Experience[] {
     const { store } = this.ctx, cap = hubBound(this.ctx);
-    const leads = new Set(store.nextFirst(x.id, cap));
+    // What a form was told is what it leads to; what it inherits besides was told
+    // of another, which is a rival like any.
+    const leadsOf = (id: number) => {
+      const all = store.nextFirst(id, cap);
+      const told = all.filter((n) => !store.inherited(id, n));
+      return told.length > 0 ? told : all;
+    };
+    const leads = new Set(leadsOf(x.id));
     return [...new Set(proposed)].flatMap((id) => {
       if (
         id === x.id ||
         (leads.size > 0 &&
           (!store.hasNext(id) ||
-            store.nextFirst(id, cap).some((n) => leads.has(n))))
+            leadsOf(id).some((n) => leads.has(n))))
       ) return [];
       const y = this.at(id);
       return y === null || (leads.size === 0 && !store.hasNext(id) &&
@@ -590,7 +636,7 @@ export class Held {
     // Of two the question puts nothing in the place of, it asks the one it writes
     // but for damage.
     const theirs = rivals.find((y) =>
-      !this.tells(
+      this.isPartOf(x, y) || !this.tells(
         x,
         this.beside(x, y),
         (own) => stands(own) || own.put === 0 && whole && !this.writesAll(y.id),

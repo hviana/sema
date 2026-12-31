@@ -42,6 +42,9 @@ left out (`leftOut`), `Frances Carpenter` for `Frances Aretta Carpenter`:
   `evidence.md`), nor is anything inside it (`unaskedFragments`).
 - **A form that leads on needs the licence** (`licence.md`). One that does not
   may still borrow a halo sibling's edge.
+- **What names the step from one site to its fact is no other site** (`topics`):
+  in `the director of film Honeymoon`, `The director` chooses what is told of
+  `Honeymoon`, and is not the film `The`. Two that name each other's step stay.
 
 What the answer's forms explain of the question is settled by the one judgement,
 as for every candidate.
@@ -86,4 +89,5 @@ The candidate declares the forms it read (`reads`), the facts it composed
 - `test/151` — connectors and halo siblings only where the search gets.
 - `test/154` — an unasked fragment voices nothing (`154.6`), and an argument
   held under the equivalence binds, from any climb point (`154.8`, `154.12`); a
-  pair told both ways does not lead back to the question (`154.27`).
+  pair told both ways does not lead back to the question (`154.27`); nothing a
+  name only holds answers for it (`154.28`).

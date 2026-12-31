@@ -25,9 +25,10 @@ asks:
 - what reads none, constructed or cut from the question, stands on its own
   accounting: unless the question asks every form it speaks for (`used`), or
   names the one whose fact it is, it explains most of the question
-  (`explainsMost`), frame aside, or it is refused. So does what was read off a
-  form that is all frame (`What`), which any question holds (`test/190.45`). A
-  computed piece owes none of it;
+  (`explainsMost`), frame aside, or it is refused. So does what was read off
+  forms of which the question writes frame alone, as any does: `What`, or the
+  song `He` in `the performer of …` (`test/190.45`, `test/154.28`). A computed
+  piece owes none of it;
 - an answer that `AGREEMENT` forms or more lead to alike is the corpus's for any
   filler, and none of them has to be the question's (`reference.md`), where what
   the question writes something else in place of is another thing in each
@@ -37,7 +38,7 @@ asks:
 
 The composition stands only on licensed sites (`compose`), so one refused topic
 does not take the others with it. What named the step from a form to what it
-leads to is accounted with it (`askedEvidence`, `evidence.md`); read backwards,
+leads to is accounted with it (`stepEvidence`, `evidence.md`); read backwards,
 to what leads to it, a form accounts for nothing.
 
 **The question itself** (`licenceOfQuestion`). The form the question's bytes are
@@ -58,20 +59,23 @@ form, what the question **says**, what it **leaves out**, and what it **puts**
 in the place of that. Every byte weighs the mean rarity of the windows it stands
 in, `ln((N+1)/c)` over the whole memory and the question: what every form holds
 weighs little, and nothing has to say which bytes are frame. A weight takes a
-climb, but it lies between `ln((N+1)/√N)` and `ln(N+1)`: where the lengths of
-two parts already tell which weighs more, neither is weighed. The question asks
+climb, but lies between `ln((N+1)/√N)` and `ln(N+1)`: where the lengths of two
+parts tell which weighs more, neither is weighed. The question asks
 the form when it says more of it than against it:
 
 - **of the form**, past what most of those proposed with it say (`ownOf`), or of
-  what its fact says again of it (`told`), which is what it is about; or the
-  question is a piece of it, whole but for damage, and asks who speaks of it
-  (`Held.isPieceOf`, `test/21`);
+  what its fact says again of it (`told`), which is what it is about: some of it
+  past what the memory holds in common (`isOwn`), for ` country` tells no
+  `Obot country`; or the question is a piece of it, whole but for damage, and
+  asks who speaks of it (`Held.isPieceOf`, `test/21`);
 - **beside each rival**, a proposed form that leads elsewhere, of what that one
   does not say: `Robert` is not asked where the question writes
   `Robert Constantin` (`test/154.21`). Leaving out is no evidence of another
   thing, and putting one there is: where nothing is put, some of what is its own
   is enough, and a form written whole but for damage gives way to none that is
-  not (`test/190.39`);
+  not (`test/190.39`). A form the question writes only inside a longer one it
+  writes whole, in one place, is that one's piece (`Held.isPartOf`,
+  `test/154.28`), and what a form inherits makes it no less a rival;
 - **past what better readings explain**: pieces of two questions make up a third
   form that neither of them is (`test/190.3`), nor is one asked where, but for
   what only their words name, another thing stands in its place;
@@ -84,7 +88,7 @@ the form when it says more of it than against it:
   of a window of what is the form's own, what a rival says there, or any part of
   it where that rival is written in full (`test/190.36`).
 
-Other words where nothing of the form's own is lost are another way of asking.
+Other words that lose nothing of the form's own ask it another way.
 
 **Written whole** is a quantity of the kernel, not a count of bytes: of a part,
 the novelty of the grams standing on it, 1/N each (`standing`, `kernel.ts`). The

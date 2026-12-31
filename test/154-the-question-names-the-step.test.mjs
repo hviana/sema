@@ -51,6 +51,8 @@
 //         flush cadence.
 //   154.24 a span's use is the company of the contexts holding the span: a
 //         window shared with another word (`ied `) lends it nothing.
+//   154.28 a thing found inside a name, in what an answer names, or in the
+//         question's frame does not answer in the place of what is asked of.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -1364,4 +1366,71 @@ test("154.27 what the question writes itself is no step of its chain", async () 
     for (const form of rest) assert.equal(await m.respondText(form), hub);
   }
   await m.store.close();
+});
+
+test("154.28 what stands inside a name or in the frame does not answer in its place", async () => {
+  const syllables =
+    "ba ko ri mun tel vo za quin dro fe lus har ny pex wi gor sha tib jo cre"
+      .split(" ");
+  for (let seed of [5, 77, 123]) {
+    const name = (...lengths) =>
+      lengths.map((k) => {
+        let s = "";
+        while (k-- > 0) {
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          s += syllables[Math.floor(seed / 65536) % syllables.length];
+        }
+        return s[0].toUpperCase() + s.slice(1);
+      }).join(" ");
+    const people = [], songs = [];
+    const triples = [["He", "performer", name(2, 3)]];
+    for (let i = 0; i < 60; i++) {
+      const song = name(2), land = name(2), born = String(1500 + i);
+      const film = `${name(2)} ${song} ${name(3)}`, from = name(3);
+      const person = `${name(3)} of ${land}${name(2).toLowerCase()}`;
+      songs.push({ song, film, from });
+      people.push({ person, land, born });
+      triples.push(
+        [film, "country", from],
+        [song, "performer", name(3, 2)],
+        [person, "date of birth", born],
+        [land, "country", name(3)],
+        [name(3), "director", name(2, 3)],
+      );
+    }
+    const m = new Mind({
+      seed: 7,
+      store: new SQliteStore({ path: ":memory:" }),
+    });
+    await m.ingest(deposits(triples));
+    for (let i = 0; i < 60; i += 10) {
+      const { song, film, from } = songs[i], { person, land, born } = people[i];
+      // Each thing answers for itself…
+      for (
+        const [q, fact] of [
+          [`What country is ${film} from?`, `The country of ${film} is ${from}.`],
+          [
+            `What is the date of birth of ${person}?`,
+            `The date of birth of ${person} is ${born}.`,
+          ],
+        ]
+      ) assert.equal(await m.respondText(q), fact);
+      assert.match(
+        await m.respondText(`Who is the performer of ${song}?`),
+        new RegExp(`^The performer of ${song} is `),
+      );
+      // …and for nothing it only stands in.
+      for (
+        const [q, inner] of [
+          [`Who is the performer of ${film}?`, song],
+          [`What is the country of ${person}?`, land],
+          [`Who is the performer of ${name(3, 4)}?`, "He"],
+        ]
+      ) {
+        const said = await m.respondText(q);
+        assert.ok(!said.includes(` of ${inner} is `), `${q} -> ${said}`);
+      }
+    }
+    await m.store.close();
+  }
 });

@@ -26,15 +26,17 @@ For every continuation the corpus records the contexts that establish it:
 `Frederick II father`. A continuation is **named** when one of them is witnessed
 by the question plus the node the derivation stands on, the question supplying a
 window the node lacks (`witnessedEntry`). The node is material because it was
-reached, not written: on the second hop of
-`Where was the place of death of the director of film Beat Girl?` neither the
+reached: on the second hop of
+`Where was the place of death of the director of Beat Girl?` neither the
 question nor `Edmond T. Gréville` alone holds
 `Edmond T. Gréville place of
-death`; both do.
+death`.
 
 Two contexts name nothing. A form learnt whole that others end in **inherits**
 their continuations, so `director` would name every stranger's: the store
-records what a form was told apart from what it inherits (`store.md`). A
+records what a form was told apart from what it inherits (`store.md`), and
+what is inherited is named only where the question writes, onto the form, a
+context that told it. A
 **subject of several questions** (`eachMoreSpecific`: each continuation is also
 established by a context that writes it and more) says whose fact it is, not
 which.
