@@ -13,7 +13,7 @@ import { canonResolve, read, resolve } from "./primitives.js";
 import { chainReach } from "../geometry.js";
 import { contextCap } from "./scale.js";
 import { flatId, sweepReach } from "./canonical.js";
-import { hubWindows } from "./windows.js";
+import { isHubAt } from "./windows.js";
 import { offsetCanon } from "./align.js";
 import { recordBytes } from "../memo.js";
 
@@ -38,11 +38,9 @@ export function coInstanceFrame(
   // Scaffolding is nobody's evidence, so a frame window that is a hub need not
   // be unsaid (` is ` in `Which country Leo Mittler is from?`, which the first
   // hop's `… is Arshad Khan.` already said).
-  const hub = hubWindows(ctx, raw);
   const held = (o: number): boolean => {
-    if (hub[o]) return true;
     const key = latin1(form, o, o + W);
-    return indexes.some((ix) => ix.has(key));
+    return indexes.some((ix) => ix.has(key)) || isHubAt(ctx, raw, o);
   };
   for (let o = 0; o + W <= a; o++) if (!held(o)) return null;
   for (let o = fe; o + W <= form.length; o++) if (!held(o)) return null;

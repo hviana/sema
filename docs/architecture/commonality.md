@@ -49,9 +49,10 @@ be one form's alone.
   however often it writes it and wherever its cuts fell. What is longer than a
   window stands under a form only where a fold reused it, so its rarest window
   proposes who holds it and the bytes decide (`formsWriting`).
-- Cut (`scaffolds`, `hubWindows`): more than `readAllowance = max(√N, W²)` forms
-  is scaffolding: on a store of a few facts `√N` alone would call every window
-  so. A window the store never saw is none.
+- Cut (`scaffolds`; `isHubAt` one window, `hubWindows` all of them): more than
+  `readAllowance = max(√N, W²)` forms is scaffolding: on a store of a few facts
+  `√N` alone would call every window so. A window the store never saw is none.
+  Each is a count of forms, so only what decides is asked (`test/119`).
 - Read as spans two ways: the _core_, the bytes only scaffolding windows stand
   on (`scaffoldSpans`), and the _extent_, every byte one reaches
   (`scaffoldExtents`).

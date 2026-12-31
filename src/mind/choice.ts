@@ -33,7 +33,7 @@ import {
 } from "./traverse.js";
 import { chainReach, damageLeaves, phraseCap } from "../geometry.js";
 import { hubBound, hubCap, readAllowance } from "./scale.js";
-import { hubWindows, scaffoldSpans } from "./windows.js";
+import { isHubAt, scaffoldSpans } from "./windows.js";
 import { indexOf } from "../bytes.js";
 import { offsetCanon, orderedRuns } from "./align.js";
 import { rNode } from "./trace.js";
@@ -384,8 +384,9 @@ function scaffoldingForm(
   id: number,
   len: number,
 ): boolean {
-  const hub = hubWindows(ctx, read(ctx, id, len));
-  return hub.length > 0 && hub.every((h) => h === 1);
+  const form = read(ctx, id, len), windows = form.length - ctx.space.maxGroup;
+  for (let o = 0; o <= windows; o++) if (!isHubAt(ctx, form, o)) return false;
+  return windows >= 0;
 }
 
 /** The continuations of `id` that `asked` NAMES (see {@link

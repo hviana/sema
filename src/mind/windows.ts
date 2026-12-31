@@ -18,7 +18,7 @@ import {
 import { holdersFrom } from "./holders.js";
 import { offsetCanon } from "./align.js";
 import { read } from "./primitives.js";
-import { windowIds } from "./canonical.js";
+import { windowAt, windowIds } from "./canonical.js";
 
 /** Further instances of a frame a co-instance has shown: the contexts the
  *  question's RAREST frame window reaches.  A window every frame shares is held
@@ -34,8 +34,13 @@ export function siblingInstances(
 ): number[] {
   const W = ctx.space.maxGroup;
   const bound = hubBound(ctx);
-  const hub = hubWindows(ctx, question);
-  const best = rarestWindow(ctx, question, bound, frame, (o) => !hub[o]);
+  const best = rarestWindow(
+    ctx,
+    question,
+    bound,
+    frame,
+    (o) => !isHubAt(ctx, question, o),
+  );
   if (best === null) return [];
   const reach = edgeAncestors(ctx, best, corpusN(ctx), sharedReachMemo(ctx));
   if (!reach.saturated) return reach.roots.slice(0, allowance);
@@ -205,13 +210,23 @@ export function hubWindows(ctx: MindContext, bytes: Uint8Array): Uint8Array {
   const memo = hubWindowMemo.of(ctx._structMemoKey);
   const hit = memo.get(bytes);
   if (hit !== undefined) return hit;
-  const W = ctx.space.maxGroup;
-  const hub = new Uint8Array(Math.max(0, bytes.length - W + 1));
-  for (const [o, id] of windowIds(ctx, bytes)) {
-    if (scaffolds(ctx, id)) hub[o] = 1;
-  }
+  const hub = new Uint8Array(
+    Math.max(0, bytes.length - ctx.space.maxGroup + 1),
+  );
+  for (let o = 0; o < hub.length; o++) if (isHubAt(ctx, bytes, o)) hub[o] = 1;
   memo.set(bytes, hub);
   return hub;
+}
+
+/** {@link hubWindows} at one offset: what a reader asks who needs few of them, for
+ *  each is a count of forms. */
+export function isHubAt(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  offset: number,
+): boolean {
+  const id = windowAt(ctx, bytes, offset);
+  return id !== null && scaffolds(ctx, id);
 }
 
 /** Per store state (`_structMemoKey`), then per byte array: a write makes the

@@ -23,7 +23,7 @@ import {
 import { contextCap, hubBound } from "./scale.js";
 import { derivedTable, rarestWindow, seedsOf } from "./traverse.js";
 import { flatId, keyEnds, windowAt, windowIds } from "./canonical.js";
-import { hubWindows, oldestContexts } from "./windows.js";
+import { isHubAt, oldestContexts } from "./windows.js";
 import { isWrittenAs, offsetCanon, orderedRuns } from "./align.js";
 
 const questionUses = new LifeMemo<Map<string, Vec | null>>(() => new Map());
@@ -630,12 +630,12 @@ function isKnown(
 ): boolean {
   const W = ctx.space.maxGroup;
   if (e - s < W - 1) return false;
-  const held = windowIds(ctx, bytes), hub = hubWindows(ctx, bytes);
+  const held = windowIds(ctx, bytes);
   let says = false, reached = s;
   for (let o = s - 1; o + W <= e + 1 && o <= reached; o++) {
     if (!held.has(o)) continue;
     reached = o + W;
-    says ||= !hub[o];
+    says ||= !isHubAt(ctx, bytes, o);
   }
   return says && reached >= e;
 }

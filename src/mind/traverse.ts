@@ -579,6 +579,7 @@ export function formsHolding(
   id: number,
   most: number,
 ): number {
+  if (ctx.meter) ctx.meter.formCounts++;
   if (!isLinked(ctx, id)) {
     return formsWriting(ctx, id, most, false).length +
       (ctx.store.learntWhole(id) ? 1 : 0);
@@ -586,6 +587,7 @@ export function formsHolding(
   let n = 0;
   for (up.begin(id, most); n <= most && up.more(ctx);) {
     const x = up.nodes[--up.top];
+    if (ctx.meter) ctx.meter.formVisits++;
     if (ctx.store.learntWhole(x)) n++;
     up.rise(ctx, x, 0);
   }

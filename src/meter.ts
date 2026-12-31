@@ -184,6 +184,11 @@ export class Meter {
   /** Nodes popped and examined by `edgeAncestors` ascents — the climb's
    *  inner loop, and the thing `hubBound` is supposed to be bounding. */
   ancestorVisits = 0;
+  /** Forms counted above a node, asked how common it is (`formsHolding`), and
+   *  the nodes those counts visited: what commonality costs, where
+   *  {@link ancestorVisits} is what reach costs. */
+  formCounts = 0;
+  formVisits = 0;
 
   // ── Mind: matching & search ─────────────────────────────────────────────
   /** `alignGraded` / `alignRuns` invocations. */

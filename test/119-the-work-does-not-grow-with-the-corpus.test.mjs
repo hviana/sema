@@ -110,3 +110,39 @@ test("a bigger corpus does not buy more work for the same answer", async () => {
       `in the corpus, which bounded-reads.md forbids outright`,
   );
 });
+
+// How common a window is costs a climb, so it is asked where a decision turns on
+// it: of the question's windows, and of a candidate until one refutes it.  What a
+// candidate says where the question says nothing of the kind is no evidence, and
+// asking of it all the same paid for every window of every candidate read.
+test("a candidate is asked how common only what decides it", async () => {
+  const words =
+    ("amber birch cedar dahlia elder fennel ginger hazel iris juniper kelp " +
+      "lotus maple nettle olive poppy quince rowan sorrel tulip").split(" ");
+  const told = (i) =>
+    [0, 1, 2].map((j) =>
+      words[(i * 7 + j * (3 + i % 5)) % 20] + ((i * 31 + j * 17) % 97)
+    ).join(" ");
+  const question = "In which town was Zed Quux born and raised?";
+  for (const n of [10, 20, 40]) {
+    const mind = new Mind({
+      seed: 7,
+      store: new SQliteStore({ path: ":memory:" }),
+      profile: true,
+    });
+    await mind.ingest(
+      Array.from({ length: n }, (_, i) => [
+        `In which town was ${told(i)} born and raised?`,
+        `town ${words[i % 20]}${i}`,
+      ]),
+    );
+    await mind.respondText(question);
+    const { formCounts, coInstanceReads } = mind.lastCost.counters;
+    await mind.store.close();
+    assert.ok(coInstanceReads >= 10, "the instances are read");
+    assert.ok(
+      formCounts <= question.length + coInstanceReads,
+      `${n} candidates: ${formCounts} counts for ${coInstanceReads} read`,
+    );
+  }
+});
