@@ -42,16 +42,14 @@ limit.
 | LIMITed reads       | `nextFirst`, `prevFirst`, `prevCount`, `toldCount`, `parentsFirst`, `containersSlice`, `flatFrom` | A real `LIMIT ?`, in the order of the full read, never a materialise-then-slice. Reading `bound + 1` decides "hub or not" exactly.                                                                             |
 | existence probes    | `hasNext`, `hasParents`, `parentsExceed`, `hasContainers`, `hasHalo`, `inherited`                 | One indexed point probe, no vector decode or blob unpack. Never `next(id).length > 0`.                                                                                                                         |
 | prefix-capped reads | `bytesPrefix(id, cap)`, `contentLen(id, cap)`                                                     | They stop at the cap: `contentLen` is exact below it, `≥ cap` otherwise, so an oversized candidate is rejected on its length alone.                                                                            |
-| transparent runs    | `above(id)`                                                                                       | Point probes climb a run of single-parent, edge-less nodes, a node a call. It is walked in memory where the links are, else cached under a budget (`caches.md`) and dropped on writes that break transparency. |
+| transparent runs    | `above(id)`                                                                                       | Climbs a run of single-parent, edge-less nodes, a node a call, over the links in memory (`caches.md`).                                                                                                         |
 
-**Two reads grow in proportion to the corpus.** One is made once a session: the
-first climb packs the links in memory, where they fit their budget
-(`caches.md`). The other is the vector index's choice of clusters: a query ranks
-every cluster's pivot code, one estimate per about two thousand indexed forms,
-in memory and never on disk (`annVectorReads`). It is a constant share of the
-corpus, kept because a pivot not ranked is a neighbour lost. What it then reads
-from disk is `⌈√C⌉` of the `C` clusters (`efFor`, never under `efSearch / 4`),
-the same law as the hub's.
+**One read grows in proportion to the corpus:** the vector index's choice of
+clusters. A query ranks every cluster's pivot code, one estimate per about two
+thousand indexed forms, in memory and never on disk (`annVectorReads`). It is a
+constant share of the corpus, kept because a pivot not ranked is a neighbour
+lost. What it then reads from disk is `⌈√C⌉` of the `C` clusters (`efFor`, never
+under `efSearch / 4`), the same law as the hub's.
 
 `prevInto` and `parentsInto` are the `*First` reads over a list the caller
 keeps. The full reads (`next`, `prev`, `parents`) exist for inspection only:

@@ -35,26 +35,23 @@ O(1) over a persistent cursor. It has two settings:
 | content length      | `_lenCache`    | `bytesCacheMax`           | lru + clock      | a capped walk                          |
 | short flat nodes    | `_shortIds`    | 100K, 4 MB                | lru + clock      | a point read                           |
 | node records        | `_recCache`    | `recCacheBytes`, 10 MB    | lru + clock      | a row read                             |
-| the graph's nodes   | `_records`     | what the links leave      | none             | a row read                             |
+| the graph's nodes   | `_records`     | `graphCacheBytes`, 512 MB | lru + clock      | a block read                           |
 | pending gists       | `_pendingGist` | `pendingGistBytes`, 16 MB | lru              | a re-fold of the stored node           |
-| transparent chains  | `_aboveMemo`   | `chainCacheBytes`, 16 MB  | lru + clock      | probes; dropped when a write breaks it |
-| the graph's links   | `_topology`    | `graphCacheBytes`, 512 MB | all or none      | a point read per link                  |
+| the graph's links   | `_links`       | the same room             | lru + clock      | a block read                           |
 
-- **The links are kept whole** (`src/links.ts`), not as they are read: to tell
-  that one window is common a climb visits up to `√N` contexts, a question
-  climbs from hundreds of windows, and hardly two climbs visit the same node, so
-  a memo of nodes never hits (on a 9.4M-node store, 200K to 350K visits a
-  question, each some six point reads). Packed, that store's links take 200 MB
-  (12 bytes a node, 4 a parent, 8 an edge, and a bit a node for the forms learnt
-  whole) and a climb under a millisecond. The first climb packs them, in
-  seconds; a store being trained never climbs, and never does. What is written
-  since is kept beside them, and past 100K rows they are packed again. Rows
-  stand in the store's own order, so the walk is the same walk.
-- **The nodes are kept by blocks of ids** (`src/records.ts`), in what the links
-  leave of the budget: 60K to 90K are read a question, 5 µs each as rows, and a
-  node never changes, so a block is read once, when one of it is first asked,
-  and is right for good (another 210 MB on that store). Nothing is evicted: past
-  the budget a node is a row read, through `_recCache`.
+- **The graph is kept by blocks of ids** (`src/blocks.ts`), its links
+  (`src/links.ts`) and its nodes (`src/records.ts`) in one room, each block read
+  when one of its nodes is first asked for. To tell that one window is common a
+  climb visits up to `√N` contexts, and a question climbs from hundreds of
+  windows, asking of each visit what holds it, what it follows and what follows
+  it: hardly two visit the same node, so a memo of nodes never hits, but what a
+  deposit mints stands together. A block of links is 64 nodes, where the calls
+  that read it cost what its rows do: a visit that strays pays at most twice what
+  it would alone. About 18 bytes a node; on a store that does not fit, the blocks
+  least used make room, and a store being trained never climbs, and holds none.
+- What is written of a node drops its block, and nothing else. Rows stand in the
+  store's own order, so the walk is the same walk; a node with more than 64 rows
+  of a kind keeps those, and past them is read from the backend.
 - `_bytesCache` never caches a truncated prefix.
 - The ANN read caches (`_resonateCache`, `_resonateHaloCache`) are keyed by
   `vecKey(v):k`, dropped on any index mutation, and cleared at

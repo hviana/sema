@@ -98,6 +98,11 @@ export class Meter {
   parentProbes = 0;
   /** `above` — one step of a transparent chain. */
   aboveReads = 0;
+  /** Links of a node that memory did not serve: one relation of one node, from
+   *  the backend. */
+  linkReads = 0;
+  /** Pages read of a block of nodes' links. */
+  linkPages = 0;
   /** `containersSlice`. */
   containerReads = 0;
   /** `hasContainers` — indexed existence probe. */

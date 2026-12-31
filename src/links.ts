@@ -1,20 +1,29 @@
-// links.ts — the graph's links as memory reads them (caches.md).
+// links.ts — the graph's links as a climb reads them (caches.md): what holds a
+// node, what follows it, what it follows, and whether a deposit learnt it whole.
 //
-// A climb reads who holds a node and who leads to it, a thousand nodes to tell
-// that one window is common, and almost never the same node twice: what it
-// repeats is no node but the reading itself.  So what is kept is not what was
-// read but the relations whole, packed, for as long as they fit their budget.
 // Rows stand in the order the store reads them, so a read here IS that read.
 
-/** Ids start at the byte leaves' −256 (store.ts). */
-const LEAVES = 256;
+import { type BlockRoom, Blocks, type Held, LINKS } from "./blocks.js";
+import type { NodeId } from "./store.js";
 
-/** How many relations stand side by side: a visit asks a node for all three, so
- *  what each says of it is one place in memory. */
-const RELATIONS = 3;
+/** The relations. */
+export const PARENTS = 0, NEXT = 1, PREV = 2, RELATIONS = 3;
+export type Relation = typeof PARENTS | typeof NEXT | typeof PREV;
 
-/** A bit for each id under `top`. */
-const wholeBytes = (top: number): number => (top + LEAVES >> 3) + 1;
+/** Nodes a block of links holds.  Reading it is one call a relation, and work a
+ *  row: here the two cost the same, so it is at most twice what its one node would
+ *  have cost read singly, and at most twice what its rows would in a scan. */
+const BLOCK = 64;
+
+/** Rows kept of one node in one relation.  One that has more is a hub: past them
+ *  its rows are read from the backend, where they are one run. */
+const ROWS = 64;
+
+/** Rows `from[i] → to[i]`, in the order they are read. */
+export interface LinkRows {
+  readonly from: readonly number[];
+  readonly to: readonly number[];
+}
 
 /** How many of `rows` are `ahead`, where all that are stand before the rest. */
 export function countAhead(
@@ -31,185 +40,151 @@ export function countAhead(
   return at;
 }
 
-/** ONE RELATION, read by id: `at` says where each id's rows begin in `to`, in
- *  the relation's own `lane` of it. */
-class Links {
-  private readonly to: Int32Array;
-  /** All the rows of each id that gained one since the relation was packed. */
-  private readonly grown = new Map<number, number[]>();
+/** Where the links are read from. */
+export interface LinkSource {
+  /** The first `limit` rows of one node. */
+  rows(of: Relation, id: NodeId, limit: number): NodeId[];
+  /** How many rows a node has, up to `limit`. */
+  count(of: Relation, id: NodeId, limit: number): number;
+  /** The first `limit` rows of the nodes in `[from, to)`, a node's together. */
+  block(of: Relation, from: NodeId, to: NodeId, limit: number): LinkRows;
+  /** Whether a deposit learnt a node whole. */
+  whole(id: NodeId): boolean;
+  /** Those it did in `[from, to)`. */
+  wholes(from: NodeId, to: NodeId): readonly NodeId[];
+}
 
-  /** The rows `from[i] → to[i]`, each id's kept in the order given. */
+/** {@link BLOCK} nodes' links, in one array: which were learnt whole, a bit each;
+ *  where each one's rows end, one relation after the other, two to a word; and the
+ *  rows, of a hub one more than {@link ROWS}. */
+interface LinkBlock extends Held {
+  readonly first: NodeId;
+  readonly data: Int32Array;
+}
+
+/** Where the ends begin in a block, and the rows. */
+const ENDS = BLOCK >> 5, TO = ENDS + (RELATIONS * BLOCK >> 1);
+
+/** What a block takes beside its array: the objects, and its place in the map. */
+const BLOCK_HEAD = 256;
+
+export class Links {
+  private readonly blocks: Blocks<LinkBlock>;
+  /** The rows found last: `n` of them in `rows`, the first at `at`. */
+  private rows: Int32Array = new Int32Array(0);
+  private at = 0;
+  private n = 0;
+
+  /** `top` is the first id not written yet. */
   constructor(
-    private readonly at: Uint32Array,
-    private readonly lane: number,
-    { from, to }: LinkRows,
+    private readonly source: LinkSource,
+    room: BlockRoom,
+    private readonly top: () => NodeId,
   ) {
-    for (const id of from) at[this.place(id)]++;
-    // Each place says where its rows end; filled from the last back, where they
-    // begin, which is where those of the id before it end.
-    for (let i = lane + RELATIONS; i < at.length; i += RELATIONS) {
-      at[i] += at[i - RELATIONS];
-    }
-    this.to = new Int32Array(to.length);
-    for (let i = to.length - 1; i >= 0; i--) {
-      this.to[--at[this.place(from[i])]] = to[i];
-    }
-  }
-
-  private place(id: number): number {
-    return (id + LEAVES) * RELATIONS + this.lane;
+    this.blocks = new Blocks(room, LINKS, BLOCK, (first) => this.read(first));
   }
 
   /** The first `limit` rows of `id`. */
-  first(id: number, limit: number): number[] {
-    // Made at its length: most are of one row, and a list that grows sets
-    // seventeen places aside for it.
-    const out = new Array<number>(this.count(id, limit));
-    this.into(id, limit, out, 0);
+  first(of: Relation, id: NodeId, limit: number): NodeId[] {
+    if (!this.find(of, id, limit)) return this.source.rows(of, id, limit);
+    const out = new Array<number>(Math.min(this.n, limit));
+    for (let i = 0; i < out.length; i++) out[i] = this.rows[this.at + i];
     return out;
   }
 
-  /** The first `limit` rows of `id`, written over `out` from `from` on; how many. */
-  into(id: number, limit: number, out: number[], from: number): number {
-    const n = this.count(id, limit);
-    if (n === 0) return 0;
-    const grown = this.grown.size > 0 ? this.grown.get(id) : undefined;
-    const rows = grown ?? this.to;
-    const s = grown === undefined ? this.at[this.place(id)] : 0;
-    for (let i = 0; i < n; i++) out[from + i] = rows[s + i];
+  /** The same written over `out` from `start` on; how many. */
+  into(
+    of: Relation,
+    id: NodeId,
+    limit: number,
+    out: NodeId[],
+    start: number,
+  ): number {
+    if (!this.find(of, id, limit)) {
+      const rows = this.source.rows(of, id, limit);
+      for (let i = 0; i < rows.length; i++) out[start + i] = rows[i];
+      return rows.length;
+    }
+    const n = Math.min(this.n, limit);
+    for (let i = 0; i < n; i++) out[start + i] = this.rows[this.at + i];
     return n;
   }
 
   /** How many rows `id` has, up to `limit`. */
-  count(id: number, limit: number): number {
-    const grown = this.grown.size > 0 ? this.grown.get(id) : undefined;
-    if (grown !== undefined) return Math.min(grown.length, limit);
-    const i = this.place(id), end = i + RELATIONS;
-    // An id minted since has none but what it gained.
-    return end < this.at.length
-      ? Math.min(this.at[end] - this.at[i], limit)
-      : 0;
-  }
-
-  /** The row of `id`, where it has just one. */
-  only(id: number): number | undefined {
-    if (this.count(id, 2) !== 1) return undefined;
-    return this.grown.get(id)?.[0] ?? this.to[this.at[this.place(id)]];
-  }
-
-  /** All the rows of `id`, to be written. */
-  private growing(id: number): number[] {
-    let rows = this.grown.get(id);
-    if (rows === undefined) {
-      this.grown.set(id, rows = this.first(id, Infinity));
-    }
-    return rows;
-  }
-
-  /** A row just written: the last of `id`'s, or of those that are `ahead`, which
-   *  stand before the rest. */
-  add(id: number, to: number, ahead?: (row: number) => boolean): void {
-    const rows = this.growing(id);
-    rows.splice(ahead ? countAhead(rows, ahead) : rows.length, 0, to);
-  }
-
-  /** A row no longer where it was. */
-  drop(id: number, to: number): void {
-    const rows = this.growing(id);
-    rows.splice(rows.lastIndexOf(to), 1);
-  }
-}
-
-/** THE LINKS OF A GRAPH: what holds a node, what follows it, what it follows,
- *  and which nodes a deposit learnt whole, a bit each. */
-export class Topology {
-  readonly parents: Links;
-  readonly next: Links;
-  readonly prev: Links;
-  /** Rows written since it was packed. */
-  private since = 0;
-
-  private readonly at: Uint32Array;
-  private readonly learnt: Uint8Array;
-  /** The wholes minted since. */
-  private readonly late = new Set<number>();
-
-  constructor(top: number, kids: LinkRows, edges: LinkRows) {
-    this.learnt = new Uint8Array(wholeBytes(top));
-    const at = new Uint32Array(RELATIONS * (top + LEAVES + 1));
-    this.at = at;
-    this.parents = new Links(at, 0, kids);
-    this.next = new Links(at, 1, edges);
-    this.prev = new Links(at, 2, { from: edges.to, to: edges.from });
-  }
-
-  /** The one parent of a node no edge touches, or undefined: the step of a
-   *  transparent run ({@link Store.above}). */
-  through(id: number): number | undefined {
-    const { at } = this, i = (id + LEAVES) * RELATIONS;
-    if (this.since === 0 && i + 5 < at.length) {
-      // Where the three relations begin, and where they do for the next id.
-      return at[i + 3] - at[i] === 1 && at[i + 4] === at[i + 1] &&
-          at[i + 5] === at[i + 2]
-        ? this.parents.only(id)
-        : undefined;
-    }
-    return this.next.count(id, 1) === 0 && this.prev.count(id, 1) === 0
-      ? this.parents.only(id)
-      : undefined;
-  }
-
-  /** `id` was learnt whole. */
-  learn(id: number): void {
-    const i = id + LEAVES;
-    if (i >> 3 < this.learnt.length) this.learnt[i >> 3] |= 1 << (i & 7);
-    else this.late.add(id);
+  count(of: Relation, id: NodeId, limit: number): number {
+    return this.find(of, id, limit)
+      ? Math.min(this.n, limit)
+      : this.source.count(of, id, limit);
   }
 
   /** Whether `id` was learnt whole. */
-  whole(id: number): boolean {
-    const i = id + LEAVES;
-    return i >> 3 < this.learnt.length
-      ? (this.learnt[i >> 3] & 1 << (i & 7)) !== 0
-      : this.late.has(id);
+  whole(id: NodeId): boolean {
+    const block = this.blocks.of(id, this.top());
+    if (block === undefined) return this.source.whole(id);
+    const i = id - block.first;
+    return (block.data[i >> 5] & 1 << (i & 31)) !== 0;
   }
 
-  /** What one takes, packed. */
-  static bytes(top: number, kids: number, edges: number): number {
-    return 4 * (RELATIONS * (top + LEAVES + 1) + kids + 2 * edges) +
-      wholeBytes(top);
+  /** What `id` says was written. */
+  drop(id: NodeId): void {
+    this.blocks.drop(id);
   }
 
-  /** `parent` was written holding `child`; whether there is room for more. */
-  hold(child: number, parent: number): boolean {
-    this.parents.add(child, parent);
-    return ++this.since < SINCE_MAX;
+  /** Everything was. */
+  clear(): void {
+    this.blocks.clear();
   }
 
-  /** `to` was written following `from`, before what is not `told` where that is
-   *  given; whether there is room for more. */
-  link(
-    from: number,
-    to: number,
-    told?: (from: number, to: number) => boolean,
-  ): boolean {
-    this.next.add(from, to, told && ((n) => told(from, n)));
-    this.prev.add(to, from, told && ((p) => told(p, to)));
-    return ++this.since < SINCE_MAX;
+  /** Find the rows of `id`; false where they are to be asked of the backend. */
+  private find(of: Relation, id: NodeId, limit: number): boolean {
+    const block = this.blocks.of(id, this.top());
+    if (block === undefined) return false;
+    const place = of * BLOCK + id - block.first;
+    const from = place === 0 ? 0 : endOf(block.data, place - 1);
+    this.rows = block.data;
+    this.at = TO + from;
+    this.n = endOf(block.data, place) - from;
+    return this.n <= ROWS || limit <= this.n;
   }
 
-  /** That `to` follows `from` is to be written anew. */
-  unlink(from: number, to: number): void {
-    this.next.drop(from, to);
-    this.prev.drop(to, from);
+  private read(first: NodeId): LinkBlock {
+    const counts = new Uint16Array(RELATIONS * BLOCK), to: number[] = [];
+    const end = first + BLOCK, page = 4 * BLOCK;
+    for (const of of [PARENTS, NEXT, PREV] as const) {
+      for (let from = first; from < end;) {
+        const rows = this.source.block(of, from, end, page), n = rows.to.length;
+        for (let i = 0; i < n; i++) {
+          const place = of * BLOCK + rows.from[i] - first;
+          if (counts[place] > ROWS) continue;
+          counts[place]++;
+          to.push(rows.to[i]);
+        }
+        if (n < page) break;
+        // The last may have more: it is read again, unless it has enough.
+        from = rows.from[n - 1];
+        const place = of * BLOCK + from - first;
+        if (counts[place] > ROWS) from++;
+        else {
+          to.length -= counts[place];
+          counts[place] = 0;
+        }
+      }
+    }
+    const data = new Int32Array(TO + to.length);
+    for (const id of this.source.wholes(first, end)) {
+      const i = id - first;
+      data[i >> 5] |= 1 << (i & 31);
+    }
+    for (let i = 0, at = 0; i < counts.length; i++) {
+      at += counts[i];
+      data[ENDS + (i >> 1)] |= at << ((i & 1) << 4);
+    }
+    data.set(to, TO);
+    return { first, data, bytes: BLOCK_HEAD + data.byteLength };
   }
 }
 
-/** Rows `from[i] → to[i]`, in the order they are read. */
-export interface LinkRows {
-  readonly from: Int32Array;
-  readonly to: Int32Array;
+/** Where the rows of the `place`-th node and relation of a block end. */
+function endOf(data: Int32Array, place: number): number {
+  return data[ENDS + (place >> 1)] >>> ((place & 1) << 4) & 0xffff;
 }
-
-/** Rows kept unpacked: past them it is packed again, on the next climb. */
-const SINCE_MAX = 100_000;

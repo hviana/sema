@@ -298,7 +298,7 @@ test("a store trained under any cache budget is the same store", async () => {
     pendingGistBytes: 1,
     bytesCacheMax: 1,
     recCacheBytes: 1,
-    chainCacheBytes: 1,
+    graphCacheBytes: 1,
   };
   const train = async (opts) => {
     const m = new Mind({
@@ -515,23 +515,26 @@ test("a content-length hit records its use without rewriting the memo", async ()
 });
 
 test("the graph in memory is the graph in the store, whatever was written since", async () => {
-  // Beside a store with no budget for it, whose every link and node is read from
+  // Beside a store with room for a block or two, where each makes another leave,
+  // and one with none, whose every link and node is read from
   // the backend: the same rows, the same runs and the same answers, deposit after
-  // deposit, with the links packed by the first climb and written along since.
-  const stores = [undefined, 0].map((graphCacheBytes) =>
+  // deposit, each block read as it is asked for and again once it is written.
+  const stores = [undefined, 2_000, 0].map((graphCacheBytes) =>
     new SQliteStore({ path: ":memory:", D: 256, graphCacheBytes })
   );
   const minds = stores.map((store) => new Mind({ seed: 7, store }));
   const names = "ada alan grace kurt emmy alonzo haskell edsger barbara"
     .split(" ");
   const towns = ["london", "york", "paris"];
+  const same = (told, what) =>
+    told.forEach((one) => assert.equal(one, told[0], what));
   const agree = (when) => {
     const top = stores[0].nodeCount();
-    assert.equal(stores[1].nodeCount(), top);
+    same(stores.map((s) => s.nodeCount()), when);
     for (let id = -256; id < top; id++) {
-      const [held, read] = stores.map((s) =>
+      const rows = stores.map((s) =>
         JSON.stringify([
-          ...[1, 2, 1000].flatMap((n) => [
+          ...[1, 2, 64, 65, Infinity].flatMap((n) => [
             s.parentsFirst(id, n),
             s.nextFirst(id, n),
             s.prevFirst(id, n),
@@ -548,16 +551,16 @@ test("the graph in memory is the graph in the store, whatever was written since"
           Array.from(s.bytesPrefix(id, 9)),
         ])
       );
-      assert.equal(held, read, `node ${id}, ${when}`);
+      same(rows, `node ${id}, ${when}`);
     }
   };
   const ask = async (q, when) => {
-    const [held, read] = await Promise.all(minds.map(async (m) => {
+    const told = await Promise.all(minds.map(async (m) => {
       const steps = [];
       const said = await m.respondText(q, (s) => steps.push(s));
       return JSON.stringify([said, steps]);
     }));
-    assert.equal(held, read, `${q}, ${when}`);
+    same(told, `${q}, ${when}`);
   };
   for (const [i, name] of names.entries()) {
     const town = towns[i % towns.length];

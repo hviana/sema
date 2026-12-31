@@ -33,7 +33,16 @@ import type { StoreConfig } from "./config.js";
 import type { Meter } from "./meter.js";
 import { concatBytes, hashOf, latin1, SpanHashes } from "./bytes.js";
 import { IdSet } from "./idset.js";
-import { countAhead, type LinkRows, Topology } from "./links.js";
+import { type BlockRoom, blockRoom } from "./blocks.js";
+import {
+  countAhead,
+  type LinkRows,
+  Links,
+  NEXT,
+  PARENTS,
+  PREV,
+  type Relation,
+} from "./links.js";
 import { type NodeBlock, Records } from "./records.js";
 
 /** A node id: a dense, non-negative integer assigned in creation order, or a
@@ -60,12 +69,6 @@ const RESONATE_CACHE_MAX = 4096;
 const NAMED = 6;
 /** Most of {@link AbstractStore._shortIds}: some 4 MB. */
 const SHORT_IDS = 100_000;
-
-/** `rows` written over `out` from `from` on; how many. */
-function over(out: NodeId[], from: number, rows: readonly NodeId[]): number {
-  for (let i = 0; i < rows.length; i++) out[from + i] = rows[i];
-  return rows.length;
-}
 
 /** The parents one page of containment has given ({@link Store.containersSlice}). */
 const distinct = new IdSet();
@@ -383,11 +386,7 @@ export interface Store {
    *  exactly ONE structural parent — and undefined where it is not.  Transparent
    *  nodes are invisible to the edge climb (they contribute no roots, no
    *  contexts and no branching), so a climber goes up through a run of
-   *  them without visiting any, where each visit is three probes.  Read in memory
-   *  where the links are ({@link Topology}); else kept for the store's LIFETIME
-   *  (reads are pure between writes), and dropped whenever a write could break
-   *  transparency: a node gaining a structural parent (fresh mint) or a
-   *  continuation edge (link). */
+   *  them without visiting any, where each visit is three probes. */
   above(id: NodeId): NodeId | undefined;
   /** Record a CONTAINMENT edge: `parent` is the smallest node of some deposit
    *  that holds the flat window `child` whole, though `child` is not among its
@@ -841,13 +840,17 @@ export abstract class AbstractStore implements Store {
   protected abstract _dbEdgeSrcExists(src: NodeId): boolean;
   protected abstract _dbEdgeDistinctSrcCount(): number;
 
-  // -- Both relations whole ({@link Topology}) --
-  /** How many rows each holds. */
-  protected abstract _dbLinkCounts(): { kids: number; edges: number };
-  /** Every (child, parent), each child's in the order its parents are read. */
-  protected abstract _dbKidRows(count: number): LinkRows;
-  /** Every (src, dst), in the order edges are read. */
-  protected abstract _dbEdgeRows(count: number): LinkRows;
+  // -- The links, for memory ({@link Links}) --
+  /** The first `limit` rows a relation has of the nodes in `[from, to)`, each
+   *  node's together and in the order they are read. */
+  protected abstract _dbLinkRows(
+    of: Relation,
+    from: NodeId,
+    to: NodeId,
+    limit: number,
+  ): LinkRows;
+  /** The wholes in `[from, to)`. */
+  protected abstract _dbWholes(from: NodeId, to: NodeId): NodeId[];
   /** The block of nodes from `first` on, or null where one of them is missing. */
   protected abstract _dbNodeBlock(first: NodeId): NodeBlock | null;
 
@@ -1025,22 +1028,13 @@ export abstract class AbstractStore implements Store {
    *  node once written is that one for good. */
   private _shortIds!: BoundedMap<number, NodeId>;
 
-  /** {@link Store.above}'s answers (null: not transparent), valid for the
-   *  store's lifetime BETWEEN writes: any write that could break a node's
-   *  transparency (a fresh mint inserting kid rows, a link inserting an edge)
-   *  drops the whole cache — see the two invalidation sites.  Regenerable. */
-  protected _aboveMemo!: BoundedMap<NodeId, NodeId | null>;
+  // ── The graph in memory ────────────────────────────────────────────────
 
-  // ── The links in memory ────────────────────────────────────────────────
-
-  /** Both relations, packed on the first climb and written along with the
-   *  store: undefined until then, null where they pass their budget and every
-   *  read goes to the backend.  Only a climb packs them: a store being trained
-   *  never climbs. */
-  private _topology: Topology | null | undefined = undefined;
-  /** The nodes themselves, in what the links leave of the budget. */
+  /** The links and the nodes, in one room, from the first climb on: a store
+   *  being trained never climbs, and reads the backend. */
+  private _links: Links | null = null;
   private _records: Records | null = null;
-  private readonly graphCacheBytes: number;
+  private readonly _room: BlockRoom;
 
   // ── Edge-source-count cache ────────────────────────────────────────────
 
@@ -1059,7 +1053,7 @@ export abstract class AbstractStore implements Store {
     this.efSearch = config.efSearch;
     this.batchSize = config.batchSize;
     this.compactEveryNWrites = config.compactEveryNWrites;
-    this.graphCacheBytes = config.graphCacheBytes;
+    this._room = blockRoom(config.graphCacheBytes);
     this._bytesCache = new BoundedMap(
       config.bytesCacheMax,
       (v) => v.byteLength,
@@ -1085,12 +1079,6 @@ export abstract class AbstractStore implements Store {
     this._shortIds = new BoundedMap<number, NodeId>(
       SHORT_IDS,
       undefined,
-      "lru",
-      "clock",
-    );
-    this._aboveMemo = new BoundedMap<NodeId, NodeId | null>(
-      config.chainCacheBytes,
-      () => 32, // a map entry of two ids
       "lru",
       "clock",
     );
@@ -1453,59 +1441,77 @@ export abstract class AbstractStore implements Store {
 
   parentsFirst(id: NodeId, limit: number): NodeId[] {
     if (this.meter) this.meter.parentReads++;
-    return this._topology?.parents.first(id, limit) ??
+    return this._links?.first(PARENTS, id, limit) ??
       this._dbGetParentsFirst(id, limit);
   }
 
   parentsInto(id: NodeId, limit: number, out: NodeId[], from: number): number {
-    if (!this._topology) return over(out, from, this.parentsFirst(id, limit));
     if (this.meter) this.meter.parentReads++;
-    return this._topology.parents.into(id, limit, out, from);
+    return this._climbed().into(PARENTS, id, limit, out, from);
   }
 
   parentsExceed(id: NodeId, n: number): boolean {
     if (this.meter) this.meter.parentProbes++;
-    return this._topology
-      ? this._topology.parents.count(id, n + 1) > n
+    return this._links
+      ? this._links.count(PARENTS, id, n + 1) > n
       : this._dbParentsExceed(id, n);
   }
 
   hasParents(id: NodeId): boolean {
     if (this.meter) this.meter.parentProbes++;
-    return this._topology
-      ? this._topology.parents.count(id, 1) > 0
+    return this._links
+      ? this._links.count(PARENTS, id, 1) > 0
       : this._dbGetParentsFirst(id, 1).length > 0;
   }
 
-  /** The links packed, or null where they do not fit. */
-  private _packed(): Topology | null {
-    const top = this._nextId, { kids, edges } = this._dbLinkCounts();
-    const room = this.graphCacheBytes - Topology.bytes(top, kids, edges);
-    if (room < 0) return null;
-    this._records ??= new Records((first) => this._dbNodeBlock(first), room);
-    const links = new Topology(
-      top,
-      this._dbKidRows(kids),
-      this._dbEdgeRows(edges),
+  /** What a climb reads the links through. */
+  private _climbed(): Links {
+    if (this._links !== null) return this._links;
+    this._records = new Records(
+      (first) => this._dbNodeBlock(first),
+      this._room,
     );
-    this._dbEachWhole((id) => links.learn(id));
-    return links;
+    const singly = <T>(read: T): T => {
+      if (this.meter) this.meter.linkReads++;
+      return read;
+    };
+    const rows = (of: Relation, id: NodeId, limit: number): NodeId[] => {
+      // No node has more than there are nodes: an ask without bound has this one.
+      const most = Math.min(limit, this._nextId);
+      return of === PARENTS
+        ? this._dbGetParentsFirst(id, most)
+        : of === NEXT
+        ? this._dbGetNextEdgesFirst(id, most)
+        : this._dbGetPrevEdgesFirst(id, most);
+    };
+    return this._links = new Links(
+      {
+        rows: (of, id, limit) => singly(rows(of, id, limit)),
+        count: (of, id, limit) =>
+          singly(
+            of === PREV
+              ? this._dbPrevCount(id, Math.min(limit, this._nextId))
+              : rows(of, id, limit).length,
+          ),
+        block: (of, from, to, limit) => {
+          if (this.meter) this.meter.linkPages++;
+          return this._dbLinkRows(of, from, to, limit);
+        },
+        whole: (id) => singly(this._dbIsWhole(id)),
+        wholes: (from, to) => this._dbWholes(from, to),
+      },
+      this._room,
+      () => this._nextId,
+    );
   }
 
   above(id: NodeId): NodeId | undefined {
     if (this.meter) this.meter.aboveReads++;
-    if (this._topology === undefined) this._topology = this._packed();
-    if (this._topology !== null) return this._topology.through(id);
-    let up = this._aboveMemo.get(id);
-    if (up === undefined) {
-      // Through the existing probes: parents (derived) and edges (base) live in
-      // two files, so no one statement sees both as this session wrote them.
-      const ps = this.hasNext(id) || this.prevCount(id, 1) > 0
-        ? []
-        : this._dbGetParentsFirst(id, 2);
-      this._aboveMemo.set(id, up = ps.length === 1 ? ps[0] : null);
-    }
-    return up ?? undefined;
+    const links = this._climbed();
+    return links.count(NEXT, id, 1) === 0 && links.count(PREV, id, 1) === 0 &&
+        links.count(PARENTS, id, 2) === 1
+      ? links.first(PARENTS, id, 1)[0]
+      : undefined;
   }
 
   // ── Containment ────────────────────────────────────────────────────────
@@ -1654,19 +1660,11 @@ export abstract class AbstractStore implements Store {
     // every branch, so its parent set is the corpus-sized hub the climb's
     // saturation guard discards unread.
     if (kids) {
-      // Kid rows change parent counts — a child whose parent set grows from
-      // one is no longer transparent, so every cached chain that hopped
-      // through it is stale.  Which chains those are is unknowable without a
-      // reverse index, so the WHOLE cache drops (writes come in training
-      // bursts where the cache is cold anyway; queries rebuild it lazily).
-      this._aboveMemo.clear();
       // Its length is known: memoized.
       this._lenCache.set(id, blen);
       for (const c of kids) {
         if (c < 0 && c >= -256) continue;
-        if (this._dbInsertKid(c, id) && this._topology?.hold(c, id) === false) {
-          this._topology = undefined;
-        }
+        if (this._dbInsertKid(c, id)) this._links?.drop(c);
       }
     }
     if (leaf) this._bytesCache.set(id, new Uint8Array(leaf));
@@ -1828,8 +1826,7 @@ export abstract class AbstractStore implements Store {
     this._dbCommitTx();
     // The in-memory mirrors of derived state.
     this._pendingGist.clear();
-    this._aboveMemo.clear();
-    this._topology = undefined;
+    this._links?.clear();
     this._contentBuffer = [];
     this._bufferedIds.clear();
     this._haloBuffer.clear();
@@ -1841,7 +1838,7 @@ export abstract class AbstractStore implements Store {
   /** {@link Store.rebuildStructure} */
   async rebuildStructure(): Promise<void> {
     await this._ensureReady();
-    this._topology = undefined;
+    this._links?.clear();
     this._dbBeginTx();
     // The same rows the mint writes: one per stored child, byte atoms never
     // (a byte belongs to nearly every branch, see `_dbInsertKid`'s caller).
@@ -1923,20 +1920,9 @@ export abstract class AbstractStore implements Store {
     if (this._edgeSrcCount >= 0 && !this._edgeSrcExists(from)) {
       this._edgeSrcCount++;
     }
-    // An edge breaks the transparency of both endpoints — drop cached chains
-    // (same reasoning as the kid-row invalidation in put).
-    this._aboveMemo.clear();
-    const links = this._topology;
-    if (links && !inherited && this._dbInherited(from, to)) {
-      links.unlink(from, to);
-    }
-    const told = (a: NodeId, b: NodeId) => !this._dbInherited(a, b);
-    if (
-      this._dbInsertEdge(from, to, inherited) &&
-      links?.link(from, to, inherited ? undefined : told) === false
-    ) {
-      this._topology = undefined;
-    }
+    this._dbInsertEdge(from, to, inherited);
+    this._links?.drop(from);
+    this._links?.drop(to);
   }
 
   next(id: NodeId): NodeId[] {
@@ -1951,8 +1937,8 @@ export abstract class AbstractStore implements Store {
   }
 
   private _edgeSrcExists(id: NodeId): boolean {
-    return this._topology
-      ? this._topology.next.count(id, 1) > 0
+    return this._links
+      ? this._links.count(NEXT, id, 1) > 0
       : this._dbEdgeSrcExists(id);
   }
 
@@ -1963,7 +1949,7 @@ export abstract class AbstractStore implements Store {
 
   nextFirst(id: NodeId, limit: number): NodeId[] {
     if (this.meter) this.meter.edgeReads++;
-    return this._topology?.next.first(id, limit) ??
+    return this._links?.first(NEXT, id, limit) ??
       this._dbGetNextEdgesFirst(id, limit);
   }
 
@@ -1975,19 +1961,18 @@ export abstract class AbstractStore implements Store {
 
   prevFirst(id: NodeId, limit: number): NodeId[] {
     if (this.meter) this.meter.prevReads++;
-    return this._topology?.prev.first(id, limit) ??
+    return this._links?.first(PREV, id, limit) ??
       this._dbGetPrevEdgesFirst(id, limit);
   }
 
   prevInto(id: NodeId, limit: number, out: NodeId[], from: number): number {
-    if (!this._topology) return over(out, from, this.prevFirst(id, limit));
     if (this.meter) this.meter.prevReads++;
-    return this._topology.prev.into(id, limit, out, from);
+    return this._climbed().into(PREV, id, limit, out, from);
   }
 
   prevCount(id: NodeId, limit: number): number {
     if (this.meter) this.meter.prevProbes++;
-    return this._topology?.prev.count(id, limit) ??
+    return this._links?.count(PREV, id, limit) ??
       this._dbPrevCount(id, limit);
   }
 
@@ -2017,14 +2002,14 @@ export abstract class AbstractStore implements Store {
 
   learntWhole(id: NodeId): boolean {
     if (this.meter) this.meter.wholeProbes++;
-    return this._topology?.whole(id) ?? this._dbIsWhole(id);
+    return this._links?.whole(id) ?? this._dbIsWhole(id);
   }
 
   async markWhole(id: NodeId): Promise<void> {
     await this._ensureReady();
     this._dbBeginTx();
     this._dbMarkWhole(id);
-    this._topology?.learn(id);
+    this._links?.drop(id);
   }
 
   halo(id: NodeId): Vec | null {

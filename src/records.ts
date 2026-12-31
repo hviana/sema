@@ -4,8 +4,9 @@
 // right for as long as the store is open.  A question reads tens of thousands,
 // hardly any twice, each a point read and a row decoded: a cache of the nodes
 // read holds none of the next, and a block of their neighbours costs what a few
-// of them do.
+// of them do (blocks.ts).
 
+import { type BlockRoom, Blocks, type Held, NODES } from "./blocks.js";
 import {
   flatBytesKids,
   type NodeId,
@@ -48,30 +49,34 @@ export function nodeOf(id: NodeId, kind: number, bytes: Uint8Array): NodeRec {
     : { id, leaf: null, kids: unpackKids(bytes) };
 }
 
-export class Records {
-  /** By block: null where it was not read whole, or found no room. */
-  private readonly blocks: Array<
-    { ends: Uint32Array; data: Uint8Array } | null
-  > = [];
+/** {@link RECORD_BLOCK} nodes, each one's bytes ending where `ends` says. */
+interface RecordBlock extends Held {
+  readonly ends: Uint32Array;
+  readonly data: Uint8Array;
+}
 
-  /** `read` gives the nodes from an id on, where all of them are there, and
-   *  `room` is the bytes they may take. */
+export class Records {
+  private readonly blocks: Blocks<RecordBlock>;
+
+  /** `read` gives the nodes from an id on, where all of them are there. */
   constructor(
     private readonly read: (from: NodeId) => NodeBlock | null,
-    private room: number,
-  ) {}
+    room: BlockRoom,
+  ) {
+    this.blocks = new Blocks(
+      room,
+      NODES,
+      RECORD_BLOCK,
+      (first) => this.hold(first),
+    );
+  }
 
-  /** The node, or undefined where its block is not held.  `top` is the first id
-   *  not written yet: a block is read once all of its nodes are. */
+  /** The node, or undefined where it is to be read singly.  `top` is the first id
+   *  not written yet. */
   get(id: NodeId, top: NodeId): NodeRec | undefined {
-    const at = Math.floor(id / RECORD_BLOCK), first = at * RECORD_BLOCK;
-    let block = this.blocks[at];
-    if (block === undefined) {
-      if (first + RECORD_BLOCK > top) return undefined;
-      this.blocks[at] = block = this.hold(first);
-    }
-    if (block === null) return undefined;
-    const i = id - first, end = block.ends[i + 1];
+    const block = this.blocks.of(id, top);
+    if (block === undefined) return undefined;
+    const i = id - Math.floor(id / RECORD_BLOCK) * RECORD_BLOCK, end = block.ends[i + 1];
     return nodeOf(
       id,
       end & KIND,
@@ -79,14 +84,17 @@ export class Records {
     );
   }
 
-  private hold(first: NodeId) {
-    const block = this.room > 0 ? this.read(first) : null;
+  private hold(first: NodeId): RecordBlock | null {
+    const block = this.read(first);
     if (block === null) return null;
     const ends = new Uint32Array(RECORD_BLOCK + 1);
     for (let i = 0; i < RECORD_BLOCK; i++) {
       ends[i + 1] = (ends[i] >> KIND_BITS << KIND_BITS) + block.sizes[i];
     }
-    this.room -= ends.byteLength + block.data.length;
-    return { ends, data: block.data };
+    return {
+      ends,
+      data: block.data,
+      bytes: ends.byteLength + block.data.length,
+    };
   }
 }

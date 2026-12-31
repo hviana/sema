@@ -140,8 +140,8 @@ Maintenance is incremental:
    re-implement dedup or batching. Nothing derived may enter the base.
 2. Keep the `*First`/`*Slice` methods as real `LIMIT ?` queries, and keep `has*`
    and counts as point probes. Never materialise a list and then slice it. The
-   relations read whole (`_dbKidRows`, `_dbEdgeRows`) give each id's rows in the
-   order its `LIMIT` read does, or a climb in memory is another climb.
+   links of a block of ids (`_dbLinkRows`) come each id's together, in the order
+   its `LIMIT` read gives them, or a climb in memory is another climb.
 3. Run the whole suite with your store substituted.
 
 ## Pins

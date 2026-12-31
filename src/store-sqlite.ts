@@ -42,7 +42,7 @@ import {
   unpackKids,
 } from "./store.js";
 import { DEFAULT_CONFIG, type StoreConfig } from "./config.js";
-import type { LinkRows } from "./links.js";
+import { type LinkRows, NEXT, PARENTS, type Relation } from "./links.js";
 import {
   BRANCH,
   FLAT,
@@ -268,11 +268,8 @@ function bloomLog2For(n: number): number {
  *  on-disk footprint. */
 const BLOOM_PERSIST_MIN_NODES = 65_536;
 
-/** Keys read at once where a relation is read whole. */
-const LINK_BLOCK = 1024;
-
-/** Where the edges a form inherited start in `edge.seq`: past as many as the
- *  packed links can number (links.ts). */
+/** Where the edges a form inherited start in `edge.seq`: past any place an
+ *  edge told can have. */
 const INHERITED = 2 ** 32;
 
 /** How large a write-ahead log may grow before the writer ends it, under a
@@ -353,7 +350,6 @@ export class SQliteStore extends AbstractStore implements Store {
       pendingGistBytes: opts.pendingGistBytes ?? d.pendingGistBytes,
       vectorCacheMb: opts.vectorCacheMb ?? d.vectorCacheMb,
       sqliteCacheMb: opts.sqliteCacheMb ?? d.sqliteCacheMb,
-      chainCacheBytes: opts.chainCacheBytes ?? d.chainCacheBytes,
       graphCacheBytes: opts.graphCacheBytes ?? d.graphCacheBytes,
     };
     const D = opts.D ?? 1024;
@@ -1571,57 +1567,43 @@ export class SQliteStore extends AbstractStore implements Store {
     }
   }
 
-  /** {@link AbstractStore._dbLinkCounts} */
-  protected _dbLinkCounts(): { kids: number; edges: number } {
-    const count = (db: DatabaseSync, table: string) =>
-      (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number })
-        .n;
-    return {
-      kids: count(this.derived!, "kid"),
-      edges: count(this.sqlite!, "edge"),
-    };
-  }
+  private readonly _selLinkRows: any[] = [];
 
-  /** {@link AbstractStore._dbKidRows} */
-  protected _dbKidRows(count: number): LinkRows {
-    return this.linkRows(this.derived!, "kid", "child", "parent", count);
-  }
-
-  /** {@link AbstractStore._dbEdgeRows} */
-  protected _dbEdgeRows(count: number): LinkRows {
-    return this.linkRows(this.sqlite!, "edge", "src", "dst", count, "seq");
-  }
-
-  /** The `count` rows of a relation in the order of `key`, handed over a block
-   *  of keys at a time: a row at a time, handing them over is most of the cost. */
-  private linkRows(
-    db: DatabaseSync,
-    table: string,
-    from: string,
-    to: string,
-    count: number,
-    key = from,
+  /** {@link AbstractStore._dbLinkRows}: handed over as one value, for a row at a
+   *  time, handing them over is most of the cost. */
+  protected _dbLinkRows(
+    of: Relation,
+    from: NodeId,
+    to: NodeId,
+    limit: number,
   ): LinkRows {
-    const rows = { from: new Int32Array(count), to: new Int32Array(count) };
-    const block = db.prepare(
-      `SELECT json_group_array(a), json_group_array(b) FROM (SELECT ${from} ` +
-        `AS a, ${to} AS b FROM ${table} WHERE ${key} >= ? AND ${key} < ? ` +
-        `ORDER BY ${key}, ${to})`,
-    );
-    block.setReturnArrays(true);
-    const onward = db.prepare(
-      `SELECT MIN(${key}) AS k FROM ${table} WHERE ${key} >= ?`,
-    );
-    for (let at = 0, k = 0; at < count; k += LINK_BLOCK) {
-      const [a, b] = (block.get(k, k + LINK_BLOCK) as unknown as string[])
-        .map((ids) => JSON.parse(ids) as number[]);
-      // An empty block: the keys go on further along.
-      if (a.length === 0) k = (onward.get(k) as { k: number }).k - LINK_BLOCK;
-      rows.from.set(a, at);
-      rows.to.set(b, at);
-      at += a.length;
+    let select = this._selLinkRows[of];
+    if (select === undefined) {
+      const [db, table, id, row, order] = of === PARENTS
+        ? [this.derived!, "kid", "child", "parent", "parent"] as const
+        : of === NEXT
+        ? [this.sqlite!, "edge", "src", "dst", "seq"] as const
+        : [this.sqlite!, "edge", "dst", "src", "seq"] as const;
+      select = this._selLinkRows[of] = db.prepare(
+        `SELECT json_group_array(a), json_group_array(b) FROM (SELECT ${id} ` +
+          `AS a, ${row} AS b FROM ${table} WHERE ${id} >= ? AND ${id} < ? ` +
+          `ORDER BY ${id}, ${order} LIMIT ?)`,
+      );
+      select.setReturnArrays(true);
     }
-    return rows;
+    const [a, b] = select.get(from, to, limit) as [string, string];
+    return { from: JSON.parse(a), to: JSON.parse(b) };
+  }
+
+  private _selWholes: any = null;
+
+  /** {@link AbstractStore._dbWholes} */
+  protected _dbWholes(from: NodeId, to: NodeId): NodeId[] {
+    this._selWholes ??= this.sqlite!.prepare(
+      "SELECT id FROM whole WHERE id >= ? AND id < ?",
+    );
+    return (this._selWholes.all(from, to) as Array<{ id: number }>)
+      .map((r) => r.id);
   }
 
   /** {@link AbstractStore._dbEachWhole} */

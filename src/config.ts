@@ -65,19 +65,10 @@ export interface StoreConfig {
    *  at 0 they are not.  A PURE latency knob — correctness and result identical
    *  at any value. */
   sqliteCacheMb: number;
-  /** Max bytes of transparent-chain steps ({@link Store.above}) cached for the
-   *  store's lifetime (~32 bytes per node asked).  Valid until any write
-   *  could break a node's transparency (a new structural parent or a new
-   *  continuation edge), when the whole cache is dropped — writes happen in
-   *  training bursts, reads in read-only query phases, so the cache pays for
-   *  itself exactly where it matters.  Regenerable; a miss probes again.  Not
-   *  used while the links are in memory. */
-  chainCacheBytes: number;
-  /** The most the graph may take in memory.  Its links first ({@link Topology}:
-   *  12 bytes a node, 4 a parent and 8 an edge), packed on the first climb, all
-   *  or none; and in what they leave its nodes ({@link Records}: 4 bytes each
-   *  and their own), a block as one of it is read, until it is full.  What does
-   *  not fit is read from the backend. */
+  /** The most the graph may take in memory, its links ({@link Links}) and its
+   *  nodes ({@link Records}): blocks of ids, read as one of theirs is first asked
+   *  for, the least used making room.  What is not in memory is read from the
+   *  backend.  A PURE latency knob, as {@link sqliteCacheMb}. */
   graphCacheBytes: number;
 }
 
@@ -138,7 +129,6 @@ export const DEFAULT_CONFIG: MindConfig = {
     pendingGistBytes: 16_000_000,
     vectorCacheMb: 64,
     sqliteCacheMb: 64,
-    chainCacheBytes: 16_000_000,
     graphCacheBytes: 512_000_000,
   },
 };
@@ -188,8 +178,6 @@ export function resolveConfig(
         DEFAULT_CONFIG.store.vectorCacheMb,
       sqliteCacheMb: opts.store?.sqliteCacheMb ??
         DEFAULT_CONFIG.store.sqliteCacheMb,
-      chainCacheBytes: opts.store?.chainCacheBytes ??
-        DEFAULT_CONFIG.store.chainCacheBytes,
       graphCacheBytes: opts.store?.graphCacheBytes ??
         DEFAULT_CONFIG.store.graphCacheBytes,
     },

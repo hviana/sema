@@ -146,3 +146,59 @@ test("a candidate is asked how common only what decides it", async () => {
     );
   }
 });
+
+// A graph outgrows any memory, so what is kept of it is what is being asked for:
+// were it kept whole or not at all, a store would answer from memory until the
+// deposit that no longer fits, and from then on ask the backend for every link of
+// every climb.
+test("a graph that outgrows its memory is still climbed in it", async () => {
+  const says = "ka lo mi ru te sa vo ne pi du ba ze".split(" ");
+  let seed = 1;
+  const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const name = () => says[pick(12)] + says[pick(12)] + says[pick(12)];
+  const facts = Array.from({ length: 1000 }, () => {
+    const who = `${name()} ${name()}`;
+    return [who, `Where was ${who} born?`, `${who} was born in ${name()}.`];
+  });
+  const cost = async (graphCacheBytes) => {
+    const store = new SQliteStore({ path: ":memory:", graphCacheBytes });
+    const mind = new Mind({ seed: 7, store, profile: true });
+    await mind.ingest(facts.map(([, ask, told]) => [ask, told]));
+    const answers = [];
+    let asked = 0, read = 0;
+    for (
+      const q of [
+        facts[3][1],
+        `where was ${facts[200][0]} born?`,
+        `Who was born in ${facts[9][2].split(" in ")[1]}`,
+        `Tell me where ${facts[500][0]} was born`,
+      ]
+    ) {
+      answers.push(await mind.respondText(q));
+      const c = mind.lastCost.counters;
+      for (
+        const links of [
+          "parentReads",
+          "parentProbes",
+          "prevReads",
+          "prevProbes",
+          "edgeReads",
+          "edgeProbes",
+          "wholeProbes",
+          "aboveReads",
+        ]
+      ) asked += c[links] ?? 0;
+      read += (c.linkReads ?? 0) + (c.linkPages ?? 0);
+    }
+    await store.close();
+    return { answers, asked, read };
+  };
+  const [all, part] = await Promise.all([cost(512_000_000), cost(80_000)]);
+  assert.deepEqual(part.answers, all.answers);
+  assert.equal(part.asked, all.asked, "the same climbs");
+  assert.ok(part.read > all.read, "the graph is more than the smaller room");
+  assert.ok(
+    part.read < part.asked / 2,
+    `${part.asked} links asked for, ${part.read} reads of the backend`,
+  );
+});
