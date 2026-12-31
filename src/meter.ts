@@ -189,6 +189,10 @@ export class Meter {
   /** Nodes popped and examined by `edgeAncestors` ascents — the climb's
    *  inner loop, and the thing `hubBound` is supposed to be bounding. */
   ancestorVisits = 0;
+  /** Those ascents begun, and the ones that ended in "too common": each of these
+   *  visited √N contexts to say it. */
+  reaches = 0;
+  reachesSaturated = 0;
   /** Forms counted above a node, asked how common it is (`formsHolding`), and
    *  the nodes those counts visited: what commonality costs, where
    *  {@link ancestorVisits} is what reach costs. */
@@ -196,6 +200,9 @@ export class Meter {
   formVisits = 0;
 
   // ── Mind: matching & search ─────────────────────────────────────────────
+  /** Facts of one form read against the question to tell which of them it asks
+   *  (choice.ts, `saidApart`). */
+  factsTold = 0;
   /** `alignGraded` / `alignRuns` invocations. */
   alignments = 0;
   /** Σ (query bytes × context bytes) over those alignments — the alignment

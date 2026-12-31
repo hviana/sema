@@ -202,3 +202,47 @@ test("a graph that outgrows its memory is still climbed in it", async () => {
     `${part.asked} links asked for, ${part.read} reads of the backend`,
   );
 });
+
+// A form has as many facts as were told of it, and by chance a question writes a
+// scrap of each: laid each on every other, to say which the question asks, what is
+// told of one thing costs its square, and of a common form the corpus.
+test("the facts told of one form are not each laid on every other", async () => {
+  let seed = 5;
+  const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const word = (n) =>
+    Array.from({ length: n }, () => "bdfgklmnprstvz"[pick(14)] + "aeiou"[pick(5)])
+      .join("");
+  const kinds = Array.from({ length: 40 }, () => word(9));
+  const facts = kinds.map((kind) => `the ${kind} of Mira Vale is ${word(3)}`);
+  const others = Array.from({ length: 1700 }, () => [word(5), word(5)]);
+  const scraps = kinds.map((kind) => kind.slice(7, 13));
+  const asked = async (n, question) => {
+    const mind = new Mind({
+      seed: 7,
+      store: new SQliteStore({ path: ":memory:" }),
+      profile: true,
+    });
+    await mind.ingest([
+      ...facts.slice(0, n).map((fact) => ["Mira Vale", fact]),
+      ...others,
+    ]);
+    const answer = await mind.respondText(question);
+    const { alignments } = mind.lastCost.phases.facts.counters;
+    await mind.store.close();
+    return { answer, alignments };
+  };
+  // Of all of them a scrap, and none is asked.
+  const sizes = [10, 20, 40], laid = [];
+  for (const n of sizes) {
+    laid.push((await asked(n, `Mira Vale: ${scraps.join(" ")}?`)).alignments);
+  }
+  const k = logLogSlope(sizes, laid);
+  assert.ok(k < 1.3, `alignments ${laid.join(" → ")}: exponent ${k.toFixed(2)}`);
+  // One is, beside a scrap of each other.
+  scraps.splice(7, 1);
+  const { answer } = await asked(
+    40,
+    `what is the ${kinds[7]} of Mira Vale, ${scraps.join(" ")}?`,
+  );
+  assert.equal(answer, facts[7]);
+});

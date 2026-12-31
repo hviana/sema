@@ -194,9 +194,9 @@ export function chooseNext(
  *  and no such part of the other.  What they all say — the subject, a template —
  *  is no difference between them, and a scrap of a part is none of it.  Of the
  *  facts that write the same bytes of the question, the shortest speaks for them
- *  — it says the least that is not asked — so each is read against as many as the
- *  question is written of in different ways, and the pass is linear in the
- *  facts. */
+ *  — it says the least that is not asked.  A question asks few
+ *  things at once, and one that tells is enough: a fact is laid on the `W` the
+ *  question says most of, so the pass is linear in the facts. */
 function saidApart(
   ctx: MindContext,
   facts: readonly number[],
@@ -218,7 +218,7 @@ function saidApart(
     };
   });
   type Fact = typeof told[number];
-  const says = (x: Fact, y: Fact): boolean =>
+  const goesPast = (x: Fact, y: Fact): boolean =>
     unexplainedSpans(
       x.form.length,
       orderedRuns(ctx, x.form, y.form).map(({ qs, qe }): Span => [qs, qe]),
@@ -228,15 +228,21 @@ function saidApart(
       const { held, owed } = standing(content, [part], x.said, damageLeaves);
       return held > 0 && held >= owed;
     });
-  const tells = (x: Fact, y: Fact): boolean => says(x, y) && !says(y, x);
+  const tells = (x: Fact, y: Fact): boolean => goesPast(x, y) && !goesPast(y, x);
   const speak = new Map<string, Fact>();
   for (const x of told) {
     if (x.asked.length === 0) continue; // it writes nothing asked: it tells none
     const key = x.asked.join(";"), y = speak.get(key);
     if (y === undefined || x.form.length < y.form.length) speak.set(key, x);
   }
+  const says = saysIn(asked.bytes);
+  const speakers = [...speak.values()]
+    .map((x) => ({ x, most: says(x.asked) }))
+    .sort((a, b) => b.most - a.most || a.x.form.length - b.x.form.length)
+    .slice(0, W).map(({ x }) => x);
+  if (ctx.meter) ctx.meter.factsTold += told.length;
   const apart = told.filter((y) =>
-    ![...speak.values()].some((x) => x !== y && tells(x, y))
+    !speakers.some((x) => x !== y && tells(x, y))
   );
   return new Map(
     (apart.length > 0 ? apart : told).map((y) => [y.id, y.asked]),
@@ -470,10 +476,13 @@ function askedEntry(
     return hit.entry;
   }
   let entry = askedContinuationsImpl(ctx, id, nx, asked);
-  // Named alike, or by nothing but its use, the facts are read themselves.
+  // Named alike, or by nothing but its use, the facts are read themselves, unless
+  // there are as many as a read may give: some may have been cut off.
   const alike = entry.named === null || entry.byUse ? nx : entry.named;
-  if (alike.length > 1) {
-    const named = saidApart(ctx, alike, asked);
+  if (alike.length > 1 && alike.length < readAllowance(ctx)) {
+    const named = ctx.meter
+      ? ctx.meter.timeSync("facts", () => saidApart(ctx, alike, asked))
+      : saidApart(ctx, alike, asked);
     // By the facts alone the question names nothing `id` only inherits: they
     // tell what was told of others apart, and it writes none of those.
     const names = entry.named !== null ||

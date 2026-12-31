@@ -31,7 +31,9 @@ the public path: `new Mind({ profile: true })`, then `mind.lastCost`
 5. **A shared analysis has its own phase.** Phases are charged with
    `meter.time(phase, fn)`, or with `timeSync` for synchronous layers, so the
    profiled path never awaits where the unprofiled path does not.
-   `Precomputed.shared` gives each shared analysis its own phase. Otherwise the
+   `Precomputed.shared` gives each shared analysis its own phase; so have the
+   judging of what is proposed (`judge`), the facts of a form told apart
+   (`facts`) and the choice of a next step (`pivots`). Otherwise the
    profile would read "`cast.floor` costs 2 s" when the cost was the consensus
    climb, run on everyone's behalf.
 

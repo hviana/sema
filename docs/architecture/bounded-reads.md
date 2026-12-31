@@ -63,4 +63,5 @@ nothing in `src/` calls them.
   reads is bounded, not just their size.
 - `test/90` — the connector probe reads by the query's length, not by the learnt
   continuation's.
-- `test/119` — the derivation's work is flat in `N` for a byte-identical answer.
+- `test/119` — the derivation's work is flat in `N` for a byte-identical answer,
+  and linear in the facts told of one form.

@@ -387,7 +387,11 @@ export async function think(
   const judged = async (proposals: MechanismResult[]): Promise<Judged[]> => {
     const out: Judged[] = [];
     for (const r of proposals) {
-      const j = r.bytes.length === 0 ? null : await judge(ctx, query, pre, r);
+      const j = r.bytes.length === 0
+        ? null
+        : meter
+        ? await meter.time("judge", () => judge(ctx, query, pre, r))
+        : await judge(ctx, query, pre, r);
       if (j !== null) out.push(j);
     }
     return out;

@@ -382,6 +382,7 @@ export function climbOf(
     return reach;
   }
 
+  if (ctx.meter) ctx.meter.reaches++;
   const bound = boundFor(contextCount);
   // Read before this climb begins: it makes one of its own.
   const above = isLinked(ctx, id) ? null : formsWriting(ctx, id, bound);
@@ -497,6 +498,7 @@ export function climbOf(
   }
 
   if (over) return OVER;
+  if (saturated && ctx.meter) ctx.meter.reachesSaturated++;
   // AN ABSTENTION GIVES ITS VERDICT ALONE.  A saturated climb gathered up to
   // √N roots on its way to deciding, and no reader reads them — only that it
   // saturated, and the contexts it had counted.  Kept, they made each common form

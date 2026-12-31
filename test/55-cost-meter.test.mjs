@@ -217,6 +217,8 @@ test("9b. every phase reports the work done inside it, and phases nest", async (
   // the property that makes the deltas readable as attribution.
   const think = phases["think"];
   assert.ok(think, "think is a phase");
+  // What is proposed is judged whoever proposed it, in no mechanism's phase.
+  assert.ok(phases.judge.calls > 0, "judging is a phase");
   for (const [name, p] of Object.entries(phases)) {
     if (name === "think" || name === "articulate") continue;
     for (const [k, v] of Object.entries(p.counters)) {
@@ -533,8 +535,12 @@ test("16. the climb's own search is timed", async () => {
   const mind = new Mind({ seed: 7, store, profile: true });
   await mind.ingest(CORPUS);
   await mind.respondText("capital of France and the tallest tower in Paris");
-  const phases = mind.lastCost.phases;
+  const { phases, counters } = mind.lastCost;
   await store.close();
+  // An ascent visits a node at least, and one that is too common is an ascent.
+  assert.ok(counters.reaches > 0);
+  assert.ok(counters.ancestorVisits >= counters.reaches);
+  assert.ok((counters.reachesSaturated ?? 0) <= counters.reaches);
 
   const sibling = phases["climb.voteRegions"];
   assert.ok(

@@ -307,6 +307,27 @@ export function walkLayer(
   const echoes = (product: Uint8Array): boolean =>
     restates(query, product, 0, { equate: ctx.canon, proper: true });
 
+  /** The things `cur` holds a step may be taken from; the first the question
+   *  names a step of; and that one, or else the first whose step tells a part of
+   *  it nothing told yet. */
+  const pivotsFor = (cur: Uint8Array, accounted: readonly Span[]): {
+    pivots: number[];
+    named?: number;
+    asked?: number;
+  } => {
+    const pivots = pivotsOf(ctx, cur, consumed, withheld).map((t) => t.id);
+    const tells = (id: number): boolean => {
+      const { to } = stepFrom(id);
+      return to !== undefined && pre.held.tellsPast(
+        read(ctx, to, phraseCap(query.length, ctx.space.maxGroup)),
+        products,
+        accounted,
+      );
+    };
+    const named = pivots.find((id) => stepFrom(id).named);
+    return { pivots, named, asked: named ?? pivots.find(tells) };
+  };
+
   const offer: Offer = async (d) => {
     if (!begun) {
       begun = true;
@@ -405,17 +426,9 @@ export function walkLayer(
     // pays from what is owed, by the law's own measure.
     consumeAll(curId);
     for (;;) {
-      const pivots = pivotsOf(ctx, cur, consumed, withheld).map((t) => t.id);
-      const asks = (id: number): boolean => stepFrom(id).named;
-      const tells = (id: number): boolean => {
-        const { to } = stepFrom(id);
-        return to !== undefined && pre.held.tellsPast(
-          read(ctx, to, phraseCap(query.length, ctx.space.maxGroup)),
-          products,
-          d.accounted,
-        );
-      };
-      const named = pivots.find(asks), asked = named ?? pivots.find(tells);
+      const { pivots, named, asked } = ctx.meter
+        ? ctx.meter.timeSync("pivots", () => pivotsFor(cur, d.accounted))
+        : pivotsFor(cur, d.accounted);
       const pivot = asked ?? pivots[0];
       if (pivot === undefined) {
         // THE ENUMERATION, DECLARED: only the layer knows that it has nothing
