@@ -31,12 +31,12 @@ import {
   getStructCache,
   leadsTo,
 } from "./traverse.js";
-import { chainReach, damageLeaves, phraseCap } from "../geometry.js";
+import { chainReach, damageLeaves, phraseCap, twoQuanta } from "../geometry.js";
 import { hubBound, hubCap, readAllowance } from "./scale.js";
-import { isHubAt, scaffoldSpans } from "./windows.js";
+import { framing, isHubAt, scaffoldSpans } from "./windows.js";
 import { indexOf } from "../bytes.js";
-import { offsetCanon, orderedRuns } from "./align.js";
-import { rNode } from "./trace.js";
+import { offsetCanon, orderedRuns, sharedStretches } from "./align.js";
+import { rItem, rNode } from "./trace.js";
 import { read, resolve } from "./primitives.js";
 
 // ── Edge disambiguation ──────────────────────────────────────
@@ -187,48 +187,89 @@ export function chooseNext(
   return best;
 }
 
-/** Of several facts told of one form, those `asked` does not tell another from,
- *  by what of it is asked still (`index`: a walk's own answer has said the rest):
- *  a fact is told from another when `asked` writes, but for damage
- *  ({@link standing}, {@link damageLeaves}), a part of it the other does not say,
- *  and no such part of the other.  What they all say — the subject, a template —
- *  is no difference between them, and a scrap of a part is none of it.  Of the
- *  facts that write the same bytes of the question, the shortest speaks for them
- *  — it says the least that is not asked.  A question asks few
- *  things at once, and one that tells is enough: a fact is laid on the `W` the
- *  question says most of, so the pass is linear in the facts. */
+/** Of several facts told of the form `of`, those `asked` does not tell another
+ *  from, by what of it is asked still (`index`: a walk's own answer has said the
+ *  rest): a fact is told from another when `asked` says more of what the other
+ *  does not say than the other way round.  Most is a part of it written, but for
+ *  damage ({@link standing}, {@link damageLeaves}); less, a run that is no chance,
+ *  wherever it stands (`What award did X receive?` of `The award received of X`).
+ *  What they all say — the subject, a template — is no difference between them.
+ *  Of the facts that write the same bytes of the question, the shortest speaks for
+ *  them — it says the least that is not asked.  A question asks few things at
+ *  once, and one that tells is enough: a fact is laid on the `W` the question says
+ *  most of, so the pass is linear in the facts. */
 function saidApart(
   ctx: MindContext,
+  of: number,
   facts: readonly number[],
   asked: { bytes: Uint8Array; index: WindowIndex },
 ): Map<number, Span[]> {
   const W = ctx.space.maxGroup, cap = phraseCap(asked.bytes.length, W);
   const open = indexedSpans(asked.bytes, asked.index, W);
+  // Less than two windows of what any question writes is chance: ` is `.
+  const isChance = ([s, e]: Span): boolean =>
+    e - s < twoQuanta(W) && framing(ctx, asked.bytes.subarray(s, e));
+  // What a stream says beside the form itself, wherever it writes it: every fact
+  // of the form says that.
+  const name = offsetCanon(ctx, read(ctx, of, cap));
+  const besides = (bytes: Uint8Array): Span[] =>
+    unexplainedSpans(
+      bytes.length,
+      unionSpans([
+        ...orderedRuns(ctx, bytes, name),
+        ...sharedStretches(ctx, bytes, name).filter((r) =>
+          r.len === name.length
+        ),
+      ].map(({ qs, qe }): Span => [qs, qe])),
+    );
+  const beside = besides(asked.bytes);
   const told = facts.map((id) => {
     const form = offsetCanon(ctx, read(ctx, id, cap));
-    const runs = orderedRuns(ctx, asked.bytes, form).flatMap(({ qs, qe, cs }) =>
-      clipped([[qs, qe]], open).map(([s, e]) => ({ s, e, at: cs + s - qs }))
-    );
+    const runs = orderedRuns(ctx, asked.bytes, form)
+      .filter(({ qs, qe }) => !isChance([qs, qe]))
+      .flatMap(({ qs, qe, cs }) =>
+        clipped([[qs, qe]], open).map(([s, e]) => ({ s, e, at: cs + s - qs }))
+      );
+    // In whatever order, two windows are none.
+    const apart = sharedStretches(ctx, asked.bytes, form)
+      .flatMap(({ qs, qe }) => clipped(clipped([[qs, qe]], open), beside))
+      .filter(([s, e]) => e - s >= twoQuanta(W));
     return {
       id,
       form,
+      apart,
+      writes: unionSpans(
+        besides(form).flatMap(([s, e]) =>
+          indexedSpans(asked.bytes, windowIndex(form.subarray(s, e), W), W)
+        ),
+      ),
       content: undefined as Content | undefined,
-      asked: runs.map(({ s, e }): Span => [s, e]),
+      asked: unionSpans([...runs.map(({ s, e }): Span => [s, e]), ...apart]),
       said: runs.map(({ s, e, at }): Span => [at, at + e - s]),
     };
   });
   type Fact = typeof told[number];
-  const goesPast = (x: Fact, y: Fact): boolean =>
-    unexplainedSpans(
+  /** How much `asked` says of what `x` says and `y` does not: a part of it whole,
+   *  or only what is no chance, or nothing. */
+  const past = (x: Fact, y: Fact): number => {
+    const parts = unexplainedSpans(
       x.form.length,
       orderedRuns(ctx, x.form, y.form).map(({ qs, qe }): Span => [qs, qe]),
-    ).some((part) => {
-      // Weighed when it is asked what a part of it says, which few are.
-      const content = x.content ??= contentOf(x.form);
-      const { held, owed } = standing(content, [part], x.said, damageLeaves);
-      return held > 0 && held >= owed;
-    });
-  const tells = (x: Fact, y: Fact): boolean => goesPast(x, y) && !goesPast(y, x);
+    );
+    if (
+      parts.some((part) => {
+        // Weighed when it is asked what a part of it says, which few are.
+        const content = x.content ??= contentOf(x.form);
+        const { held, owed } = standing(content, [part], x.said, damageLeaves);
+        return held > 0 && held >= owed;
+      })
+    ) return 2;
+    return clipped(x.apart, unexplainedSpans(asked.bytes.length, y.writes))
+        .some(([s, e]) => e - s >= W)
+      ? 1
+      : 0;
+  };
+  const tells = (x: Fact, y: Fact): boolean => past(x, y) > past(y, x);
   const speak = new Map<string, Fact>();
   for (const x of told) {
     if (x.asked.length === 0) continue; // it writes nothing asked: it tells none
@@ -503,8 +544,8 @@ function askedEntry(
   const alike = entry.named === null || entry.byUse ? nx : entry.named;
   if (alike.length > 1 && alike.length < readAllowance(ctx)) {
     const named = ctx.meter
-      ? ctx.meter.timeSync("facts", () => saidApart(ctx, alike, asked))
-      : saidApart(ctx, alike, asked);
+      ? ctx.meter.timeSync("facts", () => saidApart(ctx, id, alike, asked))
+      : saidApart(ctx, id, alike, asked);
     // By the facts alone the question names nothing `id` only inherits: they
     // tell what was told of others apart, and it writes none of those.
     const names = entry.named !== null ||
@@ -518,6 +559,18 @@ function askedEntry(
           ...spans.map(([s, e]): [number, number] => [s, e]),
         ]])),
       };
+      ctx.trace?.step(
+        "askedFact",
+        [
+          rNode(ctx, id, "form"),
+          ...[...named.values()].flatMap((spans) =>
+            spans.map(([s, e]) => rItem(asked.bytes.subarray(s, e), "asked"))
+          ),
+        ],
+        [...named.keys()].map((n) => rNode(ctx, n, "named")),
+        `${alike.length} facts — the question writes of ${named.size} what it ` +
+          `writes of none of the others`,
+      );
     }
   }
   memo.set(id, { entry, climbed });

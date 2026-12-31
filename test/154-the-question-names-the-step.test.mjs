@@ -52,7 +52,8 @@
 //   154.24 a span's use is the company of the contexts holding the span: a
 //         window shared with another word (`ied `) lends it nothing.
 //   154.28 a thing found inside a name, in what an answer names, or in the
-//         question's frame does not answer in the place of what is asked of.
+//         question's frame does not answer in the place of what is asked of;
+//   154.29 a relation the question words by a part of it still names its fact.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -1429,6 +1430,45 @@ test("154.28 what stands inside a name or in the frame does not answer in its pl
       ) {
         const said = await m.respondText(q);
         assert.ok(!said.includes(` of ${inner} is `), `${q} -> ${said}`);
+      }
+    }
+    await m.store.close();
+  }
+});
+
+test("154.29 a relation asked by a part of it, in a place of its own, names its fact", async () => {
+  const syllables =
+    "ba ko ri mun tel vo za quin dro fe lus har ny pex wi gor sha tib jo cre"
+      .split(" ");
+  for (let seed of [5, 77, 123]) {
+    const drawn = (n) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return Math.floor(seed / 65536) % n;
+    };
+    const word = (k) =>
+      Array.from({ length: k }, () =>
+        syllables[drawn(syllables.length)] + "bdfgklmnprstvz"[drawn(14)]
+      ).join("");
+    const name = () =>
+      [word(2), word(3)].map((s) => s[0].toUpperCase() + s.slice(1)).join(" ");
+    // Every thing is told the same four relations, each of two parts.
+    const relations = Array.from({ length: 4 }, () => [word(3), word(3)]);
+    const things = Array.from({ length: 40 }, name);
+    const triples = things.flatMap((thing) =>
+      relations.map((parts) => [thing, parts.join(" "), name()])
+    );
+    const m = new Mind({
+      seed: 7,
+      store: new SQliteStore({ path: ":memory:" }),
+    });
+    await m.ingest(deposits(triples));
+    for (let i = 0; i < triples.length; i += 21) {
+      const [thing, relation, object] = triples[i];
+      for (const part of relation.split(" ")) {
+        assert.equal(
+          await m.respondText(`What ${part} did ${thing} have?`),
+          `The ${relation} of ${thing} is ${object}.`,
+        );
       }
     }
     await m.store.close();

@@ -48,9 +48,10 @@ the question names, by the first of these that names any:
 
 1. **witnessing**, or **another instance** where the question's frame it shares
    says more (`saysIn`) than what was witnessed;
-2. **the facts themselves** (`saidApart`): the question writes, but for damage,
-   a part of one that those it writes most of do not say. It also parts those
-   named equally, and reads none where the continuations came back at the bound;
+2. **the facts themselves** (`saidApart`): beside the form's own bytes, the
+   question writes of one a part, but for damage, or else two windows, that those
+   it writes most of do not say. It also parts those named equally, and reads
+   none where the continuations came back at the bound;
 3. **use** (`byUse`), below.
 
 Where none does, or several are named alike, distributional support decides
