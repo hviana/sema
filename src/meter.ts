@@ -44,6 +44,8 @@ export interface PhaseCost {
   calls: number;
   /** Wall-clock milliseconds spent inside it (non-deterministic). */
   ms: number;
+  /** Those of them spent in no phase inside it: these add up to the whole. */
+  own: number;
   /** Work counters accrued INSIDE this phase — the same names as
    *  {@link CostReport.counters}, differenced across the phase's entry and
    *  exit, summed over its calls.  Deterministic, unlike `ms`, and the field
@@ -376,6 +378,9 @@ export class Meter {
   /** Forms read to tell whether another context holds a span of the question
    *  (windows.ts, `heldElsewhere`). */
   holderVisits = 0;
+  /** Nodes read to tell whether they may still write a span (holders.ts,
+   *  `writesOf`): what a walk to its holders costs before it reaches one. */
+  piecesRead = 0;
   /** Cover sites dropped as FRAGMENTS whose several continuations the question
    *  names none of (mechanisms/cover.ts). */
   unaskedFragments = 0;
@@ -459,6 +464,8 @@ export class Meter {
 
   private readonly _phases = new Map<string, PhaseCost>();
   private readonly _t0 = performance.now();
+  /** The milliseconds each phase under way spent in phases inside it. */
+  private readonly _inner: number[] = [];
 
   /** Every work counter's current value, by name — the snapshot `time`
    *  differences to attribute work to a phase. */
@@ -473,13 +480,20 @@ export class Meter {
 
   /** Charge `ms`, one call, and a counter delta to a named phase.
    *  Insertion-ordered, so a report reads in execution order. */
-  charge(phase: string, ms: number, delta?: Record<string, number>): void {
+  charge(
+    phase: string,
+    ms: number,
+    delta?: Record<string, number>,
+    inner = 0,
+  ): void {
     let p = this._phases.get(phase);
     if (p === undefined) {
-      this._phases.set(phase, p = { calls: 0, ms: 0, counters: {} });
+      this._phases.set(phase, p = { calls: 0, ms: 0, own: 0, counters: {} });
     }
     p.calls++;
     p.ms += ms;
+    p.own += ms - inner;
+    if (this._inner.length > 0) this._inner[this._inner.length - 1] += ms;
     if (delta) {
       for (const [k, v] of Object.entries(delta)) {
         if (v !== 0) p.counters[k] = (p.counters[k] ?? 0) + v;
@@ -495,6 +509,7 @@ export class Meter {
   timeSync<T>(phase: string, fn: () => T): T {
     const before = this.snapshot();
     const t = performance.now();
+    this._inner.push(0);
     try {
       return fn();
     } finally {
@@ -502,7 +517,7 @@ export class Meter {
       const after = this.snapshot();
       const delta: Record<string, number> = {};
       for (const k of Object.keys(after)) delta[k] = after[k] - before[k];
-      this.charge(phase, ms, delta);
+      this.charge(phase, ms, delta, this._inner.pop());
     }
   }
 
@@ -512,6 +527,7 @@ export class Meter {
   async time<T>(phase: string, fn: () => Promise<T>): Promise<T> {
     const before = this.snapshot();
     const t = performance.now();
+    this._inner.push(0);
     try {
       return await fn();
     } finally {
@@ -519,7 +535,7 @@ export class Meter {
       const after = this.snapshot();
       const delta: Record<string, number> = {};
       for (const k of Object.keys(after)) delta[k] = after[k] - before[k];
-      this.charge(phase, ms, delta);
+      this.charge(phase, ms, delta, this._inner.pop());
     }
   }
 
@@ -537,7 +553,7 @@ export class Meter {
     }
     const phases: Record<string, PhaseCost> = {};
     for (const [k, v] of this._phases) {
-      phases[k] = { calls: v.calls, ms: v.ms, counters: { ...v.counters } };
+      phases[k] = { ...v, counters: { ...v.counters } };
     }
     return {
       version: 1,
@@ -564,9 +580,10 @@ export function sumReports(reports: readonly CostReport[]): CostReport {
       counters[k] = (counters[k] ?? 0) + v;
     }
     for (const [k, v] of Object.entries(r.phases)) {
-      const p = phases[k] ??= { calls: 0, ms: 0, counters: {} };
+      const p = phases[k] ??= { calls: 0, ms: 0, own: 0, counters: {} };
       p.calls += v.calls;
       p.ms += v.ms;
+      p.own += v.own;
       for (const [ck, cv] of Object.entries(v.counters)) {
         p.counters[ck] = (p.counters[ck] ?? 0) + cv;
       }
@@ -600,7 +617,9 @@ export function formatReport(r: CostReport): string {
         .map(([k, v]) => `${k} ${v.toLocaleString("en-US")}`)
         .join(", ");
       lines.push(
-        `    ${n.padEnd(pw)}  ${p.calls}× ${p.ms.toFixed(1)}ms${
+        `    ${n.padEnd(pw)}  ${p.calls}× ${p.ms.toFixed(1)}ms, ${
+          p.own.toFixed(1)
+        } own${
           top ? `  [${top}]` : ""
         }`,
       );

@@ -38,8 +38,7 @@ export function siblingInstances(
     ctx,
     question,
     bound,
-    frame,
-    (o) => !isHubAt(ctx, question, o),
+    { spans: frame, free: (o) => !isHubAt(ctx, question, o) },
   );
   if (best === null) return [];
   const reach = edgeAncestors(ctx, best, corpusN(ctx), sharedReachMemo(ctx));
@@ -57,7 +56,7 @@ export function siblingInstances(
   // own floor — `chainReach(W)`, the size the question's own frame is refuted
   // at below — so the read is constant in the corpus, not √N.
   const samples = frame
-    .map((side) => rarestWindow(ctx, question, Infinity, [side]))
+    .map((side) => rarestWindow(ctx, question, Infinity, { spans: [side] }))
     .filter((x): x is number => x !== null)
     .map((x) => oldestContexts(ctx, x, chainReach(W)));
   if (samples.length === 0) {
@@ -122,7 +121,7 @@ function oldestContextsOf(
 ): number[] {
   return holdersFrom(
     ctx,
-    [id],
+    [{ id }],
     (_bytes, x) => x !== id && (!leadsOn || ctx.store.hasNext(x)) ? x : null,
     {
       maxBytes: Infinity,
@@ -174,8 +173,9 @@ export function heldElsewhere(
       ? pRaw.subarray(at, at + sp.length)
       : sp;
   });
-  const seeds = new Set(
-    [raws, all, own].flatMap((spelt) => seedsOf(ctx, spelt)),
+  const seeds = new Map(
+    [raws, all, own].flatMap((spelt) => seedsOf(ctx, spelt))
+      .map((seed) => [seed.id, seed]),
   );
   const apart = (t: Uint8Array): boolean =>
     indexOf(t, pB, 0) < 0 && indexOf(pB, t, 0) < 0 &&
@@ -183,7 +183,7 @@ export function heldElsewhere(
   // Proposed by the climb, decided by the bytes (`holdersFrom`).
   const { found, exhausted } = holdersFrom(
     ctx,
-    [...seeds],
+    [...seeds.values()],
     (bytes, y) => {
       const next = ctx.store.nextFirst(y, hubBound(ctx));
       const bears = told ? ctx.store.prevFirst(y, 1).length : next.length;
@@ -196,6 +196,7 @@ export function heldElsewhere(
     {
       maxBytes: cap,
       budget: { n: seeds.size * readAllowance(ctx) },
+      alike: (bytes) => offsetCanon(ctx, bytes),
       limit: 1,
       visits: "holderVisits",
     },
@@ -235,26 +236,23 @@ const hubWindowMemo = new LifeMemo<WeakMap<Uint8Array, Uint8Array>>(() =>
   new WeakMap()
 );
 
-/** Whether the store holds every window of `bytes`, and each climbs to more
- *  contexts than a hub may: common to too many, it tells none, though no other is
- *  proposed; nor does less than a window. */
+/** Whether the store holds every window of `bytes`, fewer than `least` but for,
+ *  and each climbs to more contexts than a hub may: common to too many, it tells
+ *  none, though no other is proposed; nor does less than a window.  What many lead
+ *  to and one form alone holds is told, and frames nothing. */
 export function framing(
   ctx: MindContext,
   bytes: Uint8Array,
   least = 1,
 ): boolean {
-  const W = ctx.space.maxGroup, common = commonWindows(ctx, bytes);
-  return common.length > 0 && bytes.length - W + 1 - common.length < least;
-}
-
-/** Where the windows of `bytes` stand that climb to more contexts than a hub may.
- *  What many lead to and one form alone holds is told, and frames nothing. */
-function commonWindows(ctx: MindContext, bytes: Uint8Array): number[] {
-  return [...windowIds(ctx, bytes)]
-    .filter(([, id]) =>
-      contextsOf(ctx, id) === Infinity && formsHolding(ctx, id, 1) > 1
-    )
-    .map(([at]) => at);
+  const n = bytes.length - ctx.space.maxGroup + 1, ids = windowIds(ctx, bytes);
+  // Those no deposit wrote are known without a climb.
+  let told = n - ids.size;
+  for (const id of ids.values()) {
+    if (told >= least) return false;
+    if (contextsOf(ctx, id) < Infinity || formsHolding(ctx, id, 1) <= 1) told++;
+  }
+  return told < Math.min(least, n);
 }
 
 /** The bytes of `n` that no window stands on but those at `among`: every byte
@@ -352,7 +350,7 @@ export function formsOpenedBy(
 
   // The forms learnt whole above the rarest window, proposed by the one ascent
   // (`holdersFrom`); the prefix guards decide them by their bytes.
-  return holdersFrom(ctx, [best], (_bytes, id) => id, {
+  return holdersFrom(ctx, [{ id: best }], (_bytes, id) => id, {
     maxBytes: Infinity,
     budget: { n: bound },
     limit: Infinity,

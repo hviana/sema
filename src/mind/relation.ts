@@ -385,7 +385,7 @@ export class AskedRelations {
     if (known !== undefined) return known;
     const { ctx, cap, asked, index } = this, W = ctx.space.maxGroup;
     const met = new Map<string, Relation>(), tried = new Map<string, number>();
-    holdersFrom(ctx, [piece], (bytes, key) => {
+    holdersFrom(ctx, [{ id: piece }], (bytes, key) => {
       if (ctx.store.contentLen(key, cap + 1) > cap) return null;
       // Whichever thing stands beside what both write, it is a relation or not: a
       // naming's reach of them tells.

@@ -147,8 +147,8 @@ export function searchCorpus(
   }
   const climbed = [
     ...sites,
-    ...rarestWindows(ctx, queryBytes, hubBound(ctx))
-      .slice(0, ctx.cfg.corpusClimbs).map((id) => ({ id, parts: at.get(id)! })),
+    ...rarestWindows(ctx, queryBytes, hubBound(ctx), ctx.cfg.corpusClimbs)
+      .map(({ id }) => ({ id, parts: at.get(id)! })),
   ];
 
   // Weight each context by what of the query reached it, as a vote for a point of

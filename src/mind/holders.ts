@@ -7,6 +7,7 @@ import type { Vec } from "../vec.js";
 import type { MindContext } from "./types.js";
 import { chainReach } from "../geometry.js";
 import { read } from "./primitives.js";
+import { bytesEqual, indexOf } from "../bytes.js";
 import { BARE, isIndexed, learntAt, mintedAt } from "./canonical.js";
 
 /** Session cache of the identity walks' reads, keyed by the
@@ -77,6 +78,8 @@ class Rows {
   constructor(
     private readonly read: (limit: number) => number[],
     page: number,
+    /** Whether what they hold writes all that is sought. */
+    readonly sure: boolean,
   ) {
     this.rows = read(this.page = page);
   }
@@ -103,6 +106,7 @@ class Rows {
 export function* formsAbove(
   ctx: MindContext,
   seeds: readonly number[],
+  writes: (id: number) => Writes = () => ALL,
 ): Generator<number> {
   const { store } = ctx, page = chainReach(ctx.space.maxGroup);
   const cache = walkCache(ctx);
@@ -131,17 +135,66 @@ export function* formsAbove(
     if (rows !== null) climb(rows);
     if (met.has(id)) continue;
     met.add(id);
+    const written = rows?.sure ? ALL : writes(id);
+    if (written === NONE) continue;
+    const sure = written === ALL;
     if (store.learntWhole(id)) {
       const at = mintedAt(ctx, id);
       if (at === null) short.push(learntAt(ctx, id), id);
       else forms.push(at, id);
     }
     if (!isIndexed(ctx, id)) continue;
-    climb(new Rows((n) => store.parentsFirst(id, n), page));
-    climb(new Rows((n) => containersOf(ctx, cache, id, n), page));
+    climb(new Rows((n) => store.parentsFirst(id, n), page, sure));
+    climb(new Rows((n) => containersOf(ctx, cache, id, n), page, sure));
   }
   yield* told(Number.MAX_VALUE);
   while (short.size > 0) yield short.pop()!.value;
+}
+
+/** A node a walk begins from: one that whatever is sought holds; and, where it is
+ *  sought for a span, that span and where in it the node stands. */
+export interface Seed {
+  readonly id: number;
+  readonly span?: Uint8Array;
+  readonly at?: number;
+}
+
+/** What a node writes of what is sought: nothing, a part that what holds it may
+ *  complete, or all of it. */
+const NONE = 0, PART = 1, ALL = 2;
+type Writes = typeof NONE | typeof PART | typeof ALL;
+
+/** WHETHER A NODE MAY STILL STAND IN ONE of the spans sought.  A node the cut left
+ *  inside an occurrence writes a stretch of the span, from where either begins to
+ *  where either ends; one that writes the seed beside anything else is in no
+ *  occurrence, and what holds it there is in none by it.  So the walk leaves it at
+ *  the first piece, and no form is read that does not write the span. */
+function writesOf(
+  ctx: MindContext,
+  seeds: readonly Seed[],
+  id: number,
+  alike: (bytes: Uint8Array) => Uint8Array,
+): Writes {
+  if (ctx.meter) ctx.meter.piecesRead++;
+  const node = alike(read(ctx, id)), W = ctx.space.maxGroup;
+  let most: Writes = NONE;
+  for (const { span, at = 0 } of seeds) {
+    if (span === undefined) return ALL;
+    const sought = alike(span), seed = sought.subarray(at, at + W);
+    for (
+      let o = indexOf(node, seed, 0);
+      o >= 0;
+      o = indexOf(node, seed, o + 1)
+    ) {
+      const from = Math.max(0, o - at);
+      const to = Math.min(node.length, o - at + sought.length);
+      const stretch = sought.subarray(from - o + at, to - o + at);
+      if (!bytesEqual(node.subarray(from, to), stretch)) continue;
+      if (stretch.length === sought.length) return ALL;
+      most = PART;
+    }
+  }
+  return most;
 }
 
 /** What a holders walk reads, and where it ends. */
@@ -154,6 +207,8 @@ export interface HolderWalk {
   readonly budget: { n: number };
   /** Holders that decide the walk. */
   readonly limit: number;
+  /** The equivalence the spans sought are written under. */
+  readonly alike?: (bytes: Uint8Array) => Uint8Array;
   /** The meter's name for one form read. */
   readonly visits?: "junctionPops" | "holderVisits";
 }
@@ -165,14 +220,30 @@ export interface HolderWalk {
  *  first. */
 export function holdersFrom<T>(
   ctx: MindContext,
-  seeds: readonly number[],
+  seeds: readonly Seed[],
+  decide: (bytes: () => Uint8Array, id: number) => T | null,
+  walk: HolderWalk,
+): { found: T[]; exhausted: boolean } {
+  return ctx.meter
+    ? ctx.meter.timeSync("holders", () => held(ctx, seeds, decide, walk))
+    : held(ctx, seeds, decide, walk);
+}
+
+function held<T>(
+  ctx: MindContext,
+  seeds: readonly Seed[],
   decide: (bytes: () => Uint8Array, id: number) => T | null,
   walk: HolderWalk,
 ): { found: T[]; exhausted: boolean } {
   const cache = walkCache(ctx);
   const found: T[] = [];
-  for (const x of formsAbove(ctx, seeds)) {
-    if (walk.budget.n-- <= 0) return { found, exhausted: true };
+  const { budget, alike = (b) => b } = walk;
+  const sought = seeds.some(({ span }) => span !== undefined);
+  // A piece read counts as a form does: a window many hold is left in time.
+  const writes = (id: number): Writes =>
+    !sought ? ALL : budget.n-- > 0 ? writesOf(ctx, seeds, id, alike) : NONE;
+  for (const x of formsAbove(ctx, seeds.map(({ id }) => id), writes)) {
+    if (budget.n-- <= 0) return { found, exhausted: true };
     if (ctx.meter) ctx.meter[walk.visits ?? "junctionPops"]++;
     let f: Uint8Array | undefined;
     const held = decide(
@@ -186,5 +257,5 @@ export function holdersFrom<T>(
     found.push(held);
     if (found.length >= walk.limit) break;
   }
-  return { found, exhausted: false };
+  return { found, exhausted: budget.n < 0 };
 }

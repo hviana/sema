@@ -32,11 +32,11 @@ import { bindSeat, companySignature } from "../sema.js";
 import { chainReach, phraseCap, significanceBar } from "../geometry.js";
 import { bytesEqual, hashOf, indexOf } from "../bytes.js";
 import { windowIds } from "./canonical.js";
-import { holdersFrom } from "./holders.js";
+import { holdersFrom, type Seed } from "./holders.js";
 import { read } from "./primitives.js";
 import { offsetCanon } from "./align.js";
 import { oldestContexts } from "./windows.js";
-import { formsHolding, rarestWindow, rarestWindows } from "./traverse.js";
+import { formsHolding, rarestWindows } from "./traverse.js";
 import { rItem } from "./trace.js";
 import type { MindContext } from "./types.js";
 
@@ -101,7 +101,7 @@ function roleOf(ctx: MindContext, id: number): Role {
   const W = ctx.space.maxGroup;
   const allowance = chainReach(W);
   const form = read(ctx, id);
-  const windows = rarestWindows(ctx, form, Infinity).slice(0, W);
+  const windows = rarestWindows(ctx, form, Infinity, W).map((w) => w.id);
   const reach = roleReach(ctx, form.length);
   const role: Role = [null, null];
   const seen = new Set<number>([id]);
@@ -157,15 +157,17 @@ function spelledOtherwise(
   const W = ctx.space.maxGroup;
   const allowance = chainReach(W);
   const sp = offsetCanon(ctx, span);
-  const seeds: number[] = [];
+  const seeds: Seed[] = [];
   for (const bytes of bytesEqual(sp, span) ? [span] : [span, sp]) {
     if (bytes.length < W) return "saturated";
     // A spelling with a window no deposit wrote is written nowhere.
     if (windowIds(ctx, bytes).size < bytes.length - W + 1) continue;
-    const seed = rarestWindow(ctx, bytes, Infinity);
-    if (seed === null) continue;
-    if (formsHolding(ctx, seed, allowance) > allowance) return "saturated";
-    if (!seeds.includes(seed)) seeds.push(seed);
+    const [seed] = rarestWindows(ctx, bytes, Infinity, 1);
+    if (seed === undefined) continue;
+    if (formsHolding(ctx, seed.id, allowance) > allowance) return "saturated";
+    if (seeds.every(({ id }) => id !== seed.id)) {
+      seeds.push({ ...seed, span: bytes });
+    }
   }
   const reach = roleReach(ctx, span.length);
   let unread = false;
@@ -184,6 +186,7 @@ function spelledOtherwise(
     {
       maxBytes: reach + 1,
       budget: { n: allowance * W },
+      alike: (bytes) => offsetCanon(ctx, bytes),
       limit: 1,
       visits: "holderVisits",
     },

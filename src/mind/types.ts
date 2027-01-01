@@ -192,7 +192,8 @@ export interface RegionVote {
 export type SaturationReason =
   | "byte-atom-unobservable"
   | "predecessor-fan-in"
-  | "distinct-context-limit";
+  | "distinct-context-limit"
+  | "drawn-contexts";
 
 /** One saturation stop's provenance: which reason fired, at which node, the
  *  observed count against the bound that decided it. */

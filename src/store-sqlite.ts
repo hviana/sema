@@ -930,6 +930,14 @@ export class SQliteStore extends AbstractStore implements Store {
   private _selParentBeyond: any = null;
   /** The (n+1)-th parent row's existence: SQLite steps past `n` index entries
    *  without handing them to JS. */
+  private _selParentsCount: any = null;
+  protected _dbParentsCount(id: NodeId, limit: number): number {
+    this._selParentsCount ??= this.derived!.prepare(
+      "SELECT COUNT(*) AS n FROM (SELECT 1 FROM kid WHERE child = ? LIMIT ?)",
+    );
+    return (this._selParentsCount.get(id, limit) as { n: number }).n;
+  }
+
   protected override _dbParentsExceed(id: NodeId, n: number): boolean {
     if (!this._selParentBeyond) {
       this._selParentBeyond = this.derived!.prepare(
@@ -987,6 +995,10 @@ export class SQliteStore extends AbstractStore implements Store {
     return (this._selContainPage.get(child * SQliteStore.SEQ_SPAN + seq) as {
       parents: Uint8Array;
     }).parents;
+  }
+
+  protected _dbContainCount(child: NodeId): number {
+    return this.containPages(child).reduce((n, { len }) => n + (len >>> 2), 0);
   }
 
   protected _dbGetContainParentsSlice(

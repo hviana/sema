@@ -282,7 +282,9 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
   const half = Math.ceil(reach / 2);
   const climbed = new Set<number>();
   for (let p = 0; n > reach && p + half <= n; p += half) {
-    const best = rarestWindow(ctx, bytes, hubBound(ctx), [[p, p + half]]);
+    const best = rarestWindow(ctx, bytes, hubBound(ctx), {
+      spans: [[p, p + half]],
+    });
     if (best === null) continue;
     const { roots } = edgeAncestors(
       ctx,

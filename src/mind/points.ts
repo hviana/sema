@@ -192,10 +192,9 @@ function framedAlike(
   raw: Uint8Array,
   { open, close }: { open: number; close: number },
 ): Iterable<number> {
-  const best = rarestWindow(ctx, raw, Infinity, [
-    [0, open],
-    [raw.length - close, raw.length],
-  ]);
+  const best = rarestWindow(ctx, raw, Infinity, {
+    spans: [[0, open], [raw.length - close, raw.length]],
+  });
   if (best === null) return [];
   const { roots, saturated } = edgeAncestors(
     ctx,

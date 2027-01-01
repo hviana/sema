@@ -77,16 +77,20 @@ export function learntAt(ctx: MindContext, id: number): number {
 /** Past the place of any edge, and of any node. */
 export const BARE = 2 ** 50;
 
-/** The id of the flat node of a form, which the first deposit that learnt it
- *  minted last, whatever ids the fold's own nodes over those bytes have; null for
- *  one no longer than such a node may be ({@link FOLD_ARITY}). */
+/** Where among the ids a form was learnt: by the flat node that the first deposit
+ *  that learnt it minted last, whatever ids the fold's own nodes over those bytes
+ *  have.  A node that is part of nothing no other deposit left: that deposit
+ *  minted it too, so its own id tells the same order and its bytes are not read.
+ *  Null for one no longer than a fold's node may be ({@link FOLD_ARITY}). */
 export function mintedAt(ctx: MindContext, id: number): number | null {
   const memo = mintedTables.of(ctx._structMemoKey);
   let at = memo.get(id);
   if (at === undefined) {
-    at = ctx.store.contentLen(id, FOLD_ARITY + 1) > FOLD_ARITY
+    at = ctx.store.contentLen(id, FOLD_ARITY + 1) <= FOLD_ARITY
+      ? null
+      : ctx.store.hasParents(id)
       ? flatId(ctx, ctx.store.bytes(id))
-      : null;
+      : id;
     memo.set(id, at);
   }
   return at;

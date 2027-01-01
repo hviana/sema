@@ -19,7 +19,8 @@ import {
   windowAt,
   windowIds,
 } from "./canonical.js";
-import { holdersFrom } from "./holders.js";
+import { drawnAbove } from "./draw.js";
+import { holdersFrom, type Seed } from "./holders.js";
 import { concatBytes, indexOf } from "../bytes.js";
 
 // ── Session structural memo ─────────────────────────────────────────────
@@ -387,7 +388,21 @@ export function climbOf(
 ): AncestorReach {
   const hit = memo?.get(id);
   if (hit !== undefined) return hit;
+  return ctx.meter
+    ? ctx.meter.timeSync(
+      "ascent",
+      () => ascentOf(ctx, id, contextCount, memo, most),
+    )
+    : ascentOf(ctx, id, contextCount, memo, most);
+}
 
+function ascentOf(
+  ctx: MindContext,
+  id: number,
+  contextCount: number,
+  memo: Map<number, AncestorReach> | undefined,
+  most: number,
+): AncestorReach {
   // A BYTE ATOM IS NEVER A VOTER — its containment is UNKNOWN, at every
   // corpus size.  A single-byte leaf (implicit negative id) has no structural
   // parents and no containment rows BY CONSTRUCTION (atoms are never linked
@@ -424,6 +439,28 @@ export function climbOf(
 
   if (ctx.meter) ctx.meter.reaches++;
   const bound = boundFor(contextCount);
+  if (most > bound && contextsOf(ctx, id) === Infinity) {
+    if (ctx.meter) ctx.meter.reachesSaturated++;
+    const reach: AncestorReach = {
+      roots: [],
+      contextsReached: bound + 1,
+      saturated: true,
+      ...(ctx.trace
+        ? {
+          saturation: {
+            reason: "drawn-contexts" as const,
+            node: id,
+            observed: bound + 1,
+            limit: bound,
+          },
+          visited: 0,
+          maxDepth: 0,
+        }
+        : {}),
+    };
+    memo?.set(id, reach);
+    return reach;
+  }
   // Read before this climb begins: it makes one of its own.
   const above = isLinked(ctx, id) ? null : formsWriting(ctx, id, bound);
   let rooted = 0;
@@ -593,27 +630,46 @@ export function reachOf(
 }
 
 const contextCounts = derivedTable<number, number>(() => COUNT_BYTES, true);
+const formCounts = derivedTable<number, number>(() => COUNT_BYTES, true);
 
-/** HOW MANY CONTEXTS a node's climb reaches, Infinity where it saturates: what
- *  a reader asks who weighs a window and reports no climb.  Infinity too past
- *  `most`, where that is all it asks. */
-export function contextsOf(
-  ctx: MindContext,
-  id: number,
-  most = Infinity,
-): number {
-  const memo = contextCounts(ctx);
-  let n = memo?.get(id);
-  if (n === undefined) {
-    const r = climbOf(ctx, id, corpusN(ctx), sharedReachMemo(ctx), most);
-    if (r === OVER) return Infinity;
-    n = r.saturated ? Infinity : r.contextsReached;
-    memo?.set(id, n);
-  }
-  return n;
+/** Up to how many of anything above a node are met one by one, and told from a
+ *  draw of the ways up where there are more ({@link drawnAbove}): how common what
+ *  is common is is a measure, and it costs the same whatever the corpus. */
+function countedUpTo(ctx: MindContext, id: number, bound: number): number {
+  const W = ctx.space.maxGroup;
+  // No link says who holds what is no window: those are found by their bytes.
+  return isLinked(ctx, id) ? Math.min(bound, W * chainReach(W)) : bound;
 }
 
-const formCounts = derivedTable<number, number>(() => COUNT_BYTES, true);
+/** HOW MANY CONTEXTS a node leads to, Infinity past the hub bound: what a reader
+ *  asks who weighs a window. */
+export function contextsOf(ctx: MindContext, id: number): number {
+  const memo = contextCounts(ctx), known = memo?.get(id);
+  if (known !== undefined) return known;
+  const N = corpusN(ctx), bound = boundFor(N);
+  const few = countedUpTo(ctx, id, bound);
+  const r = climbOf(ctx, id, N, undefined, few);
+  const n = r !== OVER
+    ? r.saturated ? Infinity : r.contextsReached
+    : few === bound
+    ? Infinity
+    : drawnAbove(ctx, id, bound).contexts;
+  const held = n > bound ? Infinity : n;
+  memo?.set(id, held);
+  return held;
+}
+
+/** HOW MANY FORMS LEARNT WHOLE hold a node, Infinity past `readAllowance`. */
+export function formsOf(ctx: MindContext, id: number): number {
+  const memo = formCounts(ctx), known = memo?.get(id);
+  if (known !== undefined) return known;
+  const bound = readAllowance(ctx), few = countedUpTo(ctx, id, bound);
+  let n = formsHolding(ctx, id, few);
+  if (n > few && few < bound) n = drawnAbove(ctx, id, bound).forms;
+  const held = n > bound ? Infinity : n;
+  memo?.set(id, held);
+  return held;
+}
 
 /** HOW MANY FORMS LEARNT WHOLE hold a node, itself among them, counted to one
  *  past `most`: what a unit is common to.  A form is one however often it writes
@@ -624,7 +680,12 @@ export function formsHolding(
   id: number,
   most: number,
 ): number {
-  if (ctx.meter) ctx.meter.formCounts++;
+  if (ctx.meter === null) return formsCounted(ctx, id, most);
+  ctx.meter.formCounts++;
+  return ctx.meter.timeSync("forms", () => formsCounted(ctx, id, most));
+}
+
+function formsCounted(ctx: MindContext, id: number, most: number): number {
   if (!isLinked(ctx, id)) {
     return formsWriting(ctx, id, most, false).length +
       (ctx.store.learntWhole(id) ? 1 : 0);
@@ -666,28 +727,18 @@ function formsWriting(
     ? cachedPrevCount(ctx, id, getStructCache(ctx)) +
       (ctx.store.hasNext(id) ? 1 : 0)
     : 0;
-  const window = rarestWindow(ctx, form, Infinity, undefined, undefined, least);
-  if (window === null) return [];
+  const [window] = rarestWindows(ctx, form, Infinity, 1, { enough: least });
+  if (window === undefined) return [];
   // What the form alone led to tells of no experience but its own.
   const own = (x: number): boolean =>
     bearing && !ctx.store.hasNext(x) &&
     ctx.store.prevFirst(x, 2).every((c) => c === id);
-  const holds = (x: number): boolean =>
-    x !== id && ctx.store.contentLen(x, form.length + 1) > form.length &&
-    indexOf(read(ctx, x), form, 0) >= 0 && !own(x);
-  if (bearing) {
-    const N = corpusN(ctx);
-    const reach = climbOf(ctx, window, N, sharedReachMemo(ctx));
-    if (!reach.saturated) return reach.roots.filter(holds);
-  }
+  const bears = (x: number): boolean =>
+    !bearing || ctx.store.hasNext(x) || ctx.store.prevCount(x, 1) > 0;
   return holdersFrom(
     ctx,
-    [window],
-    (_bytes, x) =>
-      holds(x) &&
-        (!bearing || ctx.store.hasNext(x) || ctx.store.prevCount(x, 1) > 0)
-        ? x
-        : null,
+    [{ ...window, span: form }],
+    (_bytes, x) => x !== id && bears(x) && !own(x) ? x : null,
     {
       maxBytes: Infinity,
       budget: { n: readAllowance(ctx) },
@@ -699,45 +750,59 @@ function formsWriting(
 
 /** THE WINDOW OF `bytes` THAT SINGLES THEM OUT: the one fewest experiences
  *  hold, the first of equals — or null where each reaches more than `most`.
- *  Every reader that climbs from one window of a span climbs from this one.
- *  Read inside `spans`, at the offsets `free` admits; one that no more than
- *  `enough` hold ends the search. */
+ *  Every reader that climbs from one window of a span climbs from this one. */
 export function rarestWindow(
   ctx: MindContext,
   bytes: Uint8Array,
   most: number,
-  spans: ReadonlyArray<readonly [number, number]> = [[0, bytes.length]],
-  free: (offset: number) => boolean = () => true,
-  enough = 0,
+  where?: WindowsRead,
 ): number | null {
-  const W = ctx.space.maxGroup, cap = Math.min(most, hubBound(ctx)) + 1;
-  let best: number | null = null, least = cap + 1;
-  for (const [s, e] of spans) {
-    for (let o = s; o + W <= Math.min(e, bytes.length); o++) {
-      if (least <= enough) return best;
-      const wid = free(o) ? windowAt(ctx, bytes, o) : null;
-      if (wid === null) continue;
-      const held = Math.min(cap, contextsOf(ctx, wid, least - 1));
-      if (held > most || held >= least || !heldWithin(ctx, wid)) continue;
-      [best, least] = [wid, held];
-    }
-  }
-  return best;
+  return rarestWindows(ctx, bytes, most, 1, where)[0]?.id ?? null;
 }
 
-/** The windows of `bytes`, the one that singles them out best first
- *  ({@link rarestWindow}). */
+/** Which windows a reader takes: inside `spans`, at the offsets `free` admits,
+ *  and the first that no more than `enough` hold ends the search. */
+interface WindowsRead {
+  readonly spans?: ReadonlyArray<readonly [number, number]>;
+  readonly free?: (offset: number) => boolean;
+  readonly enough?: number;
+}
+
+/** A window, where it stands first, and how many contexts hold it. */
+interface RareWindow {
+  readonly id: number;
+  readonly at: number;
+  readonly held: number;
+}
+
+/** The `n` windows of `bytes` that single them out best, the best first
+ *  ({@link rarestWindow}).
+ */
 export function rarestWindows(
   ctx: MindContext,
   bytes: Uint8Array,
   most: number,
-): number[] {
-  const cap = Math.min(most, hubBound(ctx)) + 1;
-  return [...new Set(windowIds(ctx, bytes).values())]
-    .map((wid) => ({ wid, held: Math.min(cap, contextsOf(ctx, wid)) }))
-    .filter(({ wid, held }) => held <= most && heldWithin(ctx, wid))
-    .sort((a, b) => a.held - b.held)
-    .map(({ wid }) => wid);
+  n: number,
+  { spans = [[0, bytes.length]], free = () => true, enough = 0 }: WindowsRead =
+    {},
+): RareWindow[] {
+  const W = ctx.space.maxGroup, cap = Math.min(most, hubBound(ctx)) + 1;
+  const found: RareWindow[] = [], met = new Set<number>();
+  for (const [s, e] of spans) {
+    for (let o = s; o + W <= Math.min(e, bytes.length); o++) {
+      const wid = windowAt(ctx, bytes, o);
+      if (wid === null || met.has(wid) || !heldWithin(ctx, wid)) continue;
+      met.add(wid);
+      const held = Math.min(cap, contextsOf(ctx, wid));
+      const full = found.length === n && held >= found[n - 1].held;
+      if (held > most || full || !free(o)) continue;
+      const i = found.findIndex((other) => other.held > held);
+      found.splice(i < 0 ? found.length : i, 0, { id: wid, at: o, held });
+      if (found.length > n) found.pop();
+      if (n === 1 && held <= enough) return found;
+    }
+  }
+  return found;
 }
 
 /** THE NODES BY WHICH THE FORMS THAT HOLD ALL OF `parts` ARE CLIMBED TO: the
@@ -746,17 +811,24 @@ export function rarestWindows(
 export function seedsOf(
   ctx: MindContext,
   parts: readonly Uint8Array[],
-): number[] {
+): Seed[] {
   let end = 0;
-  const window = rarestWindow(
+  const spans = parts.map((p): [number, number] => [end, end += p.length]);
+  const [window] = rarestWindows(
     ctx,
     concatBytes([...parts]),
     Infinity,
-    parts.map((p): [number, number] => [end, end += p.length]),
+    1,
+    { spans },
   );
-  if (window !== null) return [window];
-  const W = ctx.space.maxGroup;
-  return parts.flatMap((p) => p.length < W ? flatId(ctx, p) ?? [] : []);
+  if (window !== undefined) {
+    const i = spans.findIndex(([, to]) => window.at < to);
+    return [{ id: window.id, span: parts[i], at: window.at - spans[i][0] }];
+  }
+  return parts.flatMap((span) => {
+    const id = span.length < ctx.space.maxGroup ? flatId(ctx, span) : null;
+    return id === null ? [] : [{ id, span, at: 0 }];
+  });
 }
 
 /** {@link climbOf} with its contexts in the order they were learnt, for a reader
@@ -790,13 +862,7 @@ export function oldest(
  *  none of them (commonality.md).  Floored, for on a store of a few facts √N
  *  alone would call their every window so. */
 export function scaffolds(ctx: MindContext, id: number): boolean {
-  const most = readAllowance(ctx), memo = formCounts(ctx);
-  let n = memo?.get(id);
-  if (n === undefined) {
-    n = formsHolding(ctx, id, most);
-    memo?.set(id, n);
-  }
-  return n > most;
+  return formsOf(ctx, id) === Infinity;
 }
 
 /** THE RARITY of a reach: `ln(N/c)` for a climb that reached `c` of `N`

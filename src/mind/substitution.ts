@@ -424,7 +424,7 @@ function minimalPairs(
     if (ctx.meter) ctx.meter.substitutionsRefuted++;
     return "refuted";
   };
-  for (const seed of seedsOf(ctx, [from])) {
+  for (const { id: seed } of seedsOf(ctx, [from])) {
     for (const c of oldestContexts(ctx, seed, chainReach(W))) {
       if (pairOf(c) === "refuted") return "refuted";
     }

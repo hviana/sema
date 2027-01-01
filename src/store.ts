@@ -383,6 +383,8 @@ export interface Store {
    *  `parentsFirst(id, n + 1).length > n` asks, answered without reading the
    *  parents out. */
   parentsExceed(id: NodeId, n: number): boolean;
+  /** How many parents a node has, up to `limit`. */
+  parentsCount(id: NodeId, limit: number): number;
   /** Whether `id` has ANY structural parent — one LIMITed point probe. */
   hasParents(id: NodeId): boolean;
   /** The one node above a TRANSPARENT `id` — no continuation edge in or out and
@@ -407,6 +409,13 @@ export interface Store {
    *  common window's corpus-sized parent list and stop the moment its
    *  question is decided, with per-page work bounded by `limit`. */
   containersSlice(child: NodeId, offset: number, limit: number): NodeId[];
+  /** `runs` runs of `size` rows each, spread evenly over all the containment rows
+   *  of a node, or all it has where they are no more; and how many those are. */
+  containersSpread(
+    child: NodeId,
+    runs: number,
+    size: number,
+  ): { of: number; rows: NodeId[] };
   nodeCount(): number;
 
   // ── soft resonance over node gists ─────────────────────────────────────
@@ -789,6 +798,7 @@ export abstract class AbstractStore implements Store {
    *  NOT be implemented by materialising and slicing. */
   protected abstract _dbGetParentsFirst(id: NodeId, limit: number): NodeId[];
   /** Whether `id` has more than `n` parents; the default reads them out. */
+  protected abstract _dbParentsCount(id: NodeId, limit: number): number;
   protected _dbParentsExceed(id: NodeId, n: number): boolean {
     return this._dbGetParentsFirst(id, n + 1).length > n;
   }
@@ -797,6 +807,8 @@ export abstract class AbstractStore implements Store {
   /** Whether a containment row exists for `child` — no blob unpack. */
   protected abstract _dbContainExists(child: NodeId): boolean;
   /** A page of stored containment parents — partial blob unpack. */
+  /** How many rows the slices below count, repeats among them. */
+  protected abstract _dbContainCount(child: NodeId): number;
   protected abstract _dbGetContainParentsSlice(
     child: NodeId,
     offset: number,
@@ -1464,6 +1476,11 @@ export abstract class AbstractStore implements Store {
       : this._dbParentsExceed(id, n);
   }
 
+  parentsCount(id: NodeId, limit: number): number {
+    if (this.meter) this.meter.parentProbes++;
+    return this._dbParentsCount(id, limit);
+  }
+
   hasParents(id: NodeId): boolean {
     if (this.meter) this.meter.parentProbes++;
     return this._links
@@ -1573,6 +1590,28 @@ export abstract class AbstractStore implements Store {
       }
     }
     return offset === 0 ? ids : ids.slice(offset, want);
+  }
+
+  containersSpread(
+    child: NodeId,
+    runs: number,
+    size: number,
+  ): { of: number; rows: NodeId[] } {
+    if (this.meter) this.meter.containerProbes++;
+    const of = this._dbContainCount(child);
+    if (of <= runs * size || this._containBuf.has(child)) {
+      const rows = this.containersSlice(child, 0, runs * size);
+      return { of: Math.max(of, rows.length), rows };
+    }
+    const rows: NodeId[] = [];
+    for (let i = 0; i < runs; i++) {
+      if (this.meter) this.meter.containerReads++;
+      const at = Math.floor(i * (of - size) / Math.max(1, runs - 1));
+      for (const y of this._dbGetContainParentsSlice(child, at, size)) {
+        rows.push(y);
+      }
+    }
+    return { of, rows };
   }
 
   // ── Walk kids to collect implicit per-byte leaf ids ────────────────────
