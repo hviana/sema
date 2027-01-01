@@ -17,6 +17,7 @@ import type { AncestorReach, MindContext, Recognition } from "./types.js";
 import type { AttentionRead } from "./types.js";
 import type { ExtensionHost } from "../extension.js";
 import type { Hit } from "../store.js";
+import { bytesEqual } from "../bytes.js";
 import { phraseCap, significanceBar, twoQuanta } from "../geometry.js";
 import { type Content, likeness, placed, WINDOW_MASS } from "../kernel.js";
 import { learntAt, windowIds } from "./canonical.js";
@@ -250,9 +251,26 @@ export class Precomputed {
   }
 
   private readonly products = new Map<string, Promise<Uint8Array | null>>();
-  /** What derivations say (followed.ts), each told once: by who declares them, and
-   *  by the judgement that asks whether that is what it says. */
-  productOf(derivations: readonly Derivation[]): Promise<Uint8Array | null> {
+  /** What derivations say (followed.ts), for who declares them: bytes of its own. */
+  async productOf(
+    derivations: readonly Derivation[],
+  ): Promise<Uint8Array | null> {
+    return (await this.product(derivations))?.slice() ?? null;
+  }
+
+  /** Whether `bytes` are what derivations say. */
+  async isProductOf(
+    derivations: readonly Derivation[],
+    bytes: Uint8Array,
+  ): Promise<boolean> {
+    const product = await this.product(derivations);
+    return product !== null && bytesEqual(product, bytes);
+  }
+
+  /** What derivations say, told once for all who ask: it is handed to none. */
+  private product(
+    derivations: readonly Derivation[],
+  ): Promise<Uint8Array | null> {
     const key = derivations.map((steps) =>
       steps.map(({ of, fact }) => `${of}:${fact}`).join()
     ).join("|");

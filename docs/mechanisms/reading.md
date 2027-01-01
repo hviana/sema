@@ -89,3 +89,7 @@ Provenance: `reading`. Trace: `readWhole`, every chain and the set chosen.
   a question says beside one.
 - A thing the question names otherwise than it was learnt, and no form proposed
   tells of, is not read.
+- Of two relations asked of two things with words nobody told between, either
+  may be the one asked first: as light, the order is the store's.
+- Two things that happen to lead to one, each by another relation, may be read
+  as meeting there (`join`) where the chain asked of them is heavier.

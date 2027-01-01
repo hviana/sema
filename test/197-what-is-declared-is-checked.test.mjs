@@ -12,7 +12,8 @@
 //   197.4 the chains a question makes do not multiply with the facts told;
 //   197.5 what its steps explain is weighed as it was priced, however common it is;
 //   197.6 what is said is what the steps declared lead to, and nothing else;
-//   197.7 several derivations say what they lead to together, each fact once.
+//   197.7 several derivations say what they lead to together, each fact once;
+//   197.8 what one does to the bytes it is given is done to no one else's.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -367,4 +368,34 @@ test("197.7 several derivations say what they lead to together, each fact once",
   assert.ok(counted.offered > 12);
   assert.equal(counted.refused, 0);
   await mind.store.close();
+});
+
+// What derivations say is told once a response, to all who ask: the bytes handed out
+// are the asker's own, and what is done to them changes neither what the judgement
+// holds them to nor what another is told.
+test("197.8 what one does to the bytes it is given is done to no one else's", async () => {
+  const { mechanism, counted, watch } = changed((r) => {
+    r.bytes[0] ^= 1;
+    return {};
+  });
+  const alone = await mindOf([() => mechanism]);
+  for (const q of QUESTIONS.slice(0, 21)) {
+    assert.equal(counted.refused, counted.offered, q);
+    await alone.respondText(q, watch);
+  }
+  assert.ok(counted.offered > 12);
+  assert.equal(counted.refused, counted.offered);
+  await alone.store.close();
+  // Before the reading or after it, it leaves what the reading says as it was.
+  const [whole, before, after] = await Promise.all([
+    mindOf(defaultMechanisms),
+    mindOf(inItsPlace(mechanism, readingMechanism)),
+    mindOf(inItsPlace(readingMechanism, mechanism)),
+  ]);
+  for (const q of QUESTIONS.slice(0, 21)) {
+    const said = await whole.respondText(q);
+    assert.equal(await before.respondText(q), said, q);
+    assert.equal(await after.respondText(q), said, q);
+  }
+  await Promise.all([whole, before, after].map((m) => m.store.close()));
 });

@@ -64,7 +64,9 @@ settles; its own document says why.
   asks a stored form, and whether that answers it (`licence.md`); `relationOf`,
   `askedOfOthers` (`mind/relation.ts`): what a context asks of its thing, and
   who is asked it; `readWhole` (`mind/reading.ts`), over `Tellings` and
-  `Chains`: the facts the question asks, read together (`reading.md`).
+  `Chains`: the facts the question asks, read together (`reading.md`);
+  `follows`, `productOf` (`mind/followed.ts`): whether declared steps stand, and
+  what they say.
 - `closed`, `admissible`, `advance`, `closeOver`, `unexplainedSpans`
   (`mind/derivation.ts`): the closure law, its engine and its span algebra
   (`closure.md`).

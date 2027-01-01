@@ -28,6 +28,8 @@ caller awaits it:
 - the forms proposed without a frame: `near()`, `spelled()`, `reworded()`;
 - what the judgement reads: `held`, `proposed()`, `licenceOfQuestion(id)` and
   `licence(id)` (`licence.md`);
+- `reading()`, the question read whole (`reading.md`), and what declared steps
+  say, compared inside (`isProductOf`) and handed out as a copy (`productOf`);
 - `spanShapedOf(anchor)`;
 - the window identities `queryWindows`, `queryResolved` and `windowsOf`;
 - `reachMemo`.

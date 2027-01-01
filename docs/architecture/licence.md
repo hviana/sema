@@ -49,7 +49,9 @@ as it was priced, where of another candidate what the corpus writes everywhere
 explains nothing: a step checked was asked by it, however common. And what the
 candidate says must be what they say, byte for byte (`productOf`): the fact each
 derivation ends in, once, in the order declared, joined as the corpus joins
-them. Whoever declares them is judged so (`test/197`).
+them. It is told once a response and kept by `Precomputed`, which hands each who
+asks bytes of its own (`test/197.8`). Whoever declares them is judged so
+(`test/197`).
 
 **What a thing was never told** is read of the question once for all
 (`Precomputed.reading`, `reading.md`), and asked of every candidate

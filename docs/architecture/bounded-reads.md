@@ -52,7 +52,7 @@ clusters. A query ranks every cluster's pivot code, one estimate per about two
 thousand indexed forms, in memory and never on disk (`annVectorReads`). It is a
 constant share of the corpus, kept because a pivot not ranked is a neighbour
 lost. What it then reads from disk is `⌈√C⌉` of the `C` clusters (`efFor`, never
-under `efSearch / 4`), the same law as the hub's.
+under `efSearch / 4`), as the hub's is.
 
 The full reads (`next`, `prev`, `parents`) exist for inspection only: nothing in
 `src/` calls them.

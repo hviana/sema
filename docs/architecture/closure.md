@@ -81,19 +81,18 @@ with two layers (`src/mind/reasoning.ts`):
 - **The fusion** (`fusionLayer`) makes one composed transition while the
   derivation is open. Each stretch of two quanta or more that the derivation did
   not price, parted by what it did unless any question writes it, is grounded by
-  the whole market (`groundStretch`), and what that leaves by the same rule, so
-  each topic is grounded once. No vote admits a topic: a stretch answers when it
-  holds an experience, judged by the question it was cut from (`licence.md`), a
-  premise only beside what the rest of its stretch grounds (`test/190.26`).
-  Dropped are a topic that stands only on what is already accounted for
-  (`test/190.14`), a stretch the memory tells in one form with what the answer
-  stands on, which leads to that answer (`test/76`), one the question goes on to
-  say (`isSaid`) or the derivation came through (`through`; `test/36`,
-  `test/37`), and the words of a stretch that is asked again (`test/190.28`).
-  The pieces are joined in the question's order, each standing where what it
-  accounts for does (`placeOf`), and one that another says in full is not said
-  again. A stretch is given the walk alone: what it leaves is the whole
-  question's to ground.
+  the whole market (`groundStretch`), and what that leaves alike, so each topic
+  is grounded once. No vote admits a topic: a stretch answers when it holds an
+  experience, judged by the question it was cut from (`licence.md`), a premise
+  only beside what the rest of its stretch grounds (`test/190.26`). Dropped are
+  a topic that stands only on what is already accounted for (`test/190.14`), a
+  stretch the memory tells in one form with what the answer stands on, which
+  leads to that answer (`test/76`), one the question goes on to say (`isSaid`)
+  or the derivation came through (`through`; `test/36`, `test/37`), and the
+  words of a stretch that is asked again (`test/190.28`). The pieces are joined
+  in the question's order, each standing where what it accounts for does
+  (`placeOf`), and one that another says in full is not said again. A stretch is
+  given the walk alone: what it leaves is the whole question's to ground.
 
 ## Where the law stops
 
