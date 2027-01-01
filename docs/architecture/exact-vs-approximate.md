@@ -40,7 +40,9 @@ Three relations, never standing in for one another:
   (`spelledWholes`; `test/13` F). One the memory words otherwise is the form its
   instances are to theirs: with the question's own parts in the other wording of
   an instance's fact, a stored form is reached by content address, `AGREEMENT`
-  instances show it and none is led elsewhere (`rewordedWholes`; `test/192`).
+  instances show it and none is told another fact that way (`rewordedWholes`;
+  `test/192`). The nearest forms and those above the nodes of the question's own
+  tree propose them: what instances write alike folds alike (`instancesAbove`).
 - **Company**: halo similarity on the windows touching the mismatch
   (`partingHalo`), or on the parts themselves from one window up. It proposes;
   alone it is a hypothesis (grade 1), never testimony.

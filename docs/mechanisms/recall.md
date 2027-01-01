@@ -14,10 +14,10 @@ The first of these that answers is recall's only candidate:
   one another.
 - **A stored form is the question** (`licenceOfQuestion`): the exchange its own
   opening leads to (`spelledWholes`), one of the response's `k = 2·recallQueryK`
-  nearest forms (`pre.resonance()`), or the question in the memory's other words
-  (`rewordedWholes`; `exact-vs-approximate.md`). It answers with what it leads
-  to (`project`); a form that only spells the question another way is read
-  backwards.
+  nearest forms (`pre.resonance()`), or the question in the memory's other words,
+  as its instances show them (`rewordedWholes`; `exact-vs-approximate.md`). It
+  answers with what it leads to (`project`); a form that only spells the
+  question another way is read backwards.
 
 ## The forms proposed
 

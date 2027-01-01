@@ -32,7 +32,7 @@ import {
 } from "./match.js";
 import { climbAttentionAll } from "./attention.js";
 import { contentAt, sharedReachMemo } from "./traverse.js";
-import { rewordedWholes } from "./instances.js";
+import { instancesAbove, rewordedWholes } from "./instances.js";
 import { heldPoints } from "./points.js";
 import { spelledWholes } from "./substitution.js";
 
@@ -233,10 +233,16 @@ export class Precomputed {
 
   private _reworded?: Promise<readonly number[]>;
   /** The question in the other words the memory has for it (instances.ts,
-   *  `rewordedWholes`), read off its nearest forms. */
+   *  `rewordedWholes`), read off its instances: its nearest forms, and those
+   *  its own fold stands in (`instancesAbove`). */
   reworded(): Promise<readonly number[]> {
     return this._reworded ??= this.resonance().then((hits) =>
-      rewordedWholes(this.ctx, this.query, hits.map((h) => h.id))
+      rewordedWholes(this.ctx, this.query, [
+        ...new Set([
+          ...hits.map((h) => h.id),
+          ...instancesAbove(this.ctx, this.query),
+        ]),
+      ])
     );
   }
 

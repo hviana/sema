@@ -48,7 +48,8 @@ memory says of a form read where the cut fell: a form is one learnt whole
 (`learntWhole`), and a piece the cut left inherits no edge and, past one window,
 is read by its windows first, like any other stretch. Nor does the reading of a
 question: recognition and the climb's regions sweep its bytes, and what is
-stored draws their borders (`test/194`). A second copy of the rule lets the
+stored draws their borders (`test/194`); its own tree only says where to look
+for what folds like it (`instancesAbove`). A second copy of the rule lets the
 write side and the read side drift without a type error.
 
 ## The vector is a function of the bytes too

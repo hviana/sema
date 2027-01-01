@@ -9,8 +9,10 @@ import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { rng } from "../dist/src/vec.js";
 
 /** A world: relations between things, told in one wording, and a second way of
- *  asking shown for the first three things each relation is told of. */
-function world(seed) {
+ *  asking shown for the first three things each relation is told of.  In a `wide`
+ *  one the things are many, more is said in the second way, and it is asked of
+ *  each thing by itself too. */
+function world(seed, { wide = false } = {}) {
   const next = rng(seed), used = new Set();
   const pick = (xs) => xs[Math.floor(next() * xs.length)];
   const word = (n) => {
@@ -26,7 +28,7 @@ function world(seed) {
   };
   const name = () => `${word(2).toUpperCase()} ${word(2)}`;
   const relations = [word(3), word(3), word(3)];
-  const things = Array.from({ length: 10 }, name);
+  const things = Array.from({ length: wide ? 60 : 10 }, name);
   const [a, b, c, d, e] = [word(1), word(2), word(1), word(2), word(2)];
   const ask = (r, x) => `${a} ${b} ${r} ${c} ${x}?`;
   const askOtherwise = (r, x) => `${d} ${x} ${e} ${r}?`;
@@ -45,14 +47,18 @@ function world(seed) {
     askOtherwise,
     items: [
       ...facts.map(({ r, x, fact }) => [ask(r, x), fact]),
-      ...shown.map(({ r, x, fact }) => [askOtherwise(r, x), fact]),
+      ...shown.map(({ r, x, fact }, i) => [
+        askOtherwise(r, x),
+        wide && i % 3 > 0 ? `${fact} ${word(3)} ${word(2)} ${word(3)}.` : fact,
+      ]),
+      ...(wide ? things : []).map((x) => [`${d} ${x}?`, `${word(3)}.`]),
     ],
   };
 }
 
-async function inWorlds(seeds, check) {
+async function inWorlds(seeds, check, kind) {
   await Promise.all(seeds.map(async (seed) => {
-    const w = world(seed);
+    const w = world(seed, kind);
     const mind = new Mind({
       seed: 7,
       store: new SQliteStore({ path: ":memory:" }),
@@ -70,4 +76,14 @@ test("192.1 a way of asking shown by some things is understood of the others", a
       assert.equal(await respond(w.askOtherwise(r, x)), fact);
     }
   });
+});
+
+// Among many things those that show a way of asking are not the question's
+// nearest: what it writes as they do folds as theirs did, and they stand above it.
+test("192.2 a way of asking shown by a few of many things is understood of the others", async () => {
+  await inWorlds([5, 17, 40], async (w, respond) => {
+    for (const { r, x, fact } of w.unshown.slice(0, 12)) {
+      assert.equal(await respond(w.askOtherwise(r, x)), fact);
+    }
+  }, { wide: true });
 });

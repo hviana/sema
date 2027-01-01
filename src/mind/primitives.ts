@@ -169,6 +169,21 @@ export function foldTree(
   return { end: pos, node };
 }
 
+/** The nodes the store has of the tree `bytes` fold to, with where each stands,
+ *  the longest first. */
+export function foldNodes(
+  ctx: MindContext,
+  bytes: Uint8Array,
+): Array<{ at: [number, number]; id: number }> {
+  const nodes: Array<{ at: [number, number]; id: number }> = [];
+  foldTree(ctx, perceive(ctx, bytes), 0, (_n, start, end, id) => {
+    if (id !== null) nodes.push({ at: [start, end], id });
+  });
+  const length = ({ at: [start, end] }: { at: [number, number] }): number =>
+    end - start;
+  return nodes.sort((a, b) => length(b) - length(a));
+}
+
 /** A perceived subtree's bytes, its leaves in order. */
 function treeBytes(n: Sema): Uint8Array {
   const parts: Uint8Array[] = [];

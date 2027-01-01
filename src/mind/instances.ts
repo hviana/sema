@@ -40,16 +40,46 @@ import { offsetCanon, pastShared } from "./align.js";
 import { pastHub, siblingInstances } from "./windows.js";
 import { rNode } from "./trace.js";
 import { distinct, instancesOf, substituteAll } from "./match.js";
-import { canonResolve, read, resolve } from "./primitives.js";
+import { canonResolve, foldNodes, read, resolve } from "./primitives.js";
+import { holdersFrom } from "./holders.js";
+import { isSaidIn } from "./relation.js";
+
+/** THE INSTANCES THE FOLD KEEPS BESIDE THE QUESTION.  What two instances write
+ *  alike folds alike, so what the question's own tree has in the store stands
+ *  under the others, and the longest of it under few else: a window of it is
+ *  everyone's.  The forms above are read until `chainReach(W)` are instances
+ *  (`coInstanceFrame`), within `readAllowance` for them all. */
+export function instancesAbove(
+  ctx: MindContext,
+  query: Uint8Array,
+): readonly number[] {
+  const { store } = ctx, W = ctx.space.maxGroup, limit = chainReach(W);
+  const asked = offsetCanon(ctx, query), index = [windowIndex(asked, W)];
+  const cap = instanceCap(query.length), budget = { n: readAllowance(ctx) };
+  const met = new Set<number>();
+  for (const { at: [start, end], id } of foldNodes(ctx, query)) {
+    if (end - start <= W || budget.n <= 0 || met.size >= limit) break;
+    const isInstance = (form: () => Uint8Array, x: number): boolean =>
+      !met.has(x) && store.hasNext(x) && store.contentLen(x, cap + 1) <= cap &&
+      coInstanceFrame(ctx, form(), index, asked) !== null;
+    holdersFrom(ctx, [id], (form, x) => isInstance(form, x) ? x : null, {
+      maxBytes: cap,
+      budget,
+      limit: limit - met.size,
+      visits: "holderVisits",
+    }).found.forEach((x) => met.add(x));
+  }
+  return [...met];
+}
 
 /** THE QUESTION IN THE OTHER WORDS THE MEMORY HAS FOR IT: a is to b as the
  *  question is to … (test/63, 3.5).  An instance of the question and another
  *  form that leads to the same fact say one thing in two wordings; with what the
  *  question writes where the instance has its own, the other form is what the
  *  question asks, and it is stored or it is not.  AGREEMENT instances show it,
- *  and one whose own form in those words leads elsewhere refutes it: two
- *  relations may meet in one fact by chance.  A fact more forms lead to than one
- *  climb reads (`yes`) shows no wording. */
+ *  and one told another fact in those words refutes it: two relations may meet in
+ *  one by chance.  A fact more forms lead to than one climb reads (`yes`) shows
+ *  no wording. */
 export function rewordedWholes(
   ctx: MindContext,
   query: Uint8Array,
@@ -60,8 +90,11 @@ export function rewordedWholes(
     const id = resolve(ctx, bytes) ?? canonResolve(ctx, bytes);
     return id !== null && store.hasNext(id) ? id : null;
   };
-  const sameFacts = (a: readonly number[], b: readonly number[]): boolean =>
-    a.length === b.length && a.every((fact) => b.includes(fact));
+  const told = (fact: number): Uint8Array =>
+    read(ctx, fact, contextCap(ctx));
+  // One fact, or one that says all the other does.
+  const isSame = (a: number, b: number): boolean =>
+    a === b || isSaidIn(told(a), told(b), W) || isSaidIn(told(b), told(a), W);
   const instances = instancesOf(ctx, query, ids).filter((inst) =>
     inst.slots.length > 0 && store.hasNext(inst.id) &&
     inst.slots.every((s) => s.kind === "substitution") &&
@@ -95,8 +128,7 @@ export function rewordedWholes(
   );
   const shown = [...said].filter((id) => {
     const bytes = read(ctx, id, contextCap(ctx));
-    // Each instance asked in those words: whether they lead where it does, and
-    // nowhere else.
+    // Each instance asked in those words: whether both are told one fact.
     const own = instances.flatMap((inst) => {
       const back = inst.parts.map(({ needle, repl }) => ({
         needle: repl,
@@ -105,7 +137,9 @@ export function rewordedWholes(
       if (back.some(({ needle }) => indexOf(bytes, needle, 0) < 0)) return [];
       const form = find(substituteAll(bytes, back));
       return form === null || form === inst.id || form === id ? [] : [
-        sameFacts(store.nextFirst(form, W), inst.facts),
+        store.nextFirst(form, W).some((a) =>
+          inst.facts.some((b) => isSame(a, b))
+        ),
       ];
     });
     return own.length >= AGREEMENT && own.every((same) => same);
