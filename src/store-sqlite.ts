@@ -35,6 +35,7 @@ import { WAL_PAUSE, WAL_RUN, WAL_STOP } from "./store-wal-worker.js";
 import {
   AbstractStore,
   DERIVED_META_KEYS,
+  flatBytesKids,
   type NodeId,
   type NodeRec,
   packKids,
@@ -42,15 +43,6 @@ import {
   unpackKids,
 } from "./store.js";
 import { DEFAULT_CONFIG, type StoreConfig } from "./config.js";
-import { type LinkRows, NEXT, PARENTS, type Relation } from "./links.js";
-import {
-  BRANCH,
-  FLAT,
-  LEAF,
-  type NodeBlock,
-  nodeOf,
-  RECORD_BLOCK,
-} from "./records.js";
 import { VectorDatabase } from "./rabitq-ivf/src/index.js";
 
 export interface SQliteStoreOptions extends Partial<StoreConfig> {
@@ -263,6 +255,15 @@ function bloomLog2For(n: number): number {
   return log2;
 }
 
+/** A branch of single-byte leaves: its bytes are its children. */
+class FlatBranch implements NodeRec {
+  readonly leaf = null;
+  constructor(readonly id: NodeId, readonly flat: Uint8Array) {}
+  get kids(): NodeId[] {
+    return flatBytesKids(this.flat);
+  }
+}
+
 /** Below this node count the filter is NOT persisted: a rebuild scan at open
  *  is instant at this size, and the blob would dominate a small store's
  *  on-disk footprint. */
@@ -326,7 +327,6 @@ export class SQliteStore extends AbstractStore implements Store {
   private _selFlatFrom: any = null;
   private _selKids: any = null;
   private _selNode: any = null;
-  private _selBlock: any = null;
   private _insertEdge: any = null;
   private _insertInherited: any = null;
   private _selNext: any = null;
@@ -350,7 +350,6 @@ export class SQliteStore extends AbstractStore implements Store {
       pendingGistBytes: opts.pendingGistBytes ?? d.pendingGistBytes,
       vectorCacheMb: opts.vectorCacheMb ?? d.vectorCacheMb,
       sqliteCacheMb: opts.sqliteCacheMb ?? d.sqliteCacheMb,
-      graphCacheBytes: opts.graphCacheBytes ?? d.graphCacheBytes,
     };
     const D = opts.D ?? 1024;
     const maxGroup = opts.maxGroup ?? DEFAULT_CONFIG.geometry.maxGroup;
@@ -806,30 +805,10 @@ export class SQliteStore extends AbstractStore implements Store {
     if (!r) return null;
     // A zero-length kids blob marks a FLAT branch: the leaf column holds its
     // bytes and the kid list is derived, one implicit leaf per byte.
-    return r.kids === null
-      ? nodeOf(id, LEAF, r.leaf!)
-      : r.kids.length === 0
-      ? nodeOf(id, FLAT, r.leaf!)
-      : nodeOf(id, BRANCH, r.kids);
-  }
-
-  /** {@link AbstractStore._dbNodeBlock} */
-  protected _dbNodeBlock(first: NodeId): NodeBlock | null {
-    this._selBlock ??= this.sqlite!.prepare(
-      "SELECT json_group_array(4 * length(own) + kind) AS sizes, " +
-        "CAST(group_concat(own, '') AS BLOB) AS data FROM (SELECT " +
-        `CASE WHEN kids IS NULL THEN ${LEAF} WHEN length(kids) = 0 ` +
-        `THEN ${FLAT} ELSE ${BRANCH} END AS kind, coalesce(leaf, kids) AS own ` +
-        "FROM node WHERE id >= ? AND id < ? ORDER BY id)",
-    );
-    const r = this._selBlock.get(first, first + RECORD_BLOCK) as {
-      sizes: string;
-      data: Uint8Array | null;
-    };
-    const sizes = JSON.parse(r.sizes) as number[];
-    return sizes.length === RECORD_BLOCK
-      ? { sizes, data: r.data ?? new Uint8Array(0) }
-      : null;
+    if (r.kids === null) return { id, leaf: r.leaf!, kids: null };
+    return r.kids.length === 0
+      ? new FlatBranch(id, r.leaf!)
+      : { id, leaf: null, kids: unpackKids(r.kids) };
   }
 
   protected _dbFindLeaf(
@@ -894,13 +873,13 @@ export class SQliteStore extends AbstractStore implements Store {
 
   // -- Kid (structural parent) edges --
 
-  protected _dbInsertKid(child: NodeId, parent: NodeId): boolean {
+  protected _dbInsertKid(child: NodeId, parent: NodeId): void {
     if (!this._insertKid) {
       this._insertKid = this.derived!.prepare(
         "INSERT OR IGNORE INTO kid (child, parent) VALUES (?, ?)",
       );
     }
-    return this._insertKid.run(child, parent).changes > 0;
+    this._insertKid.run(child, parent);
   }
 
   protected _dbGetParents(id: NodeId): NodeId[] {
@@ -927,7 +906,6 @@ export class SQliteStore extends AbstractStore implements Store {
       .map((r) => r.parent);
   }
 
-  private _selParentBeyond: any = null;
   /** The (n+1)-th parent row's existence: SQLite steps past `n` index entries
    *  without handing them to JS. */
   private _selParentsCount: any = null;
@@ -936,15 +914,6 @@ export class SQliteStore extends AbstractStore implements Store {
       "SELECT COUNT(*) AS n FROM (SELECT 1 FROM kid WHERE child = ? LIMIT ?)",
     );
     return (this._selParentsCount.get(id, limit) as { n: number }).n;
-  }
-
-  protected override _dbParentsExceed(id: NodeId, n: number): boolean {
-    if (!this._selParentBeyond) {
-      this._selParentBeyond = this.derived!.prepare(
-        "SELECT 1 FROM kid WHERE child = ? LIMIT 1 OFFSET ?",
-      );
-    }
-    return this._selParentBeyond.get(id, n) !== undefined;
   }
 
   /** Width of the seq band inside the packed contain rowid: rowid =
@@ -999,6 +968,30 @@ export class SQliteStore extends AbstractStore implements Store {
 
   protected _dbContainCount(child: NodeId): number {
     return this.containPages(child).reduce((n, { len }) => n + (len >>> 2), 0);
+  }
+
+  protected _dbContainRuns(
+    child: NodeId,
+    starts: readonly number[],
+    size: number,
+  ): NodeId[] {
+    // A page is read whole however little is asked of it, so each is read once.
+    const out: NodeId[] = [];
+    let first = 0;
+    for (const { seq, len } of this.containPages(child)) {
+      const end = first + (len >>> 2);
+      let page: Uint8Array | undefined;
+      for (const start of starts) {
+        const from = Math.max(start, first), to = Math.min(start + size, end);
+        if (from >= to) continue;
+        page ??= this.containPage(child, seq);
+        out.push(
+          ...unpackKids(page.subarray((from - first) * 4, (to - first) * 4)),
+        );
+      }
+      first = end;
+    }
+    return out;
   }
 
   protected _dbGetContainParentsSlice(
@@ -1587,45 +1580,6 @@ export class SQliteStore extends AbstractStore implements Store {
     ) {
       cb(id, unpackKids(kids));
     }
-  }
-
-  private readonly _selLinkRows: any[] = [];
-
-  /** {@link AbstractStore._dbLinkRows}: handed over as one value, for a row at a
-   *  time, handing them over is most of the cost. */
-  protected _dbLinkRows(
-    of: Relation,
-    from: NodeId,
-    to: NodeId,
-    limit: number,
-  ): LinkRows {
-    let select = this._selLinkRows[of];
-    if (select === undefined) {
-      const [db, table, id, row, order] = of === PARENTS
-        ? [this.derived!, "kid", "child", "parent", "parent"] as const
-        : of === NEXT
-        ? [this.sqlite!, "edge", "src", "dst", "seq"] as const
-        : [this.sqlite!, "edge", "dst", "src", "seq"] as const;
-      select = this._selLinkRows[of] = db.prepare(
-        `SELECT json_group_array(a), json_group_array(b) FROM (SELECT ${id} ` +
-          `AS a, ${row} AS b FROM ${table} WHERE ${id} >= ? AND ${id} < ? ` +
-          `ORDER BY ${id}, ${order} LIMIT ?)`,
-      );
-      select.setReturnArrays(true);
-    }
-    const [a, b] = select.get(from, to, limit) as [string, string];
-    return { from: JSON.parse(a), to: JSON.parse(b) };
-  }
-
-  private _selWholes: any = null;
-
-  /** {@link AbstractStore._dbWholes} */
-  protected _dbWholes(from: NodeId, to: NodeId): NodeId[] {
-    this._selWholes ??= this.sqlite!.prepare(
-      "SELECT id FROM whole WHERE id >= ? AND id < ?",
-    );
-    return (this._selWholes.all(from, to) as Array<{ id: number }>)
-      .map((r) => r.id);
   }
 
   /** {@link AbstractStore._dbEachWhole} */

@@ -246,25 +246,14 @@ export const OVER: AncestorReach = {
  *
  *  BOTH SURFACES ARE STREAMED, in pages that double.  A page left unread waits
  *  until all below it was visited, so a climb that is decided early never reads
- *  it, and one that is not reads each row twice at most.
- *
- *  WHAT IS IN MEMORY IS VISITED FIRST.  No reader minds the order: any `√N`
- *  contexts prove a window common, and where there are fewer all are met.  A node
- *  whose links are to be read from the backend waits, and while the rows read are
- *  fewer than one deposit's own fold would give those that wait (`W²` each), so
- *  does it for a page more.  A traced climb reports whom it visits, which is the
- *  store's to say and not the memory's: it takes them as they are read. */
+ *  it, and one that is not reads each row twice at most. */
 class Ascent {
-  /** The nodes still to visit, up to `top`: what stands past it is scratch. */
+  /** The nodes still to visit, up to `top`. */
   readonly nodes: number[] = [];
   top = 0;
   /** How far above the start each of them stands, where a trace asks. */
   depths: number[] | null = null;
   private readonly met = new IdSet();
-  /** Those that wait for a read of the backend. */
-  private readonly far: number[] = [];
-  /** The rows read to find them all. */
-  private sought = 0;
   private readonly wide: Array<{ x: number; read: number; depth: number }> = [];
   private start = 0;
   private page = 0;
@@ -273,26 +262,13 @@ class Ascent {
 
   begin(id: number, page: number, traced = false): void {
     this.met.clear().add(id);
-    this.wide.length = this.far.length = 0;
-    this.sought = 0;
+    this.wide.length = 0;
     this.nodes[0] = this.start = id;
     this.top = 1;
     this.depths = traced ? [0] : null;
     this.page = page;
     this.rows = 0;
     this.held = true;
-  }
-
-  /** Whether `x` was not met yet. */
-  meet(x: number): boolean {
-    return this.met.add(x);
-  }
-
-  /** Whether `x` waits for a read of the backend, and is visited then. */
-  waits(ctx: MindContext, x: number): boolean {
-    if (this.depths !== null || ctx.store.atHand(x)) return false;
-    this.far.push(x);
-    return true;
   }
 
   /** Put what holds `x` among the nodes to visit. */
@@ -303,24 +279,14 @@ class Ascent {
     // One deposit's own fold gives a node up to `W²` parents.
     most = this.page + chainReach(ctx.space.maxGroup),
   ): void {
-    // Read where they will wait, and what was met is left out.
-    const held = ctx.store.parentsInto(x, most, this.nodes, this.top);
-    if (held === most) this.wide.push({ x, read: most, depth });
-    this.enter(ctx, this.nodes, this.top, held, depth);
+    const held = ctx.store.parentsFirst(x, most);
+    if (held.length === most) this.wide.push({ x, read: most, depth });
+    this.enter(held, depth);
   }
 
-  /** Whether a node is left to visit, reading a page more where none is, or one
-   *  that waits. */
+  /** Whether a node is left to visit, reading a page more where none is. */
   more(ctx: MindContext): boolean {
-    const each = chainReach(ctx.space.maxGroup);
-    while (this.top === 0) {
-      const waiting = this.far.length;
-      if (
-        (waiting === 0 || this.sought < waiting * each) && this.turn(ctx)
-      ) continue;
-      if (waiting === 0) return false;
-      this.nodes[this.top++] = this.far.pop()!;
-    }
+    while (this.top === 0) if (!this.turn(ctx)) return false;
     return true;
   }
 
@@ -337,21 +303,13 @@ class Ascent {
     const rows = ctx.store.containersSlice(this.start, this.rows, size);
     this.rows += rows.length;
     this.held = rows.length === size;
-    this.enter(ctx, rows, 0, rows.length, 1);
+    this.enter(rows, 1);
     return true;
   }
 
-  private enter(
-    ctx: MindContext,
-    from: number[],
-    at: number,
-    n: number,
-    depth: number,
-  ): void {
-    this.sought += n;
-    for (let i = at; i < at + n; i++) {
-      const x = from[i];
-      if (!this.met.add(x) || this.waits(ctx, x)) continue;
+  private enter(nodes: readonly number[], depth: number): void {
+    for (const x of nodes) {
+      if (!this.met.add(x)) continue;
       this.nodes[this.top++] = x;
       this.depths?.push(depth);
     }
@@ -483,7 +441,7 @@ function ascentOf(
   //     is an indexed O(1);
   //   • distinct contexts crossing √N decides it.
   // Below every decision threshold the walk is EXACT — identical roots and
-  // contexts to the unbounded climb — because prevInto(√N) IS the full prev
+  // contexts to the unbounded climb — because prevFirst(√N) IS the full prev
   // list whenever it does not decide, and the parents of a node are read to
   // their end.  Work is bounded by √N contexts × the climb's local structure,
   // never by the corpus.
@@ -522,9 +480,9 @@ function ascentOf(
         return false;
       }
       if (pc > most) return !(over = true);
-      // Read past the nodes to visit, which are not touched.
-      const n = pc > 0 ? ctx.store.prevInto(x, bound, up.nodes, up.top) : 0;
-      for (let i = 0; i < n; i++) ctxSeen.add(up.nodes[up.top + i]);
+      if (pc > 0) {
+        for (const c of ctx.store.prevFirst(x, bound)) ctxSeen.add(c);
+      }
       if (ctxSeen.size > bound) {
         // decided
         if (ctx.trace) {
@@ -551,27 +509,9 @@ function ascentOf(
     curDepth = 1;
   }
   while (above === null && up.more(ctx)) {
-    let x = up.nodes[--up.top];
+    const x = up.nodes[--up.top];
     if (depths) curDepth = depths.pop()!;
-    // TRANSPARENT-CHAIN HOP: a node with no edges in or out and exactly one
-    // parent contributes nothing here — no root, no context — so the climb goes
-    // up through a run of them to the first that is not (Store.above), three
-    // probes a node spared.  The run is still met, and counts as ascent; where it
-    // comes to one that was (another chain merged into it first), that one leads
-    // on, and where to one that is not in memory, the rest waits with it.
-    let fresh = true;
-    for (
-      let next = ctx.store.above(x);
-      next !== undefined;
-      next = ctx.store.above(x)
-    ) {
-      fresh = up.meet(x = next);
-      curDepth++;
-      if (fresh && !up.waits(ctx, x)) continue;
-      fresh = false;
-      break;
-    }
-    if (fresh && !visit(x)) {
+    if (!visit(x)) {
       saturated = !over;
       break;
     }
@@ -634,11 +574,14 @@ const formCounts = derivedTable<number, number>(() => COUNT_BYTES, true);
 
 /** Up to how many of anything above a node are met one by one, and told from a
  *  draw of the ways up where there are more ({@link drawnAbove}): how common what
- *  is common is is a measure, and it costs the same whatever the corpus. */
+ *  is common is is a measure, and it costs the same whatever the corpus.  None
+ *  where the rows right above it are more already. */
 function countedUpTo(ctx: MindContext, id: number, bound: number): number {
-  const W = ctx.space.maxGroup;
   // No link says who holds what is no window: those are found by their bytes.
-  return isLinked(ctx, id) ? Math.min(bound, sampleOf(W)) : bound;
+  if (!isLinked(ctx, id)) return bound;
+  const few = sampleOf(ctx.space.maxGroup);
+  if (few >= bound) return bound;
+  return ctx.store.rowsAbove(id, few + 1) > few ? 0 : few;
 }
 
 /** HOW MANY CONTEXTS a node leads to, Infinity past the hub bound: what a reader
@@ -648,7 +591,7 @@ export function contextsOf(ctx: MindContext, id: number): number {
   if (known !== undefined) return known;
   const N = corpusN(ctx), bound = boundFor(N);
   const few = countedUpTo(ctx, id, bound);
-  const r = climbOf(ctx, id, N, undefined, few);
+  const r = few > 0 ? climbOf(ctx, id, N, undefined, few) : OVER;
   const n = r !== OVER
     ? r.saturated ? Infinity : r.contextsReached
     : few === bound
@@ -664,7 +607,7 @@ export function formsOf(ctx: MindContext, id: number): number {
   const memo = formCounts(ctx), known = memo?.get(id);
   if (known !== undefined) return known;
   const bound = readAllowance(ctx), few = countedUpTo(ctx, id, bound);
-  let n = formsHolding(ctx, id, few);
+  let n = few > 0 ? formsHolding(ctx, id, few) : Infinity;
   if (n > few && few < bound) n = drawnAbove(ctx, id, bound).forms;
   const held = n > bound ? Infinity : n;
   memo?.set(id, held);

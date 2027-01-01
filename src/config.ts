@@ -65,11 +65,6 @@ export interface StoreConfig {
    *  at 0 they are not.  A PURE latency knob — correctness and result identical
    *  at any value. */
   sqliteCacheMb: number;
-  /** The most the graph may take in memory, its links ({@link Links}) and its
-   *  nodes ({@link Records}): blocks of ids, read as one of theirs is first asked
-   *  for, the least used making room.  What is not in memory is read from the
-   *  backend.  A PURE latency knob, as {@link sqliteCacheMb}. */
-  graphCacheBytes: number;
 }
 
 // ── The one configuration interface ──
@@ -129,7 +124,6 @@ export const DEFAULT_CONFIG: MindConfig = {
     pendingGistBytes: 16_000_000,
     vectorCacheMb: 64,
     sqliteCacheMb: 64,
-    graphCacheBytes: 512_000_000,
   },
 };
 
@@ -178,8 +172,6 @@ export function resolveConfig(
         DEFAULT_CONFIG.store.vectorCacheMb,
       sqliteCacheMb: opts.store?.sqliteCacheMb ??
         DEFAULT_CONFIG.store.sqliteCacheMb,
-      graphCacheBytes: opts.store?.graphCacheBytes ??
-        DEFAULT_CONFIG.store.graphCacheBytes,
     },
   };
 }

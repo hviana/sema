@@ -147,72 +147,45 @@ test("a candidate is asked how common only what decides it", async () => {
   }
 });
 
-// A graph outgrows any memory, so what is kept of it is what is being asked for:
-// were it kept whole or not at all, a store would answer from memory until the
-// deposit that no longer fits, and from then on ask the backend for every link of
-// every climb.
-test("a graph that outgrows its memory is still climbed in it", async () => {
+// What every experience writes singles none out, and a question is made of it:
+// counted one by one up to what a hub may have, `√N`, each window of it cost more
+// links the more there was to read, for a verdict that never changed.
+test("what everyone shares is found common at one cost, however many share it", async () => {
   const says = "ka lo mi ru te sa vo ne pi du ba ze".split(" ");
-  let seed = 1;
-  const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
-  const name = () => says[pick(12)] + says[pick(12)] + says[pick(12)];
-  const facts = Array.from({ length: 2000 }, () => {
-    const who = `${name()} ${name()}`;
-    return [who, `Where was ${who} born?`, `${who} was born in ${name()}.`];
-  });
-  const cost = async (graphCacheBytes) => {
-    const store = new SQliteStore({ path: ":memory:", graphCacheBytes });
+  const links = [
+    "parentReads",
+    "parentProbes",
+    "prevReads",
+    "prevProbes",
+    "edgeReads",
+    "edgeProbes",
+    "wholeProbes",
+    "containerReads",
+    "containerProbes",
+  ];
+  const sizes = [4_500, 13_500], read = [], answers = [];
+  for (const size of sizes) {
+    let seed = 1;
+    const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
+    const name = () => Array.from({ length: 5 }, () => says[pick(12)]).join("");
+    const facts = Array.from({ length: size }, () => [name(), name()]);
+    const store = new SQliteStore({ path: ":memory:" });
     const mind = new Mind({ seed: 7, store, profile: true });
-    await mind.ingest(facts.map(([, ask, told]) => [ask, told]));
-    const answers = [];
-    let asked = 0, read = 0, visits = 0, climbs = 0, common = 0;
-    for (
-      const q of [
-        facts[3][1],
-        `where was ${facts[200][0]} born?`,
-        `Who was born in ${facts[9][2].split(" in ")[1]}`,
-        `Tell me where ${facts[500][0]} was born`,
-      ]
-    ) {
-      answers.push(await mind.respondText(q));
-      const c = mind.lastCost.counters;
-      for (
-        const links of [
-          "parentReads",
-          "parentProbes",
-          "prevReads",
-          "prevProbes",
-          "edgeReads",
-          "edgeProbes",
-          "wholeProbes",
-          "aboveReads",
-        ]
-      ) asked += c[links] ?? 0;
-      read += (c.linkReads ?? 0) + (c.linkPages ?? 0);
-      visits += c.ancestorVisits ?? 0;
-      climbs += c.reaches ?? 0;
-      common += c.reachesSaturated ?? 0;
+    await mind.ingest(facts.map(([who, place]) => [`Where is ${who}?`, place]));
+    let n = 0;
+    for (const at of [3, 200, 500, 900]) {
+      const said = await mind.respondText(`where is ${facts[at][0]}?`);
+      answers.push(said === facts[at][1]);
+      const { counters } = mind.lastCost;
+      for (const link of links) n += counters[link] ?? 0;
     }
     await store.close();
-    return { answers, asked, read, visits, climbs, common };
-  };
-  const [all, part] = await Promise.all([cost(512_000_000), cost(140_000)]);
-  assert.deepEqual(part.answers, all.answers);
-  assert.deepEqual(
-    [part.climbs, part.common],
-    [all.climbs, all.common],
-    "the same climbs, of the same verdicts",
-  );
-  assert.ok(part.read > all.read, "the graph is more than the smaller room");
-  assert.ok(
-    part.read < part.asked / 2,
-    `${part.asked} links asked for, ${part.read} reads of the backend`,
-  );
-  // Whichever contexts prove a window common, those in memory do.
-  assert.ok(
-    part.read < part.visits / 2,
-    `${part.visits} nodes visited, ${part.read} reads of the backend`,
-  );
+    read.push(n);
+  }
+  assert.ok(answers.every(Boolean), "each is answered by what was told of it");
+  const k = logLogSlope(sizes, read);
+  console.log(`    N=${sizes} -> links ${read}, k=${k.toFixed(2)}`);
+  assert.ok(k < 0.25, `links read grew as N^${k.toFixed(2)}: ${read}`);
 });
 
 // A form has as many facts as were told of it, and by chance a question writes a
@@ -222,7 +195,10 @@ test("the facts told of one form are not each laid on every other", async () => 
   let seed = 5;
   const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
   const word = (n) =>
-    Array.from({ length: n }, () => "bdfgklmnprstvz"[pick(14)] + "aeiou"[pick(5)])
+    Array.from(
+      { length: n },
+      () => "bdfgklmnprstvz"[pick(14)] + "aeiou"[pick(5)],
+    )
       .join("");
   const kinds = Array.from({ length: 40 }, () => word(9));
   const facts = kinds.map((kind) => `the ${kind} of Mira Vale is ${word(3)}`);
@@ -249,7 +225,10 @@ test("the facts told of one form are not each laid on every other", async () => 
     laid.push((await asked(n, `Mira Vale: ${scraps.join(" ")}?`)).alignments);
   }
   const k = logLogSlope(sizes, laid);
-  assert.ok(k < 1.3, `alignments ${laid.join(" → ")}: exponent ${k.toFixed(2)}`);
+  assert.ok(
+    k < 1.3,
+    `alignments ${laid.join(" → ")}: exponent ${k.toFixed(2)}`,
+  );
   // One is, beside a scrap of each other.
   scraps.splice(7, 1);
   const { answer } = await asked(

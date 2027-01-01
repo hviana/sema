@@ -298,7 +298,6 @@ test("a store trained under any cache budget is the same store", async () => {
     pendingGistBytes: 1,
     bytesCacheMax: 1,
     recCacheBytes: 1,
-    graphCacheBytes: 1,
   };
   const train = async (opts) => {
     const m = new Mind({
@@ -512,76 +511,4 @@ test("a content-length hit records its use without rewriting the memo", async ()
   for (const id of ids.reverse()) s.contentLen(id);
   assert.deepEqual(order(), before, "hits leave the memo's order untouched");
   await s.close();
-});
-
-test("the graph in memory is the graph in the store, whatever was written since", async () => {
-  // Beside a store with room for a block or two, where each makes another leave,
-  // and one with none, whose every link and node is read from
-  // the backend: the same rows, the same runs and the same answers, deposit after
-  // deposit, each block read as it is asked for and again once it is written.
-  const stores = [undefined, 2_000, 0].map((graphCacheBytes) =>
-    new SQliteStore({ path: ":memory:", D: 256, graphCacheBytes })
-  );
-  const minds = stores.map((store) => new Mind({ seed: 7, store }));
-  const names = "ada alan grace kurt emmy alonzo haskell edsger barbara"
-    .split(" ");
-  const towns = ["london", "york", "paris"];
-  const same = (told, what) =>
-    told.forEach((one) => assert.equal(one, told[0], what));
-  const agree = (when) => {
-    const top = stores[0].nodeCount();
-    same(stores.map((s) => s.nodeCount()), when);
-    for (let id = -256; id < top; id++) {
-      const rows = stores.map((s) =>
-        JSON.stringify([
-          ...[1, 2, 64, 65, Infinity].flatMap((n) => [
-            s.parentsFirst(id, n),
-            s.nextFirst(id, n),
-            s.prevFirst(id, n),
-            s.prevCount(id, n),
-            s.parentsExceed(id, n),
-          ]),
-          s.hasNext(id),
-          s.hasParents(id),
-          s.learntWhole(id),
-          s.above(id),
-          s.get(id).leaf,
-          s.get(id).kids,
-          s.contentLen(id),
-          Array.from(s.bytesPrefix(id, 9)),
-        ])
-      );
-      same(rows, `node ${id}, ${when}`);
-    }
-  };
-  const ask = async (q, when) => {
-    const told = await Promise.all(minds.map(async (m) => {
-      const steps = [];
-      const said = await m.respondText(q, (s) => steps.push(s));
-      return JSON.stringify([said, steps]);
-    }));
-    same(told, `${q}, ${when}`);
-  };
-  for (const [i, name] of names.entries()) {
-    const town = towns[i % towns.length];
-    for (const m of minds) {
-      // The last is known already: it writes no row twice.
-      await m.ingest([
-        [`where was ${name} born?`, `${name} was born in ${town}`],
-        [`${name} was born in ${town}`, `${town} is a town`],
-        [`where was ada born?`, `ada was born in london`],
-      ]);
-    }
-    agree(`after ${name}`);
-    await ask(`where was ${name} born?`, `after ${name}`);
-    await ask(`Where was ${name.toUpperCase()} born`, `after ${name}`);
-  }
-  for (const m of minds) await m.rebuildDerived();
-  agree("rebuilt");
-  assert.ok(
-    stores[0].nodeCount() > 256,
-    `one block at least is whole: ${stores[0].nodeCount()}`,
-  );
-  await ask("where was emmy born?", "rebuilt");
-  for (const s of stores) await s.close();
 });

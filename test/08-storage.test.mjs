@@ -350,9 +350,9 @@ test("edges record what follows what, ordered and de-duplicated", async () => {
 });
 
 test("what was told and what is inherited stay apart, told first, however written", async () => {
-  // The rows are read from SQL, from the packed links they were written into, and
-  // from a reopened file: one relation, one order.
-  const stem = tmpStem("told");
+  // The rows are read as they are written and from a reopened file: one relation,
+  // one order.
+  const path = tmpStem("told");
   try {
     for (const packed of [false, true]) {
       const path = `${stem}-${packed}`;

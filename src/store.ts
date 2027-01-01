@@ -33,17 +33,6 @@ import type { StoreConfig } from "./config.js";
 import type { Meter } from "./meter.js";
 import { concatBytes, hashOf, latin1, SpanHashes } from "./bytes.js";
 import { IdSet } from "./idset.js";
-import { type BlockRoom, blockRoom } from "./blocks.js";
-import {
-  countAhead,
-  type LinkRows,
-  Links,
-  NEXT,
-  PARENTS,
-  PREV,
-  type Relation,
-} from "./links.js";
-import { type NodeBlock, Records } from "./records.js";
 
 /** A node id: a dense, non-negative integer assigned in creation order, or a
  *  byte leaf's negative one. */
@@ -373,26 +362,13 @@ export interface Store {
    *  bound + 1 means MORE than bound) while the read stays bounded by the
    *  bound, never by the fan-in. */
   parentsFirst(id: NodeId, limit: number): NodeId[];
-  /** {@link parentsFirst}, its rows written over `out` from `from` on, and how
-   *  many: a climb asks it of thousands of nodes, and keeps the one list. */
-  parentsInto(id: NodeId, limit: number, out: NodeId[], from: number): number;
-  /** Whether the links of `id` are in memory, or a read of the backend away: what
-   *  a climb free of order visits first. */
-  atHand(id: NodeId): boolean;
-  /** Whether `id` has MORE than `n` structural parents — the hub question
-   *  `parentsFirst(id, n + 1).length > n` asks, answered without reading the
-   *  parents out. */
-  parentsExceed(id: NodeId, n: number): boolean;
   /** How many parents a node has, up to `limit`. */
   parentsCount(id: NodeId, limit: number): number;
+  /** How many rows stand right above a node, parents and containment, up to
+   *  `limit`. */
+  rowsAbove(id: NodeId, limit: number): number;
   /** Whether `id` has ANY structural parent — one LIMITed point probe. */
   hasParents(id: NodeId): boolean;
-  /** The one node above a TRANSPARENT `id` — no continuation edge in or out and
-   *  exactly ONE structural parent — and undefined where it is not.  Transparent
-   *  nodes are invisible to the edge climb (they contribute no roots, no
-   *  contexts and no branching), so a climber goes up through a run of
-   *  them without visiting any, where each visit is three probes. */
-  above(id: NodeId): NodeId | undefined;
   /** Record a CONTAINMENT edge: `parent` is the smallest node of some deposit
    *  that holds the flat window `child` whole, though `child` is not among its
    *  kids: whatever holds `parent` holds the window.  Kept apart from
@@ -471,8 +447,6 @@ export interface Store {
    *  returns — the capped read for reverse fan-ins, which are corpus-sized on a
    *  common continuation. */
   prevFirst(id: NodeId, limit: number): NodeId[];
-  /** {@link prevFirst}, as {@link parentsInto} writes. */
-  prevInto(id: NodeId, limit: number, out: NodeId[], from: number): number;
   /** How many nodes `id` follows, up to `limit` — the reverse-edge SUPPORT
    *  count.  Decision points that only weigh evidence (chooseNext) must use this
    *  instead of materialising {@link prev}, whose list is corpus-sized for a
@@ -630,6 +604,21 @@ function yieldToEventLoop(): Promise<void> {
     if (g.setImmediate) g.setImmediate(resolve);
     else g.setTimeout(resolve, 0);
   });
+}
+
+/** How many of `rows` are `ahead`, where all that are stand before the rest. */
+function countAhead(
+  rows: readonly number[],
+  ahead: (row: number) => boolean,
+): number {
+  let at = rows.length;
+  if (at === 0 || ahead(rows[at - 1])) return at;
+  for (let least = 0; least < at;) {
+    const mid = (least + at) >> 1;
+    if (ahead(rows[mid])) least = mid + 1;
+    else at = mid;
+  }
+  return at;
 }
 
 /** The byte string a FLAT branch spans — a branch whose kids are ALL implicit
@@ -791,24 +780,27 @@ export abstract class AbstractStore implements Store {
   ): NodeId | null;
 
   // -- Kid (structural parent) edges --
-  /** Record that `parent` holds `child`; whether that is new. */
-  protected abstract _dbInsertKid(child: NodeId, parent: NodeId): boolean;
+  /** Record that `parent` holds `child`. */
+  protected abstract _dbInsertKid(child: NodeId, parent: NodeId): void;
   protected abstract _dbGetParents(id: NodeId): NodeId[];
   /** LIMITed variant of the parent read — same statement, `LIMIT ?`.  Must
    *  NOT be implemented by materialising and slicing. */
   protected abstract _dbGetParentsFirst(id: NodeId, limit: number): NodeId[];
-  /** Whether `id` has more than `n` parents; the default reads them out. */
+  /** How many parents `id` has, up to `limit`, none of them read out. */
   protected abstract _dbParentsCount(id: NodeId, limit: number): number;
-  protected _dbParentsExceed(id: NodeId, n: number): boolean {
-    return this._dbGetParentsFirst(id, n + 1).length > n;
-  }
 
   // -- Containment --
   /** Whether a containment row exists for `child` — no blob unpack. */
   protected abstract _dbContainExists(child: NodeId): boolean;
-  /** A page of stored containment parents — partial blob unpack. */
   /** How many rows the slices below count, repeats among them. */
   protected abstract _dbContainCount(child: NodeId): number;
+  /** `size` of those rows from each of `starts`, ascending. */
+  protected abstract _dbContainRuns(
+    child: NodeId,
+    starts: readonly number[],
+    size: number,
+  ): NodeId[];
+  /** A page of stored containment parents — partial blob unpack. */
   protected abstract _dbGetContainParentsSlice(
     child: NodeId,
     offset: number,
@@ -854,20 +846,6 @@ export abstract class AbstractStore implements Store {
    *  maintain the distinct-source count incrementally. */
   protected abstract _dbEdgeSrcExists(src: NodeId): boolean;
   protected abstract _dbEdgeDistinctSrcCount(): number;
-
-  // -- The links, for memory ({@link Links}) --
-  /** The first `limit` rows a relation has of the nodes in `[from, to)`, each
-   *  node's together and in the order they are read. */
-  protected abstract _dbLinkRows(
-    of: Relation,
-    from: NodeId,
-    to: NodeId,
-    limit: number,
-  ): LinkRows;
-  /** The wholes in `[from, to)`. */
-  protected abstract _dbWholes(from: NodeId, to: NodeId): NodeId[];
-  /** The block of nodes from `first` on, or null where one of them is missing. */
-  protected abstract _dbNodeBlock(first: NodeId): NodeBlock | null;
 
   // -- Halos (durable rows: exact integer sums) --
   protected abstract _dbMarkWhole(id: NodeId): void;
@@ -1043,14 +1021,6 @@ export abstract class AbstractStore implements Store {
    *  node once written is that one for good. */
   private _shortIds!: BoundedMap<number, NodeId>;
 
-  // ── The graph in memory ────────────────────────────────────────────────
-
-  /** The links and the nodes, in one room, from the first climb on: a store
-   *  being trained never climbs, and reads the backend. */
-  private _links: Links | null = null;
-  private _records: Records | null = null;
-  private readonly _room: BlockRoom;
-
   // ── Edge-source-count cache ────────────────────────────────────────────
 
   /** Distinct edge-source count — the store's DOCUMENT COUNT (how many
@@ -1068,7 +1038,6 @@ export abstract class AbstractStore implements Store {
     this.efSearch = config.efSearch;
     this.batchSize = config.batchSize;
     this.compactEveryNWrites = config.compactEveryNWrites;
-    this._room = blockRoom(config.graphCacheBytes);
     this._bytesCache = new BoundedMap(
       config.bytesCacheMax,
       (v) => v.byteLength,
@@ -1147,6 +1116,11 @@ export abstract class AbstractStore implements Store {
     return this._nextId;
   }
 
+  /** No node has more rows than there are nodes: a read without bound has this. */
+  private _within(limit: number): number {
+    return Math.min(limit, this._nextId);
+  }
+
   async size(): Promise<number> {
     await this._ensureReady();
     return this._nextId;
@@ -1160,7 +1134,7 @@ export abstract class AbstractStore implements Store {
     if (id < 0) {
       return { id, leaf: new Uint8Array([-(id + 1)]), kids: null };
     }
-    const hit = this._records?.get(id, this._nextId) ?? this._recCache.get(id);
+    const hit = this._recCache.get(id);
     if (hit !== undefined) return hit;
     const rec = this._dbGetNode(id);
     if (rec) this._recCache.set(id, rec);
@@ -1456,86 +1430,27 @@ export abstract class AbstractStore implements Store {
 
   parentsFirst(id: NodeId, limit: number): NodeId[] {
     if (this.meter) this.meter.parentReads++;
-    return this._links?.first(PARENTS, id, limit) ??
-      this._dbGetParentsFirst(id, limit);
-  }
-
-  parentsInto(id: NodeId, limit: number, out: NodeId[], from: number): number {
-    if (this.meter) this.meter.parentReads++;
-    return this._climbed().into(PARENTS, id, limit, out, from);
-  }
-
-  atHand(id: NodeId): boolean {
-    return this._climbed().has(id);
-  }
-
-  parentsExceed(id: NodeId, n: number): boolean {
-    if (this.meter) this.meter.parentProbes++;
-    return this._links
-      ? this._links.count(PARENTS, id, n + 1) > n
-      : this._dbParentsExceed(id, n);
+    return this._dbGetParentsFirst(id, this._within(limit));
   }
 
   parentsCount(id: NodeId, limit: number): number {
     if (this.meter) this.meter.parentProbes++;
-    return this._dbParentsCount(id, limit);
+    return this._dbParentsCount(id, this._within(limit));
+  }
+
+  rowsAbove(id: NodeId, limit: number): number {
+    const parents = this.parentsCount(id, limit);
+    if (parents >= limit) return parents;
+    return Math.min(
+      limit,
+      parents + this._dbContainCount(id) +
+        (this._containBuf.get(id)?.size ?? 0),
+    );
   }
 
   hasParents(id: NodeId): boolean {
     if (this.meter) this.meter.parentProbes++;
-    return this._links
-      ? this._links.count(PARENTS, id, 1) > 0
-      : this._dbGetParentsFirst(id, 1).length > 0;
-  }
-
-  /** What a climb reads the links through. */
-  private _climbed(): Links {
-    if (this._links !== null) return this._links;
-    this._records = new Records(
-      (first) => this._dbNodeBlock(first),
-      this._room,
-    );
-    const singly = <T>(read: T): T => {
-      if (this.meter) this.meter.linkReads++;
-      return read;
-    };
-    const rows = (of: Relation, id: NodeId, limit: number): NodeId[] => {
-      // No node has more than there are nodes: an ask without bound has this one.
-      const most = Math.min(limit, this._nextId);
-      return of === PARENTS
-        ? this._dbGetParentsFirst(id, most)
-        : of === NEXT
-        ? this._dbGetNextEdgesFirst(id, most)
-        : this._dbGetPrevEdgesFirst(id, most);
-    };
-    return this._links = new Links(
-      {
-        rows: (of, id, limit) => singly(rows(of, id, limit)),
-        count: (of, id, limit) =>
-          singly(
-            of === PREV
-              ? this._dbPrevCount(id, Math.min(limit, this._nextId))
-              : rows(of, id, limit).length,
-          ),
-        block: (of, from, to, limit) => {
-          if (this.meter) this.meter.linkPages++;
-          return this._dbLinkRows(of, from, to, limit);
-        },
-        whole: (id) => singly(this._dbIsWhole(id)),
-        wholes: (from, to) => this._dbWholes(from, to),
-      },
-      this._room,
-      () => this._nextId,
-    );
-  }
-
-  above(id: NodeId): NodeId | undefined {
-    if (this.meter) this.meter.aboveReads++;
-    const links = this._climbed();
-    return links.count(NEXT, id, 1) === 0 && links.count(PREV, id, 1) === 0 &&
-        links.count(PARENTS, id, 2) === 1
-      ? links.first(PARENTS, id, 1)[0]
-      : undefined;
+    return this._dbGetParentsFirst(id, 1).length > 0;
   }
 
   // ── Containment ────────────────────────────────────────────────────────
@@ -1603,15 +1518,12 @@ export abstract class AbstractStore implements Store {
       const rows = this.containersSlice(child, 0, runs * size);
       return { of: Math.max(of, rows.length), rows };
     }
-    const rows: NodeId[] = [];
-    for (let i = 0; i < runs; i++) {
-      if (this.meter) this.meter.containerReads++;
-      const at = Math.floor(i * (of - size) / Math.max(1, runs - 1));
-      for (const y of this._dbGetContainParentsSlice(child, at, size)) {
-        rows.push(y);
-      }
-    }
-    return { of, rows };
+    if (this.meter) this.meter.containerReads++;
+    const starts = Array.from(
+      { length: runs },
+      (_, i) => Math.floor(i * (of - size) / Math.max(1, runs - 1)),
+    );
+    return { of, rows: this._dbContainRuns(child, starts, size) };
   }
 
   // ── Walk kids to collect implicit per-byte leaf ids ────────────────────
@@ -1710,7 +1622,7 @@ export abstract class AbstractStore implements Store {
       this._lenCache.set(id, blen);
       for (const c of kids) {
         if (c < 0 && c >= -256) continue;
-        if (this._dbInsertKid(c, id)) this._links?.drop(c);
+        this._dbInsertKid(c, id);
       }
     }
     if (leaf) this._bytesCache.set(id, new Uint8Array(leaf));
@@ -1872,7 +1784,6 @@ export abstract class AbstractStore implements Store {
     this._dbCommitTx();
     // The in-memory mirrors of derived state.
     this._pendingGist.clear();
-    this._links?.clear();
     this._contentBuffer = [];
     this._bufferedIds.clear();
     this._haloBuffer.clear();
@@ -1884,7 +1795,6 @@ export abstract class AbstractStore implements Store {
   /** {@link Store.rebuildStructure} */
   async rebuildStructure(): Promise<void> {
     await this._ensureReady();
-    this._links?.clear();
     this._dbBeginTx();
     // The same rows the mint writes: one per stored child, byte atoms never
     // (a byte belongs to nearly every branch, see `_dbInsertKid`'s caller).
@@ -1963,12 +1873,10 @@ export abstract class AbstractStore implements Store {
     // edge is one new learnt context.  One indexed point probe, and only once
     // the count has been materialised — before that, the lazy full count in
     // {@link edgeSourceCount} will see this edge anyway.
-    if (this._edgeSrcCount >= 0 && !this._edgeSrcExists(from)) {
+    if (this._edgeSrcCount >= 0 && !this._dbEdgeSrcExists(from)) {
       this._edgeSrcCount++;
     }
     this._dbInsertEdge(from, to, inherited);
-    this._links?.drop(from);
-    this._links?.drop(to);
   }
 
   next(id: NodeId): NodeId[] {
@@ -1979,13 +1887,7 @@ export abstract class AbstractStore implements Store {
   /** {@link Store.hasNext} — one indexed point probe, never a range read. */
   hasNext(id: NodeId): boolean {
     if (this.meter) this.meter.edgeProbes++;
-    return this._edgeSrcExists(id);
-  }
-
-  private _edgeSrcExists(id: NodeId): boolean {
-    return this._links
-      ? this._links.count(NEXT, id, 1) > 0
-      : this._dbEdgeSrcExists(id);
+    return this._dbEdgeSrcExists(id);
   }
 
   prev(id: NodeId): NodeId[] {
@@ -1995,8 +1897,7 @@ export abstract class AbstractStore implements Store {
 
   nextFirst(id: NodeId, limit: number): NodeId[] {
     if (this.meter) this.meter.edgeReads++;
-    return this._links?.first(NEXT, id, limit) ??
-      this._dbGetNextEdgesFirst(id, limit);
+    return this._dbGetNextEdgesFirst(id, this._within(limit));
   }
 
   learntAt(id: NodeId): number | null {
@@ -2007,19 +1908,12 @@ export abstract class AbstractStore implements Store {
 
   prevFirst(id: NodeId, limit: number): NodeId[] {
     if (this.meter) this.meter.prevReads++;
-    return this._links?.first(PREV, id, limit) ??
-      this._dbGetPrevEdgesFirst(id, limit);
-  }
-
-  prevInto(id: NodeId, limit: number, out: NodeId[], from: number): number {
-    if (this.meter) this.meter.prevReads++;
-    return this._climbed().into(PREV, id, limit, out, from);
+    return this._dbGetPrevEdgesFirst(id, this._within(limit));
   }
 
   prevCount(id: NodeId, limit: number): number {
     if (this.meter) this.meter.prevProbes++;
-    return this._links?.count(PREV, id, limit) ??
-      this._dbPrevCount(id, limit);
+    return this._dbPrevCount(id, this._within(limit));
   }
 
   toldCount(id: NodeId, limit: number): number {
@@ -2048,14 +1942,13 @@ export abstract class AbstractStore implements Store {
 
   learntWhole(id: NodeId): boolean {
     if (this.meter) this.meter.wholeProbes++;
-    return this._links?.whole(id) ?? this._dbIsWhole(id);
+    return this._dbIsWhole(id);
   }
 
   async markWhole(id: NodeId): Promise<void> {
     await this._ensureReady();
     this._dbBeginTx();
     this._dbMarkWhole(id);
-    this._links?.drop(id);
   }
 
   halo(id: NodeId): Vec | null {

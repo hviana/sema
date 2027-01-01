@@ -94,17 +94,10 @@ export class Meter {
   canonLookups = 0;
 
   // ── Store: structure (parents / containment) ────────────────────────────
-  /** `parents` + `parentsFirst` + `parentsInto` — materialising parent reads. */
+  /** `parents` + `parentsFirst` — materialising parent reads. */
   parentReads = 0;
-  /** `hasParents` + `parentsExceed` — indexed existence probes. */
+  /** `hasParents` + `parentsCount` — indexed existence probes. */
   parentProbes = 0;
-  /** `above` — one step of a transparent chain. */
-  aboveReads = 0;
-  /** Links of a node that memory did not serve: one relation of one node, from
-   *  the backend. */
-  linkReads = 0;
-  /** Pages read of a block of nodes' links. */
-  linkPages = 0;
   /** `containersSlice`. */
   containerReads = 0;
   /** `hasContainers` — indexed existence probe. */
@@ -115,7 +108,7 @@ export class Meter {
   edgeReads = 0;
   /** `hasNext` + `inherited` — indexed existence probes. */
   edgeProbes = 0;
-  /** `prev` + `prevFirst` + `prevInto`, and what `toldCount` reads. */
+  /** `prev` + `prevFirst`, and what `toldCount` reads. */
   prevReads = 0;
   /** `prevCount` — indexed count probe. */
   prevProbes = 0;
@@ -619,9 +612,7 @@ export function formatReport(r: CostReport): string {
       lines.push(
         `    ${n.padEnd(pw)}  ${p.calls}× ${p.ms.toFixed(1)}ms, ${
           p.own.toFixed(1)
-        } own${
-          top ? `  [${top}]` : ""
-        }`,
+        } own${top ? `  [${top}]` : ""}`,
       );
     }
   }

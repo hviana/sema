@@ -5,7 +5,12 @@ import type { MindContext } from "./types.js";
 import { saysIn, type WindowIndex, windowIndex, witness } from "./evidence.js";
 import { bytesEqual, indexOf, latin1 } from "../bytes.js";
 import { cachedPrevCount, getStructCache } from "./traverse.js";
-import { chainReach, phraseCap, sampleOf, significanceBar } from "../geometry.js";
+import {
+  chainReach,
+  phraseCap,
+  sampleOf,
+  significanceBar,
+} from "../geometry.js";
 import { cosine } from "../vec.js";
 import { decodeText } from "./rationale.js";
 import { heldEntity } from "./entities.js";
