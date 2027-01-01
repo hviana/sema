@@ -7,9 +7,8 @@ import { chainReach, phraseCap } from "../geometry.js";
 import { indexOf, latin1 } from "../bytes.js";
 import { corpusN, hubBound } from "./scale.js";
 import {
-  contextsOf,
   edgeAncestors,
-  formsHolding,
+  isShared,
   netAbove,
   rarestWindow,
   scaffolds,
@@ -255,8 +254,8 @@ const hubWindowMemo = new LifeMemo<WeakMap<Uint8Array, Uint8Array>>(() =>
 
 /** Whether the store holds every window of `bytes`, fewer than `least` but for,
  *  and each climbs to more contexts than a hub may: common to too many, it tells
- *  none, though no other is proposed; nor does less than a window.  What many lead
- *  to and one form alone holds is told, and frames nothing. */
+ *  none ({@link isShared}), though no other is proposed; nor does less than a
+ *  window. */
 export function framing(
   ctx: MindContext,
   bytes: Uint8Array,
@@ -267,7 +266,7 @@ export function framing(
   let told = n - ids.size;
   for (const id of ids.values()) {
     if (told >= least) return false;
-    if (contextsOf(ctx, id) < Infinity || formsHolding(ctx, id, 1) <= 1) told++;
+    if (!isShared(ctx, id)) told++;
   }
   return told < Math.min(least, n);
 }

@@ -9,6 +9,7 @@ import {
   bytesKey,
   concatBytes,
   indexOf,
+  latin1,
   sharedEnds,
 } from "../bytes.js";
 import { canonResolve, read, resolve } from "./primitives.js";
@@ -28,8 +29,6 @@ import { flatId, keyEnds, windowAt, windowIds } from "./canonical.js";
 import { isHubAt, oldestContexts } from "./windows.js";
 import { isWrittenAs, offsetCanon, orderedRuns } from "./align.js";
 
-const questionUses = new LifeMemo<Map<string, Vec | null>>(() => new Map());
-
 const usesKept = derivedTable<string, Vec | null>(
   (v) => RECORD_BYTES + 4 * (v?.length ?? 0),
 );
@@ -38,21 +37,15 @@ const usesKept = derivedTable<string, Vec | null>(
  *  their halos, poured at the seat of what a context leads to, bundled.
  *  Continuations' halos keep the other seat and are left out, so the two
  *  seats do not blur.  Read as `spanHalo` reads, by a sample constant in the
- *  corpus.  Null where nothing keeps company.  A stored span's use is kept for the session
- *  (`derivedTable`), a question's for the question. */
+ *  corpus.  Null where nothing keeps company.  Kept by the bytes, which are all it
+ *  hangs on: the contexts of one thing say the same beside it. */
 export function useOf(
   ctx: MindContext,
   bytes: Uint8Array,
   from: number,
   to: number,
-  owner: { context: number } | { question: object },
 ): Vec | null {
-  const memo = "context" in owner
-    ? usesKept(ctx)
-    : questionUses.of(owner.question);
-  const key = "context" in owner
-    ? `${owner.context}:${from}:${to}`
-    : `${from}:${to}`;
+  const memo = usesKept(ctx), key = latin1(bytes, from, to);
   const hit = memo?.get(key);
   if (hit !== undefined) return hit;
   const use = spanHalo(ctx, bytes, from, to);

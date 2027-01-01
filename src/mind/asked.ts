@@ -159,7 +159,7 @@ export function byUse(
   let budget = sampleOf(W);
   const each = Math.ceil(budget / nx.length);
   const sides: Array<
-    { n: number; c: number; cb: Uint8Array; a: number; b: number }
+    { n: number; cb: Uint8Array; a: number; b: number }
   > = [];
   for (const n of nx) {
     if (budget <= 0) {
@@ -173,7 +173,7 @@ export function byUse(
       const i = indexOf(cb, node, 0);
       if (i < 0) continue;
       for (const [a, b] of [[0, i], [i + node.length, cb.length]]) {
-        if (b - a >= W) sides.push({ n, c, cb, a, b });
+        if (b - a >= W) sides.push({ n, cb, a, b });
       }
     }
   }
@@ -182,7 +182,7 @@ export function byUse(
   const runs = unionSpans(windowSpans(evidence, W), 1 - W);
   if (runs.length === 0) return none();
   const uses = runs.flatMap((r) => {
-    const u = useOf(ctx, q, r[0], r[1], { question: whole });
+    const u = useOf(ctx, q, r[0], r[1]);
     return u === null ? [] : [{ r, u }];
   });
   if (uses.length === 0) return none();
@@ -191,8 +191,8 @@ export function byUse(
   // run against.
   const perRun = uses.map(() => new Map<number, number>());
   const spanOf = uses.map(() => new Map<number, Uint8Array>());
-  for (const { n, c, cb, a, b } of sides) {
-    const ru = useOf(ctx, cb, a, b, { context: c });
+  for (const { n, cb, a, b } of sides) {
+    const ru = useOf(ctx, cb, a, b);
     if (ru === null) continue;
     uses.forEach(({ u }, k) => {
       const sc = cosine(u, ru);

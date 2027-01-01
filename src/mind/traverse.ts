@@ -19,7 +19,7 @@ import {
   windowAt,
   windowIds,
 } from "./canonical.js";
-import { drawnAbove } from "./draw.js";
+import { type Above, drawnAbove } from "./draw.js";
 import { holdersFrom, type Seed } from "./holders.js";
 import { concatBytes, indexOf } from "../bytes.js";
 
@@ -571,6 +571,8 @@ export function reachOf(
 
 const contextCounts = derivedTable<number, number>(() => COUNT_BYTES, true);
 const formCounts = derivedTable<number, number>(() => COUNT_BYTES, true);
+const drawnCounts = derivedTable<number, Above>(() => COUNT_BYTES, true);
+const shared = derivedTable<number, boolean>(() => COUNT_BYTES, true);
 
 /** Up to how many of anything above a node are met one by one, and told from a
  *  draw of the ways up where there are more ({@link drawnAbove}): how common what
@@ -582,6 +584,15 @@ function countedUpTo(ctx: MindContext, id: number, bound: number): number {
   const few = sampleOf(ctx.space.maxGroup);
   if (few >= bound) return bound;
   return ctx.store.rowsAbove(id, few + 1) > few ? 0 : few;
+}
+
+/** What a draw tells of a node, which is how many contexts and how many forms. */
+function drawnOf(ctx: MindContext, id: number): Above {
+  const memo = drawnCounts(ctx), known = memo?.get(id);
+  if (known !== undefined) return known;
+  const drawn = drawnAbove(ctx, id, hubBound(ctx));
+  memo?.set(id, drawn);
+  return drawn;
 }
 
 /** HOW MANY CONTEXTS a node leads to, Infinity past the hub bound: what a reader
@@ -596,7 +607,7 @@ export function contextsOf(ctx: MindContext, id: number): number {
     ? r.saturated ? Infinity : r.contextsReached
     : few === bound
     ? Infinity
-    : drawnAbove(ctx, id, bound).contexts;
+    : drawnOf(ctx, id).contexts;
   const held = n > bound ? Infinity : n;
   memo?.set(id, held);
   return held;
@@ -608,10 +619,23 @@ export function formsOf(ctx: MindContext, id: number): number {
   if (known !== undefined) return known;
   const bound = readAllowance(ctx), few = countedUpTo(ctx, id, bound);
   let n = few > 0 ? formsHolding(ctx, id, few) : Infinity;
-  if (n > few && few < bound) n = drawnAbove(ctx, id, bound).forms;
+  if (n > few && few < bound) n = drawnOf(ctx, id).forms;
   const held = n > bound ? Infinity : n;
   memo?.set(id, held);
   return held;
+}
+
+/** WHETHER A NODE IS COMMON PROPERTY: it leads to more contexts than a hub may,
+ *  and more than one form holds it.  What many lead to and one form alone holds is
+ *  told of that form, and is common to nobody. */
+export function isShared(ctx: MindContext, id: number): boolean {
+  const memo = shared(ctx);
+  let is = memo?.get(id);
+  if (is === undefined) {
+    is = contextsOf(ctx, id) === Infinity && formsHolding(ctx, id, 1) > 1;
+    memo?.set(id, is);
+  }
+  return is;
 }
 
 /** HOW MANY FORMS LEARNT WHOLE hold a node, itself among them, counted to one

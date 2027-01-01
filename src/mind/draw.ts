@@ -26,12 +26,19 @@ export interface Above {
  *  One experience that writes the node many times has many rows and is still one:
  *  how many of the ways end in a context no other ended in says how many of the
  *  rows are another's.  The draw is a function of the store, so the same question
- *  has the same answer. */
+ *  has the same answer.  What the first ways put `W` times past `bound` is past
+ *  it, and no more are drawn. */
 export function drawnAbove(
   ctx: MindContext,
   id: number,
   bound: number,
 ): Above {
+  return ctx.meter
+    ? ctx.meter.timeSync("draw", () => drawn(ctx, id, bound))
+    : drawn(ctx, id, bound);
+}
+
+function drawn(ctx: MindContext, id: number, bound: number): Above {
   const { store } = ctx, W = ctx.space.maxGroup, size = chainReach(W);
   const held = store.containersSpread(id, W, W);
   const parents = store.parentsCount(id, W * bound);
@@ -46,16 +53,22 @@ export function drawnAbove(
   let contexts = 0, forms = 0;
   for (const { of, rows } of surfaces) {
     const ends = new Set<number>();
-    let led = 0, held = 0;
-    rows.forEach((row, draw) => {
-      const way = wayUp(ctx, row, bound, draw);
-      led += way.contexts;
-      held += way.forms;
-      ends.add(way.end);
-    });
-    const each = of / rows.length * ends.size / rows.length;
+    let led = 0, held = 0, ways = 0, each = 0;
+    const past = (): boolean => Math.min(led, held) * each > W * bound;
+    // One of each run of rows, then another of each.
+    for (let from = 0; from < W && !past(); from++) {
+      for (let at = from; at < rows.length; at += W) {
+        const way = wayUp(ctx, rows[at], bound, at);
+        led += way.contexts;
+        held += way.forms;
+        ends.add(way.end);
+        ways++;
+      }
+      each = of / ways * ends.size / ways;
+    }
     contexts += led * each;
     forms += held * each;
+    if (past()) break;
   }
   return { contexts: Math.round(contexts), forms: Math.round(forms) };
 }
