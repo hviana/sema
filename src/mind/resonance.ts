@@ -326,23 +326,21 @@ export function pivotsOf(
   // length but what the deposit RECORDED: `Paris` was learnt whole, `s=70` only
   // as a piece.
   //
-  // NOR A PIECE OF WHAT WAS ALREADY SPOKEN FOR where it stands: `Lith` was learnt
-  // whole, and in `The date of death of Danutė of Lithuania is 1424.` it is not
-  // there.  The answer itself holds all it says, and is no thing it names.  Nor of
+  // NOR A PIECE OF ANOTHER where it stands: `Siege` was learnt whole, and in `The
+  // director of Night is Don Siegel.` it is not there, whatever `Don Siegel` leads
+  // to.  The answer itself holds all it says, and is no thing it names.  Nor of
   // how it is told: `The Public` is nothing `The publication date of X is 1991.`
   // names.
   //
   // LONGEST FIRST, the corpus's order on a tie (recognition's, exact spelling
   // first): the span IS the thing's length.
   const things = thingsIn(ctx, answer);
-  const spoken = things.filter(({ id, span: [s, e] }) =>
-    consumed.has(id) && e - s < answer.length
-  );
+  const wholes = things.filter(({ span: [s, e] }) => e - s < answer.length);
   const relations = relationsIn(ctx, answer);
   return things
     .filter((t) => !consumed.has(t.id))
     .filter(({ span: [s, e] }) =>
-      !spoken.some(({ span: [a, b] }) => a <= s && e <= b) &&
+      !wholes.some(({ span: [a, b] }) => a <= s && e <= b && e - s < b - a) &&
       (e - s < ctx.space.maxGroup ||
         spanBytes(
             clipped([[s, e]], unexplainedSpans(answer.length, relations)),

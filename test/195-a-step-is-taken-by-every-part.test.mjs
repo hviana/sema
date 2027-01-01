@@ -10,7 +10,9 @@
 //   195.4 a thing told of a part is no part, and one the memory tells nothing of
 //         keeps no other from its step;
 //   195.5 of things asked one relation alike, the one told only another that is
-//         worded in part like it is told nothing of, whichever comes first.
+//         worded in part like it is told nothing of, whichever comes first;
+//   195.6 a piece of a thing is no thing where the whole stands, whatever it is
+//         told elsewhere and whether the whole is told anything more.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -184,6 +186,37 @@ test("195.5 one that is told another relation than is asked takes no step", asyn
           births,
         );
       }
+    }
+  }
+});
+
+// `Sara` is a thing of its own, told a director; in `Sara Lind` it is not there.
+// The whole is told the relation asked again, or is not: the walk goes on from it,
+// or stops at it, and never from the piece.
+test("195.6 no step is taken from a piece of the thing reached", async () => {
+  const pieces = PEOPLE.map(([p]) => p.split(" "));
+  const films = PEOPLE.map(([p], i) => [`The ${PEOPLE[i][1]} Affair`, p]);
+  for (const cut of [0, 1]) {
+    for (const isTold of [false, true]) {
+      const m = await taught(films, {
+        said: (r, s, v) => `The ${r} of ${s} is ${v}.`,
+        more: [
+          ...pieces.map((p, i) => [p[cut], `Wrong Turn ${i}`]),
+          ...(isTold ? PEOPLE.map(([p], i) => [p, `Right Turn ${i}`]) : []),
+        ].flatMap(([s, v]) => {
+          const fact = `The director of ${s} is ${v}.`;
+          return [[`${s} director`, fact], [s, fact]];
+        }),
+      });
+      for (const [i, [film, person]] of films.entries()) {
+        const said = await m.respondText(
+          `Who is the director of the director of ${film}?`,
+        );
+        const end = isTold ? `Right Turn ${i}` : person;
+        assert.ok(said.includes(end), `${film}: ${said}`);
+        assert.ok(!said.includes("Wrong Turn"), `${film}: ${said}`);
+      }
+      await m.store.close();
     }
   }
 });

@@ -70,9 +70,9 @@ refused one is no end of the walk. None tells of what the fact in hand reaches
 what the question asks of its very thing: `the child of Pythias` is not asked of
 Aristotle, her husband (`Held.asksOfItsThing`, `test/192.9`). A thing is a
 learnt whole (`s=70`, learnt only inside `latency_ms=70`, is none), not a
-structural top, and none where it stands in one already spoken for (`Lith` in
-`Danutė of Lithuania`) or in the relation the fact tells (`The Public` in
-`The publication date of X is 1991.`).
+structural top, and none where it stands in another (`Siege` in `Don Siegel`,
+whatever that leads to, `test/195.6`) or in the relation the fact tells
+(`The Public` in `The publication date of X is 1991.`).
 
 ## Junction ascent — guards against a budget (`mind/junction.ts`)
 
