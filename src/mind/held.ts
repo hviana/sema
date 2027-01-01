@@ -981,7 +981,13 @@ export class Held {
     }
     return unionSpans([
       ...this.lessOthers(
-        clipped(accounted, [this.shareOf(facts, proposed)]),
+        clipped(
+          [
+            ...accounted,
+            ...facts.flatMap((f) => this.relations.placesOf(f).relation),
+          ],
+          [this.shareOf(facts, proposed)],
+        ),
         facts,
         proposed,
       ),
@@ -990,19 +996,18 @@ export class Held {
   }
 
   /** `spans`, less where the question writes the relation one of `facts` tells of
-   *  another thing, and none of them beside its own.  One said beside none of them
-   *  is said once of all. */
+   *  another thing, and none of them beside its own.  Asked it alike, each has it. */
   private lessOthers(
     spans: readonly Span[],
     facts: readonly number[],
     proposed: readonly number[],
   ): Span[] {
     const { relations } = this;
+    if (facts.length > 1 && relations.areAlike(facts, proposed)) {
+      return [...spans];
+    }
     const theirs = facts.flatMap((fact) => {
-      const others = this.factsBeside([fact], proposed).filter((id) =>
-        !facts.includes(id) ||
-        relations.standsOf(id).some(({ way }) => way !== 0)
-      );
+      const others = this.factsBeside([fact], proposed);
       return others.length === 0
         ? []
         : relations.placesOf(fact).relation.filter((at) =>
@@ -1020,13 +1025,40 @@ export class Held {
     );
   }
 
-  /** Whether the forms `ids` tell of several things it asks of. */
-  ofSeveral(ids: readonly number[], proposed: readonly number[]): boolean {
-    const facts = ids.flatMap((id) => this.at(id)?.fact ?? []);
-    return facts.some((fact) =>
-      fact !== facts[0] &&
-      this.factsBeside([facts[0]], proposed).includes(fact)
+  /** Whether the forms `ids` are told of several things, and what they leave past
+   *  what is `accounted` for is asked of one alone. */
+  ofSeveral(
+    ids: readonly number[],
+    accounted: readonly Span[],
+    proposed: readonly number[],
+  ): boolean {
+    const facts = [...new Set(ids.flatMap((id) => this.at(id)?.fact ?? []))];
+    const beside = this.factsBeside(facts.slice(0, 1), proposed);
+    const several = facts.filter((f, i) => i === 0 || beside.includes(f));
+    const left = unexplainedSpans(this.length, accounted).filter((part) =>
+      spanBytes([part]) >= twoQuanta(this.W) && this.isHeld(part) &&
+      !framing(this.ctx, this.question.subarray(...part))
     );
+    return several.length > 1 &&
+      !this.relations.areTogether(several, left, proposed);
+  }
+
+  /** Whether two facts tell the same of their things. */
+  tellAlike(one: number, other: number): boolean {
+    return this.relations.tellAlike(one, other);
+  }
+
+  /** Where `bytes` tells the facts of what was `proposed`, in order. */
+  factsIn(bytes: Uint8Array, proposed: readonly number[]): Span[] {
+    const told = [...new Set(proposed.map((id) => this.at(id)?.fact))]
+      .flatMap((fact) =>
+        fact === undefined
+          ? []
+          : placesIn(bytes, read(this.ctx, fact, bytes.length + 1))
+      );
+    return told.filter((a) =>
+      !told.some((b) => b !== a && b[0] <= a[0] && a[1] <= b[1])
+    ).sort((a, b) => a[0] - b[0]);
   }
 
   /** What followed a form. */

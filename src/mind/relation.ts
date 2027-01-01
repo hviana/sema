@@ -1,7 +1,7 @@
 // relation.ts — what others are asked: the relation a context asks of its thing,
 // and whether a question asks one that what was read for it does not tell.
 
-import { indexOf, latin1, placesIn } from "../bytes.js";
+import { bytesEqual, indexOf, latin1, placesIn } from "../bytes.js";
 import {
   AGREEMENT,
   chainReach,
@@ -257,6 +257,77 @@ export class AskedRelations {
         way: near[0] < s ? -1 : 1,
       };
     });
+  }
+
+  /** How the question asks of the things `facts` are told of the one relation they
+   *  all tell: where it writes the things, and whether it goes on outward from them
+   *  `before` or `after`, which a relation said once past them all does neither way.
+   *  Null where they are not asked it alike, or another relation that one of the
+   *  forms `proposed` tells stands between it and a thing. */
+  private alike(
+    facts: readonly number[],
+    proposed: readonly number[],
+  ): { things: Span; before: boolean; after: boolean } | null {
+    const told = facts.map((id) => this.placesOf(id)), { relation } = told[0];
+    const isSame = (o: readonly Span[]): boolean =>
+      o.length === relation.length &&
+      o.every(([s, e], i) => s === relation[i][0] && e === relation[i][1]);
+    if (
+      relation.length === 0 ||
+      !told.every((o) => isSame(o.relation) && o.thing.length > 0)
+    ) return null;
+    const things = told.map((o) => o.thing[0]).sort((a, b) => a[0] - b[0]);
+    const from = things[0][0], to = things[things.length - 1][1];
+    const isInTurns = (a: readonly Span[], b: readonly Span[]): boolean =>
+      a.length === b.length &&
+      a.every(([, e], i) =>
+        e <= b[i][0] && (i + 1 === a.length || b[i][1] <= a[i + 1][0])
+      );
+    const before = isInTurns(relation, things);
+    const after = isInTurns(things, relation);
+    if (
+      !before && !after && relation.some(([s, e]) => e > from && s < to)
+    ) return null;
+    const between = before || after
+      ? relation.map((at, i): Span => {
+        const thing = things[i];
+        return before ? [at[1], thing[0]] : [thing[1], at[0]];
+      })
+      : relation.map(([s, e]): Span => e <= from ? [e, from] : [to, s]);
+    const others = proposed.flatMap((id) => this.placesOf(id).relation);
+    return others.some(([s, e]) => between.some(([a, b]) => a <= s && e <= b))
+      ? null
+      : { things: [from, to], before, after };
+  }
+
+  /** Whether two facts tell one relation, each of its thing. */
+  tellAlike(one: number, other: number): boolean {
+    return this.relationsOf(one).some((a) =>
+      this.relationsOf(other).some((b) => bytesEqual(a.relation, b.relation))
+    );
+  }
+
+  /** Whether the question asks one relation of all the things `facts` are told of,
+   *  beside each or once past them all: `the director of A and the director of B`,
+   *  `the directors of A and B`. */
+  areAlike(facts: readonly number[], proposed: readonly number[]): boolean {
+    return this.alike(facts, proposed) !== null;
+  }
+
+  /** Whether it asks what is `left` of it of all of them too: it stands past them
+   *  all, and none goes on outward to it.  `the director of A and the director of B
+   *  … country` asks a country of both directors; `the director of A? the country
+   *  of the director of B?`, of one. */
+  areTogether(
+    facts: readonly number[],
+    left: readonly Span[],
+    proposed: readonly number[],
+  ): boolean {
+    const at = this.alike(facts, proposed);
+    return at !== null &&
+      left.every(([s, e]) =>
+        e <= at.things[0] && !at.before || s >= at.things[1] && !at.after
+      );
   }
 
   /** Whether the question asks of what a fact tells the relation it tells that of

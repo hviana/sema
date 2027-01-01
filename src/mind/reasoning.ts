@@ -219,6 +219,15 @@ export function walkLayer(
     ) {
       proposed = await pre.proposed();
       if (groundedId !== null) share = pre.held.shareOf([groundedId], proposed);
+      else {
+        const at = pre.held.factsIn(answer, proposed);
+        if (at.length > 1) {
+          facts = at.map(([s, e], i) => ({
+            bytes: answer.subarray(s, e),
+            joint: i === 0 ? NOTHING : answer.subarray(at[i - 1][1], s),
+          }));
+        }
+      }
     }
     beside = closed(d0) ? [] : (await askedBeside(ctx, pre, answer, d0))
       .map((id) => pre.held.followed(id))
@@ -295,40 +304,6 @@ export function walkLayer(
     return { to, named: to !== undefined && (names?.includes(to) ?? false) };
   };
 
-  /** THE PARTS OF AN ANSWER A NAMED STEP IS TAKEN FROM.  `Mira Osk and Tomas
-   *  Vell` answers with two things, and what the question names next it asks of
-   *  both, together: once told of one it is said, and names no more.  In each
-   *  fact they are the thing the step is named from and the things side by side
-   *  with it, less than two windows between neighbours; one it names no step from
-   *  only stands between.  Each with what joins it to the one before, which joins
-   *  what the two lead to. */
-  const partsOf = (): Array<{ id: number; joint: Uint8Array }> =>
-    facts.flatMap(({ bytes: fact, joint }) => {
-      const things = pivotsOf(ctx, fact, consumed, withheld);
-      const lead = things.find(({ id }) => stepFrom(id).named);
-      if (lead === undefined) return [];
-      const parts = [lead];
-      let [from, to] = lead.span;
-      const beside = ({ span: [s, e] }: { span: [number, number] }) =>
-        Math.max(s - to, from - e);
-      for (;;) {
-        const next = things.find((t) =>
-          beside(t) >= 0 && beside(t) < twoQuanta(ctx.space.maxGroup)
-        );
-        if (next === undefined) break;
-        parts.push(next);
-        from = Math.min(from, next.span[0]);
-        to = Math.max(to, next.span[1]);
-      }
-      parts.sort((a, b) => a.span[0] - b.span[0]);
-      return parts
-        .map(({ id, span }, i) => ({
-          id,
-          joint: i === 0 ? joint : fact.subarray(parts[i - 1].span[1], span[0]),
-        }))
-        .filter(({ id }) => stepFrom(id).named);
-    });
-
   /** The derivation, owing nothing of what answers the other things asked, nor of
    *  what is asked of another. */
   const alone = (d: DerivationState): DerivationState => ({
@@ -366,26 +341,87 @@ export function walkLayer(
   const echoes = (product: Uint8Array): boolean =>
     restates(query, product, 0, { equate: ctx.canon, proper: true });
 
+  /** Whether the step out of `id` tells a part of the question nothing told yet. */
+  const tells = (id: number, accounted: readonly Span[]): boolean => {
+    const { to } = stepFrom(id);
+    return to !== undefined && pre.held.tellsPast(
+      read(ctx, to, phraseCap(query.length, ctx.space.maxGroup)),
+      [...products, ...beside],
+      accounted,
+      share,
+    );
+  };
+
+  /** THE PARTS OF AN ANSWER A STEP IS TAKEN FROM.  `Mira Osk and Tomas Vell`
+   *  answers with two things, and what the question names next it asks of both,
+   *  together: once told of one it is said, and names no more.  In each fact they
+   *  are the thing the step is named from and the things side by side with it, less
+   *  than two windows between neighbours; one it names no step from only stands
+   *  between.  In a fact it names none from, they are the thing that the same is
+   *  told of as is named in another, or, named in none, whose step tells what
+   *  nothing told.  Each
+   *  with what joins it to the one before, which joins what the two lead to. */
+  const partsOf = (
+    accounted: readonly Span[],
+  ): Array<{ id: number; joint: Uint8Array }> => {
+    const read = facts.map((fact) => {
+      const things = pivotsOf(ctx, fact.bytes, consumed, withheld);
+      return {
+        ...fact,
+        things,
+        named: things.find(({ id }) => stepFrom(id).named),
+      };
+    });
+    const asked = read.flatMap(({ named }) =>
+      named === undefined ? [] : stepFrom(named.id).to ?? []
+    );
+    const isAsked = ({ id }: { id: number }): boolean => {
+      const { to } = stepFrom(id);
+      return to !== undefined && asked.some((o) => pre.held.tellAlike(to, o));
+    };
+    return read.flatMap(({ bytes: fact, joint, things, named }) => {
+      if (named === undefined) {
+        const lead = things.find(
+          asked.length > 0 ? isAsked : ({ id }) => tells(id, accounted),
+        );
+        return lead === undefined ? [] : [{ id: lead.id, joint }];
+      }
+      const parts = [named];
+      let [from, to] = named.span;
+      const beside = ({ span: [s, e] }: { span: [number, number] }) =>
+        Math.max(s - to, from - e);
+      for (;;) {
+        const next = things.find((t) =>
+          beside(t) >= 0 && beside(t) < twoQuanta(ctx.space.maxGroup)
+        );
+        if (next === undefined) break;
+        parts.push(next);
+        from = Math.min(from, next.span[0]);
+        to = Math.max(to, next.span[1]);
+      }
+      parts.sort((a, b) => a.span[0] - b.span[0]);
+      return parts
+        .map(({ id, span }, i) => ({
+          id,
+          joint: i === 0 ? joint : fact.subarray(parts[i - 1].span[1], span[0]),
+        }))
+        .filter(({ id }) => stepFrom(id).named);
+    });
+  };
+
   /** The things `cur` holds a step may be taken from; the first the question
    *  names a step of; and that one, or else the first whose step tells a part of
    *  it nothing told yet. */
   const pivotsFor = (cur: Uint8Array, accounted: readonly Span[]): {
     pivots: number[];
-    named?: number;
     asked?: number;
   } => {
     const pivots = pivotsOf(ctx, cur, consumed, withheld).map((t) => t.id);
-    const tells = (id: number): boolean => {
-      const { to } = stepFrom(id);
-      return to !== undefined && pre.held.tellsPast(
-        read(ctx, to, phraseCap(query.length, ctx.space.maxGroup)),
-        [...products, ...beside],
-        accounted,
-        share,
-      );
-    };
     const named = pivots.find((id) => stepFrom(id).named);
-    return { pivots, named, asked: named ?? pivots.find(tells) };
+    return {
+      pivots,
+      asked: named ?? pivots.find((id) => tells(id, accounted)),
+    };
   };
 
   const offer: Offer = async (d) => {
@@ -488,7 +524,7 @@ export function walkLayer(
     // pays from what is owed, by the law's own measure.
     consumeAll(curId);
     for (;;) {
-      const { pivots, named, asked } = ctx.meter
+      const { pivots, asked } = ctx.meter
         ? ctx.meter.timeSync("pivots", () => pivotsFor(cur, d.accounted))
         : pivotsFor(cur, d.accounted);
       const pivot = asked ?? pivots[0];
@@ -514,7 +550,7 @@ export function walkLayer(
         );
         return null;
       }
-      const parts = named === undefined ? [] : partsOf();
+      const parts = asked === undefined ? [] : partsOf(d.accounted);
       const steps = (parts.length > 0 ? parts : [{ id: pivot, joint: NOTHING }])
         .map((part) => ({ ...part, to: stepFrom(part.id).to }));
       const reached = steps.length === 1

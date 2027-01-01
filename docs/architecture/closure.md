@@ -72,13 +72,15 @@ with two layers (`src/mind/reasoning.ts`):
   every part the answer tells side by side, less than two windows apart, and
   what they lead to stands joined as the parts were: the birthplace of
   `Mira Osk and Tomas Vell` is `Bergen and Graz`, a form like any other, which
-  leads on where the question names that step too. What answers another thing
-  asked of the same one is no step: `the director and country of X` asks no
-  country of the director (`test/192.6`); nor is what the question asks of
-  another thing (`test/192.10`). It ends when nothing is left to follow or owed,
-  never at a count. It does not re-enter what the grounding spoke for, nor what
-  a mechanism withheld (`spokenFor`), and does not start where the question is
-  itself some context's answer.
+  leads on where the question names that step too. So is it by every fact of an
+  answer that tells several: named of one, the same is asked of the others. What
+  answers another thing asked of the same one is no step:
+  `the director and country of X` asks no country of the director
+  (`test/192.6`); nor is what the question asks of another thing
+  (`test/192.10`). It ends when nothing is left to follow or owed, never at a
+  count. It does not re-enter what the grounding spoke for, nor what a mechanism
+  withheld (`spokenFor`), and does not start where the question is itself some
+  context's answer.
 - **The fusion** (`fusionLayer`) makes one composed transition while the
   derivation is open. Each stretch of two quanta or more that the derivation did
   not price, nor its steps say within their `share`, parted by what it did

@@ -99,6 +99,18 @@ function toldWorld(seed, { before, asked = false, spelled = null }) {
           .join(" ")
       }?`,
     askOf: (r, inner) => `${c} ${b} ${of(r, of(inner.r, inner.x))}?`,
+    // What two things lead to by one relation, asked another: in the words of one
+    // thing, with words nothing told between, and with the first said of each.
+    askOfBothOf: (r, s, x, y) => {
+      const both = `${x} ${and} ${y}`, each = `${of(s, x)} ${and} ${of(s, y)}`;
+      const asked = (parts) =>
+        `${(before ? parts : parts.reverse()).join(" ")}?`;
+      return [
+        `${c} ${b} ${of(r, of(s, both))}?`,
+        asked([r, far, s, far, both]),
+        before ? `${far} ${each} ${far} ${r}?` : `${far} ${r} ${far} ${each}?`,
+      ];
+    },
     items: [
       ...facts.flatMap(({ r, x, fact }) => [[`${x} ${r}`, fact], [x, fact]]),
       ...(asked ? facts.filter((_, i) => i % 3 === 0) : [])
@@ -438,6 +450,44 @@ test("192.12 a relation said once of two things is told of each", async () => {
           asked++;
           if (said.length === 2 && said.includes(f) && said.includes(g)) {
             right++;
+          }
+        }
+      },
+      { before },
+      toldWorld,
+    );
+    assert.ok(10 * right >= 9 * asked, `${right} of ${asked}`);
+  }
+});
+
+// What two things are asked alike goes on from both: the last fact of each, and no
+// other, where none of the two is told the last relation itself.
+test("192.13 what two things lead to alike is asked one relation of together", async () => {
+  for (const before of [true, false]) {
+    let asked = 0, right = 0;
+    await inWorlds(
+      [5, 17, 40, 61],
+      async ({ facts, askOfBothOf }, respond) => {
+        const told = (x) => facts.filter((f) => f.x === x);
+        const chains = facts.flatMap((f) =>
+          told(f.y).filter(({ r }) =>
+            r !== f.r && !told(f.x).some((o) => o.r === r)
+          ).map((g) => ({ f, g }))
+        );
+        for (const [n, one] of chains.entries()) {
+          const two = chains.slice(n + 1).find(({ f, g }) =>
+            f.r === one.f.r && g.r === one.g.r &&
+            new Set([f, g, one.f, one.g].flatMap(({ x, y }) => [x, y])).size ===
+              6
+          );
+          if (two === undefined) continue;
+          for (const q of askOfBothOf(one.g.r, one.f.r, one.f.x, two.f.x)) {
+            const answer = await respond(q);
+            const said = facts.filter(({ fact }) => answer.includes(fact));
+            asked++;
+            if (
+              said.length === 2 && said.includes(one.g) && said.includes(two.g)
+            ) right++;
           }
         }
       },

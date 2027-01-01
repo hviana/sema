@@ -302,7 +302,7 @@ export async function judge(
         !used.every((id) => pre.held.asks(id, proposed))) &&
       leavesMost(ctx, query, r.bytes, r.accounted)
     ) return null;
-    return settled(r, used, r.accounted, proposed, pre);
+    return settled(ctx, r, used, r.accounted, proposed, pre);
   }
   // The question itself leads to it, and nothing past it is asked.
   if (forms.every(leads)) {
@@ -318,7 +318,7 @@ export async function judge(
   ) {
     return isUnasked(ctx, query, pre, r.bytes, forms)
       ? null
-      : settled(r, forms, r.accounted, await pre.proposed(), pre);
+      : settled(ctx, r, forms, r.accounted, await pre.proposed(), pre);
   }
   const told: Licence[] = [], cited: number[] = [];
   for (const id of forms) {
@@ -355,6 +355,7 @@ export async function judge(
   ) return null;
   const ids = [...told.map((l) => l.id), ...cited];
   return settled(
+    ctx,
     r,
     ids,
     accounted,
@@ -365,10 +366,11 @@ export async function judge(
 }
 
 /** A candidate as what the question asks past the forms `ids` leaves it: an
- *  answer, or a premise; of several things it is a premise of none, since each
- *  starts a derivation of its own.  It is asked of the question as it was read,
+ *  answer, or a premise; of several things not asked together it is a premise of
+ *  none, since each starts a derivation of its own.  It is asked of the question as it was read,
  *  where what is `accounted` for stands in that reading. */
 function settled(
+  ctx: MindContext,
   r: MechanismResult,
   ids: readonly number[],
   accounted: MechanismResult["accounted"],
@@ -380,7 +382,15 @@ function settled(
     ? held.ownPlaces(ids, accounted, proposed)
     : accounted.map((at) => onto(at) as [number, number]);
   const premise = held.owes(ids, r.bytes, own, proposed);
-  if (premise && held.ofSeveral(ids, proposed)) return null;
+  if (premise && held.ofSeveral(ids, own, proposed)) {
+    ctx.trace?.step(
+      "askedApart",
+      ids.map((id) => rNode(ctx, id, "form")),
+      [rItem(r.bytes, "answer")],
+      "refused — what is left is asked of one of these things alone, and each starts a derivation of its own",
+    );
+    return null;
+  }
   return {
     ...r,
     accounted: onto === undefined ? own : accounted,
