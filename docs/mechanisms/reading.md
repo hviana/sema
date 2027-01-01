@@ -86,8 +86,9 @@ Provenance: `reading`. Trace: `readWhole`, every chain and the set chosen.
   `the director of the country of X`.
 - A relation nobody was asked, told only inside facts, is no relation here.
 - A name never met is taken for a thing written inside it (`Service`, in
-  `Service for Ladies`): no measure of bytes tells the rest of a name from what
-  a question says beside one.
+  `Service for Ladies`), and a name for what is only spelled alike (`The Mo`, in
+  `the movies`): no measure of bytes tells the rest of a name, or of a word,
+  from what a question says beside one.
 - A thing the question names otherwise than it was learnt, and no form proposed
   tells of, is not read.
 - Of two relations asked of two things with words nobody told between, either
