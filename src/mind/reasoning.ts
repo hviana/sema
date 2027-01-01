@@ -157,6 +157,9 @@ export function walkLayer(
   /** The facts the product tells, several where a step was taken from several
    *  parts of an answer, and what the answer writes before each. */
   let facts: Told[] = [];
+  /** What of the question the grounding explained.  A step's witness is all the
+   *  part it carries a window of, so what steps told is read off the products. */
+  let explained: readonly Span[] = [];
   /** What of the question no product has restated yet. */
   let unsaid: { bytes: Uint8Array; index: WindowIndex } | null = null;
   const speak = (product: Uint8Array) => {
@@ -183,6 +186,7 @@ export function walkLayer(
   const begin = async (d0: DerivationState): Promise<boolean> => {
     const answer = d0.product;
     startedFrom = answer;
+    explained = d0.accounted;
     facts = [{ bytes: answer, joint: NOTHING }];
     speak(answer);
     // Echo guard: a query that is ITSELF a learnt continuation (some context's
@@ -303,6 +307,15 @@ export function walkLayer(
       query,
       ctx.space.maxGroup,
     ) !== null;
+  /** Whether a step from the forms `ids`, which tell `told`, leaves the premise it
+   *  is taken from owing what the question asks. */
+  const owes = (
+    d: DerivationState,
+    ids: readonly number[],
+    told: readonly Uint8Array[],
+  ): boolean =>
+    d.premise === true &&
+    pre.held.asksOn(ids, [...products, ...told], explained);
   /** Whether a continuation is a piece of the question handed back. */
   const echoes = (product: Uint8Array): boolean =>
     restates(query, product, 0, { equate: ctx.canon, proper: true });
@@ -393,6 +406,7 @@ export function walkLayer(
           product: fwd,
           contains: true,
           reaches: names !== null || untold,
+          owes: owes(d, curId === null ? [] : [curId], [fwd]),
           cost: STEP,
         };
       }
@@ -476,10 +490,10 @@ export function walkLayer(
           ? "this continuation only restates the question"
           : null;
         // Refused with others left to offer, a step is no end of the walk.
-        const owes = asked === undefined && pivots.length > 1 &&
+        const unpaid = asked === undefined && pivots.length > 1 &&
           fc !== undefined &&
           !pays(d, fc);
-        if (hop === null || fc === undefined || why !== null || owes) {
+        if (hop === null || fc === undefined || why !== null || unpaid) {
           ctx.trace?.step(
             "pivotCandidateRefused",
             [rItem(cur, "answer"), rNode(ctx, id, "pivot")],
@@ -505,6 +519,7 @@ export function walkLayer(
         ),
         contains: true,
         reaches: asked !== undefined,
+        owes: owes(d, taken, told.map(({ bytes }) => bytes)),
         cost: moves,
       };
     }

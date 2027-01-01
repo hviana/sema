@@ -138,10 +138,20 @@ too (`test/190.40`). The question asks on:
   (`Please tell me: …`);
 - where what is left is how another experience asks of a thing of its own: that
   form with a gap, the forms read standing where its thing stood (`test/63`,
-  4.9). `The father of Mary is Louis` is no answer to
-  `What is the cause of death
-  of Mary?` once the store tells anyone's cause of
-  death, and a chain may tell the rest (`test/154.3`).
+  4.9);
+- where it is a **relation others are asked** (`AskedRelations`,
+  `src/mind/relation.ts`). A fact told of a thing alone and of that thing with
+  more (`Mary`, `Mary cause of death`) shows in what is more the relation, where
+  it says it again. Too many are asked one for the climb to propose it, so its
+  contexts and facts are looked for above the pieces of the question's own
+  fold. A form read of a thing the question does not write is such a witness and
+  explains nothing; one that says only the relation (`Date of birth?`) leaves
+  whose (`test/190.49`).
+
+`The father of Mary is Louis` is no answer to `What is the cause of death of
+Mary?` once the store tells anyone's cause of death, and a chain may tell the
+rest (`test/154.3`): each step is asked the same, and tells a relation whole or
+not at all.
 
 What the store never heard asks nothing that could be told, and no step owes it:
 a chain whose last hop is worded nowhere stops at the last fact it reaches. A

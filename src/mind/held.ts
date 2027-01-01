@@ -42,6 +42,7 @@ import {
   witness,
 } from "./evidence.js";
 import { read } from "./primitives.js";
+import { AskedRelations, isSaidIn } from "./relation.js";
 import { corpusN, hubBound } from "./scale.js";
 import { contextsOf } from "./traverse.js";
 import { framing, heldElsewhere } from "./windows.js";
@@ -993,17 +994,30 @@ export class Held {
     const others = proposed.filter((id) =>
       !facts.has(this.at(id)?.fact) && this.asks(id, proposed)
     );
-    const known = unionSpans([
-      ...accounted,
-      ...others.flatMap((id) => this.at(id)!.written),
-      // How others are asked what is told alike is how this is asked too.
-      ...proposed.filter((id) => ids.some((mine) => this.alike(mine, id)))
-        .flatMap((id) => this.spans(id)),
-      ...ids.flatMap((id) => this.spans(id)),
-      ...[answer, ...ids.map((id) => this.at(id)?.followed ?? answer)]
-        .flatMap((by) => this.runs(asked, offsetCanon(ctx, by))[0])
-        .map((r) => r.asked),
-    ]);
+    // A form asked of a thing the question does not write is how others are
+    // asked: what it alone says is told of nothing the question writes.
+    const those = ids.filter((id) => this.relations.isOfAnother(id));
+    const its = those.length === ids.length
+      ? ids
+      : ids.filter((id) => !those.includes(id));
+    /** What of the question is explained where the forms read are `mine`. */
+    const explainedBy = (mine: readonly number[]): Span[] => {
+      const foreign = ids.filter((id) => !mine.includes(id))
+        .flatMap((id) => this.spans(id));
+      return unionSpans([
+        ...clipped(accounted, unexplainedSpans(asked.length, foreign)),
+        // How others are asked what is told alike is how this is asked too.
+        ...proposed.filter((id) => mine.some((x) => this.alike(x, id)))
+          .flatMap((id) => this.spans(id)),
+        ...mine.flatMap((id) => this.spans(id)),
+        ...[answer, ...mine.map((id) => this.at(id)?.followed ?? answer)]
+          .flatMap((by) => this.runs(asked, offsetCanon(ctx, by))[0])
+          .map((r) => r.asked),
+      ]);
+    };
+    const own = explainedBy(ids);
+    const apart = others.map((id) => this.at(id)!.written);
+    const known = unionSpans([...own, ...apart.flat()]);
     // A form alone, that the question only names in less than two windows, is
     // where it starts, unless the one this is a stretch of asks it.
     const [only, ...more] = ids.flatMap((id) => this.at(id) ?? []);
@@ -1012,9 +1026,10 @@ export class Held {
       only !== undefined && more.length === 0 &&
       !whole?.asks(only.id, whole.proposed)
     ) {
-      const own = this.balance(only, this.ownOf(only, proposed));
+      const weighed = this.balance(only, this.ownOf(only, proposed));
       if (
-        own.past() <= 0 && !this.isPieceOf(only) && !this.answersItself(only) &&
+        weighed.past() <= 0 && !this.isPieceOf(only) &&
+        !this.answersItself(only) &&
         spanBytes(clipped(this.told(only), only.said)) < twoQuanta(W)
       ) return true;
     }
@@ -1057,7 +1072,73 @@ export class Held {
           rest.balance(x, [gap]).put === 0 &&
           spanBytes(clipped(frame, x.said)) >= twoQuanta(W);
       });
+    }) || this.asksAnother(its, explainedBy(its), { apart });
+  }
+
+  /** Whether past the answer read off the forms `ids`, which says `told`, the
+   *  question asks what others are asked ({@link asksAnother}).  A step tells a
+   *  relation whole or not at all: `The composer of December` writes scraps of
+   *  `the cause of death`, and tells none of it. */
+  asksOn(
+    ids: readonly number[],
+    told: readonly Uint8Array[],
+    accounted: readonly Span[],
+  ): boolean {
+    return this.asksAnother(
+      ids,
+      [...accounted, ...ids.flatMap((id) => this.spans(id))],
+      { told: told.map((bytes) => offsetCanon(this.ctx, bytes)) },
+    );
+  }
+
+  /** Whether what is not `explained` of the question is a relation others are
+   *  asked ({@link AskedRelations}).  A form of `apart`, read as another thing
+   *  asked, has it for itself only where it writes all of it and a window more:
+   *  `Mother` is the relation, and `What is the cause?` a piece of
+   *  `… the cause of death of …`. */
+  private asksAnother(
+    ids: readonly number[],
+    explained: readonly Span[],
+    { apart = [], told = [] }: {
+      apart?: ReadonlyArray<readonly Span[]>;
+      told?: readonly Uint8Array[];
+    },
+  ): boolean {
+    const { asked, W } = this;
+    const past = unexplainedSpans(asked.length, [
+      ...explained,
+      ...apart.flat(),
+    ]);
+    const others = apart.map((o) =>
+      clipped(o, unexplainedSpans(asked.length, explained))
+    );
+    const goesPast = (a: readonly Span[], b: readonly Span[]): boolean =>
+      spanBytes(clipped(a, unexplainedSpans(asked.length, b))) >= W;
+    const isLeft = (relation: Span): boolean =>
+      !told.some((by) => isSaidIn(asked.subarray(...relation), by, W)) &&
+      [
+        past,
+        ...others.filter((o) =>
+          !goesPast(o, [relation]) || goesPast([relation], o)
+        ),
+      ].some((spans) =>
+        clipped([relation], spans).some((s) => spanBytes([s]) >= W)
+      );
+    return this.relations.owes({
+      read: ids,
+      written: ids.flatMap((id) => this.spans(id)),
+      left: [...past, ...others.flat()].filter((s) => spanBytes([s]) >= W),
+      isLeft,
     });
+  }
+
+  private _relations?: AskedRelations;
+  private get relations(): AskedRelations {
+    return this._relations ??= new AskedRelations(
+      this.ctx,
+      this.question,
+      this.asked,
+    );
   }
 
   /** What of a part of the question the memory holds. */
@@ -1174,12 +1255,14 @@ export class Held {
     return x !== null && this.news(x).length > 0;
   }
 
-  /** Whether two forms tell the same, each of its own thing. */
+  /** Whether two forms tell the same, each of its own thing: less than two windows
+   *  in a row is chance. */
   alike(id: number, beside: number): boolean {
     const x = this.at(id), y = this.at(beside);
     if (x === null || y === null) return false;
     const news = this.news(y), weight = new Weights(this.ctx, y.followed);
-    const same = clipped(news, this.shared(y.followed, x.followed));
+    const same = clipped(news, this.shared(y.followed, x.followed))
+      .filter((s) => spanBytes([s]) >= twoQuanta(this.W));
     return same.length > 0 && 2 * sum(weight, same) >= sum(weight, news);
   }
 

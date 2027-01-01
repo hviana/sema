@@ -1219,3 +1219,76 @@ test("190.48 what is told of one thing answers no question of another, nor anoth
   ]);
   await m.store.close();
 });
+
+test("190.49 a relation told of others and not of this thing is owed, not answered with what it was told", async () => {
+  const syllables = [..."bcdfghjklmnpqrstvwxz"]
+    .flatMap((c) => [..."aeiou"].map((v) => c + v));
+  // The thing stands first in the context that asks of it, or last.
+  for (const opens of [true, false]) {
+    for (let seed of [5, 77, 123]) {
+      const drawn = (n) => {
+        seed = Number((BigInt(seed) * 1103515245n + 12345n) % 2147483648n);
+        return Math.floor(seed / 65536) % n;
+      };
+      const word = (k) =>
+        Array.from({ length: k }, () =>
+          syllables[drawn(syllables.length)] + "bdfgklmnprstvz"[drawn(14)]
+        ).join("");
+      const used = new Set();
+      const name = () => {
+        const n = [word(2), word(3)]
+          .map((s) => s[0].toUpperCase() + s.slice(1)).join(" ");
+        return used.has(n) ? name() : (used.add(n), n);
+      };
+      const said = (s, r, o) => `The ${r} of ${s} is ${o}.`;
+      const deposits = [];
+      const tell = (s, r, o) =>
+        deposits.push(
+          [opens ? `${s} ${r}` : `${r} ${s}`, said(s, r, o)],
+          [s, said(s, r, o)],
+        );
+      // Three relations that share a part.  Each thing is told two of them, is
+      // itself what a work was told in a relation of its own, and what it is told
+      // is a thing too, told a relation that opens as the one it was not.
+      const shared = word(3), own = word(3);
+      const relations = [0, 1, 2].map(() => `${word(3)} of ${shared}`);
+      const opening = relations.map((r) => r.slice(0, 5) + word(2));
+      const things = Array.from({ length: 36 }, name), told = new Map();
+      things.forEach((s, i) =>
+        relations.forEach((r, j) => {
+          if (i % 3 === j) return;
+          const o = name();
+          told.set(`${s} ${r}`, said(s, r, o));
+          tell(s, r, o);
+          if (i % 7 === 0) tell(o, opening[i % 3], name());
+        })
+      );
+      const works = things.map((s) => {
+        const w = name();
+        tell(w, own, s);
+        return w;
+      });
+      // One relation is asked alone too, of nobody.
+      deposits.push([`${relations[0]}?`, "Tell me your name first."]);
+      // What only opens a question is no relation, however many it is asked of.
+      for (let i = 0; i < 12; i++) {
+        const z = name(), is = `${z} is a ${word(3)}.`;
+        deposits.push([`What is ${z}?`, is], [`${z}?`, is]);
+        const [s, r] = [things[i * 3], relations[1]];
+        deposits.push([`What is the ${r} of ${s}?`, told.get(`${s} ${r}`)]);
+      }
+      const cases = [[`What is the ${relations[0]} of ${name()}?`, ""]];
+      for (let i = 0; i < things.length; i += 7) {
+        for (const r of relations) {
+          cases.push([
+            `What is the ${r} of ${things[i]}?`,
+            told.get(`${things[i]} ${r}`) ?? "",
+          ]);
+        }
+        // Nor is it told by the work's thing, which was not told it either.
+        cases.push([`What is the ${relations[i % 3]} of ${works[i]}?`, ""]);
+      }
+      await asks(await mindOf(deposits), cases);
+    }
+  }
+});

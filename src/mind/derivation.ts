@@ -357,6 +357,9 @@ export interface Continuation {
   /** What a move that carries none of the remainder accounts for, when it
    *  declares it; of one that carries, the law's own witness is used. */
   readonly explains?: ReadonlyArray<Span>;
+  /** What it leaves of the question is still owed: taken from a premise, it is
+   *  one. */
+  readonly owes?: boolean;
   /** The transition's own moves, in ladder units. */
   readonly cost: number;
 }
@@ -504,6 +507,7 @@ export function advance(
     cost: d.cost + t.cost,
     used: d.used,
     through: [...(d.through ?? []), d.product],
+    ...(d.premise === true && t.owes === true ? { premise: true } : {}),
   };
 }
 

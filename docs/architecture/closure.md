@@ -49,7 +49,8 @@ no state is built by hand anywhere else (`test/137.7`).
 - **From a closed derivation only a move goes on.** Nothing is owed that could
   be carried, so a fact that is merely near extends no answer (`test/134.1`).
 - **A premise is no place to end** (`answers`). The market judges what is one
-  (`licence.md`); any step leaves it.
+  (`licence.md`); a step leaves it, unless the question still asks past what it
+  told (`Continuation.owes`).
 - **The law owns no search, so it cannot prevent a cycle;** the layer, which
   holds the structure, does (`test/143`).
 

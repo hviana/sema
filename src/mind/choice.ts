@@ -452,9 +452,9 @@ function scaffoldingForm(
 /** The continuations of `id` that `asked` NAMES (see {@link
  *  askedContinuations}) — for a caller holding material other than the whole
  *  question: the multi-hop walk asks with what of the question no product has
- *  restated yet.  null when none is named, and where the facts alone tell some
- *  of them from the rest and leave several: a choice is made among those, but
- *  the question names none. */
+ *  restated yet.  null when none is named, where the facts alone tell some of
+ *  them from the rest and leave several, and where only a use no licence bears
+ *  proposes one: a choice is made among those, but the question names none. */
 export function namedContinuations(
   ctx: MindContext,
   id: number,
@@ -462,8 +462,8 @@ export function namedContinuations(
 ): number[] | null {
   const nx = ctx.store.nextFirst(id, hubBound(ctx));
   if (nx.length === 0) return null;
-  const { named, several } = askedEntry(ctx, id, nx, asked);
-  return several ? null : named;
+  const { named, several, byUse, licensed } = askedEntry(ctx, id, nx, asked);
+  return several || (byUse && !licensed) ? null : named;
 }
 
 /** The continuations of `id` (among `nx`) that the question NAMES: one of
