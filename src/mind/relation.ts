@@ -39,7 +39,7 @@ interface Asked {
 }
 
 /** What a context asks of its thing. */
-interface Relation extends Pick<Asked, "thing" | "key"> {
+interface Relation extends Pick<Asked, "thing" | "key" | "fact"> {
   relation: Uint8Array;
 }
 
@@ -89,7 +89,7 @@ function relationsOf(ctx: MindContext, id: number, cap: number): Relation[] {
     // fact leaves that out.
     const joint = at === 0 ? said[0] : relation.length - said[1];
     return joint < W && spanBytes([said]) === relation.length - joint
-      ? [{ thing, key, relation: relation.subarray(...said) }]
+      ? [{ thing, key, fact, relation: relation.subarray(...said) }]
       : [];
   });
 }
@@ -115,6 +115,8 @@ export function isSaidIn(
 
 /** What was read for a question, and what that leaves of it. */
 interface Reading {
+  /** The forms proposed for it. */
+  readonly proposed: readonly number[];
   /** The forms read, and what of the question they write. */
   readonly read: readonly number[];
   readonly written: readonly Span[];
@@ -126,8 +128,8 @@ interface Reading {
 /** THE RELATIONS OTHERS ARE ASKED that a question writes, each of a thing it does
  *  not.
  *
- *  A relation is told of too many to be proposed, so what tells it is looked for
- *  above the pieces of the question the memory shares with it, the longest first:
+ *  The forms proposed show it, where the question's gist met it; told of too many
+ *  for the climb to propose, it is looked for too above the pieces of the question the memory shares with it, the longest first:
  *  the contexts that end in it, and the facts, which write it amid what the
  *  question does.  Past `readAllowance` forms a piece singles none out.  What
  *  stands above a piece is the question's, whatever was read for it: it is looked
@@ -137,6 +139,7 @@ export class AskedRelations {
   private readonly index: WindowIndex;
   private readonly pieces: Array<{ at: Span; id: number }>;
   private readonly above = new Map<number, Relation[]>();
+  private readonly tells = new Map<number, Relation[]>();
 
   constructor(
     private readonly ctx: MindContext,
@@ -157,6 +160,38 @@ export class AskedRelations {
       things.every(({ thing }) => this.isUnwritten(thing));
   }
 
+  /** Where the question writes what the fact `id` tells of its thing, and that
+   *  thing. */
+  placesOf(id: number): { relation: Span[]; thing: Span[] } {
+    const tells = this.relationsOf(id);
+    const at = (part: "relation" | "thing") =>
+      unionSpans(tells.flatMap((t) => placesIn(this.asked, t[part])));
+    return { relation: at("relation"), thing: at("thing") };
+  }
+
+  /** Whether the question asks of what a fact tells the relation it tells that of
+   *  another by: it writes the one right beside the other, where the fact has its
+   *  thing.  `The composer of Lover is Richard Rodgers.` answers of which film he is
+   *  the composer, and not `the composer of Richard Rodgers`. */
+  isTurned(id: number): boolean {
+    const { ctx, asked } = this, W = ctx.space.maxGroup;
+    return this.relationsOf(id).some(({ thing, relation, fact }) => {
+      if (!this.isUnwritten(thing)) return false;
+      const form = offsetCanon(ctx, read(ctx, fact, AGREEMENT * this.cap));
+      const says = windowIndex(form, W);
+      const tells = (at: number): boolean =>
+        says.has(latin1(asked, at, at + W));
+      return placesIn(form, thing).some(([s, e]) =>
+        placesIn(form, relation).some(([a, b]) =>
+          b <= s && s - b < twoQuanta(W)
+            ? placesIn(asked, form.subarray(a, s)).some(([, end]) => tells(end))
+            : e <= a && a - e < twoQuanta(W) &&
+              placesIn(asked, form.subarray(e, b)).some(([at]) => tells(at - W))
+        )
+      );
+    });
+  }
+
   /** Whether the question leaves a window of `thing` at least unwritten. */
   private isUnwritten(thing: Uint8Array): boolean {
     const W = this.ctx.space.maxGroup;
@@ -168,18 +203,18 @@ export class AskedRelations {
    *  of them itself and no thing's, is the thing it is asked of: `Date of birth?`
    *  alone answers no `What is Des Clohessy's date of birth?`. */
   owes(reading: Reading): boolean {
-    const { read, left, isLeft } = reading;
+    const { proposed, read, left, isLeft } = reading;
     const { ctx, asked, question } = this;
     if (left.length === 0) return false;
     const looked: string[] = [];
-    let owed: number | undefined;
+    const isOwed = ({ key, relation }: Relation): boolean =>
+      !read.includes(key) && placesIn(asked, relation).some(isLeft);
+    let owed = proposed.flatMap((id) => this.askedBy(id)).find(isOwed)?.key;
     for (const piece of this.pieces) {
+      if (owed !== undefined) break;
       if (clipped([piece.at], left).length === 0) continue;
       looked.push(decodeText(question.subarray(...piece.at)));
-      owed = this.askedAbove(piece.id).find(({ key, relation }) =>
-        !read.includes(key) && placesIn(asked, relation).some(isLeft)
-      )?.key;
-      if (owed !== undefined) break;
+      owed = this.askedAbove(piece.id).find(isOwed)?.key;
     }
     ctx.trace?.step(
       "askedOfOthers",
@@ -227,6 +262,24 @@ export class AskedRelations {
     return key !== undefined;
   }
 
+  /** What a form shows asked of its thing, read once. */
+  private relationsOf(id: number): Relation[] {
+    let tells = this.tells.get(id);
+    if (tells === undefined) {
+      tells = relationsOf(this.ctx, id, this.cap);
+      this.tells.set(id, tells);
+    }
+    return tells;
+  }
+
+  /** The relations the question writes that `id` shows asked of a thing it does
+   *  not. */
+  private askedBy(id: number): Relation[] {
+    return this.relationsOf(id).filter(({ thing, relation }) =>
+      indexOf(this.asked, relation, 0) >= 0 && this.isUnwritten(thing)
+    );
+  }
+
   /** The relations the question writes that contexts and facts above `piece` show
    *  asked of a thing it does not, the oldest of each. */
   private askedAbove(piece: number): Relation[] {
@@ -244,12 +297,9 @@ export class AskedRelations {
       const times = tried.get(both) ?? 0;
       if (both === "" || times === chainReach(W)) return null;
       tried.set(both, times + 1);
-      for (const asks of relationsOf(ctx, key, cap)) {
-        const { thing, relation } = asks, name = latin1(relation);
-        if (
-          !met.has(name) && this.isUnwritten(thing) &&
-          indexOf(asked, relation, 0) >= 0
-        ) met.set(name, asks);
+      for (const asks of this.askedBy(key)) {
+        const name = latin1(asks.relation);
+        if (!met.has(name)) met.set(name, asks);
       }
       return null;
     }, {

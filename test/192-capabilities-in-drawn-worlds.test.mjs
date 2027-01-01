@@ -315,3 +315,30 @@ test("192.8 a name that how others are asked spells is asked only where it is th
     );
   }
 });
+
+// What a thing was never told is not told of what it leads to (`the child of
+// Pythias`, of her husband Aristotle), nor by another relation of it, nor by the
+// fact it is itself the answer of (`The composer of Lover is Richard Rodgers.`).
+test("192.9 a relation a thing was never told is asked of nothing else", async () => {
+  for (
+    const kind of [
+      { before: true },
+      { before: true, asked: true },
+      { before: false, asked: true },
+    ]
+  ) {
+    await inWorlds(
+      [5, 17],
+      async ({ facts, relations, ask }, respond) => {
+        for (const x of new Set(facts.map((f) => f.x))) {
+          for (const r of relations) {
+            if (facts.some((f) => f.x === x && f.r === r)) continue;
+            assert.equal(await respond(ask({ r, x })), "");
+          }
+        }
+      },
+      kind,
+      toldWorld,
+    );
+  }
+});

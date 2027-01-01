@@ -532,7 +532,7 @@ export class Held {
     proposed: readonly number[],
   ): number | null {
     return rivals.find((y) => this.isPartOf(x, y))?.id ??
-      (this.writesAll(x.id) && this.isOfOthers(x, proposed) ? x.id : null);
+      (this.isOfOthers(x, proposed) ? x.id : null);
   }
 
   /** Whether all the question writes of a form is a piece of a longer one. */
@@ -542,14 +542,21 @@ export class Held {
       this.around(x, this.rivals(x, proposed), proposed) !== null;
   }
 
-  /** Whether a form the question writes stands, wherever it does, inside what the
-   *  question shares with how others are asked: two at least that lead elsewhere
-   *  write it there with a window or more round it, parting from the question at
-   *  neither of its ends, and nothing told of the form writes more.  `The Place`, a
-   *  film, is not asked in `the place of birth of`, and is in `the director of The
-   *  Place`; `Ann` is in `Who is Ann?`, where the others go on with `Anna`. */
+  /** Whether a form the question writes in one, or else the thing it is of, stands,
+   *  wherever it does, inside what the question shares with how others are asked:
+   *  two at least that lead elsewhere write it there with a window or more round
+   *  it, parting from the question at neither of its ends, and nothing told of the
+   *  form writes more.  `The Place`, a film, is not asked in `the place of birth
+   *  of`, nor is `What performer`, of a song, in `What is the performer of`, and it
+   *  is in `the director of The Place`; `Ann` is in `Who is Ann?`, where the others
+   *  go on with `Anna`. */
   private isOfOthers(x: Experience, proposed: readonly number[]): boolean {
     const { asked, W } = this, factOf = (y: Experience) => y.fact ?? y.id;
+    const whole = placesIn(asked, x.form);
+    const sites = whole.length > 0
+      ? whole
+      : this.relations.placesOf(x.id).thing;
+    if (sites.length === 0) return false;
     const told = sharedStretches(this.ctx, asked, x.followed)
       .map((r): Span => [r.qs, r.qe]);
     const others: Experience[] = [];
@@ -560,8 +567,7 @@ export class Held {
         told.push(...y.runs.map((r) => r.asked));
       } else others.push(y);
     }
-    const sites = placesIn(asked, x.form);
-    return sites.length > 0 && sites.every(([s, e]) => {
+    return sites.every(([s, e]) => {
       const least = told.reduce(
         (n, [a, b]) => a <= s && e <= b ? Math.max(n, b - a) : n,
         e - s + W,
@@ -771,7 +777,8 @@ export class Held {
     ) return better[0].id;
     // One nobody proposed is a rival all the same: of a form the question leaves
     // a part of out, no other experience says together what it says.
-    return (whole || this.quotes(id)) && !this.isOfReached(x, proposed)
+    return (whole || this.quotes(id)) && !this.isOfReached(x, proposed) &&
+        !this.relations.isTurned(id)
       ? null
       : id;
   }
@@ -1132,19 +1139,26 @@ export class Held {
     const its = those.length === ids.length
       ? ids
       : ids.filter((id) => !those.includes(id));
+    /** What of the question is told of a form. */
+    const said = (id: number): Span[] =>
+      this.runs(asked, offsetCanon(ctx, this.followed(id)))[0]
+        .map((r) => r.asked);
     /** What of the question is explained where the forms read are `mine`. */
     const explainedBy = (mine: readonly number[]): Span[] => {
       const foreign = ids.filter((id) => !mine.includes(id))
         .flatMap((id) => this.spans(id));
       return unionSpans([
         ...clipped(accounted, unexplainedSpans(asked.length, foreign)),
-        // How others are asked what is told alike is how this is asked too.
+        // How others are asked what is told alike is how this is asked too, but
+        // for what is told of them says again: who was born in Paris is no answer
+        // to who died there.
         ...proposed.filter((id) => mine.some((x) => this.alike(x, id)))
-          .flatMap((id) => this.spans(id)),
+          .flatMap((id) =>
+            clipped(this.spans(id), unexplainedSpans(asked.length, said(id)))
+          ),
         ...mine.flatMap((id) => this.spans(id)),
-        ...[answer, ...mine.map((id) => this.at(id)?.followed ?? answer)]
-          .flatMap((by) => this.runs(asked, offsetCanon(ctx, by))[0])
-          .map((r) => r.asked),
+        ...this.runs(asked, offsetCanon(ctx, answer))[0].map((r) => r.asked),
+        ...mine.flatMap(said),
       ]);
     };
     const own = explainedBy(ids);
@@ -1211,7 +1225,7 @@ export class Held {
           rest.balance(x, [gap]).put === 0 &&
           spanBytes(clipped(frame, x.said)) >= twoQuanta(W);
       });
-    }) || this.asksAnother(its, explainedBy(its), { apart });
+    }) || this.asksAnother(its, explainedBy(its), proposed, { apart });
   }
 
   /** Whether past the answer read off the forms `ids`, which says `told`, the
@@ -1222,12 +1236,36 @@ export class Held {
     ids: readonly number[],
     told: readonly Uint8Array[],
     accounted: readonly Span[],
+    proposed: readonly number[],
   ): boolean {
     return this.asksAnother(
       ids,
       [...accounted, ...ids.flatMap((id) => this.spans(id))],
+      proposed,
       { told },
     );
+  }
+
+  /** Whether the question asks what the fact `to` tells of the very thing the fact
+   *  `from` is told of, and not of what that one reaches: it writes the one
+   *  relation, never the other, and nothing of what is `left` might be the other in
+   *  other words, as what the first stands between and the thing is not.  `What is
+   *  the child of Pythias?` is not asked of Aristotle, whose wife she was; `… the
+   *  child of Pythias's husband?` is. */
+  asksOfItsThing(from: number, to: number, left: readonly Span[]): boolean {
+    const asks = this.relations.placesOf(to),
+      tells = this.relations.placesOf(from);
+    if (
+      asks.relation.length === 0 || tells.relation.length > 0 ||
+      tells.thing.length === 0
+    ) return false;
+    return clipped(left, unexplainedSpans(this.length, asks.relation))
+      .every(([s, e]) =>
+        e - s < this.W || framing(this.ctx, this.question.subarray(s, e)) ||
+        tells.thing.every(([a, b]) =>
+          asks.relation.some(([c, d]) => e <= c && d <= a || b <= c && d <= s)
+        )
+      );
   }
 
   /** Whether what is not `explained` of the question is a relation others are
@@ -1238,6 +1276,7 @@ export class Held {
   private asksAnother(
     ids: readonly number[],
     explained: readonly Span[],
+    proposed: readonly number[],
     { apart = [], told = [] }: {
       apart?: ReadonlyArray<readonly Span[]>;
       told?: readonly Uint8Array[];
@@ -1257,13 +1296,12 @@ export class Held {
     const isLeft = (relation: Span): boolean =>
       clipped([relation], unsaid).length > 0 &&
       !apart.some((o) => goesPast(o, [relation]) && !goesPast([relation], o)) &&
-      [past, ...others].some((spans) =>
-        clipped([relation], spans).some((s) => spanBytes([s]) >= W)
-      );
+      [past, ...others].some((spans) => clipped([relation], spans).length > 0);
     return this.relations.owes({
+      proposed,
       read: ids,
       written: ids.flatMap((id) => this.spans(id)),
-      left: [...past, ...others.flat()].filter((s) => spanBytes([s]) >= W),
+      left: [...past, ...others.flat()],
       isLeft,
     });
   }

@@ -76,10 +76,11 @@ when it says more of it than against it:
   not (`test/190.39`). A form the question writes only inside a longer one it
   writes whole, in one place, is that one's piece (`Held.isPiece`,
   `test/154.28`), and so is one it writes only inside what it shares with how
-  two others at least are asked, where nothing told of the form writes more:
-  `The
-  Place`, a film, in `the place of birth of` (`test/192.8`). What a form
-  inherits makes it no less a rival;
+  two others at least are asked, or writes only there the thing it is of, where
+  nothing told of the form writes more: `The Place`, a film, in
+  `the place of
+  birth of` (`test/192.8`). What a form inherits makes it no
+  less a rival;
 - **past what better readings explain**: pieces of two questions make up a third
   form that neither of them is (`test/190.3`), nor is one asked where, but for
   what only their words name, another thing stands in its place. What is told of
@@ -89,6 +90,9 @@ when it says more of it than against it:
   experience, proposed or not, says together what it says (`Held.quotes`,
   `heldElsewhere`). `Habsburg` names the one Habsburg a small store knows, and
   none of several (`test/190.37`);
+- **not of what its fact tells** of another: `The composer of Lover is R.`
+  answers of what R is the composer, and not `the composer of R`, which writes
+  him where the fact has `Lover` (`AskedRelations.isTurned`, `test/192.9`);
 - and **not of another thing** (`Held.ofAnother`): it puts no two parts of what
   the form is about each in the other's place (`test/190.41`), nor, in the place
   of a window of what is the form's own, what a rival says there, or any part of
@@ -137,7 +141,8 @@ question asks on past it, and a premise is owed whole (`test/160.11`): the
 `Where was the director of the film Halverin born?` (`test/160.7`). What counts
 is what stands past the forms read, what they answer, what other forms it asks
 explain, and what is written of another told alike, which is how this is asked
-too (`test/190.40`). The question asks on:
+too (`test/190.40`), but for what that one's fact says again: who was born in
+Paris is no answer to who died there. The question asks on:
 
 - of one form it only names, in less than two windows of what that is told of:
   there the question starts;
@@ -152,11 +157,12 @@ too (`test/190.40`). The question asks on:
 - where it is a **relation others are asked** (`AskedRelations`,
   `src/mind/relation.ts`). A fact told of a thing alone and of that thing with
   more (`Mary`, `Mary cause of death`) shows in what is more the relation, where
-  it says it again. Too many are asked one for the climb to propose it, so its
-  contexts and facts are looked for above the pieces of the question's own fold.
-  A form read of a thing the question does not write is such a witness and
-  explains nothing; one that says only the relation (`Date of birth?`) leaves
-  whose (`test/190.49`).
+  it says it again. The nearest gists are mostly told it of others; too many are
+  for the climb to propose it, so where they do not show it, it is looked for
+  above the pieces of the question's own fold. Written whole, it is owed where
+  any of it is left: `mother` is no damaged `father`. A form read of a thing the
+  question does not write is such a witness and explains nothing; one that says
+  only the relation (`Date of birth?`) leaves whose (`test/190.49`).
 
 `The father of Mary is Louis` is no answer to
 `What is the cause of death of

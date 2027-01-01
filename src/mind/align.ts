@@ -277,31 +277,31 @@ export function orderedRuns(
   return runs;
 }
 
-/** WHAT OF `bytes` THE `products` HAVE NOT SAID.  Each is laid on what those before
- *  it left, in any order, its longest run first, and says each of its bytes once:
- *  `The mother of X is Y.` says the one `mother` of `the mother of the mother of
- *  X`, and nothing of the `father` in `the father of the mother of X`. */
+/** WHAT OF `bytes` THE `products` HAVE NOT SAID.  The longest run of any is laid
+ *  first, whatever order they came in, and each says each of its bytes once: `The
+ *  mother of X is Y.` says the one `mother` of `the mother of the mother of X`, and
+ *  nothing of the `father` in `the father of the mother of X`. */
 export function unspoken(
   ctx: MindContext,
   bytes: Uint8Array,
   products: readonly Uint8Array[],
 ): Span[] {
   const W = ctx.space.maxGroup;
-  return products.reduce((left: Span[], product) => {
+  const runs = products.flatMap((product) => {
     const said = offsetCanon(ctx, product);
-    let free: Span[] = [[0, said.length]];
-    for (const { qs, cs, len } of sharedStretches(ctx, bytes, said)) {
-      const by = qs - cs;
-      const open = left.map(([s, e]): Span => [s - by, e - by]);
-      const runs = clipped(clipped([[cs, cs + len]], free), open)
-        .filter(([s, e]) => e - s >= W);
-      free = clipped(free, unexplainedSpans(said.length, runs));
-      left = clipped(
-        left,
-        unexplainedSpans(bytes.length, runs.map(([s, e]) => [s + by, e + by])),
-      );
-    }
-    return left;
+    const own = { free: [[0, said.length]] as Span[], length: said.length };
+    return sharedStretches(ctx, bytes, said).map((run) => ({ ...run, own }));
+  }).sort((a, b) => b.len - a.len);
+  return runs.reduce((left: Span[], { qs, cs, len, own }) => {
+    const by = qs - cs;
+    const open = left.map(([s, e]): Span => [s - by, e - by]);
+    const said = clipped(clipped([[cs, cs + len]], own.free), open)
+      .filter(([s, e]) => e - s >= W);
+    own.free = clipped(own.free, unexplainedSpans(own.length, said));
+    return clipped(
+      left,
+      unexplainedSpans(bytes.length, said.map(([s, e]) => [s + by, e + by])),
+    );
   }, [[0, bytes.length]]);
 }
 

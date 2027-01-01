@@ -336,13 +336,18 @@ export function walkLayer(
     ) !== null;
   /** Whether a step from the forms `ids`, which tell `told`, leaves the premise it
    *  is taken from owing what the question asks. */
-  const owes = (
+  const owes = async (
     d: DerivationState,
     ids: readonly number[],
     told: readonly Uint8Array[],
-  ): boolean =>
+  ): Promise<boolean> =>
     d.premise === true &&
-    pre.held.asksOn(ids, [...products, ...told], explained);
+    pre.held.asksOn(
+      ids,
+      [...products, ...told],
+      explained,
+      await pre.proposed(),
+    );
   /** Whether a continuation is a piece of the question handed back. */
   const echoes = (product: Uint8Array): boolean =>
     restates(query, product, 0, { equate: ctx.canon, proper: true });
@@ -433,7 +438,7 @@ export function walkLayer(
           product: fwd,
           contains: true,
           reaches: names !== null || untold,
-          owes: owes(d, curId === null ? [] : [curId], [fwd]),
+          owes: await owes(d, curId === null ? [] : [curId], [fwd]),
           cost: STEP,
         };
       }
@@ -515,6 +520,9 @@ export function walkLayer(
           ? "another part of the answer led to the same continuation"
           : echoes(fc)
           ? "this continuation only restates the question"
+          : curId !== null && to !== undefined &&
+              pre.held.asksOfItsThing(curId, to, readUnsaid().left)
+          ? "the question asks this of what the answer in hand is told of"
           : null;
         // Refused with others left to offer, a step is no end of the walk.
         const unpaid = asked === undefined &&
@@ -546,7 +554,7 @@ export function walkLayer(
         ),
         contains: true,
         reaches: asked !== undefined,
-        owes: owes(d, taken, told.map(({ bytes }) => bytes)),
+        owes: await owes(d, taken, told.map(({ bytes }) => bytes)),
         cost: moves,
       };
     }

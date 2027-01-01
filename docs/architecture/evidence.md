@@ -65,8 +65,9 @@ with the `mother` inside `grandmother`; three instances of the whole frame spell
 
 Past the first hop nothing but a named continuation is taken (`chainNext`). The
 walk asks with what of the question no product has said yet (`unspoken`): each
-says its own place of it once, so what named one hop cannot name the next, and
-`the father of the father of X` asks twice (`test/192.5`).
+says its own place of it once, the longest run of any first, so what named one
+hop cannot name the next, and `the father of the father of X` asks twice
+(`test/192.5`).
 
 ## Another instance of the question (`instances.ts`)
 
