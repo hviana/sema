@@ -1116,9 +1116,9 @@ export abstract class AbstractStore implements Store {
     return this._nextId;
   }
 
-  /** No node has more rows than there are nodes: a read without bound has this. */
+  /** A bound the backend can be given: none is the largest whole number. */
   private _within(limit: number): number {
-    return Math.min(limit, this._nextId);
+    return Math.min(limit, Number.MAX_SAFE_INTEGER);
   }
 
   async size(): Promise<number> {

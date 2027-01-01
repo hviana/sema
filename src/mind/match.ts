@@ -187,21 +187,16 @@ export function alignGraded(
 
   if (!querySites || querySites.length === 0) return out;
 
-  // Mark query positions ALREADY covered by literal runs — halo fills gaps.
-  // If literal coverage is already complete, skip the halo step entirely
-  // (recognise is O(|ctx|·W) — wasted when every byte is accounted for).
+  // Halo fills the gaps the literal runs leave, by the forms of the question that
+  // reach into one and keep company; where none does, the context is not read.
   const covered = new Uint8Array(query.length);
-  let gaps = false;
-  for (const r of lit) {
-    for (let i = r.qs; i < r.qe; i++) covered[i] = 1;
-  }
-  for (let i = 0; i < query.length; i++) {
-    if (!covered[i]) {
-      gaps = true;
-      break;
-    }
-  }
-  if (!gaps) return out;
+  for (const r of lit) covered.fill(1, r.qs, r.qe);
+  const open = querySites.flatMap((site) => {
+    if (!covered.subarray(site.start, site.end).includes(0)) return [];
+    const halo = ctx.store.halo(site.payload);
+    return halo === null ? [] : [{ site, halo }];
+  });
+  if (open.length === 0) return out;
 
   // Recognise sites in the exemplar context — structural positions for halo
   // matching.  (Circular import with recognition.ts is safe: recognise() is
@@ -228,20 +223,7 @@ export function alignGraded(
     return h;
   };
 
-  for (const qs of querySites) {
-    // Only sites that overlap UNCOVERED query regions add new evidence.
-    let touchesGap = false;
-    for (let i = qs.start; i < qs.end; i++) {
-      if (!covered[i]) {
-        touchesGap = true;
-        break;
-      }
-    }
-    if (!touchesGap) continue;
-
-    const qHalo = ctx.store.halo(qs.payload);
-    if (!qHalo) continue;
-
+  for (const { site: qs, halo: qHalo } of open) {
     const match = bestHaloMate(
       ctx,
       qHalo,

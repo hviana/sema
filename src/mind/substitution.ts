@@ -270,8 +270,8 @@ const licenceEdgeMemo = new LifeMemo<Map<string, number[]>>(() => new Map());
  *  never lead to one fact — co-hyponyms keep the same company, never the same
  *  continuation.)  Holders of `asked` proposed by the climb from its rarest
  *  window and decided by their bytes; `chainReach(W)` continuations of each, and
- *  `sampleOf(W)` contexts of a continuation, read for `stored`; each a frame
- *  around its span, as for minimal pairs.  Yields each context holding `asked` with the
+ *  as many contexts of a continuation, read for `stored`; each a frame around its
+ *  span, as for minimal pairs.  Yields each context holding `asked` with the
  *  continuation it shares. */
 function* convergent(
   ctx: MindContext,
@@ -294,7 +294,7 @@ function* convergent(
     if (indexOf(cb, stored, 0) >= 0) continue;
     reading:
     for (const n of licenceEdges(ctx, "n", c, chainReach(W))) {
-      for (const p of licenceEdges(ctx, "p", n, sampleOf(W))) {
+      for (const p of licenceEdges(ctx, "p", n, chainReach(W))) {
         // What it says besides its span, `c` says too.
         const most = stored.length + cb.length;
         if (p === c || ctx.store.contentLen(p, most + 1) > most) continue;
