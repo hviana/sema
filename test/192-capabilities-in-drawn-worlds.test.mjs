@@ -65,12 +65,19 @@ function world(seed, { wide = false } = {}) {
 /** A world of things told of one another, by their name and by what is told of
  *  them, and a third of it `asked` besides.  The relation stands `before` the thing, or after, and
  *  all end alike (`father`, `mother`). */
-function toldWorld(seed, { before, asked = false }) {
+function toldWorld(seed, { before, asked = false, spelled = null }) {
   const { next, pick, word } = drawing(seed);
   const things = Array.from({ length: 24 }, () => `${word(2)} ${word(3)}`);
   const end = word(2), relations = [1, 2, 3].map(() => word(2) + end);
   const [a, b, c] = [word(1), word(1), word(2)];
   const of = (r, x) => before ? `${r} ${a} ${x}` : `${x} ${a} ${r}`;
+  // Names how everything is asked spells, what a question opens with and a relation
+  // with what stands beside it; or how it is told, a piece of a relation.
+  const names = {
+    asked: [c, `${before ? b : a} ${relations[0]}`],
+    told: [relations[1].slice(0, -2)],
+  }[spelled] ?? [];
+  things.push(...names);
   const facts = things.flatMap((x) =>
     relations.filter(() => next() < 0.7).map((r) => {
       const y = pick(things.filter((t) => t !== x));
@@ -80,6 +87,8 @@ function toldWorld(seed, { before, asked = false }) {
   const ask = ({ r, x }) => `${c} ${b} ${of(r, x)}?`, and = word(1);
   return {
     facts,
+    names,
+    relations,
     ask,
     askBoth: (r, { r: s, x }) => ask({ r: `${r} ${and} ${s}`, x }),
     askOf: (r, inner) => `${c} ${b} ${of(r, of(inner.r, inner.x))}?`,
@@ -87,6 +96,9 @@ function toldWorld(seed, { before, asked = false }) {
       ...facts.flatMap(({ r, x, fact }) => [[`${x} ${r}`, fact], [x, fact]]),
       ...(asked ? facts.filter((_, i) => i % 3 === 0) : [])
         .map((f) => [ask(f), f.fact]),
+      // The last word of a name, said alone in some talk.
+      ...(spelled ? things.slice(0, 24) : [])
+        .map((x) => [`${x.split(" ")[1]}?`, `${word(2)} ${word(2)}!`]),
     ],
   };
 }
@@ -243,5 +255,63 @@ test("192.6 two relations asked of one thing are both told, in the order they ar
         toldWorld,
       );
     }
+  }
+});
+
+// A relation told is asked no more, whichever side of the thing it is asked on, and
+// however like it another relation ends: `X's father` is not the father's father.
+test("192.7 what a question asks once is told once", async () => {
+  for (const before of [true, false]) {
+    await inWorlds(
+      [5, 17, 40],
+      async ({ facts, ask }, respond) => {
+        for (const f of facts.slice(0, 20)) {
+          assert.equal(await respond(ask(f)), f.fact);
+        }
+      },
+      { before, asked: true },
+      toldWorld,
+    );
+  }
+});
+
+// A piece of how everything is asked, or told, is no thing for being some thing's
+// whole name: `What`, a song; `The Place`, a film, in `the place of birth of`;
+// `The Public` in `The publication date of X is 1991.`; nor is `Grande?`, somebody's
+// turn, asked in `Rio Grande?`.
+test("192.8 a name that how others are asked spells is asked only where it is the thing", async () => {
+  for (
+    const kind of [
+      { before: true, spelled: "asked" },
+      { before: false, spelled: "asked" },
+      { before: true, spelled: "told" },
+    ]
+  ) {
+    await inWorlds(
+      [5, 17, 40],
+      async ({ facts, names, relations, ask }, respond) => {
+        const told = (x) => facts.filter((f) => f.x === x);
+        const its = names.flatMap(told);
+        assert.ok(its.length > 0);
+        for (const f of its) {
+          if (f.r.startsWith(f.x)) continue;
+          assert.equal(await respond(ask(f)), f.fact);
+        }
+        const others = facts.filter((f) => !names.includes(f.x));
+        for (const f of others.slice(0, 16)) {
+          assert.equal(await respond(ask(f)), f.fact);
+          const own = told(f.x),
+            r = relations.find((r) => !own.some((g) => g.r === r));
+          if (r === undefined || own.some((g) => names.includes(g.y))) continue;
+          const said = await respond(ask({ r, x: f.x }));
+          assert.ok(!said.includes("!"), said);
+          // Where the thing stands before it, the name is all of what follows.
+          if (!kind.before) continue;
+          for (const g of its) assert.ok(!said.includes(g.fact), said);
+        }
+      },
+      { asked: true, ...kind },
+      toldWorld,
+    );
   }
 });

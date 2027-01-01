@@ -1,7 +1,7 @@
 // relation.ts — what others are asked: the relation a context asks of its thing,
 // and whether a question asks one that what was read for it does not tell.
 
-import { indexOf, latin1 } from "../bytes.js";
+import { indexOf, latin1, placesIn } from "../bytes.js";
 import {
   AGREEMENT,
   chainReach,
@@ -20,7 +20,7 @@ import {
 } from "./derivation.js";
 import { indexedSpans, type WindowIndex, windowIndex } from "./evidence.js";
 import { holdersFrom } from "./holders.js";
-import { read } from "./primitives.js";
+import { read, resolve } from "./primitives.js";
 import { decodeText } from "./rationale.js";
 import { readAllowance } from "./scale.js";
 import { rItem, rNode } from "./trace.js";
@@ -49,10 +49,12 @@ interface Relation extends Pick<Asked, "thing" | "key"> {
  *  read and none is chosen. */
 function thingsOf(ctx: MindContext, id: number, cap: number): Asked[] {
   const W = ctx.space.maxGroup, [fact = id] = ctx.store.nextFirst(id, 1);
-  const told = [...new Set([
-    ...(fact === id ? [] : [id]),
-    ...ctx.store.prevFirst(fact, chainReach(W)),
-  ])].filter((c) => ctx.store.contentLen(c, cap + 1) <= cap)
+  const told = [
+    ...new Set([
+      ...(fact === id ? [] : [id]),
+      ...ctx.store.prevFirst(fact, chainReach(W)),
+    ]),
+  ].filter((c) => ctx.store.contentLen(c, cap + 1) <= cap)
     .map((c) => ({ id: c, form: offsetCanon(ctx, read(ctx, c)) }));
   return told.flatMap((one, i) =>
     told.slice(i + 1).flatMap((two) => {
@@ -81,10 +83,24 @@ function relationsOf(ctx: MindContext, id: number, cap: number): Relation[] {
       ? context.subarray(thing.length)
       : context.subarray(0, at);
     const by = offsetCanon(ctx, read(ctx, fact, AGREEMENT * cap));
-    return isSaidIn(relation, by, W)
-      ? [{ thing, key, relation }]
+    const [said, ...more] = indexedSpans(relation, windowIndex(by, W), W);
+    if (said === undefined || more.length > 0) return [];
+    // Less than a window that joins it to its thing is no part of it, where the
+    // fact leaves that out.
+    const joint = at === 0 ? said[0] : relation.length - said[1];
+    return joint < W && spanBytes([said]) === relation.length - joint
+      ? [{ thing, key, relation: relation.subarray(...said) }]
       : [];
   });
+}
+
+/** Where a fact writes what its contexts ask of its thing. */
+export function relationsIn(ctx: MindContext, fact: Uint8Array): Span[] {
+  const id = resolve(ctx, fact);
+  if (id === null) return [];
+  const form = offsetCanon(ctx, fact);
+  return relationsOf(ctx, id, phraseCap(fact.length, ctx.space.maxGroup))
+    .flatMap(({ relation }) => placesIn(form, relation));
 }
 
 /** Whether `by` says all of a relation, in windows of it. */
@@ -161,7 +177,7 @@ export class AskedRelations {
       if (clipped([piece.at], left).length === 0) continue;
       looked.push(decodeText(question.subarray(...piece.at)));
       owed = this.askedAbove(piece.id).find(({ key, relation }) =>
-        !read.includes(key) && placesOf(asked, relation).some(isLeft)
+        !read.includes(key) && placesIn(asked, relation).some(isLeft)
       )?.key;
       if (owed !== undefined) break;
     }
@@ -193,7 +209,7 @@ export class AskedRelations {
       .filter(({ at }) => spanBytes(clipped([at], says)) === spanBytes([at]))
       .flatMap(({ id }) => this.askedAbove(id))
       .find(({ relation }) =>
-        placesOf(asked, relation).some((at) =>
+        placesIn(asked, relation).some((at) =>
           spanBytes(clipped(says, unexplainedSpans(asked.length, [at]))) < W
         )
       )?.key;
@@ -246,14 +262,6 @@ export class AskedRelations {
     this.above.set(piece, found);
     return found;
   }
-}
-
-/** Everywhere `bytes` writes `part`. */
-function placesOf(bytes: Uint8Array, part: Uint8Array): Span[] {
-  const at: Span[] = [];
-  let i = -1;
-  while ((i = indexOf(bytes, part, i + 1)) >= 0) at.push([i, i + part.length]);
-  return at;
 }
 
 /** The longest pieces of the question the memory holds a node of, past a window

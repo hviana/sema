@@ -23,7 +23,13 @@ import {
   getStructCache,
   type StructCache,
 } from "./traverse.js";
-import { saysIn, type WindowIndex, windowIndex } from "./evidence.js";
+import {
+  indexedSpans,
+  saysIn,
+  type WindowIndex,
+  windowIndex,
+} from "./evidence.js";
+import { unexplainedSpans } from "./derivation.js";
 import { bytesKey, indexOf } from "../bytes.js";
 import { AGREEMENT, chainReach, instanceCap } from "../geometry.js";
 import {
@@ -689,7 +695,27 @@ export function relationFrames(
       allowance,
     );
     instances.push({ q, co, filler: r.filler, reached: r.steps.length > 0 });
-    spellSteps(q, co, r.filler.said, r.steps);
+    // What the slot says past its entity is no relation of the frame, though no
+    // form reads it: `Who is · mother?` asks no `· father` of Y for `Y's father?`.
+    const beside = unexplainedSpans(r.raw.length, [
+      [0, co.open],
+      r.filler.span,
+      [r.raw.length - co.close, r.raw.length],
+    ]).map(([s, e]) => offsetCanon(ctx, r.raw.subarray(s, e)));
+    const isBeside = ({ prefix, suffix }: Step): boolean =>
+      beside.some((part) =>
+        [prefix, suffix].some((by) =>
+          indexedSpans(part, windowIndex(offsetCanon(ctx, by), W), W).length > 0
+        )
+      );
+    spellSteps(
+      q,
+      co,
+      r.filler.said,
+      r.filler.said.length > 0
+        ? r.steps
+        : r.steps.filter(([one]) => !isBeside(one)),
+    );
     return true;
   };
   const proposals = instanceProposals(ctx, whole!, allowance, cache);

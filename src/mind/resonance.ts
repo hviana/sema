@@ -9,8 +9,9 @@ import { LifeMemo } from "../memo.js";
 import { phraseCap } from "../geometry.js";
 import { bytesEqual, concat2, concatBytes, indexOf, latin1 } from "../bytes.js";
 import { learntAt, windowIds } from "./canonical.js";
-import { unexplainedSpans } from "./derivation.js";
+import { clipped, spanBytes, unexplainedSpans } from "./derivation.js";
 import { isWrittenAs } from "./align.js";
+import { relationsIn } from "./relation.js";
 import type { MindContext } from "./types.js";
 import { gistOf, read, resolve } from "./primitives.js";
 import { contentAt } from "./traverse.js";
@@ -327,7 +328,9 @@ export function pivotsOf(
   //
   // NOR A PIECE OF WHAT WAS ALREADY SPOKEN FOR where it stands: `Lith` was learnt
   // whole, and in `The date of death of Danutė of Lithuania is 1424.` it is not
-  // there.  The answer itself holds all it says, and is no thing it names.
+  // there.  The answer itself holds all it says, and is no thing it names.  Nor of
+  // how it is told: `The Public` is nothing `The publication date of X is 1991.`
+  // names.
   //
   // LONGEST FIRST, the corpus's order on a tie (recognition's, exact spelling
   // first): the span IS the thing's length.
@@ -335,10 +338,16 @@ export function pivotsOf(
   const spoken = things.filter(({ id, span: [s, e] }) =>
     consumed.has(id) && e - s < answer.length
   );
+  const relations = relationsIn(ctx, answer);
   return things
     .filter((t) => !consumed.has(t.id))
     .filter(({ span: [s, e] }) =>
-      !spoken.some(({ span: [a, b] }) => a <= s && e <= b)
+      !spoken.some(({ span: [a, b] }) => a <= s && e <= b) &&
+      (e - s < ctx.space.maxGroup ||
+        spanBytes(
+            clipped([[s, e]], unexplainedSpans(answer.length, relations)),
+          ) >=
+          ctx.space.maxGroup)
     )
     .map((t, index) => ({ ...t, index }))
     .filter(({ span: [s, e] }) =>

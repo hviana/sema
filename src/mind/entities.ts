@@ -10,7 +10,7 @@ import {
 import { saysIn, type WindowIndex } from "./evidence.js";
 import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
 import { canonResolve, read, resolve } from "./primitives.js";
-import { chainReach } from "../geometry.js";
+import { chainReach, twoQuanta } from "../geometry.js";
 import { contextCap } from "./scale.js";
 import { flatId, sweepReach } from "./canonical.js";
 import { isHubAt } from "./windows.js";
@@ -37,13 +37,19 @@ export function coInstanceFrame(
   if (a + b < W || fe <= a || question.length - b <= a) return null;
   // Scaffolding is nobody's evidence, so a frame window that is a hub need not
   // be unsaid (` is ` in `Which country Leo Mittler is from?`, which the first
-  // hop's `… is Arshad Khan.` already said).
-  const held = (o: number): boolean => {
-    const key = latin1(form, o, o + W);
-    return indexes.some((ix) => ix.has(key)) || isHubAt(ctx, raw, o);
+  // hop's `… is Arshad Khan.` already said): but two windows a product said are
+  // what it told, however many are told the same.
+  const isUnsaid = (from: number, to: number): boolean => {
+    for (let o = from, said = 0; o + W <= to; o++) {
+      const key = latin1(form, o, o + W);
+      said = indexes.some((ix) => ix.has(key)) ? 0 : said + 1;
+      if (said + W > twoQuanta(W) || said > 0 && !isHubAt(ctx, raw, o)) {
+        return false;
+      }
+    }
+    return true;
   };
-  for (let o = 0; o + W <= a; o++) if (!held(o)) return null;
-  for (let o = fe; o + W <= form.length; o++) if (!held(o)) return null;
+  if (!isUnsaid(0, a) || !isUnsaid(fe, form.length)) return null;
   const spans: Array<[number, number]> = [];
   if (a > 0) spans.push([0, a]);
   if (b > 0) spans.push([question.length - b, question.length]);

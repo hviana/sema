@@ -74,8 +74,12 @@ when it says more of it than against it:
   thing, and putting one there is: where nothing is put, some of what is its own
   is enough, and a form written whole but for damage gives way to none that is
   not (`test/190.39`). A form the question writes only inside a longer one it
-  writes whole, in one place, is that one's piece (`Held.isPartOf`,
-  `test/154.28`), and what a form inherits makes it no less a rival;
+  writes whole, in one place, is that one's piece (`Held.isPiece`,
+  `test/154.28`), and so is one it writes only inside what it shares with how
+  two others at least are asked, where nothing told of the form writes more:
+  `The
+  Place`, a film, in `the place of birth of` (`test/192.8`). What a form
+  inherits makes it no less a rival;
 - **past what better readings explain**: pieces of two questions make up a third
   form that neither of them is (`test/190.3`), nor is one asked where, but for
   what only their words name, another thing stands in its place. What is told of

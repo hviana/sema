@@ -13,7 +13,7 @@
 // counts on both sides and an omission on one.  It is asked of all the form, and,
 // beside each other reading of the question, of what that one does not say.
 
-import { bytesEqual, indexOf } from "../bytes.js";
+import { bytesEqual, indexOf, placesIn } from "../bytes.js";
 import {
   AGREEMENT,
   cohortFrame,
@@ -502,16 +502,78 @@ export class Held {
 
   /** Whether all that the question writes of `x` is a piece of `y`, which it
    *  writes whole, in order and in one place: `Feel` is not asked in `I'm Sorry
-   *  You Feel That Way`, and `red` is, in `red then circle`, whatever `red circle`
-   *  leads to. */
+   *  You Feel That Way`, nor `Grande?` in `Rio Grande?`, and `red` is, in `red then
+   *  circle`, whatever `red circle` leads to. */
   private isPartOf(x: Experience, y: Experience): boolean {
     if (
-      x.form.length >= y.form.length || indexOf(y.form, x.form, 0) < 0 ||
+      x.form.length >= y.form.length || !this.saysMost(y, x) ||
       !this.isWhole(y.form, unionSpans(y.line.map((r) => r.form)))
     ) return false;
     const at = unionSpans(y.line.map((r) => r.asked), this.W - 1);
-    return at.length === 1 &&
-      clipped(x.written, unexplainedSpans(this.length, at)).length === 0;
+    const past = clipped(x.written, unexplainedSpans(this.length, at));
+    return at.length === 1 && spanBytes(past) < this.W;
+  }
+
+  /** Whether `y` says all of `x`, or, every byte of it written, a window and all
+   *  but less than one: of one that is damaged too, that little may be what tells
+   *  the two apart (`order 1042`, `order 1077`). */
+  private saysMost(y: Experience, x: Experience): boolean {
+    if (indexOf(y.form, x.form, 0) >= 0) return true;
+    if (!this.full(y.id)) return false;
+    const { W } = this, past = spanBytes(this.beside(x, y));
+    return past < W && x.form.length - past >= W;
+  }
+
+  /** What longer one the form is a piece of, where the question writes it: another
+   *  reading, or, itself told, how others are asked; null of none. */
+  private around(
+    x: Experience,
+    rivals: readonly Experience[],
+    proposed: readonly number[],
+  ): number | null {
+    return rivals.find((y) => this.isPartOf(x, y))?.id ??
+      (this.writesAll(x.id) && this.isOfOthers(x, proposed) ? x.id : null);
+  }
+
+  /** Whether all the question writes of a form is a piece of a longer one. */
+  isPiece(id: number, proposed: readonly number[]): boolean {
+    const x = this.at(id);
+    return x !== null &&
+      this.around(x, this.rivals(x, proposed), proposed) !== null;
+  }
+
+  /** Whether a form the question writes stands, wherever it does, inside what the
+   *  question shares with how others are asked: two at least that lead elsewhere
+   *  write it there with a window or more round it, parting from the question at
+   *  neither of its ends, and nothing told of the form writes more.  `The Place`, a
+   *  film, is not asked in `the place of birth of`, and is in `the director of The
+   *  Place`; `Ann` is in `Who is Ann?`, where the others go on with `Anna`. */
+  private isOfOthers(x: Experience, proposed: readonly number[]): boolean {
+    const { asked, W } = this, factOf = (y: Experience) => y.fact ?? y.id;
+    const told = sharedStretches(this.ctx, asked, x.followed)
+      .map((r): Span => [r.qs, r.qe]);
+    const others: Experience[] = [];
+    for (const id of new Set(proposed)) {
+      const y = this.at(id);
+      if (y === null || y === x) continue;
+      if (factOf(y) === x.fact || this.isOfOneThing(x.fact, factOf(y))) {
+        told.push(...y.runs.map((r) => r.asked));
+      } else others.push(y);
+    }
+    const sites = placesIn(asked, x.form);
+    return sites.length > 0 && sites.every(([s, e]) => {
+      const least = told.reduce(
+        (n, [a, b]) => a <= s && e <= b ? Math.max(n, b - a) : n,
+        e - s + W,
+      );
+      const round = others.filter(({ form, runs }) =>
+        runs.some(({ asked: [a, b], form: [c, d] }) =>
+          b - a >= least && a <= s && e <= b && (a < s || a * c === 0) &&
+          (e < b || b === asked.length || d === form.length)
+        )
+      );
+      return new Set(round.map(factOf)).size >= AGREEMENT;
+    });
   }
 
   /** What `x` says and none of `others` does, of what is asked for. */
@@ -647,10 +709,12 @@ export class Held {
       x === null || !this.touches(x, proposed) || this.isOfAnother(x, proposed)
     ) return id;
     const whole = this.writesAll(id), rivals = this.rivals(x, proposed);
+    const around = this.around(x, rivals, proposed);
+    if (around !== null) return around;
     // Of two the question puts nothing in the place of, it asks the one it writes
     // but for damage.
     const theirs = rivals.find((y) =>
-      this.isPartOf(x, y) || !this.tells(
+      !this.tells(
         x,
         this.beside(x, y),
         (own) => stands(own) || own.put === 0 && whole && !this.writesAll(y.id),

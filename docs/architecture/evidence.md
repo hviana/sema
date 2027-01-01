@@ -81,8 +81,8 @@ different filler (`coInstanceFrame`):
 - **in order**, or `Lyon is a city in France` passes for an instance of
   `what if the capital of France were Lyon?`;
 - **unsaid**: the frame is at least a window, and the material holds every
-  window of it, hubs exempt. So `father of` names the second hop of a father
-  question, never a third;
+  window of it; a hub may be said, two windows together may not. So `father of`
+  names the second hop of a father question, never a third (`test/192.7`);
 - **around an entity**: the longest stored context with continuations that
   covers the byte where the two forms part (`slotEntity`), or the slot's last
   byte where a description comes first (`closingEntity`). The `mother` inside a
@@ -127,7 +127,8 @@ it qualifies an entity the slot opens with (`Blanche of Portugal (1259–1321)`)
 Where it names several facts, or qualifies one found at the close, the slot
 determines nothing: a relation of one step then holds for any node but that
 entity. The question's derivation is what its slot says, then what the frame
-says; an instance's frame says what follows its own slot's steps.
+says; an instance's frame says what follows its own slot's steps, and nothing
+the slot writes beside its entity.
 
 **The proposals** (`instanceProposals`) are the climb's points and the resonance
 inventory, alternately, `chainReach(W)` in all: the tier climbs nothing itself,

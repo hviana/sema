@@ -87,6 +87,17 @@ export function indexOf(
   return -1;
 }
 
+/** Everywhere `bytes` writes `part`. */
+export function placesIn(
+  bytes: Uint8Array,
+  part: Uint8Array,
+): Array<[number, number]> {
+  const at: Array<[number, number]> = [];
+  let i = -1;
+  while ((i = indexOf(bytes, part, i + 1)) >= 0) at.push([i, i + part.length]);
+  return at;
+}
+
 /** THE FRAME two byte runs share around what varies: the length of their
  *  longest common PREFIX, then of their longest common SUFFIX in what is left
  *  of the shorter — so the two never overlap.  Over `a[as, ae)` and
