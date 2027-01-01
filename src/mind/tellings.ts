@@ -189,8 +189,10 @@ export class Tellings {
     if (places.every((at) => at.length > 0)) this.frames.push(...places.flat());
   }
 
-  /** What the question writes of a relation: all of it, or how it opens.  Past its
-   *  first byte, only where a question opens: at its start, or past what it states;
+  /** What the question writes of a relation: all of it, but for less than a window, or
+   *  how it opens, past one window, which is chance (` cou`, of ` country`, opens
+   *  `could you` too).  Past its first byte, only where a question opens: at its
+   *  start, or past what it states;
    *  and then past no more, but for less than a window, than `joint`, what opens the
    *  relations of its thing alike. */
   private writtenOf(relation: Uint8Array, joint: number): Span | null {
@@ -208,7 +210,9 @@ export class Tellings {
     while (
       to < met[1] && indexOf(asked, relation.subarray(from, to + 1), 0) >= 0
     ) to++;
-    return [from, to];
+    return to - from > W || relation.length - (to - from) < W
+      ? [from, to]
+      : null;
   }
 
   private kindOf(relation: Uint8Array): string {

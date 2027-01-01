@@ -711,3 +711,26 @@ test("192.18 what two things lead to alike is where the answer ends", async () =
     meetingWorld,
   );
 });
+
+// A window of a relation written by chance asks for nothing: `could you` opens as
+// ` country` does, and nobody asked the land of what the question leads to.
+test("192.19 what writes one window of a relation does not ask it", async () => {
+  for (const before of [true, false]) {
+    await inWorlds(
+      [5, 17, 40],
+      async (w, respond) => {
+        let n = 0;
+        for (const f of w.facts) {
+          const next = w.facts.find(({ r, x }) => x === f.y && r !== f.r);
+          if (next === undefined) continue;
+          const aside = `${next.r.slice(0, 3)}qhu zqe`;
+          assert.equal(await respond(`zqe ${aside} ${w.ask(f)}`), f.fact);
+          if (++n === 8) break;
+        }
+        assert.ok(n > 4);
+      },
+      { before, asked: true },
+      toldWorld,
+    );
+  }
+});

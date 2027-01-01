@@ -12,9 +12,10 @@ Of the contexts of one fact, one is the thing (`Winterborn`) and another the
 thing and what **asks** for the fact (`Winterborn director`), which the fact
 says again beside it (`relationOf`). That run is the relation, bytes like any
 other. A `Telling` is a fact a thing is told whose relation the question writes,
-whole or how it opens, and where a form that says it has the two. A fact the
-question itself writes whole, as a turn before leaves it, is stated, and asks
-nothing (`test/192.14`).
+whole but for less than a window, or how it opens past one window, which is
+chance (`cou`, of `country`, in `could you`: `test/192.19`), and where a form
+that says it has the two. A fact the question itself writes whole, as a turn
+before leaves it, is stated, and asks nothing (`test/192.14`).
 
 ## Chains — `chains.ts`
 
