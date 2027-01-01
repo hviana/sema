@@ -369,14 +369,14 @@ export function walkLayer(
    *  together: once told of one it is said, and names no more.  In each fact they
    *  are the thing the step is named from and the things side by side with it, less
    *  than two windows between neighbours; one it names no step from, or one that
-   *  tells another relation than it asks, only stands between.  In a fact it names none
-   *  from, they are the thing that the same is told of as is named in another, or,
-   *  named in none, whose step tells what nothing told.  Each with what joins it to
-   *  the one before, which joins what the two lead to. */
+   *  tells another relation than it asks, only stands between.  In a fact it names
+   *  none from, they are the thing that the same is told of as is named in another,
+   *  or, named in none, whose step tells what nothing told.  Each with what joins it
+   *  to the one before, which joins what the two lead to. */
   const partsOf = (
     accounted: readonly Span[],
   ): Array<{ id: number; joint: Uint8Array }> => {
-    const read = facts.map((fact) => {
+    const held = facts.map((fact) => {
       const things = pivotsOf(ctx, fact.bytes, consumed, withheld);
       return {
         ...fact,
@@ -384,7 +384,7 @@ export function walkLayer(
         first: things.find(({ id }) => stepFrom(id).named),
       };
     });
-    const firsts = read.flatMap(({ first }) =>
+    const firsts = held.flatMap(({ first }) =>
       first === undefined ? [] : stepFrom(first.id).to ?? []
     );
     const isNamed = (id: number): boolean => {
@@ -396,7 +396,7 @@ export function walkLayer(
       const { to } = stepFrom(id);
       return to !== undefined && asked.some((o) => pre.held.tellAlike(to, o));
     };
-    return read.flatMap(({ bytes: fact, joint, things }) => {
+    return held.flatMap(({ bytes: fact, joint, things }) => {
       const named = things.find(({ id }) => isNamed(id));
       if (named === undefined) {
         const lead = things.find(

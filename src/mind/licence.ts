@@ -367,8 +367,8 @@ export async function judge(
 
 /** A candidate as what the question asks past the forms `ids` leaves it: an
  *  answer, or a premise; of several things not asked together it is a premise of
- *  none, since each starts a derivation of its own.  It is asked of the question as it was read,
- *  where what is `accounted` for stands in that reading. */
+ *  none, since each starts a derivation of its own.  It is asked of the question as
+ *  it was read, where what is `accounted` for stands in that reading. */
 function settled(
   ctx: MindContext,
   r: MechanismResult,
