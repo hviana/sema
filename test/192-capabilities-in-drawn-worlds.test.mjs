@@ -85,12 +85,19 @@ function toldWorld(seed, { before, asked = false, spelled = null }) {
     })
   );
   const ask = ({ r, x }) => `${c} ${b} ${of(r, x)}?`, and = word(1);
+  // What a question says between a relation and its things, and nothing told does.
+  const far = `${word(3)} ${word(2)} ${word(3)}`;
   return {
     facts,
     names,
     relations,
     ask,
     askBoth: (r, { r: s, x }) => ask({ r: `${r} ${and} ${s}`, x }),
+    askOfBoth: (r, x, y) =>
+      `${c} ${
+        (before ? [r, far, `${x} ${and} ${y}`] : [`${x} ${and} ${y}`, far, r])
+          .join(" ")
+      }?`,
     askOf: (r, inner) => `${c} ${b} ${of(r, of(inner.r, inner.x))}?`,
     items: [
       ...facts.flatMap(({ r, x, fact }) => [[`${x} ${r}`, fact], [x, fact]]),
@@ -403,6 +410,34 @@ test("192.11 a relation told of one thing too is asked of what another leads to"
             const answer = await respond(two.map(([q]) => q).join(" "));
             asked++;
             if (answer === two.map(([, fact]) => fact).join("")) right++;
+          }
+        }
+      },
+      { before },
+      toldWorld,
+    );
+    assert.ok(10 * right >= 9 * asked, `${right} of ${asked}`);
+  }
+});
+
+// One relation said once of two things, on either side of both: nearer to one, it is
+// asked of the other no less.
+test("192.12 a relation said once of two things is told of each", async () => {
+  for (const before of [true, false]) {
+    let asked = 0, right = 0;
+    await inWorlds(
+      [5, 17, 40],
+      async ({ facts, askOfBoth }, respond) => {
+        for (const [n, f] of facts.entries()) {
+          const g = [...facts.slice(n + 1), ...facts.slice(0, n)].find((g) =>
+            g.r === f.r && new Set([f.x, f.y, g.x, g.y]).size === 4
+          );
+          if (g === undefined) continue;
+          const answer = await respond(askOfBoth(f.r, f.x, g.x));
+          const said = facts.filter(({ fact }) => answer.includes(fact));
+          asked++;
+          if (said.length === 2 && said.includes(f) && said.includes(g)) {
+            right++;
           }
         }
       },

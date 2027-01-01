@@ -17,7 +17,9 @@ climb, only the stretch of its first `D` times that shares most with it (`said`,
 read to `D·W²` bytes (`contextCap`). The few forms a mechanism has elected to
 voice, and the facts a step leads to, are read whole: their bytes are the
 answer, or hold it. Deciding _when to stop_ inside the cap is the walk's own
-saturation (`saturation.md`).
+saturation (`saturation.md`). What is only a sign of how the many behave, the
+company of a span or what others are asked, is a sample (`sampleOf`), the same
+whatever `N`.
 
 ## Scale — defined once (`mind/scale.ts`)
 
@@ -29,6 +31,7 @@ boundFor(n)      = ⌈√max(2, n)⌉                      // geometry.ts, any n
 readAllowance    = max(hubBound, chainReach(W))      // hub bar and read allowance
 searchReads      = max(hubBound, chainReach(W)²)     // contexts one derivation search reads
 contextCap       = D·chainReach(W)                   // bytes of a form that is only evidence
+sampleOf         = W·chainReach(W)                   // geometry.ts: read of what may be any number
 ```
 
 Import these, and never re-derive them inline: no cap built from
@@ -37,12 +40,12 @@ limit.
 
 ## Enforcement — the store, not the caller
 
-| Kind                | Methods                                                                                           | Contract                                                                                                                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LIMITed reads       | `nextFirst`, `prevFirst`, `prevCount`, `toldCount`, `parentsFirst`, `containersSlice`, `flatFrom` | A real `LIMIT ?`, in the order of the full read, never a materialise-then-slice. Reading `bound + 1` decides "hub or not" exactly.                                                                             |
-| existence probes    | `hasNext`, `hasParents`, `parentsExceed`, `hasContainers`, `hasHalo`, `inherited`                 | One indexed point probe, no vector decode or blob unpack. Never `next(id).length > 0`.                                                                                                                         |
-| prefix-capped reads | `bytesPrefix(id, cap)`, `contentLen(id, cap)`                                                     | They stop at the cap: `contentLen` is exact below it, `≥ cap` otherwise, so an oversized candidate is rejected on its length alone.                                                                            |
-| transparent runs    | `above(id)`                                                                                       | Climbs a run of single-parent, edge-less nodes, a node a call, over the links in memory (`caches.md`).                                                                                                         |
+| Kind                | Methods                                                                                           | Contract                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LIMITed reads       | `nextFirst`, `prevFirst`, `prevCount`, `toldCount`, `parentsFirst`, `containersSlice`, `flatFrom` | A real `LIMIT ?`, in the order of the full read, never a materialise-then-slice. Reading `bound + 1` decides "hub or not" exactly.                              |
+| existence probes    | `hasNext`, `hasParents`, `hasContainers`, `hasHalo`, `inherited`                                  | One indexed point probe, no vector decode or blob unpack. Never `next(id).length > 0`.                                                                          |
+| prefix-capped reads | `bytesPrefix(id, cap)`, `contentLen(id, cap)`                                                     | They stop at the cap: `contentLen` is exact below it, `≥ cap` otherwise, so an oversized candidate is rejected on its length alone.                             |
+| counts and samples  | `parentsCount`, `rowsAbove`, `containersSpread`                                                   | A count stops at its limit, and a packed list is counted by its length. A sample is a few runs of rows spread over the whole list, each page of it loaded once. |
 
 **One read grows in proportion to the corpus:** the vector index's choice of
 clusters. A query ranks every cluster's pivot code, one estimate per about two
@@ -51,9 +54,8 @@ constant share of the corpus, kept because a pivot not ranked is a neighbour
 lost. What it then reads from disk is `⌈√C⌉` of the `C` clusters (`efFor`, never
 under `efSearch / 4`), the same law as the hub's.
 
-`prevInto` and `parentsInto` are the `*First` reads over a list the caller
-keeps. The full reads (`next`, `prev`, `parents`) exist for inspection only:
-nothing in `src/` calls them.
+The full reads (`next`, `prev`, `parents`) exist for inspection only: nothing in
+`src/` calls them.
 
 ## Pins
 
@@ -64,4 +66,5 @@ nothing in `src/` calls them.
 - `test/90` — the connector probe reads by the query's length, not by the learnt
   continuation's.
 - `test/119` — the derivation's work is flat in `N` for a byte-identical answer,
-  and linear in the facts told of one form.
+  the links read to find common what everyone shares do not grow with it, and
+  the work is linear in the facts told of one form.

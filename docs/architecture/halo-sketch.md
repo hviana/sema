@@ -78,7 +78,8 @@ store; gist comparisons do not (`determinism.md`).
 ## Where halos are read
 
 A span that no deposit learnt whole has a company too: `spanHalo` bundles the
-halos of the oldest contexts that hold it whole and lead on.
+halos of the `chainReach(W)` oldest contexts that hold it whole and lead on, out
+of `sampleOf(W)` forms read above its rarest window.
 
 | Use                                                                                                     | Gate                        |
 | ------------------------------------------------------------------------------------------------------- | --------------------------- |

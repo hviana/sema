@@ -140,9 +140,8 @@ Maintenance is incremental:
    `protected abstract _db*`/`_vec*` method as a thin wrapper. Never
    re-implement dedup or batching. Nothing derived may enter the base.
 2. Keep the `*First`/`*Slice` methods as real `LIMIT ?` queries, and keep `has*`
-   and counts as point probes. Never materialise a list and then slice it. The
-   links of a block of ids (`_dbLinkRows`) come each id's together, in the order
-   its `LIMIT` read gives them, or a climb in memory is another climb.
+   and counts as point probes. Never materialise a list and then slice it. Count
+   a packed list by its length (`_dbContainCount`), without loading it.
 3. Run the whole suite with your store substituted.
 
 ## Pins

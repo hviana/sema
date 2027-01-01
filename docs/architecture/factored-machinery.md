@@ -36,6 +36,8 @@ settles; its own document says why.
   to the contexts above it.
 - `holdersFrom` (`mind/holders.ts`): the ascent that says who holds a span, the
   oldest forms first, for the junction, the windows and the roles.
+- `contextsOf`, `formsOf` (`mind/traverse.ts`) over `drawnAbove`
+  (`mind/draw.ts`): how common a node is.
 - `rarestWindow` (`mind/traverse.ts`): the window that singles a span out, where
   a climb from one window of it starts.
 

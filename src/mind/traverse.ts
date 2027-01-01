@@ -29,7 +29,7 @@ import { concatBytes, indexOf } from "../bytes.js";
 // functions of the node id, and the readers of a question probe the same nodes
 // again: the flat branches of a span, the contexts of a continuation.  Not the
 // climb, whose visits hardly ever repeat: what it repeats is whole climbs
-// (below), and its reads are the links in memory (caches.md).
+// (below).
 //
 // Each field is cached independently (lazy, separate maps) so that fetching
 // hasNext never pulls prevCount or hasParents — those are only read when the

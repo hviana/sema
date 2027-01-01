@@ -15,15 +15,16 @@ be one form's alone.
 
 **Corpus contexts: how widely a node is used.**
 
-- Measure: `reachOf(id, N)`, the learnt contexts its climb reaches
-  (`saturation.md`), capped and memoized in `sharedReachMemo`.
+- Measure: `reachOf(id, N)`, the learnt contexts its climb reaches, memoized in
+  `sharedReachMemo`; `contextsOf` where only how many is asked, drawn where they
+  are many (`saturation.md`).
 - Cut: `dominates(reach, N)`. A majority is scaffolding, and a minority
   discriminates. The climb reads the graded form of the same cut, `ln(N/c)`, of
   a form or of each window of a span.
 - Past the climb's bound the count is not known, and the node says nothing in
   particular (`saturation.md`): a stretch whose every window is stored and such
-  tells nothing (`framing`), unless one form alone holds it. A span is looked up
-  by the window that reaches fewest contexts, the first of equals
+  tells nothing (`framing`), unless one form alone holds it (`isShared`). A span
+  is looked up by the window that reaches fewest contexts, the first of equals
   (`rarestWindow`): each next is climbed only until it is held by no fewer.
 - Read by the consensus climb, `confluence`'s gate and the licence (`Held`),
   where a byte weighs the mean rarity of the windows it stands in, the question
@@ -45,10 +46,10 @@ be one form's alone.
 
 **Forms: which learnt wholes hold a window.**
 
-- Measure: `formsHolding`, the forms learnt whole above the window, each once
-  however often it writes it and wherever its cuts fell. What is longer than a
-  window stands under a form only where a fold reused it, so its rarest window
-  proposes who holds it and the bytes decide (`formsWriting`).
+- Measure: `formsOf`, the forms learnt whole above the window, each once however
+  often it writes it and wherever its cuts fell. What is longer than a window
+  stands under a form only where a fold reused it, so its rarest window proposes
+  who holds it and the bytes decide (`formsWriting`).
 - Cut (`scaffolds`; `isHubAt` one window, `hubWindows` all of them): more than
   `readAllowance = max(√N, W²)` forms is scaffolding: on a store of a few facts
   `√N` alone would call every window so. A window the store never saw is none.

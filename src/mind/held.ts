@@ -990,7 +990,8 @@ export class Held {
   }
 
   /** `spans`, less where the question writes the relation one of `facts` tells of
-   *  another thing, and none of them beside its own. */
+   *  another thing, and none of them beside its own.  One said beside none of them
+   *  is said once of all. */
   private lessOthers(
     spans: readonly Span[],
     facts: readonly number[],
@@ -998,7 +999,10 @@ export class Held {
   ): Span[] {
     const { relations } = this;
     const theirs = facts.flatMap((fact) => {
-      const others = this.factsBeside([fact], proposed);
+      const others = this.factsBeside([fact], proposed).filter((id) =>
+        !facts.includes(id) ||
+        relations.standsOf(id).some(({ way }) => way !== 0)
+      );
       return others.length === 0
         ? []
         : relations.placesOf(fact).relation.filter((at) =>

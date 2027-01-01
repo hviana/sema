@@ -22,7 +22,8 @@ the public path: `new Mind({ profile: true })`, then `mind.lastCost`
 3. **Phases nest; they do not partition.** A phase is charged by the layer doing
    the work, and a mechanism's `floor` includes whatever shared analysis it
    touched first. Read a phase as inclusive wall-clock time and never sum
-   phases. `CostReport.elapsedMs` is the only whole.
+   phases; what a phase spends outside the phases in it is its own time
+   (`own`). `CostReport.elapsedMs` is the only whole.
 4. **One home for every counter name.** The meter is off by default and free
    when off. A layer that wants to be visible adds a field to `Meter`. It never
    grows a private counter, a log or a timing probe (`AGENTS.md` §6). The
@@ -33,9 +34,10 @@ the public path: `new Mind({ profile: true })`, then `mind.lastCost`
    profiled path never awaits where the unprofiled path does not.
    `Precomputed.shared` gives each shared analysis its own phase; so have the
    judging of what is proposed (`judge`), the facts of a form told apart
-   (`facts`) and the choice of a next step (`pivots`). Otherwise the
-   profile would read "`cast.floor` costs 2 s" when the cost was the consensus
-   climb, run on everyone's behalf.
+   (`facts`), the choice of a next step (`pivots`), and the walks everyone
+   makes: `ascent`, `draw`, `forms` and `holders`. Otherwise the profile would
+   read "`cast.floor` costs 2 s" when the cost was the consensus climb, run on
+   everyone's behalf.
 
 `CostReport` is plain JSON: `version`, `elapsedMs`, `queryBytes`, `counters` and
 `phases`. Zero counters are dropped, and `formatReport` shows the three heaviest

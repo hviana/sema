@@ -20,9 +20,9 @@ The model walk climbs from the node itself, its parents, and the smallest nodes
 that hold a window, to the contexts it reaches, and stops at the first of three
 saturations, each exact below its threshold (`bound = √N` contexts):
 
-1. **Predecessor fan-in.** `prevCount(node, bound + 1) > bound`: one LIMITed
-   count proves more than `bound` contexts.
-2. **Distinct contexts.** `ctxSeen.size > bound` after `prevInto(node, bound)`.
+1. **Predecessor fan-in.** `prevFirst(node, bound + 1)` comes back full: one
+   LIMITed read proves more than `bound` contexts.
+2. **Distinct contexts.** `ctxSeen.size > bound`.
 3. **Byte atoms.** Atoms carry no parent or containment rows, so their reach is
    UNKNOWN, and unknown is neither rare nor common: an atom never votes, at any
    corpus size (`byte-atom-unobservable`), though its edges remain traversable.
@@ -41,11 +41,21 @@ Below every stop, the walk equals the unbounded climb, and its work is
 `O(bound)` contexts, parents and containers read in pages that double. A climb
 that saturates gives its verdict and no roots, and one asked only whether it
 reaches more than `most` contexts ends where it does, which is no saturation and
-is not remembered (`OVER`). Its contexts come in no order: any `√N` prove a
-window common, so those in memory are visited first and the rest wait
-(`Ascent`); who may stop before their end asks for them as learnt
-(`edgeAncestors`). A stop ends a VOTE; an enumerator whose members are checked
-exactly reads a sample past it (a frame's instances, `evidence.md`).
+is not remembered (`OVER`). Its contexts come in no order; who may stop before
+their end asks for them as learnt (`edgeAncestors`). A stop ends a VOTE; an
+enumerator whose members are checked exactly reads a sample past it (a frame's
+instances, `evidence.md`).
+
+## How common a window is, is drawn (`mind/draw.ts`)
+
+To prove a window common by meeting `√N` of its contexts costs more the larger
+the corpus, for a verdict that does not change. So past `sampleOf(W)` of them,
+or of rows right above it, the climb is not made: a few ways up are drawn,
+spread over its rows, and each counts for all those it was drawn among
+(`drawnAbove`). One draw tells how many contexts and how many forms are above,
+ends as soon as its first ways put both `W` times past the bound, and is a
+function of the store alone. Ways that end in one same experience count once.
+`contextsOf`, `formsOf` and `isShared` are its readers.
 
 ## `pivotsOf` — the longest first (`mind/resonance.ts`)
 
@@ -80,7 +90,11 @@ containers found.
 Every net is counted in **forms, the oldest first** (`formsAbove`,
 `mind/holders.ts`), never in nodes, levels or a node's rows: how many nodes
 stand between a window and a form is where the fold cut it, and by it one memory
-would abstain where another, taught the same, answers (`test/196`).
+would abstain where another, taught the same, answers (`test/196`). A walk for
+the forms that _write_ a span leaves each way at the first piece that could
+stand in no occurrence of it (`writesOf`), and such a piece counts as a form
+read. Where that one exists is all that is asked, they are met in no order, once
+a response for every reader (`Writers`).
 
 ## A shared opening is nobody's evidence
 

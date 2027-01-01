@@ -214,8 +214,8 @@ covering them is the evidence.
 ## Bounds
 
 A decision reads at most `readAllowance` establishing contexts, those of the
-least-established continuation first, and abstains where the continuations come
-back at `√N` (`askedReadsSaturated`). A path search expands `readAllowance`
+least-established continuation first (by its use, `sampleOf(W)` shared equally),
+and abstains where the continuations come back at `√N` (`askedReadsSaturated`). A path search expands `readAllowance`
 entities, further ways into one charged alike, and reads `searchReads`
 establishing contexts; a hub is not expanded, a fact whose contexts come back at
 the bound names no step (`derivationReadsSaturated`), and a search that spends

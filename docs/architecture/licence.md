@@ -175,9 +175,9 @@ of the one it goes on outward from, past its relation as that is past its thing
 (`AskedRelations.isNearer`). What stands between two things is the share of the
 one that alone goes on outward into it, and else of either (`Held.shareOf`). So
 no form is asked by what the question writes of it only in another's share,
-where it asks this one something else (`Held.isToldBeside`):
-`the country of A and B` asks both. A candidate explains what lies in its own
-share (`Held.ownPlaces`), and an answer made of several things is a premise of
+where it asks this one something else (`Held.isToldBeside`): a relation said
+beside neither of two things is said once of both (`test/192.12`). A candidate
+explains what lies in its own share (`Held.ownPlaces`), and an answer made of several things is a premise of
 none: each starts a derivation of its own.
 
 What the store never heard asks nothing that could be told, and no step owes it:

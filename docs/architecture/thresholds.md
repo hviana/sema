@@ -38,6 +38,7 @@ unit is `1/√D`.
   the least that tells two readings apart.
 - Canonical windows of `W−1` and `W` bytes, and `chainReach = W²`, the least a
   reading looks at whatever the corpus: the contexts sampled to name one thing.
+  `sampleOf = W³`, the forms read to find them among others.
 
 **`N`: commonness,** with `corpusN = max(2, edge sources)`.
 
