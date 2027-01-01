@@ -12,16 +12,10 @@ import { phraseCap, twoQuanta } from "../geometry.js";
 import { guidedFirst, namedContinuations } from "./choice.js";
 import { hubBound } from "./scale.js";
 import { leadsTo } from "./traverse.js";
-import { offsetCanon } from "./align.js";
-import {
-  unspoken,
-  type WindowIndex,
-  windowIndex,
-  witness,
-} from "./evidence.js";
+import { offsetCanon, orderedRuns, unspoken } from "./align.js";
+import { type WindowIndex, windowIndex, witness } from "./evidence.js";
 import { recognise } from "./recognition.js";
 import { follow } from "./match.js";
-import { orderedRuns } from "./align.js";
 import { framing } from "./windows.js";
 import { joinWithBridge, pivotsOf } from "./resonance.js";
 import {
@@ -148,12 +142,8 @@ export function walkLayer(
   // no per-hop operation may grow with the corpus.  The cap follows the one
   // convention every fan-out decision uses (first √N in the relation's own
   // read order).
-  const bound = hubBound(ctx);
+  const bound = hubBound(ctx), W = ctx.space.maxGroup;
   const consumed = new Set<number>();
-  /** The windows each product of this derivation holds — what of the question
-   *  the derivation has already restated, so a later step is NAMED only by
-   *  question material none of them said. */
-  const spoken: WindowIndex[] = [];
   const products: Uint8Array[] = [];
   /** The facts the product tells, several where a step was taken from several
    *  parts of an answer, and what the answer writes before each. */
@@ -161,11 +151,11 @@ export function walkLayer(
   /** What of the question the grounding explained.  A step's witness is all the
    *  part it carries a window of, so what steps told is read off the products. */
   let explained: readonly Span[] = [];
-  /** What of the question no product has restated yet. */
+  /** What of the question no product has said yet: a later step is NAMED by
+   *  nothing else. */
   let unsaid: { bytes: Uint8Array; index: WindowIndex } | null = null;
   const speak = (product: Uint8Array) => {
     products.push(product);
-    spoken.push(windowIndex(offsetCanon(ctx, product), ctx.space.maxGroup));
     unsaid = null;
   };
   /** `prev` lets a caller hand in an already-read reverse-edge list. */
@@ -253,7 +243,18 @@ export function walkLayer(
   const namesOf = (id: number): number[] | null => {
     const asked = ctx._edgeAsked;
     if (asked === null) return null;
-    unsaid ??= { bytes: asked.bytes, index: unspoken(asked.index, spoken) };
+    // A window is said where a product writes all of it.
+    unsaid ??= {
+      bytes: asked.bytes,
+      index: windowIndex(
+        asked.bytes,
+        W,
+        unspoken(ctx, asked.bytes, products).map(([s, e]) => [
+          Math.max(0, s + 1 - W),
+          Math.min(asked.bytes.length, e + W - 1),
+        ]),
+      ),
+    };
     return namedContinuations(ctx, id, unsaid);
   };
 

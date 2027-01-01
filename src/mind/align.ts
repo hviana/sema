@@ -2,7 +2,12 @@
 
 import { LifeMemo } from "../memo.js";
 import type { MindContext } from "./types.js";
-import { type Span, unionSpans } from "./derivation.js";
+import {
+  clipped,
+  type Span,
+  unexplainedSpans,
+  unionSpans,
+} from "./derivation.js";
 import { bytesEqual, indexOf, latin1, sharedEnds } from "../bytes.js";
 import { contentOf } from "../kernel.js";
 import { survives } from "./evidence.js";
@@ -270,6 +275,34 @@ export function orderedRuns(
     [0, ct.length],
   );
   return runs;
+}
+
+/** WHAT OF `bytes` THE `products` HAVE NOT SAID.  Each is laid on what those before
+ *  it left, in any order, its longest run first, and says each of its bytes once:
+ *  `The mother of X is Y.` says the one `mother` of `the mother of the mother of
+ *  X`, and nothing of the `father` in `the father of the mother of X`. */
+export function unspoken(
+  ctx: MindContext,
+  bytes: Uint8Array,
+  products: readonly Uint8Array[],
+): Span[] {
+  const W = ctx.space.maxGroup;
+  return products.reduce((left: Span[], product) => {
+    const said = offsetCanon(ctx, product);
+    let free: Span[] = [[0, said.length]];
+    for (const { qs, cs, len } of sharedStretches(ctx, bytes, said)) {
+      const by = qs - cs;
+      const open = left.map(([s, e]): Span => [s - by, e - by]);
+      const runs = clipped(clipped([[cs, cs + len]], free), open)
+        .filter(([s, e]) => e - s >= W);
+      free = clipped(free, unexplainedSpans(said.length, runs));
+      left = clipped(
+        left,
+        unexplainedSpans(bytes.length, runs.map(([s, e]) => [s + by, e + by])),
+      );
+    }
+    return left;
+  }, [[0, bytes.length]]);
 }
 
 /** WHETHER ONE FORM IS THE OTHER WRITTEN DIFFERENTLY: laid on one another in one

@@ -5,9 +5,8 @@
 
 import { Vec } from "../vec.js";
 import { concatBytes, indexOf } from "../bytes.js";
-import { phraseCap } from "../geometry.js";
 import type { MindContext } from "./types.js";
-import { read, resolve } from "./primitives.js";
+import { resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
 import { answers } from "./traverse.js";
 import { offsetCanon } from "./align.js";
@@ -39,32 +38,16 @@ function answerApart(ctx: MindContext, a: number, b: number): boolean {
   return to.length > 0 && too.length > 0 && !to.some((c) => too.includes(c));
 }
 
-/** Whether one of two forms is told of the other: what it leads to is it, or
- *  writes it (`Ardor` → `The director of Ardor is Byun Young-joo.`).  They keep
- *  one company for that, and are two things. */
-function isTold(ctx: MindContext, a: number, b: number): boolean {
-  if (answers(ctx, a, b)) return true;
-  const bound = hubBound(ctx), W = ctx.space.maxGroup;
-  return [[a, b], [b, a]].some(([of, other]) => {
-    const form = offsetCanon(ctx, read(ctx, other));
-    return ctx.store.nextFirst(of, bound).some((fact) =>
-      indexOf(
-        offsetCanon(ctx, read(ctx, fact, phraseCap(form.length, W))),
-        form,
-        0,
-      ) >= 0
-    );
-  });
-}
-
 /** Re-voice an answer in the asker's own words.  For each recognised form
  *  in the answer, find a concept-sibling in the query (by halo resonance)
  *  and substitute the asker's wording.  The search's own cover mechanism
- *  splices the substitutes into the answer exactly where the forms sit. */
+ *  splices the substitutes into the answer exactly where the forms sit.
+ *  `through` is what the derivation said on its way to the answer. */
 export async function articulate(
   ctx: MindContext,
   answer: Uint8Array,
   query: Uint8Array | null,
+  through: readonly Uint8Array[] = [],
 ): Promise<Uint8Array> {
   if (!query || query.length < 2 || answer.length < 2) return answer;
   const store = ctx.store;
@@ -100,12 +83,13 @@ export async function articulate(
 
   // What the asker wrote that leads to the answer was answered by it, in the
   // corpus's own words: it is what was asked, and stands for nothing in it.  Nor
-  // does what the answer writes as the asker did: it is said there already, and
-  // what stands beside it is another.
-  const whole = resolve(ctx, answer), written = offsetCanon(ctx, answer);
+  // does what the answer, or a step to it, writes as the asker did: it is said
+  // already, and what stands beside it is another.
+  const whole = resolve(ctx, answer);
+  const said = [...through, answer].map((step) => offsetCanon(ctx, step));
   const mates = voices.filter((v) =>
     (whole === null || !answers(ctx, v.node, whole)) &&
-    indexOf(written, offsetCanon(ctx, v.bytes), 0) < 0
+    !said.some((step) => indexOf(step, offsetCanon(ctx, v.bytes), 0) >= 0)
   );
   const ans = recognise(ctx, answer);
   const substitutions = new Map<number, Uint8Array>();
@@ -142,7 +126,8 @@ export async function articulate(
       (v) => v.halo,
       (v) => [answer.subarray(s.start, s.end), v.bytes],
       (v) =>
-        isTold(ctx, v.node, s.payload) || answerApart(ctx, v.node, s.payload),
+        answers(ctx, v.node, s.payload) ||
+        answerApart(ctx, v.node, s.payload),
     )?.item;
     if (voice === undefined) continue;
     substitutions.set(s.payload, voice.bytes);

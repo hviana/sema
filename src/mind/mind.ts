@@ -640,9 +640,9 @@ export class Mind implements MindContext {
     const voiced = meter
       ? await meter.time(
         "articulate",
-        () => articulate(this, thought.bytes, queryBytes),
+        () => articulate(this, thought.bytes, queryBytes, thought.through),
       )
-      : await articulate(this, thought.bytes, queryBytes);
+      : await articulate(this, thought.bytes, queryBytes, thought.through);
     top?.done(
       [rItem(voiced, "answer", resolveImpl(this, voiced) ?? undefined)],
       "the answer, re-voiced in the asker's words",

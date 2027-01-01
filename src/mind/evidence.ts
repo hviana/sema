@@ -44,36 +44,26 @@ import {
   unionSpans,
 } from "./derivation.js";
 
-/** Where each W-window of one source first occurs.  Built once per source and
- *  reused across every form asked against it. */
+/** Where each W-window of one source, or of some `parts` of it, first occurs.
+ *  Built once per source and reused across every form asked against it. */
 export type WindowIndex = Map<string, number>;
 
-export function windowIndex(bytes: Uint8Array, W: number): WindowIndex {
+export function windowIndex(
+  bytes: Uint8Array,
+  W: number,
+  parts: readonly Span[] = [[0, bytes.length]],
+): WindowIndex {
   const index: WindowIndex = new Map();
-  for (let o = 0; o + W <= bytes.length; o++) {
-    const key = latin1(bytes, o, o + W);
-    if (!index.has(key)) index.set(key, o);
+  for (const [s, e] of parts) {
+    for (let o = s; o + W <= e; o++) {
+      const key = latin1(bytes, o, o + W);
+      if (!index.has(key)) index.set(key, o);
+    }
   }
   return index;
 }
 
-/** The windows of `index` (over `bytes`) that `spoken` does not hold — what
- *  of the question no product of the derivation has restated yet.  The keys
- *  keep their positions in `bytes`, so a witnessing span still names the
- *  asker's bytes. */
-export function unspoken(
-  index: WindowIndex,
-  spoken: ReadonlyArray<WindowIndex>,
-): WindowIndex {
-  const out: WindowIndex = new Map();
-  for (const [key, at] of index) {
-    if (!spoken.some((s) => s.has(key))) out.set(key, at);
-  }
-  return out;
-}
-
-/** The spans of `bytes` whose windows `index` holds: all of it, or what
- *  {@link unspoken} left. */
+/** The spans of `bytes` whose windows `index` holds. */
 export function indexedSpans(
   bytes: Uint8Array,
   index: WindowIndex,

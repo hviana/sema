@@ -80,6 +80,7 @@ function toldWorld(seed, { before }) {
   return {
     facts,
     ask: ({ r, x }) => `${c} ${b} ${of(r, x)}?`,
+    askOf: (r, inner) => `${c} ${b} ${of(r, of(inner.r, inner.x))}?`,
     items: facts.flatMap(({ r, x, fact }) => [[`${x} ${r}`, fact], [x, fact]]),
   };
 }
@@ -186,5 +187,30 @@ test("192.4 what an answer reaches keeps its name beside what it was asked of", 
     },
     {},
     makersWorld,
+  );
+});
+
+// What is asked twice has to be said twice, and a word says nothing of another
+// that only ends like it: `the father of the father of X`, `the father of the
+// mother of X`.
+test("192.5 a relation of a relation is asked of what the first one reaches", async () => {
+  await inWorlds(
+    [5, 17, 40],
+    async ({ facts, askOf }, respond) => {
+      const told = (r, x) => facts.find((f) => f.r === r && f.x === x);
+      let same = 0;
+      for (const inner of facts.slice(0, 16)) {
+        for (const { r, x, y, fact } of facts) {
+          if (x !== inner.y || y === inner.x) continue;
+          // Where the first thing was told both, which is asked is another law.
+          if (r === inner.r) same++;
+          else if (told(r, inner.x)) continue;
+          assert.equal(await respond(askOf(r, inner)), fact);
+        }
+      }
+      assert.ok(same > 0);
+    },
+    { before: true },
+    toldWorld,
   );
 });

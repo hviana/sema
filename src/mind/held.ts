@@ -23,7 +23,12 @@ import {
 } from "../geometry.js";
 import { contentOf } from "../kernel.js";
 import { SCALES } from "../position.js";
-import { offsetCanon, orderedRuns, sharedStretches } from "./align.js";
+import {
+  offsetCanon,
+  orderedRuns,
+  sharedStretches,
+  unspoken,
+} from "./align.js";
 import { learntAt, windowAt } from "./canonical.js";
 import { guidedFirst, namedContinuations } from "./choice.js";
 import {
@@ -42,7 +47,7 @@ import {
   witness,
 } from "./evidence.js";
 import { read } from "./primitives.js";
-import { AskedRelations, isSaidIn } from "./relation.js";
+import { AskedRelations } from "./relation.js";
 import { corpusN, hubBound } from "./scale.js";
 import { contextsOf } from "./traverse.js";
 import { framing, heldElsewhere } from "./windows.js";
@@ -1093,7 +1098,7 @@ export class Held {
     return this.asksAnother(
       ids,
       [...accounted, ...ids.flatMap((id) => this.spans(id))],
-      { told: told.map((bytes) => offsetCanon(this.ctx, bytes)) },
+      { told },
     );
   }
 
@@ -1120,8 +1125,9 @@ export class Held {
     );
     const goesPast = (a: readonly Span[], b: readonly Span[]): boolean =>
       spanBytes(clipped(a, unexplainedSpans(asked.length, b))) >= W;
+    const unsaid = unspoken(this.ctx, asked, told);
     const isLeft = (relation: Span): boolean =>
-      !told.some((by) => isSaidIn(asked.subarray(...relation), by, W)) &&
+      clipped([relation], unsaid).length > 0 &&
       [
         past,
         ...others.filter((o) =>
@@ -1171,10 +1177,11 @@ export class Held {
     accounted: readonly Span[],
   ): boolean {
     const { ctx, asked, weight } = this;
-    const by = (b: Uint8Array) => this.shared(asked, offsetCanon(ctx, b));
-    return unexplainedSpans(asked.length, [...accounted, ...told.flatMap(by)])
+    const says = this.shared(asked, offsetCanon(ctx, said));
+    const left = unexplainedSpans(asked.length, accounted);
+    return clipped(left, unspoken(ctx, asked, told))
       .some((part) => {
-        const paid = clipped([part], by(said));
+        const paid = clipped([part], says);
         return spanBytes(paid) >= twoQuanta(this.W) &&
           2 * sum(weight, paid) >= sum(weight, this.heldOf(part));
       });

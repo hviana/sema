@@ -53,6 +53,8 @@ export interface Thought {
   provenance: Provenance;
   /** The spans of the question it stands on. */
   accounted: ReadonlyArray<Span>;
+  /** See {@link DerivationState.through}. */
+  through: ReadonlyArray<Uint8Array>;
   /** See {@link Judged.premise}: nothing has been taken from it yet. */
   premise: boolean;
   /** See {@link MechanismResult.scaffolding}. */
@@ -808,6 +810,7 @@ export async function think(
     bytes: fused.product,
     provenance,
     accounted: fused.accounted,
+    through: fused.through ?? [],
     premise: waits,
     scaffolding: decided.scaffolding ?? [],
   };
