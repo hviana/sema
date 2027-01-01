@@ -9,7 +9,7 @@ import type { AncestorReach, MindContext, SaturationStop } from "./types.js";
 import { type Content, contentOf } from "../kernel.js";
 import { IdSet } from "../idset.js";
 import { COUNT_BYTES, LifeMemo, MemoMap, RECORD_BYTES } from "../memo.js";
-import { boundFor, chainReach } from "../geometry.js";
+import { boundFor, chainReach, sampleOf } from "../geometry.js";
 import { corpusN, hubBound, readAllowance } from "./scale.js";
 import { read } from "./primitives.js";
 import {
@@ -638,7 +638,7 @@ const formCounts = derivedTable<number, number>(() => COUNT_BYTES, true);
 function countedUpTo(ctx: MindContext, id: number, bound: number): number {
   const W = ctx.space.maxGroup;
   // No link says who holds what is no window: those are found by their bytes.
-  return isLinked(ctx, id) ? Math.min(bound, W * chainReach(W)) : bound;
+  return isLinked(ctx, id) ? Math.min(bound, sampleOf(W)) : bound;
 }
 
 /** HOW MANY CONTEXTS a node leads to, Infinity past the hub bound: what a reader
@@ -870,7 +870,7 @@ export function scaffolds(ctx: MindContext, id: number): boolean {
  *  them apart, and a few of those above one that everyone writes, for more of them
  *  would tell no more. */
 export function netAbove(ctx: MindContext, ids: readonly number[]): number {
-  const W = ctx.space.maxGroup, few = W * chainReach(W);
+  const few = sampleOf(ctx.space.maxGroup);
   const all = Math.max(few, readAllowance(ctx));
   return ids.reduce((n, id) => n + (scaffolds(ctx, id) ? few : all), 0);
 }

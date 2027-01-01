@@ -172,7 +172,13 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
   const flatAt = store.flatSpans?.(bytes) ??
     ((start: number, end: number) => flatId(ctx, bytes.subarray(start, end)));
   const n = bytes.length;
-  const reach = sweepReach(ctx);
+  const reach = sweepReach(ctx), W = ctx.space.maxGroup;
+  // Where atoms are hubs no span under a window is a site, and one of a window is
+  // only where a deposit learnt it whole: one probe of its flat node says it, paid
+  // before the fold `resolve` would cost.
+  const least = atomsAreHubs ? Math.max(2, Math.min(n, W)) : 2;
+  const isPiece = (p: number, e: number, flat: number): boolean =>
+    atomsAreHubs && e - p <= W && !store.learntWhole(flat);
   // Spans the exact probe did not name — what the canonical sweep asks.
   // One bit per span within the reach of its start (`p·(reach+1) + e−p`), so a
   // question of n bytes keeps n·reach bits, not a hash set of every miss; the
@@ -192,21 +198,11 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
         : far.has(p * (n + 1) + e);
     },
   };
-  const exact = (p: number, e: number, chained: boolean): boolean => {
+  const exact = (p: number, e: number): boolean => {
     if (ctx.meter) ctx.meter.recogniseSpans++;
     const flat = flatAt(p, e);
-    if (flat === null) {
-      missed.add(p, e);
-      return false;
-    }
-    // At the scale where atoms are hubs a window is read only where a deposit
-    // learnt it whole (a longer flat node is the twin of a form that was): one
-    // probe, paid before the fold `resolve` would cost; the canonical sweep asks
-    // for the member of its class that leads on.
-    if (
-      chained && atomsAreHubs && e - p <= ctx.space.maxGroup &&
-      !ctx.store.learntWhole(flat)
-    ) {
+    // The canonical sweep asks for the member of its class that leads on.
+    if (flat === null || isPiece(p, e, flat)) {
       missed.add(p, e);
       return false;
     }
@@ -224,14 +220,14 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
   for (let p = 0; p < n; p++) {
     emit(p, p + 1, -(bytes[p] + 1));
     const last = Math.min(n, p + reach);
-    for (let e = p + 2; e <= last; e++) exact(p, e, true);
+    for (let e = p + least; e <= last; e++) exact(p, e);
   }
   // The question's own edges beyond the reach: a whole trained form at
   // either end, however long — and, at the end, one byte short of it (a
   // closing separator belongs between forms).
-  for (let e = reach + 1; e <= n; e++) exact(0, e, false);
+  for (let e = reach + 1; e <= n; e++) exact(0, e);
   for (let s0 = n - reach - 1; s0 > 0; s0--) {
-    if (!exact(s0, n, false)) exact(s0, n - 1, false);
+    if (!exact(s0, n)) exact(s0, n - 1);
   }
   // THE CANONICAL SWEEP — the same sweep over the question's canonical
   // bytes.  They keep every offset ({@link offsetCanon}), so the canonical key
@@ -252,19 +248,19 @@ function recogniseImpl(ctx: MindContext, bytes: Uint8Array): Recognition {
       changed[i + 1] = canonical[i] === bytes[i] ? changed[i] : i;
     }
     const ask = (p: number, e: number): void => {
-      if (e - p < 2 || !missed.has(p, e)) return;
+      if (e - p < least || !missed.has(p, e)) return;
       if (ctx.meter) ctx.meter.recogniseCanonSpans++;
-      if (
-        canonFind(hashes.of(p, e), 1).length === 0 &&
-        (changed[e] < p || twin(p, e) === null)
-      ) return;
+      const members = canonFind(hashes.of(p, e), hubBound(ctx));
+      const own = changed[e] < p ? null : twin(p, e);
+      if (own !== null) members.push(own);
+      if (members.every((id) => isPiece(p, e, id))) return;
       const id = resolve(ctx, bytes.subarray(p, e));
       if (id !== null) emit(p, e, id);
       else if (ctx.meter) ctx.meter.canonProbesDenied++;
     };
     for (let p = 0; p < n; p++) {
       const last = p === 0 ? n : Math.min(n, p + reach);
-      for (let e = p + 1; e <= last; e++) ask(p, e);
+      for (let e = p + least; e <= last; e++) ask(p, e);
     }
     for (let s0 = 1; s0 < n - reach; s0++) {
       ask(s0, n - 1);

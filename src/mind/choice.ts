@@ -630,7 +630,7 @@ function askedContinuationsImpl(
   }
   const other = byCoInstance(ctx, id, nx, asked, formCap, allowance);
   if (seen.entry.named === null && other.named === null) {
-    return { ...byUse(ctx, id, nx, asked, allowance), contexts };
+    return { ...byUse(ctx, id, nx, asked), contexts };
   }
   if (seen.entry.named === null) return { ...other, contexts };
   // The reading that explains more of the question names the step, whether

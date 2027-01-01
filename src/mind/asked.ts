@@ -5,7 +5,7 @@ import type { MindContext } from "./types.js";
 import { saysIn, type WindowIndex, windowIndex, witness } from "./evidence.js";
 import { bytesEqual, indexOf, latin1 } from "../bytes.js";
 import { cachedPrevCount, getStructCache } from "./traverse.js";
-import { chainReach, phraseCap, significanceBar } from "../geometry.js";
+import { chainReach, phraseCap, sampleOf, significanceBar } from "../geometry.js";
 import { cosine } from "../vec.js";
 import { decodeText } from "./rationale.js";
 import { heldEntity } from "./entities.js";
@@ -102,7 +102,6 @@ export function byUse(
   id: number,
   nx: readonly number[],
   asked: { bytes: Uint8Array; index: WindowIndex },
-  allowance: number,
 ): AskedEntry {
   const whole = ctx._edgeAsked;
   // The question, whole or as what no product has restated yet (the walk's
@@ -150,7 +149,10 @@ export function byUse(
   // company is read — the same verdict, for the reads of the bytes alone
   // (`Gaston Roudès`, established by its bare name: nothing beside the node).
   const alone = nx.length === 1;
-  let budget = allowance;
+  // Every continuation is read by as many of its contexts as any other, and
+  // `sampleOf(W)` by all of them: how a continuation is used shows in a few.
+  let budget = sampleOf(W);
+  const each = Math.ceil(budget / nx.length);
   const sides: Array<
     { n: number; c: number; cb: Uint8Array; a: number; b: number }
   > = [];
@@ -159,7 +161,7 @@ export function byUse(
       if (ctx.meter) ctx.meter.askedReadsSaturated++;
       break;
     }
-    for (const c of ctx.store.prevFirst(n, budget)) {
+    for (const c of ctx.store.prevFirst(n, Math.min(each, budget))) {
       budget--;
       if (c === id) continue;
       const cb = offsetCanon(ctx, read(ctx, c, phraseCap(q.length, W)));

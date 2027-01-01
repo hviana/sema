@@ -7,6 +7,7 @@ import {
   chainReach,
   FOLD_ARITY,
   phraseCap,
+  sampleOf,
   twoQuanta,
 } from "../geometry.js";
 import { offsetCanon } from "./align.js";
@@ -23,7 +24,6 @@ import { holdersFrom } from "./holders.js";
 import { read, resolve } from "./primitives.js";
 import { decodeText } from "./rationale.js";
 import { rItem, rNode } from "./trace.js";
-import { netAbove } from "./traverse.js";
 import type { MindContext } from "./types.js";
 import { framing } from "./windows.js";
 
@@ -158,8 +158,8 @@ interface Reading {
  *  The forms proposed show it, where the question's gist met it; told of too many
  *  for the climb to propose, it is looked for too above the pieces of the question
  *  the memory shares with it, the longest first: the contexts that end in it, and
- *  the facts, which write it amid what the question does.  Above a piece that
- *  singles none out a few are read ({@link netAbove}).  What stands above a piece is the question's,
+ *  the facts, which write it amid what the question does.  Above each `sampleOf(W)`
+ *  forms are read, for what others are asked in it most of them show.  What stands above a piece is the question's,
  *  whatever was read for it: it is looked for once. */
 export class AskedRelations {
   private readonly cap: number;
@@ -402,7 +402,7 @@ export class AskedRelations {
       return null;
     }, {
       maxBytes: cap,
-      budget: { n: netAbove(ctx, [piece]) },
+      budget: { n: sampleOf(W) },
       limit: Infinity,
       visits: "holderVisits",
     });

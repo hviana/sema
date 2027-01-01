@@ -168,6 +168,14 @@ export function chainReach(W: number): number {
   return W * W;
 }
 
+/** HOW MANY ARE READ of what there may be any number of, whatever the corpus:
+ *  `chainReach(W)` of them, and as many again for each place of a window, for not
+ *  all that is read is what was sought.  What is common shows itself in these, and
+ *  more of them would tell no more. */
+export function sampleOf(W: number): number {
+  return W * chainReach(W);
+}
+
 /** The most children one node holds, the longest segment and the widest group:
  *  the longest gram a vector reads ({@link SCALES}), so one flat node says a
  *  segment whole. */

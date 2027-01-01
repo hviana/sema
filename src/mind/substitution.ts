@@ -17,11 +17,13 @@ import {
   conceptThreshold,
   dominates,
   instanceCap,
+  sampleOf,
   significanceBar,
   twoQuanta,
 } from "../geometry.js";
 import { contextCap, hubBound } from "./scale.js";
-import { derivedTable, rarestWindow, seedsOf } from "./traverse.js";
+import { contextsOf, derivedTable, rarestWindow, seedsOf } from "./traverse.js";
+import { holdersFrom, type Seed } from "./holders.js";
 import { flatId, keyEnds, windowAt, windowIds } from "./canonical.js";
 import { isHubAt, oldestContexts } from "./windows.js";
 import { isWrittenAs, offsetCanon, orderedRuns } from "./align.js";
@@ -35,10 +37,8 @@ const usesKept = derivedTable<string, Vec | null>(
 /** THE USE OF A SPAN: what the learnt CONTEXTS that hold it whole led to —
  *  their halos, poured at the seat of what a context leads to, bundled.
  *  Continuations' halos keep the other seat and are left out, so the two
- *  seats do not blur.  At most W windows, evenly spaced (`spanHalo`'s
- *  reading), each read by its `chainReach(W)` oldest contexts
- *  (`oldestContexts`), common or rare: a sample constant in the corpus.  Null
- *  where nothing keeps company.  A stored span's use is kept for the session
+ *  seats do not blur.  Read as `spanHalo` reads, by a sample constant in the
+ *  corpus.  Null where nothing keeps company.  A stored span's use is kept for the session
  *  (`derivedTable`), a question's for the question. */
 export function useOf(
   ctx: MindContext,
@@ -78,11 +78,10 @@ function sampledWindows(from: number, to: number, W: number): number[] {
 }
 
 /** THE COMPANY OF A SPAN — the one reading of what a span of bytes is USED
- *  for: the halos of the learnt contexts that hold it whole and lead on,
- *  bundled.  At most W windows, evenly spaced, propose them, each by its
- *  `chainReach(W)` oldest contexts (`oldestContexts`), common or rare — a
- *  sample constant in the corpus, so a common window is read, not abstained
- *  on.  Components are normalized before bundling, so one context's mass is
+ *  for: the halos of the `chainReach(W)` oldest learnt contexts that hold it
+ *  whole and lead on, bundled, out of `sampleOf(W)` read above the rarest of at
+ *  most W windows of it, evenly spaced, common or rare — a sample constant in the
+ *  corpus, so a common span is read, not abstained on.  Components are normalized before bundling, so one context's mass is
  *  not a weight on the span.  Null where nothing keeps company.  It is the
  *  query-time counterpart of the write-side halo pours: the use of a run a step
  *  is named by (`useOf`), a swap's licence (`licensed`) and the analog
@@ -109,29 +108,41 @@ function spanHaloOf(
   if (ctx.meter) ctx.meter.spanHalos++;
   const out = zeros(ctx.store.D);
   const span = bytes.subarray(from, to);
-  const seen = new Set<number>();
-  let found = false;
+  let least = Infinity, seed: Seed | undefined;
   for (const o of sampledWindows(from, to, W)) {
     if (ctx.meter) ctx.meter.spanHaloWindows++;
-    const w = windowAt(ctx, bytes, o);
-    if (w === null) continue;
-    // The window's climb PROPOSES holders, and the context's bytes DECIDE:
-    // only a context that holds the whole SPAN is its use.  A window alone is a
-    // piece of other words — `ied ` of `married` is held by every `… died …` —
-    // and lent the span their company.
-    for (const c of oldestContexts(ctx, w, chainReach(W))) {
-      if (seen.has(c) || !ctx.store.hasNext(c)) continue;
-      seen.add(c);
-      if (indexOf(read(ctx, c, contextCap(ctx)), span, 0) < 0) continue;
-      const h = ctx.store.halo(c);
-      if (h === null) continue;
-      const n = Math.sqrt(dot(h, h));
-      if (n === 0) continue;
-      addInto(out, h, 1 / n);
-      found = true;
-    }
+    const id = windowAt(ctx, bytes, o);
+    // Nobody writes a span with a window nobody does.
+    if (id === null) return null;
+    const held = contextsOf(ctx, id);
+    if (seed !== undefined && held >= least) continue;
+    least = held;
+    seed = { id, span, at: o - from };
   }
-  return found ? normalize(out) : null;
+  // The window's climb PROPOSES holders, and the bytes DECIDE: only a context
+  // that holds the whole SPAN is its use.  A window alone is a piece of other
+  // words — `ied ` of `married` is held by every `… died …` — and lent the span
+  // their company.
+  const { found } = holdersFrom(
+    ctx,
+    [seed!.id],
+    (_bytes, c) => ctx.store.hasNext(c) ? ctx.store.halo(c) : null,
+    {
+      maxBytes: Infinity,
+      budget: { n: sampleOf(W) },
+      spans: [seed!],
+      limit: chainReach(W),
+      visits: "holderVisits",
+    },
+  );
+  let any = false;
+  for (const h of found) {
+    const n = Math.sqrt(dot(h, h));
+    if (n === 0) continue;
+    addInto(out, h, 1 / n);
+    any = true;
+  }
+  return any ? normalize(out) : null;
 }
 
 /** THE LICENCE OF A SUBSTITUTION.  Halo company PROPOSES that `asked` may
@@ -258,9 +269,9 @@ const licenceEdgeMemo = new LifeMemo<Map<string, number[]>>(() => new Map());
  *  two phrasings say one thing.  (`Who is the mother of Y?` and `Y father`
  *  never lead to one fact — co-hyponyms keep the same company, never the same
  *  continuation.)  Holders of `asked` proposed by the climb from its rarest
- *  window and decided by their bytes; each continuation's establishing
- *  contexts read for `stored`, all at the hub bound; each a frame around its
- *  span, as for minimal pairs.  Yields each context holding `asked` with the
+ *  window and decided by their bytes; `chainReach(W)` continuations of each, and
+ *  `sampleOf(W)` contexts of a continuation, read for `stored`; each a frame
+ *  around its span, as for minimal pairs.  Yields each context holding `asked` with the
  *  continuation it shares. */
 function* convergent(
   ctx: MindContext,
@@ -269,7 +280,6 @@ function* convergent(
 ): Generator<readonly [context: number, to: number]> {
   const W = ctx.space.maxGroup;
   if (asked.length < W || stored.length < W) return;
-  const bound = hubBound(ctx);
   const win = rarestWindow(ctx, asked, Infinity);
   if (win === null) return;
   // A context is a frame around its span — the bare form leading to its own
@@ -283,9 +293,11 @@ function* convergent(
     if (cb.length <= asked.length || indexOf(cb, asked, 0) < 0) continue;
     if (indexOf(cb, stored, 0) >= 0) continue;
     reading:
-    for (const n of licenceEdges(ctx, "n", c, bound)) {
-      for (const p of licenceEdges(ctx, "p", n, bound)) {
-        if (p === c) continue;
+    for (const n of licenceEdges(ctx, "n", c, chainReach(W))) {
+      for (const p of licenceEdges(ctx, "p", n, sampleOf(W))) {
+        // What it says besides its span, `c` says too.
+        const most = stored.length + cb.length;
+        if (p === c || ctx.store.contentLen(p, most + 1) > most) continue;
         const pb = licenceBytes(ctx, p, true);
         const at = indexOf(pb, stored, 0);
         if (pb.length <= stored.length || at < 0) continue;
