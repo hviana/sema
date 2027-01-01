@@ -63,9 +63,9 @@ function world(seed, { wide = false } = {}) {
 }
 
 /** A world of things told of one another, by their name and by what is told of
- *  them, and never asked.  The relation stands `before` the thing, or after, and
+ *  them, and a third of it `asked` besides.  The relation stands `before` the thing, or after, and
  *  all end alike (`father`, `mother`). */
-function toldWorld(seed, { before }) {
+function toldWorld(seed, { before, asked = false }) {
   const { next, pick, word } = drawing(seed);
   const things = Array.from({ length: 24 }, () => `${word(2)} ${word(3)}`);
   const end = word(2), relations = [1, 2, 3].map(() => word(2) + end);
@@ -77,11 +77,16 @@ function toldWorld(seed, { before }) {
       return { r, x, y, fact: `${of(r, x)} ${b} ${y}.` };
     })
   );
+  const ask = ({ r, x }) => `${c} ${b} ${of(r, x)}?`;
   return {
     facts,
-    ask: ({ r, x }) => `${c} ${b} ${of(r, x)}?`,
+    ask,
     askOf: (r, inner) => `${c} ${b} ${of(r, of(inner.r, inner.x))}?`,
-    items: facts.flatMap(({ r, x, fact }) => [[`${x} ${r}`, fact], [x, fact]]),
+    items: [
+      ...facts.flatMap(({ r, x, fact }) => [[`${x} ${r}`, fact], [x, fact]]),
+      ...(asked ? facts.filter((_, i) => i % 3 === 0) : [])
+        .map((f) => [ask(f), f.fact]),
+    ],
   };
 }
 
@@ -192,25 +197,27 @@ test("192.4 what an answer reaches keeps its name beside what it was asked of", 
 
 // What is asked twice has to be said twice, and a word says nothing of another
 // that only ends like it: `the father of the father of X`, `the father of the
-// mother of X`.
+// mother of X`.  Nor is what the first thing was told of its own what is asked:
+// `the father of ` is written there, and goes on with another than X.
 test("192.5 a relation of a relation is asked of what the first one reaches", async () => {
-  await inWorlds(
-    [5, 17, 40],
-    async ({ facts, askOf }, respond) => {
-      const told = (r, x) => facts.find((f) => f.r === r && f.x === x);
-      let same = 0;
-      for (const inner of facts.slice(0, 16)) {
-        for (const { r, x, y, fact } of facts) {
-          if (x !== inner.y || y === inner.x) continue;
-          // Where the first thing was told both, which is asked is another law.
-          if (r === inner.r) same++;
-          else if (told(r, inner.x)) continue;
-          assert.equal(await respond(askOf(r, inner)), fact);
+  for (const before of [true, false]) {
+    await inWorlds(
+      [5, 17, 40],
+      async ({ facts, askOf }, respond) => {
+        const told = (r, x) => facts.find((f) => f.r === r && f.x === x);
+        let same = 0, own = 0;
+        for (const inner of facts.slice(0, 16)) {
+          for (const { r, x, y, fact } of facts) {
+            if (x !== inner.y || y === inner.x) continue;
+            if (r === inner.r) same++;
+            else if (told(r, inner.x)) own++;
+            assert.equal(await respond(askOf(r, inner)), fact);
+          }
         }
-      }
-      assert.ok(same > 0);
-    },
-    { before: true },
-    toldWorld,
-  );
+        assert.ok(same > 0 && own > 0);
+      },
+      { before, asked: before },
+      toldWorld,
+    );
+  }
 });

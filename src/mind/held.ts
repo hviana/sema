@@ -683,7 +683,9 @@ export class Held {
     if (better.length > 0 && (!stands(own) || borrows)) return better[0].id;
     // One nobody proposed is a rival all the same: of a form the question leaves
     // a part of out, no other experience says together what it says.
-    return whole || this.quotes(id) ? null : id;
+    return (whole || this.quotes(id)) && !this.isOfReached(x, proposed)
+      ? null
+      : id;
   }
 
   /** How well the question, read in one order, is a form: what it says of it, less
@@ -785,6 +787,30 @@ export class Held {
       // fact repeats its own, if it repeats any.
       return spanBytes(replaced) >= this.W ||
         whole && clipped(replaced, repeats).length > 0;
+    });
+  }
+
+  /** Whether the question asks what the fact of `x` tells of what another fact of
+   *  the same thing reaches, and not of that thing: the two parts the one says
+   *  together stand apart, and all it puts between them the other says right up to
+   *  the thing.  `the lus of the mon of X` writes `the lus of ` and ` of X` of `The
+   *  lus of X is Y.`, and `mon of X` of the other; no fact says what `the lus and
+   *  mon of X` puts there. */
+  private isOfReached(x: Experience, proposed: readonly number[]): boolean {
+    const { ctx, asked } = this, runs = sharedStretches(ctx, asked, x.followed);
+    const between = runs.flatMap((a) =>
+      runs.filter((b) =>
+        a.cs < b.cs && b.cs <= a.cs + a.len && a.qe < b.qs &&
+        !runs.some((r) => r.cs <= a.cs && b.cs + b.len <= r.cs + r.len)
+      ).flatMap((b) => [asked.subarray(a.qe, b.qe), asked.subarray(a.qs, b.qs)])
+    );
+    if (between.length === 0 || x.fact === undefined) return false;
+    const bound = hubBound(ctx), things = ctx.store.prevFirst(x.fact, bound);
+    return proposed.some((id) => {
+      const y = this.at(id);
+      return y?.fact !== undefined && y.fact !== x.fact &&
+        between.some((part) => indexOf(y.followed, part, 0) >= 0) &&
+        ctx.store.prevFirst(y.fact, bound).some((t) => things.includes(t));
     });
   }
 

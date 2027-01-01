@@ -60,12 +60,12 @@ in the place of that. Every byte weighs the mean rarity of the windows it stands
 in, `ln((N+1)/c)` over the whole memory and the question: what every form holds
 weighs little, and nothing has to say which bytes are frame. A weight takes a
 climb, but lies between `ln((N+1)/√N)` and `ln(N+1)`: where the lengths of two
-parts tell which weighs more, neither is weighed. The question asks
-the form when it says more of it than against it:
+parts tell which weighs more, neither is weighed. The question asks the form
+when it says more of it than against it:
 
 - **of the form**, past what most of those proposed with it say (`ownOf`), or of
   what its fact says again of it (`told`), which is what it is about: some of it
-  past what the memory holds in common (`isOwn`), for ` country` tells no
+  past what the memory holds in common (`isOwn`), for `country` tells no
   `Obot country`; or the question is a piece of it, whole but for damage, and
   asks who speaks of it (`Held.isPieceOf`, `test/21`);
 - **beside each rival**, a proposed form that leads elsewhere, of what that one
@@ -86,7 +86,11 @@ the form when it says more of it than against it:
 - and **not of another thing** (`Held.ofAnother`): it puts no two parts of what
   the form is about each in the other's place (`test/190.41`), nor, in the place
   of a window of what is the form's own, what a rival says there, or any part of
-  it where that rival is written in full (`test/190.36`).
+  it where that rival is written in full (`test/190.36`);
+- nor of **what another fact reaches** (`Held.isOfReached`):
+  `the father of the
+  mother of X` parts what `The father of X is Y.` says
+  together, and goes on as X's `mother` is told, up to X (`test/192.5`).
 
 Other words that lose nothing of the form's own ask it another way.
 
@@ -143,15 +147,16 @@ too (`test/190.40`). The question asks on:
   `src/mind/relation.ts`). A fact told of a thing alone and of that thing with
   more (`Mary`, `Mary cause of death`) shows in what is more the relation, where
   it says it again. Too many are asked one for the climb to propose it, so its
-  contexts and facts are looked for above the pieces of the question's own
-  fold. A form read of a thing the question does not write is such a witness and
+  contexts and facts are looked for above the pieces of the question's own fold.
+  A form read of a thing the question does not write is such a witness and
   explains nothing; one that says only the relation (`Date of birth?`) leaves
   whose (`test/190.49`).
 
-`The father of Mary is Louis` is no answer to `What is the cause of death of
-Mary?` once the store tells anyone's cause of death, and a chain may tell the
-rest (`test/154.3`): each step is asked the same, and tells a relation whole or
-not at all.
+`The father of Mary is Louis` is no answer to
+`What is the cause of death of
+Mary?` once the store tells anyone's cause of
+death, and a chain may tell the rest (`test/154.3`): each step is asked the
+same, and tells a relation whole or not at all.
 
 What the store never heard asks nothing that could be told, and no step owes it:
 a chain whose last hop is worded nowhere stops at the last fact it reaches. A
