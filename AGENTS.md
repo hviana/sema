@@ -108,7 +108,7 @@ corpus-determined, not interchangeable (`determinism.md`).
 | Canonical windows                    | `src/mind/canonical.ts`                                                                                               |
 | Consensus climb + attention          | `src/mind/attention.ts`                                                                                               |
 | What answers the question            | `src/mind/licence.ts` (the judgement), `src/mind/held.ts` (what the question holds of a form)                         |
-| The question read whole              | `src/mind/reading.ts`, `src/mind/chains.ts`, `src/mind/tellings.ts`, `src/mind/relation.ts`                           |
+| The question read whole              | `src/mind/reading.ts`, `src/mind/chains.ts`, `src/mind/followed.ts`, `src/mind/tellings.ts`, `src/mind/relation.ts`   |
 | Recognition / junction / resonance   | `src/mind/recognition.ts`, `src/mind/role.ts`, `src/mind/holders.ts`, `src/mind/junction.ts`, `src/mind/resonance.ts` |
 | Learning / ingestion                 | `src/mind/learning.ts`                                                                                                |
 | Rationale / trace / meter            | `src/mind/rationale.ts`, `src/mind/trace.ts`, `src/meter.ts`                                                          |

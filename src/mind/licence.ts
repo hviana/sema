@@ -6,9 +6,9 @@
 // corpus does not say that it answers another question, and the question asks
 // nothing past it.
 
-import { indexOf } from "../bytes.js";
+import { bytesEqual, indexOf } from "../bytes.js";
 import { AGREEMENT, phraseCap } from "../geometry.js";
-import { follows } from "./chains.js";
+import { follows } from "./followed.js";
 import { restates, type Span, unexplainedSpans } from "./derivation.js";
 import { CONCEPT } from "./graph-search.js";
 import { explainsMost } from "./evidence.js";
@@ -257,13 +257,18 @@ export async function judge(
   candidate: MechanismResult,
 ): Promise<Judged | null> {
   if (candidate.steps !== undefined) {
-    if (!follows(ctx, query, candidate.steps)) {
+    const product = follows(ctx, query, candidate.steps)
+      ? await pre.productOf(candidate.steps)
+      : null;
+    if (product === null || !bytesEqual(product, candidate.bytes)) {
       ctx.trace?.step(
         "stepNotTaken",
         [rItem(query, "query"), rItem(candidate.bytes, "answer")],
         [],
-        "refused — a step it declares is no fact told of what it goes on from, " +
-          "or is asked nowhere in the question",
+        product === null
+          ? "refused — a step it declares is no fact told of what it goes on " +
+            "from, or is asked nowhere in the question"
+          : "refused — what it says is not what the steps it declares lead to",
       );
       return null;
     }

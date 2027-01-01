@@ -41,13 +41,15 @@ does not take the others with it. What named the step from a form to what it
 leads to is accounted with it (`stepEvidence`, `evidence.md`); read backwards,
 to what leads to it, a form accounts for nothing.
 
-**Facts followed one from another** (`MechanismResult.steps`) are judged step by
-step (`follows`): the question writes the thing a chain starts at, each later
-thing is said by the fact before, and the store tells each fact of its thing and
-of what the question asks it by. What they explain is weighed as it was priced,
-where of another candidate what the corpus writes everywhere explains nothing: a
-step checked was asked by it, however common. Whoever declares them is judged so
-(`test/197`).
+**Facts followed one from another** (`MechanismResult.steps`, `followed.ts`) are
+judged step by step (`follows`): the question writes the thing a chain starts
+at, each later thing is said by the fact before, and the store tells each fact
+of its thing and of what the question asks it by. What they explain is weighed
+as it was priced, where of another candidate what the corpus writes everywhere
+explains nothing: a step checked was asked by it, however common. And what the
+candidate says must be what they say, byte for byte (`productOf`): the fact each
+derivation ends in, once, in the order declared, joined as the corpus joins
+them. Whoever declares them is judged so (`test/197`).
 
 **What a thing was never told** is read of the question once for all
 (`Precomputed.reading`, `reading.md`), and asked of every candidate

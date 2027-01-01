@@ -10,7 +10,9 @@
 //   197.2 another mechanism that declares the same steps answers the same;
 //   197.3 a derivation with a step nobody told, or nobody asks, is refused;
 //   197.4 the chains a question makes do not multiply with the facts told;
-//   197.5 what its steps explain is weighed as it was priced, however common it is.
+//   197.5 what its steps explain is weighed as it was priced, however common it is;
+//   197.6 what is said is what the steps declared lead to, and nothing else;
+//   197.7 several derivations say what they lead to together, each fact once.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -247,4 +249,122 @@ test("197.5 what its steps explain is weighed as it was priced, however common i
   for (const { q, weight, of } of weighed) {
     assert.ok(of.includes(weight), `${q} ${weight} of ${of}`);
   }
+});
+
+/** The reading's results as `change` makes them: the only mechanism of its mind. */
+const changed = (change) => {
+  const counted = { offered: 0, refused: 0 };
+  const mechanism = {
+    name: "changed",
+    provenance: "changed",
+    floor: readingMechanism.floor,
+    run: async (ctx, query, pre) => {
+      const results = await readingMechanism.run(ctx, query, pre);
+      const read = (id) => ctx.store.bytes(id);
+      return results.flatMap((r) => {
+        const made = change(r, read);
+        if (made === null) return [];
+        counted.offered++;
+        return [{ ...r, ...made }];
+      });
+    },
+  };
+  const watch = (s) => {
+    if (s.mechanism.at(-1) === "stepNotTaken") counted.refused++;
+  };
+  return { mechanism, counted, watch };
+};
+
+const bytesOf = (...parts) => new Uint8Array(Buffer.concat(parts));
+
+// Steps that stand say nothing of bytes that are not theirs: what a mechanism says
+// beside them is as unfounded as what it would say with none.
+test("197.6 what is said is what the steps declared lead to, and nothing else", async () => {
+  const other = Buffer.from(FACTS.at(-1)[1]), W = 4;
+  const ends = ({ steps }, read) => steps.map((d) => read(d.at(-1).fact));
+  const several = (make) => (r, read) => {
+    const facts = ends(r, read);
+    return facts.length < 2 ? null : make(r, facts);
+  };
+  const wrong = {
+    "another fact": () => ({ bytes: other }),
+    "nothing but a piece": ({ bytes }) => ({ bytes: bytes.subarray(0, -W) }),
+    "one byte of it": ({ bytes }) => {
+      const made = bytes.slice();
+      made[made.length >> 1] ^= 1;
+      return { bytes: made };
+    },
+    "more after it": ({ bytes }) => ({ bytes: bytesOf(bytes, other) }),
+    "more before it": ({ bytes }) => ({ bytes: bytesOf(other, bytes) }),
+    "one byte more": ({ bytes }) => ({
+      bytes: bytesOf(bytes, Buffer.from(" ")),
+    }),
+    "it twice": ({ bytes }) => ({ bytes: bytesOf(bytes, bytes) }),
+    "a step before the last": ({ steps }, read) =>
+      steps[0].length < 2 ? null : { bytes: read(steps[0][0].fact) },
+    "one of several": several((_r, [one]) => ({ bytes: one })),
+    "several in another order": several((r, facts) => ({
+      bytes: bytesOf(...facts.toReversed()),
+    })),
+    "more between two": several(({ bytes }, [one]) => ({
+      bytes: bytesOf(one, other, bytes.subarray(one.length)),
+    })),
+    "one its steps leave out": several(({ steps }) => ({
+      steps: steps.slice(1),
+    })),
+  };
+  for (const [what, change] of Object.entries(wrong)) {
+    const { mechanism, counted, watch } = changed(change);
+    const mind = await mindOf([() => mechanism]);
+    for (const q of QUESTIONS.slice(0, 21)) {
+      const said = await mind.respondText(q, watch);
+      assert.equal(counted.refused, counted.offered, `${what}: ${q} ${said}`);
+    }
+    assert.ok(counted.offered >= 3, `${what}: offered ${counted.offered}`);
+    await mind.store.close();
+  }
+});
+
+// The same check refuses nothing of what does follow: chains side by side, in the
+// order asked, two that end in one fact, and what the question states left unsaid.
+test("197.7 several derivations say what they lead to together, each fact once", async () => {
+  const { mechanism, counted, watch } = changed((r) => ({
+    bytes: r.bytes.slice(),
+    steps: r.steps.map((d) => d.map((step) => ({ ...step }))),
+  }));
+  const shared = [name(900), name(901), name(902), name(903)];
+  const [a, b, maker, town] = shared;
+  const facts = [
+    ...FACTS,
+    ...told(a, "maker", maker),
+    ...told(b, "maker", maker),
+    ...told(maker, "birthplace", town),
+  ];
+  const mind = await mindOf([() => mechanism], facts);
+  const says = async (q) => await mind.respondText(q, watch);
+  const many = (said) => said.split("The ").length - 1;
+  for (const [i, one] of WORKS.slice(0, 6).entries()) {
+    const two = WORKS[i + 8];
+    const first = await says(
+      `Who is the maker of ${one.work} and ${two.work}?`,
+    );
+    const makers = [one, two].map((w) =>
+      `The maker of ${w.work} is ${w.maker}.`
+    );
+    assert.ok(makers.every((m) => first.includes(m)), first);
+    assert.ok(first.indexOf(makers[0]) < first.indexOf(makers[1]), first);
+    // Stated by the question, a fact is not said again.
+    const next = await says(
+      `${makers[0]} What is the birthplace of ${one.maker}?`,
+    );
+    assert.equal(next, `The birthplace of ${one.maker} is ${one.town}.`);
+  }
+  const once = await says(
+    `What is the birthplace of the maker of ${a} and ${b}?`,
+  );
+  assert.equal(many(once), 1, once);
+  assert.ok(once.includes(town), once);
+  assert.ok(counted.offered > 12);
+  assert.equal(counted.refused, 0);
+  await mind.store.close();
 });

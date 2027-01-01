@@ -17,11 +17,11 @@ import {
   unexplainedSpans,
 } from "./derivation.js";
 import { offsetCanon } from "./align.js";
-import { indexedSpans, windowIndex } from "./evidence.js";
 import { read } from "./primitives.js";
 import { recognise, thingsIn } from "./recognition.js";
+import type { FactStep } from "./followed.js";
 import { type Form, Tellings, type Written } from "./tellings.js";
-import { isShared, leadsTo } from "./traverse.js";
+import { isShared } from "./traverse.js";
 import type { MindContext } from "./types.js";
 import { scaffoldSpans } from "./windows.js";
 
@@ -33,14 +33,6 @@ interface Lie {
   /** Whether nothing of what joins the two is said beside either. */
   readonly loose: boolean;
   readonly silent: number;
-}
-
-/** A fact told of a thing, and the context that asks for it where the question does. */
-export interface FactStep {
-  readonly of: number;
-  readonly fact: number;
-  readonly key: number;
-  readonly at: Span;
 }
 
 /** One relation asked of one thing. */
@@ -67,32 +59,6 @@ export interface Chain {
 /** Whether every step of a chain is a fact. */
 export const isTold = ({ steps }: Chain): boolean =>
   steps.every(({ fact }) => fact !== undefined);
-
-/** Whether derivations stand as declared: the question writes the thing each starts at,
- *  each fact is told both of its thing and of the context that asks for it, each later
- *  thing is one the fact before says, and the question writes, where it is said to, a
- *  window of what that context asks. */
-export function follows(
-  ctx: MindContext,
-  query: Uint8Array,
-  chains: ReadonlyArray<readonly FactStep[]>,
-): boolean {
-  const W = ctx.space.maxGroup, asked = offsetCanon(ctx, query);
-  const form = (id: number) =>
-    offsetCanon(ctx, read(ctx, id, phraseCap(asked.length, W)));
-  const stands = (steps: readonly FactStep[]): boolean => {
-    let from = asked;
-    return steps.length > 0 && steps.every(({ of, fact, key, at }) => {
-      const thing = form(of), isReached = indexOf(from, thing, 0) >= 0;
-      from = form(fact);
-      return isReached && thing.length >= W && leadsTo(ctx, of, fact) &&
-        leadsTo(ctx, key, fact) &&
-        indexedSpans(asked.subarray(...at), windowIndex(form(key), W), W)
-            .length > 0;
-    });
-  };
-  return chains.length > 0 && chains.every(stands);
-}
 
 /** What of the question a chain says. */
 export const spansOf = ({ thing, steps }: Chain): Span[] => [

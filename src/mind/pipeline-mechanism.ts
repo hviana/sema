@@ -22,7 +22,7 @@ import { type Content, likeness, placed, WINDOW_MASS } from "../kernel.js";
 import { learntAt, windowIds } from "./canonical.js";
 import { Held } from "./held.js";
 import { type Licence, licence, licenceOfQuestion } from "./licence.js";
-import type { FactStep } from "./chains.js";
+import { type Derivation, productOf } from "./followed.js";
 import { type Span, spanBytes, unexplainedSpans } from "./derivation.js";
 import { type Reading, readWhole } from "./reading.js";
 import { askedOfOthers } from "./relation.js";
@@ -249,6 +249,20 @@ export class Precomputed {
     });
   }
 
+  private readonly products = new Map<string, Promise<Uint8Array | null>>();
+  /** What derivations say (followed.ts), each told once: by who declares them, and
+   *  by the judgement that asks whether that is what it says. */
+  productOf(derivations: readonly Derivation[]): Promise<Uint8Array | null> {
+    const key = derivations.map((steps) =>
+      steps.map(({ of, fact }) => `${of}:${fact}`).join()
+    ).join("|");
+    let product = this.products.get(key);
+    if (product === undefined) {
+      this.products.set(key, product = productOf(this.ctx, derivations));
+    }
+    return product;
+  }
+
   private _spelled?: readonly number[];
   /** The exchanges the question almost is, by its own opening (substitution.ts,
    *  `spelledWholes`). */
@@ -469,9 +483,10 @@ export interface MechanismResult {
   /** THE DERIVATIONS THIS ANSWER ENDS, where facts were followed one from another:
    *  each starts at a thing the question names, and goes on from what the fact
    *  before reached.  What a later step is read off, the question need not write;
-   *  the market checks every step instead, whoever declares it (chains.ts,
-   *  `follows`). */
-  steps?: ReadonlyArray<readonly FactStep[]>;
+   *  the market checks every step instead, and that `bytes` are what the steps say,
+   *  whoever declares them (followed.ts: `follows`, `productOf`).  One the answer
+   *  does not tell is not declared. */
+  steps?: readonly Derivation[];
   /** A PIECE OF THE QUESTION: the answer depends on its one accounted stretch
    *  alone — it would be the same inside any question holding those bytes —
    *  so the decider may compose it with the question's other pieces

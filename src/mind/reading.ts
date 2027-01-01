@@ -8,7 +8,7 @@
 // inside a longer one, a relation nearer another thing and a fact asked twice are
 // told of nobody, and nothing has to refuse them.
 
-import { concatBytes, indexOf } from "../bytes.js";
+import { indexOf } from "../bytes.js";
 import { offsetCanon } from "./align.js";
 import { type Chain, Chains, isTold, reach, spansOf } from "./chains.js";
 import {
@@ -21,9 +21,9 @@ import {
 } from "./derivation.js";
 import { MICRO, PASS, STEP } from "./graph-search.js";
 import { chainReach, twoQuanta } from "../geometry.js";
+import type { Derivation } from "./followed.js";
 import type { MechanismResult } from "./pipeline-mechanism.js";
 import { read, resolve } from "./primitives.js";
-import { joinWithBridge } from "./resonance.js";
 import { Tellings } from "./tellings.js";
 import { rItem, rNode } from "./trace.js";
 import { leadsTo } from "./traverse.js";
@@ -36,17 +36,17 @@ export interface Reading {
   /** What its steps cost on the ladder, beside what it leaves unexplained: what it
    *  supposes is paid here too. */
   readonly moves: number;
-  /** What it tells that the question does not; null where that is nothing. */
-  readonly answer: Uint8Array | null;
+  /** The derivations that tell what the question does not state. */
+  readonly told: readonly Derivation[];
 }
 
 /** The question read whole, its things those recognition reads in it and those the
  *  forms `proposed` for it tell of. */
-export async function readWhole(
+export function readWhole(
   ctx: MindContext,
   query: Uint8Array,
   proposed: readonly number[] = [],
-): Promise<Reading> {
+): Reading {
   const asked = offsetCanon(ctx, query), tellings = new Tellings(ctx, asked);
   const all = new Chains(ctx, query, asked, tellings, proposed).all();
   const says = unexplainedSpans(query.length, scaffoldSpans(ctx, query));
@@ -58,11 +58,16 @@ export async function readWhole(
     says,
   )
     .lightest();
-  const answer = await voiced(
-    ctx,
-    set.chains.filter((c) => isTold(c) && !isKnown(c, tellings)),
-  );
-  const reading = { ...set, answer };
+  const told = set.chains.filter((c) => isTold(c) && !isKnown(c, tellings))
+    .map(({ steps }) =>
+      steps.map(({ of, fact, key, at }) => ({
+        of,
+        fact: fact!,
+        key: key!,
+        at,
+      }))
+    );
+  const reading = { ...set, told };
   trace(ctx, query, all, reading);
   return reading;
 }
@@ -161,7 +166,7 @@ class Together {
     );
   }
 
-  lightest(): Omit<Reading, "answer"> {
+  lightest(): Omit<Reading, "told"> {
     let best = this.weigh([]), open = [best];
     while (open.length > 0) {
       const next = new Map<string, Weighed>();
@@ -302,48 +307,11 @@ class Together {
   }
 }
 
-/** What the chains end in, each once, in the order of the question: joined as the
- *  fact that reached several things joins them, or as the corpus joins two answers;
- *  null of none. */
-async function voiced(
-  ctx: MindContext,
-  chains: readonly Chain[],
-): Promise<Uint8Array | null> {
-  const told = new Map<number, Chain>();
-  for (const c of chains) {
-    const fact = c.steps.at(-1)!.fact!;
-    if (!told.has(fact)) told.set(fact, c);
-  }
-  let out: Uint8Array | null = null, last: [Uint8Array, Chain] | null = null;
-  for (const [fact, chain] of told) {
-    const bytes = read(ctx, fact);
-    if (last === null) out = bytes;
-    else {
-      const joint = jointOf(ctx, last[1], chain) ??
-        (await joinWithBridge(ctx, last[0], bytes))
-          .subarray(last[0].length, -bytes.length);
-      out = concatBytes([out!, joint, bytes]);
-    }
-    last = [bytes, chain];
-  }
-  return out;
-}
-
-/** What stands between the two things one fact reached, where two chains part. */
-function jointOf(ctx: MindContext, a: Chain, b: Chain): Uint8Array | null {
-  const k = a.steps.findIndex(({ of }, i) => of !== b.steps[i]?.of);
-  if (k < 1 || b.steps[k] === undefined) return null;
-  const from = read(ctx, a.steps[k - 1].fact!);
-  const one = read(ctx, a.steps[k].of), two = read(ctx, b.steps[k].of);
-  const at = indexOf(from, one, 0), to = indexOf(from, two, at + one.length);
-  return at < 0 || to < 0 ? null : from.subarray(at + one.length, to);
-}
-
 function trace(
   ctx: MindContext,
   query: Uint8Array,
   chains: readonly Chain[],
-  { chains: chosen, explained, moves, answer }: Reading,
+  { chains: chosen, explained, moves, told }: Reading,
 ): void {
   if (!ctx.trace) return;
   for (const { steps } of chosen) {
@@ -383,7 +351,7 @@ function trace(
         )
       ),
     ]),
-    answer === null ? [] : [rItem(answer, "told")],
+    told.map((steps) => rNode(ctx, steps.at(-1)!.fact, "told")),
     `the lightest of ${chains.length} chains together — ${
       query.length - spanBytes(explained)
     } bytes left, ${moves.toFixed(3)} moves`,

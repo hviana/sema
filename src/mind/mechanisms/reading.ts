@@ -1,7 +1,6 @@
 // Reading — the question read whole (reading.ts): what the chains of facts its things
 // are told say of it together, as one answer.
 
-import { isTold } from "../chains.js";
 import { STEP } from "../graph-search.js";
 import type { PipelineMechanism } from "../pipeline-mechanism.js";
 
@@ -14,17 +13,10 @@ export const readingMechanism: PipelineMechanism = {
   floor: (_ctx, _query, pre) =>
     Promise.resolve(pre.rec.sites.length === 0 ? null : LEAST),
   async run(_ctx, _query, pre) {
-    const { chains, answer, explained, moves } = await pre.reading();
-    const told = chains.filter(isTold).map(({ steps }) =>
-      steps.map(({ of, fact, key, at }) => ({
-        of,
-        fact: fact!,
-        key: key!,
-        at,
-      }))
-    );
-    return answer === null ? [] : [{
-      bytes: answer,
+    const { told, explained, moves } = await pre.reading();
+    const bytes = await pre.productOf(told);
+    return bytes === null ? [] : [{
+      bytes,
       accounted: explained.map(([s, e]) => [s, e]),
       moves,
       used: new Set(told.flat().map(({ fact }) => fact)),

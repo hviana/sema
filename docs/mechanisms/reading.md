@@ -69,8 +69,9 @@ piece whatever the size of the store).
 
 What each chain ends in, once, in the question's order, joined as the corpus
 joins them; of a set that holds untold steps, what the others tell
-(`test/192.16`). It declares the `steps` it took, and is judged by them as any
-mechanism that declares them (`licence.md`, `test/197.2`). Of things never told
+(`test/192.16`). It declares the `steps` of what it tells, none of a fact the
+question states, says what these say (`productOf`), and is judged by both as any
+mechanism that declares them (`licence.md`, `test/197`). Of things never told
 what is asked it offers nothing; that they never were is evidence of the
 response, which the judgement asks of every candidate (`test/192.9`, `192.17`).
 
