@@ -54,6 +54,9 @@ export function eachMoreSpecific(
 
 export interface AskedEntry {
   named: number[] | null;
+  /** The establishing contexts the question witnesses whole, each where it stands:
+   *  the one nearest the thing names, and every one is a form to propose. */
+  contexts?: readonly number[];
   /** Per named continuation, the question spans that witnessed it. */
   spans: Map<number, Array<[number, number]>>;
   /** Named by a USE (halo company, `byUse`) rather than by the question's
@@ -318,7 +321,7 @@ export function witnessedEntry(
   id: number,
   nx: readonly number[],
   asked: { bytes: Uint8Array; index: WindowIndex },
-): { entry: AskedEntry; score: number } | null {
+): { entry: AskedEntry; score: number; contexts: number[] } | null {
   const none: AskedEntry = { named: null, spans: new Map() };
   const W = ctx.space.maxGroup;
   const saying = saysIn(asked.bytes);
@@ -431,6 +434,7 @@ export function witnessedEntry(
     }
     if (told && score > 0) scored.push({ n, at, score, by, spans });
   }
+  const contexts = scored.map(({ by }) => by);
   if (scored.length > 1) scored = writtenWith(ctx, scored, asked.bytes, own);
   scored.sort((a, b) => a.at - b.at);
   let best: number[] = [];
@@ -443,7 +447,7 @@ export function witnessedEntry(
       witnessed = by;
     } else if (score === most) best.push(n);
   }
-  if (best.length === 0) return { entry: none, score: 0 };
+  if (best.length === 0) return { entry: none, score: 0, contexts };
   if (ctx.meter) ctx.meter.askedContinuations++;
   if (ctx.trace && witnessed !== null) {
     ctx.trace.step(
@@ -457,7 +461,7 @@ export function witnessedEntry(
   }
   const evidence = new Map<number, Array<[number, number]>>();
   for (const c of scored) if (best.includes(c.n)) evidence.set(c.n, c.spans);
-  return { entry: { named: best, spans: evidence }, score: most };
+  return { entry: { named: best, spans: evidence }, score: most, contexts };
 }
 
 /** Per question material: the first window of each establishing context

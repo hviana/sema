@@ -78,7 +78,9 @@ when it says more of it than against it:
   `test/154.28`), and what a form inherits makes it no less a rival;
 - **past what better readings explain**: pieces of two questions make up a third
   form that neither of them is (`test/190.3`), nor is one asked where, but for
-  what only their words name, another thing stands in its place;
+  what only their words name, another thing stands in its place. What is told of
+  one thing with a better one is asked beside it for what it alone says, the
+  thing being named for both (`Held.askedBeside`, `test/192.6`);
 - **alone in the store**: of a form the question leaves a part of out, no other
   experience, proposed or not, says together what it says (`Held.quotes`,
   `heldElsewhere`). `Habsburg` names the one Habsburg a small store knows, and

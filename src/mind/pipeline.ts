@@ -16,7 +16,7 @@ import { PASS, STEP } from "./graph-search.js";
 import { resolve } from "./primitives.js";
 import { contentOf } from "../kernel.js";
 import { recognise } from "./recognition.js";
-import { fusionLayer, spokenFor, walkLayer } from "./reasoning.js";
+import { askedBeside, fusionLayer, spokenFor, walkLayer } from "./reasoning.js";
 import {
   answers,
   born,
@@ -696,11 +696,13 @@ export async function think(
   // second topic.
   //
   // The law says what a derivation is born owing (`born`); what the corpus holds
-  // everywhere is nobody's debt (windows.ts, `scaffoldExtents`), but where the
-  // answer was exchanged for one the question owes in full.  PRICING is
-  // untouched: the ladder still charges every unexplained byte, because for a
-  // question made of nothing but scaffolding (`How are you today?`) covering
-  // those bytes IS the evidence.
+  // everywhere is nobody's debt (windows.ts, `scaffoldExtents`), but what the
+  // question asks besides of the same thing is, and where the answer was exchanged
+  // for one the question owes in full.  PRICING is untouched: the ladder still
+  // charges every unexplained byte, because for a question made of nothing but
+  // scaffolding (`How are you today?`) covering those bytes IS the evidence.
+  const beside = (await askedBeside(ctx, pre, answer, decided))
+    .flatMap((id) => pre.held.spans(id));
   const state = born(
     {
       product: answer,
@@ -712,7 +714,10 @@ export async function think(
     },
     query,
     ctx.space.maxGroup,
-    decided.replaced === true ? [] : scaffoldExtents(ctx, query),
+    decided.replaced === true ? [] : clipped(
+      scaffoldExtents(ctx, query),
+      unexplainedSpans(query.length, beside),
+    ),
   );
   // WHAT THE CONSTRUCTION WITHHOLDS, at or above one quantum: the difference between
   // the remainder paid in full and the remainder paid by carrying.  Both readings

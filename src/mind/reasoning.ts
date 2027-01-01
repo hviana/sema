@@ -15,7 +15,7 @@ import { leadsTo } from "./traverse.js";
 import { offsetCanon, orderedRuns, unspoken } from "./align.js";
 import { type WindowIndex, windowIndex, witness } from "./evidence.js";
 import { recognise } from "./recognition.js";
-import { follow } from "./match.js";
+import { follow, project } from "./match.js";
 import { framing } from "./windows.js";
 import { joinWithBridge, pivotsOf } from "./resonance.js";
 import {
@@ -153,7 +153,15 @@ export function walkLayer(
   let explained: readonly Span[] = [];
   /** What of the question no product has said yet: a later step is NAMED by
    *  nothing else. */
-  let unsaid: { bytes: Uint8Array; index: WindowIndex } | null = null;
+  let unsaid: {
+    left: Span[];
+    bytes: Uint8Array;
+    index: WindowIndex;
+    several: boolean;
+  } | null = null;
+  /** What answers the other things it asks: `the lus and mon of X` asks no `lus`
+   *  of whoever its `mon` is. */
+  let beside: Uint8Array[] = [];
   const speak = (product: Uint8Array) => {
     products.push(product);
     unsaid = null;
@@ -201,6 +209,10 @@ export function walkLayer(
     groundedPrev = groundedId === null
       ? null
       : ctx.store.prevFirst(groundedId, bound);
+    const said = offsetCanon(ctx, answer);
+    beside = closed(d0) ? [] : (await askedBeside(ctx, pre, answer, d0))
+      .map((id) => pre.held.followed(id))
+      .filter((fact) => indexOf(said, fact, 0) < 0);
     // Pre-consume whatever the grounding stage already spoke for.
     for (const id of spokenOf) consumeNode(id);
     return true;
@@ -239,24 +251,31 @@ export function walkLayer(
     }
     | null = null;
 
-  /** The continuations of `id` that it names. */
-  const namesOf = (id: number): number[] | null => {
-    const asked = ctx._edgeAsked;
-    if (asked === null) return null;
+  const readUnsaid = () => {
+    if (unsaid !== null) return unsaid;
+    const bytes = ctx._edgeAsked?.bytes ?? offsetCanon(ctx, query);
+    const left = unspoken(ctx, bytes, [...products, ...beside]);
     // A window is said where a product writes all of it.
-    unsaid ??= {
-      bytes: asked.bytes,
-      index: windowIndex(
-        asked.bytes,
-        W,
-        unspoken(ctx, asked.bytes, products).map(([s, e]) => [
-          Math.max(0, s + 1 - W),
-          Math.min(asked.bytes.length, e + W - 1),
-        ]),
-      ),
-    };
-    return namedContinuations(ctx, id, unsaid);
+    const index = windowIndex(
+      bytes,
+      W,
+      left.map(([s, e]) => [
+        Math.max(0, s + 1 - W),
+        Math.min(bytes.length, e + W - 1),
+      ]),
+    );
+    // One whose every part is asked of one thing is no derivation of that thing:
+    // what they leave of it is frame, or joins them.
+    const several = beside.length > 0 &&
+      left.every(([s, e]) =>
+        e - s < twoQuanta(W) || framing(ctx, bytes.subarray(s, e))
+      );
+    return unsaid = { left, bytes, index, several };
   };
+
+  /** The continuations of `id` that it names. */
+  const namesOf = (id: number): number[] | null =>
+    ctx._edgeAsked === null ? null : namedContinuations(ctx, id, readUnsaid());
 
   /** The step out of `id`, and whether the question names it.  What it names
    *  alone is the step, whichever one the guide leans to. */
@@ -300,11 +319,17 @@ export function walkLayer(
         .filter(({ id }) => stepFrom(id).named);
     });
 
+  /** The derivation, owing nothing of what answers the other things asked. */
+  const alone = (d: DerivationState): DerivationState =>
+    beside.length === 0 ? d : {
+      ...d,
+      remainder: clipped(d.remainder, readUnsaid().left),
+    };
   /** Whether the law admits a step the question does not name: which of several
    *  to offer is chosen by it, and never decided here. */
   const pays = (d: DerivationState, product: Uint8Array): boolean =>
     admissible(
-      d,
+      alone(d),
       { product, contains: true, cost: STEP },
       query,
       ctx.space.maxGroup,
@@ -335,7 +360,7 @@ export function walkLayer(
       const { to } = stepFrom(id);
       return to !== undefined && pre.held.tellsPast(
         read(ctx, to, phraseCap(query.length, ctx.space.maxGroup)),
-        products,
+        [...products, ...beside],
         accounted,
       );
     };
@@ -459,7 +484,7 @@ export function walkLayer(
       }
       // Such a step could only carry, and nothing is owed: the law admits none
       // of them, and none is read to be refused.
-      if (asked === undefined && closed(d)) {
+      if (asked === undefined && closed(alone(d))) {
         ctx.trace?.step(
           "pivotUnasked",
           [rItem(cur, "answer"), rNode(ctx, pivot, "pivot")],
@@ -492,8 +517,8 @@ export function walkLayer(
           ? "this continuation only restates the question"
           : null;
         // Refused with others left to offer, a step is no end of the walk.
-        const unpaid = asked === undefined && pivots.length > 1 &&
-          fc !== undefined &&
+        const unpaid = asked === undefined &&
+          (pivots.length > 1 || beside.length > 0) && fc !== undefined &&
           !pays(d, fc);
         if (hop === null || fc === undefined || why !== null || unpaid) {
           ctx.trace?.step(
@@ -633,6 +658,19 @@ export function walkLayer(
   return { name: "reason", offer, onTaken, onRefused, onEnd };
 }
 
+/** What the question of `pre`, where the derivation `of` leaves some of it, asks
+ *  besides of the thing its `answer` is told of ({@link Held.askedBeside}). */
+export async function askedBeside(
+  ctx: MindContext,
+  pre: Precomputed,
+  answer: Uint8Array,
+  of: Pick<DerivationState, "accounted">,
+): Promise<readonly number[]> {
+  return unexplainedSpans(pre.held.length, of.accounted).length === 0
+    ? []
+    : pre.held.askedBeside(resolve(ctx, answer), await pre.proposed());
+}
+
 /** Whether `g` adds less than a window to what is `said`.  Below a window one
  *  holding the other is chance: `14` does not say `4`. */
 function tells(said: Uint8Array, g: Uint8Array, W: number): boolean {
@@ -709,6 +747,15 @@ export function fusionLayer(
     // around it.
     const W = ctx.space.maxGroup;
     const least = twoQuanta(W);
+    const first = state.through?.[0] ?? primary, lead = resolve(ctx, first);
+    const asks = await askedBeside(ctx, pre, first, state);
+    const others = asks.flatMap((id) => pre.held.spans(id));
+    /** What another form it asks writes in a stretch is asked there, and a window
+     *  of that is enough. */
+    const isOwed = (stretch: Span, left: readonly Span[]): boolean => {
+      const open = clipped(left, [stretch]);
+      return spanBytes(open) >= least || spanBytes(clipped(open, others)) >= W;
+    };
     const owedIn = ([from, to]: Span, accounted: readonly Span[]): Span[] => {
       const at = placeOf(accounted, []);
       const parts = accounted.filter(([s, e]) =>
@@ -717,12 +764,9 @@ export function fusionLayer(
       );
       const left = unexplainedSpans(query.length, accounted);
       return clipped([[from, to]], unexplainedSpans(query.length, parts))
-        .filter(([a, b]) =>
-          b - a < to - from && spanBytes(clipped(left, [[a, b]])) >= least
-        );
+        .filter(([a, b]) => b - a < to - from && isOwed([a, b], left));
     };
     const explained = [...state.accounted];
-    const lead = resolve(ctx, state.through?.[0] ?? primary);
     // NOR IS WHAT THE MEMORY TELLS TOGETHER WITH IT.  A form that leads to the
     // answer and says a stretch beside that least of what the answer stands on
     // shows the two to be one question: `OLEO DO COMPRESSOR DE AR`, asked
@@ -734,12 +778,15 @@ export function fusionLayer(
         clipped(matched, state.accounted).some(([s, e]) => e - s >= least) &&
         leadsTo(ctx, id, lead)
       )
-      .flatMap(({ matched }) => matched.filter(([s, e]) => e - s >= W));
+      .flatMap(({ matched }) =>
+        clipped(matched, unexplainedSpans(query.length, others))
+          .filter(([s, e]) => e - s >= W)
+      );
     const untold = unexplainedSpans(query.length, [
       ...state.accounted,
       ...told,
     ]);
-    const owed = open.filter((o) => spanBytes(clipped(untold, [o])) >= least);
+    const owed = open.filter((o) => isOwed(o, untold));
     if (owed.length === 0) return null;
     // The pieces are read in the order the question posed them.
     let pieces: Array<{ start: number; bytes: Uint8Array; premise?: Span }> = [
@@ -756,15 +803,33 @@ export function fusionLayer(
       rItem(primary, "primary"),
       ...owed.map(([a, b]) => rItem(query.subarray(a, b), "unexplained")),
     ]);
+    // Another form the question asks is what it asks in the stretch it writes:
+    // no stretch knows more of that than the question it is cut from.
+    const asked = pre.held.byExplained(asks);
+    const askedIn = async (stretch: Span, left: readonly Span[]) => {
+      for (const id of asked) {
+        const own = clipped(pre.held.spans(id), [stretch]);
+        if (spanBytes(clipped(own, left)) < W) continue;
+        asked.splice(asked.indexOf(id), 1);
+        const held = await pre.licence(id);
+        const to = held && await project(ctx, id, pre.content);
+        if (to) return { bytes: to.bytes, own };
+      }
+      return null;
+    };
     for (const [a, b] of owed) {
       if (ctx.meter) ctx.meter.topicGroundings++;
-      const thought = await ctx.groundStretch(query, [a, b], whole([a, b]));
-      if (thought === null || thought.bytes.length === 0) continue;
-      let g = thought.bytes;
+      const left = unexplainedSpans(query.length, explained);
+      const form = await askedIn([a, b], left);
+      const thought = form === null
+        ? await ctx.groundStretch(query, [a, b], whole([a, b]))
+        : null;
+      let g = form?.bytes ?? thought?.bytes;
+      if (g === undefined || g.length === 0) continue;
       // What it stands on is priced already, but for less than half a window,
       // which is chance: it is no further topic.
-      const own = thought.accounted.map(([s, e]): Span => [a + s, a + e]);
-      const left = unexplainedSpans(query.length, explained);
+      const own = form?.own ??
+        thought!.accounted.map(([s, e]): Span => [a + s, a + e]);
       if (2 * spanBytes(clipped(own, left)) < W) continue;
       explained.push(...own);
       // What it leaves is the next stretch, unless the stretch itself says it.
@@ -772,7 +837,7 @@ export function fusionLayer(
         const rest = owedIn([a, b], own);
         owed.push(...rest);
         // Its words are asked again there, so they are not voiced here.
-        const words = thought.scaffolding
+        const words = (thought?.scaffolding ?? [])
           .map(([s, e]): Span => [a + s, a + e])
           .filter((w) => clipped([w], rest).length > 0);
         g = without(g, words.map(([s, e]) => query.subarray(s, e)));
@@ -782,10 +847,10 @@ export function fusionLayer(
       // reply, or a fact it stands on) or what it leads to (the asker states an
       // answer, and `g` is what was asked), or a piece does, or the derivation
       // came through it.
-      const asked = resolve(ctx, g);
-      const answers = asked === null
+      const said = resolve(ctx, g);
+      const answers = said === null
         ? []
-        : ctx.store.nextFirst(asked, hubBound(ctx));
+        : ctx.store.nextFirst(said, hubBound(ctx));
       if (
         isSaid(ctx, query, g, a) ||
         answers.some((n) =>
@@ -806,7 +871,7 @@ export function fusionLayer(
       pieces.push({
         start: placeOf(own, [])?.[0] ?? a,
         bytes: g,
-        ...(thought.premise ? { premise: [a, b] } : {}),
+        ...(thought?.premise ? { premise: [a, b] } : {}),
       });
     }
     // A premise is voiced only beside what the rest of its stretch grounds.
@@ -831,7 +896,7 @@ export function fusionLayer(
 
     // What the question writes of the other forms it asks places none.
     const proposed = await pre.proposed();
-    const others = proposed
+    const elsewhere = proposed
       .filter((id) =>
         ctx.store.hasNext(id) && pre.held.asks(id, proposed) &&
         (lead === null || !leadsTo(ctx, id, lead))
@@ -839,7 +904,7 @@ export function fusionLayer(
       .flatMap((id) => pre.held.spans(id));
     for (const piece of pieces) {
       if (piece.bytes !== primary) continue;
-      piece.start = placeOf(state.accounted, others)?.[0] ?? query.length;
+      piece.start = placeOf(state.accounted, elsewhere)?.[0] ?? query.length;
     }
     pieces.sort((a, b) => a.start - b.start);
     let out = pieces[0].bytes;

@@ -466,6 +466,15 @@ export function namedContinuations(
   return several || (byUse && !licensed) ? null : named;
 }
 
+/** The establishing contexts of what `id` leads to that the question writes whole,
+ *  with `id`: `X date of birth` and `X date of death`, where it asks both. */
+export function contextsAsked(ctx: MindContext, id: number): readonly number[] {
+  const asked = ctx._edgeAsked;
+  if (asked === null) return [];
+  const nx = ctx.store.nextFirst(id, hubBound(ctx));
+  return nx.length < 2 ? [] : askedEntry(ctx, id, nx, asked).contexts ?? [];
+}
+
 /** The continuations of `id` (among `nx`) that the question NAMES: one of
  *  their establishing contexts — a predecessor other than `id` itself — is
  *  wholly witnessed by the question plus `id`'s own bytes (evidence.ts), with
@@ -553,6 +562,7 @@ function askedEntry(
     if (named.size < alike.length && names) {
       entry = {
         named: [...named.keys()],
+        contexts: entry.contexts,
         several: entry.named === null && named.size > 1,
         spans: new Map([...named].map(([n, spans]) => [n, [
           ...entry.spans.get(n) ?? [],
@@ -605,6 +615,7 @@ function askedContinuationsImpl(
   // that explains more of the question names the step.
   const says = saysIn(asked.bytes);
   if (seen === null) return none();
+  const { contexts } = seen;
   if (seen.entry.named !== null) {
     // A frame a material holds the whole question holds too, so the whole
     // question's frames (read once per question) bound what another instance
@@ -615,13 +626,13 @@ function askedContinuationsImpl(
       0,
       ...relationFrames(ctx, whole, allowance).map((fr) => says(fr.spans)),
     );
-    if (most <= seen.score) return seen.entry;
+    if (most <= seen.score) return { ...seen.entry, contexts };
   }
   const other = byCoInstance(ctx, id, nx, asked, formCap, allowance);
   if (seen.entry.named === null && other.named === null) {
-    return byUse(ctx, id, nx, asked, allowance);
+    return { ...byUse(ctx, id, nx, asked, allowance), contexts };
   }
-  if (seen.entry.named === null) return other;
+  if (seen.entry.named === null) return { ...other, contexts };
   // The reading that explains more of the question names the step, whether
   // it names another continuation or fewer of the same: a derivation that
   // says what its entity must be withholds the siblings witnessing cannot
@@ -634,9 +645,9 @@ function askedContinuationsImpl(
     const framed = Math.max(
       ...other.named.map((n) => says(other.spans.get(n) ?? [])),
     );
-    if (framed > seen.score) return other;
+    if (framed > seen.score) return { ...other, contexts };
   }
-  return seen.entry;
+  return { ...seen.entry, contexts };
 }
 
 /** The candidate the guide and it say most of one another, the first of equals. */

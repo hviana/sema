@@ -77,10 +77,11 @@ function toldWorld(seed, { before, asked = false }) {
       return { r, x, y, fact: `${of(r, x)} ${b} ${y}.` };
     })
   );
-  const ask = ({ r, x }) => `${c} ${b} ${of(r, x)}?`;
+  const ask = ({ r, x }) => `${c} ${b} ${of(r, x)}?`, and = word(1);
   return {
     facts,
     ask,
+    askBoth: (r, { r: s, x }) => ask({ r: `${r} ${and} ${s}`, x }),
     askOf: (r, inner) => `${c} ${b} ${of(r, of(inner.r, inner.x))}?`,
     items: [
       ...facts.flatMap(({ r, x, fact }) => [[`${x} ${r}`, fact], [x, fact]]),
@@ -219,5 +220,28 @@ test("192.5 a relation of a relation is asked of what the first one reaches", as
       { before, asked: before },
       toldWorld,
     );
+  }
+});
+
+test("192.6 two relations asked of one thing are both told, in the order they are asked", async () => {
+  for (const before of [true, false]) {
+    for (const asked of [true, false]) {
+      await inWorlds(
+        [5, 17],
+        async ({ facts, askBoth }, respond) => {
+          let both = 0;
+          for (const f of facts) {
+            for (const g of facts.filter((o) => o.x === f.x && o.r !== f.r)) {
+              if (both === 20) return;
+              both++;
+              assert.equal(await respond(askBoth(f.r, g)), f.fact + g.fact);
+            }
+          }
+          assert.ok(both > 10);
+        },
+        { before, asked },
+        toldWorld,
+      );
+    }
   }
 });

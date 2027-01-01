@@ -514,12 +514,20 @@ export class Held {
       clipped(x.written, unexplainedSpans(this.length, at)).length === 0;
   }
 
-  /** What `x` says and `y` does not, of what is asked for. */
-  private beside(x: Experience, y: Experience): Span[] {
+  /** What `x` says and none of `others` does, of what is asked for. */
+  private beside(x: Experience, ...others: readonly Experience[]): Span[] {
     return unexplainedSpans(
       x.form.length,
-      indexedSpans(x.form, y.index, this.W),
+      others.flatMap((y) => indexedSpans(x.form, y.index, this.W)),
     );
+  }
+
+  /** Whether two facts are told of one thing. */
+  private isOfOneThing(a: number | undefined, b: number | undefined): boolean {
+    if (a === undefined || b === undefined || a === b) return false;
+    const bound = hubBound(this.ctx), { store } = this.ctx;
+    const things = store.prevFirst(a, bound);
+    return store.prevFirst(b, bound).some((t) => things.includes(t));
   }
 
   /** Whether a form writes all of its own answer (`Steel is · hard`). */
@@ -651,10 +659,15 @@ export class Held {
     if (theirs !== undefined) return theirs.id;
     // What better readings explain is no evidence of this one: pieces of two
     // questions make up a third form that neither of them is.  Than one the
-    // question writes but for damage, only another such is better.
+    // question writes but for damage, only another such is better; and none is that
+    // reads in the question a piece of what this one does (`Dennis`, of `Joe
+    // Dennison`).
     const better = rivals.filter((y) =>
-      (!whole || this.writesAll(y.id)) && this.touches(y, proposed) &&
-      this.inOrder(y) > this.inOrder(x)
+      (!whole || this.writesAll(y.id)) &&
+      !(this.full(y.id) && y.written.every(([s, e]) =>
+        x.written.some(([a, b]) => a <= s && e <= b && b - a > e - s)
+      )) &&
+      this.touches(y, proposed) && this.inOrder(y) > this.inOrder(x)
     );
     const lines = (of: readonly Experience[]) =>
       of.flatMap((y) => y.line.map((r) => r.asked));
@@ -671,16 +684,27 @@ export class Held {
       said,
       put: this.putIn(x.form, x.line, said, lines([x, ...better])),
     };
-    const own = this.balance(
-      left,
-      clipped(
-        this.ownOf(x, proposed),
-        [...unionSpans(mine), ...unexplainedSpans(x.form.length, said)],
-      ),
-    );
+    const read = [
+      ...unionSpans(mine),
+      ...unexplainedSpans(x.form.length, said),
+    ];
+    const isItsOwn = (parts: readonly Span[]) =>
+      stands(this.balance(left, clipped(parts, read)));
+    // Told of one thing with a better one, it is asked beside it for what it says
+    // past it, however many say so of other things; the thing is named for both.
+    const alike = better.filter((y) => this.isOfOneThing(x.fact, y.fact));
+    const past = alike.length > 0 ? this.beside(x, ...alike) : [];
+    const named = alike.length > 0
+      ? clipped(x.said, unexplainedSpans(x.form.length, past))
+      : [];
     // Nor of a thing only their words name, where another stands in its place.
-    const borrows = !this.isPutFor(x) && this.isPutFor(left);
-    if (better.length > 0 && (!stands(own) || borrows)) return better[0].id;
+    const borrows = !this.isPutFor(x) &&
+      this.isPutFor({ ...left, said: unionSpans([...said, ...named]) });
+    if (
+      better.length > 0 &&
+      (borrows || !isItsOwn(this.ownOf(x, proposed)) &&
+          !(past.length > 0 && isItsOwn(past)))
+    ) return better[0].id;
     // One nobody proposed is a rival all the same: of a form the question leaves
     // a part of out, no other experience says together what it says.
     return (whole || this.quotes(id)) && !this.isOfReached(x, proposed)
@@ -710,6 +734,21 @@ export class Held {
   /** Whether the question asks a form. */
   asks(id: number, proposed: readonly number[]): boolean {
     return this.against(id, proposed) === null;
+  }
+
+  /** The forms it asks that are told another fact of the thing `fact` is told of:
+   *  the other things it asks of that one. */
+  askedBeside(fact: number | null, proposed: readonly number[]): number[] {
+    return fact === null ? [] : [...new Set(proposed)].filter((id) => {
+      const other = this.at(id)?.fact;
+      return other !== undefined && this.isOfOneThing(other, fact) &&
+        this.asks(id, proposed);
+    });
+  }
+
+  /** What followed a form. */
+  followed(id: number): Uint8Array {
+    return this.at(id)?.followed ?? new Uint8Array(0);
   }
 
   /** Whether a form is the question, written differently: each writes all of the
@@ -804,13 +843,11 @@ export class Held {
         !runs.some((r) => r.cs <= a.cs && b.cs + b.len <= r.cs + r.len)
       ).flatMap((b) => [asked.subarray(a.qe, b.qe), asked.subarray(a.qs, b.qs)])
     );
-    if (between.length === 0 || x.fact === undefined) return false;
-    const bound = hubBound(ctx), things = ctx.store.prevFirst(x.fact, bound);
-    return proposed.some((id) => {
+    return between.length > 0 && proposed.some((id) => {
       const y = this.at(id);
-      return y?.fact !== undefined && y.fact !== x.fact &&
+      return y !== null &&
         between.some((part) => indexOf(y.followed, part, 0) >= 0) &&
-        ctx.store.prevFirst(y.fact, bound).some((t) => things.includes(t));
+        this.isOfOneThing(x.fact, y.fact);
     });
   }
 
@@ -1077,7 +1114,8 @@ export class Held {
     // it on both sides (on one alone it may be an address, and between two it is
     // how the second is asked) and it says more than they leave unsaid, which it
     // would else be another way to say.
-    const stand = ids.map((id) => this.spans(id)).filter((at) => at.length > 0);
+    const stand = [...ids.map((id) => this.spans(id)), ...apart]
+      .filter((at) => at.length > 0);
     const round = past.filter((part) =>
       this.isHeld(part) &&
       !(stand.some((at) => at.at(-1)![1] <= part[0]) &&
@@ -1154,12 +1192,8 @@ export class Held {
     const unsaid = unspoken(this.ctx, asked, told);
     const isLeft = (relation: Span): boolean =>
       clipped([relation], unsaid).length > 0 &&
-      [
-        past,
-        ...others.filter((o) =>
-          !goesPast(o, [relation]) || goesPast([relation], o)
-        ),
-      ].some((spans) =>
+      !apart.some((o) => goesPast(o, [relation]) && !goesPast([relation], o)) &&
+      [past, ...others].some((spans) =>
         clipped([relation], spans).some((s) => spanBytes([s]) >= W)
       );
     return this.relations.owes({

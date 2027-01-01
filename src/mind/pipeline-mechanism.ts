@@ -31,6 +31,7 @@ import {
   skillExemplar,
 } from "./match.js";
 import { climbAttentionAll } from "./attention.js";
+import { contextsAsked } from "./choice.js";
 import { contentAt, sharedReachMemo } from "./traverse.js";
 import { instancesAbove, rewordedWholes } from "./instances.js";
 import { heldPoints } from "./points.js";
@@ -212,14 +213,19 @@ export class Precomputed {
 
   private _proposed?: Promise<readonly number[]>;
   /** The forms the response proposes as what the question asks: the nearest
-   *  gists, and the climb's points of attention.  Votes and gists say where to
+   *  gists, the climb's points of attention, and what the things it writes are
+   *  asked in ({@link contextsAsked}).  Votes and gists say where to
    *  look, never that the question says it ({@link licence}). */
   proposed(): Promise<readonly number[]> {
     return this._proposed ??= this.resonance().then(async (hits) => {
       const roots = hits.some((h) => this.isNear(h))
         ? (await this.attention()).roots
         : [];
-      return [...await this.near(), ...roots.map((r) => r.anchor)];
+      return [
+        ...await this.near(),
+        ...roots.map((r) => r.anchor),
+        ...this.rec.sites.flatMap((s) => contextsAsked(this.ctx, s.payload)),
+      ];
     });
   }
 

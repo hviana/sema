@@ -334,7 +334,7 @@ export function byCoInstance(
   ctx: MindContext,
   id: number,
   nx: readonly number[],
-  asked: { bytes: Uint8Array; index: WindowIndex },
+  asked: { bytes: Uint8Array; index: WindowIndex; several?: boolean },
   formCap: number,
   allowance: number,
 ): AskedEntry {
@@ -345,8 +345,9 @@ export function byCoInstance(
   // A DERIVATION is the question's, not the walk's: its steps are read off the
   // whole question once, and each step is offered only where the derivation
   // stands (below) — so the material a product has already said does not
-  // withhold the second step the way it withholds a frame said twice.
-  const whole = ctx._edgeAsked;
+  // withhold the second step the way it withholds a frame said twice.  One that
+  // asks several things is no one derivation: `the father and the mother of X`.
+  const whole = asked.several ? null : ctx._edgeAsked;
   const chains = whole === null
     ? []
     : relationFrames(ctx, whole, allowance).filter((fr) =>
