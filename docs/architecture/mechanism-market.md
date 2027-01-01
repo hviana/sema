@@ -27,7 +27,7 @@ interface MechanismResult {
   moves: number; // work done, on the cost ladder
   reads?; // the learnt forms whose continuations it voices
   names?; // those the question only names, and where it names them
-  whole?; // read of the question whole (reading.md): judged there, and silent where it has no bytes
+  steps?; // the facts it followed one from another, and by what: each is checked (licence.md)
   piece?; // an answer of its one accounted stretch alone: it composes
   scaffolding?; // the asker's own unrecognised words it carries through
   used?; // the anchors it speaks for (closure.md)
@@ -61,11 +61,8 @@ and with an answer that explains only a piece of what it does (`29+1` in
 `… of film 29+1`, read as a sum where the whole is a film's name:
 `test/154.6f`), and is voiced only if the walk took it on or a fusion answered
 what it left: `Where was the writer of Hamlet born?` starts from who wrote it,
-and voices where he was born, or what the question read whole says, or nothing.
-
-**Silence is weighed too.** A reading that finds the question asks of a thing
-what others are told and it never was explains that much of it and says nothing
-(`reading.md`): where it is the lightest, nothing is said.
+and voices where he was born, or the lightest answer that stood beside it, or
+nothing.
 
 **Pieces combine.** When the incumbent leaves bytes unexplained that a `piece`
 explains, the decider composes the question again (`compose`,

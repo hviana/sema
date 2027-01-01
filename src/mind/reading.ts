@@ -20,25 +20,25 @@ import {
   unionSpans,
 } from "./derivation.js";
 import { MICRO, PASS, STEP } from "./graph-search.js";
-import { twoQuanta } from "../geometry.js";
-import { read } from "./primitives.js";
+import { chainReach, twoQuanta } from "../geometry.js";
+import type { MechanismResult } from "./pipeline-mechanism.js";
+import { read, resolve } from "./primitives.js";
 import { joinWithBridge } from "./resonance.js";
 import { Tellings } from "./tellings.js";
 import { rItem, rNode } from "./trace.js";
+import { leadsTo } from "./traverse.js";
 import type { MindContext } from "./types.js";
 import { scaffoldSpans } from "./windows.js";
 
 export interface Reading {
   readonly chains: readonly Chain[];
   readonly explained: readonly Span[];
-  /** What its steps cost, beside what it leaves unexplained. */
+  /** What its steps cost on the ladder, beside what it leaves unexplained: what it
+   *  supposes is paid here too. */
   readonly moves: number;
   /** What it tells that the question does not; null where that is nothing. */
   readonly answer: Uint8Array | null;
 }
-
-/** How many sets of one size the search carries on. */
-const WIDTH = 16;
 
 /** The question read whole, its things those recognition reads in it and those the
  *  forms `proposed` for it tell of. */
@@ -67,17 +67,74 @@ export async function readWhole(
   return reading;
 }
 
+/** WHAT A CANDIDATE IS AS THE QUESTION IS READ.  Where the question asks of its thing
+ *  what others were told and it never was, what tells `another` fact answers nothing:
+ *  one the thing was told, which is another relation of it, or that relation of another
+ *  thing, which says half of what is asked.  But where more stands beside the thing,
+ *  past what joins two, that may ask for what the fact leads to (`the place of death of
+ *  X's wife`), and the fact is where the question starts from.  What a chain goes
+ *  through is told as far as it goes; and what explains nothing says nothing of its own
+ *  either. */
+export function asReading(
+  ctx: MindContext,
+  query: Uint8Array,
+  { chains, explained }: Reading,
+  { bytes, used, accounted }: MechanismResult,
+): "answer" | "premise" | "another" {
+  const W = ctx.space.maxGroup, fact = resolve(ctx, bytes);
+  // The fact it is, or those it is made of.
+  const facts = fact === null ? [...used ?? []] : [fact];
+  const left = unexplainedSpans(query.length, accounted);
+  const isOfThing = (c: Chain): boolean =>
+    facts.some((id) => leadsTo(ctx, c.steps.at(-1)!.of, id));
+  const isAnother = (c: Chain): boolean =>
+    !isTold(c) &&
+    !c.steps.some((s) => s.fact !== undefined && facts.includes(s.fact)) &&
+    (isOfThing(c) ||
+      clipped(left, spansOf(c)).some((part) => spanBytes([part]) >= W));
+  const asked = chains.filter((c) =>
+    accounted.length === 0 || clipped(accounted, spansOf(c)).length > 0
+  );
+  if (asked.length === 0 || !asked.every(isAnother)) return "answer";
+  const unread = unexplainedSpans(query.length, explained)
+    .filter((part) => spanBytes([part]) >= twoQuanta(W));
+  const isPremise = asked.every((c) =>
+    isOfThing(c) &&
+    unread.some(([s, e]) => e === c.thing[0] || s === c.thing[1])
+  );
+  ctx.trace?.step(
+    "toldOther",
+    [
+      rItem(bytes, "answer"),
+      ...asked.flatMap(spansOf).map(([s, e]) =>
+        rItem(query.subarray(s, e), "asked", undefined, [s, e])
+      ),
+    ],
+    [],
+    (isPremise ? "a premise" : "refused") +
+      " — the question asks of this thing what others were told and it never " +
+      "was, and this tells another",
+  );
+  return isPremise ? "premise" : "another";
+}
+
 /** Whether the question states all a chain tells. */
 const isKnown = (chain: Chain, { known }: Pick<Tellings, "known">): boolean =>
   isTold(chain) && chain.steps.every(({ fact }) => known.has(fact!));
 
-/** A set of chains, and what it costs. */
+/** A set of chains, and what it costs: what it leaves unexplained, and its moves. */
 interface Weighed {
   readonly set: readonly number[];
   readonly cost: number;
-  /** What of it is the steps it takes. */
   readonly moves: number;
+  /** How many facts it tells: of two as light, the one that tells more is read.  It
+   *  orders, and is no part of the price. */
+  readonly told: number;
 }
+
+/** The lighter of two sets first. */
+const byWeight = (a: Weighed, b: Weighed): number =>
+  a.cost - b.cost || b.told - a.told;
 
 /** THE LIGHTEST SET OF CHAINS that read a question of `n` bytes together. */
 class Together {
@@ -108,17 +165,18 @@ class Together {
     let best = this.weigh([]), open = [best];
     while (open.length > 0) {
       const next = new Map<string, Weighed>();
-      for (const { set, cost } of open) {
+      for (const from of open) {
+        const { set } = from;
         for (let i = 0; i < this.chains.length; i++) {
           if (set.includes(i) || !set.every((j) => this.agree(i, j))) continue;
           const more = [...set, i].sort((a, b) => a - b), key = more.join();
           if (next.has(key)) continue;
           const weighed = this.weigh(more);
-          if (weighed.cost < cost) next.set(key, weighed);
+          if (byWeight(weighed, from) < 0) next.set(key, weighed);
         }
       }
-      open = [...next.values()].sort((a, b) => a.cost - b.cost).slice(0, WIDTH);
-      if (open.length > 0 && open[0].cost < best.cost) best = open[0];
+      open = [...next.values()].sort(byWeight).slice(0, chainReach(this.W));
+      if (open.length > 0 && byWeight(open[0], best) < 0) best = open[0];
     }
     const chains = best.set.map((i) => this.chains[i]).sort((a, b) =>
       a.thing[0] - b.thing[0] || a.steps.at(-1)!.at[0] - b.steps.at(-1)!.at[0]
@@ -138,18 +196,20 @@ class Together {
     ]);
   }
 
-  /** What a set costs: a PASS each byte none explains, a STEP each thing named and
-   *  each relation asked, but of a fact the question states; and what a form leaves
+  /** What a set costs: a PASS each byte none explains, a STEP each thing named, asked
+   *  of or reached, and each relation asked, but of a fact the question states; and what a form leaves
    *  unsaid, where of the chains one relation is asked of together the nearest says
-   *  it, and each other pays what it lies further.  As light, more is told. */
+   *  it, and each other pays what it lies further.  That a thing was never told what
+   *  is asked stands on no edge: each such step pays a window more, the least that
+   *  names anything. */
   private weigh(set: readonly number[]): Weighed {
     const { chains, n, W } = this, { known } = this.tellings;
     const named = new Set<string>(), taken = new Set<number>();
     const silent = new Map<number, number[]>(), told = new Set<number>();
     let supposed = 0;
     for (const i of set) {
-      const { thing, steps } = chains[i];
-      named.add(`${thing}`);
+      const { thing, steps, met } = chains[i];
+      for (const at of [thing, ...met]) named.add(`${at}`);
       steps.forEach((step, k) => {
         const at = this.places[i][k], others = silent.get(at);
         if (step.fact === undefined || !known.has(step.fact)) taken.add(at);
@@ -165,12 +225,9 @@ class Together {
       unsaid += each.reduce((sum, s) => sum + s - least, least);
     }
     const left = spanBytes(unexplainedSpans(n, this.explained(set)));
-    const moves = STEP * (named.size + taken.size) +
-      MICRO * (unsaid - told.size / (n + 1));
-    // That a thing was never told what is asked stands on no edge: where it may be
-    // told something else, it has to explain a window more, the least that names
-    // anything.
-    return { set, cost: PASS * (left + W * supposed) + moves, moves };
+    const moves = STEP * (named.size + taken.size) + MICRO * unsaid +
+      PASS * W * supposed;
+    return { set, cost: PASS * left + moves, moves, told: told.size };
   }
 
   /** Whether two chains read one question: apart, or sharing what both are asked and

@@ -208,7 +208,7 @@ export async function think(
    *  outweighs nothing, and is read where no answer stands. */
   let premise: Candidate | null = null;
   const consider = (c: Candidate, by = -1) => {
-    if (c.bytes.length === 0 && c.whole !== true) return;
+    if (c.bytes.length === 0) return;
     if (ctx.meter) ctx.meter.candidates++;
     stood.push({ c, by });
     if (c.premise === true) {
@@ -389,7 +389,7 @@ export async function think(
   const judged = async (proposals: MechanismResult[]): Promise<Judged[]> => {
     const out: Judged[] = [];
     for (const r of proposals) {
-      const j = r.bytes.length === 0 && r.whole !== true
+      const j = r.bytes.length === 0
         ? null
         : meter
         ? await meter.time("judge", () => judge(ctx, query, pre, r))
@@ -670,11 +670,6 @@ export async function think(
     return null;
   }
 
-  if (decided.bytes.length === 0) {
-    done(null, "what the question asks of its thing was never told");
-    return null;
-  }
-
   // Honesty density
   {
     const covered = query.length - unaccounted(decided.accounted);
@@ -714,6 +709,7 @@ export async function think(
       fixed: decided.complete,
       premise: decided.premise,
       used: decided.used,
+      followed: decided.steps === undefined ? undefined : decided.accounted,
     },
     query,
     ctx.space.maxGroup,
@@ -802,17 +798,18 @@ export async function think(
 
   // A premise of a stretch waits for what the rest of the stretch grounds.
   const waits = !answers(fused);
-  // One that led nowhere reads no more than what read the question whole.
-  const read = best as Candidate | null;
-  if (waits && read?.whole === true && read.bytes.length > 0) {
-    done(read.bytes, "the premise led to nothing: the question as it was read");
+  // One that led nowhere leaves the lightest answer that stood beside it; a piece
+  // answers for its stretch alone, which is the premise's.
+  const stands = best as Candidate | null;
+  if (waits && stands !== null && stands.piece !== true) {
+    done(stands.bytes, "the premise led to nothing: the answer beside it");
     return {
-      bytes: read.bytes,
-      provenance: read.provenance as Provenance,
-      accounted: read.accounted,
+      bytes: stands.bytes,
+      provenance: stands.provenance as Provenance,
+      accounted: stands.accounted,
       through: [],
       premise: false,
-      scaffolding: [],
+      scaffolding: stands.scaffolding ?? [],
     };
   }
   if (waits && within === undefined) {

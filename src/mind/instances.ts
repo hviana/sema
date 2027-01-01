@@ -12,7 +12,7 @@ import {
   stepAround,
   stepAt,
 } from "./steps.js";
-import { type AskedEntry, witnessedEntry } from "./asked.js";
+import { type Asked, type AskedEntry, witnessedEntry } from "./asked.js";
 import { HeldByAll, instanceSteps, pathToFact, replayOf } from "./paths.js";
 import { LifeMemo, recordBytes } from "../memo.js";
 import type { MindContext } from "./types.js";
@@ -30,7 +30,7 @@ import {
   type WindowIndex,
   windowIndex,
 } from "./evidence.js";
-import { unexplainedSpans } from "./derivation.js";
+import { clipped, unexplainedSpans } from "./derivation.js";
 import { bytesKey, indexOf } from "../bytes.js";
 import { AGREEMENT, chainReach, instanceCap } from "../geometry.js";
 import {
@@ -339,7 +339,7 @@ export function byCoInstance(
   ctx: MindContext,
   id: number,
   nx: readonly number[],
-  asked: { bytes: Uint8Array; index: WindowIndex; several?: boolean },
+  asked: Asked,
   formCap: number,
   allowance: number,
 ): AskedEntry {
@@ -351,12 +351,16 @@ export function byCoInstance(
   // whole question once, and each step is offered only where the derivation
   // stands (below) — so the material a product has already said does not
   // withhold the second step the way it withholds a frame said twice.  One that
-  // asks several things is no one derivation: `the father and the mother of X`.
+  // asks several things is no one derivation: `the father and the mother of X`; and
+  // one the answer already explains is taken.
+  const { left } = asked;
   const whole = asked.several ? null : ctx._edgeAsked;
   const chains = whole === null
     ? []
     : relationFrames(ctx, whole, allowance).filter((fr) =>
-      fr.then !== undefined
+      fr.then !== undefined &&
+      (left === undefined ||
+        clipped(fr.spans, left).some(([s, e]) => e - s >= ctx.space.maxGroup))
     );
   if (frames.length === 0 && chains.length === 0) return none;
   const node = read(ctx, id, formCap);
@@ -544,7 +548,7 @@ function inTurn(
  *  (and once per walk material) and every node only pays the exact lookups. */
 export function relationFrames(
   ctx: MindContext,
-  asked: { bytes: Uint8Array; index: WindowIndex },
+  asked: Asked,
   allowance: number,
 ): RelationFrame[] {
   // A co-instance is the question's frame around ONE other filler, so it is
@@ -988,7 +992,7 @@ export function bookInstance(
   book: InstanceBook,
   q: number,
   formCap: number,
-  asked: { bytes: Uint8Array; index: WindowIndex },
+  asked: Asked,
 ): {
   r: InstanceReading;
   co: { open: number; close: number; spans: Array<[number, number]> };

@@ -18,6 +18,7 @@ grounded answer asks this law and re-spells none of its conditions.
 | `fixed`     | a declared fixpoint: the producer built the answer, so no transition is offered     |
 | `premise`   | the question starts here and asks past it: a derivation may not end on it           |
 | `used`      | the anchors the product speaks for; an empty set declares that it voices nothing    |
+| `followed`  | what of the question its declared steps were asked by: answered, and owed no more   |
 | `through`   | the products it stood on before this one, in order                                  |
 
 No identity field, frontier, producer or count: what the derivation _reached_ is
@@ -31,8 +32,8 @@ in, or `null`. `advance(state, continuation, witnesses)` is the only transition;
 no state is built by hand anywhere else (`test/137.7`).
 
 - **A state is born owing** everything its product does not carry, but for what
-  the corpus holds everywhere (`born`; `evidence.md`): pricing a span is not
-  saying it.
+  its steps were asked by (`followed`) and what the corpus holds everywhere
+  (`born`; `evidence.md`): pricing a span is not saying it.
 - **A step that carries is admitted, and consumes nothing.** It holds a window
   of what is owed that nothing has explained, there or where the question writes
   it again, and that its predecessor does not say, or every fact repeating a
@@ -50,8 +51,8 @@ no state is built by hand anywhere else (`test/137.7`).
 - **From a closed derivation only a move goes on.** Nothing is owed that could
   be carried, so a fact that is merely near extends no answer (`test/134.1`).
 - **A premise is no place to end** (`answers`). The market judges what is one
-  (`licence.md`); any step leaves it, and where none does, what read the
-  question whole answers, if it stood (`reading.md`).
+  (`licence.md`); any step leaves it, and where none does, the lightest answer
+  that stood beside it is said, unless it is a `piece`.
 - **The law owns no search, so it cannot prevent a cycle;** the layer, which
   holds the structure, does (`test/143`).
 
@@ -71,10 +72,12 @@ with two layers (`src/mind/reasoning.ts`):
   every part the answer tells side by side, less than two windows apart, and
   what they lead to stands joined as the parts were: the birthplace of
   `Mira Osk and Tomas Vell` is `Bergen and Graz`, a form like any other, which
-  leads on where the question names that step too. It ends when nothing is left
-  to follow or owed, never at a count. It does not re-enter what the grounding
-  spoke for, nor what a mechanism withheld (`spokenFor`), and does not start
-  where the question is itself some context's answer.
+  leads on where the question names that step too. What a grounding `followed`
+  names no step again, and only a named one goes on from it, never a window met
+  by chance. It ends when nothing is left to follow or owed, never at a count.
+  It does not re-enter what the grounding spoke for, nor what a mechanism
+  withheld (`spokenFor`), and does not start where the question is itself some
+  context's answer.
 - **The fusion** (`fusionLayer`) makes one composed transition while the
   derivation is open. Each stretch of two quanta or more that the derivation did
   not price, parted by what it did unless any question writes it, is grounded by

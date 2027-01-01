@@ -41,8 +41,19 @@ does not take the others with it. What named the step from a form to what it
 leads to is accounted with it (`stepEvidence`, `evidence.md`); read backwards,
 to what leads to it, a form accounts for nothing.
 
-**What read the question whole** (`MechanismResult.whole`, `reading.md`) judged
-each thing and each fact by all the rest: it is an answer as it stands.
+**Facts followed one from another** (`MechanismResult.steps`) are judged step by
+step (`follows`): the question writes the thing a chain starts at, each later
+thing is said by the fact before, and the store tells each fact of its thing and
+of what the question asks it by. Whoever declares them is judged so
+(`test/197`).
+
+**What a thing was never told** is read of the question once for all
+(`Precomputed.reading`, `reading.md`), and asked of every candidate
+(`asReading`). One that tells another relation of the thing, or that relation of
+another thing, is refused (trace `toldOther`; `test/192.17`); where two windows
+or more stand unread beside the thing, they may ask for what the fact leads to
+(`… of X's wife`), and it is a premise. Only the question itself, learnt byte
+for byte, is asked nothing.
 
 **The question itself** (`licenceOfQuestion`). The form the question's bytes are
 is the question, and no other is. Where it is none that leads on, a form is when

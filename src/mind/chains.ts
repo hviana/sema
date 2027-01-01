@@ -9,11 +9,19 @@
 
 import { bytesEqual, indexOf, placesIn } from "../bytes.js";
 import { chainReach, phraseCap, twoQuanta } from "../geometry.js";
-import { clipped, meets, type Span, unexplainedSpans } from "./derivation.js";
+import {
+  clipped,
+  meets,
+  type Span,
+  spanBytes,
+  unexplainedSpans,
+} from "./derivation.js";
+import { offsetCanon } from "./align.js";
+import { indexedSpans, windowIndex } from "./evidence.js";
 import { read } from "./primitives.js";
 import { recognise, thingsIn } from "./recognition.js";
 import { type Form, Tellings, type Written } from "./tellings.js";
-import { isShared } from "./traverse.js";
+import { isShared, leadsTo } from "./traverse.js";
 import type { MindContext } from "./types.js";
 import { scaffoldSpans } from "./windows.js";
 
@@ -27,16 +35,22 @@ interface Lie {
   readonly silent: number;
 }
 
+/** A fact told of a thing, and the context that asks for it where the question does. */
+export interface FactStep {
+  readonly of: number;
+  readonly fact: number;
+  readonly key: number;
+  readonly at: Span;
+}
+
 /** One relation asked of one thing. */
-export interface Step extends Lie {
+export interface Step extends Lie, Partial<FactStep> {
   readonly relation: string;
   /** Whether the question writes all of the relation. */
   readonly whole: boolean;
-  /** The thing, the fact it is told and what asks for it: no fact where others are
-   *  told that relation and it never was. */
+  /** No fact is told of it where others are told that relation and it never was. */
+  readonly at: Span;
   readonly of: number;
-  readonly fact?: number;
-  readonly key?: number;
 }
 
 /** One step after another, each of what the one before reached; no step follows one
@@ -53,6 +67,32 @@ export interface Chain {
 /** Whether every step of a chain is a fact. */
 export const isTold = ({ steps }: Chain): boolean =>
   steps.every(({ fact }) => fact !== undefined);
+
+/** Whether derivations stand as declared: the question writes the thing each starts at,
+ *  each fact is told both of its thing and of the context that asks for it, each later
+ *  thing is one the fact before says, and the question writes, where it is said to, a
+ *  window of what that context asks. */
+export function follows(
+  ctx: MindContext,
+  query: Uint8Array,
+  chains: ReadonlyArray<readonly FactStep[]>,
+): boolean {
+  const W = ctx.space.maxGroup, asked = offsetCanon(ctx, query);
+  const form = (id: number) =>
+    offsetCanon(ctx, read(ctx, id, phraseCap(asked.length, W)));
+  const stands = (steps: readonly FactStep[]): boolean => {
+    let from = asked;
+    return steps.length > 0 && steps.every(({ of, fact, key, at }) => {
+      const thing = form(of), isReached = indexOf(from, thing, 0) >= 0;
+      from = form(fact);
+      return isReached && thing.length >= W && leadsTo(ctx, of, fact) &&
+        leadsTo(ctx, key, fact) &&
+        indexedSpans(asked.subarray(...at), windowIndex(form(key), W), W)
+            .length > 0;
+    });
+  };
+  return chains.length > 0 && chains.every(stands);
+}
 
 /** What of the question a chain says. */
 export const spansOf = ({ thing, steps }: Chain): Span[] => [
@@ -85,11 +125,11 @@ export class Chains {
   }
 
   all(): Chain[] {
-    const seen = new Set<string>(), out: Chain[] = [];
-    const take = (chain: Chain): void => {
-      const key = `${chain.thing}|` +
-        chain.steps.map(({ at, fact }) => `${at}:${fact}`).join();
-      if (!seen.has(key)) seen.add(key), out.push(chain);
+    const out: Chain[] = [];
+    const take = (chains: readonly Chain[]): readonly Chain[] => {
+      const some = this.carried(chains);
+      out.push(...some);
+      return some;
     };
     const starts = this.things.map(({ at, id }): Chain => ({
       thing: at,
@@ -97,14 +137,37 @@ export class Chains {
       reached: [id],
       met: [],
     }));
-    for (const start of starts) this.told(start).forEach(take);
-    for (let i = 0; i < out.length; i++) this.told(out[i]).forEach(take);
+    for (let open: readonly Chain[] = starts; open.length > 0;) {
+      open = take(open.flatMap((c) => this.told(c)));
+    }
     const written = this.tellings.written();
-    for (const c of [...starts, ...out]) this.untold(c, written).forEach(take);
-    for (let i = 0; i < out.length; i++) {
-      if (!isTold(out[i])) this.untold(out[i], written).forEach(take);
+    for (let open: readonly Chain[] = [...starts, ...out]; open.length > 0;) {
+      open = take(open.flatMap((c) => this.untold(c, written)));
     }
     return this.askedWhole(out, written);
+  }
+
+  /** CHAINS THAT READ THE SAME OF THE QUESTION ARE WAYS TO ONE READING: each of the
+   *  children of `the child of the child of X`.  They explain it alike, and are
+   *  carried on `chainReach` at most, what the question writes of what they reached
+   *  first, or else what was told first: so what a question is read by grows with
+   *  what it asks, not with how many facts a thing is told. */
+  private carried(chains: readonly Chain[]): Chain[] {
+    const ways = new Map<string, Map<string, Chain>>();
+    for (const chain of chains) {
+      const { thing, steps } = chain;
+      const reading = `${thing}|` +
+        steps.map(({ at, relation }) => `${at}:${relation}`).join("|");
+      const facts = steps.map(({ fact }) => fact).join();
+      const way = ways.get(reading);
+      if (way === undefined) ways.set(reading, new Map([[facts, chain]]));
+      else if (!way.has(facts)) way.set(facts, chain);
+    }
+    return [...ways.values()].flatMap((way) =>
+      [...way.values()]
+        .sort((a, b) => spanBytes(b.met) - spanBytes(a.met))
+        .slice(0, chainReach(this.W))
+    );
   }
 
   /** The things the question writes, and no piece of how everything is asked (`What`,
@@ -170,8 +233,8 @@ export class Chains {
 
   /** WHAT OTHERS ARE ASKED, ASKED OF WHAT WAS NEVER TOLD IT: it says its part of the
    *  question, and tells nothing, so that part is no other thing's.  How one opens is
-   *  how many do, and only a fact says which; and who asks it far from the thing
-   *  asks something else.  Of a thing it is asked anywhere; of what one leads to,
+   *  how many do, and only a fact says which; and what the question writes between it
+   *  and the thing, two windows past, is what it asks it of.  Of a thing it is asked anywhere; of what one leads to,
    *  where it goes straight on. */
   private untold(chain: Chain, written: readonly Written[]): Chain[] {
     const of = chain.reached[0] ?? chain.steps.at(-1)!.of;
@@ -186,8 +249,10 @@ export class Chains {
         )
       ) return [];
       return this.lies(chain, said, forms)
-        .filter(({ joined, silent }) =>
-          joined || chain.steps.length === 0 && silent <= twoQuanta(this.W)
+        .filter(({ joined, at: [s, e] }) =>
+          joined || chain.steps.length === 0 &&
+            Math.max(chain.thing[0] - e, s - chain.thing[1]) <=
+              twoQuanta(this.W)
         )
         .map((lie): Chain => ({
           thing: chain.thing,

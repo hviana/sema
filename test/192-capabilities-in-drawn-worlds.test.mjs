@@ -4,7 +4,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Mind } from "../dist/src/index.js";
+import { defaultMechanisms, Mind } from "../dist/src/index.js";
+import { readingMechanism } from "../dist/src/mind/mechanisms/reading.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { rng } from "../dist/src/vec.js";
 
@@ -167,11 +168,12 @@ function makersWorld(seed) {
   };
 }
 
-async function inWorlds(seeds, check, kind, draw = world) {
+async function inWorlds(seeds, check, kind, draw = world, mechanisms) {
   await Promise.all(seeds.map(async (seed) => {
     const w = draw(seed, kind);
     const mind = new Mind({
       seed: 7,
+      mechanisms,
       store: new SQliteStore({ path: ":memory:" }),
     });
     await mind.ingest(w.items);
@@ -619,5 +621,40 @@ test("192.16 what was told is told beside what never was", async () => {
       toldWorld,
     );
     assert.ok(asked >= 15 && 10 * right >= 9 * asked, `${right} of ${asked}`);
+  }
+});
+
+// Asked what it was never told, a thing is not told what it was: whichever side of it
+// the question asks on, whether or not anything was asked so before, and whoever
+// answers (the judgement is one, and no mechanism's).
+test("192.17 a relation a thing was never told is not answered by another it was", async () => {
+  const at = defaultMechanisms.findIndex((f) => f() === readingMechanism);
+  const unread = defaultMechanisms.toSpliced(at, 1);
+  for (const before of [true, false]) {
+    for (const asked of [true, false]) {
+      for (const mechanisms of [defaultMechanisms, unread]) {
+        let never = 0;
+        await inWorlds(
+          [101, 102, 103],
+          async ({ facts, relations, ask }, respond) => {
+            for (const x of new Set(facts.map((f) => f.x))) {
+              const its = facts.filter((f) => f.x === x);
+              for (const r of relations) {
+                if (its.some((f) => f.r === r)) continue;
+                never++;
+                const question = ask({ r, x }), said = await respond(question);
+                for (const { fact } of its) {
+                  assert.ok(!said.includes(fact), `${question} ${said}`);
+                }
+              }
+            }
+          },
+          { before, asked },
+          toldWorld,
+          mechanisms,
+        );
+        assert.ok(never > 50);
+      }
+    }
   }
 });

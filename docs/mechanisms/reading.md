@@ -27,20 +27,33 @@ side, and none has to be refused the others.
 Where others are asked a relation the question writes whole, and a thing was
 never told it, that is a step too, and tells nothing (`untold`). It says its
 part of the question, so that part is no other thing's. How a relation only
-opens is how many do, and supposes nothing.
+opens is how many do, and supposes nothing; nor does one the question writes
+more than two windows away, for it is asked of what stands between
+(`the performer of song God (John Lennon Song)`, `test/153.5`).
+
+Chains that read the same of the question are ways to one reading, as each child
+is of `the child of the child of X`: `chainReach(W)` of them go on, first those
+that reached something the question writes, then the first told. What a question
+is read by therefore grows with what it asks, not with the facts of its things
+(`test/197.4`).
 
 ## The lightest set — `reading.ts`
 
 Chains are read together where they stand apart, or share what both are asked
-(`the director of A and B`, `test/192.12`), by a beam of 16 sets over the one
-ladder (`cost-model.md`):
+(`the director of A and B`, `test/192.12`), by a beam of `chainReach(W)` sets
+over the one ladder (`cost-model.md`):
 
 - `PASS` a byte no chain explains: where a chain's relation and thing stand, and
   where the question writes what a fact of it reached, which tells two things of
   one name apart (`test/192.15`);
-- `STEP` a thing named and a relation asked; two that share it ask it once;
-- a window more for each untold step: that a thing was never told something
-  stands on no edge.
+- `STEP` a thing named, asked of or reached, and a relation asked; two that
+  share it ask it once;
+- `PASS` a window more for each chain untold: that a thing was never told
+  something stands on no edge.
+
+That is the price the market is given too, and no less than the floor
+(`test/197.1`). Of two sets as light the one that tells more facts is read: an
+order, and no part of the price.
 
 Each byte is explained once. A name inside a longer one, a relation nearer
 another thing and a fact asked twice are therefore told of nobody, and a list, a
@@ -56,13 +69,10 @@ piece whatever the size of the store).
 
 What each chain ends in, once, in the question's order, joined as the corpus
 joins them; of a set that holds untold steps, what the others tell
-(`test/192.16`). Where the question asks it all of things never told it, and
-leaves nothing unread beside them, it says nothing, and that stands in the
-market as an answer does (`mechanism-market.md`, `test/192.9`).
-
-It is `whole` and `complete`: judged by everything the question writes, no
-licence is asked of it. A premise that explains more is still walked first, and
-gives way to it where it leads nowhere.
+(`test/192.16`). It declares the `steps` it took, and is judged by them as any
+mechanism that declares them (`licence.md`, `test/197.2`). Of things never told
+what is asked it offers nothing; that they never were is evidence of the
+response, which the judgement asks of every candidate (`test/192.9`, `192.17`).
 
 Floor: two `STEP`s, a thing and a relation. Registered after `cover`.
 Provenance: `reading`. Trace: `readWhole`, every chain and the set chosen.
@@ -73,7 +83,8 @@ Provenance: `reading`. Trace: `readWhole`, every chain and the set chosen.
   where `X` was never told a director and its country was, reads as
   `the director of the country of X`.
 - A relation nobody was asked, told only inside facts, is no relation here.
-- A thing the question names by a piece of its name is the one that piece is
-  learnt as (`Drive`, in `Auto Driver`).
+- A name never met is taken for a thing written inside it (`Service`, in
+  `Service for Ladies`): no measure of bytes tells the rest of a name from what
+  a question says beside one.
 - A thing the question names otherwise than it was learnt, and no form proposed
   tells of, is not read.

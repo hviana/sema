@@ -22,7 +22,10 @@ import { type Content, likeness, placed, WINDOW_MASS } from "../kernel.js";
 import { learntAt, windowIds } from "./canonical.js";
 import { Held } from "./held.js";
 import { type Licence, licence, licenceOfQuestion } from "./licence.js";
-import { type Span } from "./derivation.js";
+import type { FactStep } from "./chains.js";
+import { type Span, spanBytes, unexplainedSpans } from "./derivation.js";
+import { type Reading, readWhole } from "./reading.js";
+import { askedOfOthers } from "./relation.js";
 import { gistOf, read, resolve } from "./primitives.js";
 import {
   alignGraded,
@@ -226,6 +229,23 @@ export class Precomputed {
         ...roots.map((r) => r.anchor),
         ...this.rec.sites.flatMap((s) => contextsAsked(this.ctx, s.payload)),
       ];
+    });
+  }
+
+  private _reading?: Promise<Reading>;
+  /** What the question asks of the things it names, read whole (reading.ts): what
+   *  they were told that it asks, and what of it none of them ever was.  The things
+   *  are those recognition reads; only where they leave a window unread are those of
+   *  what is proposed looked for. */
+  reading(): Promise<Reading> {
+    return this._reading ??= this.shared("reading", async () => {
+      const { ctx, query } = this, reading = await readWhole(ctx, query);
+      const left = unexplainedSpans(query.length, reading.explained);
+      return spanBytes(left) < ctx.space.maxGroup ? reading : readWhole(
+        ctx,
+        query,
+        [...await this.proposed(), ...askedOfOthers(ctx, query, left)],
+      );
     });
   }
 
@@ -446,10 +466,12 @@ export interface MechanismResult {
    *  a chain goes past it or another topic joins it is the closure law's to
    *  say, from what the question still asks. */
   complete?: boolean;
-  /** Whether it is read of the question whole (reading.ts): what it was read off
-   *  was judged there, and with no bytes it says that what the question asks was
-   *  never told. */
-  whole?: boolean;
+  /** THE DERIVATIONS THIS ANSWER ENDS, where facts were followed one from another:
+   *  each starts at a thing the question names, and goes on from what the fact
+   *  before reached.  What a later step is read off, the question need not write;
+   *  the market checks every step instead, whoever declares it (chains.ts,
+   *  `follows`). */
+  steps?: ReadonlyArray<readonly FactStep[]>;
   /** A PIECE OF THE QUESTION: the answer depends on its one accounted stretch
    *  alone — it would be the same inside any question holding those bytes —
    *  so the decider may compose it with the question's other pieces

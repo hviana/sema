@@ -336,6 +336,9 @@ export interface DerivationState {
    *  ("this answer voices nothing"); omitted means the layer must re-recognise
    *  the product to decide for itself. */
   readonly used?: ReadonlySet<number>;
+  /** FOLLOWED — what of the question the steps it declares were asked by: it is
+   *  answered, where what is only priced may be owed still. */
+  readonly followed?: ReadonlyArray<Span>;
   /** THROUGH — the products this derivation stood on before this one, in order.
    */
   readonly through?: ReadonlyArray<Uint8Array>;
@@ -367,7 +370,8 @@ export interface Continuation {
 /** BORN — the state a grounding starts the derivation from.  It owes everything
  *  its product does not carry: the grounding PRICED the spans it accounts for,
  *  and pricing is not carrying, so one the product holds no window of stays
- *  owed, and a later transition pays it only by carrying it.  `common` is what
+ *  owed, and a later transition pays it only by carrying it; what a declared step
+ *  was asked by is answered, whether the product says it or not.  `common` is what
  *  the corpus holds everywhere and is nobody's debt: a step could claim to pay
  *  it by restating ` is `, which every fact holds. */
 export function born(
@@ -381,7 +385,11 @@ export function born(
   );
   return {
     ...grounded,
-    remainder: remainderOf(query.length, [...carried, ...common], W),
+    remainder: remainderOf(
+      query.length,
+      [...carried, ...grounded.followed ?? [], ...common],
+      W,
+    ),
   };
 }
 

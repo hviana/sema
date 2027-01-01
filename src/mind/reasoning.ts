@@ -6,6 +6,7 @@ import { rItem, rNode } from "./trace.js";
 
 import { bytesEqual, concat2, concatBytes, indexOf } from "../bytes.js";
 import { Held } from "./held.js";
+import type { Asked } from "./asked.js";
 import type { MindContext } from "./types.js";
 import { read, resolve } from "./primitives.js";
 import { phraseCap, twoQuanta } from "../geometry.js";
@@ -157,8 +158,11 @@ export function walkLayer(
   /** The facts the product tells, several where a step was taken from several
    *  parts of an answer, and what the answer writes before each. */
   let facts: Told[] = [];
-  /** What of the question no product has restated yet. */
-  let unsaid: { bytes: Uint8Array; index: WindowIndex } | null = null;
+  /** What of the question the grounding followed no step by: what it did asked for
+   *  what it says, and names no step past that. */
+  let left: readonly Span[] | undefined;
+  /** What of that no product has restated yet. */
+  let unsaid: Asked | null = null;
   const speak = (product: Uint8Array) => {
     products.push(product);
     spoken.push(windowIndex(offsetCanon(ctx, product), ctx.space.maxGroup));
@@ -184,6 +188,9 @@ export function walkLayer(
     const answer = d0.product;
     startedFrom = answer;
     facts = [{ bytes: answer, joint: NOTHING }];
+    left = d0.followed === undefined
+      ? undefined
+      : unexplainedSpans(query.length, d0.followed);
     speak(answer);
     // Echo guard: a query that is ITSELF a learnt continuation (some context's
     // answer) is being asked back at the system — hopping forward from it would
@@ -248,7 +255,16 @@ export function walkLayer(
   const namesOf = (id: number): number[] | null => {
     const asked = ctx._edgeAsked;
     if (asked === null) return null;
-    unsaid ??= { bytes: asked.bytes, index: unspoken(asked.index, spoken) };
+    unsaid ??= {
+      bytes: asked.bytes,
+      index: unspoken(
+        left === undefined
+          ? asked.index
+          : windowIndex(asked.bytes, ctx.space.maxGroup, left),
+        spoken,
+      ),
+      left,
+    };
     return namedContinuations(ctx, id, unsaid);
   };
 
@@ -325,7 +341,12 @@ export function walkLayer(
       );
     };
     const named = pivots.find((id) => stepFrom(id).named);
-    return { pivots, named, asked: named ?? pivots.find(tells) };
+    // What followed the facts step by step read what each asks: nothing less names one.
+    return {
+      pivots,
+      named,
+      asked: named ?? (left === undefined ? pivots.find(tells) : undefined),
+    };
   };
 
   const offer: Offer = async (d) => {
@@ -441,14 +462,15 @@ export function walkLayer(
         );
         return null;
       }
-      // Such a step could only carry, and nothing is owed: the law admits none
-      // of them, and none is read to be refused.
-      if (asked === undefined && closed(d)) {
+      // Such a step could only carry.  Where nothing is owed the law admits none of
+      // them, and none is read to be refused; and what was followed step by step, by
+      // what the question asks, goes on by nothing less: a window met by chance.
+      if (asked === undefined && (closed(d) || d.followed !== undefined)) {
         ctx.trace?.step(
           "pivotUnasked",
           [rItem(cur, "answer"), rNode(ctx, pivot, "pivot")],
           [],
-          "the derivation owes nothing and the question names no further step — not offered",
+          "the question names no further step, and nothing else is owed one — not offered",
         );
         return null;
       }

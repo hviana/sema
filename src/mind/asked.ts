@@ -57,6 +57,15 @@ export function eachMoreSpecific(
   );
 }
 
+/** What is asked: the bytes of the question, and the windows of them asked still; of a
+ *  walk, what of them its grounding left unexplained. */
+export interface Asked {
+  readonly bytes: Uint8Array;
+  readonly index: WindowIndex;
+  readonly several?: boolean;
+  readonly left?: readonly Span[];
+}
+
 export interface AskedEntry {
   named: number[] | null;
   /** The establishing contexts the question witnesses whole, each where it stands:
@@ -106,7 +115,7 @@ export function byUse(
   ctx: MindContext,
   id: number,
   nx: readonly number[],
-  asked: { bytes: Uint8Array; index: WindowIndex },
+  asked: Asked,
 ): AskedEntry {
   const whole = ctx._edgeAsked;
   // The question, whole or as what no product has restated yet (the walk's
@@ -327,7 +336,7 @@ export function witnessedEntry(
   ctx: MindContext,
   id: number,
   nx: readonly number[],
-  asked: { bytes: Uint8Array; index: WindowIndex },
+  asked: Asked,
 ): { entry: AskedEntry; score: number; contexts: number[] } | null {
   const none: AskedEntry = { named: null, spans: new Map() };
   const W = ctx.space.maxGroup;

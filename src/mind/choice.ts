@@ -1,6 +1,7 @@
 // choice.ts — which continuation of a form to follow, and whether one is followed at all.
 
 import {
+  type Asked,
   type AskedEntry,
   byUse,
   eachMoreSpecific,
@@ -202,7 +203,7 @@ function saidApart(
   ctx: MindContext,
   of: number,
   facts: readonly number[],
-  asked: { bytes: Uint8Array; index: WindowIndex },
+  asked: Asked,
 ): Map<number, Span[]> {
   const W = ctx.space.maxGroup, cap = phraseCap(asked.bytes.length, W);
   const open = indexedSpans(asked.bytes, asked.index, W);
@@ -464,7 +465,7 @@ function scaffoldingForm(
 export function namedContinuations(
   ctx: MindContext,
   id: number,
-  asked: { bytes: Uint8Array; index: WindowIndex },
+  asked: Asked,
 ): number[] | null {
   const nx = ctx.store.nextFirst(id, hubBound(ctx));
   if (nx.length === 0) return null;
@@ -504,7 +505,7 @@ function askedContinuations(
   ctx: MindContext,
   id: number,
   nx: readonly number[],
-  asked: { bytes: Uint8Array; index: WindowIndex },
+  asked: Asked,
 ): number[] | null {
   return askedEntry(ctx, id, nx, asked).named;
 }
@@ -542,7 +543,7 @@ function askedEntry(
   ctx: MindContext,
   id: number,
   nx: readonly number[],
-  asked: { bytes: Uint8Array; index: WindowIndex },
+  asked: Asked,
 ): AskedEntry {
   const memo = askedMemo.of(asked);
   // A pick made before the climb has run is provisional: a co-instance read
@@ -603,7 +604,7 @@ function askedContinuationsImpl(
   ctx: MindContext,
   id: number,
   nx: readonly number[],
-  asked: { bytes: Uint8Array; index: WindowIndex },
+  asked: Asked,
 ): AskedEntry {
   const W = ctx.space.maxGroup;
   const allowance = readAllowance(ctx);
