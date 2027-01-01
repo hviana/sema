@@ -300,7 +300,7 @@ export async function judge(
       !named.some(({ form }) => leads(form)) &&
       (used.length === 0 ||
         !used.every((id) => pre.held.asks(id, proposed))) &&
-      leavesMost(ctx, query, r.bytes, r.accounted)
+      await leavesMost(ctx, query, pre, r.bytes, r.accounted)
     ) return null;
     return settled(ctx, r, used, r.accounted, proposed, pre);
   }
@@ -351,7 +351,7 @@ export async function judge(
     forms.every((id) =>
       pre.held.spans(id).every(([s, e]) => framing(ctx, query.subarray(s, e)))
     ) &&
-    leavesMost(ctx, query, r.bytes, accounted)
+    await leavesMost(ctx, query, pre, r.bytes, accounted)
   ) return null;
   const ids = [...told.map((l) => l.id), ...cited];
   return settled(
@@ -400,15 +400,21 @@ function settled(
 }
 
 /** Whether what is accounted for leaves most of what the question says, its
- *  scaffolding aside, unexplained: the answer is no evidence as a whole. */
-function leavesMost(
+ *  scaffolding and what it tells aside, unexplained: the answer is no evidence as a
+ *  whole. */
+async function leavesMost(
   ctx: MindContext,
   query: Uint8Array,
+  pre: Precomputed,
   answer: Uint8Array,
   accounted: readonly Span[],
-): boolean {
+): Promise<boolean> {
+  const explained = [
+    ...accounted,
+    ...pre.held.tellings(await pre.proposed()),
+  ];
   if (
-    explainsMost(offsetCanon(ctx, query), accounted, scaffoldSpans(ctx, query))
+    explainsMost(offsetCanon(ctx, query), explained, scaffoldSpans(ctx, query))
   ) return false;
   ctx.trace?.step(
     "unexplained",

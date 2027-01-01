@@ -99,6 +99,13 @@ function toldWorld(seed, { before, asked = false, spelled = null }) {
           .join(" ")
       }?`,
     askOf: (r, inner) => `${c} ${b} ${of(r, of(inner.r, inner.x))}?`,
+    // Asked of what the turn before told, by the relation it was told of, or by none.
+    referTo: (r, s) => [
+      `${c} ${b} ${of(r, s)}?`,
+      `${and} ${of(r, s)}?`,
+      `${and} ${r}?`,
+      `${r}`,
+    ],
     // What two things lead to by one relation, asked another: in the words of one
     // thing, with words nothing told between, and with the first said of each.
     askOfBothOf: (r, s, x, y) => {
@@ -160,7 +167,14 @@ async function inWorlds(seeds, check, kind, draw = world) {
       store: new SQliteStore({ path: ":memory:" }),
     });
     await mind.ingest(w.items);
-    await check(w, (question) => mind.respondText(question));
+    await check(w, async (question, turns = []) => {
+      if (turns.length === 0) return mind.respondText(question);
+      const talk = mind.beginConversation();
+      for (const turn of turns) mind.addTurn(talk, turn);
+      const { response } = await mind.respondTurnText(talk, question);
+      mind.endConversation(talk);
+      return response;
+    });
     await mind.store.close();
   }));
 }
@@ -500,5 +514,37 @@ test("192.13 what two things lead to alike is asked one relation of together", a
       toldWorld,
     );
     assert.ok(10 * right >= 9 * asked, `${right} of ${asked}`);
+  }
+});
+
+// What a turn told is asked another relation in the next, and not named there: the
+// answer named it, where several other facts tell of it too.
+test("192.14 what the turn before told is asked of in the next", async () => {
+  for (const before of [true, false]) {
+    let asked = 0, right = 0;
+    await inWorlds(
+      [5, 17, 40, 61],
+      async ({ facts, ask, referTo }, respond) => {
+        const told = (x) => facts.filter((f) => f.x === x);
+        const turns = facts.flatMap((f) =>
+          facts.filter((g) => g.y === f.y).length < 3 ||
+            told(f.y).some(({ y }) => y === f.x)
+            ? []
+            : told(f.y).filter(({ r }) =>
+              r !== f.r && !told(f.x).some((g) => g.r === r)
+            ).slice(0, 1).map((g) => ({ f, g }))
+        );
+        for (const { f, g } of turns.slice(0, 5)) {
+          for (const q of referTo(g.r, f.r)) {
+            const answer = await respond(q, [ask(f), f.fact]);
+            asked++;
+            if (answer === g.fact) right++;
+          }
+        }
+      },
+      { before },
+      toldWorld,
+    );
+    assert.ok(asked >= 40 && 10 * right >= 9 * asked, `${right} of ${asked}`);
   }
 });

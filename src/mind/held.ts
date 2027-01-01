@@ -229,6 +229,7 @@ export class Held {
   private readonly owns: Found<Span[]> = new Map();
   private readonly contenders: Found<number | null> = new Map();
   private readonly verdicts: Found<number | null> = new Map();
+  private readonly telling = new Map<readonly number[], Span[]>();
 
   /** `question` is asked past what `answered` says already, and is a stretch of
    *  the one `within` reads. */
@@ -587,7 +588,7 @@ export class Held {
       if (y === null || y === x) continue;
       if (factOf(y) === x.fact || this.isOfOneThing(x.fact, factOf(y))) {
         told.push(...y.runs.map((r) => r.asked));
-      } else others.push(y);
+      } else if (y.fact !== undefined) others.push(y);
     }
     return sites.every(([s, e]) => {
       const least = told.reduce(
@@ -737,6 +738,7 @@ export class Held {
     if (within === undefined) return false;
     return within.answered === null && within.replaces(id) ||
       within.ofAnother(id, within.proposed) ||
+      within.isPiece(id, within.proposed) ||
       within.within?.lacks(id) === true;
   }
 
@@ -940,9 +942,14 @@ export class Held {
    *  B?`; `the country of B` is in `the country of A and B`. */
   private isToldBeside(id: number, proposed: readonly number[]): boolean {
     const x = this.at(id), { W, relations } = this;
-    if (x === null || x.fact === undefined) return false;
-    if (this.factsBeside([x.fact], proposed).length === 0) return false;
+    if (x === null) return false;
+    if (x.fact === undefined) return this.placesOfFact(id).length > 0;
     const { relation, thing } = relations.placesOf(x.fact);
+    const untold = unexplainedSpans(this.length, this.tellings(proposed));
+    if (relation.length > 0 && clipped(relation, untold).length === 0) {
+      return this.placesOfFact(x.fact).length === 0;
+    }
+    if (this.factsBeside([x.fact], proposed).length === 0) return false;
     const isAsked = proposed.some((y) => {
       const fact = this.at(y)?.fact;
       return fact !== undefined &&
@@ -951,7 +958,7 @@ export class Held {
         );
     });
     if (!isAsked) return false;
-    const share = this.shareOf([x.fact], proposed);
+    const share = this.sharedOut([x.fact], proposed);
     // Written whole, the relation is where it is: what is elsewhere like it is not.
     if (relation.length > 0) {
       return relation.every((at) => clipped([at], share).length === 0);
@@ -969,8 +976,20 @@ export class Held {
    *  them ({@link areTogether}).  What stands between the two is asked of
    *  the one that alone goes on outward into it, and else of either, but for a
    *  relation that is nearer the other ({@link AskedRelations.isNearer}).  What it
-   *  writes of the things asked together with them is none of it. */
+   *  writes of the things asked together with them is none of it, nor is what it tells
+   *  ({@link tellings}). */
   shareOf(of: readonly number[], proposed: readonly number[]): Span[] {
+    const told = this.tellings(proposed), share = this.sharedOut(of, proposed);
+    return told.length === 0 ? share : clipped(
+      share,
+      unexplainedSpans(this.length, told),
+    );
+  }
+
+  private sharedOut(
+    of: readonly number[],
+    proposed: readonly number[],
+  ): Span[] {
     const { relations } = this, all: Span = [0, this.length];
     const mine = of.flatMap((id) => relations.standsOf(id));
     const beside = mine.length === 0 ? [] : this.factsBeside(of, proposed);
@@ -1030,6 +1049,55 @@ export class Held {
     return share;
   }
 
+  /** Where the question writes whole a fact that tells a relation of its thing, and
+   *  a window more at least. */
+  private placesOfFact(fact: number): Span[] {
+    const bytes = offsetCanon(
+      this.ctx,
+      read(this.ctx, fact, this.length + 1),
+    );
+    return this.length - bytes.length < this.W ||
+        this.relations.placesOf(fact).relation.length === 0
+      ? []
+      : placesIn(this.asked, bytes);
+  }
+
+  /** WHAT THE QUESTION TELLS, and so asks nobody: each fact it writes whole, as a turn
+   *  before leaves it, and the relation that fact tells wherever it stands beside the
+   *  thing it is told of, or beside none.  There it names what the fact reached, where
+   *  that is asked another: `The mother of A is B. … the date of birth of the mother?`
+   *  asks no mother of B, and `… And the mother?` does. */
+  tellings(proposed: readonly number[]): Span[] {
+    const { relations } = this;
+    let tells = this.telling.get(proposed);
+    if (tells !== undefined) return tells;
+    const facts = [...new Set(proposed.flatMap((id) => this.at(id)?.fact ?? []))];
+    tells = facts.flatMap((fact) => {
+      const at = this.placesOfFact(fact);
+      if (at.length === 0) return [];
+      const past = ([s, e]: Span) => clipped([[s, e]], at).length === 0;
+      const others = facts.filter((other) => other !== fact);
+      // What it reached is asked another relation.
+      const isNamed = others.some((other) => {
+        const { relation, thing } = relations.placesOf(other);
+        return !relations.tellAlike(other, fact) && relation.some(past) &&
+          !this.isOfOneThing(other, fact) && thing.some((x) => !past(x));
+      });
+      const theirs = others.filter((other) => relations.tellAlike(other, fact))
+        .flatMap((other) => relations.standsOf(other))
+        .filter(({ whole, way }) => way !== 0 && past(whole))
+        .map(({ whole }) => whole);
+      return [
+        ...at,
+        ...relations.standsOf(fact).map(({ whole }) => whole),
+        ...(isNamed ? relations.placesOf(fact).relation : [])
+          .filter((r) => clipped([r], theirs).length === 0),
+      ];
+    });
+    this.telling.set(proposed, tells = unionSpans(tells));
+    return tells;
+  }
+
   /** What of the question `accounted` explains of what is asked of the forms `ids`:
    *  none of another thing, nor the relation told of them where that is of
    *  another, and all it writes where it asks what they are told. */
@@ -1039,10 +1107,12 @@ export class Held {
     proposed: readonly number[],
   ): Array<[number, number]> {
     const facts = ids.flatMap((id) => this.at(id)?.fact ?? []);
+    const told = this.tellings(proposed);
     if (facts.every((f) => this.factsBeside([f], proposed).length === 0)) {
-      return accounted.map(([s, e]) => [s, e]);
+      return [...accounted, ...told].map(([s, e]) => [s, e]);
     }
     return unionSpans([
+      ...told,
       ...this.lessOthers(
         clipped(
           [

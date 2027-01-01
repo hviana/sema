@@ -613,7 +613,9 @@ export async function compose(
       // inferred from the forms of the answer the question witnesses: an
       // order-free window witness takes `John II` for the question's `John III`.
       used: new Set<number>(
-        segs.flatMap((s) => s.rec && s.node !== undefined ? [s.node] : []),
+        segs.flatMap((s) =>
+          s.rec && s.node !== undefined && !restated.includes(s) ? [s.node] : []
+        ),
       ),
       // The derivation's DISCRETE work.  The bytes the chart could not
       // recognise are NOT priced here: they are exactly the spans `accounted`
