@@ -238,34 +238,40 @@ function saidApart(
       id,
       form,
       apart,
-      writes: unionSpans(
-        besides(form).flatMap(([s, e]) =>
-          indexedSpans(asked.bytes, windowIndex(form.subarray(s, e), W), W)
-        ),
-      ),
+      // Read when it is asked what they say, which of few facts is.
+      writes: undefined as Span[] | undefined,
       content: undefined as Content | undefined,
       asked: unionSpans([...runs.map(({ s, e }): Span => [s, e]), ...apart]),
       said: runs.map(({ s, e, at }): Span => [at, at + e - s]),
     };
   });
   type Fact = typeof told[number];
+  /** What `asked` writes of a fact beside the form itself. */
+  const writtenOf = (x: Fact): Span[] =>
+    x.writes ??= unionSpans(
+      besides(x.form).flatMap(([s, e]) =>
+        indexedSpans(asked.bytes, windowIndex(x.form.subarray(s, e), W), W)
+      ),
+    );
   /** How much `asked` says of what `x` says and `y` does not: a part of it whole,
    *  or only what is no chance, or nothing. */
   const past = (x: Fact, y: Fact): number => {
+    if (x.asked.length === 0) return 0;
     const parts = unexplainedSpans(
       x.form.length,
       orderedRuns(ctx, x.form, y.form).map(({ qs, qe }): Span => [qs, qe]),
     );
     if (
       parts.some((part) => {
-        // Weighed when it is asked what a part of it says, which few are.
+        if (clipped([part], x.said).length === 0) return false;
         const content = x.content ??= contentOf(x.form);
         const { held, owed } = standing(content, [part], x.said, damageLeaves);
         return held > 0 && held >= owed;
       })
     ) return 2;
-    return clipped(x.apart, unexplainedSpans(asked.bytes.length, y.writes))
-        .some(([s, e]) => e - s >= W)
+    return x.apart.length > 0 &&
+        clipped(x.apart, unexplainedSpans(asked.bytes.length, writtenOf(y)))
+          .some(([s, e]) => e - s >= W)
       ? 1
       : 0;
   };

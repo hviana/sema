@@ -437,11 +437,10 @@ function ascentOf(
   // counts no consumer reads).  So the climb may STOP the moment the answer
   // is decided:
   //   • a node whose prev fan-in alone exceeds √N decides it (its
-  //     predecessors are √N+ distinct contexts) — no read needed, prevCount
-  //     is an indexed O(1);
+  //     predecessors are √N+ distinct contexts);
   //   • distinct contexts crossing √N decides it.
   // Below every decision threshold the walk is EXACT — identical roots and
-  // contexts to the unbounded climb — because prevFirst(√N) IS the full prev
+  // contexts to the unbounded climb — because what is read IS the full prev
   // list whenever it does not decide, and the parents of a node are read to
   // their end.  Work is bounded by √N contexts × the climb's local structure,
   // never by the corpus.
@@ -463,7 +462,8 @@ function ascentOf(
     }
     // Read as they are: hardly a node is visited by two climbs.
     const hasNx = ctx.store.hasNext(x);
-    const pc = ctx.store.prevCount(x, bound + 1);
+    const follows = ctx.store.prevFirst(x, Math.min(bound, most) + 1);
+    const pc = follows.length;
     if (hasNx || pc > 0) {
       bearing[rooted++] = x;
       if (hasNx) ctxSeen.add(x);
@@ -480,9 +480,7 @@ function ascentOf(
         return false;
       }
       if (pc > most) return !(over = true);
-      if (pc > 0) {
-        for (const c of ctx.store.prevFirst(x, bound)) ctxSeen.add(c);
-      }
+      for (const c of follows) ctxSeen.add(c);
       if (ctxSeen.size > bound) {
         // decided
         if (ctx.trace) {
