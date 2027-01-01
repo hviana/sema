@@ -68,7 +68,7 @@ export function instancesAbove(
     const isInstance = (form: () => Uint8Array, x: number): boolean =>
       !met.has(x) && store.hasNext(x) && store.contentLen(x, cap + 1) <= cap &&
       coInstanceFrame(ctx, form(), index, asked) !== null;
-    holdersFrom(ctx, [{ id }], (form, x) => isInstance(form, x) ? x : null, {
+    holdersFrom(ctx, [id], (form, x) => isInstance(form, x) ? x : null, {
       maxBytes: cap,
       budget,
       limit: limit - met.size,

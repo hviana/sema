@@ -4,18 +4,19 @@ import { LifeMemo } from "../memo.js";
 import type { MindContext } from "./types.js";
 import { unexplainedSpans, unionSpans, windowSpans } from "./derivation.js";
 import { chainReach, phraseCap } from "../geometry.js";
-import { indexOf } from "../bytes.js";
-import { corpusN, hubBound, readAllowance } from "./scale.js";
+import { indexOf, latin1 } from "../bytes.js";
+import { corpusN, hubBound } from "./scale.js";
 import {
   contextsOf,
   edgeAncestors,
   formsHolding,
+  netAbove,
   rarestWindow,
   scaffolds,
   seedsOf,
   sharedReachMemo,
 } from "./traverse.js";
-import { holdersFrom } from "./holders.js";
+import { holdersFrom, type Seed, Writers } from "./holders.js";
 import { offsetCanon } from "./align.js";
 import { read } from "./primitives.js";
 import { windowAt, windowIds } from "./canonical.js";
@@ -121,7 +122,7 @@ function oldestContextsOf(
 ): number[] {
   return holdersFrom(
     ctx,
-    [{ id }],
+    [id],
     (_bytes, x) => x !== id && (!leadsOn || ctx.store.hasNext(x)) ? x : null,
     {
       maxBytes: Infinity,
@@ -180,29 +181,45 @@ export function heldElsewhere(
   const apart = (t: Uint8Array): boolean =>
     indexOf(t, pB, 0) < 0 && indexOf(pB, t, 0) < 0 &&
     indexOf(t, vB, 0) < 0 && indexOf(vB, t, 0) < 0;
-  // Proposed by the climb, decided by the bytes (`holdersFrom`).
-  const { found, exhausted } = holdersFrom(
-    ctx,
-    [...seeds.values()],
-    (bytes, y) => {
-      const next = ctx.store.nextFirst(y, hubBound(ctx));
-      const bears = told ? ctx.store.prevFirst(y, 1).length : next.length;
-      if (bears === 0 || next.includes(point) || next.includes(voiced)) {
-        return null;
-      }
-      const t = offsetCanon(ctx, bytes().subarray(0, cap));
-      return apart(t) && all.every((sp) => indexOf(t, sp, 0) >= 0) ? y : null;
-    },
-    {
-      maxBytes: cap,
-      budget: { n: seeds.size * readAllowance(ctx) },
-      alike: (bytes) => offsetCanon(ctx, bytes),
-      limit: 1,
-      visits: "holderVisits",
-    },
-  );
-  return found.length > 0 ? "held" : exhausted ? "saturated" : "apart";
+  const isOther = (y: number): boolean => {
+    const next = ctx.store.nextFirst(y, hubBound(ctx));
+    const bears = told ? ctx.store.prevFirst(y, 1).length : next.length;
+    if (bears === 0 || next.includes(point) || next.includes(voiced)) {
+      return false;
+    }
+    const t = form(y);
+    return apart(t) && all.every((sp) => indexOf(t, sp, 0) >= 0);
+  };
+  const writers = writersAbove(ctx, [...seeds.values()]);
+  for (let i = 0;; i++) {
+    const y = writers.at(i);
+    if (y === undefined) return writers.exhausted ? "saturated" : "apart";
+    if (isOther(y)) return "held";
+  }
 }
+
+/** The forms that write one of the spans `seeds` are of, under the response's
+ *  equivalence, met once a response. */
+function writersAbove(ctx: MindContext, seeds: readonly Seed[]): Writers {
+  const met = ctx.climbMemo === null
+    ? new Map<string, Writers>()
+    : writersMemo.of(ctx.climbMemo);
+  const key = seeds.map(({ id, at, span }) => `${id}:${at}:${latin1(span)}`)
+    .join("\0");
+  let writers = met.get(key);
+  if (writers === undefined) {
+    writers = new Writers(
+      ctx,
+      seeds,
+      { n: netAbove(ctx, seeds.map(({ id }) => id)) },
+      (bytes) => offsetCanon(ctx, bytes),
+    );
+    met.set(key, writers);
+  }
+  return writers;
+}
+
+const writersMemo = new LifeMemo<Map<string, Writers>>(() => new Map());
 
 /** Per offset of `bytes`: 1 when the W-window there is one more than
  *  `readAllowance` learnt forms hold ({@link scaffolds}), else 0.  Memoised per
@@ -350,7 +367,7 @@ export function formsOpenedBy(
 
   // The forms learnt whole above the rarest window, proposed by the one ascent
   // (`holdersFrom`); the prefix guards decide them by their bytes.
-  return holdersFrom(ctx, [{ id: best }], (_bytes, id) => id, {
+  return holdersFrom(ctx, [best], (_bytes, id) => id, {
     maxBytes: Infinity,
     budget: { n: bound },
     limit: Infinity,

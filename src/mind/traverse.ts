@@ -737,11 +737,12 @@ function formsWriting(
     !bearing || ctx.store.hasNext(x) || ctx.store.prevCount(x, 1) > 0;
   return holdersFrom(
     ctx,
-    [{ ...window, span: form }],
+    [window.id],
     (_bytes, x) => x !== id && bears(x) && !own(x) ? x : null,
     {
       maxBytes: Infinity,
-      budget: { n: readAllowance(ctx) },
+      budget: { n: netAbove(ctx, [window.id]) },
+      spans: [{ ...window, span: form }],
       limit: most + 1,
       visits: "holderVisits",
     },
@@ -863,6 +864,15 @@ export function oldest(
  *  alone would call their every window so. */
 export function scaffolds(ctx: MindContext, id: number): boolean {
   return formsOf(ctx, id) === Infinity;
+}
+
+/** HOW MANY FORMS a walk above `ids` may read: all there are above one that tells
+ *  them apart, and a few of those above one that everyone writes, for more of them
+ *  would tell no more. */
+export function netAbove(ctx: MindContext, ids: readonly number[]): number {
+  const W = ctx.space.maxGroup, few = W * chainReach(W);
+  const all = Math.max(few, readAllowance(ctx));
+  return ids.reduce((n, id) => n + (scaffolds(ctx, id) ? few : all), 0);
 }
 
 /** THE RARITY of a reach: `ln(N/c)` for a climb that reached `c` of `N`

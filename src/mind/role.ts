@@ -173,7 +173,7 @@ function spelledOtherwise(
   let unread = false;
   const { found, exhausted } = holdersFrom(
     ctx,
-    seeds,
+    seeds.map(({ id }) => id),
     (bytes, x) => {
       const t = bytes();
       if (t.length > reach) unread = true;
@@ -186,6 +186,7 @@ function spelledOtherwise(
     {
       maxBytes: reach + 1,
       budget: { n: allowance * W },
+      spans: seeds,
       alike: (bytes) => offsetCanon(ctx, bytes),
       limit: 1,
       visits: "holderVisits",

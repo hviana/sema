@@ -199,7 +199,7 @@ export function junctionContainers(
   if (ctx.meter) ctx.meter.junctionWalks++;
   const { found, exhausted } = holdersFrom(
     ctx,
-    seeds,
+    seeds.map(({ id }) => id),
     (bytes, x): Junction | null => {
       const f = bytes();
       if (f.length > maxContainer) return null;
@@ -233,6 +233,7 @@ export function junctionContainers(
     {
       maxBytes: maxContainer,
       budget,
+      spans: seeds,
       limit: hubBound(ctx),
     },
   );

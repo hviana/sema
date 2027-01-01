@@ -22,8 +22,8 @@ import { indexedSpans, type WindowIndex, windowIndex } from "./evidence.js";
 import { holdersFrom } from "./holders.js";
 import { read, resolve } from "./primitives.js";
 import { decodeText } from "./rationale.js";
-import { readAllowance } from "./scale.js";
 import { rItem, rNode } from "./trace.js";
+import { netAbove } from "./traverse.js";
 import type { MindContext } from "./types.js";
 import { framing } from "./windows.js";
 
@@ -158,8 +158,8 @@ interface Reading {
  *  The forms proposed show it, where the question's gist met it; told of too many
  *  for the climb to propose, it is looked for too above the pieces of the question
  *  the memory shares with it, the longest first: the contexts that end in it, and
- *  the facts, which write it amid what the question does.  Past `readAllowance`
- *  forms a piece singles none out.  What stands above a piece is the question's,
+ *  the facts, which write it amid what the question does.  Above a piece that
+ *  singles none out a few are read ({@link netAbove}).  What stands above a piece is the question's,
  *  whatever was read for it: it is looked for once. */
 export class AskedRelations {
   private readonly cap: number;
@@ -385,7 +385,7 @@ export class AskedRelations {
     if (known !== undefined) return known;
     const { ctx, cap, asked, index } = this, W = ctx.space.maxGroup;
     const met = new Map<string, Relation>(), tried = new Map<string, number>();
-    holdersFrom(ctx, [{ id: piece }], (bytes, key) => {
+    holdersFrom(ctx, [piece], (bytes, key) => {
       if (ctx.store.contentLen(key, cap + 1) > cap) return null;
       // Whichever thing stands beside what both write, it is a relation or not: a
       // naming's reach of them tells.
@@ -402,8 +402,8 @@ export class AskedRelations {
       return null;
     }, {
       maxBytes: cap,
-      budget: { n: readAllowance(ctx) },
-      limit: 1,
+      budget: { n: netAbove(ctx, [piece]) },
+      limit: Infinity,
       visits: "holderVisits",
     });
     const found = [...met.values()];

@@ -102,11 +102,12 @@ class Rows {
  *  waits for the next that was learnt after it ({@link learntAt}).  What a reader
  *  is told is then the same wherever the cut fell, however soon it stops, and the
  *  climb is no longer than the forms told: a node older than the last of them is
- *  a piece of one of them. */
+ *  a piece of one of them.  `writes` says what a node is worth climbing for, and
+ *  null where no more is to be read. */
 export function* formsAbove(
   ctx: MindContext,
   seeds: readonly number[],
-  writes: (id: number) => Writes = () => ALL,
+  writes: (id: number) => Writes | null = () => ALL,
 ): Generator<number> {
   const { store } = ctx, page = chainReach(ctx.space.maxGroup);
   const cache = walkCache(ctx);
@@ -136,6 +137,7 @@ export function* formsAbove(
     if (met.has(id)) continue;
     met.add(id);
     const written = rows?.sure ? ALL : writes(id);
+    if (written === null) return;
     if (written === NONE) continue;
     const sure = written === ALL;
     if (store.learntWhole(id)) {
@@ -151,12 +153,82 @@ export function* formsAbove(
   while (short.size > 0) yield short.pop()!.value;
 }
 
-/** A node a walk begins from: one that whatever is sought holds; and, where it is
- *  sought for a span, that span and where in it the node stands. */
+/** THE FORMS LEARNT WHOLE THAT WRITE what is sought, in no order: each way is
+ *  climbed to its end before another is begun.  Where one decides, that it is
+ *  there is all a reader asks, and what everyone writes is met in a few steps. */
+function* formsUp(
+  ctx: MindContext,
+  seeds: readonly number[],
+  writes: (id: number) => Writes | null,
+): Generator<number> {
+  const { store } = ctx, page = chainReach(ctx.space.maxGroup);
+  const cache = walkCache(ctx), met = new Set<number>();
+  const ways = [new Rows(() => [...seeds], seeds.length + 1, false)];
+  for (let way = ways.at(-1); way !== undefined; way = ways.at(-1)) {
+    const id = way.next();
+    if (id === undefined) ways.pop();
+    if (id === undefined || met.has(id)) continue;
+    met.add(id);
+    const written = way.sure ? ALL : writes(id), sure = written === ALL;
+    if (written === null) return;
+    if (written === NONE) continue;
+    if (sure && store.learntWhole(id)) yield id;
+    if (!isIndexed(ctx, id)) continue;
+    ways.push(
+      new Rows((n) => containersOf(ctx, cache, id, n), page, sure),
+      new Rows((n) => store.parentsFirst(id, n), page, sure),
+    );
+  }
+}
+
+/** THE FORMS THAT WRITE a span, met once a response whoever asks, and only as far
+ *  as the one that asks for most: who holds it is the same for every reader, and
+ *  what each makes of a holder is its own. */
+export class Writers {
+  private readonly forms: number[] = [];
+  private ended = false;
+  private readonly walk: Generator<number>;
+  constructor(
+    private readonly ctx: MindContext,
+    seeds: readonly Seed[],
+    private readonly budget: { n: number },
+    alike: (bytes: Uint8Array) => Uint8Array,
+  ) {
+    this.walk = formsUp(
+      ctx,
+      seeds.map(({ id }) => id),
+      (id) => budget.n-- > 0 ? writesOf(ctx, seeds, id, alike) : null,
+    );
+  }
+  /** The `i`-th of them, or undefined past the last one met. */
+  at(i: number): number | undefined {
+    const { meter } = this.ctx;
+    if (this.forms.length <= i && !this.ended) {
+      if (meter) meter.timeSync("holders", () => this.meet(i));
+      else this.meet(i);
+    }
+    return this.forms[i];
+  }
+  private meet(i: number): void {
+    while (this.forms.length <= i) {
+      const { done, value } = this.walk.next();
+      if (this.ended = done === true || this.budget.n-- <= 0) return;
+      if (this.ctx.meter) this.ctx.meter.holderVisits++;
+      this.forms.push(value);
+    }
+  }
+  /** Whether the net ran out before the last of them was met. */
+  get exhausted(): boolean {
+    return this.budget.n < 0;
+  }
+}
+
+/** A node a walk begins from, the span sought by it, and where in it the node
+ *  stands. */
 export interface Seed {
   readonly id: number;
-  readonly span?: Uint8Array;
-  readonly at?: number;
+  readonly span: Uint8Array;
+  readonly at: number;
 }
 
 /** What a node writes of what is sought: nothing, a part that what holds it may
@@ -178,8 +250,7 @@ function writesOf(
   if (ctx.meter) ctx.meter.piecesRead++;
   const node = alike(read(ctx, id)), W = ctx.space.maxGroup;
   let most: Writes = NONE;
-  for (const { span, at = 0 } of seeds) {
-    if (span === undefined) return ALL;
+  for (const { span, at } of seeds) {
     const sought = alike(span), seed = sought.subarray(at, at + W);
     for (
       let o = indexOf(node, seed, 0);
@@ -207,7 +278,9 @@ export interface HolderWalk {
   readonly budget: { n: number };
   /** Holders that decide the walk. */
   readonly limit: number;
-  /** The equivalence the spans sought are written under. */
+  /** The spans sought, where whatever does not write one is no holder. */
+  readonly spans?: readonly Seed[];
+  /** The equivalence they are written under. */
   readonly alike?: (bytes: Uint8Array) => Uint8Array;
   /** The meter's name for one form read. */
   readonly visits?: "junctionPops" | "holderVisits";
@@ -220,7 +293,7 @@ export interface HolderWalk {
  *  first. */
 export function holdersFrom<T>(
   ctx: MindContext,
-  seeds: readonly Seed[],
+  seeds: readonly number[],
   decide: (bytes: () => Uint8Array, id: number) => T | null,
   walk: HolderWalk,
 ): { found: T[]; exhausted: boolean } {
@@ -231,18 +304,21 @@ export function holdersFrom<T>(
 
 function held<T>(
   ctx: MindContext,
-  seeds: readonly Seed[],
+  seeds: readonly number[],
   decide: (bytes: () => Uint8Array, id: number) => T | null,
   walk: HolderWalk,
 ): { found: T[]; exhausted: boolean } {
   const cache = walkCache(ctx);
   const found: T[] = [];
-  const { budget, alike = (b) => b } = walk;
-  const sought = seeds.some(({ span }) => span !== undefined);
+  const { budget, spans, alike = (b) => b } = walk;
   // A piece read counts as a form does: a window many hold is left in time.
-  const writes = (id: number): Writes =>
-    !sought ? ALL : budget.n-- > 0 ? writesOf(ctx, seeds, id, alike) : NONE;
-  for (const x of formsAbove(ctx, seeds.map(({ id }) => id), writes)) {
+  const writes = (id: number): Writes | null =>
+    spans === undefined
+      ? ALL
+      : budget.n-- > 0
+      ? writesOf(ctx, spans, id, alike)
+      : null;
+  for (const x of formsAbove(ctx, seeds, writes)) {
     if (budget.n-- <= 0) return { found, exhausted: true };
     if (ctx.meter) ctx.meter[walk.visits ?? "junctionPops"]++;
     let f: Uint8Array | undefined;
