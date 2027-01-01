@@ -66,7 +66,6 @@ export interface Judged extends MechanismResult {
  *  to say the same in other words (`rewordedWholes`). */
 async function isTheQuestion(
   ctx: MindContext,
-  query: Uint8Array,
   pre: Precomputed,
   id: number,
 ): Promise<boolean> {
@@ -89,7 +88,7 @@ export async function licenceOfQuestion(
   pre: Precomputed,
   id: number,
 ): Promise<Licence | null> {
-  if (!await isTheQuestion(ctx, query, pre, id)) return null;
+  if (!await isTheQuestion(ctx, pre, id)) return null;
   return {
     id,
     held: pre.held,
@@ -180,7 +179,6 @@ export function licence(
  *  (`answersOtherQuestions`). */
 function isNamed(
   ctx: MindContext,
-  query: Uint8Array,
   pre: Precomputed,
   proposed: readonly number[],
   told: boolean,
@@ -256,6 +254,8 @@ export async function judge(
   pre: Precomputed,
   candidate: MechanismResult,
 ): Promise<Judged | null> {
+  // What read the question whole has judged each thing and each fact by it.
+  if (candidate.whole) return candidate;
   const scaffold = scaffoldSpans(ctx, query);
   const r: MechanismResult = scaffold.length === 0 ? candidate : {
     ...candidate,
@@ -277,7 +277,7 @@ export async function judge(
       indexOf(r.bytes, said, 0) >= 0 && indexOf(query, said, 0) < 0;
   };
   for (const n of named) {
-    if (isNamed(ctx, query, pre, await pre.proposed(), tells(n.form), n)) {
+    if (isNamed(ctx, pre, await pre.proposed(), tells(n.form), n)) {
       continue;
     }
     ctx.trace?.step(
@@ -300,9 +300,9 @@ export async function judge(
       !named.some(({ form }) => leads(form)) &&
       (used.length === 0 ||
         !used.every((id) => pre.held.asks(id, proposed))) &&
-      await leavesMost(ctx, query, pre, r.bytes, r.accounted)
+      leavesMost(ctx, query, r.bytes, r.accounted)
     ) return null;
-    return settled(ctx, r, used, r.accounted, proposed, pre);
+    return settled(r, used, r.accounted, proposed, pre);
   }
   // The question itself leads to it, and nothing past it is asked.
   if (forms.every(leads)) {
@@ -318,7 +318,7 @@ export async function judge(
   ) {
     return isUnasked(ctx, query, pre, r.bytes, forms)
       ? null
-      : settled(ctx, r, forms, r.accounted, await pre.proposed(), pre);
+      : settled(r, forms, r.accounted, await pre.proposed(), pre);
   }
   const told: Licence[] = [], cited: number[] = [];
   for (const id of forms) {
@@ -349,13 +349,13 @@ export async function judge(
   // this one's as what stands on no form is.
   if (
     forms.every((id) =>
-      pre.held.spans(id).every(([s, e]) => framing(ctx, query.subarray(s, e)))
-    ) &&
-    await leavesMost(ctx, query, pre, r.bytes, accounted)
+      pre.held.spans(id).every(([s, e]) =>
+        framing(ctx, query.subarray(s, e), 2)
+      )
+    ) && leavesMost(ctx, query, r.bytes, accounted)
   ) return null;
   const ids = [...told.map((l) => l.id), ...cited];
   return settled(
-    ctx,
     r,
     ids,
     accounted,
@@ -366,55 +366,35 @@ export async function judge(
 }
 
 /** A candidate as what the question asks past the forms `ids` leaves it: an
- *  answer, or a premise; of several things not asked together it is a premise of
- *  none, since each starts a derivation of its own.  It is asked of the question as
- *  it was read, where what is `accounted` for stands in that reading. */
+ *  answer, or a premise.  It is asked of the question as it was read, where what
+ *  is `accounted` for stands in that reading. */
 function settled(
-  ctx: MindContext,
   r: MechanismResult,
   ids: readonly number[],
   accounted: MechanismResult["accounted"],
   proposed: readonly number[],
   { held, onto }: Pick<Licence, "held" | "onto">,
   replaced = false,
-): Judged | null {
-  const own = onto === undefined
-    ? held.ownPlaces(ids, accounted, proposed)
-    : accounted.map((at) => onto(at) as [number, number]);
-  const premise = held.owes(ids, r.bytes, own, proposed);
-  if (premise && held.ofSeveral(ids, own, proposed)) {
-    ctx.trace?.step(
-      "askedApart",
-      ids.map((id) => rNode(ctx, id, "form")),
-      [rItem(r.bytes, "answer")],
-      "refused — what is left is asked of one of these things alone, and each starts a derivation of its own",
-    );
-    return null;
-  }
-  return {
-    ...r,
-    accounted: onto === undefined ? own : accounted,
-    premise,
-    replaced: premise || replaced,
-  };
+): Judged {
+  const premise = held.owes(
+    ids,
+    r.bytes,
+    onto === undefined ? accounted : accounted.map(onto),
+    proposed,
+  );
+  return { ...r, accounted, premise, replaced: premise || replaced };
 }
 
 /** Whether what is accounted for leaves most of what the question says, its
- *  scaffolding and what it tells aside, unexplained: the answer is no evidence as a
- *  whole. */
-async function leavesMost(
+ *  scaffolding aside, unexplained: the answer is no evidence as a whole. */
+function leavesMost(
   ctx: MindContext,
   query: Uint8Array,
-  pre: Precomputed,
   answer: Uint8Array,
   accounted: readonly Span[],
-): Promise<boolean> {
-  const explained = [
-    ...accounted,
-    ...pre.held.tellings(await pre.proposed()),
-  ];
+): boolean {
   if (
-    explainsMost(offsetCanon(ctx, query), explained, scaffoldSpans(ctx, query))
+    explainsMost(offsetCanon(ctx, query), accounted, scaffoldSpans(ctx, query))
   ) return false;
   ctx.trace?.step(
     "unexplained",

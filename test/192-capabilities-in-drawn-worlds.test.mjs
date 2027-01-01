@@ -64,8 +64,12 @@ function world(seed, { wide = false } = {}) {
 
 /** A world of things told of one another, by their name and by what is told of
  *  them, and a third of it `asked` besides.  The relation stands `before` the thing, or after, and
- *  all end alike (`father`, `mother`). */
-function toldWorld(seed, { before, asked = false, spelled = null }) {
+ *  all end alike (`father`, `mother`).  With `twins` a third of it is told again of another thing
+ *  of that name. */
+function toldWorld(
+  seed,
+  { before, asked = false, spelled = null, twins = false },
+) {
   const { next, pick, word } = drawing(seed);
   const things = Array.from({ length: 24 }, () => `${word(2)} ${word(3)}`);
   const end = word(2), relations = [1, 2, 3].map(() => word(2) + end);
@@ -84,6 +88,10 @@ function toldWorld(seed, { before, asked = false, spelled = null }) {
       return { r, x, y, fact: `${of(r, x)} ${b} ${y}.` };
     })
   );
+  for (const { r, x, y } of twins ? facts.filter((_, i) => i % 3 === 0) : []) {
+    const other = pick(things.filter((t) => t !== x && t !== y));
+    facts.push({ r, x, y: other, fact: `${of(r, x)} ${b} ${other}.` });
+  }
   const ask = ({ r, x }) => `${c} ${b} ${of(r, x)}?`, and = word(1);
   // What a question says between a relation and its things, and nothing told does.
   const far = `${word(3)} ${word(2)} ${word(3)}`;
@@ -554,5 +562,62 @@ test("192.14 what the turn before told is asked of in the next", async () => {
       toldWorld,
     );
     assert.ok(asked >= 40 && 10 * right >= 9 * asked, `${right} of ${asked}`);
+  }
+});
+
+// Two things of one name are told apart by what one of them leads to, where the
+// question writes that too: what is asked past it is asked of that one.
+test("192.15 of two things of one name, the one meant is the one that leads to what is written", async () => {
+  for (const before of [true, false]) {
+    let asked = 0, right = 0;
+    await inWorlds(
+      [5, 17, 40, 61],
+      async ({ facts, askOf }, respond) => {
+        for (const f of facts) {
+          const twin = facts.find((g) =>
+            g !== f && g.x === f.x && g.r === f.r && g.y !== f.y
+          );
+          // Each leads on by the relation asked, and once.
+          const past = (x) => facts.filter((g) => g.x === x && g.r !== f.r);
+          const g = twin &&
+            past(f.y).find(({ r, x }) =>
+              [x, twin.y].every((t) =>
+                facts.filter((h) => h.x === t && h.r === r).length === 1
+              )
+            );
+          if (!g || g.y === f.x) continue;
+          asked++;
+          if (await respond(`${askOf(g.r, f)} (${f.y})`) === g.fact) right++;
+        }
+      },
+      { before, twins: true },
+      toldWorld,
+    );
+    assert.ok(asked >= 10 && 10 * right >= 9 * asked, `${right} of ${asked}`);
+  }
+});
+
+// A question asks a thing what it was told and what only others were: the first is
+// told, and the other is answered with nobody else's.  Where what it was
+// told leads to was told the other, the bytes do not say which is asked (reading.md).
+test("192.16 what was told is told beside what never was", async () => {
+  for (const before of [true, false]) {
+    let asked = 0, right = 0;
+    await inWorlds(
+      [5, 17, 40],
+      async ({ facts, relations, askBoth }, respond) => {
+        for (const f of facts) {
+          const untold = relations.find((r) =>
+            !facts.some((g) => [f.x, f.y].includes(g.x) && g.r === r)
+          );
+          if (untold === undefined) continue;
+          asked++;
+          if (await respond(askBoth(untold, f)) === f.fact) right++;
+        }
+      },
+      { before },
+      toldWorld,
+    );
+    assert.ok(asked >= 15 && 10 * right >= 9 * asked, `${right} of ${asked}`);
   }
 });

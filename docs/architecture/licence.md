@@ -26,9 +26,9 @@ asks:
   accounting: unless the question asks every form it speaks for (`used`), or
   names the one whose fact it is, it explains most of the question
   (`explainsMost`), frame aside, or it is refused. So does what was read off
-  forms of which the question writes frame alone, as any does: `What`, or the
-  song `He` in `the performer of …` (`test/190.45`, `test/154.28`). A computed
-  piece owes none of it;
+  forms of which the question writes frame alone, but for a window, as any does:
+  `What`, or the song `He` in `the performer of …` (`test/190.45`,
+  `test/154.28`). A computed piece owes none of it;
 - an answer that `AGREEMENT` forms or more lead to alike is the corpus's for any
   filler, and none of them has to be the question's (`reference.md`), where what
   the question writes something else in place of is another thing in each
@@ -40,6 +40,9 @@ The composition stands only on licensed sites (`compose`), so one refused topic
 does not take the others with it. What named the step from a form to what it
 leads to is accounted with it (`stepEvidence`, `evidence.md`); read backwards,
 to what leads to it, a form accounts for nothing.
+
+**What read the question whole** (`MechanismResult.whole`, `reading.md`) judged
+each thing and each fact by all the rest: it is an answer as it stands.
 
 **The question itself** (`licenceOfQuestion`). The form the question's bytes are
 is the question, and no other is. Where it is none that leads on, a form is when
@@ -74,34 +77,19 @@ when it says more of it than against it:
   thing, and putting one there is: where nothing is put, some of what is its own
   is enough, and a form written whole but for damage gives way to none that is
   not (`test/190.39`). A form the question writes only inside a longer one it
-  writes whole, wherever it does, is that one's piece (`Held.isPiece`,
-  `test/154.28`), and so is one it writes only inside what it shares with how
-  two others at least are asked or told, but for what those facts reached, or
-  writes only there the thing it is of, where nothing told of the form writes
-  more (`The Place`, a film, asked in no `the place of birth of`; `test/192.8`),
-  and so is one of which it writes, but for frame, what it asks of the thing of
-  another: `director`, of a talk about films. What a form inherits makes it no
-  less a rival;
+  writes whole, in one place, is that one's piece (`Held.isPartOf`,
+  `test/154.28`), and what a form inherits makes it no less a rival;
 - **past what better readings explain**: pieces of two questions make up a third
   form that neither of them is (`test/190.3`), nor is one asked where, but for
-  what only their words name, another thing stands in its place. What is told of
-  one thing with a better one is asked beside it for what it alone says, the
-  thing being named for both (`Held.askedBeside`, `test/192.6`);
+  what only their words name, another thing stands in its place;
 - **alone in the store**: of a form the question leaves a part of out, no other
   experience, proposed or not, says together what it says (`Held.quotes`,
   `heldElsewhere`). `Habsburg` names the one Habsburg a small store knows, and
   none of several (`test/190.37`);
-- **not of what its fact tells** of another: `The composer of Lover is R.`
-  answers of what R is the composer, and not `the composer of R`, which writes
-  him where the fact has `Lover` (`AskedRelations.isTurned`, `test/192.9`);
 - and **not of another thing** (`Held.ofAnother`): it puts no two parts of what
   the form is about each in the other's place (`test/190.41`), nor, in the place
   of a window of what is the form's own, what a rival says there, or any part of
-  it where that rival is written in full (`test/190.36`);
-- nor of **what another fact reaches** (`Held.isOfReached`):
-  `the father of the
-  mother of X` parts what `The father of X is Y.` says
-  together, and goes on as X's `mother` is told, up to X (`test/192.5`).
+  it where that rival is written in full (`test/190.36`).
 
 Other words that lose nothing of the form's own ask it another way.
 
@@ -142,52 +130,22 @@ question asks on past it, and a premise is owed whole (`test/160.11`): the
 `Where was the director of the film Halverin born?` (`test/160.7`). What counts
 is what stands past the forms read, what they answer, what other forms it asks
 explain, and what is written of another told alike, which is how this is asked
-too (`test/190.40`), but for what that one's fact says again: who was born in
-Paris is no answer to who died there. The question asks on:
+too (`test/190.40`). Trace `owes`. The question asks on:
 
 - of one form it only names, in less than two windows of what that is told of:
   there the question starts;
 - of one that several things are told of, where it goes on two windows or more
   and names none of them (`namedContinuations`);
-- where what stands on **both** sides of the forms, and next to nothing the
-  question tells, is known to the store and says more than they leave unsaid; on
-  one side alone it may be an address (`Please tell me: …`), and between two it
-  is how the second is asked;
+- where more than one part of what stands round the forms is known to the store
+  and says more than they leave unsaid. One alone may be an address
+  (`Please tell me: …`), what any question writes parts none in two, and what
+  stands between two forms is how the second is asked, or joins them;
 - where what is left is how another experience asks of a thing of its own: that
   form with a gap, the forms read standing where its thing stood (`test/63`,
-  4.9);
-- where it is a **relation others are asked** (`AskedRelations`,
-  `src/mind/relation.ts`). A fact told of a thing alone and of that thing with
-  more (`Mary`, `Mary cause of death`) shows in what is more the relation, where
-  it says it again. The nearest gists are mostly told it of others; too many are
-  for the climb to propose it, so where they do not show it, it is looked for
-  above the pieces of the question's own fold. Written whole, it is owed where
-  any of it is left: `mother` is no damaged `father`. A form read of a thing the
-  question does not write is such a witness and explains nothing; one that says
-  only the relation (`Date of birth?`) leaves whose (`test/190.49`).
-
-`The father of Mary is Louis` is no answer to what Mary's cause of death is once
-the store tells anyone's, and a chain may tell the rest (`test/154.3`): each
-step is asked the same, and tells a relation whole or not at all.
-
-**Each thing asked of has its own share.** Of two things the question writes,
-what it asks of the one is no debt of the other (`test/192.10`): a relation is
-asked of what the nearer one leads to, in windows between, or, of two as near,
-of the one it goes on outward from (`AskedRelations.isNearer`). What stands
-between two is the share of the one that alone goes on outward into it, and else
-of either (`Held.shareOf`), so a relation beside neither is said once of both
-(`test/192.12`), and no form is asked by what is written of it only in another's
-share (`Held.isToldBeside`). A candidate explains what lies in its own
-(`Held.ownPlaces`). Things asked one relation alike are asked together what
-stands past them too, and their answer is one premise (`test/192.13`); of others
-it is none (`askedApart`): each starts a derivation of its own.
-
-**What the question tells, it asks nobody** (`Held.tellings`, trace `toldHere`).
-A fact it writes whole, as a turn before leaves it, is no answer and no debt,
-and its relation, said again beside no other thing, names what the fact reached,
-where that is asked something else: after `The mother of A is B.`,
-`the date of birth of the mother` is asked of B, and nobody B's mother
-(`test/192.14`).
+  4.9). `The father of Mary is Louis` is no answer to
+  `What is the cause of death
+  of Mary?` once the store tells anyone's cause of
+  death, and a chain may tell the rest (`test/154.3`).
 
 What the store never heard asks nothing that could be told, and no step owes it:
 a chain whose last hop is worded nowhere stops at the last fact it reaches. A
@@ -208,8 +166,7 @@ cut from (`Held.within`):
   (`test/37.9`);
 - it says no more than the whole does: what the whole writes in place of a part
   of a form is no less there, unless the premise the stretch goes on from says
-  it, a piece of a longer one there is no more here, and past a premise a form
-  of another thing there is of another here;
+  it, and past a premise a form of another thing there is of another here;
 - it recalls a piece of what is told, never of how others asked: a closing
   phrase cut from it is no topic (`test/37.2`).
 

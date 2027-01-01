@@ -25,6 +25,7 @@ import {
 } from "./traverse.js";
 import {
   indexedSpans,
+  isSaidIn,
   saysIn,
   type WindowIndex,
   windowIndex,
@@ -48,7 +49,6 @@ import { rNode } from "./trace.js";
 import { distinct, instancesOf, substituteAll } from "./match.js";
 import { canonResolve, foldNodes, read, resolve } from "./primitives.js";
 import { holdersFrom } from "./holders.js";
-import { isSaidIn } from "./relation.js";
 
 /** THE INSTANCES THE FOLD KEEPS BESIDE THE QUESTION.  What two instances write
  *  alike folds alike, so what the question's own tree has in the store stands
@@ -96,8 +96,7 @@ export function rewordedWholes(
     const id = resolve(ctx, bytes) ?? canonResolve(ctx, bytes);
     return id !== null && store.hasNext(id) ? id : null;
   };
-  const told = (fact: number): Uint8Array =>
-    read(ctx, fact, contextCap(ctx));
+  const told = (fact: number): Uint8Array => read(ctx, fact, contextCap(ctx));
   // One fact, or one that says all the other does.
   const isSame = (a: number, b: number): boolean =>
     a === b || isSaidIn(told(a), told(b), W) || isSaidIn(told(b), told(a), W);

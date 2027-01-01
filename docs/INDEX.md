@@ -59,6 +59,7 @@ memory), `caches.md` (every acceleration is a budget), `factored-machinery.md`
 | Mechanism           | Answers by                                                                    |
 | ------------------- | ----------------------------------------------------------------------------- |
 | `cover`             | composing the question from its recognised sites, by graph search             |
+| `reading`           | the facts its things are told, read together in one lightest derivation       |
 | `cast`              | carrying structure between woven forms: substitution, redirection, comparison |
 | `confluence`        | the thing where independent conditions, or two things' derivations, meet      |
 | `extraction`        | the span that stands in the question where a learnt answer stood in its own   |

@@ -21,11 +21,7 @@ import type {
 import { canonResolve, read, resolve } from "./primitives.js";
 import { twoQuanta } from "../geometry.js";
 import { bytesEqual, concatBytes, indexOf } from "../bytes.js";
-import {
-  answersOtherQuestions,
-  guidedFirst,
-  stepEvidence,
-} from "./choice.js";
+import { answersOtherQuestions, guidedFirst, stepEvidence } from "./choice.js";
 import { heldPoints } from "./points.js";
 import { hubBound } from "./scale.js";
 import { offsetCanon } from "./align.js";
@@ -321,9 +317,12 @@ function topics<S extends Site>(
     s.payload < 0 ? [] : stepEvidence(ctx, s.payload)
   );
   const names = (by: number, s: Site): boolean =>
-    spanBytes(unexplainedSpans(s.end - s.start, steps[by].map(
-      ([a, b]): Span => [a - s.start, b - s.start],
-    ))) < Math.min(ctx.space.maxGroup, s.end - s.start);
+    spanBytes(unexplainedSpans(
+      s.end - s.start,
+      steps[by].map(
+        ([a, b]): Span => [a - s.start, b - s.start],
+      ),
+    )) < Math.min(ctx.space.maxGroup, s.end - s.start);
   const kept = sites.filter((s, i) =>
     !sites.some((t, j) =>
       (t.end <= s.start || s.end <= t.start) && names(j, s) && !names(i, t)

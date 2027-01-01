@@ -39,7 +39,7 @@ Mental model, top to bottom:
 ```
 mechanisms.ts        the default registration: every mechanism is a factory, Sema's or not
 mind/pipeline.ts     grounding decider: mechanisms compete on one cost scale
-mind/mechanisms/*    cover · cast · confluence · extraction · reference · recall · prefix-completion
+mind/mechanisms/*    cover · reading · cast · confluence · extraction · reference · recall · prefix-completion
 mind/*               recognition, attention, match/project, evidence, closure, graph search, learning, rationale
 store.ts             AbstractStore: ALL DAG store domain logic
 store-sqlite.ts      the one concrete backend (thin SQL wrappers)
@@ -108,6 +108,7 @@ corpus-determined, not interchangeable (`determinism.md`).
 | Canonical windows                    | `src/mind/canonical.ts`                                                                                               |
 | Consensus climb + attention          | `src/mind/attention.ts`                                                                                               |
 | What answers the question            | `src/mind/licence.ts` (the judgement), `src/mind/held.ts` (what the question holds of a form)                         |
+| The question read whole              | `src/mind/reading.ts`, `src/mind/chains.ts`, `src/mind/tellings.ts`, `src/mind/relation.ts`                           |
 | Recognition / junction / resonance   | `src/mind/recognition.ts`, `src/mind/role.ts`, `src/mind/holders.ts`, `src/mind/junction.ts`, `src/mind/resonance.ts` |
 | Learning / ingestion                 | `src/mind/learning.ts`                                                                                                |
 | Rationale / trace / meter            | `src/mind/rationale.ts`, `src/mind/trace.ts`, `src/meter.ts`                                                          |

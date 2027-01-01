@@ -240,16 +240,14 @@ export async function counterfactualTransfer(
   // The substitute is named from its opening, past where the dominant is written,
   // which only leaves the place its answer had.  One of which the question writes
   // the opening alone is another question, unless its fact tells of what is
-  // written; a piece of a longer one names nothing; one it writes in full, and goes
-  // on past, asks for its own answer; and two written so, but for damage, or told
-  // the same way, are both asked of.
+  // written; one it writes in full, and goes on past, asks for its own answer;
+  // and two written so, but for damage, or told the same way, are both asked of.
   const redirected = held.goesPast(dominant.anchor) ? undefined : argmaxBy(
     pairs.filter(({ first, second, secondNamed }) => {
       if (
         first !== dominant ||
         !held.names(second.anchor, proposed, secondNamed) ||
         held.full(second.anchor) && held.asks(second.anchor, proposed) ||
-        held.isPiece(second.anchor, proposed) ||
         (held.writesAll(second.anchor)
           ? held.writesAll(dominant.anchor)
           : !held.toldOf(second.anchor, secondNamed))

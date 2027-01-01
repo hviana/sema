@@ -61,8 +61,10 @@ settles; its own document says why.
   covers a form, what a span says, what several readings add up to, and what a
   form may lose (`evidence.md`).
 - `Held` (`mind/held.ts`) and `judge` (`mind/licence.ts`): whether the question
-  asks a stored form, and whether that answers it (`licence.md`);
-  `AskedRelations` (`mind/relation.ts`): what others are asked.
+  asks a stored form, and whether that answers it (`licence.md`); `relationOf`,
+  `askedOfOthers` (`mind/relation.ts`): what a context asks of its thing, and
+  who is asked it; `readWhole` (`mind/reading.ts`), over `Tellings` and
+  `Chains`: the facts the question asks, read together (`reading.md`).
 - `closed`, `admissible`, `advance`, `closeOver`, `unexplainedSpans`
   (`mind/derivation.ts`): the closure law, its engine and its span algebra
   (`closure.md`).

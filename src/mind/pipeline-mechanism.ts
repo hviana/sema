@@ -446,6 +446,10 @@ export interface MechanismResult {
    *  a chain goes past it or another topic joins it is the closure law's to
    *  say, from what the question still asks. */
   complete?: boolean;
+  /** Whether it is read of the question whole (reading.ts): what it was read off
+   *  was judged there, and with no bytes it says that what the question asks was
+   *  never told. */
+  whole?: boolean;
   /** A PIECE OF THE QUESTION: the answer depends on its one accounted stretch
    *  alone — it would be the same inside any question holding those bytes —
    *  so the decider may compose it with the question's other pieces

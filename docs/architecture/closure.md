@@ -18,7 +18,7 @@ grounded answer asks this law and re-spells none of its conditions.
 | `fixed`     | a declared fixpoint: the producer built the answer, so no transition is offered     |
 | `premise`   | the question starts here and asks past it: a derivation may not end on it           |
 | `used`      | the anchors the product speaks for; an empty set declares that it voices nothing    |
-| `through`   | the products it stood on before this one, and those of what a fusion joined         |
+| `through`   | the products it stood on before this one, in order                                  |
 
 No identity field, frontier, producer or count: what the derivation _reached_ is
 the layer's, which holds the structure and hands the law its witnesses
@@ -46,13 +46,12 @@ no state is built by hand anywhere else (`test/137.7`).
   move. A layer declares a move where the question names the step
   (`evidence.md`), where the step tells a part of it nothing told yet, where the
   answer is a context nothing leads to, so what follows is the first the
-  question is told, and in a fusion. What a step may pay is the `share` of the
-  question asked of its own thing (`licence.md`).
+  question is told, and in a fusion.
 - **From a closed derivation only a move goes on.** Nothing is owed that could
   be carried, so a fact that is merely near extends no answer (`test/134.1`).
 - **A premise is no place to end** (`answers`). The market judges what is one
-  (`licence.md`); a step leaves it, unless the question still asks past what it
-  told (`Continuation.owes`).
+  (`licence.md`); any step leaves it, and where none does, what read the
+  question whole answers, if it stood (`reading.md`).
 - **The law owns no search, so it cannot prevent a cycle;** the layer, which
   holds the structure, does (`test/143`).
 
@@ -72,35 +71,26 @@ with two layers (`src/mind/reasoning.ts`):
   every part the answer tells side by side, less than two windows apart, and
   what they lead to stands joined as the parts were: the birthplace of
   `Mira Osk and Tomas Vell` is `Bergen and Graz`, a form like any other, which
-  leads on where the question names that step too. So is it by every fact asked
-  for together, whichever was grounded (`Held.factsAlong`): named of one, the
-  same is asked of the others, and one told only another relation worded like it
-  takes none (`test/195.5`). What answers another thing asked of the same one is
-  no step: `the director and country of X` asks no country of the director
-  (`test/192.6`); nor is what the question asks of another thing
-  (`test/192.10`). It ends when nothing is left to follow or owed, never at a
-  count. It does not re-enter what the grounding spoke for, nor what a mechanism
-  withheld (`spokenFor`), and does not start where the question is itself some
-  context's answer.
+  leads on where the question names that step too. It ends when nothing is left
+  to follow or owed, never at a count. It does not re-enter what the grounding
+  spoke for, nor what a mechanism withheld (`spokenFor`), and does not start
+  where the question is itself some context's answer.
 - **The fusion** (`fusionLayer`) makes one composed transition while the
   derivation is open. Each stretch of two quanta or more that the derivation did
-  not price, nor its steps say within their `share`, parted by what it did
-  unless any question writes it, is grounded by what the question asks besides
-  of the thing the answer is told of (`askedBeside`:
-  `the date of birth and the place of death of X`, `test/192.6`), of which a
-  window is enough, or by the whole market (`groundStretch`), and what that
-  leaves by the same rule, so each topic is grounded once. No vote admits a
-  topic: a stretch answers when it holds an experience, judged by the question
-  it was cut from (`licence.md`), a premise only beside what the rest of its
-  stretch grounds (`test/190.26`). Dropped are a topic that stands only on what
-  is already accounted for (`test/190.14`), a stretch the memory tells in one
-  form with what the answer stands on, which leads to that answer (`test/76`),
-  one the question goes on to say (`isSaid`) or the derivation came through
-  (`through`; `test/36`, `test/37`), and the words of a stretch that is asked
-  again (`test/190.28`). The pieces are joined in the question's order, each
-  standing where what it accounts for does (`placeOf`), and one that another
-  says in full is not said again. A stretch is given the walk alone: what it
-  leaves is the whole question's to ground.
+  not price, parted by what it did unless any question writes it, is grounded by
+  the whole market (`groundStretch`), and what that leaves by the same rule, so
+  each topic is grounded once. No vote admits a topic: a stretch answers when it
+  holds an experience, judged by the question it was cut from (`licence.md`), a
+  premise only beside what the rest of its stretch grounds (`test/190.26`).
+  Dropped are a topic that stands only on what is already accounted for
+  (`test/190.14`), a stretch the memory tells in one form with what the answer
+  stands on, which leads to that answer (`test/76`), one the question goes on to
+  say (`isSaid`) or the derivation came through (`through`; `test/36`,
+  `test/37`), and the words of a stretch that is asked again (`test/190.28`).
+  The pieces are joined in the question's order, each standing where what it
+  accounts for does (`placeOf`), and one that another says in full is not said
+  again. A stretch is given the walk alone: what it leaves is the whole
+  question's to ground.
 
 ## Where the law stops
 

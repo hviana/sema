@@ -54,6 +54,9 @@ export function spanBytes(spans: ReadonlyArray<Span>): number {
   return total;
 }
 
+/** Whether two spans share a byte. */
+export const meets = (a: Span, b: Span): boolean => a[0] < b[1] && b[0] < a[1];
+
 /** THE UNION of spans, sorted and merged wherever a span starts at most `join`
  *  bytes past the reach of those before it.  `join` is the one parameter every
  *  reading of "the same run" differs in: `0` merges touching spans, `W − 1`
@@ -357,13 +360,6 @@ export interface Continuation {
   /** What a move that carries none of the remainder accounts for, when it
    *  declares it; of one that carries, the law's own witness is used. */
   readonly explains?: ReadonlyArray<Span>;
-  /** What it leaves of the question is still owed: taken from a premise, it is
-   *  one. */
-  readonly owes?: boolean;
-  /** What of the question it may pay: it asks the rest of another thing. */
-  readonly share?: ReadonlyArray<Span>;
-  /** What else its product was reached through: the derivations it joins. */
-  readonly through?: ReadonlyArray<Uint8Array>;
   /** The transition's own moves, in ladder units. */
   readonly cost: number;
 }
@@ -422,9 +418,6 @@ export function admissible(
   // Every producer in the engine declares it true: the claim is what makes an
   // `Offer` answerable, never a way to end a walk (that is offering `null`).
   if (!t.contains) return null;
-  const owed = t.share === undefined
-    ? d.remainder
-    : clipped(d.remainder, t.share);
   // MOVES BEFORE CARRIES: a transition that DECLARES it moves is admitted on that
   // ground alone, and is not refused for the material it does not carry.
   if (t.reaches) {
@@ -433,7 +426,7 @@ export function admissible(
     // be consumed by, and it is read here by the SAME reading the carries
     // admission uses: one definition, so the law cannot be told a span it does
     // not hold.  A move that carries nothing consumes nothing.
-    const carried = carries(owed, t.product, query, W);
+    const carried = carries(d.remainder, t.product, query, W);
     if (carried !== null) return carried;
     return (t.explains ?? []).map((span) => ({ span }));
   }
@@ -447,7 +440,7 @@ export function admissible(
   // product writes it: `What is the capital of France?`, answered `Paris`, owes
   // nothing that `Paris is famous for its croissants` could pay with its ` is `.
   const unexplained = clipped(
-    owed,
+    d.remainder,
     unexplainedSpans(query.length, d.accounted),
   );
   return carries(
@@ -520,8 +513,7 @@ export function advance(
     remainder: carried.length === 0 ? d.remainder : drain(d.remainder, carried),
     cost: d.cost + t.cost,
     used: d.used,
-    through: [...(d.through ?? []), d.product, ...(t.through ?? [])],
-    ...(d.premise === true && t.owes === true ? { premise: true } : {}),
+    through: [...(d.through ?? []), d.product],
   };
 }
 

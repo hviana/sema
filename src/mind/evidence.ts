@@ -63,6 +63,21 @@ export function windowIndex(
   return index;
 }
 
+/** The windows of `index` (over `bytes`) that `spoken` does not hold — what
+ *  of the question no product of the derivation has restated yet.  The keys
+ *  keep their positions in `bytes`, so a witnessing span still names the
+ *  asker's bytes. */
+export function unspoken(
+  index: WindowIndex,
+  spoken: ReadonlyArray<WindowIndex>,
+): WindowIndex {
+  const out: WindowIndex = new Map();
+  for (const [key, at] of index) {
+    if (!spoken.some((s) => s.has(key))) out.set(key, at);
+  }
+  return out;
+}
+
 /** The spans of `bytes` whose windows `index` holds. */
 export function indexedSpans(
   bytes: Uint8Array,
@@ -202,4 +217,13 @@ export function survives(
     (held >= owed ||
       (all >= W && all - spanBytes(clipped(parts, said)) <=
           Math.max(least, all * DAMAGE)));
+}
+
+/** Whether `by` says all of `bytes`, in windows of it. */
+export function isSaidIn(
+  bytes: Uint8Array,
+  by: Uint8Array,
+  W: number,
+): boolean {
+  return spanBytes(indexedSpans(bytes, windowIndex(by, W), W)) === bytes.length;
 }

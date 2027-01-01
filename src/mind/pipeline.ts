@@ -16,7 +16,7 @@ import { PASS, STEP } from "./graph-search.js";
 import { resolve } from "./primitives.js";
 import { contentOf } from "../kernel.js";
 import { recognise } from "./recognition.js";
-import { askedBeside, fusionLayer, spokenFor, walkLayer } from "./reasoning.js";
+import { fusionLayer, spokenFor, walkLayer } from "./reasoning.js";
 import {
   answers,
   born,
@@ -208,7 +208,7 @@ export async function think(
    *  outweighs nothing, and is read where no answer stands. */
   let premise: Candidate | null = null;
   const consider = (c: Candidate, by = -1) => {
-    if (c.bytes.length === 0) return;
+    if (c.bytes.length === 0 && c.whole !== true) return;
     if (ctx.meter) ctx.meter.candidates++;
     stood.push({ c, by });
     if (c.premise === true) {
@@ -389,7 +389,7 @@ export async function think(
   const judged = async (proposals: MechanismResult[]): Promise<Judged[]> => {
     const out: Judged[] = [];
     for (const r of proposals) {
-      const j = r.bytes.length === 0
+      const j = r.bytes.length === 0 && r.whole !== true
         ? null
         : meter
         ? await meter.time("judge", () => judge(ctx, query, pre, r))
@@ -670,6 +670,11 @@ export async function think(
     return null;
   }
 
+  if (decided.bytes.length === 0) {
+    done(null, "what the question asks of its thing was never told");
+    return null;
+  }
+
   // Honesty density
   {
     const covered = query.length - unaccounted(decided.accounted);
@@ -696,19 +701,11 @@ export async function think(
   // second topic.
   //
   // The law says what a derivation is born owing (`born`); what the corpus holds
-  // everywhere is nobody's debt (windows.ts, `scaffoldExtents`), but what the
-  // question asks besides of the same thing is, and where the answer was exchanged
-  // for one the question owes in full.  PRICING is untouched: the ladder still
-  // charges every unexplained byte, because for a question made of nothing but
-  // scaffolding (`How are you today?`) covering those bytes IS the evidence.
-  // So is all it asks of another thing, past where it turns to that one.
-  const beside = (await askedBeside(ctx, pre, answer, decided))
-    .flatMap((id) => pre.held.spans(id));
-  const fact = resolve(ctx, answer);
-  const share: readonly Span[] = fact === null ||
-      unexplainedSpans(query.length, decided.accounted).length === 0
-    ? [[0, query.length]]
-    : pre.held.shareOf([fact], await pre.proposed());
+  // everywhere is nobody's debt (windows.ts, `scaffoldExtents`), but where the
+  // answer was exchanged for one the question owes in full.  PRICING is
+  // untouched: the ladder still charges every unexplained byte, because for a
+  // question made of nothing but scaffolding (`How are you today?`) covering
+  // those bytes IS the evidence.
   const state = born(
     {
       product: answer,
@@ -720,10 +717,7 @@ export async function think(
     },
     query,
     ctx.space.maxGroup,
-    decided.replaced === true ? [] : clipped(
-      clipped(scaffoldExtents(ctx, query), share),
-      unexplainedSpans(query.length, beside),
-    ),
+    decided.replaced === true ? [] : scaffoldExtents(ctx, query),
   );
   // WHAT THE CONSTRUCTION WITHHOLDS, at or above one quantum: the difference between
   // the remainder paid in full and the remainder paid by carrying.  Both readings
@@ -808,6 +802,19 @@ export async function think(
 
   // A premise of a stretch waits for what the rest of the stretch grounds.
   const waits = !answers(fused);
+  // One that led nowhere reads no more than what read the question whole.
+  const read = best as Candidate | null;
+  if (waits && read?.whole === true && read.bytes.length > 0) {
+    done(read.bytes, "the premise led to nothing: the question as it was read");
+    return {
+      bytes: read.bytes,
+      provenance: read.provenance as Provenance,
+      accounted: read.accounted,
+      through: [],
+      premise: false,
+      scaffolding: [],
+    };
+  }
   if (waits && within === undefined) {
     done(null, "the premise led to nothing the question still asks");
     return null;
