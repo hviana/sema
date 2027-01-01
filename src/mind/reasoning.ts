@@ -958,15 +958,16 @@ export function fusionLayer(
         if (g.length === 0) continue;
       }
       // Already answered: the question goes on to say it (an exchange's own
-      // reply, or a fact it stands on) or what it leads to (the asker states an
-      // answer, and `g` is what was asked), or a piece does, or the derivation
-      // came through it.
+      // reply, or a fact it stands on), tells it before, or says what it leads to
+      // (the asker states an answer, and `g` is what was asked), or a piece does,
+      // or the derivation came through it.
       const said = resolve(ctx, g);
       const answers = said === null
         ? []
         : ctx.store.nextFirst(said, hubBound(ctx));
       if (
         isSaid(ctx, query, g, a) ||
+        (said !== null && pre.held.isTold(said)) ||
         answers.some((n) =>
           isSaid(ctx, query, read(ctx, n, phraseCap(b - a, W) + 1), a)
         ) ||

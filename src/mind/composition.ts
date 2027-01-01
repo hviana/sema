@@ -592,11 +592,10 @@ export async function compose(
     // restated span contributes nothing to the composed answer, so it must
     // not be priced as if it did (PASS-carried bytes are priced already;
     // the diagnostic label reflects the same distinction).
-    const accounted: Array<[number, number]> = segs
-      .filter((s) => s.rec && !restated.includes(s))
-      .map((s) => [s.i, s.j]);
-    const reads = segs.flatMap((x) => {
-      if (!x.rec || x.node === undefined) return [];
+    const voiced = segs.filter((s) => s.rec && !restated.includes(s));
+    const accounted = voiced.map((s): [number, number] => [s.i, s.j]);
+    const reads = voiced.flatMap((x) => {
+      if (x.node === undefined) return [];
       const at = sites.find((s) => s.start === x.i && s.end === x.j);
       // A form written anew stands on those it was written from.
       return (at !== undefined
@@ -613,9 +612,7 @@ export async function compose(
       // inferred from the forms of the answer the question witnesses: an
       // order-free window witness takes `John II` for the question's `John III`.
       used: new Set<number>(
-        segs.flatMap((s) =>
-          s.rec && s.node !== undefined && !restated.includes(s) ? [s.node] : []
-        ),
+        voiced.flatMap(({ node }) => node ?? []),
       ),
       // The derivation's DISCRETE work.  The bytes the chart could not
       // recognise are NOT priced here: they are exactly the spans `accounted`

@@ -240,6 +240,16 @@ export class AskedRelations {
     return reach(others) < reach(facts);
   }
 
+  /** Whether a span of `form`, the bytes of the fact `id`, is what the fact reached:
+   *  none of the relation it tells, nor of its thing. */
+  isReached(id: number, form: Uint8Array, [from, to]: Span): boolean {
+    return this.relationsOf(id).some(({ relation, thing, fact }) =>
+      fact === id &&
+      [relation, thing].flatMap((part) => placesIn(form, part))
+        .every(([s, e]) => to <= s || e <= from)
+    );
+  }
+
   /** Where the question writes the thing a fact is told of, each place with the
    *  relation told of it that is nearest, less than two windows away. */
   standsOf(fact: number): Standing[] {

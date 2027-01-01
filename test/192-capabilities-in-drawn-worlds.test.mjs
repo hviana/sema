@@ -518,9 +518,17 @@ test("192.13 what two things lead to alike is asked one relation of together", a
 });
 
 // What a turn told is asked another relation in the next, and not named there: the
-// answer named it, where several other facts tell of it too.
+// answer named it, where several other facts tell of it too, and whatever things are
+// called what a question opens with, or a piece of a relation.
 test("192.14 what the turn before told is asked of in the next", async () => {
-  for (const before of [true, false]) {
+  for (
+    const kind of [
+      { before: true },
+      { before: false },
+      { before: true, asked: true },
+      { before: false, asked: true },
+    ]
+  ) {
     let asked = 0, right = 0;
     await inWorlds(
       [5, 17, 40, 61],
@@ -542,7 +550,7 @@ test("192.14 what the turn before told is asked of in the next", async () => {
           }
         }
       },
-      { before },
+      kind,
       toldWorld,
     );
     assert.ok(asked >= 40 && 10 * right >= 9 * asked, `${right} of ${asked}`);

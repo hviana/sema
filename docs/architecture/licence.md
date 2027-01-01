@@ -74,13 +74,14 @@ when it says more of it than against it:
   thing, and putting one there is: where nothing is put, some of what is its own
   is enough, and a form written whole but for damage gives way to none that is
   not (`test/190.39`). A form the question writes only inside a longer one it
-  writes whole, in one place, is that one's piece (`Held.isPiece`,
+  writes whole, wherever it does, is that one's piece (`Held.isPiece`,
   `test/154.28`), and so is one it writes only inside what it shares with how
-  two others at least are asked, or writes only there the thing it is of, where
-  nothing told of the form writes more (`The Place`, a film, asked in no
-  `the place of birth of`; `test/192.8`), and so is one of which it writes, but
-  for frame, what it asks of the thing of another: `director`, of a talk about
-  films. What a form inherits makes it no less a rival;
+  two others at least are asked or told, but for what those facts reached, or
+  writes only there the thing it is of, where nothing told of the form writes
+  more (`The Place`, a film, asked in no `the place of birth of`; `test/192.8`),
+  and so is one of which it writes, but for frame, what it asks of the thing of
+  another: `director`, of a talk about films. What a form inherits makes it no
+  less a rival;
 - **past what better readings explain**: pieces of two questions make up a third
   form that neither of them is (`test/190.3`), nor is one asked where, but for
   what only their words name, another thing stands in its place. What is told of
@@ -148,9 +149,10 @@ Paris is no answer to who died there. The question asks on:
   there the question starts;
 - of one that several things are told of, where it goes on two windows or more
   and names none of them (`namedContinuations`);
-- where what stands on **both** sides of the forms is known to the store and
-  says more than they leave unsaid; on one side alone it may be an address
-  (`Please tell me: …`), and between two it is how the second is asked;
+- where what stands on **both** sides of the forms, and next to nothing the
+  question tells, is known to the store and says more than they leave unsaid; on
+  one side alone it may be an address (`Please tell me: …`), and between two it
+  is how the second is asked;
 - where what is left is how another experience asks of a thing of its own: that
   form with a gap, the forms read standing where its thing stood (`test/63`,
   4.9);
@@ -171,17 +173,21 @@ step is asked the same, and tells a relation whole or not at all.
 **Each thing asked of has its own share.** Of two things the question writes,
 what it asks of the one is no debt of the other (`test/192.10`): a relation is
 asked of what the nearer one leads to, in windows between, or, of two as near,
-of the one it goes on outward from, past its relation as that is past its thing
-(`AskedRelations.isNearer`). What stands between two things is the share of the
-one that alone goes on outward into it, and else of either (`Held.shareOf`). So
-no form is asked by what the question writes of it only in another's share,
-where it asks this one something else (`Held.isToldBeside`): a relation said
-beside neither of two things is said once of both (`test/192.12`). A candidate
-explains what lies in its own share (`Held.ownPlaces`). Things asked one
-relation alike, beside each or once past them all, are asked together what
-stands past them too: it is in the share of each, less what is written of the
-rest, and their answer is one premise (`test/192.13`); of others it is none
-(`askedApart`): each starts a derivation of its own.
+of the one it goes on outward from (`AskedRelations.isNearer`). What stands
+between two is the share of the one that alone goes on outward into it, and else
+of either (`Held.shareOf`), so a relation beside neither is said once of both
+(`test/192.12`), and no form is asked by what is written of it only in another's
+share (`Held.isToldBeside`). A candidate explains what lies in its own
+(`Held.ownPlaces`). Things asked one relation alike are asked together what
+stands past them too, and their answer is one premise (`test/192.13`); of others
+it is none (`askedApart`): each starts a derivation of its own.
+
+**What the question tells, it asks nobody** (`Held.tellings`, trace `toldHere`).
+A fact it writes whole, as a turn before leaves it, is no answer and no debt,
+and its relation, said again beside no other thing, names what the fact reached,
+where that is asked something else: after `The mother of A is B.`,
+`the date of birth of the mother` is asked of B, and nobody B's mother
+(`test/192.14`).
 
 What the store never heard asks nothing that could be told, and no step owes it:
 a chain whose last hop is worded nowhere stops at the last fact it reaches. A
@@ -202,7 +208,8 @@ cut from (`Held.within`):
   (`test/37.9`);
 - it says no more than the whole does: what the whole writes in place of a part
   of a form is no less there, unless the premise the stretch goes on from says
-  it, and past a premise a form of another thing there is of another here;
+  it, a piece of a longer one there is no more here, and past a premise a form
+  of another thing there is of another here;
 - it recalls a piece of what is told, never of how others asked: a closing
   phrase cut from it is no topic (`test/37.2`).
 

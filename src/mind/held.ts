@@ -507,16 +507,19 @@ export class Held {
   }
 
   /** Whether all that the question writes of `x` is a piece of `y`, which it
-   *  writes whole, in order and in one place: `Feel` is not asked in `I'm Sorry
-   *  You Feel That Way`, nor `Grande?` in `Rio Grande?`, and `red` is, in `red then
-   *  circle`, whatever `red circle` leads to. */
+   *  writes whole, in order and with nothing between, as often as it does: `Feel` is
+   *  not asked in `I'm Sorry You Feel That Way`, nor `Grande?` in `Rio Grande?`, and
+   *  `red` is, in `red then circle`, whatever `red circle` leads to. */
   private isPartOf(x: Experience, y: Experience): boolean {
     if (
       x.form.length >= y.form.length || !this.saysMost(y, x) ||
       !this.isWhole(y.form, unionSpans(y.line.map((r) => r.form)))
     ) return false;
     const at = unionSpans(y.line.map((r) => r.asked), this.W - 1);
-    const past = clipped(x.written, unexplainedSpans(this.length, at));
+    const past = clipped(
+      x.written,
+      unexplainedSpans(this.length, [...at, ...placesIn(this.asked, y.form)]),
+    );
     return at.length === 1 && spanBytes(past) < this.W;
   }
 
@@ -568,11 +571,11 @@ export class Held {
   /** Whether a form the question writes in one, or else the thing it is of, stands,
    *  wherever it does, inside what the question shares with how others are asked:
    *  two at least that lead elsewhere write it there with a window or more round
-   *  it, parting from the question at neither of its ends, and nothing told of the
-   *  form writes more.  `The Place`, a film, is not asked in `the place of birth
-   *  of`, nor is `What performer`, of a song, in `What is the performer of`, and it
-   *  is in `the director of The Place`; `Ann` is in `Who is Ann?`, where the others
-   *  go on with `Anna`. */
+   *  it, parting from the question at neither of its ends, and not as what a fact
+   *  reached, and nothing told of the form writes more.  `The Place`, a film, is not
+   *  asked in `the place of birth of`, nor is `What performer`, of a song, in `What is
+   *  the performer of`, and it is in `the director of The Place`; `Ann` is in `Who is
+   *  Ann?`, where the others go on with `Anna`, and who directed it in `… is Ann.` */
   private isOfOthers(x: Experience, proposed: readonly number[]): boolean {
     const { asked, W } = this, factOf = (y: Experience) => y.fact ?? y.id;
     const whole = placesIn(asked, x.form);
@@ -588,17 +591,18 @@ export class Held {
       if (y === null || y === x) continue;
       if (factOf(y) === x.fact || this.isOfOneThing(x.fact, factOf(y))) {
         told.push(...y.runs.map((r) => r.asked));
-      } else if (y.fact !== undefined) others.push(y);
+      } else others.push(y);
     }
     return sites.every(([s, e]) => {
       const least = told.reduce(
         (n, [a, b]) => a <= s && e <= b ? Math.max(n, b - a) : n,
         e - s + W,
       );
-      const round = others.filter(({ form, runs }) =>
+      const round = others.filter(({ id, form, runs }) =>
         runs.some(({ asked: [a, b], form: [c, d] }) =>
           b - a >= least && a <= s && e <= b && (a < s || a * c === 0) &&
-          (e < b || b === asked.length || d === form.length)
+          (e < b || b === asked.length || d === form.length) &&
+          !this.relations.isReached(id, form, [c + s - a, c + e - a])
         )
       );
       return new Set(round.map(factOf)).size >= AGREEMENT;
@@ -943,11 +947,11 @@ export class Held {
   private isToldBeside(id: number, proposed: readonly number[]): boolean {
     const x = this.at(id), { W, relations } = this;
     if (x === null) return false;
-    if (x.fact === undefined) return this.placesOfFact(id).length > 0;
+    if (x.fact === undefined) return this.isTold(id);
     const { relation, thing } = relations.placesOf(x.fact);
     const untold = unexplainedSpans(this.length, this.tellings(proposed));
     if (relation.length > 0 && clipped(relation, untold).length === 0) {
-      return this.placesOfFact(x.fact).length === 0;
+      return !this.isTold(x.fact);
     }
     if (this.factsBeside([x.fact], proposed).length === 0) return false;
     const isAsked = proposed.some((y) => {
@@ -1052,50 +1056,74 @@ export class Held {
   /** Where the question writes whole a fact that tells a relation of its thing, and
    *  a window more at least. */
   private placesOfFact(fact: number): Span[] {
-    const bytes = offsetCanon(
-      this.ctx,
-      read(this.ctx, fact, this.length + 1),
+    const { ctx, asked, relations } = this;
+    const at = placesIn(
+      asked,
+      offsetCanon(ctx, read(ctx, fact, this.length + 1)),
     );
-    return this.length - bytes.length < this.W ||
-        this.relations.placesOf(fact).relation.length === 0
+    return this.length - spanBytes(at) < this.W ||
+        at.length === 0 || relations.placesOf(fact).relation.length === 0
       ? []
-      : placesIn(this.asked, bytes);
+      : at;
+  }
+
+  /** Whether the question tells a fact itself. */
+  isTold(fact: number): boolean {
+    return this.placesOfFact(fact).length > 0;
   }
 
   /** WHAT THE QUESTION TELLS, and so asks nobody: each fact it writes whole, as a turn
-   *  before leaves it, and the relation that fact tells wherever it stands beside the
-   *  thing it is told of, or beside none.  There it names what the fact reached, where
-   *  that is asked another: `The mother of A is B. … the date of birth of the mother?`
-   *  asks no mother of B, and `… And the mother?` does. */
+   *  before leaves it, what it writes of that one's thing with the relation told of
+   *  it, and where it names by this what the fact reached ({@link namings}). */
   tellings(proposed: readonly number[]): Span[] {
-    const { relations } = this;
-    let tells = this.telling.get(proposed);
-    if (tells !== undefined) return tells;
-    const facts = [...new Set(proposed.flatMap((id) => this.at(id)?.fact ?? []))];
-    tells = facts.flatMap((fact) => {
-      const at = this.placesOfFact(fact);
-      if (at.length === 0) return [];
-      const past = ([s, e]: Span) => clipped([[s, e]], at).length === 0;
-      const others = facts.filter((other) => other !== fact);
-      // What it reached is asked another relation.
-      const isNamed = others.some((other) => {
-        const { relation, thing } = relations.placesOf(other);
-        return !relations.tellAlike(other, fact) && relation.some(past) &&
-          !this.isOfOneThing(other, fact) && thing.some((x) => !past(x));
-      });
-      const theirs = others.filter((other) => relations.tellAlike(other, fact))
-        .flatMap((other) => relations.standsOf(other))
-        .filter(({ whole, way }) => way !== 0 && past(whole))
-        .map(({ whole }) => whole);
-      return [
-        ...at,
-        ...relations.standsOf(fact).map(({ whole }) => whole),
-        ...(isNamed ? relations.placesOf(fact).relation : [])
-          .filter((r) => clipped([r], theirs).length === 0),
-      ];
-    });
-    this.telling.set(proposed, tells = unionSpans(tells));
+    const known = this.telling.get(proposed);
+    if (known !== undefined) return known;
+    const { ctx, question, relations } = this;
+    const facts = [
+      ...new Set(proposed.flatMap((id) => this.at(id)?.fact ?? [])),
+    ];
+    const told = facts.filter((fact) => this.isTold(fact));
+    const tells = unionSpans(told.flatMap((fact) => [
+      ...this.placesOfFact(fact),
+      ...relations.standsOf(fact).map(({ whole }) => whole),
+      ...this.namings(fact, facts),
+    ]));
+    this.telling.set(proposed, tells);
+    if (told.length > 0) {
+      ctx.trace?.step(
+        "toldHere",
+        told.map((fact) => rNode(ctx, fact, "told")),
+        tells.map((part) => rItem(question.subarray(...part), "tells")),
+        "the question tells this itself, and asks nobody for it",
+      );
+    }
     return tells;
+  }
+
+  /** Where the relation of `fact`, which the question tells, names what that fact
+   *  reached: beside no other thing, and that is asked another of the relations of
+   *  `facts`.  `The mother of A is B. … the date of birth of the mother?` asks no
+   *  mother of B, and `… And the mother?` does. */
+  private namings(fact: number, facts: readonly number[]): Span[] {
+    const { relations } = this, at = this.placesOfFact(fact);
+    const isPast = (span: Span) => clipped([span], at).length === 0;
+    const [alike, others] = [true, false].map((same) =>
+      facts.filter((other) =>
+        other !== fact && relations.tellAlike(other, fact) === same
+      )
+    );
+    const isNamed = others.some((other) => {
+      const { relation, thing } = relations.placesOf(other);
+      return !this.isOfOneThing(other, fact) && relation.some(isPast) &&
+        !thing.every(isPast);
+    });
+    if (!isNamed) return [];
+    const theirs = alike.filter((other) => relations.isAskedOf(other))
+      .flatMap((other) => relations.standsOf(other))
+      .filter(({ whole, way }) => way !== 0 && isPast(whole))
+      .map(({ whole }) => whole);
+    return relations.placesOf(fact).relation
+      .filter((span) => clipped([span], theirs).length === 0);
   }
 
   /** What of the question `accounted` explains of what is asked of the forms `ids`:
@@ -1591,12 +1619,14 @@ export class Held {
       namedContinuations(ctx, only.id, ctx._edgeAsked) === null
     ) return true;
     // What stands round the forms asks something of them, where the memory holds
-    // it on both sides (on one alone it may be an address, and between two it is
-    // how the second is asked) and it says more than they leave unsaid, which it
-    // would else be another way to say.
+    // it on both sides (on one alone it may be an address, between two it is how the
+    // second is asked, and next to what the question tells, how that was) and it says
+    // more than they leave unsaid, which it would else be another way to say.
     const stand = [...ids.map((id) => this.spans(id)), ...apart]
       .filter((at) => at.length > 0);
+    const told = this.tellings(proposed);
     const round = past.filter((part) =>
+      !told.some(([s, e]) => s === part[1] || e === part[0]) &&
       this.isHeld(part) &&
       !(stand.some((at) => at.at(-1)![1] <= part[0]) &&
         stand.some((at) => at[0][0] >= part[1]))
