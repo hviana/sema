@@ -6,9 +6,9 @@
 import { Vec } from "../vec.js";
 import { concatBytes, indexOf } from "../bytes.js";
 import type { MindContext } from "./types.js";
-import { resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
-import { answers } from "./traverse.js";
+import { leadsTo } from "./traverse.js";
+import type { Span } from "./derivation.js";
 import { offsetCanon } from "./align.js";
 import { bestHaloMate } from "./match.js";
 import { hubBound } from "./scale.js";
@@ -20,6 +20,7 @@ interface Voice {
   halo: Vec;
   bytes: Uint8Array;
   node: number;
+  at: Span;
 }
 
 /** Whether what the asker wrote already holds the form `id`. */
@@ -36,6 +37,36 @@ function answerApart(ctx: MindContext, a: number, b: number): boolean {
   const bound = hubBound(ctx);
   const [to, too] = [a, b].map((id) => ctx.store.prevFirst(id, bound));
   return to.length > 0 && too.length > 0 && !to.some((c) => too.includes(c));
+}
+
+/** Where the asker's wording asks for the form `id`, which the answer writes as
+ *  `form`: it leads to it, or to a fact that holds it, a fact said of it being no
+ *  longer than `most`.
+ *
+ *  Halos measure company, and the strongest two forms can keep is to stand next to
+ *  each other: a question and its answer co-occur in every episode that taught the
+ *  pair, so company alone reads adjacency as synonymy, and voices `it hangs in
+ *  madrid` as `where is it kept now`.  The edge the store kept tells the two apart:
+ *  approximate proposes, exact decides (halo-sketch.md).  Read to the hub bound. */
+function askings(
+  ctx: MindContext,
+  voices: readonly Voice[],
+  id: number,
+  form: Uint8Array,
+  most: number,
+): Span[] {
+  const sought = offsetCanon(ctx, form), bound = hubBound(ctx);
+  return voices.filter(({ node }) =>
+    ctx.store.hasNext(node) &&
+    ctx.store.nextFirst(node, bound).some((fact) =>
+      fact === id ||
+      indexOf(
+          offsetCanon(ctx, ctx.store.bytesPrefix(fact, most)),
+          sought,
+          0,
+        ) >= 0
+    )
+  ).map(({ at }) => at);
 }
 
 /** Re-voice an answer in the asker's own words.  For each recognised form
@@ -75,20 +106,17 @@ export async function articulate(
       halo: h,
       bytes: query.slice(s.start, s.end),
       node: s.payload,
+      at: [s.start, s.end],
     });
   }
   if (voices.length === 0) {
     return keep("no asker concept to revoice — answer unchanged");
   }
 
-  // What the asker wrote that leads to the answer was answered by it, in the
-  // corpus's own words: it is what was asked, and stands for nothing in it.  Nor
-  // does what the answer, or a step to it, writes as the asker did: it is said
-  // already, and what stands beside it is another.
-  const whole = resolve(ctx, answer);
+  // What the answer, or a step to it, writes as the asker did is said already, and
+  // what stands beside it is another.
   const said = [...through, answer].map((step) => offsetCanon(ctx, step));
   const mates = voices.filter((v) =>
-    (whole === null || !answers(ctx, v.node, whole)) &&
     !said.some((step) => indexOf(step, offsetCanon(ctx, v.bytes), 0) >= 0)
   );
   const ans = recognise(ctx, answer);
@@ -119,15 +147,25 @@ export async function articulate(
     // father and his son keep the same company, and splicing the asker's
     // `Edward de Vere` over the answer's `John de Vere` made the father his own
     // son.  The corpus's minimal pairs decide (`bestHaloMate`).
+    const form = answer.subarray(s.start, s.end);
+    let asks: Span[] | null = null;
     const voice = bestHaloMate(
       ctx,
       h,
       mates,
       (v) => v.halo,
-      (v) => [answer.subarray(s.start, s.end), v.bytes],
-      (v) =>
-        answers(ctx, v.node, s.payload) ||
-        answerApart(ctx, v.node, s.payload),
+      (v) => [form, v.bytes],
+      ({ at, node }) => {
+        asks ??= askings(
+          ctx,
+          voices,
+          s.payload,
+          form,
+          answer.length + query.length,
+        );
+        return asks.some(([a, b]) => a <= at[0] && at[1] <= b) ||
+          leadsTo(ctx, s.payload, node) || answerApart(ctx, node, s.payload);
+      },
     )?.item;
     if (voice === undefined) continue;
     substitutions.set(s.payload, voice.bytes);

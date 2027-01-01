@@ -847,31 +847,6 @@ export function idfOf(reach: AncestorReach, N: number): number {
   return Math.log(N / Math.max(1, reach.contextsReached));
 }
 
-/** Whether a continuation edge joins the two forms, in either direction —
- *  the EXACT half's veto on calling them synonyms.
- *
- *  Halos measure company, and the strongest company any two forms can keep is
- * standing next to each other: a question and its answer co-occur in every
- * episode that taught the pair, so their halos SHOULD be similar, and on a
- * conversational store they are, above any concept threshold. A gate reading halo cosine
- * alone therefore reads adjacency as synonymy and revoices an answer in the
- * words of the question it answers — "it hangs in madrid" spliced back into
- * "where is it kept now". The distributional layer cannot tell the two
- * relations apart, because to it they are the same observation; the exact half
- * can, for free, because it stored the edge. halo-sketch.md's division of
- * labour exactly: approximate proposes, exact decides.
- *
- *  Read LIMITed in both directions at the hub bound — a common continuation's
- *  fan-in is corpus-sized, and no single decision may scale with it. */
-export function answers(
-  ctx: MindContext,
-  a: number,
-  b: number,
-): boolean {
-  return ctx.store.hasNext(a) && leadsTo(ctx, a, b) ||
-    ctx.store.hasNext(b) && leadsTo(ctx, b, a);
-}
-
 /** Whether `b` is among what `a` leads to, read to the hub bound. */
 export function leadsTo(ctx: MindContext, a: number, b: number): boolean {
   return ctx.store.nextFirst(a, hubBound(ctx)).includes(b);
