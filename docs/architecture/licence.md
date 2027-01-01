@@ -44,7 +44,9 @@ to what leads to it, a form accounts for nothing.
 **Facts followed one from another** (`MechanismResult.steps`) are judged step by
 step (`follows`): the question writes the thing a chain starts at, each later
 thing is said by the fact before, and the store tells each fact of its thing and
-of what the question asks it by. Whoever declares them is judged so
+of what the question asks it by. What they explain is weighed as it was priced,
+where of another candidate what the corpus writes everywhere explains nothing: a
+step checked was asked by it, however common. Whoever declares them is judged so
 (`test/197`).
 
 **What a thing was never told** is read of the question once for all

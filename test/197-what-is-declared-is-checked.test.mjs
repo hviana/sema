@@ -9,11 +9,13 @@
 //   197.1 no result of a reading weighs less than the floor it declares;
 //   197.2 another mechanism that declares the same steps answers the same;
 //   197.3 a derivation with a step nobody told, or nobody asks, is refused;
-//   197.4 the chains a question makes do not multiply with the facts told.
+//   197.4 the chains a question makes do not multiply with the facts told;
+//   197.5 what its steps explain is weighed as it was priced, however common it is.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { defaultMechanisms, Mind } from "../dist/src/index.js";
+import { PASS } from "../dist/src/mind/graph-search.js";
 import { readingMechanism } from "../dist/src/mind/mechanisms/reading.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 
@@ -191,5 +193,58 @@ test("197.4 the chains a question makes do not multiply with the facts told", as
     const from = Array.from({ length: next - 1 }, (_, i) => i + 1)
       .find((i) => said.includes(`The pupil of ${name(i)} is `));
     assert.ok(from > many, said);
+  }
+});
+
+// In a store of any size what asks for a fact (`director`) is written everywhere, and
+// of a candidate that only holds it explains nothing.  A step that was checked was
+// asked by it: dropped there, the reading of two things lost to one that tells half.
+test("197.5 what its steps explain is weighed as it was priced, however common it is", async () => {
+  const many = Array.from({ length: 150 }, (_, i) => [
+    ...told(name(4000 + i), "maker", name(5000 + i)),
+    ...told(name(5000 + i), "birthplace", name(6000 + i)),
+    // Talk, which writes what asks for a fact and asks for none.
+    [
+      name(7000 + i),
+      `${name(8000 + i)} and all have the makers from one birthplace?`,
+    ],
+  ]).flat();
+  const priced = [], weighed = [];
+  const watched = {
+    ...readingMechanism,
+    run: async (ctx, query, pre) => {
+      const results = await readingMechanism.run(ctx, query, pre);
+      for (const { accounted, moves } of results) {
+        const by = new Uint8Array(query.length);
+        for (const [s, e] of accounted) by.fill(1, s, e);
+        priced.push(moves + PASS * by.filter((b) => b === 0).length);
+      }
+      return results;
+    },
+  };
+  const mind = await mindOf(inItsPlace(watched), [...FACTS, ...many]);
+  for (const [i, { work }] of WORKS.slice(0, 8).entries()) {
+    const other = WORKS[i + 8].work;
+    for (
+      const q of [
+        `Who is the maker of ${work} and ${other}?`,
+        `Do both works: ${work} and ${other} have the makers from one birthplace?`,
+        `Is it so that ${work} and ${other} had one maker?`,
+      ]
+    ) {
+      const from = priced.length;
+      await mind.respondText(q, (s) => {
+        if (s.mechanism.at(-1) !== "decideGrounding") return;
+        weighed.push(
+          ...s.data.candidates.filter((c) => c.provenance === "reading")
+            .map(({ weight }) => ({ q, weight, of: priced.slice(from) })),
+        );
+      });
+    }
+  }
+  await mind.store.close();
+  assert.ok(weighed.length >= 16);
+  for (const { q, weight, of } of weighed) {
+    assert.ok(of.includes(weight), `${q} ${weight} of ${of}`);
   }
 });

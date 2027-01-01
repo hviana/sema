@@ -256,6 +256,21 @@ export async function judge(
   pre: Precomputed,
   candidate: MechanismResult,
 ): Promise<Judged | null> {
+  if (candidate.steps !== undefined) {
+    if (!follows(ctx, query, candidate.steps)) {
+      ctx.trace?.step(
+        "stepNotTaken",
+        [rItem(query, "query"), rItem(candidate.bytes, "answer")],
+        [],
+        "refused — a step it declares is no fact told of what it goes on from, " +
+          "or is asked nowhere in the question",
+      );
+      return null;
+    }
+    // Each step was asked, however common what asks it is: it is explained as it was
+    // priced, and what is left past the steps is the walk's.
+    return settled(ctx, query, pre, candidate, []);
+  }
   const scaffold = scaffoldSpans(ctx, query);
   const r: MechanismResult = scaffold.length === 0 ? candidate : {
     ...candidate,
@@ -263,20 +278,6 @@ export async function judge(
       e - s === query.length || !scaffold.some(([a, b]) => a <= s && e <= b)
     ),
   };
-  if (r.steps !== undefined) {
-    if (!follows(ctx, query, r.steps)) {
-      ctx.trace?.step(
-        "stepNotTaken",
-        [rItem(query, "query"), rItem(r.bytes, "answer")],
-        [],
-        "refused — a step it declares is no fact told of what it goes on from, " +
-          "or is asked nowhere in the question",
-      );
-      return null;
-    }
-    // Each step was asked; what is left past them is the walk's.
-    return settled(ctx, query, pre, r, []);
-  }
   const forms = formsRead(ctx, query, r), named = r.names ?? [];
   const fact = resolve(ctx, r.bytes);
   const leads = (id: number): boolean =>
