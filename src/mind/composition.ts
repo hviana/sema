@@ -32,7 +32,9 @@ import { offsetCanon } from "./align.js";
 import { conceptHop } from "./match.js";
 import { bridge } from "./resonance.js";
 import { decodeText } from "./rationale.js";
+import { indexedSpans, windowIndex } from "./evidence.js";
 import {
+  clipped,
   insideAnsweredTurn,
   restates,
   type Span,
@@ -406,8 +408,9 @@ function voicedParts(
   const told = segs.filter((x) =>
     !restated.includes(x) && !(ends && steps.includes(x))
   );
-  // WHAT ONE PART ALREADY SAYS IS NOT SAID AGAIN: a fact an earlier one is, or
-  // a part of a window or more that a longer one holds.
+  // WHAT ONE PART ALREADY SAYS IS NOT SAID AGAIN: a fact an earlier one is, a
+  // part of a window or more that a longer one holds, or what the question
+  // writes before a fact to ask for it.
   const voiced = told.filter((y) => y.rec);
   const again = (x: Seg): boolean =>
     voiced.some((y) =>
@@ -415,7 +418,22 @@ function voicedParts(
       y.i < x.i && bytesEqual(y.bytes, x.bytes) &&
         (x.bytes.length >= W || x.node !== undefined)
     );
-  const said = told.filter((x) => !x.rec || !again(x));
+  const asked = offsetCanon(ctx, query);
+  const asks = unionSpans(
+    told.filter((x) => !x.rec).map((x): Span => [x.i, x.j]),
+    0,
+  ).filter(([from, to]) =>
+    voiced.some((y) =>
+      (y.i === to || y.j === from) && indexedSpans(
+          asked.subarray(from, to),
+          windowIndex(offsetCanon(ctx, y.bytes), W),
+          W,
+        ).length > 0
+    )
+  );
+  const said = told.filter((x) =>
+    x.rec ? !again(x) : clipped([[x.i, x.j]], asks).length === 0
+  );
   const recognised = said.filter((s) => s.rec);
   if (recognised.length === 0) return { restated, parts: [] };
   const first = said.indexOf(recognised[0]);

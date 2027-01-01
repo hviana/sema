@@ -71,9 +71,9 @@ Halo siblings and connectors need async reads: `offerConcepts` and
   other spans stay.
 - **A step is not voiced.** A fact that voices another composed fact's subject
   only leads to it. The two facts of a comparison both stay.
-- **Nothing is said twice.**
-- **The ask is not voiced.** Several answers keep what the question writes
-  between them. One is said as it was told: what stands around it is the
+- **Nothing is said twice**, nor what asked for a fact that says it again.
+- **The ask is not voiced.** Several answers keep what else the question writes
+  between them (`or`). One is said as it was told: what stands around it is the
   question's, however short (`capital of France?` → `Paris`, `test/37`).
 
 The candidate declares the forms it read (`reads`), the facts it composed

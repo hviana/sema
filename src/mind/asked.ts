@@ -11,10 +11,16 @@ import { decodeText } from "./rationale.js";
 import { heldEntity } from "./entities.js";
 import { hubBound, readAllowance } from "./scale.js";
 import { useOf, useShown } from "./substitution.js";
-import { offsetCanon } from "./align.js";
+import { offsetCanon, sharedStretches } from "./align.js";
 import { rNode } from "./trace.js";
 import { read } from "./primitives.js";
-import { unionSpans, windowSpans } from "./derivation.js";
+import {
+  clipped,
+  type Span,
+  unexplainedSpans,
+  unionSpans,
+  windowSpans,
+} from "./derivation.js";
 import { windowIds } from "./canonical.js";
 
 /** A WHOLE FORM ANSWERS OTHER QUESTIONS TOO when it is the subject of several
@@ -259,6 +265,49 @@ function writesOnto(
   return true;
 }
 
+/** A RELATION IS ASKED OF WHAT IT IS WRITTEN WITH.  Of contexts (`by`) that
+ *  `bytes` writes in different places, the one meant has the least said between it
+ *  and the form `own`: `the mother of X and the birth date of Y` asks the first of
+ *  X, and the second of Y.  A context stands where the longest run it shares
+ *  beside `own` is.  All are kept where `own` is not written. */
+function writtenWith<T extends { by: number; score: number }>(
+  ctx: MindContext,
+  readings: readonly T[],
+  bytes: Uint8Array,
+  own: Uint8Array,
+): T[] {
+  const saying = saysIn(bytes), W = ctx.space.maxGroup;
+  const sites = sharedStretches(ctx, bytes, own)
+    .filter(({ len }) => len === own.length)
+    .map(({ qs, qe }): Span => [qs, qe]);
+  if (sites.length === 0) return [...readings];
+  const beside = unexplainedSpans(bytes.length, unionSpans(sites));
+  const between = (at: Span): number =>
+    Math.min(
+      ...sites.map(([s, e]) =>
+        saying([at[1] <= s ? [at[1], s] : [e, Math.max(e, at[0])]])
+      ),
+    );
+  const placed = readings.map((of) => {
+    const runs = sharedStretches(ctx, bytes, offsetCanon(ctx, read(ctx, of.by)))
+      .flatMap(({ qs, qe }) => clipped([[qs, qe]], beside));
+    const most = Math.max(...runs.map(([s, e]) => e - s));
+    return runs.filter(([s, e]) => e - s === most)
+      .map((at) => ({ of, at, far: between(at) }))
+      .reduce((a, b) => b.far < a.far ? b : a, {
+        of,
+        at: sites[0],
+        far: Infinity,
+      });
+  });
+  const near = placed.reduce((a, b) =>
+    b.far < a.far || b.far === a.far && b.of.score > a.of.score ? b : a
+  );
+  return placed.filter(({ at, far }) =>
+    far === near.far || clipped([at], [near.at]).some(([s, e]) => e - s >= W)
+  ).map(({ of }) => of);
+}
+
 /** The witnessing reading alone: the continuations of `id` one of whose
  *  establishing contexts the question (plus `id`'s bytes) holds whole, with
  *  the question bytes that witnessed the best — or null when the tier
@@ -322,7 +371,7 @@ export function witnessedEntry(
     .map((n, at) => ({ n, at, support: cachedPrevCount(ctx, n, cache) }))
     .filter((c) => c.support >= 2)
     .sort((a, b) => a.support - b.support || a.at - b.at);
-  const scored: Array<
+  let scored: Array<
     {
       n: number;
       at: number;
@@ -382,6 +431,7 @@ export function witnessedEntry(
     }
     if (told && score > 0) scored.push({ n, at, score, by, spans });
   }
+  if (scored.length > 1) scored = writtenWith(ctx, scored, asked.bytes, own);
   scored.sort((a, b) => a.at - b.at);
   let best: number[] = [];
   let most = 0;

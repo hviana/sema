@@ -717,6 +717,7 @@ export function substituteAll(
  *  minimal pairs decide between the two spans `swap` names, the stored one and
  *  the asked ({@link substitutionGrade}): one the corpus SHOWS standing there
  *  comes before any that stands on company alone, and of one grade the nearest.
+ *  `refused` is asked of what company proposes, and of no other.
  *  The list counterpart of {@link haloSiblings}, which asks the halo INDEX for
  *  candidates instead; "who may stand for this" among explicit candidates is
  *  decided here, not inline. */
@@ -726,6 +727,7 @@ export function bestHaloMate<T>(
   items: Iterable<T>,
   haloOf: (item: T) => Vec | null | undefined,
   swap: (item: T) => readonly [stored: Uint8Array, asked: Uint8Array],
+  refused: (item: T) => boolean = () => false,
 ): { item: T; score: number } | null {
   const mates: Array<{ item: T; score: number }> = [];
   for (const item of items) {
@@ -736,6 +738,7 @@ export function bestHaloMate<T>(
   mates.sort((a, b) => b.score - a.score);
   let onCompany: { item: T; score: number } | null = null;
   for (const m of mates) {
+    if (refused(m.item)) continue;
     const grade = substitutionGrade(ctx, ...swap(m.item), m.score);
     if (grade === 2) return m;
     if (grade === 1) onCompany ??= m;

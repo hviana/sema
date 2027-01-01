@@ -22,6 +22,7 @@ import {
 import { recognise } from "./recognition.js";
 import { follow } from "./match.js";
 import { orderedRuns } from "./align.js";
+import { framing } from "./windows.js";
 import { joinWithBridge, pivotsOf } from "./resonance.js";
 import {
   admissible,
@@ -702,14 +703,16 @@ export function fusionLayer(
     // grounds nothing, which is the one law recall answers by (held.ts).
     //
     // The answer stands where the longest run it priced does.  What it priced
-    // elsewhere for less than that least — ` the `, ` of ` — parts no stretch in
-    // two, and answers for none of what it leaves around it.
+    // elsewhere for less than that least, and any question writes (` the `,
+    // ` of `), parts no stretch in two, and answers for none of what it leaves
+    // around it.
     const W = ctx.space.maxGroup;
     const least = twoQuanta(W);
     const owedIn = ([from, to]: Span, accounted: readonly Span[]): Span[] => {
       const at = placeOf(accounted, []);
       const parts = accounted.filter(([s, e]) =>
-        s === at?.[0] || e - s >= least
+        s === at?.[0] || e - s >= least ||
+        e - s >= W && !framing(ctx, query.subarray(s, e))
       );
       const left = unexplainedSpans(query.length, accounted);
       return clipped([[from, to]], unexplainedSpans(query.length, parts))

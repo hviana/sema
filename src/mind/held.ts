@@ -1043,9 +1043,15 @@ export class Held {
       namedContinuations(ctx, only.id, ctx._edgeAsked) === null
     ) return true;
     // What stands round the forms asks something of them, where the memory holds
-    // it on both sides (on one alone it may be an address) and it says more than
-    // they leave unsaid, which it would else be another way to say.
-    const round = past.filter((part) => this.isHeld(part));
+    // it on both sides (on one alone it may be an address, and between two it is
+    // how the second is asked) and it says more than they leave unsaid, which it
+    // would else be another way to say.
+    const stand = ids.map((id) => this.spans(id)).filter((at) => at.length > 0);
+    const round = past.filter((part) =>
+      this.isHeld(part) &&
+      !(stand.some((at) => at.at(-1)![1] <= part[0]) &&
+        stand.some((at) => at[0][0] >= part[1]))
+    );
     const unsaid = ids.flatMap((id) => {
       const x = this.at(id);
       return x === null ? [] : this.balance(x, all(x)).silent;

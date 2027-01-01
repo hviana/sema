@@ -8,11 +8,8 @@ import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
 import { rng } from "../dist/src/vec.js";
 
-/** A world: relations between things, told in one wording, and a second way of
- *  asking shown for the first three things each relation is told of.  In a `wide`
- *  one the things are many, more is said in the second way, and it is asked of
- *  each thing by itself too. */
-function world(seed, { wide = false } = {}) {
+/** What draws from a seed: one of some, a chance, and words never drawn twice. */
+function drawing(seed) {
   const next = rng(seed), used = new Set();
   const pick = (xs) => xs[Math.floor(next() * xs.length)];
   const word = (n) => {
@@ -26,6 +23,15 @@ function world(seed, { wide = false } = {}) {
       if (!used.has(w)) return used.add(w), w;
     }
   };
+  return { next, pick, word };
+}
+
+/** A world: relations between things, told in one wording, and a second way of
+ *  asking shown for the first three things each relation is told of.  In a `wide`
+ *  one the things are many, more is said in the second way, and it is asked of
+ *  each thing by itself too. */
+function world(seed, { wide = false } = {}) {
+  const { next, word } = drawing(seed);
   const name = () => `${word(2).toUpperCase()} ${word(2)}`;
   const relations = [word(3), word(3), word(3)];
   const things = Array.from({ length: wide ? 60 : 10 }, name);
@@ -56,9 +62,61 @@ function world(seed, { wide = false } = {}) {
   };
 }
 
-async function inWorlds(seeds, check, kind) {
+/** A world of things told of one another, by their name and by what is told of
+ *  them, and never asked.  The relation stands `before` the thing, or after, and
+ *  all end alike (`father`, `mother`). */
+function toldWorld(seed, { before }) {
+  const { next, pick, word } = drawing(seed);
+  const things = Array.from({ length: 24 }, () => `${word(2)} ${word(3)}`);
+  const end = word(2), relations = [1, 2, 3].map(() => word(2) + end);
+  const [a, b, c] = [word(1), word(1), word(2)];
+  const of = (r, x) => before ? `${r} ${a} ${x}` : `${x} ${a} ${r}`;
+  const facts = things.flatMap((x) =>
+    relations.filter(() => next() < 0.7).map((r) => {
+      const y = pick(things.filter((t) => t !== x));
+      return { r, x, y, fact: `${of(r, x)} ${b} ${y}.` };
+    })
+  );
+  return {
+    facts,
+    ask: ({ r, x }) => `${c} ${b} ${of(r, x)}?`,
+    items: facts.flatMap(({ r, x, fact }) => [[`${x} ${r}`, fact], [x, fact]]),
+  };
+}
+
+/** A world of works told who made them, and of makers told their land.  The names
+ *  of the makers are long, and say most of what is told of either: a work and its
+ *  maker keep one company. */
+function makersWorld(seed) {
+  const { pick, word } = drawing(seed);
+  const [made, land, a, b] = [word(2), word(2), word(1), word(1)];
+  const lands = [word(2), word(2), word(2)], what = word(2);
+  const works = Array.from({ length: 12 }, () => {
+    const x = word(3), y = `${word(3)} ${word(3)} ${word(3)}`;
+    return {
+      x,
+      y,
+      maker: `${made} ${a} ${x} ${b} ${y}.`,
+      from: `${land} ${a} ${y} ${b} ${pick(lands)}.`,
+    };
+  });
+  return {
+    works,
+    askMaker: ({ x }) => `${what} ${b} ${made} ${a} ${x}?`,
+    askLand: ({ y }) => `${what} ${b} ${land} ${a} ${y}?`,
+    askLandOfMaker: ({ x }) => `${what} ${b} ${land} ${a} ${made} ${a} ${x}?`,
+    items: works.flatMap(({ x, y, maker, from }) => [
+      [`${x} ${made}`, maker],
+      [x, maker],
+      [`${y} ${land}`, from],
+      [y, from],
+    ]),
+  };
+}
+
+async function inWorlds(seeds, check, kind, draw = world) {
   await Promise.all(seeds.map(async (seed) => {
-    const w = world(seed, kind);
+    const w = draw(seed, kind);
     const mind = new Mind({
       seed: 7,
       store: new SQliteStore({ path: ":memory:" }),
@@ -86,4 +144,47 @@ test("192.2 a way of asking shown by a few of many things is understood of the o
       assert.equal(await respond(w.askOtherwise(r, x)), fact);
     }
   }, { wide: true });
+});
+
+// Each question is asked of its own thing with its own relation, though one
+// question writes both; and the two answers are all that is said.
+test("192.3 two questions in one are answered each of its own thing", async () => {
+  for (const before of [true, false]) {
+    await inWorlds(
+      [5, 17, 40],
+      async ({ facts, ask }, respond) => {
+        const pairs = facts.slice(0, 12).flatMap((f, k) => {
+          const g = facts[(k * 3 + 17) % facts.length];
+          return f.r === g.r || new Set([f.x, f.y, g.x, g.y]).size < 4
+            ? []
+            : [[f, g]];
+        });
+        assert.ok(pairs.length > 4);
+        for (const [f, g] of pairs) {
+          assert.equal(await respond(`${ask(f)} ${ask(g)}`), f.fact + g.fact);
+        }
+      },
+      { before },
+      toldWorld,
+    );
+  }
+});
+
+// A name put for another by the company they keep makes the answer false.
+test("192.4 what an answer reaches keeps its name beside what it was asked of", async () => {
+  await inWorlds(
+    [5, 17, 40],
+    async (w, respond) => {
+      for (const [k, work] of w.works.entries()) {
+        assert.equal(await respond(w.askLandOfMaker(work)), work.from);
+        const other = w.works[(k + 1) % w.works.length];
+        assert.equal(
+          await respond(`${w.askMaker(work)} ${w.askLand(other)}`),
+          work.maker + other.from,
+        );
+      }
+    },
+    {},
+    makersWorld,
+  );
 });

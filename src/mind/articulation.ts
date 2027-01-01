@@ -5,8 +5,9 @@
 
 import { Vec } from "../vec.js";
 import { concatBytes, indexOf } from "../bytes.js";
+import { phraseCap } from "../geometry.js";
 import type { MindContext } from "./types.js";
-import { resolve } from "./primitives.js";
+import { read, resolve } from "./primitives.js";
 import { recognise } from "./recognition.js";
 import { answers } from "./traverse.js";
 import { offsetCanon } from "./align.js";
@@ -36,6 +37,24 @@ function answerApart(ctx: MindContext, a: number, b: number): boolean {
   const bound = hubBound(ctx);
   const [to, too] = [a, b].map((id) => ctx.store.prevFirst(id, bound));
   return to.length > 0 && too.length > 0 && !to.some((c) => too.includes(c));
+}
+
+/** Whether one of two forms is told of the other: what it leads to is it, or
+ *  writes it (`Ardor` → `The director of Ardor is Byun Young-joo.`).  They keep
+ *  one company for that, and are two things. */
+function isTold(ctx: MindContext, a: number, b: number): boolean {
+  if (answers(ctx, a, b)) return true;
+  const bound = hubBound(ctx), W = ctx.space.maxGroup;
+  return [[a, b], [b, a]].some(([of, other]) => {
+    const form = offsetCanon(ctx, read(ctx, other));
+    return ctx.store.nextFirst(of, bound).some((fact) =>
+      indexOf(
+        offsetCanon(ctx, read(ctx, fact, phraseCap(form.length, W))),
+        form,
+        0,
+      ) >= 0
+    );
+  });
 }
 
 /** Re-voice an answer in the asker's own words.  For each recognised form
@@ -80,10 +99,13 @@ export async function articulate(
   }
 
   // What the asker wrote that leads to the answer was answered by it, in the
-  // corpus's own words: it is what was asked, and stands for nothing in it.
-  const whole = resolve(ctx, answer);
+  // corpus's own words: it is what was asked, and stands for nothing in it.  Nor
+  // does what the answer writes as the asker did: it is said there already, and
+  // what stands beside it is another.
+  const whole = resolve(ctx, answer), written = offsetCanon(ctx, answer);
   const mates = voices.filter((v) =>
-    whole === null || !answers(ctx, v.node, whole)
+    (whole === null || !answers(ctx, v.node, whole)) &&
+    indexOf(written, offsetCanon(ctx, v.bytes), 0) < 0
   );
   const ans = recognise(ctx, answer);
   const substitutions = new Map<number, Uint8Array>();
@@ -116,12 +138,11 @@ export async function articulate(
     const voice = bestHaloMate(
       ctx,
       h,
-      mates.filter((v) =>
-        !answers(ctx, v.node, s.payload) &&
-        !answerApart(ctx, v.node, s.payload)
-      ),
+      mates,
       (v) => v.halo,
       (v) => [answer.subarray(s.start, s.end), v.bytes],
+      (v) =>
+        isTold(ctx, v.node, s.payload) || answerApart(ctx, v.node, s.payload),
     )?.item;
     if (voice === undefined) continue;
     substitutions.set(s.payload, voice.bytes);

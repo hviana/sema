@@ -29,8 +29,9 @@ window the node lacks (`witnessedEntry`). The node is material because it was
 reached: on the second hop of
 `Where was the place of death of the director of Beat Girl?` neither the
 question nor `Edmond T. Gréville` alone holds
-`Edmond T. Gréville place of
-death`.
+`Edmond T. Gréville place of death`. Of contexts written in different places of
+the question, the one it says least between and the node is meant: each thing is
+asked what stands with it (`test/192`).
 
 Two contexts name nothing. A form learnt whole that others end in **inherits**
 their continuations, so `director` would name every stranger's: the store

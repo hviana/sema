@@ -135,7 +135,7 @@ too (`test/190.40`). The question asks on:
   and names none of them (`namedContinuations`);
 - where what stands on **both** sides of the forms is known to the store and
   says more than they leave unsaid; on one side alone it may be an address
-  (`Please tell me: …`);
+  (`Please tell me: …`), and between two it is how the second is asked;
 - where what is left is how another experience asks of a thing of its own: that
   form with a gap, the forms read standing where its thing stood (`test/63`,
   4.9);

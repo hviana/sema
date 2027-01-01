@@ -90,7 +90,7 @@ halos of the oldest contexts that hold it whole and lead on.
 | CAST's analogy strength                                                                                 | `conceptThreshold`          |
 | `chooseNext`: halo mass breaks ties after `toldCount`; a reverse projection with no guide picks by it   | ordering only               |
 | a step named by its use: halos rank, the licence decides (`evidence.md`)                                | `significanceBar`, licence  |
-| articulation: an answer's form (never the whole) voiced as the asker's synonym, never as another answer | `conceptThreshold`, licence |
+| articulation: an answer's form (never the whole) voiced as a synonym of the asker's it does not write   | `conceptThreshold`, licence |
 
 The bars are derived in `geometry.ts` (`thresholds.md`). The licence is what the
 corpus says of the swap: refuted, shown, or unread, when company alone carries
