@@ -342,3 +342,73 @@ test("192.9 a relation a thing was never told is asked of nothing else", async (
     );
   }
 });
+
+// What a question asks of what one thing leads to is asked of that thing alone:
+// beside another question it is no debt of the other, whichever comes first, and
+// two such chains are each walked from its own.
+test("192.10 a relation of a relation is asked of its own thing beside another question", async () => {
+  await inWorlds(
+    [5, 17, 40],
+    async (w, respond) => {
+      for (const [n, k] of w.works.entries()) {
+        const o = w.works[(n + 5) % w.works.length];
+        const maker = [w.askMaker(o), o.maker];
+        const land = [w.askLandOfMaker(k), k.from];
+        const other = [w.askLandOfMaker(o), o.from];
+        for (const two of [[maker, land], [land, maker], [other, land]]) {
+          assert.equal(
+            await respond(two.map(([asked]) => asked).join(" ")),
+            two.map(([, told]) => told).join(""),
+          );
+        }
+      }
+    },
+    {},
+    makersWorld,
+  );
+});
+
+// Where the things asked of are told several relations each, what the chain asks is
+// shown by the very thing beside it, and is asked of what the chain reaches: nine
+// in ten at least, where no fact tells the two things the same.
+test("192.11 a relation told of one thing too is asked of what another leads to", async () => {
+  for (const before of [true, false]) {
+    let asked = 0, right = 0;
+    await inWorlds(
+      [5, 17, 40],
+      async ({ facts, ask, askOf }, respond) => {
+        const told = (x) => facts.filter((f) => f.x === x);
+        // What is asked beside: another relation, or the last of the chain again.
+        const pairsOf = (again) =>
+          facts.flatMap((f) =>
+            told(f.y).filter(({ r }) => r !== f.r).map((g, n) => {
+              const beside = facts.filter((t) =>
+                (t.r === g.r) === again && told(t.x).some(({ r }) =>
+                  r === g.r
+                ) &&
+                new Set([t.x, t.y, f.x, f.y, g.y]).size === 5 &&
+                !told(t.x).some(({ y }) => told(f.x).some((h) => h.y === y))
+              );
+              return {
+                t: beside[(facts.indexOf(f) + n) % beside.length],
+                f,
+                g,
+              };
+            })
+          ).filter(({ t }) => t !== undefined).slice(0, 10);
+        for (const { t, f, g } of [false, true].flatMap(pairsOf)) {
+          for (const first of [true, false]) {
+            const two = [[ask(t), t.fact], [askOf(g.r, f), g.fact]];
+            if (!first) two.reverse();
+            const answer = await respond(two.map(([q]) => q).join(" "));
+            asked++;
+            if (answer === two.map(([, fact]) => fact).join("")) right++;
+          }
+        }
+      },
+      { before },
+      toldWorld,
+    );
+    assert.ok(10 * right >= 9 * asked, `${right} of ${asked}`);
+  }
+});

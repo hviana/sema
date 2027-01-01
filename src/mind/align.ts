@@ -277,14 +277,15 @@ export function orderedRuns(
   return runs;
 }
 
-/** WHAT OF `bytes` THE `products` HAVE NOT SAID.  The longest run of any is laid
- *  first, whatever order they came in, and each says each of its bytes once: `The
- *  mother of X is Y.` says the one `mother` of `the mother of the mother of X`, and
- *  nothing of the `father` in `the father of the mother of X`. */
+/** WHAT OF THE `part` OF `bytes` THE `products` HAVE NOT SAID.  The longest run of
+ *  any is laid first, whatever order they came in, and each says each of its bytes
+ *  once: `The mother of X is Y.` says the one `mother` of `the mother of the mother
+ *  of X`, and nothing of the `father` in `the father of the mother of X`. */
 export function unspoken(
   ctx: MindContext,
   bytes: Uint8Array,
   products: readonly Uint8Array[],
+  part: Span = [0, bytes.length],
 ): Span[] {
   const W = ctx.space.maxGroup;
   const runs = products.flatMap((product) => {
@@ -302,7 +303,7 @@ export function unspoken(
       left,
       unexplainedSpans(bytes.length, said.map(([s, e]) => [s + by, e + by])),
     );
-  }, [[0, bytes.length]]);
+  }, [part]);
 }
 
 /** WHETHER ONE FORM IS THE OTHER WRITTEN DIFFERENTLY: laid on one another in one

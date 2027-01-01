@@ -25,10 +25,13 @@ import { decodeText } from "./rationale.js";
 import { readAllowance } from "./scale.js";
 import { rItem, rNode } from "./trace.js";
 import type { MindContext } from "./types.js";
+import { framing } from "./windows.js";
 
 /** A context, and the thing it asks something of. */
 interface Asked {
   thing: Uint8Array;
+  /** The thing alone, as a context. */
+  alone: number;
   key: number;
   /** What the key says. */
   context: Uint8Array;
@@ -39,15 +42,15 @@ interface Asked {
 }
 
 /** What a context asks of its thing. */
-interface Relation extends Pick<Asked, "thing" | "key" | "fact"> {
+interface Relation extends Asked {
   relation: Uint8Array;
 }
 
-/** The things of the context `id`, or, where it leads to nothing and is a fact, of
- *  the contexts told it: the fact is told of the thing alone too, and the context
+/** The contexts told what `id` is, or `id` where it leads to nothing and is a fact,
+ *  each with its thing: the fact is told of the thing alone too, and the context
  *  says a window more at least.  Any fact of a context shows that, so its first is
  *  read and none is chosen. */
-function thingsOf(ctx: MindContext, id: number, cap: number): Asked[] {
+function askedWith(ctx: MindContext, id: number, cap: number): Asked[] {
   const W = ctx.space.maxGroup, [fact = id] = ctx.store.nextFirst(id, 1);
   const told = [
     ...new Set([
@@ -58,26 +61,37 @@ function thingsOf(ctx: MindContext, id: number, cap: number): Asked[] {
     .map((c) => ({ id: c, form: offsetCanon(ctx, read(ctx, c)) }));
   return told.flatMap((one, i) =>
     told.slice(i + 1).flatMap((two) => {
-      if (fact !== id && one.id !== id) return [];
       const [thing, key] = two.form.length < one.form.length
         ? [two, one]
         : [one, two];
       const at = key.form.length - thing.form.length < W
         ? -1
         : indexOf(key.form, thing.form, 0);
-      return at < 0
-        ? []
-        : [{ thing: thing.form, key: key.id, context: key.form, at, fact }];
+      return at < 0 ? [] : [{
+        thing: thing.form,
+        alone: thing.id,
+        key: key.id,
+        context: key.form,
+        at,
+        fact,
+      }];
     })
   );
 }
 
+/** Whether `id` is what was asked, its thing, or the fact both were told. */
+const isOf = (id: number) => ({ key, alone, fact }: Asked): boolean =>
+  key === id || alone === id || fact === id;
+
 /** What the context or the fact `id` shows asked of a thing: all a context says
- *  before it or past it, where the fact says that again.  `What is ` stands before
- *  anything, and no fact says it. */
+ *  before it or past it, where the fact says that again and writes the thing.
+ *  `What is ` stands before anything, and no fact says it.  What others are asked
+ *  of is a thing itself: `The Secret`, of whose `director` the fact tells, asks no
+ *  `The ` of a `Secret` told the same. */
 function relationsOf(ctx: MindContext, id: number, cap: number): Relation[] {
   const W = ctx.space.maxGroup;
-  return thingsOf(ctx, id, cap).flatMap(({ thing, key, context, at, fact }) => {
+  const asks = askedWith(ctx, id, cap).flatMap((asked) => {
+    const { thing, context, at, fact } = asked;
     if (at !== 0 && at !== context.length - thing.length) return [];
     const relation = at === 0
       ? context.subarray(thing.length)
@@ -88,10 +102,13 @@ function relationsOf(ctx: MindContext, id: number, cap: number): Relation[] {
     // Less than a window that joins it to its thing is no part of it, where the
     // fact leaves that out.
     const joint = at === 0 ? said[0] : relation.length - said[1];
-    return joint < W && spanBytes([said]) === relation.length - joint
-      ? [{ thing, key, fact, relation: relation.subarray(...said) }]
+    return joint < W && spanBytes([said]) === relation.length - joint &&
+        indexOf(by, thing, 0) >= 0
+      ? [{ ...asked, relation: relation.subarray(...said) }]
       : [];
   });
+  const things = new Set(asks.map(({ alone }) => alone));
+  return asks.filter((a) => !things.has(a.key) && isOf(id)(a));
 }
 
 /** Where a fact writes what its contexts ask of its thing. */
@@ -113,6 +130,14 @@ export function isSaidIn(
     relation.length;
 }
 
+/** Where a question writes a thing, with what it asks of it. */
+interface Standing {
+  readonly thing: Span;
+  readonly whole: Span;
+  /** Which way from the thing what is asked stands: before it, past it, or 0. */
+  readonly way: number;
+}
+
 /** What was read for a question, and what that leaves of it. */
 interface Reading {
   /** The forms proposed for it. */
@@ -120,6 +145,8 @@ interface Reading {
   /** The forms read, and what of the question they write. */
   readonly read: readonly number[];
   readonly written: readonly Span[];
+  /** The facts they were told. */
+  readonly of: readonly number[];
   /** What is left, and whether a relation the question writes is. */
   readonly left: readonly Span[];
   readonly isLeft: (relation: Span) => boolean;
@@ -129,11 +156,11 @@ interface Reading {
  *  not.
  *
  *  The forms proposed show it, where the question's gist met it; told of too many
- *  for the climb to propose, it is looked for too above the pieces of the question the memory shares with it, the longest first:
- *  the contexts that end in it, and the facts, which write it amid what the
- *  question does.  Past `readAllowance` forms a piece singles none out.  What
- *  stands above a piece is the question's, whatever was read for it: it is looked
- *  for once. */
+ *  for the climb to propose, it is looked for too above the pieces of the question
+ *  the memory shares with it, the longest first: the contexts that end in it, and
+ *  the facts, which write it amid what the question does.  Past `readAllowance`
+ *  forms a piece singles none out.  What stands above a piece is the question's,
+ *  whatever was read for it: it is looked for once. */
 export class AskedRelations {
   private readonly cap: number;
   private readonly index: WindowIndex;
@@ -155,7 +182,7 @@ export class AskedRelations {
 
   /** Whether `id` asks of a thing the question does not write. */
   isOfAnother(id: number): boolean {
-    const things = thingsOf(this.ctx, id, this.cap);
+    const things = askedWith(this.ctx, id, this.cap).filter(isOf(id));
     return things.length > 0 &&
       things.every(({ thing }) => this.isUnwritten(thing));
   }
@@ -167,6 +194,69 @@ export class AskedRelations {
     const at = (part: "relation" | "thing") =>
       unionSpans(tells.flatMap((t) => placesIn(this.asked, t[part])));
     return { relation: at("relation"), thing: at("thing") };
+  }
+
+  /** Whether the question writes what a fact is told of: more than a window, or one
+   *  that is no frame of its own, as `What`, a song, is. */
+  isAskedOf(fact: number): boolean {
+    const W = this.ctx.space.maxGroup;
+    return this.placesOf(fact).thing.some(([s, e]) =>
+      e - s > W ||
+      e - s === W && !framing(this.ctx, this.question.subarray(s, e))
+    );
+  }
+
+  /** Whether a relation the question writes `at` a place is asked of what one of
+   *  the facts `others` tells, and of none of `facts`: fewer windows stand between,
+   *  or as many and it goes on outward from that one alone, past its relation as
+   *  that is past its thing.  `the place of death of the director of B`, after
+   *  `the director of A?`, is asked of who directed B; `A's director's birthplace`
+   *  is of who directed A, whatever comes next. */
+  isNearer(
+    at: Span,
+    facts: readonly number[],
+    others: readonly number[],
+  ): boolean {
+    const W = this.ctx.space.maxGroup, size = at[1] - at[0];
+    // A thing that only shares a piece with it is none it is asked of.
+    const isPiece = ({ thing: [s, e] }: Standing): boolean =>
+      s < at[1] && at[0] < e &&
+      !(s <= at[0] && at[1] <= e && e - s - size >= W);
+    const standing = (ids: readonly number[]): Standing[] =>
+      ids.flatMap((id) => {
+        const stands = this.standsOf(id);
+        return stands.some(isPiece) ? [] : stands;
+      });
+    /** The least windows between, and the same but for one that goes outward. */
+    const reach = (ids: readonly number[]): number =>
+      Math.min(
+        ...standing(ids).map(({ whole, way }) => {
+          const before = whole[0] - at[1], after = at[0] - whole[1];
+          const side = before >= 0 ? -1 : after >= 0 ? 1 : 0;
+          return 2 * Math.floor(Math.max(0, before, after) / W) +
+            (side === 0 || side === way ? 0 : 1);
+        }),
+      );
+    return reach(others) < reach(facts);
+  }
+
+  /** Where the question writes the thing a fact is told of, each place with the
+   *  relation told of it that is nearest, less than two windows away. */
+  standsOf(fact: number): Standing[] {
+    const { relation, thing } = this.placesOf(fact);
+    return thing.map(([s, e]) => {
+      const gap = ([a, b]: Span) => Math.max(s - b, a - e);
+      const [near] = relation
+        .filter((r) =>
+          gap(r) >= 0 && gap(r) < twoQuanta(this.ctx.space.maxGroup)
+        )
+        .sort((p, q) => gap(p) - gap(q));
+      return near === undefined ? { thing: [s, e], whole: [s, e], way: 0 } : {
+        thing: [s, e],
+        whole: [Math.min(s, near[0]), Math.max(e, near[1])],
+        way: near[0] < s ? -1 : 1,
+      };
+    });
   }
 
   /** Whether the question asks of what a fact tells the relation it tells that of
@@ -199,22 +289,28 @@ export class AskedRelations {
       .some((gap) => spanBytes([gap]) >= W);
   }
 
-  /** Whether what a reading leaves is one of them; or, where what was read is one
-   *  of them itself and no thing's, is the thing it is asked of: `Date of birth?`
-   *  alone answers no `What is Des Clohessy's date of birth?`. */
+  /** Whether what a reading leaves is one of them, asked of a thing the question
+   *  does not write, or of one it writes elsewhere ({@link isNearer}); or, where
+   *  what was read is one of them itself and no thing's, is the thing it is asked
+   *  of: `Date of birth?` alone answers no `What is Des Clohessy's date of
+   *  birth?`. */
   owes(reading: Reading): boolean {
-    const { proposed, read, left, isLeft } = reading;
+    const { proposed, read, of, left, isLeft } = reading;
     const { ctx, asked, question } = this;
     if (left.length === 0) return false;
     const looked: string[] = [];
-    const isOwed = ({ key, relation }: Relation): boolean =>
-      !read.includes(key) && placesIn(asked, relation).some(isLeft);
-    let owed = proposed.flatMap((id) => this.askedBy(id)).find(isOwed)?.key;
+    const isOwed = ({ key, relation, thing, fact }: Relation): boolean =>
+      placesIn(asked, relation).some((at) =>
+        isLeft(at) &&
+        (!read.includes(key) && this.isUnwritten(thing) ||
+          this.isNearer(at, [fact], of))
+      );
+    let owed = proposed.flatMap((id) => this.relationsOf(id)).find(isOwed);
     for (const piece of this.pieces) {
       if (owed !== undefined) break;
       if (clipped([piece.at], left).length === 0) continue;
       looked.push(decodeText(question.subarray(...piece.at)));
-      owed = this.askedAbove(piece.id).find(isOwed)?.key;
+      owed = this.askedAbove(piece.id).find(isOwed);
     }
     ctx.trace?.step(
       "askedOfOthers",
@@ -222,7 +318,9 @@ export class AskedRelations {
         ...left.map((p) => rItem(question.subarray(...p), "left")),
         ...read.map((id) => rNode(ctx, id, "read")),
       ],
-      owed === undefined ? [] : [rNode(ctx, owed, "key")],
+      owed === undefined
+        ? []
+        : [rNode(ctx, owed.key, "key"), rItem(owed.relation, "asks")],
       (owed === undefined
         ? "no context asks another thing what is left"
         : "what is left is a relation others are asked — it is owed") +
@@ -237,7 +335,7 @@ export class AskedRelations {
     const { ctx, asked, question } = this, W = ctx.space.maxGroup;
     if (
       !left.some((s) => spanBytes([s]) >= twoQuanta(W)) ||
-      read.some((id) => thingsOf(ctx, id, this.cap).length > 0)
+      read.some((id) => askedWith(ctx, id, this.cap).some(isOf(id)))
     ) return false;
     const says = unionSpans([...written]);
     const key = this.pieces

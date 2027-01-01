@@ -77,10 +77,10 @@ when it says more of it than against it:
   writes whole, in one place, is that one's piece (`Held.isPiece`,
   `test/154.28`), and so is one it writes only inside what it shares with how
   two others at least are asked, or writes only there the thing it is of, where
-  nothing told of the form writes more: `The Place`, a film, in
-  `the place of
-  birth of` (`test/192.8`). What a form inherits makes it no
-  less a rival;
+  nothing told of the form writes more (`The Place`, a film, asked in no
+  `the place of birth of`; `test/192.8`), and so is one of which it writes, but
+  for frame, what it asks of the thing of another: `director`, of a talk about
+  films. What a form inherits makes it no less a rival;
 - **past what better readings explain**: pieces of two questions make up a third
   form that neither of them is (`test/190.3`), nor is one asked where, but for
   what only their words name, another thing stands in its place. What is told of
@@ -164,11 +164,21 @@ Paris is no answer to who died there. The question asks on:
   question does not write is such a witness and explains nothing; one that says
   only the relation (`Date of birth?`) leaves whose (`test/190.49`).
 
-`The father of Mary is Louis` is no answer to
-`What is the cause of death of
-Mary?` once the store tells anyone's cause of
-death, and a chain may tell the rest (`test/154.3`): each step is asked the
-same, and tells a relation whole or not at all.
+`The father of Mary is Louis` is no answer to what Mary's cause of death is once
+the store tells anyone's, and a chain may tell the rest (`test/154.3`): each
+step is asked the same, and tells a relation whole or not at all.
+
+**Each thing asked of has its own share.** Of two things the question writes,
+what it asks of the one is no debt of the other (`test/192.10`): a relation is
+asked of what the nearer one leads to, in windows between, or, of two as near,
+of the one it goes on outward from, past its relation as that is past its thing
+(`AskedRelations.isNearer`). What stands between two things is the share of the
+one that alone goes on outward into it, and else of either (`Held.shareOf`). So
+no form is asked by what the question writes of it only in another's share,
+where it asks this one something else (`Held.isToldBeside`):
+`the country of A and B` asks both. A candidate explains what lies in its own
+share (`Held.ownPlaces`), and an answer made of several things is a premise of
+none: each starts a derivation of its own.
 
 What the store never heard asks nothing that could be told, and no step owes it:
 a chain whose last hop is worded nowhere stops at the last fact it reaches. A

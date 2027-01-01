@@ -360,6 +360,10 @@ export interface Continuation {
   /** What it leaves of the question is still owed: taken from a premise, it is
    *  one. */
   readonly owes?: boolean;
+  /** What of the question it may pay: it asks the rest of another thing. */
+  readonly share?: Span;
+  /** What else its product was reached through: the derivations it joins. */
+  readonly through?: ReadonlyArray<Uint8Array>;
   /** The transition's own moves, in ladder units. */
   readonly cost: number;
 }
@@ -418,6 +422,9 @@ export function admissible(
   // Every producer in the engine declares it true: the claim is what makes an
   // `Offer` answerable, never a way to end a walk (that is offering `null`).
   if (!t.contains) return null;
+  const owed = t.share === undefined
+    ? d.remainder
+    : clipped(d.remainder, [t.share]);
   // MOVES BEFORE CARRIES: a transition that DECLARES it moves is admitted on that
   // ground alone, and is not refused for the material it does not carry.
   if (t.reaches) {
@@ -426,7 +433,7 @@ export function admissible(
     // be consumed by, and it is read here by the SAME reading the carries
     // admission uses: one definition, so the law cannot be told a span it does
     // not hold.  A move that carries nothing consumes nothing.
-    const carried = carries(d.remainder, t.product, query, W);
+    const carried = carries(owed, t.product, query, W);
     if (carried !== null) return carried;
     return (t.explains ?? []).map((span) => ({ span }));
   }
@@ -440,7 +447,7 @@ export function admissible(
   // product writes it: `What is the capital of France?`, answered `Paris`, owes
   // nothing that `Paris is famous for its croissants` could pay with its ` is `.
   const unexplained = clipped(
-    d.remainder,
+    owed,
     unexplainedSpans(query.length, d.accounted),
   );
   return carries(
@@ -451,13 +458,20 @@ export function admissible(
   );
 }
 
-/** What of the question the product says, in whole quanta.  A quantum astride it
+/** What of the question the product says, or the question itself where the
+ *  derivation explained it, in whole quanta: `What is the` opens each of two
+ *  questions, and is explained where it opens the first.  A quantum astride it
  *  and what is not said is no new one: `t is`, of `What is the`, where ` is ` is
  *  said, is not what `… of Nora Quist is 3 May 1901.` tells. */
 function said(d: DerivationState, query: Uint8Array, W: number): Span[] {
   const spans: Span[] = [];
+  const by = [
+    d.product,
+    ...d.accounted.map(([s, e]) => query.subarray(s, e)),
+  ];
   for (let i = 0; i + W <= query.length; i++) {
-    if (indexOf(d.product, query.subarray(i, i + W), 0) >= 0) {
+    const quantum = query.subarray(i, i + W);
+    if (by.some((text) => indexOf(text, quantum, 0) >= 0)) {
       spans.push([i, i + W]);
     }
   }
@@ -506,7 +520,7 @@ export function advance(
     remainder: carried.length === 0 ? d.remainder : drain(d.remainder, carried),
     cost: d.cost + t.cost,
     used: d.used,
-    through: [...(d.through ?? []), d.product],
+    through: [...(d.through ?? []), d.product, ...(t.through ?? [])],
     ...(d.premise === true && t.owes === true ? { premise: true } : {}),
   };
 }

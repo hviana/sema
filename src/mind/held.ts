@@ -49,6 +49,7 @@ import {
 import { read } from "./primitives.js";
 import { AskedRelations } from "./relation.js";
 import { corpusN, hubBound } from "./scale.js";
+import { rItem, rNode } from "./trace.js";
 import { contextsOf } from "./traverse.js";
 import { framing, heldElsewhere } from "./windows.js";
 import type { MindContext } from "./types.js";
@@ -79,6 +80,9 @@ interface Run {
   asked: Span;
   form: Span;
 }
+
+/** What was found of a form among those proposed with it. */
+type Found<T> = Map<readonly number[], Map<number, T>>;
 
 /** A part of a form, and where the question writes another thing in its place. */
 interface Exchange {
@@ -222,11 +226,9 @@ export class Held {
   private readonly asked: Uint8Array;
   private readonly weight: Weights;
   private readonly seen = new Map<number, Experience | null>();
-  private readonly owns = new Map<readonly number[], Map<number, Span[]>>();
-  private readonly judged = new Map<
-    readonly number[],
-    Map<number, number | null>
-  >();
+  private readonly owns: Found<Span[]> = new Map();
+  private readonly contenders: Found<number | null> = new Map();
+  private readonly verdicts: Found<number | null> = new Map();
 
   /** `question` is asked past what `answered` says already, and is a stretch of
    *  the one `within` reads. */
@@ -465,10 +467,15 @@ export class Held {
   /** What is asked for of a form past the frame of those `proposed` with it
    *  (`cohortFrame`, commonality.md): what most of them say tells none. */
   private ownOf(x: Experience, proposed: readonly number[]): Span[] {
-    let owns = this.owns.get(proposed);
-    if (owns === undefined) this.owns.set(proposed, owns = new Map());
-    let own = owns.get(x.id);
-    if (own !== undefined) return own;
+    return this.once(
+      this.owns,
+      x.id,
+      proposed,
+      () => this.findOwn(x, proposed),
+    );
+  }
+
+  private findOwn(x: Experience, proposed: readonly number[]): Span[] {
     const depth = new Uint32Array(x.form.length);
     let aligned = 0;
     for (const id of new Set([x.id, ...proposed])) {
@@ -487,9 +494,7 @@ export class Held {
     for (const [i, d] of depth.entries()) {
       if (!cohortFrame(d, aligned)) mine.push([i, i + 1]);
     }
-    own = mine.length === 0 ? all(x) : unionSpans(mine);
-    owns.set(x.id, own);
-    return own;
+    return mine.length === 0 ? all(x) : unionSpans(mine);
   }
 
   /** Whether a form writes all of the question but damage. */
@@ -524,14 +529,31 @@ export class Held {
     return past < W && x.form.length - past >= W;
   }
 
+  /** Whether all the question writes of `x`, but for frame, is what it asks of the
+   *  thing of `y`: `The director`, of a film called so, or `director`, in `the
+   *  director of Fair Exchange`. */
+  private isAskedFor(y: Experience, x: Experience): boolean {
+    return y.fact !== undefined && this.relations.isAskedOf(y.fact) &&
+      this.relations.standsOf(y.fact).some(({ thing, whole }) => {
+        const around = unexplainedSpans(this.length, [whole]);
+        return clipped(x.written, [thing]).length === 0 &&
+          clipped(x.written, [whole]).length > 0 &&
+          clipped(x.written, around).every(([s, e]) =>
+            e - s < this.W || framing(this.ctx, this.question.subarray(s, e))
+          );
+      });
+  }
+
   /** What longer one the form is a piece of, where the question writes it: another
-   *  reading, or, itself told, how others are asked; null of none. */
+   *  reading, or, itself told, how others are asked; or what asks of its own thing
+   *  what this one is asked for; null of none. */
   private around(
     x: Experience,
     rivals: readonly Experience[],
     proposed: readonly number[],
   ): number | null {
-    return rivals.find((y) => this.isPartOf(x, y))?.id ??
+    return rivals.find((y) => this.isPartOf(x, y) || this.isAskedFor(y, x))
+      ?.id ??
       (this.isOfOthers(x, proposed) ? x.id : null);
   }
 
@@ -676,13 +698,33 @@ export class Held {
    *  when the question does not say more of it than against it; else the rival
    *  beside which that is so, or of which as much is said that it lacks. */
   against(id: number, proposed: readonly number[]): number | null {
-    let known = this.judged.get(proposed);
-    if (known === undefined) this.judged.set(proposed, known = new Map());
-    let by = known.get(id);
-    if (by === undefined) {
-      by = this.isDenied(id) ? id : this.contested(id, proposed);
-      known.set(id, by);
-    }
+    return this.once(this.verdicts, id, proposed, () => {
+      const by = this.contender(id, proposed);
+      return by === null && this.isToldBeside(id, proposed) ? id : by;
+    });
+  }
+
+  /** The same, whatever relation the form writes of its thing. */
+  private contender(id: number, proposed: readonly number[]): number | null {
+    return this.once(
+      this.contenders,
+      id,
+      proposed,
+      () => this.isDenied(id) ? id : this.contested(id, proposed),
+    );
+  }
+
+  /** What is found of a form among those `proposed`, found once. */
+  private once<T>(
+    known: Found<T>,
+    id: number,
+    proposed: readonly number[],
+    find: () => T,
+  ): T {
+    let of = known.get(proposed);
+    if (of === undefined) known.set(proposed, of = new Map());
+    let by = of.get(id);
+    if (by === undefined) of.set(id, by = find());
     return by;
   }
 
@@ -815,6 +857,172 @@ export class Held {
       return other !== undefined && this.isOfOneThing(other, fact) &&
         this.asks(id, proposed);
     });
+  }
+
+  /** The facts told of other things it asks of, past what it writes of those the
+   *  facts `of` are told of. */
+  private factsBeside(
+    of: readonly number[],
+    proposed: readonly number[],
+  ): number[] {
+    const mine = unionSpans(
+      of.flatMap((id) => this.relations.placesOf(id).thing),
+    );
+    if (!of.some((id) => this.relations.isAskedOf(id))) return [];
+    return [
+      ...new Set(proposed.flatMap((id) => {
+        const x = this.at(id), fact = x?.fact;
+        if (x === null || fact === undefined || of.includes(fact)) return [];
+        const { thing } = this.relations.placesOf(fact);
+        return this.relations.isAskedOf(fact) &&
+            clipped(x.written, mine).length === 0 &&
+            clipped(thing, mine).length === 0 &&
+            this.contender(id, proposed) === null
+          ? [fact]
+          : [];
+      })),
+    ];
+  }
+
+  /** Whether what the question writes of a form is in part only of another thing
+   *  ({@link shareOf}), and it asks this one something of its own.  `A's date of
+   *  birth` is not asked in `the father of A? the date of birth of the father of
+   *  B?`; `the country of B` is in `the country of A and B`. */
+  private isToldBeside(id: number, proposed: readonly number[]): boolean {
+    const x = this.at(id), { W, relations } = this;
+    if (x === null || x.fact === undefined) return false;
+    if (this.factsBeside([x.fact], proposed).length === 0) return false;
+    const { relation, thing } = relations.placesOf(x.fact);
+    const isAsked = proposed.some((y) => {
+      const fact = this.at(y)?.fact;
+      return fact !== undefined &&
+        relations.standsOf(fact).some((at) =>
+          at.way !== 0 && clipped([at.whole], thing).length > 0
+        );
+    });
+    if (!isAsked) return false;
+    const share = this.shareOf([x.fact], proposed);
+    // Written whole, the relation is where it is: what is elsewhere like it is not.
+    if (relation.length > 0) {
+      return relation.every((at) => clipped([at], [share]).length === 0);
+    }
+    const own = this.asked.subarray(...share);
+    const said = this.runs(own, x.form).flat().map((r) => r.form);
+    return spanBytes(
+      clipped(x.said, unexplainedSpans(x.form.length, unionSpans(said))),
+    ) >= W;
+  }
+
+  /** What of the question is asked of what the facts `of` are told of: on either
+   *  side up to another thing it asks of.  What stands between the two is asked of
+   *  the one that alone goes on outward into it, and else of either, but for a
+   *  relation that is nearer the other ({@link AskedRelations.isNearer}). */
+  shareOf(of: readonly number[], proposed: readonly number[]): Span {
+    const { relations } = this, all: Span = [0, this.length];
+    const mine = of.flatMap((id) => relations.standsOf(id));
+    const others = mine.length === 0 ? [] : this.factsBeside(of, proposed);
+    if (others.length === 0) return all;
+    const first = mine.reduce((a, b) => b.whole[0] < a.whole[0] ? b : a);
+    const last = mine.reduce((a, b) => b.whole[1] > a.whole[1] ? b : a);
+    const theirs = others.flatMap((id) => relations.standsOf(id));
+    const asks = proposed.flatMap((id) => relations.placesOf(id).relation);
+    /** The relations between that are another's, or that are not. */
+    const between = ([a, b]: Span, areTheirs: boolean): Span[] =>
+      asks.filter((at) =>
+        a <= at[0] && at[1] <= b &&
+        relations.isNearer(at, of, others) === areTheirs
+      );
+    let [from, to] = all;
+    for (const { whole: [s, e], way } of theirs) {
+      if (e <= first.whole[0]) {
+        const gap: Span = [e, first.whole[0]];
+        from = Math.max(
+          from,
+          way > 0 && first.way >= 0
+            ? Math.min(gap[1], ...between(gap, false).map(([at]) => at))
+            : Math.max(gap[0], ...between(gap, true).map(([, at]) => at)),
+        );
+      } else if (s >= last.whole[1]) {
+        const gap: Span = [last.whole[1], s];
+        to = Math.min(
+          to,
+          way < 0 && last.way <= 0
+            ? Math.max(gap[0], ...between(gap, false).map(([, at]) => at))
+            : Math.min(gap[1], ...between(gap, true).map(([at]) => at)),
+        );
+      }
+    }
+    const share: Span = [from, to];
+    if (spanBytes([share]) < this.length) {
+      this.ctx.trace?.step(
+        "ownShare",
+        [
+          ...of.map((id) => rNode(this.ctx, id, "told")),
+          ...others.map((id) => rNode(this.ctx, id, "beside")),
+        ],
+        [rItem(this.question.subarray(...share), "share")],
+        "the question asks the rest of another thing",
+      );
+    }
+    return share;
+  }
+
+  /** What of the question `accounted` explains of what is asked of the forms `ids`:
+   *  none of another thing, nor the relation told of them where that is of
+   *  another, and all it writes where it asks what they are told. */
+  ownPlaces(
+    ids: readonly number[],
+    accounted: readonly Span[],
+    proposed: readonly number[],
+  ): Array<[number, number]> {
+    const facts = ids.flatMap((id) => this.at(id)?.fact ?? []);
+    if (facts.every((f) => this.factsBeside([f], proposed).length === 0)) {
+      return accounted.map(([s, e]) => [s, e]);
+    }
+    return unionSpans([
+      ...this.lessOthers(
+        clipped(accounted, [this.shareOf(facts, proposed)]),
+        facts,
+        proposed,
+      ),
+      ...facts.flatMap((id) => this.relations.standsOf(id)).map((s) => s.whole),
+    ]).map(([s, e]) => [s, e]);
+  }
+
+  /** `spans`, less where the question writes the relation one of `facts` tells of
+   *  another thing, and none of them beside its own. */
+  private lessOthers(
+    spans: readonly Span[],
+    facts: readonly number[],
+    proposed: readonly number[],
+  ): Span[] {
+    const { relations } = this;
+    const theirs = facts.flatMap((fact) => {
+      const others = this.factsBeside([fact], proposed);
+      return others.length === 0
+        ? []
+        : relations.placesOf(fact).relation.filter((at) =>
+          relations.isNearer(at, [fact], others)
+        );
+    });
+    const stand = facts.flatMap((f) => relations.standsOf(f))
+      .map(({ whole }) => whole);
+    return clipped(
+      spans,
+      unexplainedSpans(
+        this.length,
+        clipped(theirs, unexplainedSpans(this.length, stand)),
+      ),
+    );
+  }
+
+  /** Whether the forms `ids` tell of several things it asks of. */
+  ofSeveral(ids: readonly number[], proposed: readonly number[]): boolean {
+    const facts = ids.flatMap((id) => this.at(id)?.fact ?? []);
+    return facts.some((fact) =>
+      fact !== facts[0] &&
+      this.factsBeside([facts[0]], proposed).includes(fact)
+    );
   }
 
   /** What followed a form. */
@@ -1143,11 +1351,12 @@ export class Held {
     const said = (id: number): Span[] =>
       this.runs(asked, offsetCanon(ctx, this.followed(id)))[0]
         .map((r) => r.asked);
+    const of = ids.flatMap((id) => this.at(id)?.fact ?? []);
     /** What of the question is explained where the forms read are `mine`. */
     const explainedBy = (mine: readonly number[]): Span[] => {
       const foreign = ids.filter((id) => !mine.includes(id))
         .flatMap((id) => this.spans(id));
-      return unionSpans([
+      const explained = unionSpans([
         ...clipped(accounted, unexplainedSpans(asked.length, foreign)),
         // How others are asked what is told alike is how this is asked too, but
         // for what is told of them says again: who was born in Paris is no answer
@@ -1160,6 +1369,7 @@ export class Held {
         ...this.runs(asked, offsetCanon(ctx, answer))[0].map((r) => r.asked),
         ...mine.flatMap(said),
       ]);
+      return this.lessOthers(explained, of, proposed);
     };
     const own = explainedBy(ids);
     const apart = others.map((id) => this.at(id)!.written);
@@ -1179,7 +1389,9 @@ export class Held {
         spanBytes(clipped(this.told(only), only.said)) < twoQuanta(W)
       ) return true;
     }
-    const past = unexplainedSpans(asked.length, known);
+    const past = clipped(unexplainedSpans(asked.length, known), [
+      this.shareOf(of, proposed),
+    ]);
     // Of several things told of a form, which one it asks for is owed, where it
     // goes on past the form and names none.
     if (
@@ -1225,24 +1437,29 @@ export class Held {
           rest.balance(x, [gap]).put === 0 &&
           spanBytes(clipped(frame, x.said)) >= twoQuanta(W);
       });
-    }) || this.asksAnother(its, explainedBy(its), proposed, { apart });
+    }) ||
+      this.asksAnother(its, explainedBy(its), proposed, {
+        apart,
+        of,
+      });
   }
 
-  /** Whether past the answer read off the forms `ids`, which says `told`, the
-   *  question asks what others are asked ({@link asksAnother}).  A step tells a
-   *  relation whole or not at all: `The composer of December` writes scraps of
-   *  `the cause of death`, and tells none of it. */
+  /** Whether past the answer read off the forms `ids`, which says `told` and comes
+   *  from the facts `of`, the question asks what others are asked ({@link
+   *  asksAnother}).  A step tells a relation whole or not at all: `The composer of
+   *  December` writes scraps of `the cause of death`, and tells none of it. */
   asksOn(
     ids: readonly number[],
     told: readonly Uint8Array[],
     accounted: readonly Span[],
     proposed: readonly number[],
+    of: readonly number[],
   ): boolean {
     return this.asksAnother(
       ids,
       [...accounted, ...ids.flatMap((id) => this.spans(id))],
       proposed,
-      { told },
+      { told, of },
     );
   }
 
@@ -1272,36 +1489,48 @@ export class Held {
    *  asked ({@link AskedRelations}).  A form of `apart`, read as another thing
    *  asked, has it for itself only where it writes all of it and a window more:
    *  `Mother` is the relation, and `What is the cause?` a piece of
-   *  `… the cause of death of …`. */
+   *  `… the cause of death of …`.  Nor is one asked of what the question reaches
+   *  from another thing than the facts `of` are told of. */
   private asksAnother(
     ids: readonly number[],
     explained: readonly Span[],
     proposed: readonly number[],
-    { apart = [], told = [] }: {
+    { apart = [], told = [], of }: {
       apart?: ReadonlyArray<readonly Span[]>;
       told?: readonly Uint8Array[];
+      of: readonly number[];
     },
   ): boolean {
     const { asked, W } = this;
+    const others = this.factsBeside(of, proposed);
     const past = unexplainedSpans(asked.length, [
       ...explained,
       ...apart.flat(),
     ]);
-    const others = apart.map((o) =>
+    const theirs = apart.map((o) =>
       clipped(o, unexplainedSpans(asked.length, explained))
     );
     const goesPast = (a: readonly Span[], b: readonly Span[]): boolean =>
       spanBytes(clipped(a, unexplainedSpans(asked.length, b))) >= W;
-    const unsaid = unspoken(this.ctx, asked, told);
+    const unsaid = unspoken(
+      this.ctx,
+      asked,
+      told,
+      this.shareOf(of, proposed),
+    );
     const isLeft = (relation: Span): boolean =>
       clipped([relation], unsaid).length > 0 &&
       !apart.some((o) => goesPast(o, [relation]) && !goesPast([relation], o)) &&
-      [past, ...others].some((spans) => clipped([relation], spans).length > 0);
+      [past, ...theirs].some((spans) =>
+        clipped([relation], spans).length > 0
+      ) &&
+      !(others.length > 0 && this.relations.isNearer(relation, of, others));
     return this.relations.owes({
       proposed,
       read: ids,
       written: ids.flatMap((id) => this.spans(id)),
-      left: [...past, ...others.flat()],
+      of,
+      left: [...past, ...theirs.flat()],
       isLeft,
     });
   }
@@ -1330,18 +1559,19 @@ export class Held {
     return 2 * sum(weight, this.heldOf(part)) > sum(weight, [part]);
   }
 
-  /** Whether a step that says `said` pays what is owed past `told`: most of what a
-   *  part of it says that the memory holds, two windows at least: what it never
-   *  met no step could say. */
+  /** Whether a step that says `said` pays what its `share` of the question owes
+   *  past `told`: most of what a part of it says that the memory holds, two
+   *  windows at least: what it never met no step could say. */
   tellsPast(
     said: Uint8Array,
     told: readonly Uint8Array[],
     accounted: readonly Span[],
+    share: Span,
   ): boolean {
     const { ctx, asked, weight } = this;
     const says = this.shared(asked, offsetCanon(ctx, said));
     const left = unexplainedSpans(asked.length, accounted);
-    return clipped(left, unspoken(ctx, asked, told))
+    return clipped(left, unspoken(ctx, asked, told, share))
       .some((part) => {
         const paid = clipped([part], says);
         return spanBytes(paid) >= twoQuanta(this.W) &&

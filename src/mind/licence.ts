@@ -365,8 +365,9 @@ export async function judge(
 }
 
 /** A candidate as what the question asks past the forms `ids` leaves it: an
- *  answer, or a premise.  It is asked of the question as it was read, where what
- *  is `accounted` for stands in that reading. */
+ *  answer, or a premise; of several things it is a premise of none, since each
+ *  starts a derivation of its own.  It is asked of the question as it was read,
+ *  where what is `accounted` for stands in that reading. */
 function settled(
   r: MechanismResult,
   ids: readonly number[],
@@ -374,14 +375,18 @@ function settled(
   proposed: readonly number[],
   { held, onto }: Pick<Licence, "held" | "onto">,
   replaced = false,
-): Judged {
-  const premise = held.owes(
-    ids,
-    r.bytes,
-    onto === undefined ? accounted : accounted.map(onto),
-    proposed,
-  );
-  return { ...r, accounted, premise, replaced: premise || replaced };
+): Judged | null {
+  const own = onto === undefined
+    ? held.ownPlaces(ids, accounted, proposed)
+    : accounted.map((at) => onto(at) as [number, number]);
+  const premise = held.owes(ids, r.bytes, own, proposed);
+  if (premise && held.ofSeveral(ids, proposed)) return null;
+  return {
+    ...r,
+    accounted: onto === undefined ? own : accounted,
+    premise,
+    replaced: premise || replaced,
+  };
 }
 
 /** Whether what is accounted for leaves most of what the question says, its
