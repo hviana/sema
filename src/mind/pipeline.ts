@@ -732,7 +732,7 @@ export async function think(
 
   // ── Post-grounding, gated by the declaration and the remainder ────────
   // What the grounding spoke for is the walk's to say (reasoning.ts).
-  const { consumed, withheld } = spokenFor(ctx, state);
+  const { consumed, withheld, told } = spokenFor(ctx, state);
   // What post-grounding decides by: the DECLARATION (`decided.used`), what the
   // walk must not re-enter, and the remainder; never the provenance NAME, which is
   // compared nowhere.  Counts only, never content.
@@ -784,7 +784,7 @@ export async function think(
     query,
     ctx.space.maxGroup,
     [
-      walkLayer(ctx, query, consumed, pre, withheld),
+      walkLayer(ctx, query, consumed, pre, withheld, told),
       // What a stretch leaves is the whole question's to ground.
       ...(within === undefined
         ? [{

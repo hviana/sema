@@ -77,19 +77,30 @@ function meterTransition(
  *  pivot into one, or into a fragment of it, would undo that refusal (test/29
  *  C2).  A further term INSIDE what it voiced leads elsewhere and stays a
  *  candidate (C3), as does a continuation the answer itself is.  Undeclared,
- *  nothing was withheld. */
+ *  nothing was withheld.
+ *
+ *  `told`: whether what was declared says the answer, inside more: `Paul
+ *  McCartney`, which two facts of two songs end in, is no context waiting for what
+ *  follows it, though nothing leads to it whole. */
 export function spokenFor(
   ctx: MindContext,
   { product, used }: DerivationState,
-): { consumed: ReadonlySet<number>; withheld: readonly Uint8Array[] } {
+): {
+  consumed: ReadonlySet<number>;
+  withheld: readonly Uint8Array[];
+  told: boolean;
+} {
   if (used !== undefined) {
     const bound = hubBound(ctx);
+    const led = [...used].flatMap((id) =>
+      ctx.store.nextFirst(id, bound).map((n) => read(ctx, n))
+    );
+    const says = (v: Uint8Array): boolean =>
+      v.length > product.length && indexOf(v, product, 0) >= 0;
     return {
       consumed: used,
-      withheld: [...used].flatMap((id) =>
-        ctx.store.nextFirst(id, bound).map((n) => read(ctx, n))
-          .filter((v) => indexOf(product, v, 0) < 0)
-      ),
+      withheld: led.filter((v) => indexOf(product, v, 0) < 0),
+      told: led.some(says) || [...used].some((id) => says(read(ctx, id))),
     };
   }
   const W = ctx.space.maxGroup;
@@ -108,6 +119,7 @@ export function spokenFor(
         .map((s) => s.payload),
     ),
     withheld: [],
+    told: false,
   };
 }
 
@@ -123,7 +135,8 @@ const NOTHING = new Uint8Array(0);
  *  continuation — and the law admits.  The chain ends where it stops (no pivot, no
  *  forward step, no question material carried), never at a count: `spokenOf`,
  *  what the grounding spoke for, and every node passed are not revisited, and
- *  nothing `withheld` is entered ({@link spokenFor}).  Its preamble — the guard
+ *  nothing `withheld` is entered; an answer already `told` is no context that
+ *  waits for one ({@link spokenFor}).  Its preamble — the guard
  *  that says the question was already answered by its own position in the graph,
  *  and the pre-consumption of what the grounding spoke for — runs on the FIRST
  *  offer, against the state the engine hands it; a guard that fires makes that
@@ -135,6 +148,7 @@ export function walkLayer(
   spokenOf: ReadonlySet<number>,
   pre: Precomputed,
   withheld: readonly Uint8Array[] = [],
+  told = false,
 ): ClosureLayer {
   /** The preamble ran (on the first offer), and whether the guard stopped it. */
   let begun = false;
@@ -367,8 +381,8 @@ export function walkLayer(
 
     // Forward-absorb: the answer is itself a learnt form, and what it leads to
     // is a step like any other: named by the question, or paid for by what it
-    // still owes.  What leads on and nothing leads to is a context, no answer
-    // yet: what follows it is the first the question is told.  One made of what
+    // still owes.  What leads on and nothing leads to, nor says, is a context, no
+    // answer yet: what follows it is the first the question is told.  One made of what
     // several parts led to was told by them.
     //
     // A read that came back full may have been cut off, one that came back short
@@ -389,7 +403,8 @@ export function walkLayer(
     }
     if (curId !== null && outs.some((n) => !consumed.has(n))) {
       const names = namesOf(curId);
-      const untold = facts.length === 1 && ctx.store.prevCount(curId, 1) === 0;
+      const untold = facts.length === 1 && !(told && hop === 1) &&
+        ctx.store.prevCount(curId, 1) === 0;
       const next = names?.length === 1
         ? names[0]
         : names === null && (untold || outs.length === 1)

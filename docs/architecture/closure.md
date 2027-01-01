@@ -46,8 +46,8 @@ no state is built by hand anywhere else (`test/137.7`).
   consuming on that would let a cycle close a derivation (`test/138`); it cannot
   move. A layer declares a move where the question names the step
   (`evidence.md`), where the step tells a part of it nothing told yet, where the
-  answer is a context nothing leads to, so what follows is the first the
-  question is told, and in a fusion.
+  answer is a context nothing leads to or says, so what follows is the first the
+  question is told (`test/192.18`), and in a fusion.
 - **From a closed derivation only a move goes on.** Nothing is owed that could
   be carried, so a fact that is merely near extends no answer (`test/134.1`).
 - **A premise is no place to end** (`answers`). The market judges what is one

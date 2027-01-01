@@ -168,6 +168,36 @@ function makersWorld(seed) {
   };
 }
 
+/** A world of things two others lead to alike, each by its own relation, and told a
+ *  third of their own, which nobody asks. */
+function meetingWorld(seed) {
+  const { pick, word } = drawing(seed);
+  const [r, s, own] = [word(3), word(3), word(2)];
+  const [a, b, c, and] = [word(1), word(1), word(2), word(1)];
+  const tell = (rel, x, y) => ({ rel, x, fact: `${rel} ${a} ${x} ${b} ${y}.` });
+  const meetings = Array.from({ length: 12 }, (_, i) => {
+    const n = 2 + i % 2,
+      met = Array.from({ length: n }, () => word(n)).join(" ");
+    const [one, other] = [r, s].map((rel) =>
+      tell(rel, `${word(2)} ${word(3)}`, met)
+    );
+    return { met, one, other, its: tell(own, met, word(2)) };
+  });
+  return {
+    meetings,
+    asks: ({ one, other }) => [
+      `${one.x} ${one.rel} ${and} ${other.x} ${other.rel}`,
+      `${c} ${b} ${one.rel} ${a} ${one.x} ${and} ${other.rel} ${a} ${other.x}?`,
+    ],
+    items: meetings.flatMap(({ one, other, its }) =>
+      [one, other, its].flatMap(({ rel, x, fact }) => [
+        [`${x} ${rel}`, fact],
+        [x, fact],
+      ])
+    ),
+  };
+}
+
 async function inWorlds(seeds, check, kind, draw = world, mechanisms) {
   await Promise.all(seeds.map(async (seed) => {
     const w = draw(seed, kind);
@@ -657,4 +687,27 @@ test("192.17 a relation a thing was never told is not answered by another it was
       }
     }
   }
+});
+
+// What two things lead to alike answers both, as the thing or as what tells it of
+// each, under its own name: nothing asks what it is told of its own, and what asks
+// for it is no name of it.
+test("192.18 what two things lead to alike is where the answer ends", async () => {
+  await inWorlds(
+    [5, 17, 40, 301, 302, 733],
+    async (w, respond) => {
+      for (const meeting of w.meetings) {
+        for (const question of w.asks(meeting)) {
+          const said = await respond(question);
+          const { met, one, other } = meeting;
+          if (said === met) continue;
+          assert.ok(said.startsWith(one.fact), `${question} ${said}`);
+          assert.ok(said.endsWith(other.fact), `${question} ${said}`);
+          assert.ok(said.length < `${one.fact}${other.fact}`.length + 8, said);
+        }
+      }
+    },
+    {},
+    meetingWorld,
+  );
 });
