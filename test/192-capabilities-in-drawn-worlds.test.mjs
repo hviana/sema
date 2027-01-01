@@ -461,7 +461,8 @@ test("192.12 a relation said once of two things is told of each", async () => {
 });
 
 // What two things are asked alike goes on from both: the last fact of each, and no
-// other, where none of the two is told the last relation itself.
+// other.  Of a thing told the last relation too it is asked as well where that is said
+// next to it, past what is asked of each: that wording is for the others.
 test("192.13 what two things lead to alike is asked one relation of together", async () => {
   for (const before of [true, false]) {
     let asked = 0, right = 0;
@@ -470,18 +471,22 @@ test("192.13 what two things lead to alike is asked one relation of together", a
       async ({ facts, askOfBothOf }, respond) => {
         const told = (x) => facts.filter((f) => f.x === x);
         const chains = facts.flatMap((f) =>
-          told(f.y).filter(({ r }) =>
-            r !== f.r && !told(f.x).some((o) => o.r === r)
-          ).map((g) => ({ f, g }))
+          told(f.y).filter(({ r }) => r !== f.r).map((g) => ({ f, g }))
         );
+        let pairs = 0;
         for (const [n, one] of chains.entries()) {
+          if (pairs === 10) break;
           const two = chains.slice(n + 1).find(({ f, g }) =>
             f.r === one.f.r && g.r === one.g.r &&
             new Set([f, g, one.f, one.g].flatMap(({ x, y }) => [x, y])).size ===
               6
           );
           if (two === undefined) continue;
-          for (const q of askOfBothOf(one.g.r, one.f.r, one.f.x, two.f.x)) {
+          pairs++;
+          const x = [one.f.x, two.f.x];
+          const isTold = x.some((x) => told(x).some(({ r }) => r === one.g.r));
+          const asks = askOfBothOf(one.g.r, one.f.r, ...x);
+          for (const q of isTold ? asks.slice(0, 2) : asks) {
             const answer = await respond(q);
             const said = facts.filter(({ fact }) => answer.includes(fact));
             asked++;

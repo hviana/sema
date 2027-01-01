@@ -8,7 +8,9 @@
 //         names that step too;
 //   195.3 nothing is taken from the parts that the question does not name;
 //   195.4 a thing told of a part is no part, and one the memory tells nothing of
-//         keeps no other from its step.
+//         keeps no other from its step;
+//   195.5 of things asked one relation alike, the one told only another that is
+//         worded in part like it is told nothing of, whichever comes first.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -117,4 +119,71 @@ test("195.4 what is told of a part is no part, and an unknown one stops none", a
   assert.equal(await m.respondText(born("Pale Moon")), "Dover");
   assert.equal(await m.respondText(born("Low Tide")), "Bergen and Graz");
   await m.store.close();
+});
+
+test("195.5 one that is told another relation than is asked takes no step", async () => {
+  const said = (r, s, v) => `The ${r} of ${s} is ${v}.`;
+  const told = (r, s, v) => [[`${s} ${r}`, said(r, s, v)], [s, said(r, s, v)]];
+  const people = [
+    ["Red Harbour", "Mira Osk", "March 3, 1901", "June 9, 1948"],
+    ["Night Ferry", "Otto Quill", "May 12, 1913", undefined],
+    ["Glass Orchard", "Tomas Vell", "August 7, 1899", "October 18, 1982"],
+    ["Long Winter", "Sara Lind", "April 21, 1922", undefined],
+    ["Paper Moon", "Ivo Brandt", "July 30, 1907", "January 4, 1971"],
+    ["Silent Mill", "Nadia Crewe", "September 15, 1931", undefined],
+    ["Copper Sky", "Hugo Pell", "February 11, 1888", "November 27, 1954"],
+    ["Last Tram", "Greta Holm", "December 2, 1916", "April 6, 1999"],
+  ];
+  // Told a place and a country, and no date.
+  const [film, person] = ["Idle Hands", "Edith Crane"];
+  const m = new Mind({ seed: 7, store: new SQliteStore({ path: ":memory:" }) });
+  await m.ingest([
+    ...told("director", film, person),
+    ...told("place of birth", person, "Ostend"),
+    ...told("country of citizenship", person, "Belgium"),
+  ]);
+  await m.ingest(people.flatMap(([film, person, birth, death]) => [
+    ...told("director", film, person),
+    ...told("date of birth", person, birth),
+    ...(death === undefined ? [] : told("date of death", person, death)),
+  ]));
+  for (const [other, whose, birth] of people) {
+    for (const both of [`${film} and ${other}`, `${other} and ${film}`]) {
+      assert.equal(
+        await m.respondText(
+          `What is the date of birth of the director of ${both}?`,
+        ),
+        said("date of birth", whose, birth),
+      );
+    }
+  }
+  for (const one of people) {
+    for (const two of people) {
+      if (one === two) continue;
+      const films = `the director of ${one[0]} and ${two[0]}?`;
+      const answer = await m.respondText(
+        `What is the date of death of ${films}`,
+      );
+      const deaths = [one, two].filter(([, , , death]) => death !== undefined);
+      // What none of the two is told is no matter here.
+      if (deaths.length > 0) {
+        for (const [, person, , death] of deaths) {
+          assert.ok(
+            answer.includes(said("date of death", person, death)),
+            answer,
+          );
+        }
+        assert.ok(!answer.includes("birth"), answer);
+      }
+      const births = await m.respondText(
+        `What is the date of birth of ${films}`,
+      );
+      for (const [, person, birth] of [one, two]) {
+        assert.ok(
+          births.includes(said("date of birth", person, birth)),
+          births,
+        );
+      }
+    }
+  }
 });

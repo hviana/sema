@@ -361,7 +361,7 @@ export interface Continuation {
    *  one. */
   readonly owes?: boolean;
   /** What of the question it may pay: it asks the rest of another thing. */
-  readonly share?: Span;
+  readonly share?: ReadonlyArray<Span>;
   /** What else its product was reached through: the derivations it joins. */
   readonly through?: ReadonlyArray<Uint8Array>;
   /** The transition's own moves, in ladder units. */
@@ -424,7 +424,7 @@ export function admissible(
   if (!t.contains) return null;
   const owed = t.share === undefined
     ? d.remainder
-    : clipped(d.remainder, [t.share]);
+    : clipped(d.remainder, t.share);
   // MOVES BEFORE CARRIES: a transition that DECLARES it moves is admitted on that
   // ground alone, and is not refused for the material it does not carry.
   if (t.reaches) {

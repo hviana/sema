@@ -705,9 +705,9 @@ export async function think(
   const beside = (await askedBeside(ctx, pre, answer, decided))
     .flatMap((id) => pre.held.spans(id));
   const fact = resolve(ctx, answer);
-  const share: Span = fact === null ||
+  const share: readonly Span[] = fact === null ||
       unexplainedSpans(query.length, decided.accounted).length === 0
-    ? [0, query.length]
+    ? [[0, query.length]]
     : pre.held.shareOf([fact], await pre.proposed());
   const state = born(
     {
@@ -721,7 +721,7 @@ export async function think(
     query,
     ctx.space.maxGroup,
     decided.replaced === true ? [] : clipped(
-      clipped(scaffoldExtents(ctx, query), [share]),
+      clipped(scaffoldExtents(ctx, query), share),
       unexplainedSpans(query.length, beside),
     ),
   );

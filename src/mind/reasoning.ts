@@ -162,10 +162,12 @@ export function walkLayer(
   /** The forms proposed for it, where the grounding leaves some of it, and what of
    *  it is asked of the thing the answer is told of. */
   let proposed: readonly number[] = [];
-  let share: Span = [0, query.length];
+  let share: readonly Span[] = [[0, query.length]];
   /** What answers the other things it asks: `the lus and mon of X` asks no `lus`
    *  of whoever its `mon` is. */
   let beside: Uint8Array[] = [];
+  /** The facts it asks for together with the one that was grounded. */
+  let along: Uint8Array[] = [];
   const speak = (product: Uint8Array) => {
     products.push(product);
     unsaid = null;
@@ -214,12 +216,22 @@ export function walkLayer(
       ? null
       : ctx.store.prevFirst(groundedId, bound);
     const said = offsetCanon(ctx, answer);
+    // One that owes nothing is asked on only where it tells several.
     if (
-      !closed(d0) && unexplainedSpans(query.length, d0.accounted).length > 0
+      (!closed(d0) || groundedId === null) &&
+      unexplainedSpans(query.length, d0.accounted).length > 0
     ) {
       proposed = await pre.proposed();
-      if (groundedId !== null) share = pre.held.shareOf([groundedId], proposed);
-      else {
+      if (groundedId !== null) {
+        const all = pre.held.factsAlong(groundedId, proposed);
+        share = pre.held.shareOf(all, proposed);
+        if (all.length > 1) {
+          facts = all.map((id) => ({ bytes: read(ctx, id), joint: NOTHING }));
+          along = all.filter((id) => id !== groundedId)
+            .map((id) => read(ctx, id));
+          along.forEach(speak);
+        }
+      } else {
         const at = pre.held.factsIn(answer, proposed);
         if (at.length > 1) {
           facts = at.map(([s, e], i) => ({
@@ -310,7 +322,7 @@ export function walkLayer(
     ...d,
     remainder: clipped(
       d.remainder,
-      beside.length === 0 ? [share] : readUnsaid().left,
+      beside.length === 0 ? share : readUnsaid().left,
     ),
   });
   /** Whether the law admits a step the question does not name: which of several
@@ -356,11 +368,11 @@ export function walkLayer(
    *  answers with two things, and what the question names next it asks of both,
    *  together: once told of one it is said, and names no more.  In each fact they
    *  are the thing the step is named from and the things side by side with it, less
-   *  than two windows between neighbours; one it names no step from only stands
-   *  between.  In a fact it names none from, they are the thing that the same is
-   *  told of as is named in another, or, named in none, whose step tells what
-   *  nothing told.  Each
-   *  with what joins it to the one before, which joins what the two lead to. */
+   *  than two windows between neighbours; one it names no step from, or one that
+   *  tells another relation than it asks, only stands between.  In a fact it names none
+   *  from, they are the thing that the same is told of as is named in another, or,
+   *  named in none, whose step tells what nothing told.  Each with what joins it to
+   *  the one before, which joins what the two lead to. */
   const partsOf = (
     accounted: readonly Span[],
   ): Array<{ id: number; joint: Uint8Array }> => {
@@ -369,17 +381,23 @@ export function walkLayer(
       return {
         ...fact,
         things,
-        named: things.find(({ id }) => stepFrom(id).named),
+        first: things.find(({ id }) => stepFrom(id).named),
       };
     });
-    const asked = read.flatMap(({ named }) =>
-      named === undefined ? [] : stepFrom(named.id).to ?? []
+    const firsts = read.flatMap(({ first }) =>
+      first === undefined ? [] : stepFrom(first.id).to ?? []
     );
+    const isNamed = (id: number): boolean => {
+      const { to, named } = stepFrom(id);
+      return named && to !== undefined && !pre.held.tellsAnother(to, firsts);
+    };
+    const asked = firsts.filter((to) => !pre.held.tellsAnother(to, firsts));
     const isAsked = ({ id }: { id: number }): boolean => {
       const { to } = stepFrom(id);
       return to !== undefined && asked.some((o) => pre.held.tellAlike(to, o));
     };
-    return read.flatMap(({ bytes: fact, joint, things, named }) => {
+    return read.flatMap(({ bytes: fact, joint, things }) => {
+      const named = things.find(({ id }) => isNamed(id));
       if (named === undefined) {
         const lead = things.find(
           asked.length > 0 ? isAsked : ({ id }) => tells(id, accounted),
@@ -405,7 +423,8 @@ export function walkLayer(
           id,
           joint: i === 0 ? joint : fact.subarray(parts[i - 1].span[1], span[0]),
         }))
-        .filter(({ id }) => stepFrom(id).named);
+        .filter(({ id }) => isNamed(id))
+        .map((part, i) => i === 0 ? { ...part, joint } : part);
     });
   };
 
@@ -608,6 +627,7 @@ export function walkLayer(
         share,
         reaches: asked !== undefined,
         owes: owes(d, taken, told.map(({ bytes }) => bytes)),
+        through: along,
         cost: moves,
       };
     }
@@ -732,10 +752,10 @@ export async function askedBeside(
     : pre.held.askedBeside(resolve(ctx, answer), await pre.proposed());
 }
 
-/** What of the question the steps of a walk from the fact `lead` say, where it asks
- *  of another thing besides: within the share of the one they are told of, and so
- *  none of the other's: `father`, in `the father of the maker of A? the father of
- *  B?`, is asked of B once. */
+/** What of the question the steps of a walk from the fact `lead`, or from the
+ *  several its answer was made of, say: within the share of the things they are
+ *  told of, and so none of another's: `father`, in `the father of the maker of A?
+ *  the father of B?`, is asked of B once. */
 async function walked(
   ctx: MindContext,
   query: Uint8Array,
@@ -743,12 +763,17 @@ async function walked(
   lead: number | null,
   { through, product }: DerivationState,
 ): Promise<Span[]> {
-  if (lead === null || through === undefined) return [];
-  const share = pre.held.shareOf([lead], await pre.proposed());
-  if (spanBytes([share]) === query.length) return [];
+  if (through === undefined) return [];
+  const proposed = await pre.proposed(), [first] = through;
+  const from = lead === null
+    ? pre.held.factsIn(first, proposed)
+      .flatMap(([s, e]) => resolve(ctx, first.subarray(s, e)) ?? [])
+    : [lead];
+  if (from.length === 0) return [];
+  const share = pre.held.shareOf(from, proposed);
   const asked = ctx._edgeAsked?.bytes ?? offsetCanon(ctx, query);
   return clipped(
-    [share],
+    share,
     unexplainedSpans(
       query.length,
       unspoken(ctx, asked, [...through, product], share),

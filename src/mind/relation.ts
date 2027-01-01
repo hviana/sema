@@ -307,6 +307,17 @@ export class AskedRelations {
     );
   }
 
+  /** Whether `fact` tells a relation the question writes no more than a piece of,
+   *  and one of `facts` another that it writes whole: `date of birth`, asked the
+   *  `date of death`. */
+  tellsAnother(fact: number, facts: readonly number[]): boolean {
+    const tells = this.relationsOf(fact), W = this.ctx.space.maxGroup;
+    const isWritten = ({ relation }: Relation): boolean =>
+      isSaidIn(relation, this.asked, W);
+    return tells.length > 0 && !tells.some(isWritten) &&
+      facts.some((other) => this.relationsOf(other).some(isWritten));
+  }
+
   /** Whether the question asks one relation of all the things `facts` are told of,
    *  beside each or once past them all: `the director of A and the director of B`,
    *  `the directors of A and B`. */
