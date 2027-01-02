@@ -41,8 +41,7 @@ import { chainNext, chooseAmong, chooseNext, guidedFirst } from "./choice.js";
 import { conceptThreshold, phraseCap } from "../geometry.js";
 import { read, resolve } from "./primitives.js";
 import { hubBound, hubCap } from "./scale.js";
-import { recognise } from "./recognition.js";
-import { sharedStretches } from "./align.js";
+import { offsetCanon, sharedStretches } from "./align.js";
 import { substitutionGrade } from "./substitution.js";
 import { learntAt, windowAt } from "./canonical.js";
 
@@ -167,83 +166,47 @@ export interface GradedRun {
 }
 
 /** The GRADED alignment matcher: extends literal W-gram alignment
- *  ({@link alignRuns}) with halo-matched recognised sites in query regions
- *  that have no literal coverage.  Same ladder as {@link locate}: literal
- *  first, then distributional role (the halo-matched sites
- *  {@link bestHaloMate} licenses).  Returns weighted
+ *  ({@link alignRuns}) with halo-matched forms in query regions that have no
+ *  literal coverage.  Same ladder as {@link locate}: literal first, then
+ *  distributional role (who keeps a form's company, {@link haloSiblings}, where
+ *  the context writes it, as {@link bestHaloMate} licenses).  Returns weighted
  *  runs sorted by query position.
  *
- *  `querySites` are the pre-computed recognition sites for the query
- *  (optional — when absent, only literal alignment fires).  Context sites are
- *  recognised internally. */
-export function alignGraded(
+ *  `querySites` are the recognition sites of the query; the context is only
+ *  searched for bytes, never recognised. */
+export async function alignGraded(
   ctx: MindContext,
   query: Uint8Array,
   contextBytes: Uint8Array,
-  querySites?: ReadonlyArray<Site>,
-): GradedRun[] {
+  querySites: ReadonlyArray<Site>,
+): Promise<GradedRun[]> {
   const lit = alignRuns(ctx, query, contextBytes);
   const out: GradedRun[] = lit.map((r) => ({ ...r, weight: 1 }));
-
-  if (!querySites || querySites.length === 0) return out;
-
-  // Halo fills the gaps the literal runs leave, by the forms of the question that
-  // reach into one and keep company; where none does, the context is not read.
   const covered = new Uint8Array(query.length);
   for (const r of lit) covered.fill(1, r.qs, r.qe);
-  const open = querySites.flatMap((site) => {
-    if (!covered.subarray(site.start, site.end).includes(0)) return [];
-    const halo = ctx.store.halo(site.payload);
-    return halo === null ? [] : [{ site, halo }];
-  });
-  if (open.length === 0) return out;
-
-  // Recognise sites in the exemplar context — structural positions for halo
-  // matching.  (Circular import with recognition.ts is safe: recognise() is
-  // called lazily, never at module load.)
-  const ctxSites = recognise(ctx, contextBytes).sites;
-  if (ctxSites.length === 0) return out;
-
-  // Context sites with halos, hoisted: the same set serves every query site.
-  const ctxCands = ctxSites.filter((cs) => ctx.store.hasHalo(cs.payload));
-  if (ctxCands.length === 0) return out;
-
-  // Candidate halos, also hoisted (lazily, first query site that needs them):
-  // bestHaloMate consults every candidate's halo PER QUERY SITE, and sites
-  // share the candidate set — without this memo the same few dozen halos
-  // would be re-fetched thousands of times per response.  Distinct payloads can repeat
-  // across sites, hence the map by payload id.
-  const ctxHalos = new Map<number, Vec | null>();
-  const ctxHaloOf = (cs: Site): Vec | null => {
-    let h = ctxHalos.get(cs.payload);
-    if (h === undefined) {
-      h = ctx.store.halo(cs.payload);
-      ctxHalos.set(cs.payload, h);
-    }
-    return h;
-  };
-
-  for (const { site: qs, halo: qHalo } of open) {
+  const said = offsetCanon(ctx, contextBytes);
+  for (const { start, end, payload } of querySites) {
+    if (!covered.subarray(start, end).includes(0)) continue;
+    const mates = (await haloSiblings(ctx, payload)).flatMap(({ id }) => {
+      if (ctx.store.contentLen(id, said.length + 1) > said.length) return [];
+      const at = indexOf(said, offsetCanon(ctx, read(ctx, id)), 0);
+      return at < 0 ? [] : [{ id, at, end: at + ctx.store.contentLen(id) }];
+    });
+    const halo = mates.length === 0 ? null : ctx.store.halo(payload);
+    if (halo === null) continue;
     const match = bestHaloMate(
       ctx,
-      qHalo,
-      ctxCands,
-      ctxHaloOf,
-      (cs) => [
-        contextBytes.subarray(cs.start, cs.end),
-        query.subarray(qs.start, qs.end),
+      halo,
+      mates,
+      ({ id }) => ctx.store.halo(id),
+      ({ at, end: to }) => [
+        contextBytes.subarray(at, to),
+        query.subarray(start, end),
       ],
     );
     if (match === null) continue;
-
-    out.push({
-      qs: qs.start,
-      qe: qs.end,
-      cs: match.item.start,
-      weight: match.score,
-    });
+    out.push({ qs: start, qe: end, cs: match.item.at, weight: match.score });
   }
-
   out.sort((a, b) => a.qs - b.qs);
   return out;
 }

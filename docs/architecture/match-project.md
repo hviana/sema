@@ -14,8 +14,8 @@
   needle's (`Located`).
 - `alignRuns` — every literal run two structures share, longest first, at least
   a window each.
-- `alignGraded` — those runs, and halo-matched sites where none stands: what the
-  weave reads.
+- `alignGraded` — those runs and, where none stands, who keeps the company of a
+  form of the question, where the context writes it: what the weave reads.
 - `alignAround` / `frameSlots` — one monotone chain from the origin, gaps
   contracted to their varying core: what `reference` judges.
 - `orderedRuns` (`align.ts`) — runs in one order on both sides, each clipped

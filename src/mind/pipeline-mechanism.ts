@@ -423,7 +423,7 @@ export class Precomputed {
     return this._weave ??= this.attention().then((climb) =>
       this.shared(
         "weave",
-        async () => computeWeave(this.ctx, this.query, this, climb),
+        () => computeWeave(this.ctx, this.query, this, climb),
       )
     );
   }

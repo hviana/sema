@@ -72,8 +72,8 @@ preferred and never overridden. A new matcher is a tier of the shared family
 - `resolve` (`mind/primitives.ts`): the form learnt whole → its canonical class
   (`canonResolve`, hash-then-verify).
 - `locate` (`mind/match.ts`): exact bytes → halo role (`substitutionGrade`).
-- `alignGraded` (`mind/match.ts`): literal `W`-gram runs → halo-matched sites,
-  only where the runs leave the question uncovered.
+- `alignGraded` (`mind/match.ts`): literal `W`-gram runs → halo siblings the
+  context writes, only where the runs leave the question uncovered.
 - junction `bridge` (`mind/resonance.ts`): containers by DAG ascent →
   continuation edges → halo-synonym containers → resonance.
 - `crossRegionVotes` (`mind/attention.ts`): exact joint containers → one synonym

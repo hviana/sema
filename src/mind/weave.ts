@@ -25,12 +25,12 @@ export interface WeaveInfo {
   }>;
 }
 
-export function computeWeave(
+export async function computeWeave(
   ctx: MindContext,
   query: Uint8Array,
   pre: Precomputed,
   climb: AttentionRead,
-): WeaveInfo {
+): Promise<WeaveInfo> {
   const quantum = ctx.space.maxGroup;
   const { ranked } = climb;
   const rankedCapped = ranked.length > pre.k ? ranked.slice(0, pre.k) : ranked;
@@ -114,7 +114,8 @@ export function computeWeave(
     // previous output. The compact asker stream is aligned once (so candidate
     // windows are not rebuilt per turn), then every run is split back across
     // the original turn segments so no evidence crosses an omitted boundary.
-    const raw = alignGraded(ctx, weaveQuery, ctxBytes, weaveSites).flatMap(
+    const aligned = await alignGraded(ctx, weaveQuery, ctxBytes, weaveSites);
+    const raw = aligned.flatMap(
       (r) => {
         let lo = 0;
         let hi = weaveMap.length;
