@@ -50,12 +50,14 @@ instances, `evidence.md`).
 
 To prove a window common by meeting `√N` of its contexts costs more the larger
 the corpus, for a verdict that does not change. So past `sampleOf(W)` of them,
-or of rows right above it, the climb is not made: a few ways up are drawn,
-spread over its rows, and each counts for all those it was drawn among
-(`drawnAbove`). One draw tells how many contexts and how many forms are above,
-ends as soon as its first ways put both `W` times past the bound, and is a
-function of the store alone. Ways that end in one same experience count once.
-`contextsOf`, `formsOf` and `isShared` are its readers.
+or of rows right above it, the climb is not made: a few ways up are drawn, each
+from any of the rows alike (the first are the oldest, which most stands above),
+and each counts for all those it was drawn among (`drawnAbove`). They go in `W`
+groups and the middle one tells: one way through a hub would outweigh all the
+others. One draw tells how many contexts and how many forms are above, ends as
+soon as two groups put both `W` times past the bound, and is a function of the
+store alone. Ways that end in one same experience count once. `contextsOf`,
+`formsOf` and `isShared` are its readers.
 
 ## `pivotsOf` — the longest first (`mind/resonance.ts`)
 

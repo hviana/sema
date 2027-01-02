@@ -906,6 +906,14 @@ export class SQliteStore extends AbstractStore implements Store {
       .map((r) => r.parent);
   }
 
+  private _selParentAt: any = null;
+  protected _dbParentAt(id: NodeId, at: number): NodeId {
+    this._selParentAt ??= this.derived!.prepare(
+      "SELECT parent FROM kid WHERE child = ? ORDER BY parent LIMIT 1 OFFSET ?",
+    );
+    return (this._selParentAt.get(id, at) as { parent: number }).parent;
+  }
+
   /** The (n+1)-th parent row's existence: SQLite steps past `n` index entries
    *  without handing them to JS. */
   private _selParentsCount: any = null;

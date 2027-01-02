@@ -362,6 +362,9 @@ export interface Store {
    *  bound + 1 means MORE than bound) while the read stays bounded by the
    *  bound, never by the fan-in. */
   parentsFirst(id: NodeId, limit: number): NodeId[];
+  /** The parent `at` places from the first, in the order {@link parentsFirst}
+   *  has them. */
+  parentAt(id: NodeId, at: number): NodeId;
   /** How many parents a node has, up to `limit`. */
   parentsCount(id: NodeId, limit: number): number;
   /** How many rows stand right above a node, parents and containment, up to
@@ -385,8 +388,9 @@ export interface Store {
    *  common window's corpus-sized parent list and stop the moment its
    *  question is decided, with per-page work bounded by `limit`. */
   containersSlice(child: NodeId, offset: number, limit: number): NodeId[];
-  /** `runs` runs of `size` rows each, spread evenly over all the containment rows
-   *  of a node, or all it has where they are no more; and how many those are. */
+  /** `runs` runs of `size` rows each, each from the middle of its share of all the
+   *  containment rows of a node, or all it has where they are no more; and how
+   *  many those are. */
   containersSpread(
     child: NodeId,
     runs: number,
@@ -787,6 +791,7 @@ export abstract class AbstractStore implements Store {
    *  NOT be implemented by materialising and slicing. */
   protected abstract _dbGetParentsFirst(id: NodeId, limit: number): NodeId[];
   /** How many parents `id` has, up to `limit`, none of them read out. */
+  protected abstract _dbParentAt(id: NodeId, at: number): NodeId;
   protected abstract _dbParentsCount(id: NodeId, limit: number): number;
 
   // -- Containment --
@@ -1433,6 +1438,11 @@ export abstract class AbstractStore implements Store {
     return this._dbGetParentsFirst(id, this._within(limit));
   }
 
+  parentAt(id: NodeId, at: number): NodeId {
+    if (this.meter) this.meter.parentReads++;
+    return this._dbParentAt(id, at);
+  }
+
   parentsCount(id: NodeId, limit: number): number {
     if (this.meter) this.meter.parentProbes++;
     return this._dbParentsCount(id, this._within(limit));
@@ -1521,7 +1531,7 @@ export abstract class AbstractStore implements Store {
     if (this.meter) this.meter.containerReads++;
     const starts = Array.from(
       { length: runs },
-      (_, i) => Math.floor(i * (of - size) / Math.max(1, runs - 1)),
+      (_, i) => Math.floor((i + 0.5) * of / runs - size / 2),
     );
     return { of, rows: this._dbContainRuns(child, starts, size) };
   }

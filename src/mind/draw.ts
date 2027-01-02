@@ -23,11 +23,16 @@ export interface Above {
 /** WHAT IS ABOVE `id`, by `W²` ways up: half from its containment
  *  rows and half from its parents, or all from the one it has.
  *
+ *  A row is any of those there are, as likely as another: they are kept by age,
+ *  and what was learnt first is shared most.  The ways go in `W` groups, each
+ *  spread over the rows, and the middle one tells: a way through a hub stands
+ *  for so many that the mean would be its own.
+ *
  *  One experience that writes the node many times has many rows and is still one:
  *  how many of the ways end in a context no other ended in says how many of the
  *  rows are another's.  The draw is a function of the store, so the same question
- *  has the same answer.  What the first ways put `W` times past `bound` is past
- *  it, and no more are drawn. */
+ *  has the same answer.  Two groups that put `W` times past `bound` leave it past,
+ *  and no more are drawn. */
 export function drawnAbove(
   ctx: MindContext,
   id: number,
@@ -45,32 +50,44 @@ function drawn(ctx: MindContext, id: number, bound: number): Above {
   const surfaces: Array<{ of: number; rows: readonly number[] }> = [];
   if (held.rows.length > 0) surfaces.push(held);
   if (parents > 0) {
+    const most = Math.min(parents, held.rows.length > 0 ? W * 2 : size);
     surfaces.push({
       of: parents,
-      rows: store.parentsFirst(id, held.rows.length > 0 ? W * 2 : size),
+      rows: Array.from(
+        { length: most },
+        (_, i) => store.parentAt(id, Math.floor((i + 0.5) * parents / most)),
+      ),
     });
   }
   let contexts = 0, forms = 0;
   for (const { of, rows } of surfaces) {
-    const ends = new Set<number>();
-    let led = 0, held = 0, ways = 0, each = 0;
-    const past = (): boolean => Math.min(led, held) * each > W * bound;
-    // One of each run of rows, then another of each.
-    for (let from = 0; from < W && !past(); from++) {
-      for (let at = from; at < rows.length; at += W) {
+    const ends = new Set<number>(), groups: Above[] = [];
+    let ways = 0, past = 0;
+    // A group is one of each run of rows.
+    for (let from = 0; from < W && from < rows.length && past < 2; from++) {
+      let led = 0, held = 0, n = 0;
+      for (let at = from; at < rows.length; at += W, n++) {
         const way = wayUp(ctx, rows[at], bound, at);
         led += way.contexts;
         held += way.forms;
         ends.add(way.end);
-        ways++;
       }
-      each = of / ways * ends.size / ways;
+      ways += n;
+      groups.push({ contexts: led * of / n, forms: held * of / n });
+      if (Math.min(led, held) * of / n > W * bound) past++;
     }
-    contexts += led * each;
-    forms += held * each;
-    if (past()) break;
+    const apart = ends.size / ways;
+    contexts += apart * median(groups.map((g) => g.contexts));
+    forms += apart * median(groups.map((g) => g.forms));
+    if (Math.min(contexts, forms) > bound) break;
   }
   return { contexts: Math.round(contexts), forms: Math.round(forms) };
+}
+
+/** The middle of `values`: between the two there, where they are even. */
+function median(values: readonly number[]): number {
+  const by = [...values].sort((a, b) => a - b), n = by.length;
+  return (by[(n - 1) >> 1] + by[n >> 1]) / 2;
 }
 
 /** One way up from `x`: what it tells of, and where it ends. */
@@ -87,12 +104,10 @@ function wayUp(
     contexts += ways *
       ((store.hasNext(x) ? 1 : 0) + store.prevCount(x, bound + 1));
     if (store.learntWhole(x)) forms += ways;
-    const rows = store.parentsFirst(x, chainReach(ctx.space.maxGroup));
-    if (rows.length === 0) return { contexts, forms, end: x };
-    ways *= rows.length < chainReach(ctx.space.maxGroup)
-      ? rows.length
-      : store.parentsCount(x, bound + 1);
-    x = rows[mix(x, draw) % rows.length];
+    const rows = store.parentsCount(x, bound + 1);
+    if (rows === 0) return { contexts, forms, end: x };
+    ways *= rows;
+    x = store.parentAt(x, mix(x, draw) % rows);
   }
 }
 

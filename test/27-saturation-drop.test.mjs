@@ -673,3 +673,41 @@ test("a saturated climb is remembered by its verdict alone", async () => {
   assert.equal(edgeAncestors(m, hub, N, memo), kept, "read back as kept");
   await m.store.close();
 });
+
+test("how many forms hold a window is not told by those that came first", async () => {
+  // A piece learnt early is shared by all that was told after it, so the oldest
+  // row above a window has the most above it: a draw that gives it more than its
+  // share tells of many times the forms there are, and a window few hold is
+  // taken for everyone's.
+  const { drawnAbove } = await import("../dist/src/mind/draw.js");
+  const { formsHolding } = await import("../dist/src/mind/traverse.js");
+  for (let seed = 1; seed <= 6; seed++) {
+    let s = seed * 7919;
+    const next = (n) => {
+      s = Math.imul(s, 1103515245) + 12345 >>> 0;
+      return (s >>> 8) % n;
+    };
+    const word = (n) =>
+      Array.from({ length: n }, () => "abcdefghijklmnoprstuvz"[next(21)])
+        .join("");
+    const window = word(4), name = `${word(2)}${window}${word(3)} `;
+    const m = mk();
+    await m.ingest(
+      [
+        ...Array.from({ length: 200 }, (_, i) => `${name}${word(5)} ${i}`),
+        ...Array.from(
+          { length: 600 },
+          () => `${word(3 + next(6))}${window}${word(3 + next(9))}`,
+        ),
+      ].map((form) => [form, word(6)]),
+    );
+    const id = m.store.findFlatBranch(enc(window));
+    const forms = formsHolding(m, id, 1e9);
+    const drawn = drawnAbove(m, id, 1e6).forms;
+    assert.ok(
+      drawn < 2 * forms && forms < 2 * drawn,
+      `seed ${seed}: ${forms} forms hold it, ${drawn} are told`,
+    );
+    await m.store.close();
+  }
+});
