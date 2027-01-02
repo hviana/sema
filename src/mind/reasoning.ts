@@ -416,12 +416,14 @@ export function walkLayer(
       const fwd = next === undefined || consumed.has(next)
         ? null
         : read(ctx, next);
-      const moves = names !== null || untold || tells(next, d.accounted);
+      const isNew = fwd !== null && !echoes(fwd);
+      const moves = names !== null || untold ||
+        isNew && tells(next, d.accounted);
       const why = next === undefined
         ? "the question tells none of its continuations from the rest"
         : fwd === null
         ? "its continuation had already been spoken for"
-        : echoes(fwd)
+        : !isNew
         ? "its continuation only restates the question"
         : !moves && !pays(d, fwd)
         ? "the question names no further step, and this one pays nothing owed"
