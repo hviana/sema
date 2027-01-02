@@ -95,9 +95,7 @@ export function askedOfOthers(
 ): number[] {
   const W = ctx.space.maxGroup, asked = offsetCanon(ctx, question);
   const cap = phraseCap(question.length, W), out: number[] = [];
-  const asks = (id: number, bytes: () => Uint8Array): boolean => {
-    if (bytes().length > cap) return false;
-    const [fact = id] = ctx.store.nextFirst(id, 1);
+  const asks = (fact: number): boolean => {
     const form = offsetCanon(ctx, read(ctx, fact, cap));
     const contexts = contextsOf(ctx, fact, cap);
     return contexts.some((key) =>
@@ -109,6 +107,18 @@ export function askedOfOthers(
       })
     );
   };
+  /** Of each fact met, whether it is asked so: many forms lead to one. */
+  const met = new Map<number, boolean>();
+  const isAsked = (id: number): boolean => {
+    const [fact = id] = ctx.store.nextFirst(id, 1);
+    // What is asked of a thing is what one context says past another.
+    if (
+      ctx.store.prevCount(fact, 2) < 2 ||
+      ctx.store.contentLen(id, cap + 1) > cap
+    ) return false;
+    if (!met.has(fact)) met.set(fact, asks(fact));
+    return met.get(fact)!;
+  };
   const known: Span[] = [];
   for (const { at, id } of piecesOf(ctx, question)) {
     if (!left.some((part) => meets(part, at))) continue;
@@ -116,7 +126,7 @@ export function askedOfOthers(
     const { found } = holdersFrom(
       ctx,
       [id],
-      (bytes, form) => asks(form, bytes) ? form : null,
+      (_bytes, form) => isAsked(form) ? form : null,
       {
         maxBytes: cap,
         budget: { n: sampleOf(W) },
