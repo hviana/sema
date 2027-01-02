@@ -734,3 +734,103 @@ test("192.19 what writes one window of a relation does not ask it", async () => 
     );
   }
 });
+
+/** Whether every case a world draws is answered as it says. */
+async function asDrawn(seeds, draw) {
+  await inWorlds(
+    seeds,
+    async ({ cases }, respond) => {
+      for (const [asked, want] of cases) {
+        assert.equal(await respond(asked), want, asked);
+      }
+    },
+    undefined,
+    draw,
+  );
+}
+
+/** Things asked of one by one, each answered with a name; and what most of those
+ *  names are told, which nobody asked. */
+function toldOnlyInFacts(seed) {
+  const { word } = drawing(seed);
+  const name = () => `${word(2)} ${word(3)}`;
+  const [who, role, tells, where] = [word(1), word(3), word(4), word(2)];
+  const facts = Array.from({ length: 6 }, (_, i) => {
+    const x = name(), n = name();
+    return { x, n, fact: i < 4 ? `${n} ${tells} ${name()}.` : "" };
+  });
+  const ask = (x) => `${who} ${role} ${x}?`;
+  return {
+    items: facts.flatMap(({ x, n, fact }) => [
+      [ask(x), n],
+      ...(fact === "" ? [] : [[n, fact]]),
+    ]),
+    cases: facts.flatMap(({ x, n, fact }) => [
+      [`${where} ${tells} ${who} ${role} ${x}?`, fact],
+      // What no fact tells asks nothing more.
+      [`${word(3)}, ${ask(x)}`, n],
+    ]),
+  };
+}
+
+test("192.20 what others like it are told only in facts is missed of the one never told it", async () => {
+  await asDrawn([41, 42, 43, 44], toldOnlyInFacts);
+});
+
+/** Things each made by someone, and when each of those died, but of one. */
+function brokenChain(seed) {
+  const { word } = drawing(seed);
+  const [who, did, when, the, end, one, died] = [1, 2, 2, 1, 2, 1, 3].map(word);
+  const made = Array.from({ length: 5 }, () => [word(3), word(3)]);
+  const ask = ([x]) => `${who} ${did} ${the} ${x} ${end}?`;
+  const said = ([x, n]) => `${n} ${did} ${the} ${x} ${end}.`;
+  const [lost, ...known] = made;
+  const chain = `${when} ${one} ${ask(lost).slice(0, -1)} ${died}?`;
+  return {
+    items: [
+      ...made.map((m) => [ask(m), said(m)]),
+      ...known.map(([, n]) => [
+        `${when} ${n} ${died}?`,
+        `${n} ${died} ${word(3)}.`,
+      ]),
+    ],
+    cases: known.flatMap((m) => [
+      [`${chain} ${ask(m)}`, said(m)],
+      [`${ask(m)} ${chain}`, said(m)],
+    ]),
+  };
+}
+
+test("192.21 a chain that breaks is silent, and leaves the question beside it its answer", async () => {
+  await asDrawn([41, 42, 43], brokenChain);
+});
+
+/** Things asked of in two ways, and two of them at once, each misspelled where its
+ *  question closes. */
+function twoSlips(seed) {
+  const { word } = drawing(seed), and = word(1);
+  const slip = (x) => x.slice(0, -3) + x.at(-2) + x.at(-3) + x.at(-1);
+  const [ones, others] = [0, 1].map(() => {
+    const frame = `${word(2)} ${word(1)} ${word(3)}`;
+    return Array.from({ length: 3 }, () => {
+      const x = word(4);
+      return { frame, x, said: `${x} ${word(3)}.` };
+    });
+  });
+  return {
+    items: [...ones, ...others].map(({ frame, x, said }) => [
+      `${frame} ${x}?`,
+      said,
+    ]),
+    cases: ones.flatMap((p) =>
+      others.map((q) => [
+        `${p.frame} ${slip(p.x)} ${and} ${q.frame} ${slip(q.x)}?`,
+        p.said + q.said,
+      ])
+    ),
+  };
+}
+
+test("192.22 a slip at the end of each of two things asked at once loses neither", async () => {
+  await asDrawn([51, 52, 53], twoSlips);
+});

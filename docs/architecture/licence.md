@@ -96,9 +96,10 @@ when it says more of it than against it:
   not (`test/190.39`). A form the question writes only inside a longer one it
   writes whole, in one place, is that one's piece (`Held.isPartOf`,
   `test/154.28`), and what a form inherits makes it no less a rival;
-- **past what better readings explain**: pieces of two questions make up a third
-  form that neither of them is (`test/190.3`), nor is one asked where, but for
-  what only their words name, another thing stands in its place;
+- **past what better readings explain**, none of them written whole inside it
+  (`test/190.50`): pieces of two questions make up a third form that neither of
+  them is (`test/190.3`), nor is one asked where, but for what only their words
+  name, another thing stands in its place;
 - **alone in the store**: of a form the question leaves a part of out, no other
   experience, proposed or not, says together what it says (`Held.quotes`,
   `heldElsewhere`). `Habsburg` names the one Habsburg a small store knows, and
@@ -153,16 +154,18 @@ too (`test/190.40`). Trace `owes`. The question asks on:
   there the question starts;
 - of one that several things are told of, where it goes on two windows or more
   and names none of them (`namedContinuations`);
-- where more than one part of what stands round the forms is known to the store
-  and says more than they leave unsaid. One alone may be an address
-  (`Please tell me: …`), what any question writes parts none in two, and what
-  stands between two forms is how the second is asked, or joins them;
-- where what is left is how another experience asks of a thing of its own: that
-  form with a gap, the forms read standing where its thing stood (`test/63`,
-  4.9). `The father of Mary is Louis` is no answer to
-  `What is the cause of death
-  of Mary?` once the store tells anyone's cause of
-  death, and a chain may tell the rest (`test/154.3`).
+- where more than one part of what stands round the forms, and past no other it
+  asks (`test/192.21`), is known to the store and says more than they leave
+  unsaid. One alone may be an address (`Please tell me: …`), what any question
+  writes parts none in two, and what stands between two forms is how the second
+  is asked, or joins them;
+- where what is left is how another experience asks of a thing of its own, the
+  forms read standing where its thing stood (`test/63`, 4.9):
+  `The father of
+  Mary is Louis` is no answer to
+  `What is the cause of death of Mary?` once the store tells anyone's, and a
+  chain may tell the rest (`test/154.3`); or what another instance of the
+  question goes on to, by the step the walk would take (`test/192.20`).
 
 What the store never heard asks nothing that could be told, and no step owes it:
 a chain whose last hop is worded nowhere stops at the last fact it reaches. A
@@ -214,14 +217,12 @@ reports them and fails nothing:
   never stored may be read as a stored one damaged; parts that short are not
   found out of their place;
 - part of a name is as much of its own as of another's;
-- a relation told only in facts, that nobody asked about, is not missed in the
-  question that asks it;
+- a relation told only in facts is missed only where the question writes two
+  windows of it together (`born?` alone is chance);
 - two things joined as one fact would join them are read as one;
 - a rival the index does not propose contests nothing;
-- a chain that breaks takes the topic beside it along;
-- two slips side by side leave no part between them, and a short name in few
-  symbols, or in a script of two bytes or more a character, loses most of its
-  grams to one mark.
+- a short name in few symbols, or in a script of two bytes or more a character,
+  loses most of its grams to one mark.
 
 ## Pins
 

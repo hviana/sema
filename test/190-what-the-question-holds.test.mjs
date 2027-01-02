@@ -1231,8 +1231,10 @@ test("190.49 a relation told of others and not of this thing is owed, not answer
         return Math.floor(seed / 65536) % n;
       };
       const word = (k) =>
-        Array.from({ length: k }, () =>
-          syllables[drawn(syllables.length)] + "bdfgklmnprstvz"[drawn(14)]
+        Array.from(
+          { length: k },
+          () =>
+            syllables[drawn(syllables.length)] + "bdfgklmnprstvz"[drawn(14)],
         ).join("");
       const used = new Set();
       const name = () => {
@@ -1291,4 +1293,22 @@ test("190.49 a relation told of others and not of this thing is owed, not answer
       await asks(await mindOf(deposits), cases);
     }
   }
+});
+
+test("190.50 a piece of what a form says is no better reading of it", async () => {
+  const kinds = [["red", "blue", "green"], ["circle", "square", "hexagon"]];
+  const both = kinds[0].flatMap((a) =>
+    kinds[1].map((b) => [`${a} ${b}`, `code ${a[0]}${b[0]}`])
+  );
+  await asks(
+    await mindOf([
+      ...kinds[0].map((a) => [a, "is one kind"]),
+      ...kinds[1].map((b) => [b, "is another"]),
+      ...both,
+    ]),
+    both.flatMap(([form, code]) => [
+      [form.replace(" ", " then "), code],
+      [form.replace(" ", " and a "), code],
+    ]),
+  );
 });

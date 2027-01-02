@@ -337,6 +337,18 @@ export function walkLayer(
   const echoes = (product: Uint8Array): boolean =>
     restates(query, product, 0, { equate: ctx.canon, proper: true });
 
+  /** Whether a step to `to` tells a part of the question nothing told yet.  What
+   *  followed the facts step by step read what each asks: nothing less names one. */
+  const tells = (
+    to: number | undefined,
+    accounted: readonly Span[],
+  ): boolean =>
+    to !== undefined && left === undefined && pre.held.tellsPast(
+      read(ctx, to, phraseCap(query.length, ctx.space.maxGroup)),
+      products,
+      accounted,
+    );
+
   /** The things `cur` holds a step may be taken from; the first the question
    *  names a step of; and that one, or else the first whose step tells a part of
    *  it nothing told yet. */
@@ -346,20 +358,11 @@ export function walkLayer(
     asked?: number;
   } => {
     const pivots = pivotsOf(ctx, cur, consumed, withheld).map((t) => t.id);
-    const tells = (id: number): boolean => {
-      const { to } = stepFrom(id);
-      return to !== undefined && pre.held.tellsPast(
-        read(ctx, to, phraseCap(query.length, ctx.space.maxGroup)),
-        products,
-        accounted,
-      );
-    };
     const named = pivots.find((id) => stepFrom(id).named);
-    // What followed the facts step by step read what each asks: nothing less names one.
     return {
       pivots,
       named,
-      asked: named ?? (left === undefined ? pivots.find(tells) : undefined),
+      asked: named ?? pivots.find((id) => tells(stepFrom(id).to, accounted)),
     };
   };
 
@@ -413,13 +416,14 @@ export function walkLayer(
       const fwd = next === undefined || consumed.has(next)
         ? null
         : read(ctx, next);
+      const moves = names !== null || untold || tells(next, d.accounted);
       const why = next === undefined
         ? "the question tells none of its continuations from the rest"
         : fwd === null
         ? "its continuation had already been spoken for"
         : echoes(fwd)
         ? "its continuation only restates the question"
-        : names === null && !untold && !pays(d, fwd)
+        : !moves && !pays(d, fwd)
         ? "the question names no further step, and this one pays nothing owed"
         : null;
       if (fwd !== null && why === null) {
@@ -428,7 +432,7 @@ export function walkLayer(
         return {
           product: fwd,
           contains: true,
-          reaches: names !== null || untold,
+          reaches: moves,
           cost: STEP,
         };
       }

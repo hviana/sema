@@ -137,14 +137,6 @@ const answers = (first, second, joints) => [
 ];
 limit("193.3 a part shorter than a window is not found out of its place", [
   [
-    answers(["red", "blue"], ["circle", "square"], [
-      ["red circle", "code alpha"],
-      ["red square", "code beta"],
-      ["blue circle", "code gamma"],
-    ]),
-    [["red then circle", "code alpha"]],
-  ],
-  [
     answers(["红", "蓝"], ["圆", "方"], [
       ["红圆", "code one"],
       ["红方", "code two"],
@@ -254,13 +246,6 @@ limit("193.5 a relation told only in facts is not missed in the one asked", [
     ["Who governs Lirifal?", "Gorbriquo"],
   ], [["Where did the governor of Lirifal grow up?", ""]]],
   [[
-    ["Хто керує містом Бахамгор?", "Рибасед"],
-    ["Рибасед", "Рибасед виріс у місті Лифал."],
-    ["Хто керує містом Лирифал?", "Седседвун"],
-    ["Седседвун", "Седседвун виріс у місті Кохам."],
-    ["Хто керує містом Токтесли?", "Фалгорли"],
-  ], [["Де виріс керівник міста Токтесли?", ""]]],
-  [[
     [
       "Wer entwarf die Brücke Genstein?",
       "Ötergen entwarf die Brücke Genstein.",
@@ -313,41 +298,6 @@ limit("193.6 two things a question joins as one fact would are read as one", [
   ], [[
     "Guquidi and the Papa tower",
     "Guquidi is famous for the Numo libraryDiquidi is famous for the Papa tower",
-  ]]],
-]);
-
-const built = (p, s) => [
-  `Who built the ${s} bridge?`,
-  `${p} built the ${s} bridge.`,
-];
-limit("193.7 a chain that breaks takes the topic beside it along", [
-  [[
-    built("Yarfen", "Quinlom"),
-    built("Delzin", "Bazin"),
-    built("Vorzin", "Rusfen"),
-    built("Rushul", "Fenwel"),
-    built("Stentav", "Jinlom"),
-    ...["Vorzin", "Rushul", "Stentav"].map((p, i) => [
-      `When did ${p} die?`,
-      `${p} died in ${1830 + 9 * i}.`,
-    ]),
-  ], [[
-    "When did the one who built the Bazin bridge die? " +
-    "Who built the Rusfen bridge?",
-    "Vorzin built the Rusfen bridge.",
-  ]]],
-]);
-
-limit("193.8 two slips side by side leave no part between them", [
-  [[
-    ["What is the capital of France?", "The capital of France is Paris."],
-    ["What is the capital of Germany?", "The capital of Germany is Berlin."],
-    ["What is the capital of Japan?", "The capital of Japan is Tokyo."],
-    ["Who wrote Hamlet?", "Hamlet was written by William Shakespeare."],
-    ["Who wrote Faust?", "Faust was written by Goethe."],
-  ], [[
-    "What is the capital of Germnay and who wrote Hamlt?",
-    "The capital of Germany is Berlin.Hamlet was written by William Shakespeare.",
   ]]],
 ]);
 

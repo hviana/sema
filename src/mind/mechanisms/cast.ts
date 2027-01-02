@@ -166,6 +166,11 @@ export async function counterfactualTransfer(
       ...declared,
     });
   };
+  /** Where the question asks both, nothing is displaced. */
+  const areAsked = ({ first, second }: Pair): boolean => {
+    const ids = [first.anchor, second.anchor];
+    return ids.every((id) => held.asks(id, ids));
+  };
   const naming = (p: Point) => ({ form: p.anchor, by: p.spans });
   const echoes = (said: Uint8Array): boolean =>
     restates(query, said, 0, { equate: ctx.canon, proper: true });
@@ -176,9 +181,7 @@ export async function counterfactualTransfer(
   const seated = argmaxBy(
     both.flatMap((pair) => {
       const [first, second] = [pair.first.anchor, pair.second.anchor];
-      // Where the question asks both, nothing is displaced.
-      const at = held.alike(first, second) ||
-          [first, second].every((id) => held.asks(id, [first, second]))
+      const at = held.alike(first, second) || areAsked(pair)
         ? null
         : held.opening(first, second, proposed);
       if (at === null) return [];
@@ -241,15 +244,16 @@ export async function counterfactualTransfer(
   // which only leaves the place its answer had.  One of which the question writes
   // the opening alone is another question, unless its fact tells of what is
   // written; one it writes in full, and goes on past, asks for its own answer;
-  // and two written so, but for damage, or told the same way, are both asked of.
+  // and two asked so, or told the same way, are both asked of.
   const redirected = held.goesPast(dominant.anchor) ? undefined : argmaxBy(
-    pairs.filter(({ first, second, secondNamed }) => {
+    pairs.filter((pair) => {
+      const { first, second, secondNamed } = pair;
       if (
         first !== dominant ||
         !held.names(second.anchor, proposed, secondNamed) ||
         held.full(second.anchor) && held.asks(second.anchor, proposed) ||
         (held.writesAll(second.anchor)
-          ? held.writesAll(dominant.anchor)
+          ? areAsked(pair)
           : !held.toldOf(second.anchor, secondNamed))
       ) return false;
       const form = offsetCanon(ctx, read(ctx, second.anchor));

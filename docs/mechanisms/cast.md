@@ -53,8 +53,8 @@ answer.** `What if the capital of France were Lyon?` follows Lyon's own fact.
   its own answer (`Held.goesPast`).
 - The second is named (`Held.names`), from its opening; where the question
   writes only that, its fact must tell of what is written (`Held.toldOf`), or it
-  is another question (`test/86`). It is no substitute where the question asks
-  it in full, writes both forms out, or both tell the same: then each is asked
+  is another question (`test/86`). It is no substitute where the question writes
+  it in full and asks it, asks both, or both tell the same: then each is asked
   of.
 
 **Comparison: anywhere.** Each structure is voiced by what establishes it
