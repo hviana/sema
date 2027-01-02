@@ -9,7 +9,12 @@
 import { indexOf } from "../bytes.js";
 import { AGREEMENT, phraseCap } from "../geometry.js";
 import { follows } from "./followed.js";
-import { restates, type Span, unexplainedSpans } from "./derivation.js";
+import {
+  restates,
+  type Span,
+  spanBytes,
+  unexplainedSpans,
+} from "./derivation.js";
 import { CONCEPT } from "./graph-search.js";
 import { explainsMost } from "./evidence.js";
 import { Held } from "./held.js";
@@ -126,13 +131,15 @@ export function licence(
   const asked = rival === null && isForm;
   // One that writes some of a form may leave to the question it is cut from what
   // that one says for both: `… of France and Germany?`; what a premise answered
-  // is missing from it, whatever it writes there.  That one is read among what
+  // is missing from it, whatever it writes there; and where it holds all that one
+  // writes of the form, what stands there is what that one read, cut off.  That
+  // one is read among what
   // was proposed for it too: what another form contests there, no stretch
   // settles.
   const whole = !asked && isForm && within !== undefined &&
     spans.length > 0 &&
-    (within.answered !== null ||
-      !held.replaces(id)) &&
+    (within.answered !== null || !held.replaces(id) ||
+      spanBytes(spans) >= spanBytes(within.spans(id))) &&
     within.asks(id, proposed) && within.asks(id, within.proposed);
   if (
     !asked && !whole ||

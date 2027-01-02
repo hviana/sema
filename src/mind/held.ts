@@ -68,6 +68,8 @@ interface Experience {
   /** The runs of that which stand in one order, and all of them. */
   line: Run[];
   runs: Run[];
+  /** What beside a slip stands in its place, less than a run. */
+  slips: Run[];
 }
 
 /** A run the question and a form share, where it stands in each. */
@@ -267,7 +269,7 @@ export class Held {
       );
       // Of the places a run is written in, the one its order gives comes first.
       const runs = [...line, ...any];
-      const [said, written] = this.laid(form, runs);
+      const [said, written, slips] = this.laid(form, runs);
       x = {
         id,
         fact,
@@ -282,6 +284,7 @@ export class Held {
         written,
         line,
         runs,
+        slips,
         put: this.putIn(form, runs, said, [
           ...written,
           ...this.joints(written),
@@ -350,7 +353,10 @@ export class Held {
    *  gives the place, what stands there in both, down to the least gram of the
    *  fold: a slip takes with it every window it falls in, and none of the bytes
    *  beside it. */
-  private laid(form: Uint8Array, runs: readonly Run[]): [Span[], Span[]] {
+  private laid(
+    form: Uint8Array,
+    runs: readonly Run[],
+  ): [Span[], Span[], Run[]] {
     const { asked } = this;
     const said = unionSpans(runs.map((r) => r.form));
     // Of what the question writes more than once, a form says what it does.
@@ -361,7 +367,7 @@ export class Held {
       if (isNew) told = unionSpans([...told, r.form]);
       return isNew;
     });
-    const written = once.map((r) => r.asked), more: Span[] = [];
+    const more: Run[] = [];
     for (const gap of unexplainedSpans(form.length, said)) {
       for (const by of placesOf(runs, gap)) {
         for (let i = gap[0]; i < gap[1]; i++) {
@@ -374,13 +380,16 @@ export class Held {
           }
           const gram = asked.subarray(Math.max(0, i + by), Math.max(0, e + by));
           if (bytesEqual(gram, form.subarray(i, e))) {
-            more.push([i, e]);
-            written.push([i + by, e + by]);
+            more.push({ form: [i, e], asked: [i + by, e + by] });
           }
         }
       }
     }
-    return [unionSpans([...said, ...more]), unionSpans(written)];
+    return [
+      unionSpans([...said, ...more.map((r) => r.form)]),
+      unionSpans([...once, ...more].map((r) => r.asked)),
+      more,
+    ];
   }
 
   /** What joins a stretch to the rest of the question it is cut from: up to what
@@ -683,13 +692,16 @@ export class Held {
     const lines = (of: readonly Experience[]) =>
       of.flatMap((y) => y.line.map((r) => r.asked));
     const free = unexplainedSpans(this.length, lines(better));
-    const mine = x.runs.flatMap(({ asked, form }) =>
+    const mine = [...x.runs, ...x.slips].flatMap(({ asked, form }) =>
       clipped([asked], free).map(([s, e]): Span => [
         s - asked[0] + form[0],
         e - asked[0] + form[0],
       ])
     );
-    const said = unionSpans([...x.line.map((r) => r.form), ...mine]);
+    const said = unionSpans([
+      ...[...x.line, ...x.slips].map((r) => r.form),
+      ...mine,
+    ]);
     const left = {
       ...x,
       said,

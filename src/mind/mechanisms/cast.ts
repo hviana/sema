@@ -278,6 +278,17 @@ export async function counterfactualTransfer(
         [rItem(own.bytes, "projection")],
         "the substitute's own fact replaces the displaced structure's answer",
       );
+      const ids = [dominant.anchor, second.anchor];
+      for (const id of ctx.trace ? ids : []) {
+        const by = held.against(id, ids);
+        if (by === null) continue;
+        ctx.trace?.step(
+          "notAsked",
+          [rNode(ctx, id, "structure")],
+          [rNode(ctx, by, "rival")],
+          "of the two, the question does not ask this one",
+        );
+      }
       record(
         redirected,
         own.bytes,

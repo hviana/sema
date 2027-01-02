@@ -287,3 +287,20 @@ limit("193.6 two things a question joins as one fact would are read as one", [
     "Guquidi is famous for the Numo libraryDiquidi is famous for the Papa tower",
   ]]],
 ]);
+
+// Alone, each is answered: the question ends where the name does, and its last
+// bytes are found from there.  Followed by another, nothing says where it ends.
+limit(
+  "193.7 a byte missing by the end of a name is not told before another question",
+  [
+    [[
+      ["dissa ca tenzasko kesbonminmu?", "kesbonminmu rosce cuvirbes."],
+      ["dissa ca tenzasko guskudita?", "guskudita rosce ginneve."],
+      ["titin di zemfuku bincififon?", "bincififon rova puvamis."],
+      ["titin di zemfuku nurzafelca?", "nurzafelca rova casvolzol."],
+    ], [[
+      "dissa ca tenzasko guskuita zo titin di zemfuku bincififon?",
+      "guskudita rosce ginneve.bincififon rova puvamis.",
+    ]]],
+  ],
+);

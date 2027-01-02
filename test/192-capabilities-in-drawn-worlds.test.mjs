@@ -989,3 +989,60 @@ function spokenOfAgain(seed) {
 test("192.27 what a turn told is no answer to what is asked of it next", async () => {
   await asDrawn([501, 502, 503, 504], spokenOfAgain);
 });
+
+/** Two relations, each asked of a thing whole or with two of its bytes changed
+ *  about, anywhere in it; and things known by a saying of their own, put where the
+ *  answer to one of those would stand. */
+function slipsAnywhere(seed) {
+  const { next, word } = drawing(seed);
+  const slip = (x) => {
+    const i = 1 + Math.floor(next() * (x.length - 3));
+    return x.slice(0, i) + x[i + 1] + x[i] + x.slice(i + 2);
+  };
+  const [what, is, of, and] = [2, 1, 1, 1].map(word);
+  const [supposed, were, kind] = [1, 2, 2].map(word);
+  const [ones, others] = [0, 1].map(() => {
+    const role = word(3);
+    return Array.from({ length: 3 }, () => {
+      const x = word(4), said = `${word(3)} ${word(2)}.`;
+      return { of: (y) => `${what} ${is} ${of} ${role} ${y}`, role, x, said };
+    });
+  });
+  const put = Array.from({ length: 2 }, () => {
+    const y = word(4);
+    return [`${y} ${is} ${kind} ${word(3)}`, `${y} ${were} ${word(3)}.`, y];
+  });
+  const written = (p) => [p.x, slip(p.x)].map((x) => [p.of(x), p.said]);
+  return {
+    items: [
+      ...[...ones, ...others].map((p) => [`${p.of(p.x)}?`, p.said]),
+      ...put.map(([form, said]) => [form, said]),
+    ],
+    cases: [
+      ...ones.flatMap((p, i) =>
+        written(p).flatMap(([a, said]) =>
+          written(others[i]).flatMap(([b, other]) => [
+            [`${a} ${and} ${b}?`, said + other],
+            [`${b} ${and} ${a}?`, other + said],
+          ])
+        )
+      ),
+      // One nobody was told of leaves the other its answer.
+      ...others.map((p) => [
+        `${ones[0].of(word(4))} ${and} ${p.of(p.x)}?`,
+        p.said,
+      ]),
+      // What stands in the place of an answer displaces it.
+      ...ones.flatMap((p) =>
+        put.map(([, said, y]) => [
+          `${what} ${supposed} ${of} ${p.role} ${p.x} ${were} ${y}?`,
+          said,
+        ])
+      ),
+    ],
+  };
+}
+
+test("192.28 a slip in either of two things asked at once displaces neither", async () => {
+  await asDrawn([801, 802, 803, 804], slipsAnywhere);
+});

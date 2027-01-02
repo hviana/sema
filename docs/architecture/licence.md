@@ -186,7 +186,8 @@ cut from (`Held.within`):
   `test/160.4`);
 - it may leave to the rest what the two share: `e Grande Sertão?`, after
   `Quem escreveu Dom Casmurro`, completes a form the whole question asks
-  (`test/37.9`);
+  (`test/37.9`); and where it holds all that the whole writes of a form, a slip
+  there is the slip the whole read (`test/192.28`);
 - it says no more than the whole does: what the whole writes in place of a part
   of a form is no less there, unless the premise the stretch goes on from says
   it, and past a premise a form of another thing there is of another here;
@@ -225,6 +226,8 @@ reports them and fails nothing:
 - a relation told only in facts is missed only where the question writes two
   windows of it together (`born?` alone is chance);
 - two things joined as one fact would join them are read as one;
+- where one of two questions ends nothing tells, so a byte missing in its last
+  window is no slip there;
 - a short name in few symbols, or in a script of two bytes or more a character,
   loses most of its grams to one mark.
 
