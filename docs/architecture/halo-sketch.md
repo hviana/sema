@@ -81,17 +81,17 @@ A span that no deposit learnt whole has a company too: `spanHalo` bundles the
 halos of the `chainReach(W)` oldest contexts that hold it whole and lead on, out
 of `sampleOf(W)` forms read above its rarest window.
 
-| Use                                                                                                     | Gate                        |
-| ------------------------------------------------------------------------------------------------------- | --------------------------- |
-| admission: a form _leads somewhere_ if `hasNext \|\| hasHalo` (`store.md`)                              | existence probe             |
-| `locate`'s second tier (halo role), `alignGraded`'s halo-matched sites                                  | `conceptThreshold`, licence |
-| synonym tiers: junction bridge, `crossRegionVotes`                                                      | `conceptThreshold`          |
-| every other substitution (`exact-vs-approximate.md`)                                                    | `significanceBar`, licence  |
-| concept hops: an edge-less form borrows a halo sibling's continuation (`CONCEPT`)                       | `conceptThreshold`, licence |
-| CAST's analogy strength                                                                                 | `conceptThreshold`          |
-| `chooseNext`: halo mass breaks ties after `toldCount`; a reverse projection with no guide picks by it   | ordering only               |
-| a step named by its use: halos rank, the licence decides (`evidence.md`)                                | `significanceBar`, licence  |
-| articulation: an answer's form (never the whole) voiced as a synonym of the asker's no step to it wrote | `conceptThreshold`, licence |
+| Use                                                                                                       | Gate                        |
+| --------------------------------------------------------------------------------------------------------- | --------------------------- |
+| admission: a form _leads somewhere_ if `hasNext \|\| hasHalo` (`store.md`)                                | existence probe             |
+| `locate`'s second tier (halo role), `alignGraded`'s halo-matched sites                                    | `conceptThreshold`, licence |
+| synonym tiers: junction bridge, `crossRegionVotes`                                                        | `conceptThreshold`, licence |
+| every other substitution (`exact-vs-approximate.md`)                                                      | `significanceBar`, licence  |
+| concept hops: an edge-less form borrows a halo sibling's continuation (`CONCEPT`)                         | `conceptThreshold`, licence |
+| CAST's analogy strength                                                                                   | `conceptThreshold`          |
+| `chooseNext`: halo mass breaks ties after `toldCount`; a reverse projection with no guide picks by it     | ordering only               |
+| a step named by its use: halos rank, the licence decides (`evidence.md`)                                  | `significanceBar`, licence  |
+| articulation: an answer's form (never the whole) voiced as the asker's synonym, which no step to it wrote | `conceptThreshold`, licence |
 
 The bars are derived in `geometry.ts` (`thresholds.md`). The licence is what the
 corpus says of the swap: refuted, shown, or unread, when company alone carries
