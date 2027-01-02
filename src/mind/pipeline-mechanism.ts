@@ -24,7 +24,7 @@ import { learntAt, windowIds } from "./canonical.js";
 import { Held } from "./held.js";
 import { type Licence, licence, licenceOfQuestion } from "./licence.js";
 import { type Derivation, productOf } from "./followed.js";
-import { type Span, spanBytes, unexplainedSpans } from "./derivation.js";
+import type { Span } from "./derivation.js";
 import { type Reading, readWhole } from "./reading.js";
 import { askedOfOthers } from "./relation.js";
 import { gistOf, read, resolve } from "./primitives.js";
@@ -239,15 +239,15 @@ export class Precomputed {
    *  are those recognition reads; only where they leave a window unread are those of
    *  what is proposed looked for. */
   reading(): Promise<Reading> {
-    return this._reading ??= this.shared("reading", async () => {
-      const { ctx, query } = this, reading = await readWhole(ctx, query);
-      const left = unexplainedSpans(query.length, reading.explained);
-      return spanBytes(left) < ctx.space.maxGroup ? reading : readWhole(
-        ctx,
-        query,
-        [...await this.proposed(), ...askedOfOthers(ctx, query, left)],
-      );
-    });
+    const { ctx, query } = this;
+    return this._reading ??= this.shared(
+      "reading",
+      () =>
+        readWhole(ctx, query, async (left) => [
+          ...await this.proposed(),
+          ...askedOfOthers(ctx, query, left),
+        ]),
+    );
   }
 
   private readonly products = new Map<string, Promise<Uint8Array | null>>();

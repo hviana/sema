@@ -16,7 +16,6 @@ import {
   spanBytes,
   unexplainedSpans,
 } from "./derivation.js";
-import { offsetCanon } from "./align.js";
 import { read } from "./primitives.js";
 import { recognise, thingsIn } from "./recognition.js";
 import type { FactStep } from "./followed.js";
@@ -158,9 +157,10 @@ export class Chains {
     for (const id of proposed) {
       for (const fact of [id, ...ctx.store.nextFirst(id, 1)]) {
         for (const thing of ctx.store.prevFirst(fact, chainReach(W))) {
+          const places = this.written(thing);
           // What is asked of it is a relation others are asked.
-          tellings.of(thing);
-          for (const at of this.written(thing)) take(at, thing);
+          if (places.length === 0) tellings.hear(thing, fact);
+          for (const at of places) take(at, thing);
         }
       }
     }

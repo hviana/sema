@@ -8,7 +8,6 @@
 // inside a longer one, a relation nearer another thing and a fact asked twice are
 // told of nobody, and nothing has to refuse them.
 
-import { indexOf } from "../bytes.js";
 import { offsetCanon } from "./align.js";
 import { type Chain, Chains, isTold, reach, spansOf } from "./chains.js";
 import {
@@ -23,7 +22,7 @@ import { MICRO, PASS, STEP } from "./graph-search.js";
 import { chainReach, twoQuanta } from "../geometry.js";
 import type { Derivation } from "./followed.js";
 import type { MechanismResult } from "./pipeline-mechanism.js";
-import { read, resolve } from "./primitives.js";
+import { resolve } from "./primitives.js";
 import { Tellings } from "./tellings.js";
 import { rItem, rNode } from "./trace.js";
 import { leadsTo } from "./traverse.js";
@@ -40,14 +39,30 @@ export interface Reading {
   readonly told: readonly Derivation[];
 }
 
-/** The question read whole, its things those recognition reads in it and those the
- *  forms `proposed` for it tell of. */
-export function readWhole(
+/** The question read whole, its things those recognition reads in it; and, where they
+ *  leave a window of it unread, those that the forms proposed for what is `left` tell
+ *  of. */
+export async function readWhole(
   ctx: MindContext,
   query: Uint8Array,
+  propose: (left: readonly Span[]) => Promise<readonly number[]>,
+): Promise<Reading> {
+  const tellings = new Tellings(ctx, offsetCanon(ctx, query));
+  const reading = readOf(ctx, query, tellings);
+  const left = unexplainedSpans(query.length, reading.explained);
+  return spanBytes(left) < ctx.space.maxGroup
+    ? reading
+    : readOf(ctx, query, tellings, await propose(left));
+}
+
+/** The lightest reading over what the things of the question are told. */
+function readOf(
+  ctx: MindContext,
+  query: Uint8Array,
+  tellings: Tellings,
   proposed: readonly number[] = [],
 ): Reading {
-  const asked = offsetCanon(ctx, query), tellings = new Tellings(ctx, asked);
+  const asked = offsetCanon(ctx, query);
   const all = new Chains(ctx, query, asked, tellings, proposed).all();
   const says = unexplainedSpans(query.length, scaffoldSpans(ctx, query));
   const set = new Together(

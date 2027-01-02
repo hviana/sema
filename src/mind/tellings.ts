@@ -45,6 +45,8 @@ export interface Written {
  *  asks; each thing read once. */
 export class Tellings {
   private readonly told = new Map<number, readonly Telling[]>();
+  /** What was heard of others, a fact at a time. */
+  private readonly heard: Telling[] = [];
   private readonly relations: Uint8Array[] = [];
   /** What is told something by what asks for it, and not only led from. */
   private readonly things = new Set<number>();
@@ -78,6 +80,12 @@ export class Tellings {
     return told;
   }
 
+  /** One fact of a thing the question need not name: how it is asked is how others
+   *  are, and what else that thing is told is nothing to the question. */
+  hear(thing: number, fact: number): void {
+    if (!this.told.has(thing)) this.heard.push(...this.read(thing, [fact]));
+  }
+
   /** Whether a form is a thing others ask of: a question learnt whole leads on, and
    *  names none. */
   isThing(id: number): boolean {
@@ -88,17 +96,26 @@ export class Tellings {
   /** Each relation read that the question writes. */
   written(): Written[] {
     const out = new Map<string, Written>();
-    for (const { relation, unsaid, forms } of [...this.told.values()].flat()) {
+    const all = [...this.told.values(), this.heard].flat();
+    for (const { relation, unsaid, forms } of all) {
       if (unsaid > 0) continue;
-      const all = out.get(relation);
-      if (all === undefined) out.set(relation, { relation, forms: [...forms] });
-      else all.forms.push(...forms);
+      const known = out.get(relation);
+      if (known === undefined) {
+        out.set(relation, { relation, forms: [...forms] });
+      } else known.forms.push(...forms);
     }
     return [...out.values()];
   }
 
-  private read(thing: number): readonly Telling[] {
-    const { W } = this, name = this.form(thing), asks = this.askedOf(thing);
+  private read(
+    thing: number,
+    facts: readonly number[] = this.ctx.store.nextFirst(
+      thing,
+      hubBound(this.ctx),
+    ),
+  ): readonly Telling[] {
+    const { W } = this, name = this.form(thing);
+    const asks = this.askedOf(thing, facts);
     /** By what asks for them, the facts that write it nearest the thing: one that
      *  writes it nearer another is told of that one. */
     const nearest = new Map<number, { gap: number; told: Telling[] }>();
@@ -142,11 +159,11 @@ export class Tellings {
     );
   }
 
-  /** What asks something of a thing, and the facts it is told for it; and what of
+  /** What asks something of a thing, and the `facts` it is told for it; and what of
    *  the question is such a fact, or how one is asked. */
-  private askedOf(thing: number): Asked[] {
+  private askedOf(thing: number, facts: readonly number[]): Asked[] {
     const { ctx, index, W } = this, name = this.form(thing), out: Asked[] = [];
-    for (const fact of ctx.store.nextFirst(thing, hubBound(ctx))) {
+    for (const fact of facts) {
       const form = this.form(fact), met = indexedSpans(form, index, W);
       if (met.length === 0 && this.things.has(thing)) continue;
       if (

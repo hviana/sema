@@ -64,7 +64,8 @@ chain, two things asked of one and the next turn of a talk are one act
 The things are those recognition reads. Where they leave a window of the
 question unread, they are also those the proposed forms tell of, and those of a
 sample of who is asked what is left (`askedOfOthers`, `sampleOf(W)` forms a
-piece whatever the size of the store).
+piece whatever the size of the store). One of them the question does not write
+shows how others are asked, by the one fact it was met through (`hear`).
 
 ## What it says
 
