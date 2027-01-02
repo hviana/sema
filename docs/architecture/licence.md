@@ -156,11 +156,12 @@ too (`test/190.40`). Trace `owes`. The question asks on:
   there the question starts;
 - of one that several things are told of, where it goes on two windows or more
   and names none of them (`namedContinuations`);
-- where more than one part of what stands round the forms, and past no other it
-  asks (`test/192.21`), is known to the store and says more than they leave
-  unsaid. One alone may be an address (`Please tell me: …`), what any question
-  writes parts none in two, and what stands between two forms is how the second
-  is asked, or joins them;
+- where more than one part of what stands round the forms, wherever they are
+  written (`test/192.27`), and past no other it asks (`test/192.21`), is known
+  to the store and says more than they leave unsaid. One alone may be an address
+  (`Please tell me: …`), what any question writes, but the forms themselves,
+  parts none in two, and what stands between two forms is how the second is
+  asked, or joins them;
 - where what is left is how another experience asks of a thing of its own, the
   forms read standing where its thing stood (`test/63`, 4.9):
   `The father of

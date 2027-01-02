@@ -13,7 +13,7 @@
 // counts on both sides and an omission on one.  It is asked of all the form, and,
 // beside each other reading of the question, of what that one does not say.
 
-import { bytesEqual, indexOf } from "../bytes.js";
+import { bytesEqual, indexOf, placesIn } from "../bytes.js";
 import {
   AGREEMENT,
   chainReach,
@@ -1078,13 +1078,26 @@ export class Held {
         );
       }
     }
-    // What stands past another form it asks is asked of that one.
+    // What stands past another form it asks is asked of that one, from wherever
+    // these are written; less than two windows of a form are chance, and ask
+    // nothing.  What another leads to, and the question tells already, is no
+    // question of its own, and all that is left is asked past it.
     const at = this.reach(ids);
-    const reaches = others.map((id) => this.reach([id]));
+    const reaches =
+      ids.some((id) => others.some((other) => this.at(other)?.fact === id))
+        ? []
+        : others.map((id) => this.reach([id]))
+          .filter((reach) => spanBytes([reach]) >= twoQuanta(W));
+    const places = [
+      at,
+      ...ids.flatMap((id) => placesIn(asked, this.at(id)?.form ?? asked)),
+    ];
     const past = unexplainedSpans(asked.length, known).filter(([s, e]) =>
-      !reaches.some(([from, to]) =>
-        at[1] > at[0] &&
-        (e <= from && to <= at[0] || at[1] <= from && to <= s)
+      at[1] === at[0] ||
+      places.some(([a, b]) =>
+        !reaches.some(([from, to]) =>
+          e <= from && to <= a || b <= from && to <= s
+        )
       )
     );
     // Of several things told of a form, which one it asks for is owed, where it
@@ -1110,9 +1123,12 @@ export class Held {
     const held = past.filter((part) =>
       this.isHeld(part) && (isRound(part) || spanBytes([part]) >= twoQuanta(W))
     );
-    const parts = held.filter(([s], i) =>
-      i === 0 || !framing(ctx, question.subarray(held[i - 1][1], s))
-    );
+    const parts = held.filter(([s], i) => {
+      if (i === 0) return true;
+      const before = held[i - 1][1];
+      return places.some(([a, b]) => b > a && before <= a && b <= s) ||
+        !framing(ctx, question.subarray(before, s));
+    });
     const round = held.filter(isRound);
     const unsaid = ids.flatMap((id) => {
       const x = this.at(id);

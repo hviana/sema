@@ -960,3 +960,32 @@ function meetingAside(seed) {
 test("192.26 two things asked one relation do not meet by another nobody asked", async () => {
   await asDrawn([401, 402, 403, 404], meetingAside);
 });
+
+/** Who made each of some things, and what a thing named by a common word leads
+ *  to: the word is what is spoken of in the next turn. */
+function spokenOfAgain(seed) {
+  const { word } = drawing(seed);
+  const [who, did, the, of, is, when, was, born] = [2, 3, 1, 1, 1, 2, 1, 2]
+    .map(word);
+  const role = word(3), named = `${the} ${role}`;
+  const made = Array.from({ length: 4 }, () => [word(3), word(3)]);
+  const said = ([x, n]) => `${named} ${of} ${x} ${is} ${n}.`;
+  return {
+    items: [
+      ...made.map((m) => [`${who} ${did} ${m[0]}?`, said(m)]),
+      [named, `${named} ${of} ${the} ${is} ${word(3)}.`],
+      ...Array.from({ length: 3 }, () => {
+        const x = word(3);
+        return [`${when} ${was} ${x} ${born}?`, `${x} ${born} ${word(2)}.`];
+      }),
+    ],
+    cases: made.map((m) => [
+      `${who} ${did} ${m[0]}?${said(m)}${when} ${was} ${named} ${born}?`,
+      "",
+    ]),
+  };
+}
+
+test("192.27 what a turn told is no answer to what is asked of it next", async () => {
+  await asDrawn([501, 502, 503, 504], spokenOfAgain);
+});
