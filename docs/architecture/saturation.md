@@ -33,9 +33,9 @@ window, which are the cut's, not the _contexts_ it reaches, and a window one
 experience repeats stands in many places and is common to nobody. The contexts
 it reaches are those that hold it, wherever each was cut (`test/194`). Who holds
 a node longer than a window no link says: its rarest window proposes and the
-bytes decide, over the oldest `readAllowance` forms alone where its every window
-is common (`formsWriting`; `heldElsewhere`: `held`, `apart`, or `saturated`, on
-which the caller abstains).
+bytes decide, over the oldest `readAllowance` forms, or `sampleOf(W)` where its
+every window is common (`netAbove`, `formsWriting`; `heldElsewhere`: `held`,
+`apart`, or `saturated`, on which the caller abstains).
 
 Below every stop, the walk equals the unbounded climb, and its work is
 `O(bound)` contexts, parents and containers read in pages that double. A climb
@@ -57,7 +57,8 @@ groups and the middle one tells: one way through a hub would outweigh all the
 others. One draw tells how many contexts and how many forms are above, ends as
 soon as two groups put both `W` times past the bound, and is a function of the
 store alone. Ways that end in one same experience count once. `contextsOf`,
-`formsOf` and `isShared` are its readers.
+`formsOf` and `isShared` are its readers, and a climb from what it tells common
+is not begun (`drawn-contexts`).
 
 ## `pivotsOf` — the longest first (`mind/resonance.ts`)
 
@@ -81,11 +82,10 @@ them out: `junctionContainers` climbs from that one, and ends at `bound`
 containers found.
 
 - **Phrase-scale reads.** `maxContainer + 1` bytes a form; a longer one is none.
-- **The net.** At most `readAllowance` forms to each window climbed from, or
-  shared across a synonym tier's walks, and `k · W` per tier of the cross-region
-  binding past the atom-hub scale. Running out is an abstention
-  (`junctionBudgetExhausted`), and the search falls through to the resonance
-  tier.
+- **The net.** At most `readAllowance` forms a walk, or shared across a synonym
+  tier's walks, and `k · W` per tier of the cross-region binding past the
+  atom-hub scale. Running out is an abstention (`junctionBudgetExhausted`), and
+  the search falls through to the resonance tier.
 
 Every net is counted in **forms, the oldest first** (`formsAbove`,
 `mind/holders.ts`), never in nodes, levels or a node's rows: how many nodes

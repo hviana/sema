@@ -678,8 +678,7 @@ function isLinked(ctx: MindContext, id: number): boolean {
  *  than one: who holds so little no index says.  Whatever holds a longer one
  *  holds each of its windows, so the one fewest experiences hold proposes and
  *  the bytes decide.  Those that bear an edge, unless `!bearing`; to one past
- *  `most`, and where every window of it is common the oldest forms alone are
- *  read, as many as a hub may have. */
+ *  `most`, out of the oldest forms its rarest window leads to ({@link netAbove}). */
 function formsWriting(
   ctx: MindContext,
   id: number,

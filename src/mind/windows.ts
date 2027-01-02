@@ -138,9 +138,8 @@ function oldestContextsOf(
  *  bytes, under the response's equivalence.  The climb starts from the rarest
  *  window of each spelling — the question's, its canonical form, `point`'s own —
  *  since the holders under the equivalence are their union.  At most
- *  `max(√N, W²)` forms to each window climbed from, the oldest: any left unread
- *  past them are commonness past the hub, which singles nothing out
- *  (saturation.md); shared, two windows below it would exhaust one net.
+ *  `netAbove` forms, a share for each window climbed from: any left unread past
+ *  them are commonness past the hub, which singles nothing out (saturation.md).
  *
  *  `told` asks who SAYS it instead: a holder is what somebody else led to, for
  *  what is told is told of something.
