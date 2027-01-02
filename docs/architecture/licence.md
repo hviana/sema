@@ -109,7 +109,7 @@ it than against it:
   the form is about each in the other's place (`test/190.41`), nor, in the place
   of a window of what is the form's own, what a rival says there, or any part of
   it where the question writes that rival in full (`test/190.36`), or with what
-  stands on both sides of it (`test/192.24`).
+  stands on both sides of it there (`test/192.24`, `192.25`).
 
 Other words that lose nothing of the form's own ask it another way.
 

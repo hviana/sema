@@ -892,3 +892,42 @@ function kindsOfThings(seed) {
 test("192.24 what another is told by, asked of this one, is no slip of its own", async () => {
   await asDrawn([201, 202, 203, 204], kindsOfThings);
 });
+
+/** Names a syllable from one another: of one what is asked was told, and of the
+ *  other something else, which asks of it or opens with it. */
+function namesApart(seed) {
+  const { word } = drawing(seed);
+  const [what, tells, of, where, does, is] = [2, 3, 1, 2, 3, 1].map(word);
+  const ask = (x) => `${what} ${tells} ${of} ${x}?`;
+  const pairs = Array.from({ length: 4 }, () => {
+    const [open, rest] = [word(1), word(2)];
+    let other = word(1);
+    // Of one length: a longer one may be the other with a byte more.
+    while (other.length !== open.length || other[0] === open[0]) {
+      other = word(1);
+    }
+    const x = open + rest;
+    return { x, near: other + rest, said: `${x} ${tells} ${word(3)}.` };
+  });
+  const slip = (x) => x.slice(0, -3) + x.at(-2) + x.at(-3) + x.at(-1);
+  return {
+    items: pairs.flatMap(({ x, near, said }, i) => [
+      [ask(x), said],
+      [
+        i % 2 === 0
+          ? `${near} ${is} ${word(3)}.`
+          : `${where} ${does} ${of} ${near}?`,
+        `${word(3)}.`,
+      ],
+    ]),
+    cases: pairs.flatMap(({ x, near, said }) => [
+      [ask(near), ""],
+      [ask(x), said],
+      [ask(slip(x)), said],
+    ]),
+  };
+}
+
+test("192.25 a name known for something else is no slip of the one beside it", async () => {
+  await asDrawn([301, 302, 303, 304], namesApart);
+});

@@ -831,7 +831,7 @@ export class Held {
   }
 
   /** The parts of `x` in whose place the question writes what `y` says there, and
-   *  `round` bytes of it on both sides. */
+   *  `round` bytes of it on both sides, where `y` does not open or close. */
   private saidBy(
     x: Experience,
     exchanges: readonly Exchange[],
@@ -839,13 +839,14 @@ export class Held {
     round = 0,
   ): Span[] {
     const whole = this.full(y.id);
-    const its = y.runs.map((r) => r.asked).filter((run) =>
-      whole || spanBytes(clipped([run], x.written)) >= this.W
-    );
+    const its = y.runs.filter(({ asked }) =>
+      whole || spanBytes(clipped([asked], x.written)) >= this.W
+    ).map(({ asked: [a, b], form: [s, e] }): Span => [
+      s === 0 ? a : a + round,
+      e === y.form.length ? b : b - round,
+    ]);
     return exchanges.filter(({ put }) =>
-      put.some(([s, e]) =>
-        its.some(([a, b]) => a <= s - round && e + round <= b)
-      )
+      put.some(([s, e]) => its.some(([a, b]) => a <= s && e <= b))
     ).map(({ part }) => part);
   }
 
