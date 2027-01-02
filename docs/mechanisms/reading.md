@@ -30,7 +30,8 @@ never told it, that is a step too, and tells nothing (`untold`). It says its
 part of the question, so that part is no other thing's. How a relation only
 opens is how many do, and supposes nothing; nor does one the question writes
 more than two windows away, for it is asked of what stands between
-(`the performer of song God (John Lennon Song)`, `test/153.5`).
+(`the performer of song God (John Lennon Song)`, `test/153.5`), or that does not
+go straight on from the step before.
 
 Chains that read the same of the question are ways to one reading, as each child
 is of `the child of the child of X`: `chainReach(W)` of them go on, first those
@@ -44,9 +45,10 @@ Chains are read together where they stand apart, or share what both are asked
 (`the director of A and B`, `test/192.12`), by a beam of `chainReach(W)` sets
 over the one ladder (`cost-model.md`):
 
-- `PASS` a byte no chain explains: where a chain's relation and thing stand, and
-  where the question writes what a fact of it reached, which tells two things of
-  one name apart (`test/192.15`);
+- `PASS` a byte not explained. Explained are a chain's relation and thing, what
+  a fact of it reached, which tells two things of one name apart
+  (`test/192.15`), a fact stated, and what stands around a thing as it is asked
+  elsewhere;
 - `STEP` a thing named, asked of or reached, and a relation asked; two that
   share it ask it once;
 - `PASS` a window more for each chain untold: that a thing was never told
@@ -77,8 +79,9 @@ mechanism that declares them (`licence.md`, `test/197`). Of things never told
 what is asked it offers nothing; that they never were is evidence of the
 response, which the judgement asks of every candidate (`test/192.9`, `192.17`).
 
-Floor: two `STEP`s, a thing and a relation. Registered after `cover`.
-Provenance: `reading`. Trace: `readWhole`, every chain and the set chosen.
+Floor: two `STEP`s, a thing and a relation; `null` where recognition reads
+nothing. Registered after `cover`. Provenance: `reading`. Trace: `readWhole`,
+every chain and the set chosen.
 
 ## Limits
 
