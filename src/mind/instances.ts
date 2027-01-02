@@ -268,7 +268,7 @@ function describedSteps(
   if (before.length > 0) spans.push([open, s0]);
   if (after.length > 0) spans.push([e0, end]);
   const bySeq = new Spellings<{ by: number[]; steps: Step[]; key: string }>();
-  for (const f of siblingInstances(ctx, bytes, spans, allowance)) {
+  for (const f of siblingInstances(ctx, bytes, spans)) {
     if (!ctx.store.learntWhole(f) || !cachedHasNext(ctx, f, cache)) continue;
     const raw = read(ctx, f, contextCap(ctx));
     const fb = offsetCanon(ctx, raw);
@@ -332,8 +332,8 @@ function describedSteps(
  *
  *  BOUNDED: the frames are a property of the question and are read once per
  *  question (`relationFrames`), off the forms proposed for it
- *  (`instanceProposals`) and the contexts the frame's rarest window reaches
- *  (`siblingInstances`), at most `allowance` of each, each read once.  A node
+ *  (`instanceProposals`) and a sample of the contexts the frame's rarest window
+ *  reaches (`siblingInstances`), each read once.  A node
  *  pays one exact lookup per frame. */
 export function byCoInstance(
   ctx: MindContext,
@@ -737,7 +737,6 @@ export function relationFrames(
         ctx,
         asked.bytes,
         frame,
-        allowance,
         !spelled.anyAgreed(),
       );
     if (asked === whole) book.siblings = siblings;
@@ -770,7 +769,6 @@ export function relationFrames(
         ctx,
         asked.bytes,
         [[0, x[0]], [x[1], asked.bytes.length]],
-        allowance,
         true,
       );
     }

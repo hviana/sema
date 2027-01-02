@@ -3,7 +3,7 @@
 import { LifeMemo } from "../memo.js";
 import type { MindContext } from "./types.js";
 import { unexplainedSpans, unionSpans, windowSpans } from "./derivation.js";
-import { chainReach, phraseCap } from "../geometry.js";
+import { chainReach, phraseCap, sampleOf } from "../geometry.js";
 import { indexOf, latin1 } from "../bytes.js";
 import { corpusN, hubBound } from "./scale.js";
 import {
@@ -23,13 +23,12 @@ import { windowAt, windowIds } from "./canonical.js";
 /** Further instances of a frame a co-instance has shown: the contexts the
  *  question's RAREST frame window reaches.  A window every frame shares is held
  *  by every instance; the rarest one reaches the fewest contexts, and a
- *  saturated reach proposes nothing.  Past `allowance` they are its
- *  oldest. */
+ *  saturated reach proposes nothing.  `sampleOf(W)` of them are read: how a
+ *  frame is used shows in a few, however many bear it. */
 export function siblingInstances(
   ctx: MindContext,
   question: Uint8Array,
   frame: ReadonlyArray<[number, number]>,
-  allowance: number,
   enumerate = false,
 ): number[] {
   const W = ctx.space.maxGroup;
@@ -42,7 +41,7 @@ export function siblingInstances(
   );
   if (best === null) return [];
   const reach = edgeAncestors(ctx, best, corpusN(ctx), sharedReachMemo(ctx));
-  if (!reach.saturated) return reach.roots.slice(0, allowance);
+  if (!reach.saturated) return reach.roots.slice(0, sampleOf(W));
   if (!enumerate) return [];
   // The ENUMERATOR's window is a side's narrowest population, hub or not: a
   // hub is a voter's notion, and `orn?` (every `… born?`) names the frame's

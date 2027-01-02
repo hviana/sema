@@ -184,7 +184,7 @@ function readConvergence(
   // frame's instances: the frame an instance has shown reads its siblings, as
   // the one-thing reading does (`siblingInstances`).
   if (shownFrame !== null) {
-    for (const q of siblingInstances(ctx, Q, shownFrame, allowance)) {
+    for (const q of siblingInstances(ctx, Q, shownFrame)) {
       if (proposals.includes(q)) continue;
       if (ctx.meter) ctx.meter.coInstanceSiblings++;
       gather(q);

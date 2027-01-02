@@ -132,13 +132,14 @@ the slot writes beside its entity.
 **The proposals** (`instanceProposals`) are the climb's points and the resonance
 inventory, alternately, `chainReach(W)` in all: the tier climbs nothing itself,
 and a pick made before the points exist is made again (`memoization.md`). A
-co-instance shows the frame, and the contexts its rarest window reaches are read
-too (`siblingInstances`). Where no two agree, the frame is what the question
-says around its own entity (`heldEntity`), a hypothesis. A frame shared past the
-hub bound is common because its instances are: a hub's vote discriminates
-nothing, but these readers check bytes, so they sample the `chainReach(W)`
-oldest contexts of each side, stop once two agree, and give up when as many show
-no instance. The question's own form is no instance: nothing differs in it.
+co-instance shows the frame, and `sampleOf(W)` of the contexts its rarest window
+reaches are read too (`siblingInstances`). Where no two agree, the frame is what
+the question says around its own entity (`heldEntity`), a hypothesis. A frame
+shared past the hub bound is common because its instances are: a hub's vote
+discriminates nothing, but these readers check bytes, so they sample the
+`chainReach(W)` oldest contexts of each side, stop once two agree, and give up
+when as many show no instance. The question's own form is no instance: nothing
+differs in it.
 
 **A co-instance is never the answer**: its continuation speaks of its own
 filler. The licence refuses it (`licence.md`), whichever mechanism brings it,

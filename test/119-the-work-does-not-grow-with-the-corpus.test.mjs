@@ -14,6 +14,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Mind } from "../dist/src/index.js";
 import { SQliteStore } from "../dist/src/store-sqlite.js";
+import { sampleOf } from "../dist/src/geometry.js";
 
 /** Power-law exponent k in t ≈ c·n^k, by log–log least squares.
  *  k≈0 flat · k≈1 linear · k≈2 quadratic.  (test/14's helper.) */
@@ -236,4 +237,40 @@ test("the facts told of one form are not each laid on every other", async () => 
     `what is the ${kinds[7]} of Mira Vale, ${scraps.join(" ")}?`,
   );
   assert.equal(answer, facts[7]);
+});
+
+test("how a question is asked is read off a few of those asked alike, however many they are", async () => {
+  // A hundred things, each asked of in the same words, and no two answered by a
+  // fact of theirs: no relation stands to be found, and what tells it is not that
+  // every one was read.  The store holds more than their square, so that so many
+  // are no hub, which is read by a sample of its own.
+  const store = new SQliteStore({ path: ":memory:" });
+  const mind = new Mind({ seed: 7, store, profile: true });
+  let s = 7919;
+  const next = (n) => {
+    s = Math.imul(s, 1103515245) + 12345 >>> 0;
+    return (s >>> 8) % n;
+  };
+  const word = (n) =>
+    Array.from({ length: n }, () => "bcdfghjklmnpqrstvwxz"[next(20)]).join("");
+  const things = Array.from({ length: 100 }, () => word(8));
+  const asked = (x) => `Where was ${x} last seen?`;
+  const told = new Map(things.map((x) => [x, `${word(9)} ${word(7)}`]));
+  const pairs = things.flatMap((x) => [[asked(x), told.get(x)], [x, word(10)]]);
+  while (pairs.length < 10_500) pairs.push([word(5), word(5)]);
+  await mind.ingest(pairs);
+  assert.ok(Math.sqrt(store.edgeSourceCount()) > things.length);
+
+  const few = sampleOf(mind.space.maxGroup);
+  for (const x of things.slice(0, 3)) {
+    // One letter more, so that it is no form the store knows.
+    assert.equal(
+      String(await mind.respondText(asked(x + "y"))).trim(),
+      told.get(x),
+    );
+    const { coInstanceSiblings: read } = mind.lastCost.counters;
+    assert.ok(read > 0, "the siblings of the frame are read");
+    assert.ok(read <= few, `${read} of ${things.length} read, not ${few}`);
+  }
+  await store.close();
 });
