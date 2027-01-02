@@ -45,7 +45,7 @@ limit.
 | LIMITed reads       | `nextFirst`, `prevFirst`, `prevCount`, `toldCount`, `parentsFirst`, `containersSlice`, `flatFrom` | A real `LIMIT ?`, in the order of the full read, never a materialise-then-slice. Reading `bound + 1` decides "hub or not" exactly.                              |
 | existence probes    | `hasNext`, `hasParents`, `hasContainers`, `hasHalo`, `inherited`                                  | One indexed point probe, no vector decode or blob unpack. Never `next(id).length > 0`.                                                                          |
 | prefix-capped reads | `bytesPrefix(id, cap)`, `contentLen(id, cap)`                                                     | They stop at the cap: `contentLen` is exact below it, `≥ cap` otherwise, so an oversized candidate is rejected on its length alone.                             |
-| counts and samples  | `parentsCount`, `rowsAbove`, `containersSpread`                                                   | A count stops at its limit, and a packed list is counted by its length. A sample is a few runs of rows spread over the whole list, each page of it loaded once. |
+| counts and samples  | `parentsCount`, `rowsAbove`, `parentAt`, `containersSpread`                                       | A count stops at its limit, and a packed list is counted by its length. A sample is a few runs of rows spread over the whole list, each page of it loaded once. |
 
 **One read grows in proportion to the corpus:** the vector index's choice of
 clusters. A query ranks every cluster's pivot code, one estimate per about two
