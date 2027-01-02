@@ -45,7 +45,7 @@ import { STEP } from "./graph-search.js";
 
 /** What one ADMITTED transition did to the question, published on the meter:
  *  the bytes its witnesses CARRIED and the remainder the move DRAINED.  The two
- *  transitions that go through the law — the walk's steps and the fusion —
+ *  transitions that go through the closure — the walk's steps and the fusion —
  *  report through this one function, so the two counters have one spelling.
  *  Write-only (meter.ts contract 1). */
 function meterTransition(
@@ -132,7 +132,7 @@ const NOTHING = new Uint8Array(0);
 
 /** The multi-hop walk as a {@link ClosureLayer}: it OFFERS a forward absorb or a
  *  pivot — the longest unconsumed learnt context the answer contains, and its
- *  continuation — and the law admits.  The chain ends where it stops (no pivot, no
+ *  continuation — and the closure admits.  The chain ends where it stops (no pivot, no
  *  forward step, no question material carried), never at a count: `spokenOf`,
  *  what the grounding spoke for, and every node passed are not revisited, and
  *  nothing `withheld` is entered; an answer already `told` is no context that
@@ -232,11 +232,11 @@ export function walkLayer(
     return true;
   };
 
-  // ── THE WALK, AS THE LAW'S ───────────────────────────────────────────
+  // ── THE WALK, AS THE CLOSURE'S ───────────────────────────────────────────
   //
   // The walk OFFERS a continuation, a forward step from the answer's own learnt
   // edge or a pivot on a learnt context the answer holds, and `derivation.ts`'s
-  // law admits or refuses it against the pipeline's own state: what the question
+  // closure admits or refuses it against the pipeline's own state: what the question
   // still owes, its accounting, its cost.
   //
   // No allowance: the chain ends when it stops.  Each step engages what is left
@@ -251,9 +251,9 @@ export function walkLayer(
   // rule below, the same for every mechanism.
   let hop = 0;
   let t: ReturnType<Rationale["enter"]> | undefined;
-  // WHAT THE OFFERED STEP WOULD BE.  The law decides, so the accepted step is
+  // WHAT THE OFFERED STEP WOULD BE.  The closure decides, so the accepted step is
   // traced where the decision went (`onTaken`) and a refused one is reported as
-  // the law's refusal (`onRefused`) — a step is never reported before it is
+  // the closure's refusal (`onRefused`) — a step is never reported before it is
   // admitted.
   let pending:
     | { kind: "absorb"; cur: Uint8Array; curId: number | null; fwd: Uint8Array }
@@ -324,7 +324,7 @@ export function walkLayer(
         .filter(({ id }) => stepFrom(id).named);
     });
 
-  /** Whether the law admits a step the question does not name: which of several
+  /** Whether the closure admits a step the question does not name: which of several
    *  to offer is chosen by it, and never decided here. */
   const pays = (d: DerivationState, product: Uint8Array): boolean =>
     admissible(
@@ -465,7 +465,7 @@ export function walkLayer(
     // Aragon`, because `father` was restated by the hop that reached him.  A
     // named step MOVES to structure the question asked for, and so does one that
     // tells a part of the question nothing told yet (`Held.tellsPast`); any other
-    // pays from what is owed, by the law's own measure.
+    // pays from what is owed, by the closure's own measure.
     consumeAll(curId);
     for (;;) {
       const { pivots, named, asked } = ctx.meter
@@ -483,7 +483,7 @@ export function walkLayer(
         );
         return null;
       }
-      // Such a step could only carry.  Where nothing is owed the law admits none of
+      // Such a step could only carry.  Where nothing is owed the closure admits none of
       // them, and none is read to be refused; and what was followed step by step, by
       // what the question asks, goes on by nothing less: a window met by chance.
       if (asked === undefined && (closed(d) || d.followed !== undefined)) {
@@ -590,9 +590,9 @@ export function walkLayer(
     }
   };
   const onRefused = (at: DerivationState): void => {
-    // THE LAW REFUSED — counted where it happened, before the bookkeeping
+    // THE CLOSURE REFUSED — counted where it happened, before the bookkeeping
     // below decides whether there is a step to report.
-    if (ctx.meter) ctx.meter.lawRejects += 1;
+    if (ctx.meter) ctx.meter.stepsRefused += 1;
     const p = pending;
     pending = null;
     if (p === null || p.kind !== "pivot") return;
@@ -636,7 +636,7 @@ export function walkLayer(
 
     // INSTRUMENTATION ONLY, untraced (meter.ts contract 1: a counter never
     // reaches a decision): what the extension cost and what it accounted for,
-    // read off the state the law advanced.
+    // read off the state the closure advanced.
     const steps = closed_.cost - d0.cost;
     if (ctx.meter) {
       ctx.meter.reasonSteps += steps;
@@ -650,7 +650,7 @@ export function walkLayer(
         "answer",
         resolve(ctx, closed_.product) ?? undefined,
       )],
-      // A FIXPOINT: no further step was offered, or the law refused the one that
+      // A FIXPOINT: no further step was offered, or the closure refused the one that
       // was.
       "the multi-hop chain's end",
     );
@@ -708,7 +708,7 @@ function without(
 
 /** Fusion as a {@link ClosureLayer}: ONE transition, offered once — the answers
  *  of every stretch the product leaves unexplained, joined with it by whatever
- *  connector the corpus learnt, or nothing.  The law admits it (`reaches`: the
+ *  connector the corpus learnt, or nothing.  The closure admits it (`reaches`: the
  *  fusion composed structure this derivation had not stood on). */
 export function fusionLayer(
   ctx: MindContext,
@@ -727,7 +727,7 @@ export function fusionLayer(
     // list of stretches, so each topic is grounded once and joined once.  Every
     // further topic must explain what is still unexplained: none counts twice.
     // Nothing votes a topic in: a stretch that holds no stored experience
-    // grounds nothing, which is the one law recall answers by (held.ts).
+    // grounds nothing, which is the one judgement recall answers by (held.ts).
     //
     // The answer stands where the longest run it priced does.  What it priced
     // elsewhere for less than that least, and any question writes (` the `,
@@ -884,7 +884,7 @@ export function fusionLayer(
     // THE FACT IS THE FUSED ANSWER, not the call: every early return above hands
     // back `primary` untouched.  Untraced on purpose (meter.ts contract 1).
     if (ctx.meter) ctx.meter.fuseRuns++;
-    // A FUSION IS A TRANSITION, offered to the law like any other: the question's
+    // A FUSION IS A TRANSITION, offered to the closure like any other: the question's
     // remainder drains by the window the fused product holds, and one that carries
     // nothing consumes nothing.
     const fusedT: Continuation = {

@@ -424,7 +424,7 @@ function common(ctx: MindContext, id: number, bound: number): boolean {
 /** Ingest a pair (context, continuation) — learn an edge and pour halos.
  *  Returns the deposited root ids (context, continuation).  `rootOf` deposits the
  *  continuation (untracked: it must not break the tracked deposit chain); the ingest cache passes its memo of the same deposit, so
- *  the one pair law serves both paths. */
+ *  the one pair reading serves both paths. */
 export async function ingestPair(
   ctx: MindContext,
   ctxInput: Input,

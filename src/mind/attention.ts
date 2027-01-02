@@ -319,8 +319,8 @@ export interface ClimbConsensusData {
   };
 
   regions?: ConsensusRegionTrace[];
-  /** A NAME SHARED WITH THE LAW, AND NOT THE SAME THING: these are the reaches
-   *  the consensus climb took, for the trace.  The law's `Continuation.reaches`
+  /** A NAME SHARED WITH THE CLOSURE, AND NOT THE SAME THING: these are the reaches
+   *  the consensus climb took, for the trace.  The closure's `Continuation.reaches`
    *  (derivation.ts) is a producer's claim that a step moves — different type,
    *  different owner, no relation.  The
    *  trace's vocabulary is about the climb, not about derivation. */

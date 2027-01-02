@@ -351,7 +351,7 @@ export function entitiesBetween(
  *  the one that says most of it, exactly or under the response's equivalence, that has
  *  continuations of its own — `[start, end)` in the question, or null.
  *  `learnt`: only a thing learnt WHOLE, with company of its own as well
- *  (`entitiesIn`'s law), not a piece that inherits continuations. */
+ *  (as `entitiesIn` reads it), not a piece that inherits continuations. */
 export function heldEntity(
   ctx: MindContext,
   learnt = false,

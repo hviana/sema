@@ -1,7 +1,8 @@
 # Memoization — Shared Evidence, Computed Once
 
-> **Law:** asking never writes, so within one response every structural read is
-> pure. A memo may skip a probe. It may never change what inference computes.
+> **Principle:** asking never writes, so within one response every structural
+> read is pure. A memo may skip a probe. It may never change what inference
+> computes.
 
 **Why.** One question is read by up to eight mechanisms, and the same analysis
 (the consensus climb, the weave, a resonance query) must not be paid eight

@@ -1201,7 +1201,7 @@ export class GraphSearch {
       // mechanism: one leaf walk plus one `findBranch` per offset, no `resolve`),
       // never from the fold's boundaries.  A boundary is not a proxy: a stored
       // member's end is the end of ITS OWN stream, and the fold never cuts at a
-      // stream's end.  The order stays SHORTEST FIRST, which is a semantic law,
+      // stream's end.  The order stays SHORTEST FIRST, which is semantic,
       // not an optimisation (test/106, test/108 pin it).
       //
       // A host that cannot answer falls back to every prefix: exact and
@@ -1210,7 +1210,7 @@ export class GraphSearch {
       // no key exists to resolve, so enumerating would only pay nulls.  (A key
       // reachable through the CANONICAL equivalence alone and ending off every
       // node end is therefore not tried here; that dimension is unreachable on
-      // this path by construction and is not part of the exact-key law.)
+      // this path by construction and is not part of the exact key.)
       const ends = this.host.contentKeyEnds?.(c.bytes, tail);
       const candidateEnds = function* (): Generator<number> {
         if (ends !== undefined) {

@@ -23,7 +23,7 @@ discovering bugs:**
   measure. Therefore, it must be used wisely.
 
 Each trap below was tried, looked like an improvement, and was measured wrong.
-The laws themselves live in `docs/architecture/`; this file keeps only the
+The principles themselves live in `docs/architecture/`; this file keeps only the
 shortcuts that pass review and fail the evidence.
 
 ### 1. Telling the fold where the boundaries are
@@ -161,11 +161,11 @@ shortcuts that pass review and fail the evidence.
   in the meter and the rationale, and let the search decide whether it is worth
   paying (`cost-model.md`). Where the work is mechanical (enumeration, scans,
   sweeps), the answer is an algorithm whose cost is structural in its input, not
-  a smaller cap. The ideal is one closure law from which the reach of a gap, the
+  a smaller cap. The ideal is one closure from which the reach of a gap, the
   offer of a hop, the depth of a join and the scope of a substitution follow as
   consequences. Where the repository stands against that ideal is stated in
   `closure.md`, and nowhere else. A change must state which consequence it is,
-  and show that it follows from the law.
+  and show that it follows from that.
 
 ### 14. Taking a search that found nothing as a refutation
 

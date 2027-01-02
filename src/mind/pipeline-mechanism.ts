@@ -495,7 +495,7 @@ export interface MechanismResult {
    *  trained fact.  It becomes the derivation's `fixed` (derivation.ts).
    *
    *  A stored continuation is never complete, however it was reached: whether
-   *  a chain goes past it or another topic joins it is the closure law's to
+   *  a chain goes past it or another topic joins it is the closure's to
    *  say, from what the question still asks. */
   complete?: boolean;
   /** THE DERIVATIONS THIS ANSWER ENDS, where facts were followed one from another:

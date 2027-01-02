@@ -1,14 +1,14 @@
-// derivation.ts — the derivation unit and the one closure law it is governed by.
+// derivation.ts — the derivation unit and the one closure it is governed by.
 //
-// THE LAW, in the quantities this engine already has:
+// THE CLOSURE, in the quantities this engine already has:
 //
 //   A derivation is CLOSED for a query when the structure it built accounts for
 //   the query's REMAINDER under the engine's own identity and admission rules,
 //   and every step is priced on the one ladder.
 //
-// WHAT THE LAW READS, AND WHAT IT NEVER READS.  It reads the state and the
+// WHAT THE CLOSURE READS, AND WHAT IT NEVER READS.  It reads the state and the
 // proposed continuation, and nothing else: no mechanism, no store, no context,
-// no producer.  So a product may be consumed by ANY transition the law admits,
+// no producer.  So a product may be consumed by ANY transition the closure admits,
 // and composition is the next transition of the same state.
 //
 // THE TWO WITNESSES ARE THE LAYER'S.  `contains` (is the step a continuation of
@@ -28,23 +28,23 @@
 //                                                              `accounted`
 //   CLOSURE      is the question's material accounted for?     `closed`
 //   TERMINATION  why does the walk stop?                       the LAYER: its offer
-//                                                              ends, or the law
+//                                                              ends, or the closure
 //                                                              refuses one
 //   CYCLES       why is a loop not a walk?                     the LAYER's consumed
 //                                                              set
 //
-// What the law does not cover, and why, is in docs/architecture/closure.md.
+// What the closure does not cover, and why, is in docs/architecture/closure.md.
 //
 // LAYERING: this module imports `../bytes.js` only, so every tier may ask it and
 // none may be asked by it.  The span algebra lives here too: gap arithmetic over
-// the asker's bytes is the law's vocabulary.
+// the asker's bytes is the closure's vocabulary.
 
 import { indexOf } from "../bytes.js";
 
 /** A half-open `[start, end)` span of the asker's own bytes. */
 export type Span = readonly [number, number];
 
-// ── The span algebra: the law's vocabulary ──────────────────────────────────
+// ── The span algebra: the closure's vocabulary ──────────────────────────────────
 
 /** The BYTE COUNT of a span list — what the currency calls `unaccounted` in
  *  `weight = moves + PASS·unaccounted`, and every other sum of span lengths. */
@@ -170,7 +170,7 @@ export function placeOf(
  *  quantum dropped.  `W` is the mind's own line between bridging
  *  punctuation and a substantive phrase — the same floor `scaffoldingOf`
  *  and the honesty-density bar use — so a remainder under it licenses nothing
- *  and blocks nothing.  This is the law's measure. */
+ *  and blocks nothing.  This is the closure's measure. */
 export function remainderOf(
   queryLen: number,
   explained: ReadonlyArray<Span>,
@@ -306,7 +306,7 @@ export function insideAnsweredTurn(
 
 /** THE derivation state — the unit that crosses one inference.
  *
- *  Every field is read by the law or by the market's one cost ladder, and
+ *  Every field is read by the closure or by the market's one cost ladder, and
  *  nothing else travels.  A count of steps is a consequence (the cost), and
  *  cycle protection belongs to the layer that walks a graph. */
 export interface DerivationState {
@@ -345,7 +345,7 @@ export interface DerivationState {
 }
 
 /** A candidate continuation, as reported by the layer that knows the structure.
- *  The layer says what it has; the law decides. */
+ *  The layer says what it has; the closure decides. */
 export interface Continuation {
   /** The structure the transition would make the derivation's product. */
   readonly product: Uint8Array;
@@ -361,7 +361,7 @@ export interface Continuation {
    *  inferred from its producer. */
   readonly reaches?: boolean;
   /** What a move that carries none of the remainder accounts for, when it
-   *  declares it; of one that carries, the law's own witness is used. */
+   *  declares it; of one that carries, the closure's own witness is used. */
   readonly explains?: ReadonlyArray<Span>;
   /** The transition's own moves, in ladder units. */
   readonly cost: number;
@@ -403,7 +403,7 @@ export function answers(d: DerivationState): boolean {
   return d.premise !== true;
 }
 
-/** THE LAW, evaluated once.
+/** THE CLOSURE, evaluated once.
  *
  *  Returns the spans the transition accounts for — the witness that lets it be
  *  taken — or `null` when it is inadmissible.  Evaluating it once and advancing
@@ -432,7 +432,7 @@ export function admissible(
     // A MOVE IS ITS OWN GROUND — it needs no question material to be admitted.
     // What it CARRIES is nonetheless the one thing the question's remainder may
     // be consumed by, and it is read here by the SAME reading the carries
-    // admission uses: one definition, so the law cannot be told a span it does
+    // admission uses: one definition, so the closure cannot be told a span it does
     // not hold.  A move that carries nothing consumes nothing.
     const carried = carries(d.remainder, t.product, query, W);
     if (carried !== null) return carried;
@@ -525,10 +525,10 @@ export function advance(
   };
 }
 
-/** What a layer offers the law: the next continuation of a state, or null when
- *  it has none.  A layer OFFERS; the law disposes.
+/** What a layer offers the closure: the next continuation of a state, or null when
+ *  it has none.  A layer OFFERS; the closure disposes.
  *
- *  ONE OFFER AT A TIME: {@link closure} asks again only while the law admits what
+ *  ONE OFFER AT A TIME: {@link closure} asks again only while the closure admits what
  *  was offered, so a refusal ends the walk.  A layer must not offer candidates
  *  one at a time and expect the walk to continue after a refusal: its own
  *  fallbacks belong inside this function (the walk chooses between the forward
@@ -536,7 +536,7 @@ export function advance(
  *
  *  WHAT `null` DOES NOT SAY: it is not a claim of exhaustion.  A layer returns
  *  null for several distinct reasons — it exhausted its enumeration, it refused a
- *  candidate it had reached, or a read bound cut one off — and the law cannot tell
+ *  candidate it had reached, or a read bound cut one off — and the closure cannot tell
  *  them apart: it reads every one as "no continuation exists".  The layer's reasons
  *  are therefore made OBSERVABLE where they happen, on the rationale's own channel
  *  (`enumerationExhausted`, `pivotCandidateRefused`, `absorbCandidateRefused`), and
@@ -544,10 +544,10 @@ export function advance(
 export type Offer = (d: DerivationState) => Promise<Continuation | null>;
 
 /** THE CLOSURE — the walk of {@link advance} over the continuations `offer`
- *  proposes, run until the layer has nothing further to offer or the law refuses
+ *  proposes, run until the layer has nothing further to offer or the closure refuses
  *  the one it offered.
  *
- *  ADMISSION is entirely the law's; TERMINATION is the layer's: a walk cannot run
+ *  ADMISSION is entirely the closure's; TERMINATION is the layer's: a walk cannot run
  *  forever because the layer keeps its own cycle protection over a finite graph.
  *  Nothing here counts steps. */
 export async function closure(
@@ -555,13 +555,13 @@ export async function closure(
   query: Uint8Array,
   W: number,
   offer: Offer,
-  /** Called for each step the law admits, with the state before and after. */
+  /** Called for each step the closure admits, with the state before and after. */
   onTaken?: (
     before: DerivationState,
     after: DerivationState,
     witnesses: ReadonlyArray<Witness>,
   ) => void,
-  /** Called when the law refused the continuation the layer offered. */
+  /** Called when the closure refused the continuation the layer offered. */
   onRefused?: (at: DerivationState) => void,
 ): Promise<DerivationState> {
   for (;;) {
@@ -582,8 +582,8 @@ export async function closure(
 
 /** A LAYER of the closure — a named producer of continuations for one state.
  *  The layer OFFERS (its {@link Offer} is the whole of what it decides); the
- *  law admits; the engine sequences.  The hooks are the layer's own
- *  instrumentation, called by the engine at the moments the law defines. */
+ *  closure admits; the engine sequences.  The hooks are the layer's own
+ *  instrumentation, called by the engine at the moments the closure defines. */
 export interface ClosureLayer {
   /** The layer's name — its rationale scope and its meter phase. */
   readonly name: string;
@@ -593,28 +593,28 @@ export interface ClosureLayer {
   readonly engages?: (d: DerivationState) => boolean;
   /** The layer's continuations, one at a time ({@link Offer}'s contract). */
   readonly offer: Offer;
-  /** Called for each step the law admits, with the state before and after. */
+  /** Called for each step the closure admits, with the state before and after. */
   readonly onTaken?: (
     before: DerivationState,
     after: DerivationState,
     witnesses: ReadonlyArray<Witness>,
   ) => void;
-  /** Called when the law refused the continuation the layer offered. */
+  /** Called when the closure refused the continuation the layer offered. */
   readonly onRefused?: (at: DerivationState) => void;
   /** Called once the layer's walk has ended — the layer offered nothing more,
-   *  or the law refused — with the state it began from and the one it reached. */
+   *  or the closure refused — with the state it began from and the one it reached. */
   readonly onEnd?: (from: DerivationState, to: DerivationState) => void;
 }
 
-/** THE CLOSURE ENGINE — close a derivation under the law, layer by layer.
+/** THE CLOSURE ENGINE — close a derivation, layer by layer.
  *
  *  Each layer is walked to its own end ({@link closure}: the layer offers, the
- *  law admits or refuses), and the state it reaches is the state the next layer
+ *  closure admits or refuses), and the state it reaches is the state the next layer
  *  is offered against.  Layers are PHASES, in the order given, never revisited:
  *  a later layer composes what an earlier one produced, and nothing it adds is
  *  re-offered to the earlier one.
  *
- *  THE LAW'S FIRST CLAUSE IS APPLIED HERE, ONCE.  A FIXED state admits no
+ *  THE CLOSURE'S FIRST CLAUSE IS APPLIED HERE, ONCE.  A FIXED state admits no
  *  transition (`admissible` refuses it before anything else), so no layer is
  *  entered at all, and none pays for an offer it could never have taken.
  *

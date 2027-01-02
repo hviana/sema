@@ -5,11 +5,11 @@ Sema is one system, stated four ways:
 | Where                | It says                                                                                   |
 | -------------------- | ----------------------------------------------------------------------------------------- |
 | `docs/PHILOSOPHY.md` | the path of information from deposit to answer, and why it holds together. Read it first. |
-| `docs/architecture/` | the laws: what holds and why, measured                                                    |
+| `docs/architecture/` | the principles: what holds and why, measured                                              |
 | `AGENTS.md`          | the prescription: what to do, and where                                                   |
-| `test/`              | the proof: pins that fail when a law is broken                                            |
+| `test/`              | the proof: pins that fail when a principle is broken                                      |
 
-`docs/INVARIANTS.md` routes every law to its code and pins, and
+`docs/INVARIANTS.md` routes every principle to its code and pins, and
 `docs/mechanisms/` says how each mechanism applies them.
 
 ## What to read for each task
@@ -29,9 +29,9 @@ Sema is one system, stated four ways:
 | Add an ALU operation           | `src/alu/README.md`                                             |
 | Simplify something             | `docs/failures/tempting-but-wrong.md` first                     |
 
-## The laws (`docs/architecture/`)
+## The principles (`docs/architecture/`)
 
-| #  | Doc                       | Law                                                                                                                |
+| #  | Doc                       | Principle                                                                                                          |
 | -- | ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | 1  | `determinism.md`          | the same seed, deposits and question give the same bytes; ties are broken by the corpus, never by chance           |
 | 2  | `thresholds.md`           | every cutoff is a formula over `D`, `W`, `N`; `config.ts` holds budgets only                                       |

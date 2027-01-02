@@ -1,6 +1,6 @@
 # Match → Project → Gate
 
-> **Law:** every mechanism that generalises from a learnt form is a
+> **Principle:** every mechanism that generalises from a learnt form is a
 > configuration `(matcher, direction, gate)` over one shared family in
 > `src/mind/match.ts`. The family reports and moves. Only the consumer that
 > speaks decides whether a shape may be voiced.

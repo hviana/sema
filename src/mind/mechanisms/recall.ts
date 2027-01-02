@@ -2,7 +2,7 @@
 //
 // The recall mechanism resonates the whole query's gist against the content
 // index and grounds the learned form it holds: the question itself first, then
-// the forms the response proposes, each under the one law (held.ts).
+// the forms the response proposes, each by the one judgement (held.ts).
 
 import type { MindContext } from "../types.js";
 import { read, resolve } from "../primitives.js";

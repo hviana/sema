@@ -1,7 +1,7 @@
 # Exact vs Approximate — Scores Propose, Bytes Dispose
 
-> **Law:** vector scores rank candidates and gate breadth. They never decide
-> identity. Identity is content-addressed lookup: `resolve`, `findLeaf`,
+> **Principle:** vector scores rank candidates and gate breadth. They never
+> decide identity. Identity is content-addressed lookup: `resolve`, `findLeaf`,
 > `findBranch`, `canonResolve`.
 
 **Why.** Every score is a RaBitQ estimate: 1-bit stored codes against an 8-bit
@@ -85,7 +85,7 @@ preferred and never overridden. A new matcher is a tier of the shared family
 
 ## Asymmetries in attention
 
-Two rules in `attention.ts` encode the law, and they must not be flattened:
+Two readings in `attention.ts` keep this, and they must not be flattened:
 
 - Only the **exact** tier may explain other votes away.
 - Only **container-backed** evidence may consume its endpoints: what

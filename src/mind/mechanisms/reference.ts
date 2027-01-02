@@ -27,7 +27,7 @@
 // question new to the memory recombines what many forms say, so none has to
 // resemble it.  AGREEMENT or more on what most of the question tells is a
 // derivation; anything less is silence (`bindPrecedent`), and the nearest form
-// alone is recall's to say, under the law it holds (held.ts).
+// alone is recall's to say, by what the question holds (held.ts).
 //
 // WHAT KIND OF ACT THIS IS.  Recall refuses this shape and is right to:
 // `licensedReading` demands that the corpus show the swap, because a

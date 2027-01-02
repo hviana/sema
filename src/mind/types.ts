@@ -56,8 +56,8 @@ export interface GraphSearchHost {
    *  where the fold never emits a cut (geometry's `emit` guards `at >= n`).  So a
    *  key can end strictly inside the tail with no boundary anywhere near it.
    *  The fold's boundaries are a SUBSET of the real ends, not a proxy for them,
-   *  and reading them alone would skip the shortest names first — which is a
-   *  semantic law, not an optimisation (test/106, test/108 pin it). */
+   *  and reading them alone would skip the shortest names first — which is
+   *  semantic, not an optimisation (test/106, test/108 pin it). */
   contentKeyEnds?(prefix: Uint8Array, tail: Uint8Array): readonly number[];
   /** Report a SEARCH REFUSAL into the rationale — the channel AGENTS §6
    *  requires: a callback threaded through a call chain must FEED the

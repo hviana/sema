@@ -2,13 +2,13 @@
 
 The working manual for anyone (human or AI agent) changing Sema. Read
 `docs/PHILOSOPHY.md` first: it follows information from deposit to answer and
-says why the parts fit. Then `docs/INDEX.md` routes each task to the law it
-touches in `docs/architecture/`. You should be able to develop against this
+says why the parts fit. Then `docs/INDEX.md` routes each task to the principle
+it touches in `docs/architecture/`. You should be able to develop against this
 document and `docs/` alone.
 
-**Before writing any rule, read the table that opens
+**Before writing any reading, read the table that opens
 `test/63-fold-invariants.test.mjs`**: it maps what the engine may need to the
-law of the fold's geometry that already gives it. Write a rule only for what the
+part of the fold's geometry that already gives it. Write one only for what the
 geometry cannot say (its part 11).
 
 ## 1. Orientation
@@ -65,10 +65,10 @@ Six invariants. Violate one and the system degrades silently — tests pin them.
 | 6 | Universal inference isonomy         | Every inference logic, now or later, treats all mechanisms alike, reading only what a candidate declares                                                    | `docs/architecture/mechanism-market.md` → `src/mechanisms.ts`, `src/mind/pipeline.ts`       |
 
 Cross-cutting contracts (single-definition, imported everywhere): `closings` in
-`src/geometry.ts` is the one boundary rule; `src/mind/derivation.ts` the closure
-law, its engine (`closeOver`) and the span algebra; `src/mind/canonical.ts` the
-canonical segmentation; `src/mind/holders.ts` the shared content-addressed
-ascent; `Precomputed` (`src/mind/pipeline-mechanism.ts`) the per-response memo;
+`src/geometry.ts` is the one boundary; `src/mind/derivation.ts` the closure, its
+engine (`closeOver`) and the span algebra; `src/mind/canonical.ts` the canonical
+segmentation; `src/mind/holders.ts` the shared content-addressed ascent;
+`Precomputed` (`src/mind/pipeline-mechanism.ts`) the per-response memo;
 `src/memo.ts` the lifetime memos; `src/meter.ts` the write-only work accounting.
 Ownership: `docs/INDEX.md`, `factored-machinery.md`. Tie-breaks are
 corpus-determined, not interchangeable (`determinism.md`).
@@ -92,7 +92,7 @@ corpus-determined, not interchangeable (`determinism.md`).
 | Grounding mechanisms (one file each) | `src/mind/mechanisms/*.ts`; the ALU's own in `src/alu/src/mechanism.ts`; registered in `src/mechanisms.ts`            |
 | Weighted deduction + cost ladder     | `src/mind/graph-search.ts` (engine in `src/derive/`)                                                                  |
 | Match/project family                 | `src/mind/match.ts`                                                                                                   |
-| Graph climb, window rarity, memos    | `src/mind/traverse.ts`                                                                                                |
+| Graph climb, window rarity, memos    | `src/mind/traverse.ts`, `src/mind/draw.ts`                                                                            |
 | Corpus scale and its caps            | `src/mind/scale.ts`                                                                                                   |
 | Scaffolding, frames, held spans      | `src/mind/windows.ts`                                                                                                 |
 | Which continuation to follow         | `src/mind/choice.ts`, `src/mind/asked.ts` (what the question's words name)                                            |
@@ -101,7 +101,7 @@ corpus-determined, not interchangeable (`determinism.md`).
 | Paths of facts between entities      | `src/mind/paths.ts`, `src/mind/steps.ts`, `src/mind/entities.ts`                                                      |
 | Runs two byte strings share          | `src/mind/align.ts`                                                                                                   |
 | Witnessed evidence (`witness`)       | `src/mind/evidence.ts`                                                                                                |
-| Closure law and engine (`closeOver`) | `src/mind/derivation.ts`                                                                                              |
+| Closure and its engine (`closeOver`) | `src/mind/derivation.ts`                                                                                              |
 | Post-grounding walk, fusion, voicing | `src/mind/reasoning.ts`, `src/mind/articulation.ts`                                                                   |
 | How woven structures align on it     | `src/mind/weave.ts`                                                                                                   |
 | The memory read back as data         | `src/mind/corpus.ts` (`searchCorpus`, `sampleCorpus`)                                                                 |

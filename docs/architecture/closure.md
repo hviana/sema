@@ -1,11 +1,12 @@
-# Closure — One Law for Every Transition
+# Closure — One Reading for Every Transition
 
-> **Law:** a step is admitted only when it **moves** to structure the derivation
-> has not consumed, or **carries** material the asker left unaccounted.
+> **Principle:** a step is admitted only when it **moves** to structure the
+> derivation has not consumed, or **carries** material the asker left
+> unaccounted.
 
-**Why.** Without one law for whether to continue, a derivation could restate
+**Why.** Without one reading of whether to continue, a derivation could restate
 itself, cycle, or extend into facts nobody asked for. Whatever goes on from a
-grounded answer asks this law and re-spells none of its conditions.
+grounded answer asks it and re-spells none of its conditions.
 
 ## The unit — `DerivationState` (`src/mind/derivation.ts`)
 
@@ -22,8 +23,8 @@ grounded answer asks this law and re-spells none of its conditions.
 | `through`   | the products it stood on before this one, in order                                  |
 
 No identity field, frontier, producer or count: what the derivation _reached_ is
-the layer's, which holds the structure and hands the law its witnesses
-(`contains`, `reaches`). The law never probes the store.
+the layer's, which holds the structure and hands the closure its witnesses
+(`contains`, `reaches`). The closure never probes the store.
 
 ## The transition
 
@@ -53,7 +54,7 @@ no state is built by hand anywhere else (`test/137.7`).
 - **A premise is no place to end** (`answers`). The market judges what is one
   (`licence.md`); any step leaves it, and where none does, the lightest answer
   that stood beside it is said, unless it is a `piece`.
-- **The law owns no search, so it cannot prevent a cycle;** the layer, which
+- **The closure owns no search, so it cannot prevent a cycle;** the layer, which
   holds the structure, does (`test/143`).
 
 ## The engine — `closeOver`
@@ -94,14 +95,14 @@ with two layers (`src/mind/reasoning.ts`):
   (`placeOf`), and one that another says in full is not said again. A stretch is
   given the walk alone: what it leaves is the whole question's to ground.
 
-## Where the law stops
+## Where the closure stops
 
 - **An answer is not rewritten by its parts.** That `good` and `morning` lead on
   is no ground to say other than the `good morning` taught. Parts are recomposed
   where the question writes them (`test/15`) or names their step (`test/195`).
 - **Nothing tells a part from what places it.** `Paris, France` is two things
   side by side, and a step both have is told of both.
-- **The chart does not carry accounting per item.** It reads the law off its
+- **The chart does not carry accounting per item.** It reads the closure off its
   items: identity is the key, continuation is a rule existing, closure is the
   goal test.
 - **Closure by the question's own position in the graph is the layer's.** The
@@ -112,12 +113,12 @@ with two layers (`src/mind/reasoning.ts`):
 
 `derivation.ts` imports only `../bytes.js`, so every tier may ask it and it can
 reach neither store nor mechanism. It holds the span algebra too
-(`unexplainedSpans` and kin), the law's vocabulary.
+(`unexplainedSpans` and kin), the closure's vocabulary.
 
 ## Pins
 
-- `test/133`–`135` — the state rendered where it is decided, and the law read
-  back against the engine's own steps, whoever produced them.
+- `test/133`–`135` — the state rendered where it is decided, and the closure
+  read back against the engine's own steps, whoever produced them.
 - `test/136`, `test/137` — its limits, its layer and its single definition.
 - `test/138`, `test/139`, `test/142` — carrying is engagement, not explanation;
   a refusal ends the walk.

@@ -1,9 +1,9 @@
 # Halo — Distributional Memory
 
-> **Law:** a node's halo is the superposition of the company it was deposited
-> in. It measures nearness of _use_, independently of the gist, which measures
-> nearness of _form_. It is a statistic over the record: it may propose, never
-> decide (`exact-vs-approximate.md`).
+> **Principle:** a node's halo is the superposition of the company it was
+> deposited in. It measures nearness of _use_, independently of the gist, which
+> measures nearness of _form_. It is a statistic over the record: it may
+> propose, never decide (`exact-vs-approximate.md`).
 
 The gist puts `colour` near `colours`. Only the halo can put `colour` near
 `hue`, two words whose bytes have nothing in common.
@@ -39,7 +39,7 @@ of its **bottom-k constituents**: the `k = profileCapacity(D) = ⌊√D⌋` wind
   so a shared unit such as `Paris` is often no node of either partner. A read of
   the top-level pieces gives 0.0319 where an unrelated control gives 0.0416: no
   signal.
-- **Independent of arrival order.** A stop rule like "descend until a unit is
+- **Independent of arrival order.** A stop like "descend until a unit is
   attested twice" depends on which partner was trained first, and its pairs
   never meet (0.0165 against 0.0375). The priority is a hash of the unit's
   bytes, so a unit shared by two partners is kept by both or by neither.

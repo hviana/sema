@@ -115,8 +115,8 @@ export function decodeText(bytes: Uint8Array): string {
 const UTF8 = new TextDecoder();
 
 // THE SPAN ALGEBRA LIVES IN derivation.ts.  `spanBytes` and
-// `unexplainedSpans` are the closure law's vocabulary — gap arithmetic over the
-// asker's own bytes — and live with the law.  This module keeps the
+// `unexplainedSpans` are the closure's vocabulary — gap arithmetic over the
+// asker's own bytes — and live with the closure.  This module keeps the
 // inference TOLD as it happens, and reads the gaps only to render a label.
 
 /** A human-readable label for the query bytes a mechanism's `accounted`

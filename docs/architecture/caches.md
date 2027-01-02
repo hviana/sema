@@ -1,8 +1,8 @@
 # Caches — Every Acceleration Is a Budget
 
-> **Law:** a cache holds only a copy of what durable state already says, under a
-> budget, and a miss reads it from there again. Hit or miss, warm or cold, at
-> any budget, every answer is the same: only time changes.
+> **Principle:** a cache holds only a copy of what durable state already says,
+> under a budget, and a miss reads it from there again. Hit or miss, warm or
+> cold, at any budget, every answer is the same: only time changes.
 
 **Why.** Resident memory is capped by configuration, not by how much was learnt,
 so a large store does not need a large machine. That holds only if every cache

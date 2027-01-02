@@ -412,27 +412,27 @@ export class Meter {
    *  `reasonSteps · STEP`, the ladder's own value for following an edge. */
   reasonSteps = 0;
   /** Bytes the admitted steps ACCOUNTED for — the witnesses' spans, summed by the
-   *  law's own function over the tail of the state's accounting.  It is NOT what
+   *  closure's own function over the tail of the state's accounting.  It is NOT what
    *  they carried: a step admitted by `reaches` may declare spans it holds no
    *  window of, and then it accounts without carrying and consumes nothing (see
    *  {@link closureDrainedBytes}).  Read with {@link reasonSteps}: one is the
    *  price, the other the accounting. */
   reasonAccountedBytes = 0;
   /** Bytes of the QUESTION's own material an admitted step CARRIED — the windows
-   *  of the remainder its product holds, read by the law's one reading.  The
+   *  of the remainder its product holds, read by the closure's one reading.  The
    *  accounting may be larger (a `reaches` step declares spans it holds no window
    *  of) and the consumption is the window of a step that also reaches, so the
    *  three form a lattice: consumed ⊆ carried ⊆ accounted. */
   reasonCarriedBytes = 0;
-  /** Times the layer OFFERED a continuation to the law.  Read with
-   *  {@link lawRejects}: the offers the law refused are the Model X contract being
-   *  exercised, and `offerRuns - lawRejects` is the accepted transitions. */
+  /** Times the layer OFFERED a continuation to the closure.  Read with
+   *  {@link stepsRefused}: the offers the closure refused are the Model X contract being
+   *  exercised, and `offerRuns - stepsRefused` is the accepted transitions. */
   offerRuns = 0;
-  /** Times the law REFUSED the continuation the layer offered.  A refusal is
+  /** Times the closure REFUSED the continuation the layer offered.  A refusal is
    *  terminal by the layer's contract, so this counts the moments the contract
    *  mattered — zero means the walk never needed it. */
-  lawRejects = 0;
-  /** Bytes of the question's REMAINDER a step CONSUMED — the drop the law's own
+  stepsRefused = 0;
+  /** Bytes of the question's REMAINDER a step CONSUMED — the drop the closure's own
    *  `advance` makes when a declared move carries the material it accounts for.
    *  Read with {@link reasonSteps} and {@link reasonAccountedBytes}: carrying is
    *  the engagement, this is the consumption. */

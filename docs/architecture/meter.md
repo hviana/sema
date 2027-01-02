@@ -1,8 +1,8 @@
 # Meter — What an Answer Cost
 
-> **Law:** `src/meter.ts` is the one surface that accounts for work. Inference
-> writes to it and never reads it. Its counters are exact. Its milliseconds are
-> hints.
+> **Principle:** `src/meter.ts` is the one surface that accounts for work.
+> Inference writes to it and never reads it. Its counters are exact. Its
+> milliseconds are hints.
 
 The rationale says why an answer was chosen; the meter says what choosing it
 cost. Together they are Sema's development instrumentation, read only through

@@ -695,7 +695,7 @@ export async function think(
   // cost quantity: what is under one quantum is bridging punctuation, never a
   // second topic.
   //
-  // The law says what a derivation is born owing (`born`); what the corpus holds
+  // The closure says what a derivation is born owing (`born`); what the corpus holds
   // everywhere (windows.ts, `scaffoldExtents`) and what the question tells
   // (told.ts) are nobody's debt, but where the answer was exchanged for one the
   // question owes in full.  PRICING is untouched: the ladder still charges every unexplained byte, because for a
@@ -722,7 +722,7 @@ export async function think(
   );
   // WHAT THE CONSTRUCTION WITHHOLDS, at or above one quantum: the difference between
   // the remainder paid in full and the remainder paid by carrying.  Both readings
-  // are the law's, so the floor is applied once and in one place — and the
+  // are the closure's, so the floor is applied once and in one place — and the
   // paid-in-full reading is computed only when a meter will read it.
   if (ctx.meter) {
     const paidInFull = remainderOf(
@@ -754,7 +754,7 @@ export async function think(
       usedDeclared: decided.used !== undefined,
       preConsumed: consumed.size,
       voiced: withheld.length,
-      // The state the law governs, rendered where it is decided.
+      // The state the closure governs, rendered where it is decided.
       remainderSpans: state.remainder.length,
       remainderBytes: spanBytes(state.remainder),
       fixed: state.fixed === true,
@@ -777,11 +777,11 @@ export async function think(
   }
   // ── THE CLOSURE ENGINE ───────────────────────────────────────────────
   //
-  // The grounding's state is CLOSED under the law by two layers, in order: the
+  // The grounding's state is CLOSED by two layers, in order: the
   // multi-hop WALK (`walkLayer`: a forward absorb or a pivot, offered one at a
   // time) and the multi-topic FUSION (`fusionLayer`: one composed transition).
-  // Every step either layer offers goes through the same `closure` and the same
-  // law, whose first clause admits none for a declared-complete grounding; and
+  // Every step either layer offers goes through the same `closure`,
+  // whose first clause admits none for a declared-complete grounding; and
   // fusion does not engage on a closed derivation, which leaves a second topic
   // nothing to account for.
   const fused = await closeOver(

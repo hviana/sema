@@ -57,7 +57,7 @@ export interface Licence {
 export interface Judged extends MechanismResult {
   /** A PREMISE, NOT AN ANSWER: the question names what this speaks of and asks
    *  past it.  It competes only with silence, and is voiced only through a step
-   *  taken from it: one the walk took, which the law admits when it carries what
+   *  taken from it: one the walk took, which the closure admits when it carries what
    *  the premise left owed, or a fusion that answered it. */
   premise?: boolean;
   /** The question writes something else in place of a piece of the form this

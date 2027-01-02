@@ -33,7 +33,7 @@ an answer   ◀── closure ◀── price ◀── licence ◀────�
 ```
 
 Each step exists because the one before it left something unsolved, so the order
-of the path is also its argument. The laws it obeys are written in
+of the path is also its argument. The principles it obeys are written in
 `docs/architecture/`, and `docs/INDEX.md` routes them.
 
 **One example** goes the whole way. The memory holds five facts and two
@@ -232,8 +232,8 @@ random ones do, that an overlap of less than a window is chance, that what is
 rare among the deposits is telling. A corpus of texts all alike strains the
 first, for its strangers already stand close. And the shape of each rule, three
 units of noise or a square root, is a reasoned choice, as `D` and `W` are. So a
-wrong answer indicts something stated, a law or its premise, and not a number
-nobody can account for.
+wrong answer indicts something stated, a principle or its premise, and not a
+number nobody can account for.
 
 **What the vectors add to reasoning.** They add three things:
 
@@ -397,11 +397,11 @@ never who made it. The ALU's code lives apart to show that any mechanism can
 join (`mechanism-market.md`).
 
 **One judge.** To be near is not to be asked for. Whatever form an answer was
-read off, one law, the _licence_, says whether the question asks that form, so
-that what followed it is an answer (`licence.md`). The form is laid on the
-question, and of each of its parts three things are read: what the question says
-of it, what it leaves out, and what it puts in that place instead. Every byte
-weighs the rarity of the windows it stands in, the same measure by which
+read off, one judgement, the _licence_, says whether the question asks that
+form, so that what followed it is an answer (`licence.md`). The form is laid on
+the question, and of each of its parts three things are read: what the question
+says of it, what it leaves out, and what it puts in that place instead. Every
+byte weighs the rarity of the windows it stands in, the same measure by which
 attention counted votes, so nobody has to say which words are grammar. The
 question asks a form when it says more of it than against it, and more of what
 sets it apart from each rival. Here the question says the whole of
@@ -426,11 +426,11 @@ question, silence wins, and silence is a first-class answer.
 
 The scale is the same at every level: whether to cover a byte, follow an edge or
 prefer one mechanism to another, the choice is the lightest derivation among
-those the laws admit. It also decides what is worth computing. Every mechanism
-declares the least it could cost, and one that can no longer win does not run.
-Even attention is spent only while something could still win by it. And where
-one reading explains a stretch of the question that the best one leaves bare,
-the two are composed, and what they make together is weighed as one more
+those the principles admit. It also decides what is worth computing. Every
+mechanism declares the least it could cost, and one that can no longer win does
+not run. Even attention is spent only while something could still win by it. And
+where one reading explains a stretch of the question that the best one leaves
+bare, the two are composed, and what they make together is weighed as one more
 candidate.
 
 In the example `cover` and `recall` arrive at the same fact by their own ways,
@@ -443,11 +443,11 @@ premise, it wins only the right to go on.
 **What is owed.** What the question says and the derivation has not yet said is
 owed to the asker, save the scaffolding: a step that repeats `is the` has told
 nothing. In the example the director has been told, and `born` is still owed.
-One law, the _closure_, admits every step: only if the question sends it on to
-something the derivation has not used yet, or if it carries something of what is
-owed (`closure.md`). So a chain does not restate itself, nor go on to a fact the
-question gives no ground for. It ends when nothing is left to follow or owed,
-never at a count.
+One reading, the _closure_, admits every step: only if the question sends it on
+to something the derivation has not used yet, or if it carries something of what
+is owed (`closure.md`). So a chain does not restate itself, nor go on to a fact
+the question gives no ground for. It ends when nothing is left to follow or
+owed, never at a count.
 
 **What names a step.** A node may lead to many facts, and the best supported
 need not be the one asked for. The question decides, and it need not have
@@ -498,7 +498,7 @@ only under three conditions:
 - **the variable is a thing the store knows,** where a relation is read;
 - **what is filed under one filler is not credited to the frame.** Otherwise two
   people born in Wellington would give an unknown `Zorblax` the same birthplace:
-  an accident would pass for a rule.
+  an accident would pass for knowledge.
 
 **Closing.** `Where was the` is still unexplained, and each such stretch is
 asked of the whole market in its turn, which is how a question about two topics
@@ -573,7 +573,7 @@ takes up:
 - **One case is a fact, and a pattern takes two.** Two are the least, not a
   proof. No relation is credited to a frame on the strength of a single
   instance. One example may lend its shape to what the question itself puts in
-  it; it never makes a rule.
+  it; it never adds one.
 
 **The six invariants** (`AGENTS.md`) are the opening principle, defended. None
 is a separate wish:
@@ -594,8 +594,8 @@ is a separate wish:
 
 Representation, search and reasoning are separate modules, but not separate
 ideas. One fold serves deposit and question. One identity serves every lookup.
-One judge and one price serve every mechanism. One law admits every step. What
-finds never establishes, and what establishes was given.
+One judge and one price serve every mechanism. One closure admits every step.
+What finds never establishes, and what establishes was given.
 
 So something that only keeps can answer what it was never told, because what it
 was never told as one thing it was often told in pieces. One deposit named the

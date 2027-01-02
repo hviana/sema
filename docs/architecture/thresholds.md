@@ -1,15 +1,15 @@
 # Thresholds — Derived, Never Tuned
 
-> **Law:** every decision cutoff is a formula over the vector dimension `D`, the
-> perception window `W` (`maxGroup`) or the corpus size `N`, and the formula
-> must say what the cutoff means: one that only reproduces a number at one `W`,
-> `D` or `N` is a coincidence, not a derivation. `config.ts` holds capacities
-> and budgets only, never a threshold.
+> **Principle:** every decision cutoff is a formula over the vector dimension
+> `D`, the perception window `W` (`maxGroup`) or the corpus size `N`, and the
+> formula must say what the cutoff means: one that only reproduces a number at
+> one `W`, `D` or `N` is a coincidence, not a derivation. `config.ts` holds
+> capacities and budgets only, never a threshold.
 
 **Why.** A kept memory grows, and a fixed number silently changes meaning as
 `N`, `D` or a span's length changes. A derived bar is measured against the
 medium's own chance and scale, so nothing is fitted to data or expires with it.
-With nothing fitted, a wrong answer indicts a law, never a parameter.
+With nothing fitted, a wrong answer indicts a principle, never a parameter.
 
 ## Three sources of scale
 

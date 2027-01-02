@@ -112,7 +112,7 @@ function readConvergence(
   // a form's once per session (it does not depend on the question).
   const slots = slotsKept(ctx), converges = convergesKept(ctx);
   const held = new Map<string, ReturnType<typeof slotEntity>>();
-  // Each side holds a thing LEARNT WHOLE (`entitiesIn`'s law): a word of the
+  // Each side holds a thing LEARNT WHOLE (as `entitiesIn` reads it): a word of the
   // frame (` mother`, `-law?`) holds continuations by inheritance and no
   // company of its own, and a slot that parts on it holds one thing, not two.
   const entity = (

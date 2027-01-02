@@ -1,7 +1,7 @@
 # Licence — Whether a Stored Fact Answers the Question
 
-> **Law:** whatever voices what a learnt form leads to says that this fact
-> answers this question; that is judged once, by one law, whoever says it.
+> **Principle:** whatever voices what a learnt form leads to says that this fact
+> answers this question; that is judged once, by one reading, whoever says it.
 
 ## What is judged (`judge`, `src/mind/licence.ts`)
 
@@ -125,7 +125,7 @@ that as tolerated damage would leave of each gram (`survives`; `damageLeaves`,
 ```
 
 Novelty counts grams, so two parts of a span do not make up the span: the grams
-across their joint are in neither. Where the law asks whether **most** of a span
+across their joint are in neither. Where it is asked whether **most** of a span
 is written, it weighs what is written against what the rest adds to it
 (`explainsMost`, `evidence.ts`).
 
@@ -193,8 +193,8 @@ the walk takes the step it asks.
 
 ## A stretch of a question
 
-A stretch (`closure.md`) is judged by the same law, and by the question it is
-cut from (`Held.within`):
+A stretch (`closure.md`) is judged alike, and by the question it is cut from
+(`Held.within`):
 
 - what joins it to the rest (`and`), less than two windows beside what it writes
   of a form, is chance and stands in the place of nothing (`Held.joints`,
@@ -250,6 +250,6 @@ reports them and fails nothing:
 ## Pins
 
 - `test/160.6` — a caller's candidate and Sema's are judged alike.
-- `test/190` — the law itself: what is asked, damaged, replaced or owed, over
-  text and raw bytes.
+- `test/190` — the licence itself: what is asked, damaged, replaced or owed,
+  over text and raw bytes.
 - `test/49` — a near-synonym answers where the corpus shows it, and only there.

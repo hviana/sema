@@ -41,8 +41,8 @@ cat docs/PHILOSOPHY.md docs/INDEX.md docs/failures/tempting-but-wrong.md
 
 The first line is idempotent self-healing: the skills are versioned in
 `.agents/skills/`, `.claude/` is the developer's own and is gitignored, so only
-our four names are linked in. `docs/INDEX.md` routes each later step to the law
-it touches.
+our four names are linked in. `docs/INDEX.md` routes each later step to the
+principle it touches.
 
 ## 1 — Update the dependency skills
 
@@ -114,7 +114,7 @@ Three rules keep the counters comparable; break one and the gate lies:
   hints).
 - **The determinism case asserts bytes only.** Re-asking in the same process
   returns the same bytes on far fewer counters. A counter assertion there would
-  pin the cache, not the law.
+  pin the cache, not the principle.
 
 A case is `{ id, mechanism, ask, expect }` of one of two kinds: a **pin**
 (`expect` = what this build already answers — it catches regression) or a

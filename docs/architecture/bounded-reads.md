@@ -1,10 +1,10 @@
 # Bounded Reads — No Graph Read Follows the Whole Corpus
 
-> **Law:** no read of the graph follows all that was learned. Every fan-out,
-> walk and disambiguation reads at most the oldest `hubBound = ⌈√N⌉` entries,
-> floored where a small store needs it by a constant of the window, and the
-> store enforces it. The bound is on each read: what a whole query costs depends
-> also on how many it makes, and is measured (Pins).
+> **Principle:** no read of the graph follows all that was learned. Every
+> fan-out, walk and disambiguation reads at most the oldest `hubBound = ⌈√N⌉`
+> entries, floored where a small store needs it by a constant of the window, and
+> the store enforces it. The bound is on each read: what a whole query costs
+> depends also on how many it makes, and is measured (Pins).
 
 **Why.** Keeping everything means some nodes sit inside everything. A read that
 follows them in full makes a bigger memory a slower thinker. The cap is a trade:

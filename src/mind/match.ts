@@ -1008,7 +1008,7 @@ export async function project(
 //   • skillExemplar — classify one anchor into (context, answer) using them.
 //
 // The open reading is no evidence that one span was drawn from another: that is
-// the restatement law's (`restates`, derivation.ts), a contiguous run
+// the restatement's (`restates`, derivation.ts), a contiguous run
 // (match-project.md).
 
 /** Check whether an anchor is a span-shaped skill exemplar: it represents a

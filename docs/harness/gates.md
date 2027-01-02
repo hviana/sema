@@ -1,7 +1,7 @@
 # Gates
 
-There are four executable gates. The laws in `docs/architecture/` are enforced
-by these and by the pins each law lists.
+There are four executable gates. The principles in `docs/architecture/` are
+enforced by these and by the pins each lists.
 
 ## 1. Correctness — every suite
 
@@ -19,8 +19,8 @@ This gate guards every pinned contract, and two in particular:
 - **Determinism.** The same seed, deposit order and question give a
   byte-identical answer (`test/20`, `test/03`, `test/04`).
 
-`test/137` reads the source itself: a law spelled twice, or an export nothing in
-`src/` consumes, whoever describes or tests it, fails.
+`test/137` reads the source itself: a definition spelled twice, or an export
+nothing in `src/` consumes, whoever describes or tests it, fails.
 
 ## 2. Work accounting — the profiler
 

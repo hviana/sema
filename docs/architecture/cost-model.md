@@ -1,8 +1,9 @@
 # Cost Model — One Currency
 
-> **Law:** every choice, whether a byte inside the search or a mechanism in the
-> market, is a lightest derivation on one ladder (`mind/graph-search.ts`). The
-> price is the question left unexplained, never confidence.
+> **Principle:** every choice, whether a byte inside the search or a mechanism
+> in the market, is a lightest derivation on one ladder
+> (`mind/graph-search.ts`). The price is the question left unexplained, never
+> confidence.
 
 **Why.** Exact identity yields no confidence to choose by. What can be measured
 exactly is how much of the question an answer accounts for. Pricing that makes

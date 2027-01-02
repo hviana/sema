@@ -1,10 +1,10 @@
-# INVARIANTS — Where Each Law Lives and What Pins It
+# INVARIANTS — Where Each Principle Lives and What Pins It
 
 `AGENTS.md` §2 names the six invariants every change keeps. This table routes
-every law (numbered as in `INDEX.md`, the supporting ones last) to the code that
-defines it and the tests that fail when it breaks.
+every principle (numbered as in `INDEX.md`, the supporting ones last) to the
+code that defines it and the tests that fail when it breaks.
 
-| #  | Law                    | Defined in                                                                                                                                                                    | Pins                                                                                        |
+| #  | Principle              | Defined in                                                                                                                                                                    | Pins                                                                                        |
 | -- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | 1  | Determinism            | `config.ts` (`seed`), `alphabet.ts`, `choice.ts` (`guidedFirst`, `chooseNext`), `canonical.ts` (`learntAt`)                                                                   | `test/20`, `test/42`                                                                        |
 | 2  | Derived thresholds     | `geometry.ts` (`atomReach`, `chainReach`, `sampleOf`), `scale.ts` (`corpusN`, `hubBound`)                                                                                     | `test/40`, `test/63`, `test/64`, `test/78`                                                  |
@@ -28,11 +28,11 @@ defines it and the tests that fail when it breaks.
 
 ## Honest silence
 
-Every law above serves one contract the code cites by this file's name: **when
-the evidence does not decide, say less, never something invented.** A budget
-that runs out abstains and is counted (`junctionBudgetExhausted`). A question
-whose every window is scaffolding names no form. A form the question does not
-ask is refused, however near (`licence.md`), and when nothing accounts for the
-question, the price makes silence the lightest answer. A gap is honest; an
-assembly of content the evidence did not license is a fabrication. Pinned by
+Every principle above serves one contract the code cites by this file's name:
+**when the evidence does not decide, say less, never something invented.** A
+budget that runs out abstains and is counted (`junctionBudgetExhausted`). A
+question whose every window is scaffolding names no form. A form the question
+does not ask is refused, however near (`licence.md`), and when nothing accounts
+for the question, the price makes silence the lightest answer. A gap is honest;
+an assembly of content the evidence did not license is a fabrication. Pinned by
 `test/28`, `test/73` and `test/84`.

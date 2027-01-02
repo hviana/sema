@@ -1,9 +1,9 @@
 # Saturation — A Named Stop, Not a Cap
 
-> **Law:** every walk names the saturation that decides when it stops, beside
-> its cap. The cap (`bounded-reads.md`) is a safety net. The saturation is a
-> derived proof that continuing cannot discriminate, and it is recorded in the
-> trace.
+> **Principle:** every walk names the saturation that decides when it stops,
+> beside its cap. The cap (`bounded-reads.md`) is a safety net. The saturation
+> is a derived proof that continuing cannot discriminate, and it is recorded in
+> the trace.
 
 **Why.** A walk with only a cap drifts to the cap and stops at an arbitrary
 place. A walk with a saturation stops the moment the outcome is known, is exact

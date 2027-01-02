@@ -8,7 +8,7 @@
 // `ln(N/c)` over the whole memory, so a frame is what weighs little, and nothing
 // has to say which bytes are frame.
 //
-// And ONE LAW: the question asks a form when it says more of it than against it.
+// And ONE JUDGEMENT: the question asks a form when it says more of it than against it.
 // Against it is what is left out and what stands there instead, so an exchange
 // counts on both sides and an omission on one.  It is asked of all the form, and,
 // beside each other reading of the question, of what that one does not say.
@@ -598,7 +598,7 @@ export class Held {
     return unionSpans(this.runs(a, b).flat().map((r) => r.asked));
   }
 
-  // ── THE LAW ──────────────────────────────────────────────────────────────
+  // ── THE JUDGEMENT ──────────────────────────────────────────────────────────────
 
   /** The other readings of the question: the proposed experiences that lead
    *  elsewhere.  Two facts that each write all of it are both told of it. */

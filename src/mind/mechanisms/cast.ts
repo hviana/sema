@@ -9,7 +9,7 @@
 //     own fact is followed instead;
 //   • anywhere: COMPARISON — each is voiced by what establishes it.
 //
-// That the two are named apart is one law of the question (`Held.apart`), and
+// That the two are named apart is one reading of the question (`Held.apart`), and
 // whether what is voiced answers it is the market's to judge (licence.ts).
 
 import type { MindContext } from "../types.js";

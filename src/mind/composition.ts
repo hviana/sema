@@ -133,7 +133,7 @@ export function offerConnectors(
         const bytes = read(ctx, answer, query.length + 1);
         // THE CONTENT READING of the same exclusion: the site's own
         // continuation already occurs in the query, so voicing it back adds
-        // nothing.  It is the restatement law with no `proper` flag — the
+        // nothing.  It is the restatement with no `proper` flag — the
         // containment reading that also admits the whole query.
         return restates(query, bytes, 0, { equate: ctx.canon });
       });

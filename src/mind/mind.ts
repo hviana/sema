@@ -1064,7 +1064,7 @@ export class Mind implements MindContext {
   }
 
   /** THE BYTES A VECTOR SAYS, or none.  A vector is all there is to read here, so
-   *  the law by which a question holds a form (held.ts) is asked of cosines: the
+   *  how a question holds a form (held.ts) is asked of cosines: the
    *  index proposes, each proposal's own gist is read whole, and the nearest is
    *  voiced where the vector stands apart from every other by what the reach
    *  bar would leave of what tells the two:

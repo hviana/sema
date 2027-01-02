@@ -1,11 +1,11 @@
 # Witnessed Evidence — The Question Names the Step
 
-> **Law:** the material at hand identifies a stored form when every byte of the
-> form lies in a `W`-window the material holds, in any order and wherever each
-> piece came from. A form that shares the question's frame around another thing
-> is **another instance** of the question: it says what the question's relation
-> is, never what the question asks about. A step the question did not name is
-> paid for from what the question still owes.
+> **Principle:** the material at hand identifies a stored form when every byte
+> of the form lies in a `W`-window the material holds, in any order and wherever
+> each piece came from. A form that shares the question's frame around another
+> thing is **another instance** of the question: it says what the question's
+> relation is, never what the question asks about. A step the question did not
+> name is paid for from what the question still owes.
 
 **Why.** A question rarely repeats the corpus's wording or byte order, and a
 derivation stands on nodes the asker never wrote. Without a reading of what the

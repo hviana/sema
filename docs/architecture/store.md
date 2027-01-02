@@ -1,9 +1,9 @@
 # Store — A Content-Addressed DAG, One Owner of Its Logic
 
-> **Law:** a node is named by its content, and equal content is stored once.
-> `AbstractStore` (`src/store.ts`) owns every domain decision: dedup, indexing,
-> containment, batching, caching and maintenance. A backend (`store-sqlite.ts`)
-> implements only thin `_db*`/`_vec*` wrappers.
+> **Principle:** a node is named by its content, and equal content is stored
+> once. `AbstractStore` (`src/store.ts`) owns every domain decision: dedup,
+> indexing, containment, batching, caching and maintenance. A backend
+> (`store-sqlite.ts`) implements only thin `_db*`/`_vec*` wrappers.
 
 ## Nodes
 

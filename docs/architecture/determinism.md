@@ -1,7 +1,7 @@
 # Determinism — Same Seed, Same Deposits, Same Question, Same Bytes
 
-> **Law:** the same `seed`, the same deposit order and the same query give a
-> byte-identical answer. Every path that can reach output is a function of
+> **Principle:** the same `seed`, the same deposit order and the same query give
+> a byte-identical answer. Every path that can reach output is a function of
 > `(seed, store contents, query bytes)`.
 
 **Why.** An answer meant to be audited, contested or certified must replay.
@@ -41,7 +41,8 @@ teaching is part of what was taught, and a correction prevails only by evidence.
 
 - **`chooseNext` / `guidedFirst`** (`choice.ts`) try three things in turn: a
   continuation the question names (`evidence.md`); then, of what the form itself
-  was told, distributional support, `toldCount` and halo mass; then first learnt.
+  was told, distributional support, `toldCount` and halo mass; then first
+  learnt.
 - **`chooseAmong`** takes what the candidate and the question explain of one
   another (`mutual`), over at most `hubCap`, and resolves ties by stable scan.
 - **The junction bridge** takes the container the question explains best, then

@@ -1,9 +1,9 @@
 # Factored Machinery — One Definition, Many Consumers
 
-> **Law:** every operation that more than one layer relies on is defined once
-> and imported everywhere. A second copy drifts from the first, and the write
-> side stops meaning what the read side asks. A copy moved into a consumer hides
-> who owns the gate.
+> **Principle:** every operation that more than one layer relies on is defined
+> once and imported everywhere. A second copy drifts from the first, and the
+> write side stops meaning what the read side asks. A copy moved into a consumer
+> hides who owns the gate.
 
 Before writing a reading, look for it here. A row says what the definition
 settles; its own document says why.
@@ -68,7 +68,7 @@ settles; its own document says why.
   `follows`, `productOf` (`mind/followed.ts`): whether declared steps stand, and
   what they say.
 - `closed`, `admissible`, `advance`, `closeOver`, `unexplainedSpans`
-  (`mind/derivation.ts`): the closure law, its engine and its span algebra
+  (`mind/derivation.ts`): the closure, its engine and its span algebra
   (`closure.md`).
 - `lightestDerivation` (`derive/`) and the ladder of `mind/graph-search.ts`: the
   search and its one currency (`cost-model.md`).
@@ -83,8 +83,8 @@ settles; its own document says why.
 
 ## Pins
 
-- `test/137` — the law is defined once and below every layer, no transition is
-  built outside `advance`, no export is dead, and a lifetime memo is a
+- `test/137` — the closure is defined once and below every layer, no transition
+  is built outside `advance`, no export is dead, and a lifetime memo is a
   `LifeMemo`.
 - `test/02` — `bytesKey` is injective.
 - `test/148` — `exactNode` names what the full fold names.

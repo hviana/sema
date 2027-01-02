@@ -1,6 +1,6 @@
 # Fold Contract — One Tree for the Same Bytes
 
-> **Law:** perception is a pure function of the bytes. A deposit
+> **Principle:** perception is a pure function of the bytes. A deposit
 > (`perceiveDeposit`) and a question (`perceive`) fold the same bytes into the
 > same tree, and the read side names that tree with the node the write side
 > interned. Nothing absent from the bytes may shape the tree: turn boundaries,
@@ -15,9 +15,9 @@ context does not resolve to what it was trained as, and must be aligned byte
 against byte instead. Conversation state (`ConversationState`, `answeredSpans`,
 `currentTurnStart`) is API metadata: the fold takes the bytes and nothing else.
 
-## The boundary rule — `closings`
+## The boundary — `closings`
 
-`closings` is the one rule, for bytes and for the groups above them alike;
+`closings` is the one criterion, for bytes and for the groups above them alike;
 `contentBoundaries` projects it over the bytes.
 
 - **Rank.** A place ranks by the two bytes that close it (`placeRanks`). Only
@@ -27,11 +27,10 @@ against byte instead. Conversation state (`ConversationState`, `answeredSpans`,
   closed by a count, and one holds 4.5 items on average.
 - **Places that tie close alike,** so what recurs is cut where it recurs. Only
   in a run of one repeated item, where nothing else could, does distance tell.
-- **Grouping.** `contentTree` applies the same rule row after row, never by
-  count, and there a place ranks by all the bytes of the item it closes
-  (`SpanHashes`). The two that end it would not do: the highest survive, so the
-  cuts left come to end alike, items that differ tie, and a row that ties is
-  closed by distance.
+- **Grouping.** `contentTree` applies it row after row, never by count, and
+  there a place ranks by all the bytes of the item it closes (`SpanHashes`). The
+  two that end it would not do: the highest survive, so the cuts left come to
+  end alike, items that differ tie, and a row that ties is closed by distance.
 
 **Why content, not position.** A change moves only the cut it falls inside.
 After shifts of 1–7 bytes 99.8% of the cuts survive in prose, all in random and
@@ -39,9 +38,9 @@ in periodic bytes, against 14.3% for a fixed grid. Grouping by index (a stride,
 a tile, a fixed-arity row) makes the same run a different subtree at a different
 offset.
 
-**What the rule chooses is how far a change reaches,** a node's length each way
-and what a rank reads, in every row; a byte changed in 20,000 costs a node or
-two of each, and appending moves no cut (`test/194`). A length counted from the
+**What it chooses is how far a change reaches,** a node's length each way and
+what a rank reads, in every row; a byte changed in 20,000 costs a node or two of
+each, and appending moves no cut (`test/194`). A length counted from the
 previous cut, least or most, a rank with a longer memory, or a stride inside a
 segment would carry the phase of what stands before. Nor does anything the
 memory says of a form read where the cut fell: a form is one learnt whole
@@ -146,7 +145,7 @@ pass no `prev`.
 
 - `test/59` — shift invariance: content-defined cuts survive shifts in random
   binary and in prose.
-- `test/63` — the geometry law by law: what the vector is, what it does not
+- `test/63` — the geometry, part by part: what the vector is, what it does not
   depend on, what can be read from it and what cannot; how cuts re-align after
   an insertion, and the scale of a segment.
 - `test/75` — the incremental fold is the plain fold, cold and warm; a

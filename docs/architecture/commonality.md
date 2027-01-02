@@ -1,9 +1,9 @@
 # Commonality — What Is Shared, Relative to Whom
 
-> **Law:** every judgement of relevance cuts a population into what it shares
-> (frame, scaffolding) and what varies (filler, the discriminating part). The
-> cut is always read over a named population. Sema uses three populations, with
-> three measures, and never substitutes one for another.
+> **Principle:** every judgement of relevance cuts a population into what it
+> shares (frame, scaffolding) and what varies (filler, the discriminating part).
+> The cut is always read over a named population. Sema uses three populations,
+> with three measures, and never substitutes one for another.
 
 Commonality and discrimination are the two sides of one cut, and the cut has no
 absolute answer. `the importance of` is frame among the essay prompts aligned to

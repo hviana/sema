@@ -1,15 +1,16 @@
 # Mechanism Market — Many Ways of Thinking, One Price
 
-> **Law — universal inference isonomy:** every inference logic, present or
+> **Principle — universal inference isonomy:** every inference logic, present or
 > future, applies alike to every mechanism (Sema's, the ALU, a caller's) and
 > reads only what a candidate declares, never who produced it. All join through
 > one factory and one interface (`mind/pipeline-mechanism.ts`); the decider
 > (`think`, `mind/pipeline.ts`) weighs them in one currency.
 
 A question can be answered in several ways that are not interchangeable: compose
-it, carry structure between woven forms, intersect conditions, read a frame,
-voice a slot, recall the nearest form, complete a beginning, or compute. Sema
-keeps all of them and lets the evidence choose.
+it, follow what its things are told, carry structure between woven forms,
+intersect conditions, read a frame, voice a slot, recall the nearest form,
+complete a beginning, or compute. Sema keeps all of them and lets the evidence
+choose.
 
 ## The interface
 
@@ -86,9 +87,9 @@ then closed (`closure.md`).
    (`bounded-reads.md`), or by `Precomputed.k = 2·recallQueryK`.
 4. **Evidence travels.** A candidate carries what it explains and what it did.
    Read backwards, to what leads to it, a form explains nothing forward
-   (`accounted = []`), so it is the last resort by arithmetic, not by rule. What
-   a move was paid for is accounted: a part of the question read in the corpus's
-   other words costs its `CONCEPT` and is explained by it.
+   (`accounted = []`), so it is the last resort by arithmetic. What a move was
+   paid for is accounted: a part of the question read in the corpus's other
+   words costs its `CONCEPT` and is explained by it.
 
 ## Two disciplines
 
