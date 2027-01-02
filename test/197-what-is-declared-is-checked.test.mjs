@@ -404,12 +404,11 @@ test("197.8 what one does to the bytes it is given is done to no one else's", as
 // A question goes on past what its steps tell, in words one thing alone was ever
 // asked in: what they ask is known to be asked and not known what.  The fact the
 // steps end in is where the question starts, and no answer to it.  Two things asked
-// so show what is asked, and none that anything is.  (They are worded in less than the
-// things they ask of say: else one alone is read as the question itself, test/193.1.)
+// so show what is asked, and none that anything is.
 test("197.9 what its steps leave asked is owed by it as by any other", async () => {
   const WAYS = [["zu gar", "mefil"], ["sobi la", "tur neva"], [
     "kalo ri",
-    "tupe",
+    "dori pel",
   ]];
   for (const [i, [open, close]] of WAYS.entries()) {
     const ask = (x) => `${open} ${x} ${close}?`;

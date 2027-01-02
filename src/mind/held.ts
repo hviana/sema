@@ -79,7 +79,8 @@ interface Run {
   form: Span;
 }
 
-/** A part of a form, and where the question writes another thing in its place. */
+/** A part of a form, and where the question writes another thing in its place, which
+ *  may be longer or shorter than it. */
 interface Displaced {
   part: Span;
   put: Span[];
@@ -918,16 +919,22 @@ export class Held {
    *  thing in the place of, and where it writes that. */
   private exchanged(x: Experience, parts: readonly Span[]): Displaced[] {
     const free = unexplainedSpans(this.length, x.written);
-    return parts.filter((part) => this.isReplaced(x, [part])).map((part) => ({
-      part,
-      put: placesOf(x.runs, this.gapAt(x.form, x.runs, part)).flatMap((by) =>
-        clipped([[Math.max(0, part[0] + by), Math.max(0, part[1] + by)]], free)
-      ),
-    }));
+    return parts.filter((part) => this.isReplaced(x, [part])).map((part) => {
+      const gap = this.gapAt(x.form, x.runs, part);
+      const [before, after = before] = placesOf(x.runs, gap);
+      return {
+        part,
+        put: before === undefined ? [] : clipped(
+          [[Math.max(0, gap[0] + before), Math.max(0, gap[1] + after)]],
+          free,
+        ),
+      };
+    });
   }
 
   /** The parts of `x` in whose place the question writes what `y` says there, and
-   *  `round` bytes of it on both sides, where `y` does not open or close. */
+   *  `round` bytes of it on both sides, where `y` does not open or close: all that
+   *  is there, or a window where it writes all of `y`. */
   private saidBy(
     x: Experience,
     exchanges: readonly Displaced[],
@@ -942,7 +949,10 @@ export class Held {
       e === y.form.length ? b : b - round,
     ]);
     return exchanges.filter(({ put }) =>
-      put.some(([s, e]) => its.some(([a, b]) => a <= s && e <= b))
+      put.some(([s, e]) => {
+        const least = whole ? Math.min(this.W, e - s) : e - s;
+        return its.some((run) => spanBytes(clipped([run], [[s, e]])) >= least);
+      })
     ).map(({ part }) => part);
   }
 

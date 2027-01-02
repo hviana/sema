@@ -1101,3 +1101,43 @@ test("192.29 what turns told fills what is asked next, and asks nothing", async 
     askedAfterTold,
   );
 });
+
+/** Things told who made each, makers told where each was born, and one question met,
+ *  that asks otherwise of one maker: what it asks of no other thing was ever told. */
+function metOfOne(seed) {
+  const { word } = drawing(seed);
+  const [the, of, is, open, close] = [1, 1, 1, 4, 3].map(word);
+  const [maker, birth] = [word(3), word(3)];
+  const made = Array.from({ length: 6 }, (_, i) => ({
+    x: `${word(1 + i % 3)} ${word(2)}`,
+    n: `${word(2)} ${word(1 + i % 4)}`,
+    at: word(3),
+  }));
+  const said = (r, x, v) => `${the} ${r} ${of} ${x} ${is} ${v}.`;
+  const told = (r, x, v) => [[`${x} ${r}`, said(r, x, v)], [x, said(r, x, v)]];
+  const ask = (x) => `${open} ${x} ${close}?`;
+  const [met, ...others] = made;
+  const its = said(birth, met.n, met.at);
+  return {
+    items: [
+      ...made.flatMap(({ x, n, at }) => [
+        ...told(maker, x, n),
+        ...told(birth, n, at),
+      ]),
+      [ask(met.n), its],
+    ],
+    cases: [
+      [ask(met.n), its],
+      ...others.flatMap(({ x, n }) => [
+        [ask(n), ""],
+        [ask(x), ""],
+        // Longer than the name it stands for, and told what it is all the same.
+        [ask(`${the} ${maker} ${of} ${x}`), ""],
+      ]),
+    ],
+  };
+}
+
+test("192.30 what stands for the thing a question was met of is read whole, however long", async () => {
+  await asDrawn([1001, 1002, 1003, 1004], metOfOne);
+});
