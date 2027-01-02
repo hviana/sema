@@ -46,6 +46,8 @@ export interface PhaseCost {
   ms: number;
   /** Those of them spent in no phase inside it: these add up to the whole. */
   own: number;
+  /** The rest of them, by the phase right inside it: who asked for a shared walk. */
+  within: Record<string, number>;
   /** Work counters accrued INSIDE this phase — the same names as
    *  {@link CostReport.counters}, differenced across the phase's entry and
    *  exit, summed over its calls.  Deterministic, unlike `ms`, and the field
@@ -457,8 +459,8 @@ export class Meter {
 
   private readonly _phases = new Map<string, PhaseCost>();
   private readonly _t0 = performance.now();
-  /** The milliseconds each phase under way spent in phases inside it. */
-  private readonly _inner: number[] = [];
+  /** The milliseconds each phase under way spent in phases inside it, by name. */
+  private readonly _inner: Array<Record<string, number>> = [];
 
   /** Every work counter's current value, by name — the snapshot `time`
    *  differences to attribute work to a phase. */
@@ -477,21 +479,19 @@ export class Meter {
     phase: string,
     ms: number,
     delta?: Record<string, number>,
-    inner = 0,
+    inner: Record<string, number> = {},
   ): void {
     let p = this._phases.get(phase);
     if (p === undefined) {
-      this._phases.set(phase, p = { calls: 0, ms: 0, own: 0, counters: {} });
+      this._phases.set(phase, p = noCost());
     }
     p.calls++;
     p.ms += ms;
-    p.own += ms - inner;
-    if (this._inner.length > 0) this._inner[this._inner.length - 1] += ms;
-    if (delta) {
-      for (const [k, v] of Object.entries(delta)) {
-        if (v !== 0) p.counters[k] = (p.counters[k] ?? 0) + v;
-      }
-    }
+    p.own += ms - Object.values(inner).reduce((sum, of) => sum + of, 0);
+    add(p.within, inner);
+    const around = this._inner.at(-1);
+    if (around !== undefined) add(around, { [phase]: ms });
+    if (delta) add(p.counters, delta);
   }
 
   /** Time one SYNCHRONOUS phase.  The sync/async seam is a real contract
@@ -502,7 +502,7 @@ export class Meter {
   timeSync<T>(phase: string, fn: () => T): T {
     const before = this.snapshot();
     const t = performance.now();
-    this._inner.push(0);
+    this._inner.push({});
     try {
       return fn();
     } finally {
@@ -520,7 +520,7 @@ export class Meter {
   async time<T>(phase: string, fn: () => Promise<T>): Promise<T> {
     const before = this.snapshot();
     const t = performance.now();
-    this._inner.push(0);
+    this._inner.push({});
     try {
       return await fn();
     } finally {
@@ -546,7 +546,11 @@ export class Meter {
     }
     const phases: Record<string, PhaseCost> = {};
     for (const [k, v] of this._phases) {
-      phases[k] = { ...v, counters: { ...v.counters } };
+      phases[k] = {
+        ...v,
+        within: { ...v.within },
+        counters: { ...v.counters },
+      };
     }
     return {
       version: 1,
@@ -555,6 +559,21 @@ export class Meter {
       counters,
       phases,
     };
+  }
+}
+
+const noCost = (): PhaseCost => ({
+  calls: 0,
+  ms: 0,
+  own: 0,
+  within: {},
+  counters: {},
+});
+
+/** Add to `sums` what `more` has under each name. */
+function add(sums: Record<string, number>, more: Record<string, number>): void {
+  for (const [k, v] of Object.entries(more)) {
+    if (v !== 0) sums[k] = (sums[k] ?? 0) + v;
   }
 }
 
@@ -569,17 +588,14 @@ export function sumReports(reports: readonly CostReport[]): CostReport {
   for (const r of reports) {
     elapsedMs += r.elapsedMs;
     queryBytes += r.queryBytes;
-    for (const [k, v] of Object.entries(r.counters)) {
-      counters[k] = (counters[k] ?? 0) + v;
-    }
+    add(counters, r.counters);
     for (const [k, v] of Object.entries(r.phases)) {
-      const p = phases[k] ??= { calls: 0, ms: 0, own: 0, counters: {} };
+      const p = phases[k] ??= noCost();
       p.calls += v.calls;
       p.ms += v.ms;
       p.own += v.own;
-      for (const [ck, cv] of Object.entries(v.counters)) {
-        p.counters[ck] = (p.counters[ck] ?? 0) + cv;
-      }
+      add(p.within, v.within);
+      add(p.counters, v.counters);
     }
   }
   return { version: 1, elapsedMs, queryBytes, counters, phases };

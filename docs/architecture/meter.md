@@ -22,8 +22,9 @@ the public path: `new Mind({ profile: true })`, then `mind.lastCost`
 3. **Phases nest; they do not partition.** A phase is charged by the layer doing
    the work, and a mechanism's `floor` includes whatever shared analysis it
    touched first. Read a phase as inclusive wall-clock time and never sum
-   phases; what a phase spends outside the phases in it is its own time
-   (`own`). `CostReport.elapsedMs` is the only whole.
+   phases; its time is its own (`own`) and that of each phase right inside it
+   (`within`), which tells who asked for a shared walk. `CostReport.elapsedMs`
+   is the only whole.
 4. **One home for every counter name.** The meter is off by default and free
    when off. A layer that wants to be visible adds a field to `Meter`. It never
    grows a private counter, a log or a timing probe (`AGENTS.md` §6). The

@@ -229,6 +229,21 @@ test("9b. every phase reports the work done inside it, and phases nest", async (
       );
     }
   }
+  // A phase is its own time and that of the phases right inside it, by name: who
+  // asked for a shared walk is told, and no more of it than it took.
+  const asked = {};
+  for (const [name, p] of Object.entries(phases)) {
+    let inside = 0;
+    for (const [inner, ms] of Object.entries(p.within)) {
+      inside += ms;
+      asked[inner] = (asked[inner] ?? 0) + ms;
+    }
+    assert.ok(Math.abs(p.ms - p.own - inside) < 1e-6, `${name} adds up`);
+  }
+  assert.ok(asked.judge > 0, "judging is asked for inside another phase");
+  for (const [name, ms] of Object.entries(asked)) {
+    assert.ok(ms <= phases[name].ms + 1e-6, `${name} within others`);
+  }
   // And no phase may claim more of a counter than the whole response spent.
   for (const [name, p] of Object.entries(phases)) {
     for (const [k, v] of Object.entries(p.counters)) {
