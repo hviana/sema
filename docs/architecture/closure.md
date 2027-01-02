@@ -74,11 +74,11 @@ with two layers (`src/mind/reasoning.ts`):
   what they lead to stands joined as the parts were: the birthplace of
   `Mira Osk and Tomas Vell` is `Bergen and Graz`, a form like any other, which
   leads on where the question names that step too. What a grounding `followed`
-  names no step again, and only a named one goes on from it, never a window met
-  by chance. It ends when nothing is left to follow or owed, never at a count.
-  It does not re-enter what the grounding spoke for, nor what a mechanism
-  withheld (`spokenFor`), and does not start where the question is itself some
-  context's answer.
+  names no step again, and no pivot goes on from it but a named one, never a
+  window met by chance. It ends when nothing is left to follow or owed, never at
+  a count. It does not re-enter what the grounding spoke for, nor what a
+  mechanism withheld (`spokenFor`), and does not start where the question is
+  itself some context's answer.
 - **The fusion** (`fusionLayer`) makes one composed transition while the
   derivation is open. Each stretch of two quanta or more that the derivation did
   not price, parted by what it did unless any question writes it, is grounded by
