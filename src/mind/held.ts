@@ -258,11 +258,12 @@ export class Held {
       raw.length > 0 && raw.length <= cap && store.learntWhole(id)
     ) {
       const form = offsetCanon(ctx, raw), fact = guidedFirst(ctx, id);
-      const index = windowIndex(form, W);
+      const index = windowIndex(form, W), weight = new Weights(ctx, raw);
       const [any, line] = this.runs(
         this.asked,
         form,
         (run) => sum(this.weight, [run]),
+        weight,
       );
       // Of the places a run is written in, the one its order gives comes first.
       const runs = [...line, ...any];
@@ -276,7 +277,7 @@ export class Held {
         followed: fact === undefined
           ? raw.subarray(0, 0)
           : offsetCanon(ctx, read(ctx, fact, cap)),
-        weight: new Weights(ctx, raw),
+        weight,
         said,
         written,
         line,
@@ -297,6 +298,7 @@ export class Held {
     asked: Uint8Array,
     form: Uint8Array,
     says?: (run: Span) => number,
+    weight = new Weights(this.ctx, form),
   ): [Run[], Run[]] {
     const { ctx, W } = this;
     const run = (r: { qs: number; qe: number; cs: number }): Run => ({
@@ -308,10 +310,10 @@ export class Held {
     const stretches = sharedStretches(ctx, asked, form).map(run);
     const long = (r: Run) => spanBytes([r.form]) >= least;
     const any = stretches.filter(long);
-    // The same of what these leave: a part of the form all of which stands
-    // elsewhere, in what the question says besides.
+    // The same of what those leave of the form, all of it or most of what a part
+    // says (` of France`), where the question says it besides (`France, …`).
     const found = [...line, ...any];
-    const parts = unexplainedSpans(
+    const left = unexplainedSpans(
       form.length,
       unionSpans(found.map((r) => r.form)),
     );
@@ -319,13 +321,22 @@ export class Held {
       asked.length,
       unionSpans(found.map((r) => r.asked)),
     );
+    const parts = unexplainedSpans(
+      form.length,
+      unionSpans(found.filter(long).map((r) => r.form)),
+    );
     for (const r of stretches) {
-      const by = r.asked[0] - r.form[0];
+      if (long(r)) continue;
+      const by = r.asked[0] - r.form[0], here = clipped([r.form], left);
       if (
-        !long(r) && parts.some(([s, e]) =>
-          r.form[0] <= s && e <= r.form[1] &&
+        here.length > 0 &&
+        here.every(([s, e]) =>
           free.some(([a, b]) => a <= s + by && e + by <= b)
-        )
+        ) &&
+        (left.some(([s, e]) => r.form[0] <= s && e <= r.form[1]) ||
+          parts.some((part) =>
+            2 * sum(weight, clipped(here, [part])) > sum(weight, [part])
+          ))
       ) any.push(r);
     }
     return [any, line];

@@ -145,19 +145,6 @@ limit("193.3 a part shorter than a window is not found out of its place", [
     [["红的圆", "code one"], ["蓝和圆", "code three"]],
   ],
   [[
-    ["What is the capital of France?", "Paris"],
-    ["What is the capital of Spain?", "Madrid"],
-    ["What is the capital of Italy?", "Rome"],
-    ["What is the capital of Norway?", "Oslo"],
-    ["Tell me the king from France", "king fact number 4."],
-    ["Tell me the flag from France", "flag fact number 4."],
-  ], [["France, what is the capital?", "Paris"]]],
-  [[
-    ["Who governs Ritokri?", "Palquotok"],
-    ["Who governs Nequogor?", "Hambane"],
-    ["Who governs Lirifal?", "Gorbriquo"],
-  ], [["Lirifal, who governs it?", "Gorbriquo"]]],
-  [[
     ["Who wrote Belve", "Belve was written by Kabel"],
     ["Kabel", "Kabel was born in Tanmo"],
     ["Who wrote Dorta", "Dorta was written by Tanbel"],

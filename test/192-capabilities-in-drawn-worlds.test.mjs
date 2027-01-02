@@ -834,3 +834,25 @@ function twoSlips(seed) {
 test("192.22 a slip at the end of each of two things asked at once loses neither", async () => {
   await asDrawn([51, 52, 53], twoSlips);
 });
+
+/** Two relations of some things, each asked with the thing before all else. */
+function asksOfWhatOpens(seed) {
+  const { word } = drawing(seed);
+  const [what, of, lost] = [word(2), word(1), word(3)];
+  const relations = [word(3), word(3)];
+  const things = Array.from({ length: 4 }, () => word(3));
+  const facts = relations.flatMap((r) =>
+    things.map((x) => ({ r, x, said: `${word(3)} ${word(2)}.` }))
+  );
+  return {
+    items: facts.map(({ r, x, said }) => [`${what} ${r} ${of} ${x}?`, said]),
+    cases: [
+      ...facts.map(({ r, x, said }) => [`${x}, ${what} ${r}?`, said]),
+      ...relations.map((r) => [`${lost}, ${what} ${r}?`, ""]),
+    ],
+  };
+}
+
+test("192.23 a thing named before what is asked of it is the one it is asked of", async () => {
+  await asDrawn([1, 2, 3, 4], asksOfWhatOpens);
+});
