@@ -8,7 +8,7 @@
 
 import { indexOf } from "../bytes.js";
 import { AGREEMENT, phraseCap } from "../geometry.js";
-import { follows } from "./followed.js";
+import { follows, type Question, questionsOf } from "./followed.js";
 import {
   restates,
   type Span,
@@ -281,8 +281,9 @@ export async function judge(
       return null;
     }
     // Each step was asked, however common what asks it is: it is explained as it was
-    // priced, and what is left past the steps is the walk's.
-    return settled(ctx, query, pre, candidate, []);
+    // priced.  What asked them is what was read, and what the question asks past it
+    // is owed here as of any other.
+    return settled(ctx, query, pre, candidate, questionsOf(candidate.steps));
   }
   const scaffold = scaffoldSpans(ctx, query);
   const r: MechanismResult = scaffold.length === 0 ? candidate : {
@@ -330,7 +331,7 @@ export async function judge(
         !used.every((id) => pre.held.asks(id, proposed))) &&
       leavesMost(ctx, query, r.bytes, r.accounted)
     ) return null;
-    return settled(ctx, query, pre, r, used);
+    return settled(ctx, query, pre, r, [{ read: used }]);
   }
   // The question itself leads to it, and nothing past it is asked; one that is the
   // question but for some of it may write another relation there.
@@ -349,7 +350,7 @@ export async function judge(
   ) {
     return isUnasked(ctx, query, pre, r.bytes, forms)
       ? null
-      : settled(ctx, query, pre, r, forms);
+      : settled(ctx, query, pre, r, [{ read: forms }]);
   }
   const told: Licence[] = [], cited: number[] = [];
   for (const id of forms) {
@@ -389,34 +390,43 @@ export async function judge(
     query,
     pre,
     { ...r, accounted },
-    ids,
+    [{ read: ids }],
     told.length === 1 ? told[0] : pre,
     told.some((l) => !l.whole && l.held.replaces(l.id)),
   );
 }
 
-/** A candidate as what the question asks past the forms `ids` leaves it: an
- *  answer, a premise, or nothing, where it tells another thing than is asked of
- *  what it speaks of ({@link asReading}).  It is asked of the question as it was
+/** A candidate as what is asked past the forms read for each of the `questions` it
+ *  answers leaves it: an answer; a premise, where none of them ends there; or
+ *  nothing, where it tells another thing than is asked of what it speaks of
+ *  ({@link asReading}).  It is asked of the question as it was
  *  read, where what is accounted for stands in that reading. */
 async function settled(
   ctx: MindContext,
   query: Uint8Array,
   pre: Precomputed,
   r: MechanismResult,
-  ids: readonly number[],
+  questions: readonly Question[],
   { held, onto }: Pick<Licence, "held" | "onto"> = pre,
   replaced = false,
 ): Promise<Judged | null> {
   const told = asReading(ctx, query, await pre.reading(), r);
   if (told === "another") return null;
-  const premise = told === "premise" ||
-    ids.length > 0 && held.owes(
-        ids,
+  const isOwed = async (): Promise<boolean> => {
+    const accounted = onto === undefined ? r.accounted : r.accounted.map(onto);
+    const proposed = await pre.proposed();
+    return questions.every((q) =>
+      held.owes(
+        q.read,
         r.bytes,
-        onto === undefined ? r.accounted : r.accounted.map(onto),
-        await pre.proposed(),
-      );
+        accounted,
+        proposed,
+        questions.flatMap((o) => o === q || !o.at ? [] : [o.at]),
+      )
+    );
+  };
+  const premise = told === "premise" ||
+    questions.some(({ read }) => read.length > 0) && await isOwed();
   return { ...r, premise, replaced: premise || replaced };
 }
 

@@ -51,6 +51,36 @@ export function follows(
   return chains.length > 0 && chains.every(stands);
 }
 
+/** One question, of those an answer answers: the forms read for it, and where it asks. */
+export interface Question {
+  readonly read: readonly number[];
+  readonly at?: Span;
+}
+
+/** The questions derivations answer.  Those asked a step in one place (`the maker of A
+ *  and B`) answer one; else each answers its own. */
+export function questionsOf(derivations: readonly Derivation[]): Question[] {
+  const questions: FactStep[][] = [];
+  for (const steps of derivations) {
+    const own = [...steps];
+    for (const other of questions.splice(0)) {
+      const isOne = other.some(({ at: [s, e] }) =>
+        steps.some(({ at }) => at[0] === s && at[1] === e)
+      );
+      if (isOne) own.push(...other);
+      else questions.push(other);
+    }
+    questions.push(own);
+  }
+  return questions.map((steps) => ({
+    read: [...new Set(steps.map(({ key }) => key))],
+    at: [
+      Math.min(...steps.map(({ at }) => at[0])),
+      Math.max(...steps.map(({ at }) => at[1])),
+    ],
+  }));
+}
+
 /** WHAT DERIVATIONS SAY: the fact each ends in, once, in the order they stand in;
  *  joined as the fact that reached several things joins them, or as the corpus joins
  *  two answers.  Null of none. */

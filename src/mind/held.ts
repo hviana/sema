@@ -1117,12 +1117,14 @@ export class Held {
    *  experience asks of a thing of its own (test/63, 4.9): the forms stand where
    *  that thing stood, and what is read of them is only where the question
    *  starts.  Of what stands around the thing only what the experience TELLS is
-   *  owed: `What is · ?` stands around anything, and no fact says it. */
+   *  owed: `What is · ?` stands around anything, and no fact says it.  What stands
+   *  past where the candidate answers another question, `elsewhere`, is asked there. */
   owes(
     ids: readonly number[],
     answer: Uint8Array,
     accounted: readonly Span[],
     proposed: readonly number[],
+    elsewhere: readonly Span[] = [],
   ): boolean {
     const { asked, ctx, question, W } = this;
     const isOwed = (parts: readonly Span[], note: string): true => {
@@ -1179,11 +1181,13 @@ export class Held {
     // nothing.  What another leads to, and the question tells already, is no
     // question of its own, and all that is left is asked past it.
     const at = this.reach(ids);
-    const reaches =
-      ids.some((id) => others.some((other) => this.at(other)?.fact === id))
+    const reaches = [
+      ...elsewhere,
+      ...ids.some((id) => others.some((other) => this.at(other)?.fact === id))
         ? []
         : others.map((id) => this.reach([id]))
-          .filter((reach) => spanBytes([reach]) >= twoQuanta(W));
+          .filter((reach) => spanBytes([reach]) >= twoQuanta(W)),
+    ];
     const places = [
       at,
       ...ids.flatMap((id) => placesIn(asked, this.at(id)?.form ?? asked)),

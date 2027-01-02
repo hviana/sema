@@ -13,7 +13,8 @@
 //   197.5 what its steps explain is weighed as it was priced, however common it is;
 //   197.6 what is said is what the steps declared lead to, and nothing else;
 //   197.7 several derivations say what they lead to together, each fact once;
-//   197.8 what one does to the bytes it is given is done to no one else's.
+//   197.8 what one does to the bytes it is given is done to no one else's;
+//   197.9 what its steps leave asked is owed by it as by any other.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -398,4 +399,37 @@ test("197.8 what one does to the bytes it is given is done to no one else's", as
     assert.equal(await after.respondText(q), said, q);
   }
   await Promise.all([whole, before, after].map((m) => m.store.close()));
+});
+
+// A question goes on past what its steps tell, in words one thing alone was ever
+// asked in: what they ask is known to be asked and not known what.  The fact the
+// steps end in is where the question starts, and no answer to it.  Two things asked
+// so show what is asked, and none that anything is.  (They are worded in less than the
+// things they ask of say: else one alone is read as the question itself, test/193.1.)
+test("197.9 what its steps leave asked is owed by it as by any other", async () => {
+  const WAYS = [["zu gar", "mefil"], ["sobi la", "tur neva"], [
+    "kalo ri",
+    "tupe",
+  ]];
+  for (const [i, [open, close]] of WAYS.entries()) {
+    const ask = (x) => `${open} ${x} ${close}?`;
+    const { work, maker, town } = WORKS[i];
+    const first = `The maker of ${work} is ${maker}.`;
+    const last = `The birthplace of ${maker} is ${town}.`;
+    for (const [met, expected] of [[0, first], [1, ""], [2, last]]) {
+      const mind = await mindOf(undefined, [
+        ...FACTS,
+        ...WORKS.slice(8, 8 + met).map((w) => [
+          ask(w.maker),
+          `The birthplace of ${w.maker} is ${w.town}.`,
+        ]),
+      ]);
+      assert.equal(
+        await mind.respondText(ask(`the maker of ${work}`)),
+        expected,
+        `${met} met, ${open} · ${close}`,
+      );
+      await mind.store.close();
+    }
+  }
 });
