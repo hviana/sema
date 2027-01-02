@@ -287,33 +287,3 @@ limit("193.6 two things a question joins as one fact would are read as one", [
     "Guquidi is famous for the Numo libraryDiquidi is famous for the Papa tower",
   ]]],
 ]);
-
-// The index proposes no form that says ` oldest` of anything else, so nothing
-// stands against reading `old` for `larg`.
-limit("193.9 a rival nobody proposes contests nothing", [
-  [[
-    [
-      "What is the largest planet in our solar system?",
-      "The largest planet is Jupiter.",
-    ],
-    [
-      "What is the biggest ocean on Earth?",
-      "The biggest ocean is the Pacific.",
-    ],
-    ["What is the largest country by area?", "The largest country is Russia."],
-    [
-      "What is the biggest mammal on Earth?",
-      "The biggest mammal is the blue whale.",
-    ],
-    [
-      "What is the largest desert in the world?",
-      "The largest desert is the Sahara.",
-    ],
-    ["What is the biggest city in Japan?", "The biggest city is Tokyo."],
-    [
-      "What is the largest lake in Africa?",
-      "The largest lake is Lake Victoria.",
-    ],
-    ["What is the oldest city in Syria?", "The oldest city is Damascus."],
-  ], [["What is the oldest planet in our solar system?", ""]]],
-]);

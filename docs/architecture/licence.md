@@ -108,7 +108,8 @@ it than against it:
 - and **not of another thing** (`Held.ofAnother`): it puts no two parts of what
   the form is about each in the other's place (`test/190.41`), nor, in the place
   of a window of what is the form's own, what a rival says there, or any part of
-  it where that rival is written in full (`test/190.36`).
+  it where the question writes that rival in full (`test/190.36`), or with what
+  stands on both sides of it (`test/192.24`).
 
 Other words that lose nothing of the form's own ask it another way.
 
@@ -217,11 +218,12 @@ reports them and fails nothing:
 - names that differ by less than a window are one name and its slip, so a name
   never stored may be read as a stored one damaged; parts that short are not
   found out of their place;
-- part of a name is as much of its own as of another's;
+- part of a name is as much of its own as of another's (`Feel`, of
+  `Feel the
+  Beat`);
 - a relation told only in facts is missed only where the question writes two
   windows of it together (`born?` alone is chance);
 - two things joined as one fact would join them are read as one;
-- a rival the index does not propose contests nothing;
 - a short name in few symbols, or in a script of two bytes or more a character,
   loses most of its grams to one mark.
 

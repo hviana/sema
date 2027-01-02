@@ -856,3 +856,39 @@ function asksOfWhatOpens(seed) {
 test("192.23 a thing named before what is asked of it is the one it is asked of", async () => {
   await asDrawn([1, 2, 3, 4], asksOfWhatOpens);
 });
+
+/** Things each told by a kind of them, the kinds alike but for less than a window;
+ *  none is another with bytes left out, which is how damage writes it. */
+function kindsOfThings(seed) {
+  const { word } = drawing(seed);
+  const [what, the, like, end] = [word(2), word(1), word(1), word(1)];
+  const isWithin = (a, b) => {
+    let at = 0;
+    for (const c of b) if (c === a[at]) at++;
+    return at === a.length;
+  };
+  const kinds = [];
+  while (kinds.length < 3) {
+    const kind = word(1) + like;
+    if (!kinds.some((k) => isWithin(k, kind) || isWithin(kind, k))) {
+      kinds.push(kind);
+    }
+  }
+  const things = Array.from({ length: 9 }, (_, i) => {
+    const [x, kind] = [word(3), kinds[i % 3]];
+    return { x, kind, said: `${the} ${kind} ${x} ${word(3)}.` };
+  });
+  const ask = (kind, x) => `${what} ${the} ${kind} ${x} ${end}?`;
+  const slip = (k) => `${k.slice(0, 1)}${k[2]}${k[1]}${k.slice(3)}`;
+  return {
+    items: things.map(({ x, kind, said }) => [ask(kind, x), said]),
+    cases: things.flatMap(({ x, kind, said }) => [
+      ...kinds.map((k) => [ask(k, x), k === kind ? said : ""]),
+      [ask(slip(kind), x), said],
+    ]),
+  };
+}
+
+test("192.24 what another is told by, asked of this one, is no slip of its own", async () => {
+  await asDrawn([201, 202, 203, 204], kindsOfThings);
+});

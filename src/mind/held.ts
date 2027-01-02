@@ -809,10 +809,12 @@ export class Held {
     const repeats = again.length > 0 ? again : all(x);
     return this.rivals(x, proposed).some((y) => {
       const whole = this.full(y.id), replaced = this.saidBy(x, other, y);
-      // Damage is less than a window, and writes no other thing whole where the
-      // fact repeats its own, if it repeats any.
+      const around = whole ? replaced : this.saidBy(x, other, y, LEAST);
+      // Damage is less than a window, and writes no other thing, whole or with
+      // what stands on both sides of it, where the fact repeats its own, if it
+      // repeats any.
       return spanBytes(replaced) >= this.W ||
-        whole && clipped(replaced, repeats).length > 0;
+        clipped(around, repeats).length > 0;
     });
   }
 
@@ -828,18 +830,22 @@ export class Held {
     }));
   }
 
-  /** The parts of `x` in whose place the question writes what `y` says there. */
+  /** The parts of `x` in whose place the question writes what `y` says there, and
+   *  `round` bytes of it on both sides. */
   private saidBy(
     x: Experience,
     exchanges: readonly Exchange[],
     y: Experience,
+    round = 0,
   ): Span[] {
     const whole = this.full(y.id);
     const its = y.runs.map((r) => r.asked).filter((run) =>
       whole || spanBytes(clipped([run], x.written)) >= this.W
     );
     return exchanges.filter(({ put }) =>
-      put.some(([s, e]) => its.some(([a, b]) => a <= s && e <= b))
+      put.some(([s, e]) =>
+        its.some(([a, b]) => a <= s - round && e + round <= b)
+      )
     ).map(({ part }) => part);
   }
 
