@@ -14,7 +14,7 @@ When nothing explains the question, silence is the lightest answer.
 
 | Cost      | Value       | Charged for                                                                                                                                                                                              |
 | --------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MICRO`   | `1e-3`      | a recognised advance (a recomposed form's onward edge is free: its parts were paid for); it is also the A\* heuristic                                                                                    |
+| `MICRO`   | `1e-3`      | a recognised advance (a recomposed form's onward edge is free: its parts were paid for), or a byte a form says and the question does not (`reading.md`); it is also the A\* heuristic                    |
 | `STEP`    | `1`         | every edge hop, computed result and projection. Charging every hop makes the lightest derivation the shortest chain                                                                                      |
 | `CONCEPT` | `10`        | an approximate act (a halo sibling's edge, a transferred frame or analogy, a form the question does not write in full), and stopping a chain before what the question names, so that the named step wins |
 | `PASS`    | `1000`/byte | carrying a byte nothing explains. It dominates everything, so the search always prefers to recognise                                                                                                     |
@@ -48,9 +48,10 @@ cover at the same price. So a form or completion of `[i, j)` that costs as much
 as one already yielded is dominated, and fires no rule (`searchDominated`).
 Fusion and splicing fire from the completion the search stands on, never from
 every alternative it reached, and the first hop's stop-here (`STEP + CONCEPT`)
-is a real horizon. What lies one lone step past what the question names is
-material: it answers nothing, but may spell a learnt whole with what stands
-beside it, and is dropped a `CONCEPT` past the span's best.
+is a real horizon. What lies past what the question names, as long as each node
+leads to one alone, is material: it answers nothing, but may spell a learnt
+whole with what stands beside it, and is dropped a `CONCEPT` past the span's
+best.
 
 **Only what the answer stands on.** Three costly steps are resolved where the
 lightest derivation is, never for all it could reach, or the work would follow
