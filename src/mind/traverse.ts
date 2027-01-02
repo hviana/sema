@@ -600,7 +600,7 @@ export function contextsOf(ctx: MindContext, id: number): number {
   if (known !== undefined) return known;
   const N = corpusN(ctx), bound = boundFor(N);
   const few = countedUpTo(ctx, id, bound);
-  const r = few > 0 ? climbOf(ctx, id, N, undefined, few) : OVER;
+  const r = few > 0 ? climbOf(ctx, id, N, sharedReachMemo(ctx), few) : OVER;
   const n = r !== OVER
     ? r.saturated ? Infinity : r.contextsReached
     : few === bound
