@@ -181,22 +181,30 @@ class Together {
     );
   }
 
+  /** The lightest way up to each place, chain by chain as they end.  One that starts
+   *  past where a set ends stands apart from all of it, so the lightest of those are
+   *  all it goes on from; one that overlaps a set is weighed with it.  What competes is
+   *  what reads the same stretch, however many things the question asks. */
   lightest(): Omit<Reading, "told"> {
-    let best = this.weigh([]), open = [best];
-    while (open.length > 0) {
-      const next = new Map<string, Weighed>();
-      for (const from of open) {
-        const { set } = from;
-        for (let i = 0; i < this.chains.length; i++) {
-          if (set.includes(i) || !set.every((j) => this.agree(i, j))) continue;
-          const more = [...set, i].sort((a, b) => a - b), key = more.join();
-          if (next.has(key)) continue;
-          const weighed = this.weigh(more);
-          if (byWeight(weighed, from) < 0) next.set(key, weighed);
-        }
-      }
-      open = [...next.values()].sort(byWeight).slice(0, chainReach(this.W));
-      if (open.length > 0 && byWeight(open[0], best) < 0) best = open[0];
+    const beam = chainReach(this.W), none = this.weigh([]);
+    const spans = this.chains.map(reach);
+    const upTo = new Map<number, Weighed[]>([[0, [none]]]);
+    const inOrder = spans.map((_, i) => i)
+      .sort((a, b) => spans[a][1] - spans[b][1]);
+    let best = none;
+    for (const i of inOrder) {
+      const [start, end] = spans[i];
+      const apart: Weighed[] = [], over: Weighed[] = [];
+      for (const [at, sets] of upTo) (at <= start ? apart : over).push(...sets);
+      const ways = [...apart.sort(byWeight).slice(0, beam), ...over]
+        .filter(({ set }) => set.every((j) => this.agree(i, j)))
+        .flatMap((from) => {
+          const more = this.weigh([...from.set, i]);
+          return byWeight(more, from) < 0 ? more : [];
+        });
+      const known = upTo.get(end) ?? [];
+      upTo.set(end, [...known, ...ways].sort(byWeight).slice(0, beam));
+      for (const way of ways) if (byWeight(way, best) < 0) best = way;
     }
     const chains = best.set.map((i) => this.chains[i]).sort((a, b) =>
       a.thing[0] - b.thing[0] || a.steps.at(-1)!.at[0] - b.steps.at(-1)!.at[0]

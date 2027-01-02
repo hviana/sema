@@ -1141,3 +1141,46 @@ function metOfOne(seed) {
 test("192.30 what stands for the thing a question was met of is read whole, however long", async () => {
   await asDrawn([1001, 1002, 1003, 1004], metOfOne);
 });
+
+/** Things told who made each and what each is called, makers told where each was born:
+ *  from two to eight topics in one question, chains alone and beside plain ones. */
+function manyTopics(seed) {
+  const { word } = drawing(seed);
+  const [what, the, of, is] = [2, 1, 1, 1].map(word);
+  const [maker, birth, called] = [word(3), word(3), word(3)];
+  const made = Array.from({ length: 8 }, () => ({
+    x: `${word(2)} ${word(2)}`,
+    n: `${word(2)} ${word(2)}`,
+    at: word(3),
+    as: word(3),
+  }));
+  const said = (r, x, v) => `${the} ${r} ${of} ${x} ${is} ${v}.`;
+  const told = (r, x, v) => [[`${x} ${r}`, said(r, x, v)], [x, said(r, x, v)]];
+  const ask = (r, x) => `${what} ${the} ${r} ${of} ${x}?`;
+  const chain = ({ x, n, at }) => [
+    ask(birth, `${the} ${maker} ${of} ${x}`),
+    said(birth, n, at),
+  ];
+  const plain = ({ x, as }) => [ask(called, x), said(called, x, as)];
+  const joined = (topics) => [
+    topics.map(([asked]) => asked).join(" "),
+    topics.map(([, fact]) => fact).join(""),
+  ];
+  return {
+    items: made.flatMap(({ x, n, at, as }) => [
+      ...told(maker, x, n),
+      ...told(called, x, as),
+      ...told(birth, n, at),
+      [ask(birth, n), said(birth, n, at)],
+      [ask(called, x), said(called, x, as)],
+    ]),
+    cases: [2, 3, 5, 8].map((k) => made.slice(0, k)).flatMap((topics) => [
+      joined(topics.map(chain)),
+      joined(topics.map((t, i) => (i % 2 ? chain : plain)(t))),
+    ]),
+  };
+}
+
+test("192.31 as many topics as are asked are answered, chains or not", async () => {
+  await asDrawn([1101, 1102, 1103, 1104], manyTopics);
+});
