@@ -43,8 +43,8 @@ unit is `1/√D`.
 **`N`: commonness,** with `corpusN = max(2, edge sources)`.
 
 - `hubBound = ⌈√N⌉`, the bound on what one read may take (`hubCap` on lists);
-  `readAllowance = max(√N, W²)` over a question's instances
-  (`bounded-reads.md`).
+  `readAllowance = max(√N, W²)`, the forms that may hold a span before it is
+  common and what one reading may spend (`bounded-reads.md`).
 - `consensusFloor = ln N + ½`, for pooled climb votes.
 - `atomReach = max(1, ⌈N·W/256⌉)`, the contexts a byte is in by chance. Past
   `hubBound` (`atomIsHub`) bytes and spans under a window are no sites, unless
