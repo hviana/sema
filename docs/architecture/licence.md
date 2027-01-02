@@ -153,7 +153,9 @@ alike, and nothing in it asks (`test/192.29`):
 - a name in it fills the place a form leaves, as `Mira Osk` does for
   `When was the director born?`, where no better reading has the words that ask;
 - what the question writes in that place speaks of that name, whatever else the
-  same words lead to.
+  same words lead to;
+- the exchange is owed nothing, so no step of the walk is paid by it
+  (`closure.md`).
 
 ## What is owed (`Held.owes`)
 

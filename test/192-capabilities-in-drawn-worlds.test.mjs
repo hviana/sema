@@ -1079,6 +1079,7 @@ function askedAfterTold(seed) {
         [told, next.asked, next.said],
         [[m.said], birth(next.n), next.fact],
         [[...told, next.asked, next.said], birth(m.n), m.fact],
+        [[...told, birth(m.n), m.fact], next.asked, next.said],
         // What is asked of each for itself is answered of each.
         [told, birth(next.n) + next.asked, next.fact + next.said],
       ];
@@ -1088,7 +1089,7 @@ function askedAfterTold(seed) {
 
 test("192.29 what turns told fills what is asked next, and asks nothing", async () => {
   await inWorlds(
-    [801, 803, 905],
+    [801, 804, 905],
     async ({ cases }, respond) => {
       for (const [turns, asked, want] of cases) {
         const at = [...turns, asked].join(" | ");

@@ -702,7 +702,7 @@ export class Held {
     const free = unexplainedSpans(this.length, lines(better));
     // What is told already fills the place a form leaves, where the question asks
     // it in words no better reading has; by itself it asks nothing.
-    const isUntold = (r: Run) => told.by(r.asked) === null;
+    const isUntold = (r: Run) => told.of(r.asked) === null;
     const asks = clipped(x.line.filter(isUntold).map((r) => r.asked), free);
     const [line, runs] = [x.line, [...x.runs, ...x.slips]].map((of) =>
       asks.length > 0 ? of : of.filter(isUntold)
@@ -737,24 +737,32 @@ export class Held {
     return whole || this.quotes(id) ? null : id;
   }
 
-  /** What the question tells already, of the forms `proposed` for it. */
-  private toldBy(proposed: readonly number[]): Told {
+  /** What the question tells already, of the forms `proposed` for it; a stretch,
+   *  what the question it is cut from tells there. */
+  toldBy(proposed: readonly number[]): Told {
     let told = this.tellings.get(proposed);
     if (told === undefined) {
-      const exchanges = [...new Set(proposed)].flatMap((id) => {
-        const x = this.at(id);
-        return x === null ? [] : {
-          id,
-          asked: this.writesAll(id) ? x.written : [],
-          fact: x.followed,
-        };
-      });
-      told = new Told(
-        this.asked,
-        exchanges,
-        twoQuanta(this.W),
-        this.within?.toldBy(this.within.proposed),
-      );
+      const { asked, within, W } = this;
+      // A stretch is a view of its question, so it knows its place there; the
+      // same stretch in other words has none.
+      told = within?.question.buffer !== this.question.buffer
+        ? Told.by(
+          asked,
+          [...new Set(proposed)].flatMap((id) => {
+            const x = this.at(id);
+            return x === null ? [] : {
+              id,
+              asked: this.writesAll(id) ? x.written : [],
+              fact: x.followed,
+            };
+          }),
+          twoQuanta(W),
+        )
+        : within.toldBy(within.proposed)
+          .in(
+            this.question.byteOffset - within.question.byteOffset,
+            asked.length,
+          );
       this.tellings.set(proposed, told);
     }
     return told;
@@ -769,7 +777,7 @@ export class Held {
     const places = this.full(x.id)
       ? placesIn(this.asked, x.form)
       : x.runs.map((r) => r.asked);
-    const by = places.map((at) => told.by(at));
+    const by = places.map((at) => told.of(at));
     const open = places.filter((_, i) => by[i] === null);
     if (open.length === 0) return by[0];
     if (!this.full(x.id)) return null;
@@ -777,7 +785,7 @@ export class Held {
       const y = this.at(id);
       if (y === null || this.full(id) || !this.writesAll(id)) return false;
       const [from, to] = this.reach([id]);
-      return y.runs.some((r) => told.by(r.asked) !== null) &&
+      return y.runs.some((r) => told.of(r.asked) !== null) &&
         open.every((at) =>
           from <= at[0] && at[1] <= to &&
           spanBytes(clipped([at], y.line.map((r) => r.asked))) < this.W

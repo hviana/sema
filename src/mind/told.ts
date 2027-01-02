@@ -7,7 +7,7 @@
 // and the learnt link, so turns and one string are read alike.
 
 import { placesIn } from "../bytes.js";
-import type { Span } from "./derivation.js";
+import { clipped, type Span } from "./derivation.js";
 
 /** A form, the fact it leads to, and where the question asks the one. */
 export interface Exchange {
@@ -16,24 +16,47 @@ export interface Exchange {
   fact: Uint8Array;
 }
 
-/** The facts a question tells, and goes on from by `least` bytes or more, or that
- *  the `whole` it is cut from does. */
+/** The facts a question tells, or what of them stands in a stretch of it. */
 export class Told {
-  private readonly facts: ReadonlyArray<{ id: number; at: Span }>;
+  private constructor(
+    private readonly facts: ReadonlyArray<
+      { id: number; at: Span; length: number; asked: readonly Span[] }
+    >,
+  ) {}
 
-  constructor(
+  /** Those of the `exchanges` a question tells, and goes on from by `least` bytes
+   *  or more. */
+  static by(
     question: Uint8Array,
     exchanges: readonly Exchange[],
     least: number,
-    whole?: Told,
-  ) {
-    this.facts = exchanges.flatMap(({ id, asked, fact }) =>
-      fact.length === 0 ? [] : placesIn(question, fact)
-        .filter(([s, e]) =>
-          (fact.length >= least || asked.length > 0 && asked[0][0] < s) &&
-          (e + least <= question.length || whole?.tells(id) === true)
-        )
-        .map((at) => ({ id, at }))
+  ): Told {
+    return new Told(
+      exchanges.flatMap(({ id, asked, fact: { length }, fact }) =>
+        length === 0 ? [] : placesIn(question, fact)
+          .filter(([s, e]) =>
+            (length >= least || asked.length > 0 && asked[0][0] < s) &&
+            e + least <= question.length
+          )
+          .map((at) => ({
+            id,
+            at,
+            length,
+            asked: asked.filter((q) => q[1] <= at[0]),
+          }))
+      ),
+    );
+  }
+
+  /** What is told in the stretch of `length` bytes that starts `from` there. */
+  in(from: number, length: number): Told {
+    const here = (spans: readonly Span[]) =>
+      clipped(spans, [[from, from + length]])
+        .map(([s, e]): Span => [s - from, e - from]);
+    return new Told(
+      this.facts.flatMap((fact) =>
+        here([fact.at]).map((at) => ({ ...fact, at, asked: here(fact.asked) }))
+      ),
     );
   }
 
@@ -41,9 +64,9 @@ export class Told {
     return this.facts.length === 0;
   }
 
-  /** Whether it tells the fact of a form. */
-  tells(id: number): boolean {
-    return this.facts.some((fact) => fact.id === id);
+  /** Where the question tells them, and asks what they answer. */
+  get spans(): Span[] {
+    return this.facts.flatMap(({ at, asked }) => [...asked, at]);
   }
 
   /** Whether a part of the question is all of a fact it tells. */
@@ -52,9 +75,9 @@ export class Told {
   }
 
   /** The form whose fact tells a part of the question, and more than it. */
-  by([s, e]: Span): number | null {
-    return this.facts.find(({ at: [a, b] }) =>
-      a <= s && e <= b && e - s < b - a
+  of([s, e]: Span): number | null {
+    return this.facts.find(({ at: [a, b], length }) =>
+      a <= s && e <= b && e - s < length
     )?.id ?? null;
   }
 }

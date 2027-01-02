@@ -696,11 +696,13 @@ export async function think(
   // second topic.
   //
   // The law says what a derivation is born owing (`born`); what the corpus holds
-  // everywhere is nobody's debt (windows.ts, `scaffoldExtents`), but where the
-  // answer was exchanged for one the question owes in full.  PRICING is
-  // untouched: the ladder still charges every unexplained byte, because for a
+  // everywhere (windows.ts, `scaffoldExtents`) and what the question tells
+  // (told.ts) are nobody's debt, but where the answer was exchanged for one the
+  // question owes in full.  PRICING is untouched: the ladder still charges every unexplained byte, because for a
   // question made of nothing but scaffolding (`How are you today?`) covering
   // those bytes IS the evidence.
+  const explained =
+    unexplainedSpans(query.length, decided.accounted).length === 0;
   const state = born(
     {
       product: answer,
@@ -713,7 +715,10 @@ export async function think(
     },
     query,
     ctx.space.maxGroup,
-    decided.replaced === true ? [] : scaffoldExtents(ctx, query),
+    decided.replaced === true ? [] : [
+      ...scaffoldExtents(ctx, query),
+      ...pre.held.toldBy(explained ? [] : await pre.proposed()).spans,
+    ],
   );
   // WHAT THE CONSTRUCTION WITHHOLDS, at or above one quantum: the difference between
   // the remainder paid in full and the remainder paid by carrying.  Both readings
