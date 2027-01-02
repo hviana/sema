@@ -44,7 +44,8 @@ The pieces read are joined in order. Under a window in all, they are chance.
   to it.
 - **What the exemplar and the question write alike is explained**, whole, and so
   are the borders located.
-- **The span read is explained only between two located borders.** A read to the
+- **The span read is explained only between two located borders,** the
+  question's start being one for an answer that opens its context. A read to the
   question's end is a guess about where it stops, and stays priced at `PASS` per
   byte.
 
