@@ -34,10 +34,11 @@ keeps the seed it was folded under: a mind given none adopts the store's
 ## Ties are broken by the corpus
 
 Every choice bottoms out in a fixed order, and the fallback is **first learnt**:
-the place of a form's first edge (`learntAt`). Not its node id, as old as the
-first deposit whose fold left those bytes as a piece. Never the last, because
-that would make an answer depend on recency instead of evidence. The order of
-teaching is part of what was taught, and a correction prevails only by evidence.
+the place of a form's first edge (`learntAt`), and a bare experience, which has
+none, after them all. Not its node id, as old as the first deposit whose fold
+left those bytes as a piece. Never the last, because that would make an answer
+depend on recency instead of evidence. The order of teaching is part of what was
+taught, and a correction prevails only by evidence.
 
 - **`chooseNext` / `guidedFirst`** (`choice.ts`) try three things in turn: a
   continuation the question names (`evidence.md`); then, of what the form itself
