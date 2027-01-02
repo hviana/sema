@@ -97,17 +97,24 @@ function wayUp(
   bound: number,
   draw: number,
 ): Above & { readonly end: number } {
-  const { store } = ctx;
+  const { store } = ctx, few = chainReach(ctx.space.maxGroup);
   let ways = 1, contexts = 0, forms = 0;
   for (;;) {
     if (ctx.meter) ctx.meter.ancestorVisits++;
-    contexts += ways *
-      ((store.hasNext(x) ? 1 : 0) + store.prevCount(x, bound + 1));
-    if (store.learntWhole(x)) forms += ways;
-    const rows = store.parentsCount(x, bound + 1);
-    if (rows === 0) return { contexts, forms, end: x };
+    // Only what was learnt whole bears an edge.
+    if (store.learntWhole(x)) {
+      forms += ways;
+      contexts += ways *
+        ((store.hasNext(x) ? 1 : 0) + store.prevCount(x, bound + 1));
+    }
+    const first = store.parentsFirst(x, few);
+    if (first.length === 0) return { contexts, forms, end: x };
+    const rows = first.length < few
+      ? first.length
+      : store.parentsCount(x, bound + 1);
+    const at = mix(x, draw) % rows;
     ways *= rows;
-    x = store.parentAt(x, mix(x, draw) % rows);
+    x = first[at] ?? store.parentAt(x, at);
   }
 }
 
