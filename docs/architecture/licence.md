@@ -142,6 +142,19 @@ the form would say it (`licensedReading`): `Name the biggest planet.` reaches
 `largest planet` once the corpus has answered one question asked with either. A
 form not written in full costs one `CONCEPT`, and each such part one more.
 
+## What is told already (`Told`, `src/mind/told.ts`)
+
+All of a fact the question writes, two windows at least or after the form that
+leads to it, and goes on past, is told: an earlier turn and its reply, or what
+the asker states. It is read off the bytes, so turns and one string are read
+alike, and nothing in it asks (`test/192.29`):
+
+- a form whose every place is a piece of it is not asked;
+- a name in it fills the place a form leaves, as `Mira Osk` does for
+  `When was the director born?`, where no better reading has the words that ask;
+- what the question writes in that place speaks of that name, whatever else the
+  same words lead to.
+
 ## What is owed (`Held.owes`)
 
 Whatever a candidate declares, what was read is only a premise where the
@@ -191,6 +204,7 @@ cut from (`Held.within`):
 - it says no more than the whole does: what the whole writes in place of a part
   of a form is no less there, unless the premise the stretch goes on from says
   it, and past a premise a form of another thing there is of another here;
+- a form the whole tells as a fact is not asked by a piece of it;
 - it recalls a piece of what is told, never of how others asked: a closing
   phrase cut from it is no topic (`test/37.2`).
 

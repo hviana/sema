@@ -47,6 +47,7 @@ import { corpusN, hubBound } from "./scale.js";
 import { rItem } from "./trace.js";
 import { contextsOf } from "./traverse.js";
 import { framing, heldElsewhere } from "./windows.js";
+import { Told } from "./told.js";
 import type { MindContext } from "./types.js";
 
 /** A form and what followed it, laid on the question. */
@@ -79,7 +80,7 @@ interface Run {
 }
 
 /** A part of a form, and where the question writes another thing in its place. */
-interface Exchange {
+interface Displaced {
   part: Span;
   put: Span[];
 }
@@ -221,6 +222,7 @@ export class Held {
   private readonly weight: Weights;
   private readonly seen = new Map<number, Experience | null>();
   private readonly owns = new Map<readonly number[], Map<number, Span[]>>();
+  private readonly tellings = new Map<readonly number[], Told>();
   private readonly judged = new Map<
     readonly number[],
     Map<number, number | null>
@@ -643,10 +645,13 @@ export class Held {
    *  one writes in place of a part of it is no less there, unless a premise
    *  answered it, and one of another thing there is of another thing here.  Past a
    *  premise so is one the question leaves a part of what it is about out of. */
-  private isDenied(id: number): boolean {
+  isDenied(id: number): boolean {
     const { within } = this;
     if (within === undefined) return false;
+    const whole = within.at(id);
     return within.answered === null && within.replaces(id) ||
+      whole !== null && within.speaksOf(whole, within.proposed) !== null ||
+      this.isToldElsewhere(id) ||
       within.ofAnother(id, within.proposed) ||
       within.within?.lacks(id) === true;
   }
@@ -667,6 +672,9 @@ export class Held {
     if (
       x === null || !this.touches(x, proposed) || this.isOfAnother(x, proposed)
     ) return id;
+    const by = this.speaksOf(x, proposed);
+    if (by !== null) return by;
+    const told = this.toldBy(proposed);
     const whole = this.writesAll(id), rivals = this.rivals(x, proposed);
     // Of two the question puts nothing in the place of, it asks the one it writes
     // but for damage.
@@ -692,14 +700,21 @@ export class Held {
     const lines = (of: readonly Experience[]) =>
       of.flatMap((y) => y.line.map((r) => r.asked));
     const free = unexplainedSpans(this.length, lines(better));
-    const mine = [...x.runs, ...x.slips].flatMap(({ asked, form }) =>
+    // What is told already fills the place a form leaves, where the question asks
+    // it in words no better reading has; by itself it asks nothing.
+    const isUntold = (r: Run) => told.by(r.asked) === null;
+    const asks = clipped(x.line.filter(isUntold).map((r) => r.asked), free);
+    const [line, runs] = [x.line, [...x.runs, ...x.slips]].map((of) =>
+      asks.length > 0 ? of : of.filter(isUntold)
+    );
+    const mine = runs.flatMap(({ asked, form }) =>
       clipped([asked], free).map(([s, e]): Span => [
         s - asked[0] + form[0],
         e - asked[0] + form[0],
       ])
     );
     const said = unionSpans([
-      ...[...x.line, ...x.slips].map((r) => r.form),
+      ...[...line, ...x.slips].map((r) => r.form),
       ...mine,
     ]);
     const left = {
@@ -720,6 +735,63 @@ export class Held {
     // One nobody proposed is a rival all the same: of a form the question leaves
     // a part of out, no other experience says together what it says.
     return whole || this.quotes(id) ? null : id;
+  }
+
+  /** What the question tells already, of the forms `proposed` for it. */
+  private toldBy(proposed: readonly number[]): Told {
+    let told = this.tellings.get(proposed);
+    if (told === undefined) {
+      const exchanges = [...new Set(proposed)].flatMap((id) => {
+        const x = this.at(id);
+        return x === null ? [] : {
+          id,
+          asked: this.writesAll(id) ? x.written : [],
+          fact: x.followed,
+        };
+      });
+      told = new Told(
+        this.asked,
+        exchanges,
+        twoQuanta(this.W),
+        this.within?.toldBy(this.within.proposed),
+      );
+      this.tellings.set(proposed, told);
+    }
+    return told;
+  }
+
+  /** The form the question speaks of `x` for, where it asks nothing by it: every
+   *  place it writes `x` in is a piece of a fact it tells, or where a form it asks
+   *  has what such a fact names. */
+  private speaksOf(x: Experience, proposed: readonly number[]): number | null {
+    const told = this.toldBy(proposed);
+    if (told.isEmpty) return null;
+    const places = this.full(x.id)
+      ? placesIn(this.asked, x.form)
+      : x.runs.map((r) => r.asked);
+    const by = places.map((at) => told.by(at));
+    const open = places.filter((_, i) => by[i] === null);
+    if (open.length === 0) return by[0];
+    if (!this.full(x.id)) return null;
+    return proposed.find((id) => {
+      const y = this.at(id);
+      if (y === null || this.full(id) || !this.writesAll(id)) return false;
+      const [from, to] = this.reach([id]);
+      return y.runs.some((r) => told.by(r.asked) !== null) &&
+        open.every((at) =>
+          from <= at[0] && at[1] <= to &&
+          spanBytes(clipped([at], y.line.map((r) => r.asked))) < this.W
+        ) && this.asks(id, proposed);
+    }) ?? null;
+  }
+
+  /** Whether the question this is cut from tells a form as a fact, and this
+   *  writes but a piece of it. */
+  isToldElsewhere(id: number): boolean {
+    const { within } = this, x = within?.at(id);
+    if (within === undefined || !x || this.full(id)) return false;
+    const told = within.toldBy(within.proposed);
+    return placesIn(within.asked, x.form).some((at) => told.isFact(at));
   }
 
   /** From where to where the question writes the forms `ids`, each in its order;
@@ -836,7 +908,7 @@ export class Held {
 
   /** Those of the `parts` of a form the question leaves out that it writes another
    *  thing in the place of, and where it writes that. */
-  private exchanged(x: Experience, parts: readonly Span[]): Exchange[] {
+  private exchanged(x: Experience, parts: readonly Span[]): Displaced[] {
     const free = unexplainedSpans(this.length, x.written);
     return parts.filter((part) => this.isReplaced(x, [part])).map((part) => ({
       part,
@@ -850,7 +922,7 @@ export class Held {
    *  `round` bytes of it on both sides, where `y` does not open or close. */
   private saidBy(
     x: Experience,
-    exchanges: readonly Exchange[],
+    exchanges: readonly Displaced[],
     y: Experience,
     round = 0,
   ): Span[] {

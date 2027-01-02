@@ -1046,3 +1046,57 @@ function slipsAnywhere(seed) {
 test("192.28 a slip in either of two things asked at once displaces neither", async () => {
   await asDrawn([801, 802, 803, 804], slipsAnywhere);
 });
+
+/** Who made each of some things, when each maker was born, and a fact of the words
+ *  a maker is spoken of by: turns told, what is asked next, and its answer. */
+function askedAfterTold(seed) {
+  const { word } = drawing(seed);
+  const [who, did, the, of, is, when, was, born] = [2, 3, 1, 1, 1, 2, 1, 2]
+    .map(word);
+  const named = `${the} ${word(3)}`;
+  const made = Array.from({ length: 4 }, () => {
+    const x = word(3), n = word(3);
+    return {
+      asked: `${who} ${did} ${x}?`,
+      said: `${named} ${of} ${x} ${is} ${n}.`,
+      n,
+      fact: `${n} ${born} ${word(2)}.`,
+    };
+  });
+  const birth = (x) => `${when} ${was} ${x} ${born}?`;
+  const other = `${named} ${of} ${the} ${is} ${word(3)}.`;
+  return {
+    items: [
+      ...made.flatMap((m) => [[m.asked, m.said], [birth(m.n), m.fact]]),
+      [named, other],
+    ],
+    cases: made.flatMap((m, i) => {
+      const next = made[(i + 1) % made.length], told = [m.asked, m.said];
+      return [
+        [told, birth(named), m.fact],
+        [told, birth(m.n), m.fact],
+        [told, birth(next.n), next.fact],
+        [told, next.asked, next.said],
+        [[m.said], birth(next.n), next.fact],
+        [[...told, next.asked, next.said], birth(m.n), m.fact],
+        // What is asked of each for itself is answered of each.
+        [told, birth(next.n) + next.asked, next.fact + next.said],
+      ];
+    }).concat([[[made[0].asked, made[0].said], named, other]]),
+  };
+}
+
+test("192.29 what turns told fills what is asked next, and asks nothing", async () => {
+  await inWorlds(
+    [801, 803, 905],
+    async ({ cases }, respond) => {
+      for (const [turns, asked, want] of cases) {
+        const at = [...turns, asked].join(" | ");
+        assert.equal(await respond(asked, turns), want, at);
+        assert.equal(await respond(turns.join("") + asked), want, at);
+      }
+    },
+    undefined,
+    askedAfterTold,
+  );
+});

@@ -88,14 +88,15 @@ async function isTheQuestion(
 
 /** The licence of a form that is the question itself: all of it is accounted
  *  for, unless the form is read backwards, to what leads to it, which explains
- *  nothing of the question.  null where the form is not the question. */
+ *  nothing of the question.  null where the form is not the question, or is what
+ *  the question this is cut from denies. */
 export async function licenceOfQuestion(
   ctx: MindContext,
   query: Uint8Array,
   pre: Precomputed,
   id: number,
 ): Promise<Licence | null> {
-  if (!await isTheQuestion(ctx, pre, id)) return null;
+  if (pre.held.isDenied(id) || !await isTheQuestion(ctx, pre, id)) return null;
   return {
     id,
     held: pre.held,
@@ -132,12 +133,12 @@ export function licence(
   // One that writes some of a form may leave to the question it is cut from what
   // that one says for both: `… of France and Germany?`; what a premise answered
   // is missing from it, whatever it writes there; and where it holds all that one
-  // writes of the form, what stands there is what that one read, cut off.  That
-  // one is read among what
+  // writes of the form, what stands there is what that one read, cut off.  Of
+  // what that one tells, nothing is missing here.  It is read among what
   // was proposed for it too: what another form contests there, no stretch
   // settles.
   const whole = !asked && isForm && within !== undefined &&
-    spans.length > 0 &&
+    spans.length > 0 && !held.isToldElsewhere(id) &&
     (within.answered !== null || !held.replaces(id) ||
       spanBytes(spans) >= spanBytes(within.spans(id))) &&
     within.asks(id, proposed) && within.asks(id, within.proposed);
