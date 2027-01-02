@@ -152,7 +152,7 @@ class Balance {
     private readonly weight: Weights,
     private readonly spoken: readonly Span[],
     private readonly unspoken: readonly Span[],
-    private readonly instead: Float64Array,
+    private readonly instead: Float64Array = new Float64Array(0),
   ) {}
 
   get said(): number {
@@ -335,7 +335,11 @@ export class Held {
         ) &&
         (left.some(([s, e]) => r.form[0] <= s && e <= r.form[1]) ||
           parts.some((part) =>
-            2 * sum(weight, clipped(here, [part])) > sum(weight, [part])
+            new Balance(
+              weight,
+              clipped(here, [part]),
+              clipped([part], unexplainedSpans(form.length, here)),
+            ).past() > 0
           ))
       ) any.push(r);
     }
@@ -1175,7 +1179,11 @@ export class Held {
    *  what `left` of it says: what the walk would take a step by. */
   private goesOn(proposed: readonly number[], left: readonly Span[]): boolean {
     const { ctx, ctx: { store }, W } = this;
-    const parts = left.filter((part) => spanBytes([part]) >= twoQuanta(W));
+    // What any question writes asks for nothing.
+    const parts = left.filter((part) =>
+      spanBytes([part]) >= twoQuanta(W) &&
+      !framing(ctx, this.question.subarray(...part))
+    );
     if (parts.length === 0) return false;
     return proposed.some((id) => {
       const fact = this.at(id)?.fact;
