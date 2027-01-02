@@ -61,7 +61,9 @@ be one form's alone.
 **Scaffolding is nobody's evidence and nobody's debt.** No fact is told by what
 so many hold. So nothing in the extent is owed, and a step cannot pay the
 question by restating `is`; and what a candidate accounts for inside the core is
-not accounted, nor is it what makes a precedent near (`evidence.md`).
+not accounted (`evidence.md`). Where several forms vote on what a part tells,
+the vote itself says whether it varies (`readParts`), and how common it is is
+not asked.
 
 Two limits bound every cut. Below lies chance: one pair, or a resemblance under
 `3/√D`, cannot be told from accident. Above lies ubiquity: what everyone holds

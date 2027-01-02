@@ -1192,3 +1192,37 @@ test("PRECEDENT: a question wider than every stored form is read by the forms it
   assert.ok(bound >= 20 && wrong <= 1, `bound ${bound}, wrong ${wrong}`);
   await m.store.close();
 });
+
+test("PRECEDENT: a word tells its answer however many forms write it", async () => {
+  // Each word below stands in more than √N forms and so does what joins it to the
+  // rest: a reading that hears only what is rare hears nothing of the question,
+  // and the more a memory of one kind of thing holds, the less it answers.
+  let s = 7919;
+  const next = (n) => {
+    s = Math.imul(s, 1103515245) + 12345 >>> 0;
+    return (s >>> 8) % n;
+  };
+  const word = (n) =>
+    Array.from({ length: n }, () => "ABCDEFGHIJKLMNOPRSTUVZ"[next(22)])
+      .join("");
+  for (let world = 0; world < 2; world++) {
+    const kinds = Array.from({ length: 8 }, () => ({
+      words: [word(7), word(7)],
+      code: String(10000000 + next(89999999)),
+    }));
+    const m = await mindWith(Array.from({ length: 1600 }, (_, i) => {
+      const { words, code } = kinds[i % 8];
+      const sides = [words[(i >> 3) % 2], word(4 + next(5))];
+      return [(next(2) ? sides : sides.reverse()).join(" DE "), code];
+    }));
+    for (const { words, code } of kinds) {
+      for (const q of [words, [...words].reverse()]) {
+        const asked = q.join(" DE ");
+        assert.equal(clean((await m.respond(asked)).bytes), code, asked);
+      }
+      const stranger = `${word(7)} DE ${word(7)}`;
+      assert.equal(clean((await m.respond(stranger)).bytes), "", stranger);
+    }
+    await m.store.close();
+  }
+});

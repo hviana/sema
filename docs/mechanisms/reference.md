@@ -37,14 +37,16 @@ bytes.** Nothing is voiced where:
 ## The precedents — when no frame carries
 
 **Precedents** are the inventory's forms that lead somewhere and share a window
-with the question past its scaffolding. Neither a piece of larger forms, unless
-it explains most of the question, nor a form whose continuation holds what it
-varies in or is filed under it, the frame's to license, is one.
+with the question. Neither a piece of larger forms, unless it explains most of
+the question, nor a form whose continuation holds what it varies in or is filed
+under it, the frame's to license, is one.
 
 A new question recombines what many forms say, and need resemble none. So each
 part of it is read by all the precedents that say it (`readParts`), each as loud
 as the times over it explains what it leaves of the question (`Held.explains`):
 it tells the answer most of that leads to, `AGREEMENT` forms at least, or none.
+How many forms of the memory write a part is not asked: each good word of a
+large one passes `√N`, and what all lead to alike it tells.
 
 The answer is the one most of what is told tells, verbatim. What is its own must
 explain most of the question (`explainsMost`), or the question write most of

@@ -43,7 +43,6 @@ import { distinct, follow, substituteAll } from "../match.js";
 import { resolve } from "../primitives.js";
 import { leadsTo } from "../traverse.js";
 import { offsetCanon } from "../align.js";
-import { scaffoldSpans } from "../windows.js";
 import { AGREEMENT, dominates, twoQuanta } from "../../geometry.js";
 import { bytesEqual, concatBytes, indexOf } from "../../bytes.js";
 import { argmaxBy } from "../choice.js";
@@ -52,7 +51,6 @@ import {
   restates,
   type Span,
   spanBytes,
-  unexplainedSpans,
   unionSpans,
 } from "../derivation.js";
 import {
@@ -330,9 +328,7 @@ function readParts(votes: readonly Vote[], length: number): Parts[] {
 /** THE PRECEDENT READING (see the file header).
  *
  *  A PRECEDENT is a proposed form that leads somewhere and shares a window with
- *  the question past its frame.  Scaffolding is nobody's evidence
- *  (commonality.md): `LEITE DE COCO FRASCO 500ML` shares `FRASCO … 500ML` with
- *  `CRISTAL FRASCO C/500ML` and none of what tells them apart.  What no deposit
+ *  the question.  What no deposit
  *  learnt whole (`learntWhole`), as `ACAO` held in any question, names a
  *  stranger's code: it is one only where it explains most of the question.  And
  *  one whose continuation is told of what it varies in ({@link tellsOfFiller})
@@ -343,8 +339,10 @@ function readParts(votes: readonly Vote[], length: number): Parts[] {
  *  forms, and a new question recombines what they say: no one of them has to
  *  resemble it.  So each part of the question is read by all that say it
  *  ({@link readParts}), each as loud as it explains the whole question, and
- *  tells the answer most of that leads to.  The parts whose forms lead to no
- *  one answer are shown to vary without deciding.
+ *  tells the answer most of that leads to.  How many say a part is not asked:
+ *  a word thousands of forms write tells the answer they all lead to, and one
+ *  whose forms lead to no one answer is shown to vary without deciding, as
+ *  `FRASCO 500ML` beside `LEITE DE COCO`.
  *  This is where the more a memory holds, the more it answers.
  *
  *  THE ANSWER is the one most of what is told tells (`dominates`); without it,
@@ -361,27 +359,22 @@ function readParts(votes: readonly Vote[], length: number): Parts[] {
  *  unexplained and pays PASS per byte.  Every reading is credited with what one
  *  form says of the question: with all that so many say between them, whatever
  *  it decides, this one would outweigh whoever explains more.  It
- *  reads the inventory this mechanism already holds and the scaffolding the
- *  cover already read: no new search. */
+ *  reads the inventory this mechanism already holds: no new search. */
 async function bindPrecedent(
   ctx: MindContext,
   query: Uint8Array,
   pre: Precomputed,
 ): Promise<MechanismResult | null> {
   const W = ctx.space.maxGroup;
-  const scaffold = scaffoldSpans(ctx, query);
-  const telling = unexplainedSpans(query.length, scaffold);
-  // A question that is all frame says nothing to be near of.
-  if (telling.every(([s, e]) => e - s < W)) return null;
   const asked = offsetCanon(ctx, query);
   const votes: Vote[] = [];
   for (const inst of await pre.frames()) {
     if (inst.slots.length === 0 || !ctx.store.hasNext(inst.id)) continue;
-    const said = clipped(inst.matched.filter(([a, b]) => b - a >= W), telling);
+    const said = inst.matched.filter(([a, b]) => b - a >= W);
     if (
       said.length === 0 ||
       (!ctx.store.learntWhole(inst.id) &&
-        !explainsMost(asked, inst.matched, scaffold))
+        !explainsMost(asked, inst.matched))
     ) continue;
     const to = await follow(ctx, inst.id, pre.content);
     if (
@@ -392,7 +385,7 @@ async function bindPrecedent(
     const precedent = {
       inst,
       said,
-      explains: pre.held.explains(said, telling),
+      explains: pre.held.explains(said, [[0, query.length]]),
     };
     if (vote === undefined) votes.push({ ...to, by: [precedent] });
     else vote.by.push(precedent);
@@ -433,7 +426,7 @@ async function bindPrecedent(
     });
   };
   if (
-    !explainsMost(asked, own, scaffold) && written().length < AGREEMENT
+    !explainsMost(asked, own) && written().length < AGREEMENT
   ) {
     return refuse(
       "what is the answer's own explains less than half of the question, " +
