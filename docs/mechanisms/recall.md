@@ -11,7 +11,8 @@ The first of these that answers is recall's only candidate:
 
 - **The question is stored, and something leads to it:** the context that does,
   read backwards (`reverseContext`), the one it and the question most explain of
-  one another.
+  one another, out of `sampleOf(W)`: a question that is the form tells none of
+  them from another.
 - **A stored form is the question** (`licenceOfQuestion`): the exchange its own
   opening leads to (`spelledWholes`), one of the response's `k = 2·recallQueryK`
   nearest forms (`pre.resonance()`), or the question in the memory's other

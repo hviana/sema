@@ -920,9 +920,8 @@ export async function follow(
  *  HAVE the question must pass it, or they silently change disambiguation
  *  regime.
  *
- *  `rev`, when the caller has already materialised prevOf (one read per
- *  relation — a hub's reverse fan-in is corpus-sized), is reused instead of
- *  refetched.  Returns null when there is no predecessor or the picked
+ *  `most` of them are read.  A question that is the form itself says nothing of
+ *  what it followed, so its caller asks for a few.  Returns null when there is no predecessor or the picked
  *  context reads empty (a zero-length context is no grounding: an empty
  *  Uint8Array is truthy, and returning it would flow a hollow "answer"
  *  onward). */
@@ -930,12 +929,12 @@ export function reverseContext(
   ctx: MindContext,
   id: number,
   guide?: Content | null,
-  rev?: readonly number[],
+  most = hubBound(ctx),
 ): Uint8Array | null {
   // CAPPED default read: only the first √N predecessors are ever candidates
   // (hubCap below / in chooseAmong), so only they are read.  hubBound ≥ 2
   // keeps the single-predecessor shortcut exact.
-  const candidates = rev ?? ctx.store.prevFirst(id, hubBound(ctx));
+  const candidates = ctx.store.prevFirst(id, hubBound(ctx));
   if (candidates.length === 0) return null;
   // RECIPROCAL PREFERENCE: among many predecessors, one that `id` also
   // continues TO (cand → id AND id → cand both learnt) is a mutually
@@ -958,7 +957,7 @@ export function reverseContext(
   const pick = pool.length === 1
     ? pool[0]
     : guide
-    ? chooseAmong(ctx, pool, guide).id
+    ? chooseAmong(ctx, pool.slice(0, most), guide).id
     : pickByMass(ctx, pool);
   const g = read(ctx, pick);
   return g.length > 0 ? g : null;

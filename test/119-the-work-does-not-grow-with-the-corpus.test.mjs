@@ -239,11 +239,10 @@ test("the facts told of one form are not each laid on every other", async () => 
   assert.equal(answer, facts[7]);
 });
 
-test("how a question is asked is read off a few of those asked alike, however many they are", async () => {
-  // A hundred things, each asked of in the same words, and no two answered by a
-  // fact of theirs: no relation stands to be found, and what tells it is not that
-  // every one was read.  The store holds more than their square, so that so many
-  // are no hub, which is read by a sample of its own.
+/** A hundred things, each asked of in the same words, and as many exchanges that
+ *  end in one reply, in a store of more than their square: so many are no hub,
+ *  which is read by a sample of its own. */
+async function hundredAlike() {
   const store = new SQliteStore({ path: ":memory:" });
   const mind = new Mind({ seed: 7, store, profile: true });
   let s = 7919;
@@ -256,21 +255,35 @@ test("how a question is asked is read off a few of those asked alike, however ma
   const things = Array.from({ length: 100 }, () => word(8));
   const asked = (x) => `Where was ${x} last seen?`;
   const told = new Map(things.map((x) => [x, `${word(9)} ${word(7)}`]));
-  const pairs = things.flatMap((x) => [[asked(x), told.get(x)], [x, word(10)]]);
+  const reply = "Much obliged.", said = things.map(() => word(12));
+  const pairs = [
+    ...things.flatMap((x) => [[asked(x), told.get(x)], [x, word(10)]]),
+    ...said.map((x) => [x, reply]),
+  ];
   while (pairs.length < 10_500) pairs.push([word(5), word(5)]);
   await mind.ingest(pairs);
   assert.ok(Math.sqrt(store.edgeSourceCount()) > things.length);
+  return { mind, things, asked, told, reply, said };
+}
 
+test("what many share is read off a few of them, however many they are", async () => {
+  const { mind, things, asked, told, reply, said } = await hundredAlike();
   const few = sampleOf(mind.space.maxGroup);
+  const ask = async (q) => String(await mind.respondText(q)).trim();
+
+  // How a question is asked: no two are answered by a fact of their thing, so no
+  // relation stands to be found, and what tells it is not that all were read.
   for (const x of things.slice(0, 3)) {
     // One letter more, so that it is no form the store knows.
-    assert.equal(
-      String(await mind.respondText(asked(x + "y"))).trim(),
-      told.get(x),
-    );
+    assert.equal(await ask(asked(x + "y")), told.get(x));
     const { coInstanceSiblings: read } = mind.lastCost.counters;
     assert.ok(read > 0, "the siblings of the frame are read");
     assert.ok(read <= few, `${read} of ${things.length} read, not ${few}`);
   }
-  await store.close();
+
+  // What a reply followed: the reply itself tells none of them from another.
+  assert.ok(said.includes(await ask(reply)));
+  const { byteReads } = mind.lastCost.phases["recall.run"].counters;
+  assert.ok(byteReads <= few + 2, `${byteReads} read, not ${few} and two`);
+  await mind.store.close();
 });

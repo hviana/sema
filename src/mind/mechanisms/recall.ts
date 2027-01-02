@@ -6,7 +6,7 @@
 
 import type { MindContext } from "../types.js";
 import { read, resolve } from "../primitives.js";
-import { hubBound } from "../scale.js";
+import { sampleOf } from "../../geometry.js";
 import { project, reverseContext } from "../match.js";
 import { STEP } from "../graph-search.js";
 import { restates } from "../derivation.js";
@@ -45,15 +45,16 @@ export async function recallByResonance(
       : [{ bytes, accounted, moves, reads: [read] }];
   };
 
+  const few = sampleOf(ctx.space.maxGroup);
+
   // 0. Exact self-match — content-addressed, deterministic.
   const qId = pre.queryResolved;
   if (qId !== null) {
-    const rev = ctx.store.prevFirst(qId, hubBound(ctx));
-    const g = reverseContext(ctx, qId, pre.content, rev);
+    const g = reverseContext(ctx, qId, pre.content, few);
     if (g !== null) {
       return ground(
         g,
-        rev.length === 1
+        ctx.store.prevCount(qId, 2) === 1
           ? "exact self-match — reverse recall to the sole predecessor"
           : "exact self-match — reverse recall to the best-resonating predecessor",
         nothing,
@@ -97,7 +98,7 @@ export async function recallByResonance(
       whole: true,
     });
     const g = twin
-      ? reverseContext(ctx, id, pre.content)
+      ? reverseContext(ctx, id, pre.content, few)
       : await project(ctx, id, pre.content);
     const to = g instanceof Uint8Array ? { bytes: g, moves: STEP } : g;
     if (to !== null) {
