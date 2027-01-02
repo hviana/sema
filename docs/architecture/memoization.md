@@ -4,9 +4,9 @@
 > read is pure. A memo may skip a probe. It may never change what inference
 > computes.
 
-**Why.** One question is read by up to eight mechanisms, and the same analysis
-(the consensus climb, the weave, a resonance query) must not be paid eight
-times. Nor may whoever asked first be billed for everyone.
+**Why.** One question is read by every mechanism of the market, and the same
+analysis (the consensus climb, the weave, a resonance query) must not be paid by
+each. Nor may whoever asked first be billed for everyone.
 
 ## `Precomputed` — one response, one container (`mind/pipeline-mechanism.ts`)
 
