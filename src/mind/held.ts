@@ -79,8 +79,8 @@ interface Run {
   form: Span;
 }
 
-/** A part of a form, and where the question writes another thing in its place, which
- *  may be longer or shorter than it. */
+/** A part of a form, and where the question writes another thing in its place: as long
+ *  as it, from what stands on either side, and all that stands between the two. */
 interface Displaced {
   part: Span;
   put: Span[];
@@ -919,16 +919,16 @@ export class Held {
    *  thing in the place of, and where it writes that. */
   private exchanged(x: Experience, parts: readonly Span[]): Displaced[] {
     const free = unexplainedSpans(this.length, x.written);
+    const at = ([s, e]: Span, from: number, to = from): Span => [
+      Math.max(0, s + from),
+      Math.max(0, e + to),
+    ];
     return parts.filter((part) => this.isReplaced(x, [part])).map((part) => {
       const gap = this.gapAt(x.form, x.runs, part);
-      const [before, after = before] = placesOf(x.runs, gap);
-      return {
-        part,
-        put: before === undefined ? [] : clipped(
-          [[Math.max(0, gap[0] + before), Math.max(0, gap[1] + after)]],
-          free,
-        ),
-      };
+      const places = placesOf(x.runs, gap), [before, after] = places;
+      const there = places.map((by) => at(part, by));
+      if (after !== undefined) there.push(at(gap, before, after));
+      return { part, put: there.flatMap((span) => clipped([span], free)) };
     });
   }
 
