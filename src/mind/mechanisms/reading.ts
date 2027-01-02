@@ -10,8 +10,8 @@ const LEAST = 2 * STEP;
 export const readingMechanism: PipelineMechanism = {
   name: "reading",
   provenance: "reading",
-  floor: (_ctx, _query, pre) =>
-    Promise.resolve(pre.rec.sites.length === 0 ? null : LEAST),
+  // A thing may be misspelt, and recognition reads none.
+  floor: () => Promise.resolve(LEAST),
   async run(_ctx, _query, pre) {
     const { told, explained, moves } = await pre.reading();
     const bytes = await pre.productOf(told);

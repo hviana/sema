@@ -24,6 +24,7 @@ import {
   closed,
   closeOver,
   type DerivationState,
+  meets,
   remainderOf,
   type Span,
   spanBytes,
@@ -698,11 +699,19 @@ export async function think(
   // The closure says what a derivation is born owing (`born`); what the corpus holds
   // everywhere (windows.ts, `scaffoldExtents`) and what the question tells
   // (told.ts) are nobody's debt, but where the answer was exchanged for one the
-  // question owes in full.  PRICING is untouched: the ladder still charges every unexplained byte, because for a
+  // question owes in full.  Nor is it common where an answer stood beside this one,
+  // of a part of the question this one says nothing of: each of the N parts so
+  // answered was asked, however often the corpus writes its words.  PRICING is untouched: the ladder still charges every unexplained byte, because for a
   // question made of nothing but scaffolding (`How are you today?`) covering
   // those bytes IS the evidence.
   const explained =
     unexplainedSpans(query.length, decided.accounted).length === 0;
+  const besideIt = stood
+    .filter(({ c }) =>
+      !c.premise &&
+      !c.accounted.some((at) => decided.accounted.some((own) => meets(at, own)))
+    )
+    .flatMap(({ c }) => c.accounted);
   const state = born(
     {
       product: answer,
@@ -716,7 +725,10 @@ export async function think(
     query,
     ctx.space.maxGroup,
     decided.replaced === true ? [] : [
-      ...scaffoldExtents(ctx, query),
+      ...clipped(
+        scaffoldExtents(ctx, query),
+        unexplainedSpans(query.length, besideIt),
+      ),
       ...pre.held.toldBy(explained ? [] : await pre.proposed()).spans,
     ],
   );

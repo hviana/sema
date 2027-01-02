@@ -1184,3 +1184,74 @@ function manyTopics(seed) {
 test("192.31 as many topics as are asked are answered, chains or not", async () => {
   await asDrawn([1101, 1102, 1103, 1104], manyTopics);
 });
+
+/** Things told several relations, in facts of their own or only where each was asked, and
+ *  what is asked of N of them at once, N from two to eight: every other one never told of;
+ *  each after as many turns told it another relation; each name with two bytes changed. */
+function asManyAsAsked(seed, { told }) {
+  const { word } = drawing(seed);
+  const [what, the, of, is] = [2, 1, 1, 1].map(word);
+  const relations = Array.from({ length: 4 }, () => word(3));
+  const things = Array.from({ length: 10 }, () => {
+    const x = `${word(2)} ${word(2)}`;
+    return {
+      x,
+      facts: relations.map((r) =>
+        `${the} ${r} ${of} ${x} ${is} ${word(2)} ${word(2)}.`
+      ),
+    };
+  });
+  const ask = (i, x) => `${what} ${the} ${relations[i]} ${of} ${x}?`;
+  const slip = (x) => x.slice(0, 2) + x[3] + x[2] + x.slice(4);
+  return {
+    facts: things.flatMap(({ facts }) => facts),
+    items: things.flatMap(({ x, facts }) =>
+      facts.flatMap((fact, i) => [
+        [ask(i, x), fact],
+        ...(told ? [[`${x} ${relations[i]}`, fact], [x, fact]] : []),
+      ])
+    ),
+    cases: [2, 3, 4, 5, 6, 8].flatMap((n) => {
+      const topics = things.slice(0, n);
+      const known = topics.filter((_, i) => i % 2 === 0);
+      return [
+        {
+          asked: topics.map(({ x }, i) =>
+            ask(0, i % 2 === 0 ? x : `${word(2)} ${word(3)}`)
+          ),
+          want: known.map(({ facts }) => facts[0]),
+        },
+        {
+          turns: topics.flatMap(({ x, facts }) => [ask(1, x), facts[1]]),
+          asked: topics.map(({ x }) => ask(2, x)),
+          want: topics.map(({ facts }) => facts[2]),
+        },
+        {
+          asked: topics.map(({ x }, i) => ask(i % 3, slip(x))),
+          want: topics.map(({ facts }, i) => facts[i % 3]),
+        },
+      ];
+    }),
+  };
+}
+
+test("192.32 of N things asked at once each is answered, whatever is not known of the rest", async () => {
+  for (const told of [true, false]) {
+    await inWorlds(
+      [1201, 1202, 1203],
+      async ({ facts, cases }, respond) => {
+        for (const { turns, asked, want } of cases) {
+          const question = asked.join(" "),
+            answer = await respond(question, turns);
+          assert.deepEqual(
+            facts.filter((fact) => answer.includes(fact)).sort(),
+            [...want].sort(),
+            question,
+          );
+        }
+      },
+      { told },
+      asManyAsAsked,
+    );
+  }
+});

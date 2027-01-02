@@ -91,8 +91,8 @@ export async function articulate(
     return answer;
   };
 
-  const voices: Voice[] = [];
-  for (const s of recognise(ctx, query).sites) {
+  const voices: Voice[] = [], asked = recognise(ctx, query).sites;
+  for (const s of asked) {
     // payload < 0 is a SINGLE-BYTE leaf (byte leaves occupy the implicit
     // negative id range −256…−1 — see store.ts).  A one-byte form's halo is
     // promiscuous (it keeps company with everything it ever neighboured), so
@@ -120,6 +120,12 @@ export async function articulate(
     !said.some((step) => indexOf(step, offsetCanon(ctx, v.bytes), 0) >= 0)
   );
   const ans = recognise(ctx, answer);
+  // What is written here, in the question or in the answer, leads to these.
+  const told = new Set(
+    [...new Set([...asked, ...ans.sites].map(({ payload }) => payload))]
+      .filter((id) => id >= 0)
+      .flatMap((id) => store.nextFirst(id, hubBound(ctx))),
+  );
   const substitutions = new Map<number, Uint8Array>();
   for (const s of ans.sites) {
     // Same single-byte-leaf exclusion as the query loop above.
@@ -142,7 +148,12 @@ export async function articulate(
     // appears; when the "concept" is the entire answer there is nothing left
     // of it, and "where is it kept now" comes back in place of "it hangs in
     // madrid".  The contract is re-voicing, never replacement.
-    if (s.start === 0 && s.end === answer.length) continue;
+    //
+    // It holds for N: an answer is as many facts as were asked for, and each of them
+    // is such a whole, not only the one that spans it all.
+    if (s.start === 0 && s.end === answer.length || told.has(s.payload)) {
+      continue;
+    }
     // A REVOICING IS A SUBSTITUTION, and a halo mate is only a proposal: a
     // father and his son keep the same company, and splicing the asker's
     // `Edward de Vere` over the answer's `John de Vere` made the father his own

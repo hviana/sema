@@ -16,6 +16,7 @@ import {
   spanBytes,
   unexplainedSpans,
 } from "./derivation.js";
+import { isNamedSo, misspeltIn } from "./misspelt.js";
 import { read } from "./primitives.js";
 import { recognise, thingsIn } from "./recognition.js";
 import type { FactStep } from "./followed.js";
@@ -140,7 +141,7 @@ export class Chains {
   private named(proposed: readonly number[]): Named[] {
     const { ctx, query, asked, tellings, W } = this;
     const own = unexplainedSpans(query.length, scaffoldSpans(ctx, query));
-    const out = new Map<string, Named>();
+    const out = new Map<string, Named>(), missed = new Set<number>();
     const take = (at: Span, id: number): void => {
       if (
         at[1] - at[0] >= W && ctx.store.hasNext(id) &&
@@ -158,13 +159,32 @@ export class Chains {
       for (const fact of [id, ...ctx.store.nextFirst(id, 1)]) {
         for (const thing of ctx.store.prevFirst(fact, chainReach(W))) {
           const places = this.written(thing);
-          // What is asked of it is a relation others are asked.
-          if (places.length === 0) tellings.hear(thing, fact);
           for (const at of places) take(at, thing);
+          if (places.length > 0) continue;
+          // What is asked of it is a relation others are asked.
+          tellings.hear(thing, fact);
+          missed.add(thing);
         }
       }
     }
+    const exact = [...out.values()].map(({ at }) => at);
+    for (const id of missed) {
+      for (const at of this.misspelt(id)) {
+        if (!exact.some((other) => meets(other, at))) take(at, id);
+      }
+    }
     return [...out.values()];
+  }
+
+  /** Where the question writes a thing but for damage (misspelt.ts), asked a relation it
+   *  is told. */
+  private misspelt(id: number): Span[] {
+    const { ctx, asked, tellings } = this, name = tellings.form(id);
+    return misspeltIn(ctx, asked, name).filter((place) =>
+      tellings.of(id).some(({ said, unsaid }) =>
+        unsaid === 0 && isNamedSo(ctx, name, place, said)
+      )
+    ).map(({ at }) => at);
   }
 
   /** A chain and one more fact: of each told of what it reached, where the question
@@ -179,7 +199,8 @@ export class Chains {
           ...chain.met,
           ...reached.flatMap((id) => this.written(id)),
         ];
-        return this.lies(chain, said, forms).map((lie): Chain => ({
+        const states = this.tellings.known.has(fact);
+        return this.lies(chain, said, forms, states).map((lie): Chain => ({
           thing: chain.thing,
           steps: [...chain.steps, {
             ...lie,
@@ -238,8 +259,16 @@ export class Chains {
   }
 
   /** Where the question asks a relation of a chain, nearest what it read last or all
-   *  it read, and how lightly a form that says it lies there. */
-  private lies(chain: Chain, said: Uint8Array, forms: readonly Form[]): Lie[] {
+   *  it read, and how lightly a form that says it lies there.  Joined to it, it is asked
+   *  there, and the same said further off is asked of another of the N things, known or
+   *  not; but where the question `states` the fact, that place is answered already, and
+   *  it may be asked again. */
+  private lies(
+    chain: Chain,
+    said: Uint8Array,
+    forms: readonly Form[],
+    states = false,
+  ): Lie[] {
     const out = new Map<string, Lie>();
     for (const  of of[lastRead(chain), reach(chain)]) {
       for (const at of this.placesBeside(said, of, chain)) {
@@ -249,7 +278,8 @@ export class Chains {
         }
       }
     }
-    return [...out.values()];
+    const lies = [...out.values()], joined = lies.filter((lie) => lie.joined);
+    return states || joined.length === 0 ? lies : joined;
   }
 
   /** Where the question writes what asks for a fact nearest what it is asked of, on

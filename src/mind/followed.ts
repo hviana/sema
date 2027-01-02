@@ -9,6 +9,7 @@ import { phraseCap } from "../geometry.js";
 import { offsetCanon } from "./align.js";
 import { indexedSpans, windowIndex } from "./evidence.js";
 import type { Span } from "./derivation.js";
+import { isNamedSo, misspeltIn } from "./misspelt.js";
 import { read } from "./primitives.js";
 import { joinWithBridge } from "./resonance.js";
 import { leadsTo } from "./traverse.js";
@@ -25,7 +26,8 @@ export interface FactStep {
 /** Facts followed one from another. */
 export type Derivation = readonly FactStep[];
 
-/** Whether derivations stand as declared: the question writes the thing each starts at,
+/** Whether derivations stand as declared, N of them, each of as many steps as it takes:
+ *  the question writes the thing each starts at, but for damage (misspelt.ts),
  *  each fact is told both of its thing and of the context that asks for it, each later
  *  thing is one the fact before says, and the question writes, where it is said to, a
  *  window of what that context asks. */
@@ -40,11 +42,16 @@ export function follows(
   const stands = (steps: Derivation): boolean => {
     let from = asked;
     return steps.length > 0 && steps.every(({ of, fact, key, at }) => {
-      const thing = form(of), isReached = indexOf(from, thing, 0) >= 0;
+      const thing = form(of), relation = asked.subarray(...at);
+      const isReached = indexOf(from, thing, 0) >= 0 ||
+        from === asked &&
+          misspeltIn(ctx, asked, thing).some((place) =>
+            isNamedSo(ctx, thing, place, relation)
+          );
       from = form(fact);
       return isReached && thing.length >= W && leadsTo(ctx, of, fact) &&
         leadsTo(ctx, key, fact) &&
-        indexedSpans(asked.subarray(...at), windowIndex(form(key), W), W)
+        indexedSpans(relation, windowIndex(form(key), W), W)
             .length > 0;
     });
   };

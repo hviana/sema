@@ -272,14 +272,13 @@ export function orderedRuns(
   return runs;
 }
 
-/** WHETHER ONE FORM IS THE OTHER WRITTEN DIFFERENTLY: laid on one another in one
- *  order, each writes all of the other but the damage a form tolerates
- *  ({@link survives}), the reading by which a question writes a stored form. */
-export function isWrittenAs(
+/** What each of two forms writes of the other, laid on one another in one order: where
+ *  they open and end alike, and the runs between. */
+export function laidAlike(
   ctx: MindContext,
   a: Uint8Array,
   b: Uint8Array,
-): boolean {
+): [Span[], Span[]] {
   const [open, close] = sharedEnds(a, b);
   const [inA, inB] = [a, b].map((x) => x.subarray(open, x.length - close));
   const runs = orderedRuns(ctx, inA, inB);
@@ -289,7 +288,19 @@ export function isWrittenAs(
       ...runs.map((r): Span => [open + at(r), open + at(r) + r.qe - r.qs]),
       [x.length - close, x.length],
     ].filter(([s, e]) => e > s) as Span[]);
-  const W = ctx.space.maxGroup;
-  return survives(W, contentOf(a), [[0, a.length]], said(a, (r) => r.qs), 0) &&
-    survives(W, contentOf(b), [[0, b.length]], said(b, (r) => r.cs), 0);
+  return [said(a, (r) => r.qs), said(b, (r) => r.cs)];
+}
+
+/** WHETHER ONE FORM IS THE OTHER WRITTEN DIFFERENTLY: each writes all of the other but
+ *  the damage a form tolerates ({@link survives}), the reading by which a question
+ *  writes a stored form. */
+export function isWrittenAs(
+  ctx: MindContext,
+  a: Uint8Array,
+  b: Uint8Array,
+): boolean {
+  const W = ctx.space.maxGroup, said = laidAlike(ctx, a, b);
+  return [a, b].every((x, i) =>
+    survives(W, contentOf(x), [[0, x.length]], said[i], 0)
+  );
 }

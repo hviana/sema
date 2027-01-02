@@ -29,6 +29,7 @@ import { learntAt, windowAt } from "./canonical.js";
 import { guidedFirst, namedContinuations } from "./choice.js";
 import {
   clipped,
+  meets,
   type Span,
   spanBytes,
   unexplainedSpans,
@@ -570,6 +571,12 @@ export class Held {
       : again;
   }
 
+  /** What a form is told of, not what it answers; all of it, where its fact says none. */
+  private subject(x: Experience): Span[] {
+    const told = this.told(x);
+    return told.length > 0 ? told : all(x);
+  }
+
   /** What the question says of a form, what it says of it at `by` too. */
   private saidAt(x: Experience, by: readonly Span[] = []): Span[] {
     const { asked, W } = this;
@@ -709,30 +716,35 @@ export class Held {
       asks.length > 0 ? of : of.filter(isUntold)
     );
     const mine = runs.flatMap(({ asked, form }) =>
-      clipped([asked], free).map(([s, e]): Span => [
-        s - asked[0] + form[0],
-        e - asked[0] + form[0],
-      ])
+      clipped([asked], free).map(([s, e]): Run => ({
+        asked: [s, e],
+        form: [s - asked[0] + form[0], e - asked[0] + form[0]],
+      }))
     );
-    const said = unionSpans([
-      ...[...line, ...x.slips].map((r) => r.form),
-      ...mine,
-    ]);
-    const left = {
+    const as = (runs: readonly Run[], said: Span[]): Experience => ({
       ...x,
       said,
-      put: this.putIn(x.form, x.line, said, lines([x, ...better])),
-    };
-    const own = this.balance(
+      put: this.putIn(x.form, runs, said, lines([x, ...better])),
+    });
+    const own = [...mine, ...x.slips].map((r) => r.form);
+    const lent = line.map((r) => r.form);
+    const left = as(x.line, unionSpans([...lent, ...own]));
+    const its = this.balance(
       left,
-      clipped(
-        this.ownOf(x, proposed),
-        [...unionSpans(mine), ...unexplainedSpans(x.form.length, said)],
-      ),
+      clipped(this.ownOf(x, proposed), [
+        ...unionSpans(mine.map((r) => r.form)),
+        ...unexplainedSpans(x.form.length, left.said),
+      ]),
     );
+    // What better readings write too is lent to this one, as one relation is asked of N
+    // things; but where the question writes another in its place, beside what is this
+    // one's own, it is asked of theirs alone.
+    const frame = unexplainedSpans(x.form.length, this.subject(x));
+    const alone = as(mine, unionSpans([...clipped(lent, frame), ...own]));
     // Nor of a thing only their words name, where another stands in its place.
-    const borrows = !this.isPutFor(x) && this.isPutFor(left);
-    if (better.length > 0 && (!stands(own) || borrows)) return better[0].id;
+    const borrows = !this.isPutFor(x) &&
+      [left, alone].some((of) => this.isPutFor(of));
+    if (better.length > 0 && (!stands(its) || borrows)) return better[0].id;
     // One nobody proposed is a rival all the same: of a form the question leaves
     // a part of out, no other experience says together what it says.
     return whole || this.quotes(id) ? null : id;
@@ -815,6 +827,22 @@ export class Held {
     ];
   }
 
+  /** Where the question opens again as a form it writes all of does, past where it
+   *  asks that one: each such place, of N, asks of a thing of its own, known or not. */
+  private reopens(id: number): Span[] {
+    const x = this.at(id);
+    if (x === null || !this.writesAll(id)) return [];
+    const own = this.reach([id]);
+    const opens = x.runs.filter(({ form: [s, e] }) =>
+      s === 0 && e >= twoQuanta(this.W)
+    );
+    return opens.some(({ asked }) => meets(asked, own))
+      ? opens.filter(({ asked, form }) =>
+        form[1] < x.form.length && !meets(asked, own)
+      ).map(({ asked }) => asked)
+      : [];
+  }
+
   /** How well the question, read in one order, is a form: what it says of it, less
    *  what it leaves out and what it says in between. */
   private inOrder(x: Experience): number {
@@ -882,10 +910,8 @@ export class Held {
   }
 
   private isPutFor(x: Experience): boolean {
-    // What it is told of, not what it answers.
-    const told = this.told(x);
     return clipped(
-      told.length > 0 ? told : all(x),
+      this.subject(x),
       unexplainedSpans(x.form.length, x.said),
     ).some((part) => part[1] - part[0] >= this.W && this.isReplaced(x, [part]));
   }
@@ -1156,6 +1182,7 @@ export class Held {
     const others = proposed.filter((id) =>
       !facts.has(this.at(id)?.fact) && this.asks(id, proposed)
     );
+    const again = ids.flatMap((id) => this.reopens(id));
     const known = unionSpans([
       ...accounted,
       ...others.flatMap((id) => this.at(id)!.written),
@@ -1163,6 +1190,7 @@ export class Held {
       ...proposed.filter((id) => ids.some((mine) => this.alike(mine, id)))
         .flatMap((id) => this.spans(id)),
       ...ids.flatMap((id) => this.spans(id)),
+      ...again,
       ...[answer, ...ids.map((id) => this.at(id)?.followed ?? answer)]
         .flatMap((by) => this.runs(asked, offsetCanon(ctx, by))[0])
         .map((r) => r.asked),
@@ -1202,13 +1230,18 @@ export class Held {
       at,
       ...ids.flatMap((id) => placesIn(asked, this.at(id)?.form ?? asked)),
     ];
+    // What stands past where it opens again is asked from there on.
+    const isOfNext = (s: number): boolean => {
+      const from = Math.max(...again.map(([a]) => a <= s ? a : -1));
+      return from >= 0 && !places.some(([a]) => from < a && a <= s);
+    };
     const past = unexplainedSpans(asked.length, known).filter(([s, e]) =>
-      at[1] === at[0] ||
-      places.some(([a, b]) =>
-        !reaches.some(([from, to]) =>
-          e <= from && to <= a || b <= from && to <= s
-        )
-      )
+      !isOfNext(s) && (at[1] === at[0] ||
+        places.some(([a, b]) =>
+          !reaches.some(([from, to]) =>
+            e <= from && to <= a || b <= from && to <= s
+          )
+        ))
     );
     // Of several things told of a form, which one it asks for is owed, where it
     // goes on past the form and names none.
