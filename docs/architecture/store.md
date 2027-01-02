@@ -42,9 +42,8 @@ with distinct content, and every span the fold produced is addressable.
   `containersSlice` pages its distinct parents.
 - **Gist index** (content) and **halo index** (company): RaBitQ-IVF ANN over
   node ids. A gist waits in `_pendingGist`, or is folded again from the stored
-  node, until the node becomes a target (part of a deposit or of what an edge
-  joins, a halo, a second parent) and is indexed; halos persist as exact sums
-  (`halo-sketch.md`).
+  node, until the node becomes a target (a deposit's root, either end of an
+  edge, a halo) and is indexed; halos persist as exact sums (`halo-sketch.md`).
 - **Wholes.** A deposit records what it learnt whole (`markWhole`): context,
   continuation, bare experience; `learntWhole` probes it.
 
@@ -85,8 +84,8 @@ file was lost. The first opening stamps `W` and the first deposit the seed and
 ## Probes that do not grow with N
 
 Hot paths read through `LIMIT` variants, point probes and capped byte reads, and
-full scans are for maintenance only, and for packing the links once a session
-(`bounded-reads.md`). Flat lookups are hashed, then verified:
+full scans are for maintenance only (`bounded-reads.md`). Flat lookups are
+hashed, then verified:
 
 - the backend's `_dbFlatMayExist` is a negative filter, so its `false` is exact.
 - `findFlatBranch` is asked with a view of the bytes: a miss allocates nothing.
@@ -116,8 +115,8 @@ capability. Without it, `resolve` has no equivalence fallback.
 
 ## Caches and maintenance
 
-Every in-memory cache is a budgeted `BoundedMap`, but the graph itself, which is
-held whole or by blocks under one budget (`caches.md`).
+Every in-memory cache is a budgeted `BoundedMap`, and the graph is read, never
+held (`caches.md`).
 
 `walThread` consolidates the logs on their own thread (`store-wal-worker.ts`):
 same files (`test/08`), and the writer ends a log grown past 256 MiB; a failed
