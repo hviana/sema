@@ -137,9 +137,9 @@ prefix. The result is the cold fold's tree, so the reuse changes cost only.
 advances only by appending.
 
 `prev` must be a fold of a byte-identical prefix. Reuse is keyed on offsets, and
-offsets cannot witness that the bytes agree: a mismatched `prev` gives a wrong
-tree on 336 of 400 random streams. A caller that cannot prove its prefix must
-pass no `prev`.
+offsets cannot witness that the bytes agree: a mismatched `prev` puts the other
+stream's segments in the tree. A caller that cannot prove its prefix must pass
+no `prev`.
 
 ## Pins
 
