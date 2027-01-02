@@ -202,14 +202,18 @@ export async function confluenceJoin(
     // evidence meets another stream at is ITS filler, never what this
     // question asks about: `What is the place of birth of the composer of film
     // Body Melt?` would meet `composer` with `What is the place of birth of
-    // Bernard Fanning?` at `Bernard Fanning`.
-    if (pre.held.isAnother(cand.anchor, proposed)) {
+    // Bernard Fanning?` at `Bernard Fanning`.  No more does one the question says
+    // another thing in: `the teacher of B`, where it asks for the father of B.
+    if (
+      pre.held.isAnother(cand.anchor, proposed) ||
+      pre.held.ofAnother(cand.anchor, proposed)
+    ) {
       ctx.trace?.step(
         "coInstanceStream",
         [rItem(query, "query"), rNode(ctx, cand.anchor, "anchor")],
         [],
-        "refused — the anchor is another instance of the question's frame: " +
-          "it binds the frame, and constrains nothing the question asks about",
+        "refused — the anchor asks of another thing than the question, or asks " +
+          "another thing of it, and constrains nothing the question asks about",
       );
       continue;
     }

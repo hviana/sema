@@ -85,7 +85,9 @@ Provenance: `reading`. Trace: `readWhole`, every chain and the set chosen.
 - Nothing says what joins two relations: `the director and the country of X`,
   where `X` was never told a director and its country was, reads as
   `the director of the country of X`.
-- A relation nobody was asked, told only inside facts, is no relation here.
+- A relation nobody was asked, told only inside facts, is no relation here; nor
+  is a name a thing that stands only inside questions and facts: nothing tells
+  it there from what is asked of it.
 - A name never met is taken for a thing written inside it (`Service`, in
   `Service for Ladies`), and a name for what is only spelled alike (`The Mo`, in
   `the movies`): no measure of bytes tells the rest of a name, or of a word,
@@ -94,5 +96,5 @@ Provenance: `reading`. Trace: `readWhole`, every chain and the set chosen.
   tells of, is not read.
 - Of two relations asked of two things with words nobody told between, either
   may be the one asked first: as light, the order is the store's.
-- Two things that happen to lead to one, each by another relation, may be read
-  as meeting there (`join`) where the chain asked of them is heavier.
+- Two things asked each another relation, that lead to one, may be read as
+  meeting there (`join`): `who did both` is asked in the same words.

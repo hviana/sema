@@ -931,3 +931,32 @@ function namesApart(seed) {
 test("192.25 a name known for something else is no slip of the one beside it", async () => {
   await asDrawn([301, 302, 303, 304], namesApart);
 });
+
+/** Two relations of some things, where what one thing leads to by the first is
+ *  what the next leads to by the second. */
+function meetingAside(seed) {
+  const { word } = drawing(seed);
+  const [what, the, of, and, is] = [2, 1, 1, 1, 1].map(word);
+  const [asked, aside] = [word(3), word(3)];
+  const things = Array.from({ length: 4 }, () => `${word(2)} ${word(2)}`);
+  const reached = things.map(() => `${word(2)} ${word(3)}`);
+  const said = (r, x, v) => `${the} ${r} ${of} ${x} ${is} ${v}.`;
+  const fact = (i) => said(asked, things[i], reached[i]);
+  const before = (i) => reached[(i + things.length - 1) % things.length];
+  return {
+    items: things.flatMap((x, i) => [
+      [`${what} ${the} ${asked} ${of} ${x}?`, fact(i)],
+      [`${what} ${the} ${aside} ${of} ${x}?`, said(aside, x, before(i))],
+    ]),
+    cases: things.slice(1).map((x, i) => [
+      `${what} ${the} ${asked} ${of} ${
+        things[i]
+      } ${and} ${the} ${asked} ${of} ${x}?`,
+      fact(i) + fact(i + 1),
+    ]),
+  };
+}
+
+test("192.26 two things asked one relation do not meet by another nobody asked", async () => {
+  await asDrawn([401, 402, 403, 404], meetingAside);
+});
