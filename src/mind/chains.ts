@@ -16,6 +16,7 @@ import {
   spanBytes,
   unexplainedSpans,
 } from "./derivation.js";
+import { indexedSpans, windowIndex } from "./evidence.js";
 import { isNamedSo, misspeltIn } from "./misspelt.js";
 import { read } from "./primitives.js";
 import { recognise, thingsIn } from "./recognition.js";
@@ -40,9 +41,9 @@ export interface Step extends Lie, Partial<FactStep> {
   readonly relation: string;
   /** Whether the question writes all of the relation. */
   readonly whole: boolean;
-  /** No fact is told of it where others are told that relation and it never was. */
+  /** No fact is told of it where others are told that relation and it never was; nor is
+   *  it of anything known, where its thing was never learnt. */
   readonly at: Span;
-  readonly of: number;
 }
 
 /** One step after another, each of what the one before reached; no step follows one
@@ -76,6 +77,8 @@ interface Named {
 export class Chains {
   private readonly W: number;
   private readonly things: readonly Named[];
+  /** What of the question is no scaffolding. */
+  private readonly says: readonly Span[];
 
   /** @param proposed the forms proposed for the question: what they tell of is
    *  looked for in it too. */
@@ -84,10 +87,11 @@ export class Chains {
     private readonly query: Uint8Array,
     private readonly asked: Uint8Array,
     private readonly tellings: Tellings,
-    proposed: readonly number[],
+    private readonly proposed: readonly number[],
   ) {
     this.W = ctx.space.maxGroup;
-    this.things = this.named(proposed);
+    this.says = unexplainedSpans(query.length, scaffoldSpans(ctx, query));
+    this.things = this.named();
   }
 
   all(): Chain[] {
@@ -107,7 +111,15 @@ export class Chains {
       open = take(open.flatMap((c) => this.told(c)));
     }
     const written = this.tellings.written();
-    for (let open: readonly Chain[] = [...starts, ...out]; open.length > 0;) {
+    const unknown = take(this.unknown(written));
+    for (
+      let open: readonly Chain[] = [
+        ...starts,
+        ...out.filter(isTold),
+        ...unknown,
+      ];
+      open.length > 0;
+    ) {
       open = take(open.flatMap((c) => this.untold(c, written)));
     }
     return this.askedWhole(out, written);
@@ -138,15 +150,14 @@ export class Chains {
 
   /** The things the question writes, and no piece of how everything is asked (`What`,
    *  a song). */
-  private named(proposed: readonly number[]): Named[] {
-    const { ctx, query, asked, tellings, W } = this;
-    const own = unexplainedSpans(query.length, scaffoldSpans(ctx, query));
+  private named(): Named[] {
+    const { ctx, query, asked, proposed, tellings, W } = this;
     const out = new Map<string, Named>(), missed = new Set<number>();
     const take = (at: Span, id: number): void => {
       if (
         at[1] - at[0] >= W && ctx.store.hasNext(id) &&
         ctx.store.learntWhole(id) &&
-        (!isShared(ctx, id) || clipped([at], own).length > 0) &&
+        (!isShared(ctx, id) || clipped([at], this.says).length > 0) &&
         tellings.isThing(id)
       ) out.set(`${at}:${id}`, { at, id });
     };
@@ -224,7 +235,7 @@ export class Chains {
    *  and the thing, two windows past, is what it asks it of.  Of a thing it is asked anywhere; of what one leads to,
    *  where it goes straight on. */
   private untold(chain: Chain, written: readonly Written[]): Chain[] {
-    const of = chain.reached[0] ?? chain.steps.at(-1)!.of;
+    const of = chain.reached[0] ?? chain.steps.at(-1)?.of;
     return written.flatMap(({ relation, forms }): Chain[] => {
       const [{ bytes, relation: part }] = forms, said = bytes.subarray(...part);
       // One it is told in more words is no other.
@@ -248,6 +259,73 @@ export class Chains {
           met: chain.met,
         }));
     });
+  }
+
+  /** WHAT IS ASKED OF A THING NOBODY LEARNT: what the question joins a relation to, as
+   *  the forms that say it do, and nothing else reads.  A question is of N things, known
+   *  or not, and what is asked of one of them is no other's.  What joins them in less
+   *  than a window says nothing of what stands on its other side. */
+  private unknown(written: readonly Written[]): Chain[] {
+    const { asked, tellings, W } = this;
+    const placed = written.flatMap(({ relation, forms }) =>
+      forms.flatMap(({ bytes, thing, relation: [a, b] }) =>
+        placesIn(asked, bytes.subarray(a, b)).map((at) => ({
+          relation,
+          at,
+          isBefore: b <= thing[0],
+          joint: b <= thing[0]
+            ? bytes.subarray(b, thing[0])
+            : bytes.subarray(thing[1], a),
+        }))
+      )
+    );
+    const gaps = unexplainedSpans(asked.length, [
+      ...this.things.map(({ at }) => at),
+      ...placed.map(({ at }) => at),
+      ...tellings.stated,
+      ...tellings.frames,
+    ]);
+    return placed.flatMap(({ relation, at: [s, e], isBefore, joint }) => {
+      const k = joint.length, [from, to] = isBefore ? [e, e + k] : [s - k, s];
+      if (k < W || from < 0 || !bytesEqual(asked.subarray(from, to), joint)) {
+        return [];
+      }
+      return gaps.flatMap(([a, b]): Chain[] => {
+        const thing: Span = isBefore ? [to, b] : [a, from];
+        const stands = isBefore ? a <= to && to < b : a < from && from <= b;
+        return stands && !this.isLearnt(thing)
+          ? [{
+            thing,
+            steps: [{
+              at: isBefore ? [s, to] : [from, e],
+              joined: true,
+              loose: false,
+              silent: 0,
+              relation,
+              whole: true,
+            }],
+            reached: [],
+            met: [],
+          }]
+          : [];
+      });
+    });
+  }
+
+  /** Whether what stands in a stretch is common speech, or what some form proposed for
+   *  the question says, or the fact it leads to. */
+  private isLearnt(at: Span): boolean {
+    const { ctx, asked, proposed, tellings, W } = this;
+    const own = clipped([at], this.says);
+    if (spanBytes(own) < W) return true;
+    const name = asked.subarray(own[0][0], own.at(-1)![1]);
+    return proposed.some((id) =>
+      [id, ...ctx.store.nextFirst(id, 1)].some((form) => {
+        const said = windowIndex(tellings.form(form), W);
+        return unexplainedSpans(name.length, indexedSpans(name, said, W))
+          .every(([s, e]) => e - s < W);
+      })
+    );
   }
 
   /** Where the question writes a thing. */

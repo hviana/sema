@@ -1217,9 +1217,9 @@ function asManyAsAsked(seed, { told }) {
       return [
         {
           asked: topics.map(({ x }, i) =>
-            ask(0, i % 2 === 0 ? x : `${word(2)} ${word(3)}`)
+            ask(i % 4, i % 2 === 0 ? x : `${word(2)} ${word(3)}`)
           ),
-          want: known.map(({ facts }) => facts[0]),
+          want: known.map(({ facts }, i) => facts[2 * i % 4]),
         },
         {
           turns: topics.flatMap(({ x, facts }) => [ask(1, x), facts[1]]),

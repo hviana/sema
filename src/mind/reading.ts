@@ -32,6 +32,8 @@ import { scaffoldSpans } from "./windows.js";
 export interface Reading {
   readonly chains: readonly Chain[];
   readonly explained: readonly Span[];
+  /** What of that is asked of things nobody learnt: read, and owed still. */
+  readonly unanswered: readonly Span[];
   /** What its steps cost on the ladder, beside what it leaves unexplained: what it
    *  supposes is paid here too. */
   readonly moves: number;
@@ -76,13 +78,17 @@ function readOf(
   const told = set.chains.filter((c) => isTold(c) && !isKnown(c, tellings))
     .map(({ steps }) =>
       steps.map(({ of, fact, key, at }) => ({
-        of,
+        of: of!,
         fact: fact!,
         key: key!,
         at,
       }))
     );
-  const reading = { ...set, told };
+  const unanswered = set.chains.filter(({ steps: [{ of }] }) =>
+    of === undefined
+  )
+    .flatMap(spansOf);
+  const reading = { ...set, told, unanswered };
   trace(ctx, query, all, reading);
   return reading;
 }
@@ -105,8 +111,10 @@ export function asReading(
   // The fact it is, or those it is made of.
   const facts = fact === null ? [...used ?? []] : [fact];
   const left = unexplainedSpans(query.length, accounted);
-  const isOfThing = (c: Chain): boolean =>
-    facts.some((id) => leadsTo(ctx, c.steps.at(-1)!.of, id));
+  const isOfThing = (c: Chain): boolean => {
+    const { of } = c.steps.at(-1)!;
+    return of !== undefined && facts.some((id) => leadsTo(ctx, of, id));
+  };
   const isAnother = (c: Chain): boolean =>
     !isTold(c) &&
     !c.steps.some((s) => s.fact !== undefined && facts.includes(s.fact)) &&
@@ -185,7 +193,7 @@ class Together {
    *  past where a set ends stands apart from all of it, so the lightest of those are
    *  all it goes on from; one that overlaps a set is weighed with it.  What competes is
    *  what reads the same stretch, however many things the question asks. */
-  lightest(): Omit<Reading, "told"> {
+  lightest(): Omit<Reading, "told" | "unanswered"> {
     const beam = chainReach(this.W), none = this.weigh([]);
     const spans = this.chains.map(reach);
     const upTo = new Map<number, Weighed[]>([[0, [none]]]);
@@ -339,7 +347,7 @@ function trace(
   if (!ctx.trace) return;
   for (const { steps } of chosen) {
     steps.forEach(({ of, fact, key }, i) => {
-      if (fact === undefined) return;
+      if (fact === undefined || of === undefined) return;
       const told = rNode(ctx, fact, "answer");
       if (i > 0) {
         ctx.trace!.step(
